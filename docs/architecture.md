@@ -1,0 +1,66 @@
+# Architecture
+
+## One backend, many clients
+
+```
+ Web (Next.js)  ──cookie session──┐
+                                  ├──►  Supabase  (Auth · Postgres + RLS · RPCs)
+ Native app (phase 2) ──bearer────┘          ▲
+                                             │ same access token
+ /api/v1/* route handlers ───────────────────┘  (cookie or bearer, see src/lib/supabase/request.ts)
+```
+
+- **Authorization lives in Postgres.** Every table has RLS; helpers in the private `app` schema
+  (`is_club_member`, `is_club_admin`, `is_blocked_pair`, `viewer_position`…) keep policies short.
+  Nothing in the web app is trusted to filter data, so a native client talking straight to Supabase
+  with the user's token gets exactly the same rules.
+- **Roles are per club** (`club_memberships.role`: owner / admin / member) and are checked on every
+  query. Nothing about permissions is cached in a cookie (the old app's 30-day stale-admin problem).
+- **Privileged changes go through RPCs** (`create_club`, `redeem_club_invite`, `set_club_member_role`,
+  `transfer_club_ownership`) so invariants such as "exactly one owner" hold no matter the client.
+
+## Auth
+
+- **Email one-time code** (6 digits) is the default for everyone. It works the same in a browser and a
+  native app, unlike magic links. Template: `supabase/templates/sign-in-code.html`.
+- **Sign in with Apple and Google** are wired in the UI and config but off until the provider
+  credentials exist (`NEXT_PUBLIC_AUTH_*_ENABLED`, `supabase/config.jsonc`). Apple is required on iOS
+  once any other social login is offered.
+- **Web:** `@supabase/ssr` cookie session, refreshed in `src/proxy.ts` on every request. Pages use
+  `getClaims()`, which verifies the JWT rather than trusting the cookie.
+- **Native (phase 2):** use `supabase-swift` (or `supabase-js` in a cross-platform shell) for the
+  same email-code flow, then either query Supabase directly or call `/api/v1/*` with
+  `Authorization: Bearer <access_token>`. OAuth redirects go to `aurora://auth-callback`, already in
+  the redirect allow-list.
+
+## Data model (phase 1 social core)
+
+| Area | Tables | Notes |
+|---|---|---|
+| People | `profiles`, `friendships`, `blocks` | Profile auto-created on sign-up. One friendship row per pair. A block hides both people from each other everywhere and ends the friendship. |
+| Clubs | `clubs`, `club_memberships`, `club_invites` | Invites expire (default 7 days, max 90), have a use limit, a role, and can be revoked. Only the owner can mint admin invites. |
+| Reading | `books`, `user_books`, `progress_events`, `club_books` | `books` is shared metadata only (Google Books / Open Library / Hardcover ids). Progress is an append-only log in pages, percent or audio seconds, normalised to a percent. The latest event updates the shelf. |
+| Meetings | `meetings`, `meeting_rsvps` | Stored in UTC with the organiser's IANA timezone for display and `.ics`. |
+| Discussion | `comments` | Anchored to a percent (and optional chapter label). |
+| Moderation | `reports` (+ `blocks`, `profiles.filter_profanity`) | Club content reports route to that club's admins; user and club reports go to operators via the service role. |
+
+Imports (Goodreads/StoryGraph CSV, Hardcover) write `user_books` + `progress_events` with
+`source` set accordingly; `external_id` de-duplicates re-imports.
+
+## Spoiler gating
+
+A comment is visible to you when you're a club member, it isn't from someone across a block, it isn't
+hidden by an admin, and **its anchor is at or behind your position** in that book. Your position is
+your shelf's `progress_percent`, or 100% if you've finished or turned `spoiler_shield` off. You always
+see your own comments. Replies inherit at least their parent's anchor, and edits can only move a
+comment later, never earlier. `discussion_summary()` tells the UI how many comments are still locked
+without revealing them.
+
+This is enforced in the `comments_select` policy, so it holds for every client. `src/domain/spoilers.ts`
+mirrors the rule for UI copy.
+
+## Not here yet (later work)
+
+Porting features from the old app (rounds and ranked voting, quotes, polls, badges), progress logging
+UI, meetings UI with `.ics`, discussion UI, friends UI, imports, notifications, the moderation queue,
+and the data migration from the old MongoDB backups.

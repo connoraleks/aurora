@@ -1,3 +1,12 @@
+# Aurora (Book Worms) — notes for agents
+
+- Read `docs/architecture.md` first.
+- Authorization lives in RLS (`supabase/migrations`). Any new table: enable RLS, add policies, add tests in `supabase/tests/rls.test.ts`. Never filter permissions only in app code.
+- Never add storage for book files (EPUB, PDF, audio, comics). Metadata and positions only.
+- New migrations get a new timestamped file; never edit one that has been applied to a real project.
+- UI uses the tokens in `src/app/globals.css` and components in `src/components/ui`. No raw hex colours in components.
+- Checks: `npm run typecheck && npm run lint && npm test && npm run test:db && npm run build`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

@@ -1,26 +1,148 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Aurora design tokens.
+ * Every colour, radius and shadow in the app comes from here. Components use the
+ * semantic names (bg-surface, text-ink-muted, border-line…), never raw hex values.
+ * The same names are mirrored in src/design/tokens.ts for a future native app.
+ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  color-scheme: light;
+
+  /* Paper: warm, editorial light theme */
+  --bg: #f7f3ec;
+  --surface: #fffdf9;
+  --surface-sunken: #f0eadf;
+  --line: #e4dacb;
+  --line-strong: #cfc2af;
+  --ink: #211d18;
+  --ink-muted: #6b6156;
+  --ink-faint: #9a8f82;
+
+  --accent: #b4532a;
+  --accent-hover: #9a4522;
+  --accent-ink: #fffaf5;
+  --accent-soft: #f6e4d9;
+
+  --success: #2f7a4f;
+  --success-soft: #e1f0e6;
+  --warning: #a2630f;
+  --warning-soft: #f8ecd6;
+  --danger: #b42318;
+  --danger-soft: #fbe4e1;
+
+  --aurora: linear-gradient(100deg, #e8a44a 0%, #d9645a 48%, #7b5ea7 100%);
+  --focus: #7b5ea7;
+
+  --shadow-sm: 0 1px 2px rgb(33 29 24 / 0.06);
+  --shadow-md: 0 1px 2px rgb(33 29 24 / 0.05), 0 8px 24px -8px rgb(33 29 24 / 0.12);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+
+    /* Night: the old campfire palette, calmed down */
+    --bg: #14121a;
+    --surface: #1c1924;
+    --surface-sunken: #110f16;
+    --line: #2f2a3a;
+    --line-strong: #453e54;
+    --ink: #f1ece4;
+    --ink-muted: #b3aa9e;
+    --ink-faint: #7d7469;
+
+    --accent: #e8a44a;
+    --accent-hover: #f0b768;
+    --accent-ink: #1c1408;
+    --accent-soft: #3a2a17;
+
+    --success: #6cc08f;
+    --success-soft: #16301f;
+    --warning: #e8b45a;
+    --warning-soft: #352713;
+    --danger: #f28b7d;
+    --danger-soft: #3b1915;
+
+    --focus: #b8a2e0;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -12px rgb(0 0 0 / 0.6);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-focus: var(--focus);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+}
+
+@utility bg-aurora {
+  background-image: var(--aurora);
+}
+
+@utility text-aurora {
+  background-image: var(--aurora);
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
