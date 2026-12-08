@@ -512,5 +512,14 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
+  },
+
+  // Hosted projects. The Supabase GitHub integration applies the settings above (auth email
+  // template, OTP, redirect URLs…) to a persistent branch only when it is listed here.
+  // Anything set inside an entry overrides the base config for that project.
+  "remotes": {
+    "production": {
+      "project_id": "amgprbtvwavtianzmgpy"
+    }
   }
 }
