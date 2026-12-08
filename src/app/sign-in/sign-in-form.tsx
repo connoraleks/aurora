@@ -84,7 +84,7 @@ export function SignInForm({
       {error && <Alert tone="danger">{error}</Alert>}
 
       {step.kind === "email" ? (
-        <form onSubmit={sendCode} className="flex flex-col gap-4" noValidate>
+        <form key="email" onSubmit={sendCode} className="flex flex-col gap-4" noValidate>
           <Field label="Email">
             {(props) => <Input {...props} name="email" type="email" autoComplete="email" inputMode="email" required autoFocus />}
           </Field>
@@ -93,7 +93,9 @@ export function SignInForm({
           </Button>
         </form>
       ) : (
-        <form onSubmit={verifyCode} className="flex flex-col gap-4" noValidate>
+        // The key makes React mount a fresh input. Without it the email input element was
+        // reused for the code step and kept the email as its value.
+        <form key="code" onSubmit={verifyCode} className="flex flex-col gap-4" noValidate>
           <Field label="6-digit code" hint={<>Sent to {step.email}. It expires in an hour.</>}>
             {(props) => (
               <Input
