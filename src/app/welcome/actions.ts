@@ -1,0 +1,35 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { displayNameSchema, usernameSchema } from "@/domain/usernames";
+import { safeNextPath } from "@/lib/safe-next";
+import { createClient, getViewer } from "@/lib/supabase/server";
+
+export interface WelcomeState {
+  error?: string;
+  fieldErrors?: { username?: string; display_name?: string };
+}
+
+const schema = z.object({ username: usernameSchema, display_name: displayNameSchema });
+
+export async function completeProfileAction(_prev: WelcomeState, formData: FormData): Promise<WelcomeState> {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/sign-in");
+
+  const parsed = schema.safeParse({ username: formData.get("username"), display_name: formData.get("display_name") });
+  if (!parsed.success) {
+    const flat = z.flattenError(parsed.error).fieldErrors;
+    return { fieldErrors: { username: flat.username?.[0], display_name: flat.display_name?.[0] } };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ ...parsed.data, onboarded_at: new Date().toISOString() })
+    .eq("id", viewer.id);
+  if (error?.code === "23505") return { fieldErrors: { username: "That username is taken." } };
+  if (error) return { error: "Couldn't save your profile. Try again." };
+
+  redirect(safeNextPath(String(formData.get("next") ?? "")));
+}

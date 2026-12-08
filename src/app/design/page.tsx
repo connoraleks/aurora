@@ -1,0 +1,111 @@
+import type { Metadata } from "next";
+import { Wordmark } from "@/components/brand";
+import { Alert } from "@/components/ui/alert";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { BookCover } from "@/components/ui/book-cover";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/field";
+import { ProgressBar } from "@/components/ui/progress";
+import { lockedMessage } from "@/domain/spoilers";
+
+export const metadata: Metadata = { title: "Design system" };
+
+const swatches = [
+  ["bg", "bg-bg"], ["surface", "bg-surface"], ["surface-sunken", "bg-surface-sunken"], ["line", "bg-line"],
+  ["ink", "bg-ink"], ["ink-muted", "bg-ink-muted"], ["accent", "bg-accent"], ["accent-soft", "bg-accent-soft"],
+  ["success", "bg-success"], ["warning", "bg-warning"], ["danger", "bg-danger"], ["aurora", "bg-aurora"],
+] as const;
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 border-t border-line py-10">
+      <h2 className="text-xs font-semibold tracking-[0.12em] text-ink-faint uppercase">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Living style guide. Switch your OS to dark mode to see the Night theme. */
+export default function DesignPage() {
+  return (
+    <div className="mx-auto max-w-4xl px-6 py-10">
+      <Wordmark />
+      <h1 className="mt-8 font-display text-4xl font-semibold tracking-tight">Aurora design system</h1>
+      <p className="mt-2 max-w-prose text-ink-muted">
+        Warm paper by day, campfire night by dark mode. Fraunces for reading moments, Inter for everything you tap. The aurora
+        gradient is reserved for progress and the brand.
+      </p>
+
+      <Section title="Colour">
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+          {swatches.map(([name, cls]) => (
+            <div key={name} className="flex flex-col gap-1.5">
+              <div className={`${cls} h-14 rounded-md border border-line`} />
+              <span className="text-xs text-ink-muted">{name}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Type">
+        <p className="font-display text-5xl font-semibold tracking-tight">The House is valuable</p>
+        <p className="font-display text-2xl">Its beauty is immeasurable; its kindness infinite.</p>
+        <p className="max-w-prose text-[15px] leading-relaxed text-ink-muted">
+          Body text is Inter at 15px with relaxed leading. Long-form reading in the phase 2 reader will use the display serif.
+        </p>
+      </Section>
+
+      <Section title="Buttons">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button>Primary</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="danger">Leave club</Button>
+          <Button size="sm">Small</Button>
+          <Button size="lg">Large</Button>
+          <Button disabled>Disabled</Button>
+        </div>
+      </Section>
+
+      <Section title="Inputs and feedback">
+        <div className="grid max-w-md gap-3">
+          <Input placeholder="Search books" aria-label="Search books" />
+          <Alert>Your progress is saved.</Alert>
+          <Alert tone="success">You joined Tuesday Readers.</Alert>
+          <Alert tone="danger">That code didn&rsquo;t work.</Alert>
+        </div>
+      </Section>
+
+      <Section title="Reading">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>Piranesi</CardTitle>
+            <Badge tone="accent">Reading now</Badge>
+          </CardHeader>
+          <CardBody className="flex gap-4">
+            <BookCover title="Piranesi" authors={["Susanna Clarke"]} />
+            <div className="flex flex-1 flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <Avatar name="Olive Owner" size="sm" />
+                <Avatar name="Sam Reader" size="sm" />
+                <Avatar name="Kit Listener" size="sm" />
+              </div>
+              <ProgressBar value={61} label="Your progress" />
+              <span className="text-sm text-ink-muted">61% · page 166 of 272</span>
+              <p className="text-xs text-ink-faint">{lockedMessage(3, 72)}</p>
+            </div>
+          </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="Empty states">
+        <EmptyState title="No clubs yet" action={<Button size="sm">Start a club</Button>}>
+          Start one for your friends, or open an invite link someone sent you.
+        </EmptyState>
+      </Section>
+    </div>
+  );
+}
