@@ -14,9 +14,9 @@ export function StatTile({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-1 rounded-lg border border-line bg-surface px-4 py-3 shadow-sm", className)}>
-      <span className="text-xs font-semibold tracking-[0.08em] text-ink-faint uppercase">{label}</span>
-      <span className="font-display text-2xl font-semibold tracking-tight text-ink tabular-nums">{value}</span>
+    <div className={cn("glass flex flex-col gap-1 rounded-2xl px-5 py-4", className)}>
+      <span className="text-xs font-semibold tracking-[0.14em] text-ink-faint uppercase">{label}</span>
+      <span className="font-display text-3xl font-semibold tracking-tight text-ink tabular-nums">{value}</span>
       {hint && <span className="text-xs text-ink-muted">{hint}</span>}
     </div>
   );
@@ -86,7 +86,7 @@ export function WeekBars({ days, today }: { days: DayActivity[]; today: string }
         return (
           <li key={d.date} className="flex h-full flex-col items-center justify-end gap-1.5" title={describeAmount(d)}>
             <span
-              className={cn("w-full max-w-8 rounded-t-md", effort > 0 ? "bg-aurora" : "bg-surface-sunken")}
+              className={cn("w-full max-w-9 rounded-full", effort > 0 ? "bg-aurora" : "bg-surface-sunken")}
               style={{ height: `${effort > 0 ? Math.max(8, (effort / max) * 100) : 4}%` }}
             />
             <span className={cn("text-xs", d.date === today ? "font-semibold text-ink" : "text-ink-faint")}>
@@ -112,7 +112,7 @@ export function MonthBars({ counts, currentMonth }: { counts: number[]; currentM
           {n > 0 && <span className="text-[10px] text-ink-muted tabular-nums">{n}</span>}
           <span
             className={cn(
-              "w-full rounded-t-sm",
+              "w-full rounded-full",
               n > 0 ? "bg-accent" : "bg-surface-sunken",
               i > currentMonth && "opacity-40",
             )}

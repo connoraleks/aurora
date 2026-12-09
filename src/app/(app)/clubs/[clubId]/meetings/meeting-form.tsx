@@ -7,7 +7,7 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { saveMeetingAction, type MeetingFormState } from "./actions";
 
 const selectClass =
-  "h-10 w-full rounded-md border border-line bg-surface px-3 text-[15px] text-ink shadow-sm hover:border-line-strong";
+  "h-10 w-full rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink hover:border-line-strong";
 
 const DURATIONS = [
   { minutes: 60, label: "1 hour" },

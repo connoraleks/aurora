@@ -20,7 +20,7 @@ export function BrandMark({ className = "size-7" }: { className?: string }) {
 
 export function Wordmark({ href = "/" }: { href?: string }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-2 rounded-md font-display text-lg font-semibold tracking-tight text-ink">
+    <Link href={href} className="inline-flex items-center gap-2 rounded-md font-display text-lg font-semibold tracking-tight whitespace-nowrap text-ink">
       <BrandMark />
       Book Worms
     </Link>

@@ -7,18 +7,68 @@
  * The same names are mirrored in src/design/tokens.ts for a future native app.
  */
 
-:root {
+:root,
+[data-theme="night"] {
+  color-scheme: dark;
+
+  /* Night (default): sleek, near-black, lit by a warm glow from what you're reading */
+  --bg: #0e0c0b;
+  --surface: rgb(255 255 255 / 0.05);
+  --surface-raised: #1b1816;
+  --surface-sunken: rgb(255 255 255 / 0.07);
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --ink: #f4efe4;
+  --ink-muted: rgb(244 239 228 / 0.66);
+  --ink-faint: rgb(244 239 228 / 0.42);
+
+  /* Primary actions are cream pills with dark text */
+  --primary: #f4efe4;
+  --primary-hover: #fffaf0;
+  --primary-ink: #1d1611;
+
+  --accent: #f0b768;
+  --accent-hover: #f5c787;
+  --accent-ink: #1d1611;
+  --accent-soft: rgb(240 183 104 / 0.14);
+
+  --success: #7fd0a0;
+  --success-soft: rgb(127 208 160 / 0.14);
+  --warning: #f0b768;
+  --warning-soft: rgb(240 183 104 / 0.14);
+  --danger: #f28b7d;
+  --danger-soft: rgb(242 139 125 / 0.14);
+
+  --aurora: linear-gradient(100deg, #e8a44a 0%, #d9645a 48%, #7b5ea7 100%);
+  --focus: #b8a2e0;
+
+  /* Ambient glow behind every screen */
+  --glow-1: #7a3b2a;
+  --glow-2: #3b3a6b;
+  --glow-3: #6b4a1f;
+  --glow-opacity: 0.45;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 24px 48px -16px rgb(0 0 0 / 0.7);
+}
+
+[data-theme="paper"] {
   color-scheme: light;
 
-  /* Paper: warm, editorial light theme */
-  --bg: #f7f3ec;
-  --surface: #fffdf9;
-  --surface-sunken: #f0eadf;
-  --line: #e4dacb;
-  --line-strong: #cfc2af;
+  /* Paper: the same layout in warm, editorial light */
+  --bg: #f5f0e8;
+  --surface: rgb(255 253 249 / 0.72);
+  --surface-raised: #fffdf9;
+  --surface-sunken: rgb(33 29 24 / 0.06);
+  --line: rgb(33 29 24 / 0.1);
+  --line-strong: rgb(33 29 24 / 0.2);
   --ink: #211d18;
   --ink-muted: #6b6156;
   --ink-faint: #9a8f82;
+
+  --primary: #211d18;
+  --primary-hover: #3a332b;
+  --primary-ink: #f7f3ec;
 
   --accent: #b4532a;
   --accent-hover: #9a4522;
@@ -35,46 +85,66 @@
   --aurora: linear-gradient(100deg, #e8a44a 0%, #d9645a 48%, #7b5ea7 100%);
   --focus: #7b5ea7;
 
+  --glow-1: #f2b48f;
+  --glow-2: #c9b8e8;
+  --glow-3: #f3d08f;
+  --glow-opacity: 0.45;
+
   --shadow-sm: 0 1px 2px rgb(33 29 24 / 0.06);
-  --shadow-md: 0 1px 2px rgb(33 29 24 / 0.05), 0 8px 24px -8px rgb(33 29 24 / 0.12);
+  --shadow-md: 0 1px 2px rgb(33 29 24 / 0.05), 0 16px 40px -16px rgb(33 29 24 / 0.22);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] {
+    color-scheme: light;
 
-    /* Night: the old campfire palette, calmed down */
-    --bg: #14121a;
-    --surface: #1c1924;
-    --surface-sunken: #110f16;
-    --line: #2f2a3a;
-    --line-strong: #453e54;
-    --ink: #f1ece4;
-    --ink-muted: #b3aa9e;
-    --ink-faint: #7d7469;
+    /* Paper: the same layout in warm, editorial light */
+    --bg: #f5f0e8;
+    --surface: rgb(255 253 249 / 0.72);
+    --surface-raised: #fffdf9;
+    --surface-sunken: rgb(33 29 24 / 0.06);
+    --line: rgb(33 29 24 / 0.1);
+    --line-strong: rgb(33 29 24 / 0.2);
+    --ink: #211d18;
+    --ink-muted: #6b6156;
+    --ink-faint: #9a8f82;
 
-    --accent: #e8a44a;
-    --accent-hover: #f0b768;
-    --accent-ink: #1c1408;
-    --accent-soft: #3a2a17;
+    --primary: #211d18;
+    --primary-hover: #3a332b;
+    --primary-ink: #f7f3ec;
 
-    --success: #6cc08f;
-    --success-soft: #16301f;
-    --warning: #e8b45a;
-    --warning-soft: #352713;
-    --danger: #f28b7d;
-    --danger-soft: #3b1915;
+    --accent: #b4532a;
+    --accent-hover: #9a4522;
+    --accent-ink: #fffaf5;
+    --accent-soft: #f6e4d9;
 
-    --focus: #b8a2e0;
+    --success: #2f7a4f;
+    --success-soft: #e1f0e6;
+    --warning: #a2630f;
+    --warning-soft: #f8ecd6;
+    --danger: #b42318;
+    --danger-soft: #fbe4e1;
 
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+    --aurora: linear-gradient(100deg, #e8a44a 0%, #d9645a 48%, #7b5ea7 100%);
+    --focus: #7b5ea7;
+
+    --glow-1: #f2b48f;
+    --glow-2: #c9b8e8;
+    --glow-3: #f3d08f;
+    --glow-opacity: 0.45;
+
+    --shadow-sm: 0 1px 2px rgb(33 29 24 / 0.06);
+    --shadow-md: 0 1px 2px rgb(33 29 24 / 0.05), 0 16px 40px -16px rgb(33 29 24 / 0.22);
   }
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
   --color-surface-sunken: var(--surface-sunken);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
@@ -100,6 +170,7 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-xl: 24px;
+  --radius-2xl: 28px;
 
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
@@ -145,4 +216,12 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Frosted panel: translucent surface over the ambient glow */
+@utility glass {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
 }

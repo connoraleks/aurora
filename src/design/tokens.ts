@@ -5,21 +5,26 @@
  */
 export const tokens = {
   color: {
+    // Paper (light). Translucent values sit over the ambient glow.
     light: {
-      bg: "#f7f3ec", surface: "#fffdf9", surfaceSunken: "#f0eadf", line: "#e4dacb", lineStrong: "#cfc2af",
+      bg: "#f5f0e8", surface: "rgba(255,253,249,0.72)", surfaceRaised: "#fffdf9", surfaceSunken: "rgba(33,29,24,0.06)", line: "rgba(33,29,24,0.1)", lineStrong: "rgba(33,29,24,0.2)",
+      primary: "#211d18", primaryInk: "#f7f3ec",
       ink: "#211d18", inkMuted: "#6b6156", inkFaint: "#9a8f82",
       accent: "#b4532a", accentHover: "#9a4522", accentInk: "#fffaf5", accentSoft: "#f6e4d9",
       success: "#2f7a4f", warning: "#a2630f", danger: "#b42318", focus: "#7b5ea7",
     },
+    // Night (default): near-black, glass panels, cream pill buttons.
     dark: {
-      bg: "#14121a", surface: "#1c1924", surfaceSunken: "#110f16", line: "#2f2a3a", lineStrong: "#453e54",
-      ink: "#f1ece4", inkMuted: "#b3aa9e", inkFaint: "#7d7469",
-      accent: "#e8a44a", accentHover: "#f0b768", accentInk: "#1c1408", accentSoft: "#3a2a17",
-      success: "#6cc08f", warning: "#e8b45a", danger: "#f28b7d", focus: "#b8a2e0",
+      bg: "#0e0c0b", surface: "rgba(255,255,255,0.05)", surfaceRaised: "#1b1816", surfaceSunken: "rgba(255,255,255,0.07)", line: "rgba(255,255,255,0.1)", lineStrong: "rgba(255,255,255,0.2)",
+      primary: "#f4efe4", primaryInk: "#1d1611",
+      ink: "#f4efe4", inkMuted: "rgba(244,239,228,0.66)", inkFaint: "rgba(244,239,228,0.42)",
+      accent: "#f0b768", accentHover: "#f5c787", accentInk: "#1d1611", accentSoft: "rgba(240,183,104,0.14)",
+      success: "#7fd0a0", warning: "#f0b768", danger: "#f28b7d", focus: "#b8a2e0",
+      glow: ["#7a3b2a", "#3b3a6b", "#6b4a1f"],
     },
     aurora: ["#e8a44a", "#d9645a", "#7b5ea7"],
   },
-  radius: { sm: 6, md: 10, lg: 16, xl: 24 },
+  radius: { sm: 6, md: 10, lg: 16, xl: 24, "2xl": 28, pill: 999 },
   font: { display: "Fraunces", sans: "Inter" },
   type: { xs: 12, sm: 14, base: 15, lg: 18, xl: 20, "2xl": 24, "3xl": 30, "4xl": 36 },
 } as const;

@@ -23,7 +23,7 @@ export default async function ClubsPage() {
             <li key={club.id}>
               <Link
                 href={`/clubs/${club.id}`}
-                className="flex h-full flex-col gap-2 rounded-lg border border-line bg-surface p-5 shadow-sm transition-colors hover:border-line-strong"
+                className="flex h-full flex-col gap-2 glass rounded-2xl p-6 transition-colors hover:border-line-strong"
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-display text-lg font-semibold">{club.name}</span>

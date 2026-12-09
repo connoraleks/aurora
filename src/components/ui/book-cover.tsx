@@ -1,5 +1,23 @@
 import { cn } from "@/lib/cn";
 
+// Deep, bookish tones for covers we don't have, picked by title so each book keeps its own.
+const PLACEHOLDER_TONES = [
+  ["#7a3b2a", "#24130f"],
+  ["#2d4a3e", "#0f1a16"],
+  ["#5a1f24", "#160809"],
+  ["#3b3a6b", "#121226"],
+  ["#6b4a1f", "#1d140a"],
+  ["#4a5560", "#14181c"],
+  ["#6b2f4a", "#1c0c14"],
+  ["#2f4f6b", "#0d1620"],
+] as const;
+
+function toneFor(title: string) {
+  let h = 0;
+  for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PLACEHOLDER_TONES[h % PLACEHOLDER_TONES.length];
+}
+
 /**
  * Cover image, or a typographic placeholder when there isn't one.
  * Always has meaningful alt text (the old app used alt="" everywhere).
@@ -16,15 +34,29 @@ export function BookCover({
   className?: string;
 }) {
   const alt = `Cover of ${title}${authors?.length ? ` by ${authors.join(", ")}` : ""}`;
-  const frame = cn("aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-sm shadow-md", className);
+  // Callers size covers with a width class; only fall back to w-24 when they don't.
+  const sized = className?.split(/\s+/).some((c) => /^(?:[a-z]+:)?w-/.test(c));
+  const frame = cn("aspect-[2/3] shrink-0 overflow-hidden rounded-[6px] shadow-md ring-1 ring-white/10", !sized && "w-24", className);
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- covers come from Google Books / Open Library
     return <img src={src} alt={alt} className={cn(frame, "object-cover")} />;
   }
+  const [from, to] = toneFor(title);
   return (
-    <div role="img" aria-label={alt} className={cn(frame, "bg-aurora flex flex-col justify-between p-2 text-white")}>
-      <span className="font-display text-[13px] leading-tight font-semibold [text-wrap:balance]">{title}</span>
-      {authors?.[0] && <span className="text-[10px] opacity-80">{authors[0]}</span>}
+    <div
+      role="img"
+      aria-label={alt}
+      className={cn(frame, "relative flex flex-col justify-end gap-1 p-2.5 text-white @container")}
+      style={{ background: `linear-gradient(160deg, ${from}, ${to})` }}
+    >
+      <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgb(255_255_255/0.18),transparent_60%)]" />
+      {/* Tiny covers (lists) show just the colour; the alt text carries the title. */}
+      <span className="relative hidden font-display text-[13px] leading-tight font-semibold [text-wrap:balance] @[4.5rem]:block @[8rem]:text-base">
+        {title}
+      </span>
+      {authors?.[0] && (
+        <span className="relative hidden truncate text-[9px] tracking-[0.12em] uppercase opacity-70 @[4.5rem]:block">{authors[0]}</span>
+      )}
     </div>
   );
 }
