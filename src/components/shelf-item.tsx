@@ -1,0 +1,25 @@
+import Link from "next/link";
+import { BookCover } from "@/components/ui/book-cover";
+import { ProgressBar } from "@/components/ui/progress";
+import { describeProgress } from "@/domain/progress";
+import type { BookRow, ShelfEntry } from "@/lib/data";
+
+/** One book on a shelf: cover, title and progress. Links to the book page. */
+export function ShelfItem({ entry }: { entry: ShelfEntry & { book: BookRow } }) {
+  const { book } = entry;
+  return (
+    <Link href={`/books/${book.id}`} className="group flex gap-4 rounded-md py-3">
+      <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-12" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="truncate font-medium group-hover:text-accent">{book.title}</span>
+        <span className="truncate text-sm text-ink-muted">{book.authors.join(", ")}</span>
+        {entry.status === "reading" && (
+          <span className="flex items-center gap-3">
+            <ProgressBar value={entry.progress_percent} label={`${book.title} progress`} className="max-w-48" />
+            <span className="shrink-0 text-xs text-ink-faint">{describeProgress(entry.format, entry.progress_percent)}</span>
+          </span>
+        )}
+      </span>
+    </Link>
+  );
+}

@@ -65,3 +65,34 @@ export async function revokeInviteAction(formData: FormData) {
   await supabase.from("club_invites").update({ revoked_at: new Date().toISOString() }).eq("id", id);
   revalidatePath(`/clubs/${clubId}`);
 }
+
+const clubBookStatusSchema = z.object({
+  clubId: z.uuid(),
+  clubBookId: z.uuid(),
+  status: z.enum(["current", "upcoming", "finished", "remove"]),
+});
+
+/** Admins move a club book between up next, reading now and finished. */
+export async function setClubBookStatusAction(formData: FormData) {
+  const { clubId, clubBookId, status } = clubBookStatusSchema.parse({
+    clubId: formData.get("clubId"),
+    clubBookId: formData.get("clubBookId"),
+    status: formData.get("status"),
+  });
+  const supabase = await createClient();
+  if (status === "remove") {
+    await supabase.from("club_books").delete().eq("id", clubBookId).eq("club_id", clubId);
+  } else {
+    if (status === "current") {
+      await supabase
+        .from("club_books")
+        .update({ status: "finished" })
+        .eq("club_id", clubId)
+        .eq("status", "current")
+        .neq("id", clubBookId);
+    }
+    // RLS lets only club admins change these.
+    await supabase.from("club_books").update({ status }).eq("id", clubBookId).eq("club_id", clubId);
+  }
+  revalidatePath(`/clubs/${clubId}`);
+}

@@ -1,0 +1,136 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { BookCover } from "@/components/ui/book-cover";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
+import type { BookCandidate } from "@/domain/book-search";
+import { addBookAction, type FormState } from "../actions";
+
+const selectClass = "h-10 rounded-md border border-line bg-surface px-3 text-[15px] text-ink";
+
+/** Where an added book goes: your shelf (with a status) or a club's list. */
+function PlacementFields({ clubId }: { clubId?: string }) {
+  if (clubId) {
+    return (
+      <>
+        <input type="hidden" name="clubId" value={clubId} />
+        <select name="clubStatus" aria-label="Add as" defaultValue="current" className={selectClass}>
+          <option value="current">Reading now</option>
+          <option value="upcoming">Up next</option>
+        </select>
+      </>
+    );
+  }
+  return (
+    <select name="status" aria-label="Shelf" defaultValue="reading" className={selectClass}>
+      <option value="reading">Reading</option>
+      <option value="want_to_read">Want to read</option>
+      <option value="finished">Finished</option>
+    </select>
+  );
+}
+
+export function BookSearch({ clubId }: { clubId?: string }) {
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<BookCandidate[]>([]);
+  const [searchStatus, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
+  const [state, action, pending] = useActionState<FormState, FormData>(addBookAction, {});
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setStatus("loading");
+      try {
+        const res = await fetch(`/api/v1/books/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        if (!res.ok) throw new Error(String(res.status));
+        const body = (await res.json()) as { results: BookCandidate[] };
+        setFound(body.results);
+        setStatus("done");
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") setStatus("error");
+      }
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  // Short queries don't search; hide whatever the last search showed.
+  const active = query.trim().length >= 2;
+  const status = active ? searchStatus : "idle";
+  const results = active ? found : [];
+
+  return (
+    <div className="flex flex-col gap-6">
+      {state.error && <Alert tone="danger">{state.error}</Alert>}
+
+      <Field label="Search by title, author or ISBN">
+        {(props) => (
+          <Input
+            {...props}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Piranesi, Susanna Clarke, 9781635575637…"
+            autoFocus
+          />
+        )}
+      </Field>
+
+      <div aria-live="polite" className="flex flex-col gap-3">
+        {status === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}
+        {status === "error" && <Alert tone="danger">Search isn&apos;t responding. Add the book by hand below.</Alert>}
+        {status === "done" && results.length === 0 && (
+          <p className="text-sm text-ink-muted">No matches. Try fewer words, or add it by hand below.</p>
+        )}
+        {results.length > 0 && (
+          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
+            {results.map((book) => (
+              <li key={`${book.openLibraryId ?? book.googleBooksId}-${book.isbn13}`} className="flex gap-4 p-4">
+                <BookCover title={book.title} authors={book.authors} src={book.coverUrl} className="w-14" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="font-display font-semibold">{book.title}</span>
+                  {book.subtitle && <span className="text-sm text-ink-muted">{book.subtitle}</span>}
+                  <span className="text-sm text-ink-muted">
+                    {[book.authors.join(", "), book.publishedYear, book.pageCount && `${book.pageCount} pages`]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <form action={action} className="mt-2 flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="candidate" value={JSON.stringify(book)} />
+                    <PlacementFields clubId={clubId} />
+                    <Button type="submit" size="sm" disabled={pending}>
+                      {clubId ? "Choose for club" : "Add"}
+                    </Button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <details className="rounded-lg border border-line bg-surface p-4">
+        <summary className="cursor-pointer text-sm font-medium">Can&apos;t find it? Add it by hand</summary>
+        <form action={action} className="mt-4 flex flex-col gap-4">
+          <Field label="Title">{(props) => <Input {...props} name="title" required maxLength={500} />}</Field>
+          <Field label="Author">{(props) => <Input {...props} name="author" maxLength={200} />}</Field>
+          <Field label="Pages" hint="Optional. Lets you log by page number.">
+            {(props) => <Input {...props} name="pages" type="number" min={1} max={50000} inputMode="numeric" />}
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <PlacementFields clubId={clubId} />
+            <Button type="submit" disabled={pending}>
+              {pending ? "Adding…" : "Add book"}
+            </Button>
+          </div>
+        </form>
+      </details>
+    </div>
+  );
+}
