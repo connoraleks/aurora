@@ -58,9 +58,15 @@ final class ProgressPolicyTests: XCTestCase {
         let recent = now.addingTimeInterval(-30)
         XCTAssertFalse(policy.shouldSync(percent: 10.5, lastSyncedPercent: 10, lastSyncedAt: recent, now: now))
         XCTAssertTrue(policy.shouldSync(percent: 11, lastSyncedPercent: 10, lastSyncedAt: recent, now: now))
-        XCTAssertTrue(policy.shouldSync(percent: 9, lastSyncedPercent: 10, lastSyncedAt: recent, now: now))
         let old = now.addingTimeInterval(-300)
         XCTAssertTrue(policy.shouldSync(percent: 10.5, lastSyncedPercent: 10, lastSyncedAt: old, now: now))
+    }
+
+    func testProgressPolicyNeverSyncsBackwards() {
+        XCTAssertFalse(policy.shouldSync(percent: 0.3, lastSyncedPercent: 62, lastSyncedAt: nil, force: true))
+        XCTAssertFalse(policy.shouldSync(percent: 61, lastSyncedPercent: 62, lastSyncedAt: Date.distantPast))
+        XCTAssertFalse(policy.shouldSync(percent: 9, lastSyncedPercent: 10, lastSyncedAt: now.addingTimeInterval(-30), now: now))
+        XCTAssertTrue(policy.shouldSync(percent: 63.5, lastSyncedPercent: 62, lastSyncedAt: nil))
     }
 
     func testFinishingAndForcing() {

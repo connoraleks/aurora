@@ -6,6 +6,9 @@ import Foundation
 /// send on meaningful movement rather than every page turn: at least one percentage
 /// point, finishing the book, or any change once a couple of minutes have passed.
 /// Closing the book or leaving the app forces a sync of whatever changed.
+///
+/// Only forward moves sync. Browsing back (the contents, a link, the start of the book)
+/// must never pull the reader's spoiler gate or the club's race line backwards.
 struct ProgressPolicy {
     var minimumStep: Double = 1.0
     var minimumInterval: TimeInterval = 120
@@ -26,7 +29,7 @@ struct ProgressPolicy {
         force: Bool = false
     ) -> Bool {
         guard let last = lastSyncedPercent else { return percent > 0 }
-        if percent == last { return false }
+        if percent <= last { return false }
         if force { return true }
         if percent >= 100 { return true }
         if abs(percent - last) >= minimumStep { return true }
