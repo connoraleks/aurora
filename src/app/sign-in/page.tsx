@@ -16,10 +16,6 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
       <div className="flex w-full max-w-sm flex-col gap-8">
         <Wordmark />
-        <div className="flex flex-col gap-2">
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Welcome in</h1>
-          <p className="text-ink-muted">Sign in with your password, or we&rsquo;ll email you a 6-digit code. New here? Use the code to create your account.</p>
-        </div>
         <SignInForm
           next={next}
           initialError={error}

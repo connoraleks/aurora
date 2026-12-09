@@ -1,15 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { MIN_PASSWORD_LENGTH } from "@/domain/auth";
 import { createClient } from "@/lib/supabase/client";
-import { passwordSignInAction, sendCodeAction, setPasswordAction, verifyCodeAction, type AuthResult } from "./actions";
+import {
+  continueWithEmailAction,
+  passwordSignInAction,
+  sendCodeAction,
+  setPasswordAction,
+  verifyCodeAction,
+  type AuthResult,
+  type ContinueResult,
+} from "./actions";
 
-type Step = { kind: "start" } | { kind: "code"; email: string } | { kind: "set-password"; email: string };
+/**
+ * Email first, like most apps: Apple/Google or an email; then a password if the account has
+ * one, otherwise a 6-digit code (which also creates new accounts). After a code sign-in we
+ * offer to add a password.
+ */
+type Step =
+  | { kind: "email" }
+  | { kind: "password"; email: string }
+  | { kind: "code"; email: string }
+  | { kind: "set-password"; email: string };
 
 const OFFLINE = "Couldn't reach Book Worms. Check your connection and try again.";
 
@@ -25,22 +42,23 @@ export function SignInForm({
   googleEnabled: boolean;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<Step>({ kind: "start" });
+  const [step, setStep] = useState<Step>({ kind: "email" });
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(initialError ? "That sign-in didn't work. Try again." : null);
   const [pending, setPending] = useState(false);
 
-  async function run(action: () => Promise<AuthResult>, onOk: (result: Extract<AuthResult, { ok: true }>) => void) {
+  async function run<R extends AuthResult | ContinueResult>(action: () => Promise<R>, onOk: (result: Extract<R, { ok: true }>) => void) {
     setPending(true);
     setError(null);
-    const result = await action().catch((): AuthResult => ({ ok: false, error: OFFLINE }));
-    if (!result.ok) {
-      setPending(false);
-      setError(result.error);
-      return;
-    }
-    onOk(result);
+    const result = await action().catch(() => ({ ok: false, error: OFFLINE }) as R);
     setPending(false);
+    if (!result.ok) return setError(result.error);
+    onOk(result as Extract<R, { ok: true }>);
+  }
+
+  function go(next: Step) {
+    setError(null);
+    setStep(next);
   }
 
   function finish() {
@@ -49,31 +67,40 @@ export function SignInForm({
     router.refresh();
   }
 
-  function signInWithPassword(event: FormEvent<HTMLFormElement>) {
+  function submitEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get("password") ?? "");
-    if (!password) return sendCode();
-    void run(() => passwordSignInAction(email, password), finish);
-  }
-
-  function sendCode() {
+    const address = email.trim().toLowerCase();
     void run(
-      () => sendCodeAction(email),
-      () => setStep({ kind: "code", email: email.trim().toLowerCase() }),
+      () => continueWithEmailAction(address),
+      (result) => go({ kind: result.method, email: address }),
     );
   }
 
-  function verifyCode(event: FormEvent<HTMLFormElement>) {
+  function submitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step.kind !== "password") return;
+    const password = String(new FormData(event.currentTarget).get("password") ?? "");
+    void run(() => passwordSignInAction(step.email, password), finish);
+  }
+
+  function emailCode(address: string) {
+    void run(
+      () => sendCodeAction(address),
+      () => go({ kind: "code", email: address }),
+    );
+  }
+
+  function submitCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step.kind !== "code") return;
     const code = String(new FormData(event.currentTarget).get("code") ?? "");
     void run(
       () => verifyCodeAction(step.email, code),
-      (result) => (result.hasPassword ? finish() : setStep({ kind: "set-password", email: step.email })),
+      (result) => (result.hasPassword ? finish() : go({ kind: "set-password", email: step.email })),
     );
   }
 
-  function savePassword(event: FormEvent<HTMLFormElement>) {
+  function submitNewPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get("new-password") ?? "");
     void run(() => setPasswordAction(password), finish);
@@ -92,43 +119,91 @@ export function SignInForm({
     }
   }
 
+  const changeEmail = (
+    <button type="button" className="font-medium text-ink underline-offset-4 hover:underline" onClick={() => go({ kind: "email" })}>
+      Change
+    </button>
+  );
+
   return (
     <div className="flex flex-col gap-6">
+      {step.kind === "email" && <Heading title="Welcome in">Sign in or create an account.</Heading>}
+      {step.kind === "password" && (
+        <Heading title="Welcome back">
+          {step.email} · {changeEmail}
+        </Heading>
+      )}
+      {step.kind === "code" && (
+        <Heading title="Check your email">
+          We sent a 6-digit code to {step.email}. {changeEmail}
+        </Heading>
+      )}
+      {step.kind === "set-password" && <Heading title="Add a password?">Sign in faster next time, on any device.</Heading>}
+
       {error && <Alert tone="danger">{error}</Alert>}
 
-      {step.kind === "start" && (
-        <form key="start" onSubmit={signInWithPassword} className="flex flex-col gap-4">
-          <Field label="Email">
-            {(props) => (
-              <Input
-                {...props}
-                name="email"
-                type="email"
-                autoComplete="username"
-                inputMode="email"
-                required
-                autoFocus
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            )}
-          </Field>
-          <Field label="Password" hint="No password yet? Leave it blank and we'll email you a code.">
-            {(props) => <Input {...props} name="password" type="password" autoComplete="current-password" />}
+      {step.kind === "email" && (
+        <>
+          {(appleEnabled || googleEnabled) && (
+            <div className="flex flex-col gap-3">
+              {appleEnabled && (
+                <Button variant="secondary" size="lg" disabled={pending} onClick={() => oauth("apple")}>
+                  Continue with Apple
+                </Button>
+              )}
+              {googleEnabled && (
+                <Button variant="secondary" size="lg" disabled={pending} onClick={() => oauth("google")}>
+                  Continue with Google
+                </Button>
+              )}
+              <div className="flex items-center gap-3 text-xs text-ink-faint">
+                <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+              </div>
+            </div>
+          )}
+          <form key="email" onSubmit={submitEmail} className="flex flex-col gap-4">
+            <Field label="Email">
+              {(props) => (
+                <Input
+                  {...props}
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  inputMode="email"
+                  required
+                  autoFocus
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              )}
+            </Field>
+            <Button type="submit" size="lg" disabled={pending}>
+              {pending ? "One moment…" : "Continue"}
+            </Button>
+          </form>
+        </>
+      )}
+
+      {step.kind === "password" && (
+        <form key="password" onSubmit={submitPassword} className="flex flex-col gap-4">
+          {/* Lets password managers match the saved login. */}
+          <input type="email" name="username" autoComplete="username" value={step.email} readOnly hidden />
+          <Field label="Password">
+            {(props) => <Input {...props} name="password" type="password" autoComplete="current-password" required autoFocus />}
           </Field>
           <Button type="submit" size="lg" disabled={pending}>
             {pending ? "Signing in…" : "Sign in"}
           </Button>
-          <Button variant="ghost" size="sm" disabled={pending || !email.includes("@")} onClick={sendCode}>
-            Email me a code instead
+          <Button variant="ghost" size="sm" disabled={pending} onClick={() => emailCode(step.email)}>
+            Forgot it? Email me a code
           </Button>
         </form>
       )}
 
       {step.kind === "code" && (
-        // The key makes React mount a fresh input, so the email value isn't carried into the code box.
-        <form key="code" onSubmit={verifyCode} className="flex flex-col gap-4" noValidate>
-          <Field label="6-digit code" hint={<>Sent to {step.email}. It expires in an hour.</>}>
+        // The key makes React mount a fresh input, so nothing typed earlier carries over.
+        <form key="code" onSubmit={submitCode} className="flex flex-col gap-4" noValidate>
+          <Field label="Code">
             {(props) => (
               <Input
                 {...props}
@@ -143,21 +218,16 @@ export function SignInForm({
             )}
           </Field>
           <Button type="submit" size="lg" disabled={pending}>
-            {pending ? "Checking…" : "Sign in"}
+            {pending ? "Checking…" : "Continue"}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => (setStep({ kind: "start" }), setError(null))}>
-            Back
+          <Button variant="ghost" size="sm" disabled={pending} onClick={() => emailCode(step.email)}>
+            Send a new code
           </Button>
         </form>
       )}
 
       {step.kind === "set-password" && (
-        <form key="set-password" onSubmit={savePassword} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="font-display text-xl font-semibold">Skip the code next time?</h2>
-            <p className="text-sm text-ink-muted">Add a password and your password manager can sign you in on any device.</p>
-          </div>
-          {/* Tells password managers which account this password belongs to. */}
+        <form key="set-password" onSubmit={submitNewPassword} className="flex flex-col gap-4">
           <input type="email" name="username" autoComplete="username" value={step.email} readOnly hidden />
           <Field label="New password" hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
             {(props) => (
@@ -172,24 +242,15 @@ export function SignInForm({
           </Button>
         </form>
       )}
+    </div>
+  );
+}
 
-      {(appleEnabled || googleEnabled) && step.kind === "start" && (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-3 text-xs text-ink-faint">
-            <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
-          </div>
-          {appleEnabled && (
-            <Button variant="secondary" size="lg" disabled={pending} onClick={() => oauth("apple")}>
-              Continue with Apple
-            </Button>
-          )}
-          {googleEnabled && (
-            <Button variant="secondary" size="lg" disabled={pending} onClick={() => oauth("google")}>
-              Continue with Google
-            </Button>
-          )}
-        </div>
-      )}
+function Heading({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
+      <p className="text-ink-muted">{children}</p>
     </div>
   );
 }

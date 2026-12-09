@@ -2,6 +2,11 @@
 
 Book Worms accounts work the same on the website and in the iPhone app.
 
+The flow is "email first": Apple/Google, or an email and **Continue**. Accounts with a password then
+get a password box (`public.sign_in_method`); new and passwordless accounts are emailed a 6-digit
+code, which also creates the account. After a code sign-in we offer to add a password. That lookup
+reveals whether an address has a password here, an accepted trade-off for a small friends app.
+
 | Way in | Web | iPhone | Setup |
 |---|---|---|---|
 | Email + password | ✓ | ✓ | None. Offered right after an email-code sign-in, and under Profile → Sign-in (web) or the account menu → Set a password (app). |

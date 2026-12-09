@@ -16,6 +16,22 @@ function failure(error: { status?: number; code?: string; message: string }, fal
   return { ok: false, error: fallback };
 }
 
+export type ContinueResult = { ok: true; method: "password" | "code" } | { ok: false; error: string };
+
+/**
+ * Email-first: accounts with a password get a password box; new and passwordless accounts are
+ * emailed a code straight away, so there is no separate sign-up.
+ */
+export async function continueWithEmailAction(email: string): Promise<ContinueResult> {
+  const parsed = emailSchema.safeParse(email.trim().toLowerCase());
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("sign_in_method", { p_email: parsed.data });
+  if (data === "password") return { ok: true, method: "password" };
+  const sent = await sendCodeAction(parsed.data);
+  return sent.ok ? { ok: true, method: "code" } : sent;
+}
+
 export async function sendCodeAction(email: string): Promise<AuthResult> {
   const parsed = emailSchema.safeParse(email.trim().toLowerCase());
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -43,10 +59,7 @@ export async function passwordSignInAction(email: string, password: string): Pro
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: parsedEmail.data, password });
   if (error) {
-    return failure(
-      error,
-      "That email and password don't match. If you haven't set a password yet, email yourself a code instead.",
-    );
+    return failure(error, "That password isn't right. Try again, or email yourself a code.");
   }
   return { ok: true, hasPassword: true };
 }

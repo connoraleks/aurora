@@ -18,10 +18,10 @@ struct SetPasswordView: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
-                Text(isOffer ? "Skip the code next time?" : (auth.hasPassword ? "Change password" : "Set a password"))
+                Text(isOffer ? "Add a password?" : (auth.hasPassword ? "Change password" : "Set a password"))
                     .font(Theme.display(28))
                     .foregroundStyle(Theme.ink)
-                Text("Add a password and iCloud Keychain can sign you in here and on the website.")
+                Text("Sign in faster next time, on any device.")
                     .foregroundStyle(Theme.inkMuted)
                 if case .signedIn(_, let email) = auth.state, let email {
                     // Tells AutoFill which account the new password belongs to.

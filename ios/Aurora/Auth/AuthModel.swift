@@ -70,6 +70,15 @@ final class AuthModel {
 
     // MARK: Email
 
+    enum SignInMethod { case password, code }
+
+    /// Email-first sign-in: accounts with a password get a password box; new and passwordless
+    /// accounts are emailed a code (which also creates the account).
+    func signInMethod(for email: String) async throws -> SignInMethod {
+        let method: String = try await client.rpc("sign_in_method", params: ["p_email": email]).execute().value
+        return method == "password" ? .password : .code
+    }
+
     func signIn(email: String, password: String) async throws {
         _ = try await client.auth.signIn(email: email, password: password)
     }
