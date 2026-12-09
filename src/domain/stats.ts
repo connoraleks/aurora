@@ -355,9 +355,11 @@ export function estimateFinish(
   const none = { remaining, percentPerDay: null, daysLeft: null, finishDate: null };
   if (left === 0) return none;
 
+  // Sort by the instant, not the day: callers pass newest-first or oldest-first lists,
+  // and within one day the last entry has to win.
   const sorted = [...bookEvents]
-    .map((e) => ({ percent: e.percent, date: dayKey(e.createdAt, timeZone) }))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    .map((e) => ({ percent: e.percent, date: dayKey(e.createdAt, timeZone) }));
   const windowStart = addDays(today, -PACE_WINDOW_DAYS);
   const before = sorted.filter((e) => e.date < windowStart).at(-1);
   const inWindow = sorted.filter((e) => e.date >= windowStart);

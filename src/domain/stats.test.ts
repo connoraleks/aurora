@@ -221,6 +221,16 @@ describe("estimateFinish", () => {
     expect(estimateFinish([at(40, "2027-03-10")], { ...paper, startedOn: "2027-03-07" }, "2027-03-11", "UTC").daysLeft).toBe(6);
   });
 
+  it("uses the last entry of a day, whatever order the entries come in", () => {
+    const newestFirst = [
+      { percent: 40, createdAt: "2027-03-10T21:00:00Z" },
+      { percent: 30, createdAt: "2027-03-10T09:00:00Z" },
+      { percent: 10, createdAt: "2027-03-01T20:00:00Z" },
+    ];
+    const est = estimateFinish(newestFirst, paper, "2027-03-11", "UTC");
+    expect(est.percentPerDay).toBeCloseTo(3, 5); // 10% -> 40% over 10 days
+  });
+
   it("phrases near finishes", () => {
     const soon = { remaining: "", percentPerDay: 50, daysLeft: 1, finishDate: "2027-03-12" };
     expect(describeFinish(soon, "2027-03-11")).toBe("Could finish tomorrow");
