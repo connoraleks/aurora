@@ -1,0 +1,202 @@
+import CryptoKit
+import Foundation
+
+public struct EPUBResource: Hashable {
+    public let index: Int
+    /// Zip path.
+    public let href: String
+    public let mediaType: String
+
+    public init(index: Int, href: String, mediaType: String) {
+        self.index = index
+        self.href = href
+        self.mediaType = mediaType
+    }
+}
+
+public enum EPUBError: LocalizedError, Equatable {
+    case notAZip
+    case missingContainer
+    case missingPackage
+    case protected
+    case malformedChapter(href: String, detail: String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .notAZip: return "This file isn't an EPUB."
+        case .missingContainer, .missingPackage: return "This EPUB is missing parts it needs to open."
+        case .protected: return "This book is DRM-protected."
+        case .malformedChapter(let href, _): return "The chapter \(href) couldn't be read."
+        }
+    }
+}
+
+/// One chapter's parsed XHTML and the stylesheets that apply to it, in cascade order.
+public struct ChapterDOM {
+    public let resource: EPUBResource
+    public let root: XMLNode
+    public let stylesheets: [CSSStylesheet]
+    public let basePath: String
+    /// Raw stylesheet text in document order (linked sheets, then `<style>` blocks as they appear).
+    public let styleTexts: [String]
+
+    public init(resource: EPUBResource, root: XMLNode, stylesheets: [CSSStylesheet], basePath: String, styleTexts: [String] = []) {
+        self.resource = resource
+        self.root = root
+        self.stylesheets = stylesheets
+        self.basePath = basePath
+        self.styleTexts = styleTexts
+    }
+
+    public var body: XMLNode? { root.first { $0.name == "body" } }
+}
+
+/// An opened EPUB: metadata, reading order, contents, and access to its resources.
+public final class EPUBDocument: @unchecked Sendable {
+    public let url: URL
+    public let metadata: EPUBMetadata
+    public let readingOrder: [EPUBResource]
+    public let tableOfContents: [TOCEntry]
+    public let isProtected: Bool
+    /// Stable key for this book's local data (positions, highlights): its unique identifier,
+    /// or a hash of the file when it has none.
+    public let bookKey: String
+
+    private let zip: ZipContainer
+    private let package: OPFPackage
+    private let encryption: EncryptionInfo
+    private let images = NSCache<NSString, PlatformImage>()
+
+    public static func open(url: URL) throws -> EPUBDocument {
+        try EPUBDocument(url: url)
+    }
+
+    private init(url: URL) throws {
+        self.url = url
+        do {
+            zip = try ZipContainer(url: url)
+        } catch {
+            throw EPUBError.notAZip
+        }
+        guard let containerData = try? zip.data(at: "META-INF/container.xml") else { throw EPUBError.missingContainer }
+        guard let packagePath = try? ContainerParser.packagePath(from: containerData),
+              let packageData = try? zip.data(at: packagePath),
+              let package = try? OPFParser.parse(packageData, packagePath: packagePath)
+        else { throw EPUBError.missingPackage }
+        self.package = package
+
+        if let encryptionData = try? zip.data(at: "META-INF/encryption.xml") {
+            encryption = (try? EncryptionInfo.parse(encryptionData, packagePath: packagePath)) ?? .none
+        } else {
+            encryption = .none
+        }
+        isProtected = encryption.isProtected
+        if isProtected { throw EPUBError.protected }
+
+        metadata = package.metadata
+        var order: [EPUBResource] = []
+        for item in package.spine {
+            guard let manifestItem = package.manifest[item.idref], zip.contains(manifestItem.href) else { continue }
+            order.append(EPUBResource(index: order.count, href: manifestItem.href, mediaType: manifestItem.mediaType))
+        }
+        readingOrder = order
+
+        var toc: [TOCEntry] = []
+        if let nav = package.navPath, let data = try? zip.data(at: nav) {
+            toc = (try? NavParser.parseNav(data, navPath: nav)) ?? []
+        }
+        if toc.isEmpty, let ncx = package.ncxPath, let data = try? zip.data(at: ncx) {
+            toc = (try? NavParser.parseNCX(data, ncxPath: ncx)) ?? []
+        }
+        tableOfContents = toc
+
+        if let identifier = package.uniqueIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines), !identifier.isEmpty {
+            bookKey = identifier
+        } else {
+            bookKey = Self.fileHashKey(url: url)
+        }
+    }
+
+    private static func fileHashKey(url: URL) -> String {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return "sha256:" + url.lastPathComponent }
+        defer { try? handle.close() }
+        let head = (try? handle.read(upToCount: 1 << 20)) ?? Data()
+        let size = (try? handle.seekToEnd()) ?? UInt64(head.count)
+        var hasher = SHA256()
+        hasher.update(data: head)
+        hasher.update(data: Data(String(size).utf8))
+        return "sha256:" + hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The bytes of a resource, de-obfuscated when it's an obfuscated font.
+    public func data(forHref href: String) throws -> Data {
+        let path = ZipContainer.normalize(href)
+        let data = try zip.data(at: path)
+        if let kind = encryption.obfuscatedFonts[path], let identifier = package.uniqueIdentifier {
+            return FontObfuscation.deobfuscate(data, key: FontObfuscation.key(forIdentifier: identifier, kind: kind), kind: kind)
+        }
+        return data
+    }
+
+    public func index(ofHref href: String) -> Int? {
+        let path = ZipContainer.normalize(href)
+        return readingOrder.first { $0.href == path }?.index
+    }
+
+    public func chapter(at index: Int) throws -> ChapterDOM {
+        let resource = readingOrder[index]
+        let root: XMLNode
+        do {
+            root = try XMLDocumentParser.parseLenient(try zip.data(at: resource.href))
+        } catch {
+            throw EPUBError.malformedChapter(href: resource.href, detail: String(describing: error))
+        }
+
+        var texts: [String] = []
+        var sheets: [CSSStylesheet] = []
+        var order = 0
+        let head = root.first { $0.name == "head" }
+        for node in head?.descendants() ?? [] where node.isElement {
+            var text: String?
+            var base = resource.href
+            if node.name == "link",
+               (node.attribute("rel") ?? "").lowercased().split(separator: " ").contains("stylesheet"),
+               let href = node.attribute("href")
+            {
+                base = ZipContainer.resolve(href: href, relativeTo: resource.href)
+                text = (try? zip.data(at: base)).map { String(decoding: $0, as: UTF8.self) }
+            } else if node.name == "style" {
+                text = node.textContent
+            }
+            guard let text else { continue }
+            texts.append(text)
+            let sheet = CSSStylesheet.parse(text, basePath: base, firstOrder: order)
+            order += sheet.rules.count + 1
+            sheets.append(sheet)
+        }
+        return ChapterDOM(resource: resource, root: root, stylesheets: sheets, basePath: resource.href, styleTexts: texts)
+    }
+
+    public func coverImageData() -> Data? {
+        if let path = package.coverImagePath, let data = try? zip.data(at: path) { return data }
+        if let item = package.manifest["cover"], item.mediaType.hasPrefix("image/"), let data = try? zip.data(at: item.href) {
+            return data
+        }
+        guard !readingOrder.isEmpty, let first = try? chapter(at: 0) else { return nil }
+        let image = first.root.first { node in
+            (node.name == "img" && node.attribute("src") != nil)
+                || (node.name == "image" && (node.attribute("xlink:href") ?? node.attribute("href")) != nil)
+        }
+        guard let image, let src = image.attribute("src") ?? image.attribute("xlink:href") ?? image.attribute("href") else { return nil }
+        return try? zip.data(at: ZipContainer.resolve(href: src, relativeTo: first.basePath))
+    }
+
+    /// A decoded image from the book, cached.
+    public func image(href: String) -> PlatformImage? {
+        let path = ZipContainer.normalize(href)
+        if let cached = images.object(forKey: path as NSString) { return cached }
+        guard let data = try? zip.data(at: path), let image = PlatformImage(data: data) else { return nil }
+        images.setObject(image, forKey: path as NSString)
+        return image
+    }
+}
