@@ -26,7 +26,7 @@ describe("backdropScale", () => {
 
 describe("preferredProgressMode", () => {
   it("uses time for audiobooks and the reader's unit otherwise", () => {
-    expect(preferredProgressMode("audiobook", "page")).toBe("time");
+    expect(preferredProgressMode("audiobook", "page")).toBe("left");
     expect(preferredProgressMode("ebook", "page")).toBe("page");
     expect(preferredProgressMode(null, "percent")).toBe("percent");
   });

@@ -176,7 +176,7 @@ const logSchema = z.object({
   shelfId: z.uuid(),
   bookId: z.uuid(),
   format: z.enum(["physical", "ebook", "audiobook"]),
-  mode: z.enum(["page", "percent", "time"]),
+  mode: z.enum(["page", "percent", "time", "left"]),
   position: z.string().max(40),
   total: z.string().max(40).optional(),
   note: z.string().trim().max(1000).optional(),

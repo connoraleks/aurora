@@ -61,7 +61,8 @@ export function describeProgress(format: ReadingFormat | null, percent: number):
   return `${Math.floor(p)}% ${verb}`;
 }
 
-export type ProgressMode = "page" | "percent" | "time";
+/** "left" is audiobook time remaining, which players such as Audible show more readily than time listened. */
+export type ProgressMode = "page" | "percent" | "time" | "left";
 
 export interface ProgressEntry {
   percent: number;
@@ -72,9 +73,9 @@ export interface ProgressEntry {
   totalSeconds: number | null;
 }
 
-/** The usual way to log each format. Ebooks can also log pages. */
+/** The usual way to log each format. Ebooks can also log pages; audiobooks default to time left. */
 export function defaultMode(format: ReadingFormat | null): ProgressMode {
-  return format === "audiobook" ? "time" : format === "ebook" ? "percent" : "page";
+  return format === "audiobook" ? "left" : format === "ebook" ? "percent" : "page";
 }
 
 /**
@@ -114,6 +115,21 @@ export function parseProgressEntry(
       if (positionSeconds == null) return { error: "Enter where you are, like 4:30 or 4h 30m." };
       if (!totalSeconds) return { error: "Enter the audiobook's length, like 10:05 or 10h 5m." };
       if (positionSeconds > totalSeconds) return { error: "That's past the end of the audiobook." };
+      return {
+        percent: toPercent({ kind: "time", positionSeconds, totalSeconds }),
+        page: null,
+        positionSeconds,
+        totalPages: null,
+        totalSeconds,
+      };
+    }
+    case "left": {
+      const leftSeconds = parseDuration(pos);
+      const totalSeconds = parseDuration(tot);
+      if (leftSeconds == null) return { error: "Enter the time left, like 6:12 or 6h 12m." };
+      if (!totalSeconds) return { error: "Enter the audiobook's length, like 10:05 or 10h 5m." };
+      if (leftSeconds > totalSeconds) return { error: "That's more time left than the whole audiobook." };
+      const positionSeconds = totalSeconds - leftSeconds;
       return {
         percent: toPercent({ kind: "time", positionSeconds, totalSeconds }),
         page: null,

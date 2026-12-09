@@ -26,7 +26,8 @@ const MODES_FOR: Record<ReadingFormat, { value: ProgressMode; label: string }[]>
     { value: "page", label: "Page" },
   ],
   audiobook: [
-    { value: "time", label: "Time" },
+    { value: "left", label: "Time left" },
+    { value: "time", label: "Time listened" },
     { value: "percent", label: "Percent" },
   ],
 };
@@ -136,6 +137,29 @@ export function ProgressLogger({
             defaultValue={shelf.total_seconds ? toClock(shelf.total_seconds) : ""}
           />
           <span>h:mm, or 4h 30m</span>
+        </div>
+      )}
+
+      {mode === "left" && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            <Input id="position" name="position" required placeholder="6:12" className="w-28" aria-label="Time left" />
+            <label htmlFor="position">left of</label>
+            <Input
+              id="total"
+              name="total"
+              required
+              placeholder="10:05"
+              className="w-28"
+              aria-label="Audiobook length"
+              defaultValue={shelf.total_seconds ? toClock(shelf.total_seconds) : ""}
+            />
+            <span>h:mm, or 6h 12m</span>
+          </div>
+          <p className="text-xs text-ink-muted">
+            Only seeing the chapter in Audible? In the player, tap ⋯ then Player settings and set the progress bar to the
+            whole title to see the book&apos;s time left. Use the time left at normal (1×) speed.
+          </p>
         </div>
       )}
 

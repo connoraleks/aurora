@@ -121,7 +121,7 @@ export function backdropScale(settings: Pick<UserSettings, "backdrop_style" | "b
 export function preferredProgressMode(
   format: (typeof FORMATS)[number] | null,
   unit: UserSettings["progress_unit"],
-): "page" | "percent" | "time" {
-  if (format === "audiobook") return "time";
+): "page" | "percent" | "time" | "left" {
+  if (format === "audiobook") return "left";
   return unit;
 }
