@@ -1,0 +1,85 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+
+export interface ActivityFormState {
+  error?: string;
+  ok?: string;
+}
+
+const startSchema = z.object({
+  clubId: z.uuid(),
+  title: z.string().trim().min(1, "Name the round.").max(120),
+  perMember: z.coerce.number().int().min(1).max(10),
+});
+
+export async function startRoundAction(_prev: ActivityFormState, formData: FormData): Promise<ActivityFormState> {
+  const parsed = startSchema.safeParse({
+    clubId: formData.get("clubId"),
+    title: formData.get("title"),
+    perMember: formData.get("perMember") ?? 2,
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the round details." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("book_rounds")
+    .insert({ club_id: parsed.data.clubId, title: parsed.data.title, nominations_per_member: parsed.data.perMember });
+  if (error) {
+    return { error: error.code === "23505" ? "Finish the open round first." : "Only club admins can start a round." };
+  }
+  revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
+  return {};
+}
+
+const roundRef = z.object({ clubId: z.uuid(), roundId: z.uuid() });
+
+export async function advanceRoundAction(_prev: ActivityFormState, formData: FormData): Promise<ActivityFormState> {
+  const { clubId, roundId } = roundRef.parse({ clubId: formData.get("clubId"), roundId: formData.get("roundId") });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("advance_round", { p_round: roundId });
+  if (error) return { error: error.message.includes("at least one") ? "Nominate at least one book first." : "Couldn't move the round on." };
+  revalidatePath(`/clubs/${clubId}/vote`);
+  revalidatePath(`/clubs/${clubId}`);
+  return {};
+}
+
+export async function cancelRoundAction(formData: FormData) {
+  const { clubId, roundId } = roundRef.parse({ clubId: formData.get("clubId"), roundId: formData.get("roundId") });
+  const supabase = await createClient();
+  await supabase.from("book_rounds").delete().eq("id", roundId).eq("club_id", clubId);
+  revalidatePath(`/clubs/${clubId}/vote`);
+}
+
+export async function withdrawNominationAction(formData: FormData) {
+  const clubId = z.uuid().parse(formData.get("clubId"));
+  const nominationId = z.uuid().parse(formData.get("nominationId"));
+  const supabase = await createClient();
+  await supabase.from("round_nominations").delete().eq("id", nominationId);
+  revalidatePath(`/clubs/${clubId}/vote`);
+}
+
+const ballotSchema = z.object({
+  clubId: z.uuid(),
+  roundId: z.uuid(),
+  ranking: z.array(z.uuid()).min(1, "Rank at least one book.").max(50),
+});
+
+export async function castBallotAction(_prev: ActivityFormState, formData: FormData): Promise<ActivityFormState> {
+  let ranking: unknown;
+  try {
+    ranking = JSON.parse(String(formData.get("ranking") ?? "[]"));
+  } catch {
+    return { error: "Couldn't read your ranking." };
+  }
+  const parsed = ballotSchema.safeParse({ clubId: formData.get("clubId"), roundId: formData.get("roundId"), ranking });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check your ranking." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("round_ballots")
+    .upsert({ round_id: parsed.data.roundId, ranking: parsed.data.ranking }, { onConflict: "round_id,user_id" });
+  if (error) return { error: "Voting is closed for this round." };
+  revalidatePath(`/clubs/${parsed.data.clubId}/vote`);
+  return { ok: "Vote saved. You can change it until the round closes." };
+}

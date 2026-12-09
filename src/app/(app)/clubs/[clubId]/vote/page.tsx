@@ -1,0 +1,175 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { BookCover } from "@/components/ui/book-cover";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { getClub, getRound, getRounds, type RoundDetail } from "@/lib/data";
+import { getViewer } from "@/lib/supabase/server";
+import { cancelRoundAction, withdrawNominationAction } from "./actions";
+import { Ballot } from "./ballot";
+import { AdvanceRoundButton, StartRoundForm } from "./round-controls";
+
+export const metadata: Metadata = { title: "Vote" };
+
+const STATUS_COPY = {
+  nominating: { badge: "Nominating", help: "Suggest books for the club. When everyone's had a say, an admin opens voting." },
+  voting: { badge: "Voting", help: "Rank the books, favourite first. Results stay hidden until the round closes." },
+  closed: { badge: "Closed", help: "" },
+} as const;
+
+function Results({ detail }: { detail: RoundDetail }) {
+  const byId = new Map(detail.nominations.map((n) => [n.id, n]));
+  const max = Math.max(1, ...detail.results.map((r) => r.points));
+  return (
+    <ol className="flex flex-col gap-3">
+      {detail.results.map((r, i) => {
+        const n = byId.get(r.nomination_id);
+        if (!n) return null;
+        return (
+          <li key={r.nomination_id} className="flex items-center gap-3">
+            <span className="w-5 text-sm text-ink-faint">{i + 1}</span>
+            <BookCover title={n.book.title} authors={n.book.authors} src={n.book.cover_url} className="w-8" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex items-center gap-2 text-sm font-medium">
+                {n.book.title}
+                {i === 0 && <Badge tone="success">Winner</Badge>}
+              </span>
+              <span className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
+                <span className="bg-aurora block h-full rounded-full" style={{ width: `${(r.points / max) * 100}%` }} />
+              </span>
+            </span>
+            <span className="text-xs text-ink-muted tabular-nums">
+              {r.points} pts · {r.first_place} first
+            </span>
+          </li>
+        );
+      })}
+      {detail.results[0] && (
+        <p className="text-xs text-ink-faint">
+          {detail.results[0].ballots} {detail.results[0].ballots === 1 ? "ballot" : "ballots"}. Ranked-choice (Borda): with N books, a
+          1st place is worth N points, 2nd N−1, and so on.
+        </p>
+      )}
+    </ol>
+  );
+}
+
+export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vote">) {
+  const { clubId } = await params;
+  const [club, rounds, viewer] = await Promise.all([getClub(clubId), getRounds(clubId), getViewer()]);
+  if (!club) notFound();
+  const isAdmin = club.myRole !== "member";
+  const open = rounds.find((r) => r.status !== "closed");
+  const openDetail = open ? await getRound(open.id) : null;
+  const lastClosed = rounds.find((r) => r.status === "closed");
+  const lastDetail = lastClosed ? await getRound(lastClosed.id) : null;
+  const myNominations = openDetail?.nominations.filter((n) => n.nominated_by === viewer?.id).length ?? 0;
+
+  return (
+    <>
+      <PageHeader eyebrow={club.name} title="Pick the next book" description="Nominate, rank, and let the count decide." />
+      <div className="flex flex-col gap-6">
+        {!openDetail ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>No round open</CardTitle>
+            </CardHeader>
+            <CardBody>
+              {isAdmin ? <StartRoundForm clubId={club.id} /> : <p className="text-sm text-ink-muted">An admin can start the next round.</p>}
+            </CardBody>
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col gap-1">
+                <CardTitle>{openDetail.round.title}</CardTitle>
+                <p className="text-sm text-ink-muted">{STATUS_COPY[openDetail.round.status].help}</p>
+              </div>
+              <Badge tone="accent">{STATUS_COPY[openDetail.round.status].badge}</Badge>
+            </CardHeader>
+            <CardBody className="flex flex-col gap-6">
+              {openDetail.round.status === "nominating" && (
+                <>
+                  {openDetail.nominations.length === 0 ? (
+                    <EmptyState title="No nominations yet">Be the first to suggest something.</EmptyState>
+                  ) : (
+                    <ul className="flex flex-col divide-y divide-line">
+                      {openDetail.nominations.map((n) => (
+                        <li key={n.id} className="flex items-center gap-3 py-3">
+                          <BookCover title={n.book.title} authors={n.book.authors} src={n.book.cover_url} className="w-10" />
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate font-medium">{n.book.title}</span>
+                            <span className="truncate text-sm text-ink-muted">
+                              {n.book.authors.join(", ")} · nominated by {n.nominator?.display_name ?? "a member"}
+                            </span>
+                            {n.pitch && <span className="text-sm text-ink-muted italic">“{n.pitch}”</span>}
+                          </span>
+                          {(n.nominated_by === viewer?.id || isAdmin) && (
+                            <form action={withdrawNominationAction}>
+                              <input type="hidden" name="clubId" value={club.id} />
+                              <input type="hidden" name="nominationId" value={n.id} />
+                              <Button type="submit" size="sm" variant="ghost">
+                                {n.nominated_by === viewer?.id ? "Withdraw" : "Remove"}
+                              </Button>
+                            </form>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {myNominations < openDetail.round.nominations_per_member ? (
+                      <ButtonLink href={`/books/add?club=${club.id}&round=${openDetail.round.id}`} size="sm">
+                        Nominate a book
+                      </ButtonLink>
+                    ) : (
+                      <span className="text-sm text-ink-muted">You&apos;ve used your nominations.</span>
+                    )}
+                    <span className="text-xs text-ink-faint">
+                      {myNominations}/{openDetail.round.nominations_per_member} used
+                    </span>
+                  </div>
+                </>
+              )}
+
+              {openDetail.round.status === "voting" && (
+                <Ballot clubId={club.id} roundId={openDetail.round.id} nominations={openDetail.nominations} initial={openDetail.myBallot} />
+              )}
+
+              {isAdmin && (
+                <div className="flex flex-wrap items-start gap-3 border-t border-line pt-5">
+                  <AdvanceRoundButton
+                    clubId={club.id}
+                    roundId={openDetail.round.id}
+                    label={openDetail.round.status === "nominating" ? "Open voting" : "Close and pick the winner"}
+                  />
+                  <form action={cancelRoundAction}>
+                    <input type="hidden" name="clubId" value={club.id} />
+                    <input type="hidden" name="roundId" value={openDetail.round.id} />
+                    <Button type="submit" size="sm" variant="ghost">
+                      Cancel round
+                    </Button>
+                  </form>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        )}
+
+        {lastDetail && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Last round: {lastDetail.round.title}</CardTitle>
+            </CardHeader>
+            <CardBody>
+              {lastDetail.results.length === 0 ? <p className="text-sm text-ink-muted">No votes were cast.</p> : <Results detail={lastDetail} />}
+            </CardBody>
+          </Card>
+        )}
+      </div>
+    </>
+  );
+}

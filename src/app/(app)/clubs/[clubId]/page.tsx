@@ -11,7 +11,8 @@ import { ButtonLink, Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
 import { formatMeetingTime } from "@/domain/meetings";
 import { describeProgress } from "@/domain/progress";
-import { getClub, getMembersProgress } from "@/lib/data";
+import { PollCard, isPollOpen } from "@/components/poll-card";
+import { getClub, getMembersProgress, getPolls, getRounds } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
@@ -34,6 +35,9 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       )
     : [];
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
+  const [polls, rounds] = await Promise.all([getPolls(club.id, 5), getRounds(club.id)]);
+  const openPolls = polls.filter((p) => isPollOpen(p)).slice(0, 2);
+  const openRound = rounds.find((r) => r.status !== "closed");
   const memberName = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
 
   return (
@@ -196,6 +200,38 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         </div>
 
         <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Club activity</CardTitle>
+            </CardHeader>
+            <CardBody className="flex flex-col gap-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium">Next book vote</span>
+                  <span className="text-xs text-ink-muted">
+                    {openRound
+                      ? openRound.status === "nominating"
+                        ? `${openRound.title}: nominations open`
+                        : `${openRound.title}: voting open`
+                      : "No round open"}
+                  </span>
+                </div>
+                <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant={openRound ? "primary" : "secondary"}>
+                  {openRound ? (openRound.status === "voting" ? "Vote" : "Nominate") : "View"}
+                </ButtonLink>
+              </div>
+              {viewer &&
+                openPolls.map((poll) => (
+                  <div key={poll.id} className="border-t border-line pt-4">
+                    <PollCard poll={poll} clubId={club.id} viewerId={viewer.id} canManage={false} />
+                  </div>
+                ))}
+              <ButtonLink href={`/clubs/${club.id}/polls`} size="sm" variant="ghost" className="self-start">
+                {openPolls.length ? "All polls" : "Start a poll"}
+              </ButtonLink>
+            </CardBody>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>Members</CardTitle>

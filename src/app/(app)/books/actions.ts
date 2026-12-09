@@ -39,6 +39,9 @@ const placementSchema = z.object({
   status: z.enum(["reading", "want_to_read", "finished"]).default("reading"),
   clubId: z.union([z.literal(""), z.uuid()]).default(""),
   clubStatus: z.enum(["current", "upcoming"]).default("current"),
+  // Or a nomination in a club's book round.
+  roundId: z.union([z.literal(""), z.uuid()]).default(""),
+  pitch: z.string().trim().max(500).default(""),
 });
 
 async function upsertBook(c: z.infer<typeof candidateSchema>) {
@@ -96,12 +99,32 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
     status: formData.get("status") || undefined,
     clubId: formData.get("clubId") || undefined,
     clubStatus: formData.get("clubStatus") || undefined,
+    roundId: formData.get("roundId") || undefined,
+    pitch: formData.get("pitch") || undefined,
   });
   if (!place.success) return { error: "Invalid choice." };
 
   const bookId = await upsertBook(candidate);
   if (!bookId) return { error: "Couldn't save that book. Try again." };
   const supabase = await createClient();
+
+  if (place.data.roundId && place.data.clubId) {
+    const { error } = await supabase
+      .from("round_nominations")
+      .insert({ round_id: place.data.roundId, book_id: bookId, pitch: place.data.pitch || null });
+    if (error) {
+      return {
+        error:
+          error.code === "23505"
+            ? "That book is already nominated."
+            : error.message.includes("all your nominations")
+              ? "You've used all your nominations for this round."
+              : "Nominations are closed for this round.",
+      };
+    }
+    revalidatePath(`/clubs/${place.data.clubId}/vote`);
+    redirect(`/clubs/${place.data.clubId}/vote`);
+  }
 
   if (place.data.clubId) {
     const clubId = place.data.clubId;

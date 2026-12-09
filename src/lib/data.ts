@@ -386,3 +386,113 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
     myShelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Book rounds (ranked voting) and polls
+// ---------------------------------------------------------------------------
+
+export type RoundStatus = "nominating" | "voting" | "closed";
+
+export interface RoundRow {
+  id: string;
+  club_id: string;
+  title: string;
+  status: RoundStatus;
+  nominations_per_member: number;
+  winner_book_id: string | null;
+  created_at: string;
+  closed_at: string | null;
+}
+
+export interface NominationRow {
+  id: string;
+  book_id: string;
+  nominated_by: string | null;
+  pitch: string | null;
+  book: BookRow;
+  nominator: Pick<Profile, "display_name"> | null;
+}
+
+export interface RoundResult {
+  nomination_id: string;
+  book_id: string;
+  points: number;
+  first_place: number;
+  ballots: number;
+}
+
+export interface RoundDetail {
+  round: RoundRow;
+  nominations: NominationRow[];
+  myBallot: string[] | null;
+  results: RoundResult[];
+}
+
+const ROUND_COLUMNS = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at";
+
+export async function getRounds(clubId: string): Promise<RoundRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("book_rounds")
+    .select(ROUND_COLUMNS)
+    .eq("club_id", clubId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) throw error;
+  return (data ?? []) as RoundRow[];
+}
+
+export async function getRound(roundId: string): Promise<RoundDetail | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const supabase = await createClient();
+  const { data: round } = await supabase.from("book_rounds").select(ROUND_COLUMNS).eq("id", roundId).maybeSingle();
+  if (!round) return null;
+  const [noms, ballot, results] = await Promise.all([
+    supabase
+      .from("round_nominations")
+      .select(`id, book_id, nominated_by, pitch, book:books!inner(${BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(display_name)`)
+      .eq("round_id", roundId)
+      .order("created_at"),
+    supabase.from("round_ballots").select("ranking").eq("round_id", roundId).eq("user_id", viewer.id).maybeSingle(),
+    round.status === "closed" ? supabase.rpc("round_results", { p_round: roundId }) : Promise.resolve({ data: [] }),
+  ]);
+  return {
+    round: round as RoundRow,
+    nominations: (noms.data ?? []) as unknown as NominationRow[],
+    myBallot: (ballot.data?.ranking as string[] | undefined) ?? null,
+    results: ((results.data ?? []) as RoundResult[]).map((r) => ({
+      ...r,
+      points: Number(r.points),
+      first_place: Number(r.first_place),
+      ballots: Number(r.ballots),
+    })),
+  };
+}
+
+export interface PollRow {
+  id: string;
+  question: string;
+  allow_multiple: boolean;
+  closes_at: string | null;
+  closed_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  creator: Pick<Profile, "display_name"> | null;
+  options: { id: string; label: string; position: number }[];
+  votes: { option_id: string; user_id: string }[];
+}
+
+export async function getPolls(clubId: string, limit = 10): Promise<PollRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("polls")
+    .select(
+      "id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)",
+    )
+    .eq("club_id", clubId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return ((data ?? []) as unknown as PollRow[]).map((p) => ({ ...p, options: [...p.options].sort((a, b) => a.position - b.position) }));
+}

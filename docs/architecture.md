@@ -42,6 +42,7 @@
 | Reading | `books`, `user_books`, `progress_events`, `club_books` | `books` is shared metadata only (Google Books / Open Library / Hardcover ids). Progress is an append-only log in pages, percent or audio seconds, normalised to a percent. The latest event updates the shelf. |
 | Meetings | `meetings`, `meeting_rsvps` | Stored in UTC with the organiser's IANA timezone for display and `.ics` (`/clubs/:id/meetings/:id/ics`, membership enforced by RLS). Times are typed in the organiser's zone and converted in `src/domain/meetings.ts`. |
 | Discussion | `comments` | Anchored to a percent (and optional chapter label). |
+| Club activity | `book_rounds`, `round_nominations`, `round_ballots`, `polls`, `poll_options`, `poll_votes` | Rounds go nominating → voting → closed via `advance_round()`, which tallies Borda points (`round_results()`) and adds the winner to `club_books`. Ballots are private; totals appear only once closed. Polls are created with `create_poll()`; single-choice votes replace the previous one. |
 | Moderation | `reports` (+ `blocks`, `profiles.filter_profanity`) | Club content reports route to that club's admins; user and club reports go to operators via the service role. |
 
 Books are added through `upsert_book()`, which matches on ISBN, Open Library or Google Books id
@@ -72,5 +73,5 @@ when the viewer has it on.
 
 ## Not here yet (later work)
 
-Porting features from the old app (rounds and ranked voting, quotes, polls, badges), meeting reminders, friends UI, imports, notifications, the moderation queue,
+Porting features from the old app (quotes, prompts, ratings and reviews, badges), meeting reminders, friends UI, imports, notifications, the moderation queue,
 and the data migration from the old MongoDB backups.

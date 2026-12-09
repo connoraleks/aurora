@@ -11,7 +11,16 @@ import { addBookAction, type FormState } from "../actions";
 const selectClass = "h-10 rounded-md border border-line bg-surface px-3 text-[15px] text-ink";
 
 /** Where an added book goes: your shelf (with a status) or a club's list. */
-function PlacementFields({ clubId }: { clubId?: string }) {
+function PlacementFields({ clubId, roundId }: { clubId?: string; roundId?: string }) {
+  if (clubId && roundId) {
+    return (
+      <>
+        <input type="hidden" name="clubId" value={clubId} />
+        <input type="hidden" name="roundId" value={roundId} />
+        <Input name="pitch" maxLength={500} placeholder="Why this one? (optional)" aria-label="Pitch" className="h-10 w-64" />
+      </>
+    );
+  }
   if (clubId) {
     return (
       <>
@@ -32,7 +41,7 @@ function PlacementFields({ clubId }: { clubId?: string }) {
   );
 }
 
-export function BookSearch({ clubId }: { clubId?: string }) {
+export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: string }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<BookCandidate[]>([]);
   const [searchStatus, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
@@ -103,9 +112,9 @@ export function BookSearch({ clubId }: { clubId?: string }) {
                   </span>
                   <form action={action} className="mt-2 flex flex-wrap items-center gap-2">
                     <input type="hidden" name="candidate" value={JSON.stringify(book)} />
-                    <PlacementFields clubId={clubId} />
+                    <PlacementFields clubId={clubId} roundId={roundId} />
                     <Button type="submit" size="sm" disabled={pending}>
-                      {clubId ? "Choose for club" : "Add"}
+                      {roundId ? "Nominate" : clubId ? "Choose for club" : "Add"}
                     </Button>
                   </form>
                 </div>
@@ -124,7 +133,7 @@ export function BookSearch({ clubId }: { clubId?: string }) {
             {(props) => <Input {...props} name="pages" type="number" min={1} max={50000} inputMode="numeric" />}
           </Field>
           <div className="flex flex-wrap gap-2">
-            <PlacementFields clubId={clubId} />
+            <PlacementFields clubId={clubId} roundId={roundId} />
             <Button type="submit" disabled={pending}>
               {pending ? "Adding…" : "Add book"}
             </Button>
