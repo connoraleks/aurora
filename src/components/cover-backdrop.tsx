@@ -35,33 +35,33 @@ const DUST = [
 /**
  * Lore-style backdrop: the book you're reading, blown up and blurred behind the page, with
  * the rest of your shelf glowing in along the bottom, a few drifting dust specks and fine grain.
- * Anchored to the content column so very wide screens don't push the light into empty corners.
+ * Sized to the viewport so a phone, a tablet and a big monitor all get the same wash of colour.
  */
 export function CoverBackdrop({ book, shelf = [] }: { book: BackdropBook; shelf?: BackdropBook[] }) {
   const glow = shelf.slice(0, 6);
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-bg">
-      <div className="relative mx-auto h-full max-w-[90rem]">
+      <div className="relative h-full">
         <div
-          className="absolute -top-48 left-1/2 h-[52rem] w-[min(120vw,84rem)] -translate-x-[58%]"
+          className="absolute -top-[max(12rem,12vw)] left-1/2 h-[max(52rem,62vw)] w-[max(84rem,100vw)] -translate-x-[58%]"
           style={{
             opacity: "var(--backdrop-opacity)",
             maskImage: "radial-gradient(closest-side, #000 35%, transparent)",
             WebkitMaskImage: "radial-gradient(closest-side, #000 35%, transparent)",
           }}
         >
-          <CoverWash book={book} className="size-full scale-110 blur-[90px] saturate-150" />
+          <CoverWash book={book} className="size-full scale-110 blur-[max(90px,7vw)] saturate-150" />
         </div>
 
         <div
-          className="absolute top-32 -right-24 size-[34rem] rounded-full blur-[140px]"
+          className="absolute top-[15vh] -right-[10vw] size-[max(34rem,45vw)] rounded-full blur-[140px]"
           style={{ background: "var(--glow-2)", opacity: "var(--glow-opacity)" }}
         />
 
         {glow.map((b, i) => (
           <div
             key={`${b.title}-${i}`}
-            className="absolute -bottom-40 size-[28rem] overflow-hidden rounded-full blur-[100px] saturate-150"
+            className="absolute -bottom-[18vh] size-[max(28rem,30vw)] overflow-hidden rounded-full blur-[max(100px,6vw)] saturate-150"
             style={{ left: `${-6 + i * (100 / Math.max(glow.length, 1))}%`, opacity: "var(--shelf-glow-opacity)" }}
           >
             <CoverWash book={b} className="size-full" />
