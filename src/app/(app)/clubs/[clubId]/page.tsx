@@ -9,17 +9,15 @@ import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
 import { ButtonLink, Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
+import { formatMeetingTime } from "@/domain/meetings";
 import { describeProgress } from "@/domain/progress";
 import { getClub, getMembersProgress } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
+import { RsvpButtons, rsvpCounts } from "./meetings/rsvp-buttons";
 
 export const metadata: Metadata = { title: "Club" };
-
-function formatMeeting(startsAt: string, timeZone: string) {
-  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(startsAt));
-}
 
 export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">) {
   const { clubId } = await params;
@@ -153,19 +151,39 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           <Card>
             <CardHeader>
               <CardTitle>Upcoming meetings</CardTitle>
+              <span className="flex gap-1">
+                <ButtonLink href={`/clubs/${club.id}/meetings`} variant="ghost" size="sm">
+                  All
+                </ButtonLink>
+                {isAdmin && (
+                  <ButtonLink href={`/clubs/${club.id}/meetings/new`} variant="secondary" size="sm">
+                    Schedule
+                  </ButtonLink>
+                )}
+              </span>
             </CardHeader>
-            <CardBody>
+            <CardBody className="pt-1">
               {club.meetings.length === 0 ? (
-                <EmptyState title="Nothing scheduled">Meeting scheduling and RSVPs are next on the list.</EmptyState>
+                <EmptyState title="Nothing scheduled">
+                  {isAdmin ? "Schedule the next meeting and members can RSVP." : "An admin will schedule the next one."}
+                </EmptyState>
               ) : (
                 <ul className="flex flex-col divide-y divide-line">
                   {club.meetings.map((m) => (
-                    <li key={m.id} className="flex flex-col gap-0.5 py-3">
-                      <span className="font-medium">{m.title}</span>
-                      <span className="text-sm text-ink-muted">
-                        {formatMeeting(m.starts_at, m.timezone)}
-                        {m.location ? ` · ${m.location}` : ""}
-                      </span>
+                    <li key={m.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <Link href={`/clubs/${club.id}/meetings/${m.id}`} className="flex flex-col gap-0.5 hover:text-accent">
+                        <span className="font-medium">{m.title}</span>
+                        <span className="text-sm text-ink-muted">
+                          {formatMeetingTime(m.starts_at, m.timezone, { withZone: true })}
+                          {m.location ? ` · ${m.location}` : ""}
+                        </span>
+                        <span className="text-xs text-ink-faint">{rsvpCounts(m.rsvps)}</span>
+                      </Link>
+                      <RsvpButtons
+                        clubId={club.id}
+                        meetingId={m.id}
+                        mine={m.rsvps.find((r) => r.user_id === viewer?.id)?.response ?? null}
+                      />
                     </li>
                   ))}
                 </ul>

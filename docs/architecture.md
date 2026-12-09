@@ -40,7 +40,7 @@
 | People | `profiles`, `friendships`, `blocks` | Profile auto-created on sign-up. One friendship row per pair. A block hides both people from each other everywhere and ends the friendship. |
 | Clubs | `clubs`, `club_memberships`, `club_invites` | Invites expire (default 7 days, max 90), have a use limit, a role, and can be revoked. Only the owner can mint admin invites. |
 | Reading | `books`, `user_books`, `progress_events`, `club_books` | `books` is shared metadata only (Google Books / Open Library / Hardcover ids). Progress is an append-only log in pages, percent or audio seconds, normalised to a percent. The latest event updates the shelf. |
-| Meetings | `meetings`, `meeting_rsvps` | Stored in UTC with the organiser's IANA timezone for display and `.ics`. |
+| Meetings | `meetings`, `meeting_rsvps` | Stored in UTC with the organiser's IANA timezone for display and `.ics` (`/clubs/:id/meetings/:id/ics`, membership enforced by RLS). Times are typed in the organiser's zone and converted in `src/domain/meetings.ts`. |
 | Discussion | `comments` | Anchored to a percent (and optional chapter label). |
 | Moderation | `reports` (+ `blocks`, `profiles.filter_profanity`) | Club content reports route to that club's admins; user and club reports go to operators via the service role. |
 
@@ -66,5 +66,5 @@ mirrors the rule for UI copy.
 
 ## Not here yet (later work)
 
-Porting features from the old app (rounds and ranked voting, quotes, polls, badges), meetings UI with `.ics`, discussion UI, friends UI, imports, notifications, the moderation queue,
+Porting features from the old app (rounds and ranked voting, quotes, polls, badges), meeting reminders, discussion UI, friends UI, imports, notifications, the moderation queue,
 and the data migration from the old MongoDB backups.

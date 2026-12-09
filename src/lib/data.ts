@@ -74,7 +74,14 @@ export interface ClubDetail {
   myRole: ClubRole;
   members: { user_id: string; role: ClubRole; joined_at: string; profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null }[];
   invites: { id: string; code: string; role: ClubRole; expires_at: string; max_uses: number | null; use_count: number }[];
-  meetings: { id: string; title: string; starts_at: string; timezone: string; location: string | null }[];
+  meetings: {
+    id: string;
+    title: string;
+    starts_at: string;
+    timezone: string;
+    location: string | null;
+    rsvps: { user_id: string; response: "going" | "maybe" | "not_going" }[];
+  }[];
   currentBooks: {
     id: string;
     status: "upcoming" | "current" | "finished";
@@ -107,7 +114,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
       .order("created_at", { ascending: false }),
     supabase
       .from("meetings")
-      .select("id, title, starts_at, timezone, location")
+      .select("id, title, starts_at, timezone, location, rsvps:meeting_rsvps(user_id, response)")
       .eq("club_id", clubId)
       .gte("starts_at", new Date(Date.now() - 6 * 3600_000).toISOString())
       .order("starts_at")
@@ -252,4 +259,56 @@ export async function getMembersProgress(bookId: string, userIds: string[]): Pro
     .eq("book_id", bookId)
     .in("user_id", userIds);
   return (data ?? []).map((r) => ({ ...r, progress_percent: Number(r.progress_percent) })) as MemberProgress[];
+}
+
+// ---------------------------------------------------------------------------
+// Meetings
+// ---------------------------------------------------------------------------
+
+export type RsvpResponse = "going" | "maybe" | "not_going";
+
+export interface MeetingRow {
+  id: string;
+  club_id: string;
+  club_book_id: string | null;
+  title: string;
+  starts_at: string;
+  ends_at: string | null;
+  timezone: string;
+  location: string | null;
+  video_url: string | null;
+  notes: string | null;
+  updated_at: string;
+  rsvps: { user_id: string; response: RsvpResponse; profile: Pick<Profile, "display_name" | "avatar_url"> | null }[];
+  club_book: { book: { id: string; title: string } } | null;
+}
+
+const MEETING_COLUMNS =
+  "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(display_name, avatar_url)), club_book:club_books(book:books(id, title))";
+
+/** Upcoming (including ones that started in the last 6 hours) and recent past meetings. */
+export async function getClubMeetings(clubId: string): Promise<{ upcoming: MeetingRow[]; past: MeetingRow[] }> {
+  const supabase = await createClient();
+  const cutoff = new Date(Date.now() - 6 * 3600_000).toISOString();
+  const [upcoming, past] = await Promise.all([
+    supabase.from("meetings").select(MEETING_COLUMNS).eq("club_id", clubId).gte("starts_at", cutoff).order("starts_at"),
+    supabase
+      .from("meetings")
+      .select(MEETING_COLUMNS)
+      .eq("club_id", clubId)
+      .lt("starts_at", cutoff)
+      .order("starts_at", { ascending: false })
+      .limit(20),
+  ]);
+  if (upcoming.error) throw upcoming.error;
+  return {
+    upcoming: (upcoming.data ?? []) as unknown as MeetingRow[],
+    past: (past.data ?? []) as unknown as MeetingRow[],
+  };
+}
+
+export async function getMeeting(meetingId: string): Promise<MeetingRow | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("meetings").select(MEETING_COLUMNS).eq("id", meetingId).maybeSingle();
+  return (data as unknown as MeetingRow | null) ?? null;
 }
