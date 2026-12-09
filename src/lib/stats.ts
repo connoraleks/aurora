@@ -43,7 +43,29 @@ export interface ReadingStats {
 }
 
 // Plenty for years of daily logging; the query is the reader's own rows only.
-const MAX_EVENTS = 10_000;
+const MAX_EVENTS = 20_000;
+// Supabase's Data API returns at most 1,000 rows per request (max_rows), whatever
+// .limit() asks for, so events are read in pages.
+const PAGE_SIZE = 1_000;
+
+/** The reader's progress events, oldest first. Newest are read first, so a cap drops the oldest. */
+async function loadEvents(supabase: SupabaseClient, userId: string) {
+  type Row = { user_book_id: string; format: string; percent: number | string; source: string; created_at: string };
+  const rows: Row[] = [];
+  for (let from = 0; from < MAX_EVENTS; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("progress_events")
+      .select("user_book_id, format, percent, source, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as Row[]));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return rows.reverse();
+}
 
 /**
  * Everything the stats page shows, for one reader. Takes the Supabase client so the web
@@ -63,16 +85,10 @@ export async function loadReadingStats(
         "id, status, format, total_pages, total_seconds, progress_percent, started_on, finished_on, book:books!inner(page_count)",
       )
       .eq("user_id", userId),
-    supabase
-      .from("progress_events")
-      .select("user_book_id, format, percent, source, created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: true })
-      .limit(MAX_EVENTS),
+    loadEvents(supabase, userId),
     supabase.from("reading_goals").select("books").eq("user_id", userId).eq("year", year).maybeSingle(),
   ]);
   if (shelfRes.error) throw shelfRes.error;
-  if (eventsRes.error) throw eventsRes.error;
 
   type ShelfRow = {
     id: string;
@@ -101,12 +117,12 @@ export async function loadReadingStats(
     });
   }
 
-  const events: StatEvent[] = (eventsRes.data ?? []).map((e) => ({
-    userBookId: e.user_book_id as string,
+  const events: StatEvent[] = eventsRes.map((e) => ({
+    userBookId: e.user_book_id,
     format: e.format as StatEvent["format"],
     percent: Number(e.percent),
     source: e.source as StatEvent["source"],
-    createdAt: e.created_at as string,
+    createdAt: e.created_at,
   }));
 
   const days = dailyActivity(events, copies, timeZone);
