@@ -38,7 +38,7 @@ export function ReportButton({
     );
   }
   return (
-    <form action={action} className="mt-2 flex w-full max-w-md flex-col gap-2 rounded-md border border-line bg-surface p-3">
+    <form action={action} className="mt-2 flex w-full max-w-md flex-col gap-2 glass rounded-xl p-3">
       <input type="hidden" name="subjectType" value={subjectType} />
       <input type="hidden" name="subjectId" value={subjectId} />
       <fieldset className="flex flex-col gap-1.5">

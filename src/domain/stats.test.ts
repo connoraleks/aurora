@@ -3,6 +3,11 @@ import {
   addDays,
   dailyActivity,
   dayKey,
+  describeFinish,
+  estimateFinish,
+  projectedPercent,
+  describeGoalPace,
+  goalPace,
   formatHours,
   heatmap,
   streaks,
@@ -136,5 +141,57 @@ describe("yearSummary", () => {
     expect(formatHours(45 * 60)).toBe("45m");
     expect(formatHours(200 * 60)).toBe("3h 20m");
     expect(formatHours(12 * 3600 + 120)).toBe("12h");
+  });
+});
+
+describe("goalPace", () => {
+  it("compares finishes with an even pace through the year", () => {
+    // 1 July 2027 is day 182 of 365: an even pace for 24 books is ~11.97.
+    expect(goalPace(24, 12, "2027-07-01")).toMatchObject({ status: "on_track", delta: 0, percent: 50 });
+    expect(goalPace(24, 14, "2027-07-01")).toMatchObject({ status: "ahead", delta: 2 });
+    const behind = goalPace(24, 9, "2027-07-01");
+    expect(behind).toMatchObject({ status: "behind", delta: -2 });
+    expect(behind.perMonthNeeded).toBe(2.5);
+    expect(describeGoalPace(behind)).toBe("2 behind. About 2.5 a month gets you there.");
+    expect(describeGoalPace(goalPace(24, 14, "2027-12-09"))).toBe("8 behind, 10 to go before the year ends.");
+    expect(goalPace(24, 26, "2027-11-01")).toMatchObject({ status: "done", percent: 100, perMonthNeeded: 0 });
+    expect(describeGoalPace(goalPace(1, 1, "2027-01-02"))).toBe("Goal reached!");
+  });
+});
+
+describe("estimateFinish", () => {
+  const paper = { percent: 40, format: "physical" as const, pages: 300, seconds: null };
+  const at = (percent: number, date: string) => ({ percent, createdAt: `${date}T20:00:00Z` });
+
+  it("says what's left in the reader's units", () => {
+    expect(estimateFinish([], paper, "2027-03-10", "UTC").remaining).toBe("180 pages left");
+    expect(estimateFinish([], { percent: 75, format: "audiobook", pages: null, seconds: 36_000 }, "2027-03-10", "UTC").remaining).toBe("2h 30m left");
+    expect(estimateFinish([], { percent: 33.3, format: "ebook", pages: null, seconds: null }, "2027-03-10", "UTC").remaining).toBe("67% to go");
+  });
+
+  it("projects a finish date from the last month's pace", () => {
+    // 10% -> 40% over 10 days: 3% a day, 60% left = 20 days.
+    const est = estimateFinish([at(10, "2027-03-01"), at(25, "2027-03-05"), at(40, "2027-03-10")], paper, "2027-03-11", "UTC");
+    expect(est.percentPerDay).toBeCloseTo(3, 5);
+    expect(est).toMatchObject({ daysLeft: 20, finishDate: "2027-03-31" });
+    expect(describeFinish(est, "2027-03-11")).toBe("Done by Wed, Mar 31 at your pace");
+    expect(projectedPercent(est, 40, "2027-03-11", "2027-03-16")).toBe(55);
+  });
+
+  it("measures from the window start when older history exists, and gives up when stalled", () => {
+    const est = estimateFinish([at(0, "2027-01-01"), at(40, "2027-03-01")], paper, "2027-03-11", "UTC");
+    // 40% over the 30-day window: 1.33% a day, 60% left = 45 days.
+    expect(est.daysLeft).toBe(45);
+    expect(estimateFinish([at(40, "2027-03-01")], paper, "2027-03-11", "UTC").daysLeft).toBeNull();
+    expect(estimateFinish([at(40, "2027-01-01")], paper, "2027-03-11", "UTC").daysLeft).toBeNull();
+    // One entry, but the shelf says it was started 4 days before: 10% a day.
+    expect(estimateFinish([at(40, "2027-03-05")], { ...paper, startedOn: "2027-03-07" }, "2027-03-11", "UTC").daysLeft).toBeNull();
+    expect(estimateFinish([at(40, "2027-03-10")], { ...paper, startedOn: "2027-03-07" }, "2027-03-11", "UTC").daysLeft).toBe(6);
+  });
+
+  it("phrases near finishes", () => {
+    const soon = { remaining: "", percentPerDay: 50, daysLeft: 1, finishDate: "2027-03-12" };
+    expect(describeFinish(soon, "2027-03-11")).toBe("Could finish tomorrow");
+    expect(describeFinish({ ...soon, daysLeft: 4, finishDate: "2027-03-15" }, "2027-03-11")).toBe("Done by Monday at your pace");
   });
 });

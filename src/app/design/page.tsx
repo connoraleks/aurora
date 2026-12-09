@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Wordmark } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,7 @@ import { lockedMessage } from "@/domain/spoilers";
 export const metadata: Metadata = { title: "Design system" };
 
 const swatches = [
-  ["bg", "bg-bg"], ["surface", "bg-surface"], ["surface-sunken", "bg-surface-sunken"], ["line", "bg-line"],
+  ["bg", "bg-bg"], ["surface", "bg-surface"], ["primary", "bg-primary"], ["surface-sunken", "bg-surface-sunken"], ["line", "bg-line"],
   ["ink", "bg-ink"], ["ink-muted", "bg-ink-muted"], ["accent", "bg-accent"], ["accent-soft", "bg-accent-soft"],
   ["success", "bg-success"], ["warning", "bg-warning"], ["danger", "bg-danger"], ["aurora", "bg-aurora"],
 ] as const;
@@ -28,14 +29,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** Living style guide. Switch your OS to dark mode to see the Night theme. */
+/** Living style guide. Use the toggle to compare Night and Paper. */
 export default function DesignPage() {
   return (
     <div className="mx-auto max-w-4xl px-6 py-10">
-      <Wordmark />
+      <div className="flex items-center justify-between gap-4">
+        <Wordmark />
+        <ThemeToggle />
+      </div>
       <h1 className="mt-8 font-display text-4xl font-semibold tracking-tight">Aurora design system</h1>
       <p className="mt-2 max-w-prose text-ink-muted">
-        Warm paper by day, campfire night by dark mode. Fraunces for reading moments, Inter for everything you tap. The aurora
+        Sleek Night by default, warm Paper when you want light: glass panels over a soft glow, cream pill buttons. Fraunces for reading moments, Inter for everything you tap. The aurora
         gradient is reserved for progress and the brand.
       </p>
 

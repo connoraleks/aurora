@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContinueReading } from "@/components/continue-reading";
+import { ReadingGoal } from "@/components/reading-goal";
+import { ShelfItem } from "@/components/shelf-item";
+import { WeekBars, describeAmount, streakText } from "@/components/stats";
 import { Badge } from "@/components/ui/badge";
+import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
-import { ShelfItem } from "@/components/shelf-item";
-import { WeekBars, describeAmount, streakText } from "@/components/stats";
+import { describeGoalPace } from "@/domain/stats";
 import { getMyClubs, getMyProfile, getMyShelf } from "@/lib/data";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -14,9 +17,22 @@ import { getViewerTimeZone } from "@/lib/time-zone";
 
 export const metadata: Metadata = { title: "Home" };
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+function partOfDay(timeZone: string, now = new Date()) {
+  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now));
+  const weekday = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long" }).format(now);
+  const part = h < 5 ? "night" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
+  return { weekday, part, greeting: h < 5 ? "Up late" : `Good ${part}` };
+}
+
+function Chip({ children, href }: { children: React.ReactNode; href?: string }) {
+  const cls = "glass inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold text-ink";
+  return href ? (
+    <Link href={href} className={`${cls} hover:border-line-strong`}>
+      {children}
+    </Link>
+  ) : (
+    <span className={cls}>{children}</span>
+  );
 }
 
 export default async function HomePage() {
@@ -30,17 +46,77 @@ export default async function HomePage() {
   ]);
   const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
   const reading = shelf.filter((e) => e.status === "reading");
+  const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
+  const [current, ...otherReading] = reading;
   const firstName = profile?.display_name.split(" ")[0] ?? "reader";
+  const when = partOfDay(timeZone);
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Home"
-        title={`${greeting()}, ${firstName}`}
-        description="Here's what your clubs are up to."
-      />
+    <div className="flex flex-col gap-10">
+      <header className="flex flex-col gap-4">
+        <p className="text-xs font-semibold tracking-[0.2em] text-ink-faint uppercase">
+          {when.weekday} {when.part}
+        </p>
+        <h1 className="font-display text-5xl font-semibold tracking-tight text-balance text-ink sm:text-6xl">
+          {when.greeting}, <em className="font-normal">{firstName}.</em>
+        </h1>
+        {stats && (
+          <div className="flex flex-wrap gap-2">
+            <Chip href="/stats">
+              {stats.streaks.current > 0 ? `🔥 ${stats.streaks.current}-day streak` : "Start a streak today"}
+            </Chip>
+            {stats.goal && (
+              <Chip href="/stats">
+                {stats.goal.finished} of {stats.goal.target} books in {stats.year.year} ·{" "}
+                {describeGoalPace(stats.goal).split(".")[0]}
+              </Chip>
+            )}
+            {stats.thisWeek.activeDays > 0 && <Chip>{describeAmount(stats.thisWeek)} this week</Chip>}
+          </div>
+        )}
+      </header>
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+        {current ? (
+          <ContinueReading
+            entry={current}
+            othersReading={otherReading.length}
+            estimate={stats?.estimates[current.id]}
+            today={stats?.today}
+          />
+        ) : (
+          <EmptyState
+            title="Nothing on the go"
+            action={
+              <ButtonLink href="/books/add" size="sm">
+                Add a book
+              </ButtonLink>
+            }
+          >
+            Log pages, percent or audiobook time, whatever you&apos;re reading on.
+          </EmptyState>
+        )}
+
+        {stats && (
+          <Card>
+            <CardHeader>
+              <CardTitle>This week</CardTitle>
+              <Link href="/stats" className="text-sm text-ink-muted hover:text-ink">
+                Stats →
+              </Link>
+            </CardHeader>
+            <CardBody className="flex flex-col gap-5 pt-4">
+              <p className="text-sm text-ink-muted">{streakText(stats.streaks.current, stats.streaks.atRisk)}</p>
+              <WeekBars days={stats.lastSevenDays} today={stats.today} />
+              <div className="border-t border-line pt-5">
+                <ReadingGoal year={stats.year.year} pace={stats.goal} compact />
+              </div>
+            </CardBody>
+          </Card>
+        )}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Your clubs</CardTitle>
@@ -48,7 +124,7 @@ export default async function HomePage() {
               New club
             </ButtonLink>
           </CardHeader>
-          <CardBody>
+          <CardBody className="pt-3">
             {clubs.length === 0 ? (
               <EmptyState
                 title="No clubs yet"
@@ -66,9 +142,9 @@ export default async function HomePage() {
                   <li key={club.id}>
                     <Link
                       href={`/clubs/${club.id}`}
-                      className="flex items-center justify-between gap-4 rounded-md py-3 hover:text-accent"
+                      className="flex items-center justify-between gap-4 py-3 hover:text-accent"
                     >
-                      <span className="font-medium">{club.name}</span>
+                      <span className="font-display text-lg font-semibold">{club.name}</span>
                       <span className="flex items-center gap-2 text-sm text-ink-muted">
                         {club.role !== "member" && <Badge tone="accent">{club.role}</Badge>}
                         {club.member_count} {club.member_count === 1 ? "member" : "members"}
@@ -81,57 +157,58 @@ export default async function HomePage() {
           </CardBody>
         </Card>
 
-        <div className="flex flex-col gap-6">
-          {stats && (
-            <Card>
-              <CardHeader>
-                <CardTitle>This week</CardTitle>
-                <ButtonLink href="/stats" variant="ghost" size="sm">
-                  Stats
-                </ButtonLink>
-              </CardHeader>
-              <CardBody className="flex flex-col gap-4 pt-3">
-                <p className="text-sm text-ink-muted">
-                  {streakText(stats.streaks.current, stats.streaks.atRisk)}
-                  {stats.thisWeek.activeDays > 0 && ` ${describeAmount(stats.thisWeek)} so far.`}
-                </p>
-                <WeekBars days={stats.lastSevenDays} today={stats.today} />
-              </CardBody>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Currently reading</CardTitle>
-              <ButtonLink href="/books/add" variant="ghost" size="sm">
-                Add
-              </ButtonLink>
-            </CardHeader>
-            <CardBody className="pt-2">
-              {reading.length === 0 ? (
-                <EmptyState
-                  title="Nothing on the go"
-                  action={
-                    <ButtonLink href="/books/add" size="sm">
-                      Add a book
-                    </ButtonLink>
-                  }
-                >
-                  Log pages, percent or audiobook time, whatever you&apos;re reading on.
-                </EmptyState>
-              ) : (
-                <ul className="flex flex-col divide-y divide-line">
-                  {reading.map((entry) => (
-                    <li key={entry.id}>
-                      <ShelfItem entry={entry} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardBody>
-          </Card>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Also reading</CardTitle>
+            <ButtonLink href="/books/add" variant="ghost" size="sm">
+              Add
+            </ButtonLink>
+          </CardHeader>
+          <CardBody className="pt-2">
+            {otherReading.length === 0 ? (
+              <p className="py-3 text-sm text-ink-muted">
+                Just the one for now. Add another if you read more than one book at a time.
+              </p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line">
+                {otherReading.map((entry) => (
+                  <li key={entry.id}>
+                    <ShelfItem entry={entry} estimate={stats?.estimates[entry.id]} today={stats?.today} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
       </div>
-    </>
+
+      {upNext.length > 0 && (
+        <section aria-labelledby="up-next" className="flex flex-col gap-4">
+          <div className="flex items-baseline justify-between">
+            <h2 id="up-next" className="font-display text-xl font-semibold">
+              Up next
+            </h2>
+            <Link href="/shelf" className="text-sm text-ink-muted hover:text-ink">
+              Shelf →
+            </Link>
+          </div>
+          <ul className="grid grid-cols-3 gap-4 sm:grid-cols-6">
+            {upNext.map((e) => (
+              <li key={e.id}>
+                <Link href={`/books/${e.book.id}`} className="group flex flex-col gap-2">
+                  <BookCover
+                    title={e.book.title}
+                    authors={e.book.authors}
+                    src={e.book.cover_url}
+                    className="w-full transition-transform group-hover:-translate-y-1"
+                  />
+                  <span className="truncate text-sm text-ink-muted group-hover:text-ink">{e.book.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }

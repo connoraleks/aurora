@@ -208,6 +208,8 @@ export interface BookPage {
   shelf: ShelfEntry | null;
   events: ProgressEventRow[];
   clubReads: { id: string; status: string; club: { id: string; name: string } }[];
+  /** The next club meeting about this book, if any of the reader's clubs has one. */
+  nextMeeting: { id: string; title: string; starts_at: string; club_id: string } | null;
 }
 
 export async function getBookPage(bookId: string): Promise<BookPage | null> {
@@ -222,6 +224,18 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     // RLS limits club_books to clubs the viewer belongs to.
     supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
   ]);
+
+  const clubBookIds = ((clubReads.data ?? []) as { id: string }[]).map((cr) => cr.id);
+  const { data: nextMeeting } = clubBookIds.length
+    ? await supabase
+        .from("meetings")
+        .select("id, title, starts_at, club_id")
+        .in("club_book_id", clubBookIds)
+        .gt("starts_at", new Date().toISOString())
+        .order("starts_at")
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
 
   let events: ProgressEventRow[] = [];
   if (shelf.data) {
@@ -239,6 +253,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     shelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
     events,
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
+    nextMeeting: (nextMeeting as BookPage["nextMeeting"]) ?? null,
   };
 }
 
@@ -598,6 +613,8 @@ export interface PersonPage {
   blockedByMe: boolean;
   sharedClubs: { id: string; name: string }[];
   reading: (ShelfEntry & { book: BookRow })[];
+  /** This calendar year's goal and finishes, when the viewer can see their shelf and they set one. */
+  goal: { year: number; books: number; finished: number } | null;
 }
 
 export async function getPerson(username: string): Promise<PersonPage | null> {
@@ -611,7 +628,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     .maybeSingle();
   if (!person) return null;
 
-  const [friendship, block, theirClubs, myClubs, shelf] = await Promise.all([
+  const year = new Date().getUTCFullYear();
+  const [friendship, block, theirClubs, myClubs, shelf, goal, finished] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -627,6 +645,15 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .in("status", ["reading", "finished"])
       .order("updated_at", { ascending: false })
       .limit(12),
+    // RLS returns these only to people who can see the shelf.
+    supabase.from("reading_goals").select("books").eq("user_id", person.id).eq("year", year).maybeSingle(),
+    supabase
+      .from("user_books")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", person.id)
+      .eq("status", "finished")
+      .gte("finished_on", `${year}-01-01`)
+      .lte("finished_on", `${year}-12-31`),
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
@@ -643,6 +670,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       ...e,
       progress_percent: Number(e.progress_percent),
     })),
+    goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
   };
 }
 

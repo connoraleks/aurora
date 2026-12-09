@@ -2,10 +2,21 @@ import Link from "next/link";
 import { BookCover } from "@/components/ui/book-cover";
 import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress } from "@/domain/progress";
+import { describeFinish, type FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfEntry } from "@/lib/data";
 
 /** One book on a shelf: cover, title and progress. Links to the book page. */
-export function ShelfItem({ entry }: { entry: ShelfEntry & { book: BookRow } }) {
+export function ShelfItem({
+  entry,
+  estimate,
+  today,
+}: {
+  entry: ShelfEntry & { book: BookRow };
+  /** Time left and finish date, when the caller has the reader's pace. */
+  estimate?: FinishEstimate;
+  today?: string;
+}) {
+  const finish = estimate && today ? describeFinish(estimate, today) : null;
   const { book } = entry;
   return (
     <Link href={`/books/${book.id}`} className="group flex gap-4 rounded-md py-3">
@@ -17,6 +28,12 @@ export function ShelfItem({ entry }: { entry: ShelfEntry & { book: BookRow } }) 
           <span className="flex items-center gap-3">
             <ProgressBar value={entry.progress_percent} label={`${book.title} progress`} className="max-w-48" />
             <span className="shrink-0 text-xs text-ink-faint">{describeProgress(entry.format, entry.progress_percent)}</span>
+          </span>
+        )}
+        {entry.status === "reading" && estimate && (
+          <span className="truncate text-xs text-ink-muted">
+            {estimate.remaining}
+            {finish && ` · ${finish}`}
           </span>
         )}
       </span>

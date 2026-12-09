@@ -6,6 +6,7 @@ import { ShelfItem } from "@/components/shelf-item";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/field";
 import { getMyProfile, getPerson } from "@/lib/data";
@@ -69,6 +70,19 @@ export default async function PersonPage({ params }: PageProps<"/people/[usernam
           </div>
         )}
       </header>
+
+      {page.goal && (
+        <Card className="mb-6">
+          <CardBody className="flex items-center gap-4">
+            <GoalRing percent={Math.min(100, Math.round((page.goal.finished / page.goal.books) * 100))} size={56}>
+              <span className="text-sm font-semibold text-ink tabular-nums">{page.goal.finished}</span>
+            </GoalRing>
+            <p className="text-ink">
+              {page.goal.finished} of {page.goal.books} books toward {isMe ? "your" : "their"} {page.goal.year} goal
+            </p>
+          </CardBody>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

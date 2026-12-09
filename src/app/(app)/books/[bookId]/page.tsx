@@ -8,7 +8,9 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress, formatDuration } from "@/domain/progress";
+import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
 import { getBookPage, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { deleteProgressEventAction, removeFromShelfAction, shelveBookAction, updateShelfAction } from "../actions";
 import { ProgressLogger } from "./progress-logger";
 
@@ -31,9 +33,32 @@ const dateFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", 
 
 export default async function BookPage({ params }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
-  const page = await getBookPage(bookId);
+  const [page, timeZone] = await Promise.all([getBookPage(bookId), getViewerTimeZone()]);
   if (!page) notFound();
-  const { book, shelf, events, clubReads } = page;
+  const { book, shelf, events, clubReads, nextMeeting } = page;
+
+  const today = dayKey(new Date(), timeZone);
+  const estimate =
+    shelf?.status === "reading"
+      ? estimateFinish(
+          events.map((e) => ({ percent: e.percent, createdAt: e.created_at })),
+          {
+            percent: shelf.progress_percent,
+            format: shelf.format,
+            pages: shelf.total_pages ?? book.page_count,
+            seconds: shelf.total_seconds,
+            startedOn: shelf.started_on,
+          },
+          today,
+          timeZone,
+        )
+      : null;
+  const finish = estimate ? describeFinish(estimate, today) : null;
+  const meetingDay = nextMeeting ? dayKey(nextMeeting.starts_at, timeZone) : null;
+  const atMeeting = estimate && meetingDay && shelf ? projectedPercent(estimate, shelf.progress_percent, today, meetingDay) : null;
+  const meetingLabel = nextMeeting
+    ? new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(nextMeeting.starts_at))
+    : null;
 
   return (
     <>
@@ -78,7 +103,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
       ) : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="flex flex-col gap-6">
-            <Card>
+            <Card id="log" className="scroll-mt-24">
               <CardHeader>
                 <CardTitle>Your progress</CardTitle>
                 <Badge tone={shelf.status === "finished" ? "success" : "neutral"}>{STATUS_LABEL[shelf.status]}</Badge>
@@ -93,6 +118,25 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                     </span>
                   </div>
                   <ProgressBar value={shelf.progress_percent} label={`${book.title} progress`} />
+                  {estimate && (
+                    <p className="text-sm text-ink-muted">
+                      {estimate.remaining}
+                      {finish ? ` · ${finish}` : estimate.percentPerDay == null ? " · log a couple of times to see when you'll finish" : ""}
+                    </p>
+                  )}
+                  {nextMeeting && shelf.status === "reading" && (
+                    <p className="text-sm text-ink-muted">
+                      <Link href={`/clubs/${nextMeeting.club_id}/meetings/${nextMeeting.id}`} className="font-medium text-ink hover:text-accent">
+                        {nextMeeting.title}
+                      </Link>{" "}
+                      is {meetingLabel}.{" "}
+                      {atMeeting == null
+                        ? null
+                        : atMeeting >= 100
+                          ? "At your pace you'll have finished by then."
+                          : `At your pace you'll be about ${atMeeting}% through.`}
+                    </p>
+                  )}
                 </div>
                 <ProgressLogger shelf={shelf} bookPageCount={book.page_count} />
               </CardBody>

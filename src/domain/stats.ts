@@ -259,3 +259,135 @@ export function formatHours(seconds: number): string {
   const rest = m % 60;
   return h >= 10 || rest === 0 ? `${h}h` : `${h}h ${rest}m`;
 }
+
+export interface GoalPace {
+  target: number;
+  finished: number;
+  /** 0–100, for the progress ring. */
+  percent: number;
+  /** Books ahead (+) or behind (-) of an even pace, rounded toward zero. */
+  delta: number;
+  status: "done" | "ahead" | "on_track" | "behind";
+  /** Books a month needed from here to hit the target (0 once done). */
+  perMonthNeeded: number;
+}
+
+function isLeap(year: number) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/** How a yearly goal is going on `today` (YYYY-MM-DD, in the goal's year). */
+export function goalPace(target: number, finished: number, today: string): GoalPace {
+  const year = Number(today.slice(0, 4));
+  const dayOfYear = daysBetween(`${year}-01-01`, today) + 1;
+  const expected = (target * dayOfYear) / (isLeap(year) ? 366 : 365);
+  const raw = finished - expected;
+  const delta = raw >= 0 ? Math.floor(raw) : Math.ceil(raw);
+  const monthsLeft = 12 - Number(today.slice(5, 7)) + 1 - (Number(today.slice(8, 10)) - 1) / 31;
+  const remaining = Math.max(0, target - finished);
+  return {
+    target,
+    finished,
+    percent: Math.min(100, Math.round((finished / target) * 100)),
+    delta,
+    status: finished >= target ? "done" : delta >= 1 ? "ahead" : delta <= -1 ? "behind" : "on_track",
+    perMonthNeeded: remaining === 0 ? 0 : Math.round((remaining / Math.max(monthsLeft, 0.25)) * 10) / 10,
+  };
+}
+
+export function describeGoalPace(p: GoalPace): string {
+  switch (p.status) {
+    case "done":
+      return p.finished > p.target ? `Goal smashed, ${p.finished - p.target} over.` : "Goal reached!";
+    case "ahead":
+      return `${p.delta} ${p.delta === 1 ? "book" : "books"} ahead of schedule`;
+    case "behind": {
+      const left = p.target - p.finished;
+      // In the last month, "13.5 a month" reads oddly; say what's left instead.
+      if (p.perMonthNeeded >= left) return `${-p.delta} behind, ${left} to go before the year ends.`;
+      return `${-p.delta} behind. About ${p.perMonthNeeded} a month gets you there.`;
+    }
+    default:
+      return "Right on track";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Time left and finish estimates
+// ---------------------------------------------------------------------------
+
+export interface FinishEstimate {
+  /** "136 pages left", "3h 20m left" or "46% to go". */
+  remaining: string;
+  /** Percent of the book per day at the reader's recent pace, or null without enough history. */
+  percentPerDay: number | null;
+  daysLeft: number | null;
+  /** YYYY-MM-DD, in the reader's zone. */
+  finishDate: string | null;
+}
+
+const PACE_WINDOW_DAYS = 30;
+
+/**
+ * How much is left and, from the last month of entries for this book, when it'll be done.
+ * Pace counts calendar days up to today, so a stalled book slows its own estimate.
+ */
+export function estimateFinish(
+  bookEvents: readonly { percent: number; createdAt: string }[],
+  current: { percent: number; format: ReadingFormat | null; pages: number | null; seconds: number | null; startedOn?: string | null },
+  today: string,
+  timeZone: string,
+): FinishEstimate {
+  const left = Math.max(0, 100 - current.percent);
+  let remaining: string;
+  if (left === 0) remaining = "Finished";
+  else if (current.format === "audiobook" && current.seconds) remaining = `${formatHours((left / 100) * current.seconds)} left`;
+  else if (current.format !== "audiobook" && current.pages) {
+    const pages = Math.max(1, Math.round((left / 100) * current.pages));
+    remaining = `${formatCount(pages)} ${pages === 1 ? "page" : "pages"} left`;
+  } else remaining = `${Math.ceil(left)}% to go`;
+
+  const none = { remaining, percentPerDay: null, daysLeft: null, finishDate: null };
+  if (left === 0) return none;
+
+  const sorted = [...bookEvents]
+    .map((e) => ({ percent: e.percent, date: dayKey(e.createdAt, timeZone) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const windowStart = addDays(today, -PACE_WINDOW_DAYS);
+  const before = sorted.filter((e) => e.date < windowStart).at(-1);
+  const inWindow = sorted.filter((e) => e.date >= windowStart);
+  const latest = inWindow.at(-1);
+  if (!latest) return none;
+
+  // With no older entry, a recent start date counts as 0% on that day.
+  const started = !before && current.startedOn && current.startedOn >= windowStart && current.startedOn < inWindow[0].date;
+  const base = before ?? (started ? { percent: 0, date: current.startedOn! } : inWindow[0]);
+  const startDate = before ? windowStart : base.date;
+  const gain = latest.percent - base.percent;
+  const span = Math.max(1, daysBetween(startDate, today));
+  if (gain <= 0 || (!before && !started && inWindow.length < 2)) return none;
+
+  const percentPerDay = gain / span;
+  const daysLeft = Math.ceil(left / percentPerDay);
+  if (daysLeft > 365) return { ...none, percentPerDay };
+  return { remaining, percentPerDay, daysLeft, finishDate: addDays(today, daysLeft) };
+}
+
+/** Where the reader will be on `date` at their pace (for "by the meeting you'll be at 78%"). */
+export function projectedPercent(estimate: FinishEstimate, currentPercent: number, today: string, date: string): number | null {
+  if (estimate.percentPerDay == null) return null;
+  return Math.min(100, Math.round(currentPercent + estimate.percentPerDay * Math.max(0, daysBetween(today, date))));
+}
+
+/** "Done by Sat, Dec 13", "Could finish tomorrow", or null when there's no estimate. */
+export function describeFinish(estimate: FinishEstimate, today: string): string | null {
+  if (estimate.daysLeft == null || !estimate.finishDate) return null;
+  if (estimate.daysLeft <= 0 || estimate.finishDate === today) return "Could finish today";
+  if (estimate.daysLeft === 1) return "Could finish tomorrow";
+  const label = new Date(`${estimate.finishDate}T12:00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    weekday: estimate.daysLeft < 7 ? "long" : "short",
+    ...(estimate.daysLeft < 7 ? {} : { month: "short", day: "numeric" }),
+  });
+  return `Done by ${label} at your pace`;
+}
