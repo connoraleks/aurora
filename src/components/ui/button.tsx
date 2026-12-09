@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { PendingButton } from "./pending-button";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors select-none disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors select-none disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-busy:opacity-80";
 
 const variants: Record<Variant, string> = {
   primary: "bg-primary text-primary-ink hover:bg-primary-hover shadow-sm",
@@ -32,7 +33,9 @@ export function Button({
   type = "button",
   ...props
 }: ComponentProps<"button"> & { variant?: Variant; size?: Size }) {
-  return <button type={type} className={buttonClasses({ variant, size, className })} {...props} />;
+  const classes = buttonClasses({ variant, size, className });
+  if (type === "submit") return <PendingButton type="submit" className={classes} {...props} />;
+  return <button type={type} className={classes} {...props} />;
 }
 
 export function ButtonLink({
