@@ -20,6 +20,11 @@ most excited about, and for in-app search and club-shared highlights later.
 
 - Real page turns: an interactive, finger-following page curl like Apple Books,
   plus slide and continuous scroll as alternatives.
+- Publisher layout, like Apple Books' "Original" / publisher's default: the
+  book's own fonts (embedded `@font-face` files included), sizes, weights,
+  spacing, indents, alignment and chapter-opening styling are honoured
+  through a real CSS cascade, with only the theme colours imposed. One
+  switch turns it off in favour of our typography.
 - Our typography: a font picker with previews, size, line spacing, margins,
   justification, hyphenation, bold text; themes Paper, Sepia, Gray, Quiet,
   Night, Auto; brightness in the reader.
@@ -40,9 +45,10 @@ most excited about, and for in-app search and club-shared highlights later.
 ## Non-goals (for this project)
 
 - Fixed-layout EPUBs, comics (CBZ/CBR), PDF, audiobooks. Later phases.
-- Publisher CSS fidelity. We honour structure and emphasis, not the
-  publisher's layout (same stance as Apple Books with "publisher's default"
-  off). Embedded publisher fonts are a later option.
+- Pixel-exact CSS. Properties that TextKit can't express (floats, absolute
+  positioning, multi-column, transforms, borders, CSS-drawn drop caps) are
+  approximated or ignored; the goal is that a well-made novel looks the way
+  its designer intended, not that a web page renders identically.
 - Vertical text, right-to-left books, MathML, interactive scripts, media
   overlays.
 - Syncing highlights, notes and bookmarks to the server or clubs. They are
@@ -139,12 +145,34 @@ Connor picked 3 after seeing the trade-offs.
   page). Links keep their href; `epub:type="noteref"` and `role="doc-noteref"`
   become footnote links; `aside epub:type="footnote"` blocks are hidden from
   the flow and shown in a popover.
-- Styles come from a `TextStyle` (font family, base size, line height
-  multiplier, paragraph spacing or first-line indent, justification,
-  hyphenation, bold, theme colours). Publisher CSS is consulted only for the
-  properties above (a small CSS parser for element, class and id selectors,
-  no cascade beyond specificity order). Everything else is ours, which is
-  the point.
+- Styling is a real cascade. `CSSParser` reads every stylesheet the chapter
+  links or embeds (plus `style` attributes) into rules with selectors
+  (element, class, id, descendant, child, attribute, `:first-child`,
+  `::first-letter`/`::first-line` recorded for later use) and specificity.
+  `StyleResolver` computes a style per element: font family (resolved
+  through `@font-face` to an embedded font or a system fallback), size
+  (px, pt, em, rem, %, keywords), weight, style, variant (small caps),
+  line-height, text-align, text-indent, margins and padding (vertical ones
+  become paragraph spacing, horizontal ones indents), letter-spacing,
+  text-transform, text-decoration, color and background-color, display
+  (none/block/inline/list-item), list-style-type, page-break/break
+  properties, image width/height. Inheritance follows CSS. Everything else
+  is ignored.
+- Two modes, switchable in the reader: **Publisher layout** (default, like
+  Apple Books' "Original"): computed styles drive the attributed string;
+  the reader's size setting scales the publisher's sizes, and theme colours
+  replace the publisher's text and background colours unless the publisher
+  colour carries meaning (e.g. a coloured span on a neutral background is
+  kept, dimmed to fit the theme). **Aurora layout**: publisher styles are
+  reduced to semantics (headings, emphasis, alignment, indents, hidden
+  elements, page breaks) and our `TextStyle` (font, size, line height,
+  paragraph style, justification, hyphenation, bold) takes over.
+- Embedded fonts: `@font-face` sources are read from the zip, de-obfuscated
+  when `encryption.xml` says they use IDPF or Adobe font obfuscation (XOR of
+  the first 1040 or 1024 bytes with a digest of the unique identifier), and
+  registered with Core Text per book (`CTFontManagerCreateFontDescriptorFromData`,
+  cached by file hash). A font that fails to load falls back to the family's
+  generic (serif/sans/monospace) system font.
 - Images become `NSTextAttachment`s sized to the column width, capped at
   70% of the page height; a figure taller than that gets its own page.
 - Result is cached per (resource, TextStyle hash) in memory; the structural
@@ -280,24 +308,29 @@ Connor picked 3 after seeing the trade-offs.
 
 ### Phases (each a PR to main, each run on Connor's phone)
 
-- **A. Engine at parity.** ReaderKit (EPUB, typeset, layout, positions,
-  tests). App switches to it with Slide turns, today's settings sheet, TOC,
-  progress sync, time left, sessions. Readium removed. Migration of saved
-  positions. This is the risky one; it ships first.
+- **A. Engine at parity.** ReaderKit (EPUB, CSS cascade and typeset with
+  publisher layout including embedded fonts, layout, positions, tests). App
+  switches to it with Slide turns, today's settings sheet plus the
+  Publisher/Aurora layout switch, TOC, progress sync, time left, sessions.
+  Readium removed. Migration of saved positions. This is the risky one; it
+  ships first.
 - **B. Pages and chrome.** Curl and Scroll styles, Apple-style chrome,
   scrubber with page numbers, back pill, Contents with progress, bookmarks,
   the open-at-server-position fix and the browsing-vs-reading sync policy.
 - **C. Marking up.** Selection menu, highlights, notes, Look Up, search,
   footnote popovers, image zoom, Highlights & Notes tab.
 - **D. Typography and themes.** Font picker with previews, bold, justify,
-  hyphenation, Gray and Quiet, brightness, auto Night by appearance.
+  hyphenation, Gray and Quiet, brightness, auto Night by appearance; publisher
+  layout polish (small caps, `::first-letter` chapter openers approximated as
+  a raised initial, per-book memory of the layout switch).
 - **E. Library.** Cover grid, rings, sort, delete and reimport.
 
 ### Testing
 
 - ReaderKit unit tests on macOS (`swift test` in the package on the Mac):
-  container and OPF parsing on hand-built fixtures, nav and NCX, XHTML to
-  blocks (headings, lists, footnotes, hidden elements, page breaks),
+  container and OPF parsing on hand-built fixtures, nav and NCX, CSS parsing,
+  specificity and cascade, font de-obfuscation against a known vector, XHTML
+  to blocks (headings, lists, footnotes, hidden elements, page breaks),
   position maths (percent round trips, migration), pagination invariants
   (pages cover all text with no overlap, page(containing:) is the inverse of
   range(ofPage:)), search snippets.
@@ -308,8 +341,8 @@ Connor picked 3 after seeing the trade-offs.
 
 ### Left to the builder
 
-- Exact CSS subset and the lenient-XHTML repair list; grow them by testing
-  against real books Connor owns.
+- How far beyond the listed CSS properties to go, and the lenient-XHTML
+  repair list; grow both by testing against real books Connor owns.
 - Page footer and scrubber visuals, animation timings, haptics.
 - Exact JSON for annotations and caching strategy details.
 - Whether chapter layout uses an actor or a serial queue.
