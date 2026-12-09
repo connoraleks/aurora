@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct AuroraApp: App {
     @State private var services = AppServices.make()
+    @AppStorage(AppearancePrefs.themeKey) private var theme = "system"
 
     var body: some Scene {
         WindowGroup {
@@ -18,7 +19,8 @@ struct AuroraApp: App {
                 }
             }
             .tint(Theme.accent)
-            .preferredColorScheme(nil)
+            // Settings → Appearance (Night / Paper / Match device), synced with the website.
+            .preferredColorScheme(AppearancePrefs.colorScheme(for: theme))
         }
     }
 }

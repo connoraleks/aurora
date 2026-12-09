@@ -1,0 +1,221 @@
+import Foundation
+import Supabase
+
+/// The reader's editable profile (`profiles`, own row).
+struct EditableProfile: Codable, Equatable {
+    var username: String
+    var displayName: String
+    var bio: String?
+    var avatarUrl: String?
+    var favoriteGenres: [String]
+    var filterProfanity: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case username
+        case displayName = "display_name"
+        case bio
+        case avatarUrl = "avatar_url"
+        case favoriteGenres = "favorite_genres"
+        case filterProfanity = "filter_profanity"
+    }
+}
+
+/// Account settings (`user_settings`). Mirrors src/domain/settings.ts; a reader who never
+/// saved any gets `.defaults`.
+struct AccountSettings: Codable, Equatable {
+    var theme: String = "night"
+    var backdropStyle: String = "cover"
+    var backdropIntensity: Int = 100
+    var defaultFormat: String?
+    var progressUnit: String = "page"
+    var defaultSpoilerShield: Bool = true
+    var shelfVisibility: String = "friends_and_clubs"
+    var friendRequestsFrom: String = "everyone"
+
+    static let defaults = AccountSettings()
+
+    enum CodingKeys: String, CodingKey {
+        case theme
+        case backdropStyle = "backdrop_style"
+        case backdropIntensity = "backdrop_intensity"
+        case defaultFormat = "default_format"
+        case progressUnit = "progress_unit"
+        case defaultSpoilerShield = "default_spoiler_shield"
+        case shelfVisibility = "shelf_visibility"
+        case friendRequestsFrom = "friend_requests_from"
+    }
+
+    // Encode default_format even when nil, so "A mix" clears it.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(theme, forKey: .theme)
+        try c.encode(backdropStyle, forKey: .backdropStyle)
+        try c.encode(backdropIntensity, forKey: .backdropIntensity)
+        try c.encode(defaultFormat, forKey: .defaultFormat)
+        try c.encode(progressUnit, forKey: .progressUnit)
+        try c.encode(defaultSpoilerShield, forKey: .defaultSpoilerShield)
+        try c.encode(shelfVisibility, forKey: .shelfVisibility)
+        try c.encode(friendRequestsFrom, forKey: .friendRequestsFrom)
+    }
+}
+
+extension AuroraAPI {
+    private static let profileColumns = "username, display_name, bio, avatar_url, favorite_genres, filter_profanity"
+    private static let settingsColumns =
+        "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from"
+
+    func editableProfile() async throws -> EditableProfile {
+        let userId = try await currentUserId()
+        return try await client
+            .from("profiles")
+            .select(Self.profileColumns)
+            .eq("id", value: userId.uuidString)
+            .single()
+            .execute()
+            .value
+    }
+
+    /// Saves name, username, bio, genres and the language filter. Throws `usernameTaken`.
+    func saveProfile(_ profile: EditableProfile) async throws {
+        let userId = try await currentUserId()
+        struct Update: Encodable {
+            let username: String
+            let display_name: String
+            let bio: String?
+            let favorite_genres: [String]
+            let filter_profanity: Bool
+        }
+        let bio = profile.bio?.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try await client
+                .from("profiles")
+                .update(Update(
+                    username: profile.username.trimmingCharacters(in: .whitespaces).lowercased(),
+                    display_name: profile.displayName.trimmingCharacters(in: .whitespaces),
+                    bio: bio?.isEmpty == false ? bio : nil,
+                    favorite_genres: profile.favoriteGenres,
+                    filter_profanity: profile.filterProfanity
+                ))
+                .eq("id", value: userId.uuidString)
+                .execute()
+        } catch let error as PostgrestError where error.code == "23505" {
+            throw AccountError.usernameTaken
+        }
+    }
+
+    func setProfanityFilter(_ on: Bool) async throws {
+        let userId = try await currentUserId()
+        try await client
+            .from("profiles")
+            .update(["filter_profanity": on])
+            .eq("id", value: userId.uuidString)
+            .execute()
+    }
+
+    /// Uploads a JPEG to avatars/<user id>/, points the profile at it and removes older photos.
+    /// Pass nil to remove the photo.
+    func setAvatar(jpeg: Data?) async throws -> String? {
+        let userId = try await currentUserId()
+        let bucket = client.storage.from("avatars")
+        var url: String?
+        var keep: String?
+        if let jpeg {
+            let name = "\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
+            let path = "\(userId.uuidString.lowercased())/\(name)"
+            _ = try await bucket.upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg"))
+            url = try bucket.getPublicURL(path: path).absoluteString
+            keep = name
+        }
+        try await client
+            .from("profiles")
+            .update(["avatar_url": url])
+            .eq("id", value: userId.uuidString)
+            .execute()
+        try? await removeAvatars(except: keep)
+        return url
+    }
+
+    private func removeAvatars(except keep: String?) async throws {
+        let folder = try await currentUserId().uuidString.lowercased()
+        let bucket = client.storage.from("avatars")
+        let files = try await bucket.list(path: folder)
+        let stale = files.map(\.name).filter { $0 != keep }.map { "\(folder)/\($0)" }
+        if !stale.isEmpty { _ = try await bucket.remove(paths: stale) }
+    }
+
+    func accountSettings() async throws -> AccountSettings? {
+        let userId = try await currentUserId()
+        let rows: [AccountSettings] = try await client
+            .from("user_settings")
+            .select(Self.settingsColumns)
+            .eq("user_id", value: userId.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        return rows.first
+    }
+
+    func saveAccountSettings(_ settings: AccountSettings) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let settings: AccountSettings
+            func encode(to encoder: Encoder) throws {
+                try settings.encode(to: encoder)
+                var c = encoder.container(keyedBy: Key.self)
+                try c.encode(user_id, forKey: .userId)
+            }
+            enum Key: String, CodingKey { case userId = "user_id" }
+        }
+        try await client
+            .from("user_settings")
+            .upsert(Row(user_id: userId, settings: settings), onConflict: "user_id")
+            .execute()
+    }
+
+    func yearlyGoal(year: Int) async throws -> Int? {
+        let userId = try await currentUserId()
+        struct Goal: Decodable { let books: Int }
+        let rows: [Goal] = try await client
+            .from("reading_goals")
+            .select("books")
+            .eq("user_id", value: userId.uuidString)
+            .eq("year", value: year)
+            .limit(1)
+            .execute()
+            .value
+        return rows.first?.books
+    }
+
+    /// Everything the server stores about the reader, as the website's JSON export.
+    func exportData() async throws -> URL {
+        let token = try await client.auth.session.accessToken
+        var request = URLRequest(url: AppConfig.webURL.appending(path: "api/v1/me/export"))
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        let day = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
+        let file = FileManager.default.temporaryDirectory.appending(path: "book-worms-\(day).json")
+        try data.write(to: file, options: .atomic)
+        return file
+    }
+
+    /// Deletes the account for good (see delete_my_account in the database). Photos first,
+    /// since storage can't be cleaned up from SQL.
+    func deleteAccount() async throws {
+        try? await removeAvatars(except: nil)
+        try await client.rpc("delete_my_account").execute()
+    }
+}
+
+enum AccountError: LocalizedError {
+    case usernameTaken
+
+    var errorDescription: String? {
+        switch self {
+        case .usernameTaken: "That username is taken."
+        }
+    }
+}
