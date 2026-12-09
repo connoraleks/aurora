@@ -135,7 +135,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 0])
         }
         pager.dataSource = self
-        pager.delegate = self
+        // The delegate is set once the first pages are in (see `show`): a curl pager asks it
+        // for a spine as soon as it joins the window, and with no pages yet any answer fails
+        // UIKit's check that the page count matches the spine.
         addChild(pager)
         pager.view.frame = view.bounds
         pager.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -233,6 +235,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             let controllers = sheet(chapter: position.index, firstPage: first, layout: layout)
             let backwards = current.map { (position.index, first) < ($0.chapter, $0.page) } ?? false
             pager.setViewControllers(controllers, direction: backwards ? .reverse : .forward, animated: animated)
+            if pager.delegate == nil { pager.delegate = self }
             settle(chapter: position.index, firstPage: first, layout: layout, exact: position, isJump: isJump)
         }
     }
@@ -451,7 +454,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// showing and throws, crashing the app. Keep the spine that matches what's showing; the
     /// choice between one page and a spread follows the size, in `relayoutIfNeeded`.
     func pageViewController(_ pageViewController: UIPageViewController, spineLocationFor orientation: UIInterfaceOrientation) -> UIPageViewController.SpineLocation {
-        let twoPages = (pageViewController.viewControllers?.count ?? 1) == 2
+        let shown = pageViewController.viewControllers?.count ?? 0
+        // Nothing to match yet: keep the spine unchanged.
+        guard shown > 0 else { return pageViewController.spineLocation }
+        let twoPages = shown == 2
         pageViewController.isDoubleSided = twoPages
         return twoPages ? .mid : .min
     }
