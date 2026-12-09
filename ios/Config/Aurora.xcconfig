@@ -1,0 +1,10 @@
+// Shared build settings for the Aurora app.
+//
+// The Supabase host and publishable key are public by design (RLS protects the data), but the
+// key is kept out of git. Copy Secrets.example.xcconfig to Secrets.xcconfig and fill it in.
+// xcconfig treats "//" as a comment, so the host is stored without "https://".
+
+AURORA_SUPABASE_HOST = amgprbtvwavtianzmgpy.supabase.co
+AURORA_SUPABASE_PUBLISHABLE_KEY =
+
+#include? "Secrets.xcconfig"

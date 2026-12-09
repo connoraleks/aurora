@@ -1,0 +1,86 @@
+import Foundation
+import Observation
+import UIKit
+
+/// The on-device library: imported EPUB files plus a small JSON index.
+/// Files live in Application Support, private to the app.
+@MainActor
+@Observable
+final class LibraryStore {
+    private(set) var books: [LocalBook] = []
+
+    static let rootDirectory: URL = {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("Library", isDirectory: true)
+    }()
+
+    static let booksDirectory = rootDirectory.appendingPathComponent("Books", isDirectory: true)
+    static let coversDirectory = rootDirectory.appendingPathComponent("Covers", isDirectory: true)
+    private static let indexURL = rootDirectory.appendingPathComponent("library.json")
+
+    init() {
+        for dir in [Self.booksDirectory, Self.coversDirectory] {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        load()
+    }
+
+    var sortedBooks: [LocalBook] {
+        books.sorted { ($0.lastOpenedAt ?? $0.addedAt) > ($1.lastOpenedAt ?? $1.addedAt) }
+    }
+
+    func book(id: UUID) -> LocalBook? {
+        books.first { $0.id == id }
+    }
+
+    func fileURL(for book: LocalBook) -> URL {
+        Self.booksDirectory.appendingPathComponent(book.fileName)
+    }
+
+    func coverImage(for book: LocalBook) -> UIImage? {
+        guard let name = book.coverFileName else { return nil }
+        return UIImage(contentsOfFile: Self.coversDirectory.appendingPathComponent(name).path)
+    }
+
+    func add(_ book: LocalBook) {
+        books.append(book)
+        save()
+    }
+
+    func update(_ id: UUID, _ change: (inout LocalBook) -> Void) {
+        guard let index = books.firstIndex(where: { $0.id == id }) else { return }
+        change(&books[index])
+        save()
+    }
+
+    func remove(_ book: LocalBook) {
+        try? FileManager.default.removeItem(at: fileURL(for: book))
+        if let cover = book.coverFileName {
+            try? FileManager.default.removeItem(at: Self.coversDirectory.appendingPathComponent(cover))
+        }
+        books.removeAll { $0.id == book.id }
+        save()
+    }
+
+    /// An already-imported copy of the same book, so re-importing doesn't duplicate it.
+    func existing(identifier: String?, title: String) -> LocalBook? {
+        if let identifier, !identifier.isEmpty, let match = books.first(where: { $0.identifier == identifier }) {
+            return match
+        }
+        return books.first { TitleMatch.matches($0.title, title) }
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: Self.indexURL) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        books = (try? decoder.decode([LocalBook].self, from: data)) ?? []
+    }
+
+    private func save() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(books) else { return }
+        try? data.write(to: Self.indexURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+}

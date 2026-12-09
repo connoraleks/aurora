@@ -1,0 +1,49 @@
+import Foundation
+
+/// Sends reading positions for one linked book to Aurora, following `ProgressPolicy`.
+/// If a send fails (offline, say) the position stays pending and goes with the next one.
+@MainActor
+final class ProgressSyncer {
+    private let api: AuroraAPI
+    private let library: LibraryStore
+    private let bookId: UUID
+    private let policy = ProgressPolicy()
+    private var inFlight = false
+
+    private(set) var lastError: Error?
+
+    init(api: AuroraAPI, library: LibraryStore, bookId: UUID) {
+        self.api = api
+        self.library = library
+        self.bookId = bookId
+    }
+
+    /// Call after every location change; it decides whether to send.
+    func positionChanged(force: Bool = false) {
+        guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
+        guard !inFlight else { return }
+        guard policy.shouldSync(
+            percent: book.percent,
+            lastSyncedPercent: book.lastSyncedPercent,
+            lastSyncedAt: book.lastSyncedAt,
+            force: force
+        ) else { return }
+
+        let percent = book.percent
+        let chapter = book.chapter
+        inFlight = true
+        Task {
+            defer { inFlight = false }
+            do {
+                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter)
+                lastError = nil
+                library.update(bookId) {
+                    $0.lastSyncedPercent = percent
+                    $0.lastSyncedAt = Date()
+                }
+            } catch {
+                lastError = error
+            }
+        }
+    }
+}

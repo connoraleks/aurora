@@ -5,6 +5,7 @@
 - Never add storage for book files (EPUB, PDF, audio, comics). Metadata and positions only.
 - New migrations get a new timestamped file; never edit one that has been applied to a real project.
 - UI uses the tokens in `src/app/globals.css` and components in `src/components/ui`. No raw hex colours in components.
+- The iPhone app lives in `ios/` (SwiftUI + Readium + supabase-swift, XcodeGen `project.yml`). It reports positions to `progress_events` with `source = 'in_app'`; book files stay on the device.
 - Checks: `npm run typecheck && npm run lint && npm test && npm run test:db && npm run build`.
 
 <!-- BEGIN:nextjs-agent-rules -->
