@@ -1,0 +1,64 @@
+# Sign-in
+
+Book Worms accounts work the same on the website and in the iPhone app.
+
+| Way in | Web | iPhone | Setup |
+|---|---|---|---|
+| Email + password | ✓ | ✓ | None. Offered right after an email-code sign-in, and under Profile → Sign-in (web) or the account menu → Set a password (app). |
+| 6-digit email code | ✓ | ✓ | None (Resend SMTP). Creates new accounts and doubles as "forgot password": sign in with a code, then set a new password. |
+| Google | ✓ | ✓ | Google Cloud + Supabase, below. The app uses a secure web sheet, so one web client covers both. |
+| Apple | opt-in | ✓ | Paid Apple Developer team + Supabase, below. |
+
+Apple and Google buttons appear on their own once the provider is switched on in Supabase; the web
+caches that answer for five minutes, the app asks at launch.
+
+## How long you stay signed in
+
+- **Web**: the session lives in cookies that last 400 days and are refreshed on each visit (`src/proxy.ts`).
+  Sign-in now runs in server actions, so the cookie is set by the server. Safari limits cookies set by
+  page script to 7 days, which used to sign people out weekly.
+- **iPhone**: supabase-swift keeps the session in the Keychain and refreshes it, so it survives app
+  restarts and reinstalls until you sign out.
+- **Vercel preview links** (`*.vercel.app`) are separate sites with their own cookies, so each new
+  preview asks you to sign in. A saved password makes that one tap.
+- The Supabase free plan has no session time limit (`auth.sessions` in config is Pro-only).
+
+## Google
+
+1. [Google Cloud console](https://console.cloud.google.com/) → pick or create a project → **Google Auth
+   Platform** (APIs & Services → OAuth consent screen). App name *Book Worms*, your support email,
+   audience **External**. Under **Branding → Authorized domains** add `connoraleks.com`.
+2. **Audience**: click **Publish app** (otherwise only listed test users can sign in). Basic
+   email/profile scopes need no Google review.
+3. **Clients → Create client** → *Web application*.
+   - Authorized JavaScript origins: `https://bookworms.connoraleks.com`
+   - Authorized redirect URIs: `https://amgprbtvwavtianzmgpy.supabase.co/auth/v1/callback`
+4. Supabase dashboard → **Authentication → Sign In / Providers → Google**: turn on, paste the client
+   ID and secret, save.
+
+## Apple (needs the paid Apple Developer Program)
+
+1. On the Mac, add to `ios/Config/Secrets.xcconfig`:
+   `AURORA_ENTITLEMENTS = Aurora/Aurora.entitlements`
+   With automatic signing, Xcode adds *Sign in with Apple* and *Associated Domains* to the App ID
+   on the next build.
+2. Supabase dashboard → **Authentication → Sign In / Providers → Apple**: turn on, put
+   `com.connoraleks.aurora` in **Client IDs**, leave the secret empty, save. That is all native iOS
+   sign-in needs.
+3. Optional, Apple on the website: create a Services ID and a Sign in with Apple key, generate the
+   secret (Supabase's Apple guide has a generator), list the Services ID *first* in Client IDs, and
+   set `AUTH_APPLE_ON_WEB=true` in Vercel. Apple expires that secret every 6 months.
+
+## Password AutoFill between the app and the website
+
+Set `APPLE_APP_ID` in Vercel to `<team id>.com.connoraleks.aurora` (the team id is
+`DEVELOPMENT_TEAM` in `Secrets.xcconfig`) and redeploy. The site then serves
+`/.well-known/apple-app-site-association`, and with the entitlements from step 1 above, iCloud
+Keychain offers the same saved password in the app and on the site.
+
+## Keeping provider settings after merges
+
+The Supabase GitHub integration applies `supabase/config.jsonc` (`remotes.production`) to the live
+project on merge, and where the file and the dashboard differ the file wins. After switching a
+provider on in the dashboard, mirror it in `remotes.production.auth.external` (client IDs are public;
+secrets stay in the dashboard), or check after the next merge that it is still on.

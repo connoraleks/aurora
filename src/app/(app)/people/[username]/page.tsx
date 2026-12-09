@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PasswordForm } from "@/components/password-form";
 import { ReportButton } from "@/components/report-button";
 import { ShelfItem } from "@/components/shelf-item";
 import { Avatar } from "@/components/ui/avatar";
@@ -9,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/field";
+import { hasPassword } from "@/domain/auth";
 import { getMyProfile, getPerson } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction, updateSettingsAction } from "../../friends/actions";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -21,6 +24,8 @@ export default async function PersonPage({ params }: PageProps<"/people/[usernam
   if (!page) notFound();
   const { person, isMe, friendship, sharedClubs, reading } = page;
   const canSeeShelf = isMe || friendship?.status === "accepted" || sharedClubs.length > 0;
+  // Fresh from the auth server: the token's copy of the metadata lags a password change.
+  const account = isMe ? (await (await createClient()).auth.getUser()).data.user : null;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -129,6 +134,17 @@ export default async function PersonPage({ params }: PageProps<"/people/[usernam
                 </Button>
               </div>
             </form>
+          </CardBody>
+        </Card>
+      )}
+
+      {account && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Sign-in</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <PasswordForm email={account.email ?? null} hasPassword={hasPassword(account.user_metadata)} />
           </CardBody>
         </Card>
       )}
