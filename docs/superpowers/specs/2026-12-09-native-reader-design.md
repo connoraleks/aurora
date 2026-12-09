@@ -69,7 +69,10 @@ most excited about, and for in-app search and club-shared highlights later.
   a source `in_app`; `LocalBook.lastLocatorJSON` keeps its name but changes
   format (see Positions).
 - The audit thread is not touching `ios/Aurora/Reader` or `ios/Aurora/Library`;
-  this project owns them. It is moving the Home brand row; avoid HomeView.
+  this project owns them, plus `ios/Aurora/Services/PublicationService.swift`
+  (removed with Readium), `ios/project.yml`, `ios/README.md` and
+  `ios/Aurora/Domain/PaceTracker.swift`/`ProgressPolicy.swift`. It is moving
+  the Home brand row; avoid HomeView.
 
 ## Approaches considered
 
@@ -171,8 +174,16 @@ Connor picked 3 after seeing the trade-offs.
 ### Positions
 
 - `Position { readingOrderIndex: Int, offset: Int }`, offset in UTF-16 units
-  of the chapter's attributed text, which is stable across fonts, sizes and
-  page size. Stored on `LocalBook.lastLocatorJSON` as
+  of the chapter's *canonical text*: the chapter's text nodes concatenated in
+  document order, with one U+FFFC per image, and nothing generated (no list
+  bullets, no footnote numbering) and nothing dropped (hidden elements and
+  footnote asides are still counted). That text depends only on the EPUB,
+  never on the CSS subset, repair rules or styling of a given app version,
+  so positions, bookmarks and highlights survive updates. `ChapterText`
+  carries a rendered-to-canonical offset map (a sorted list of ranges) and
+  helpers both ways. Highlights also store a 40-character excerpt so they can
+  re-anchor if a future parser change ever moves text.
+  Stored on `LocalBook.lastLocatorJSON` as
   `{"v":2,"index":3,"offset":1842,"href":"OEBPS/ch03.xhtml"}`.
 - Progress for Aurora: percent = (characters before this chapter + offset) /
   total characters, computed from text lengths (every chapter's text length
@@ -181,6 +192,11 @@ Connor picked 3 after seeing the trade-offs.
   `locations.progression` and map to offset = progression × chapter length.
 - Opening a book: saved position wins; with none and a linked shelf entry at
   a server percent above 0, open there (map percent to chapter + offset).
+- Migration note: today's percent is Readium's resource-size-weighted
+  progression; ours is character-based, so the same place can compute to a
+  different number. Phase A therefore syncs only forward moves (never a
+  percent below `lastSyncedPercent`); the full browsing policy below lands in
+  phase B. A one-time shift of a few points is accepted.
 - Sync policy (ProgressPolicy): forward moves sync as today. A backwards
   move larger than 5 points or a jump of more than one chapter is treated as
   browsing: it is not synced, and a "Jump back to where you were?" pill
@@ -192,6 +208,10 @@ Connor picked 3 after seeing the trade-offs.
 ### Reader UI (Aurora/Reader)
 
 - `ReaderView` (SwiftUI) hosts `PagedReaderController` (UIKit).
+- One page at a time on every device and orientation in this project. On
+  iPad and in landscape the page is a single column with a capped measure
+  and wider margins; a two-page spread with the curl in the middle is a
+  later option, not designed for here.
 - Page turn styles: Curl (`UIPageViewController(transitionStyle: .pageCurl)`,
   interactive drag, tap-edge), Slide (`.scroll`), Scroll (continuous
   vertical `UIScrollView` of chapter text views). Default Curl.
@@ -216,10 +236,13 @@ Connor picked 3 after seeing the trade-offs.
   (`UIReferenceLibraryViewController`), Search Book, Share (text only).
   Highlights are drawn by a `NSLayoutManager` subclass as rounded
   background rects behind the text, so they never alter layout.
-- Highlights, notes, bookmarks: `Annotation { id, bookId, kind
+- Highlights, notes, bookmarks: `Annotation { id, kind
   (highlight|note|bookmark), position, length, colour, text excerpt, note,
-  createdAt, updatedAt }` in `annotations-<bookId>.json` under the library
-  folder. Tapping a highlight opens a small card to change colour, edit
+  createdAt, updatedAt }` in `annotations/<bookKey>.json` under the library
+  folder, where `bookKey` is the EPUB's unique identifier (falling back to a
+  hash of the file). Deleting a book keeps its annotations and last position;
+  reimporting the same EPUB picks them up again. The same key is what a
+  later server sync would use. Tapping a highlight opens a small card to change colour, edit
   note, delete.
 - Search: case-insensitive over chapter plain text with word snippets,
   results grouped by chapter, tapping jumps and flashes the match.
