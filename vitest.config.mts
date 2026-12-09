@@ -10,7 +10,15 @@ export default defineConfig({
       { extends: true, test: { name: "unit", include: ["src/**/*.test.ts"] } },
       {
         extends: true,
-        test: { name: "db", include: ["supabase/tests/**/*.test.ts"], testTimeout: 30_000, hookTimeout: 60_000 },
+        test: {
+          name: "db",
+          include: ["supabase/tests/**/*.test.ts"],
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+          // Each file builds its own database, but the shim creates cluster-wide roles
+          // (anon, authenticated), which races when files run in parallel on a fresh server.
+          fileParallelism: false,
+        },
       },
     ],
   },
