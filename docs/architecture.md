@@ -43,7 +43,7 @@
 | Meetings | `meetings`, `meeting_rsvps` | Stored in UTC with the organiser's IANA timezone for display and `.ics` (`/clubs/:id/meetings/:id/ics`, membership enforced by RLS). Times are typed in the organiser's zone and converted in `src/domain/meetings.ts`. |
 | Discussion | `comments` | Anchored to a percent (and optional chapter label). |
 | Club activity | `book_rounds`, `round_nominations`, `round_ballots`, `polls`, `poll_options`, `poll_votes` | Rounds go nominating → voting → closed via `advance_round()`, which tallies Borda points (`round_results()`) and adds the winner to `club_books`. Ballots are private; totals appear only once closed. Polls are created with `create_poll()`; single-choice votes replace the previous one. |
-| Moderation | `reports` (+ `blocks`, `profiles.filter_profanity`) | Club content reports route to that club's admins; user and club reports go to operators via the service role. |
+| Moderation | `reports` (+ `blocks`, `profiles.filter_profanity`; `my_blocks()` lists your blocks, since profiles RLS hides blocked people from both sides) | Club content reports route to that club's admins; user and club reports go to operators via the service role. |
 
 Books are added through `upsert_book()`, which matches on ISBN, Open Library or Google Books id
 before inserting, so the same book added twice (or from two sources) stays one row. Search goes
@@ -73,5 +73,5 @@ when the viewer has it on.
 
 ## Not here yet (later work)
 
-Porting features from the old app (quotes, prompts, ratings and reviews, badges), meeting reminders, friends UI, imports, notifications, the moderation queue,
+Porting features from the old app (quotes, prompts, ratings and reviews, badges), meeting reminders, imports, notifications, an operator queue for user and club reports (they have no club admin to go to),
 and the data migration from the old MongoDB backups.

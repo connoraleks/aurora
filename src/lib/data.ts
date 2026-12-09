@@ -496,3 +496,203 @@ export async function getPolls(clubId: string, limit = 10): Promise<PollRow[]> {
   if (error) throw error;
   return ((data ?? []) as unknown as PollRow[]).map((p) => ({ ...p, options: [...p.options].sort((a, b) => a.position - b.position) }));
 }
+
+// ---------------------------------------------------------------------------
+// People: friends, blocks, profiles
+// ---------------------------------------------------------------------------
+
+export type PersonSummary = Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
+
+export interface FriendshipRow {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: "pending" | "accepted";
+  created_at: string;
+  requester: PersonSummary | null;
+  addressee: PersonSummary | null;
+}
+
+export interface FriendsOverview {
+  friends: (PersonSummary & { friendshipId: string })[];
+  incoming: (PersonSummary & { friendshipId: string })[];
+  outgoing: (PersonSummary & { friendshipId: string })[];
+  blocked: PersonSummary[];
+}
+
+const PERSON = "id, username, display_name, avatar_url";
+
+export async function getFriendsOverview(): Promise<FriendsOverview> {
+  const viewer = await getViewer();
+  const empty = { friends: [], incoming: [], outgoing: [], blocked: [] };
+  if (!viewer) return empty;
+  const supabase = await createClient();
+  const [rows, blocks] = await Promise.all([
+    supabase
+      .from("friendships")
+      .select(
+        `id, requester_id, addressee_id, status, created_at, requester:profiles!friendships_requester_id_fkey(${PERSON}), addressee:profiles!friendships_addressee_id_fkey(${PERSON})`,
+      )
+      .order("created_at", { ascending: false }),
+    // Profiles RLS hides blocked people even from the blocker, so this goes through an RPC.
+    supabase.rpc("my_blocks"),
+  ]);
+  if (rows.error) throw rows.error;
+  const overview: FriendsOverview = { ...empty, blocked: [] };
+  for (const f of (rows.data ?? []) as unknown as FriendshipRow[]) {
+    const other = f.requester_id === viewer.id ? f.addressee : f.requester;
+    if (!other) continue; // hidden by a block
+    const entry = { ...other, friendshipId: f.id };
+    if (f.status === "accepted") overview.friends.push(entry);
+    else if (f.addressee_id === viewer.id) overview.incoming.push(entry);
+    else overview.outgoing.push(entry);
+  }
+  overview.blocked = (blocks.data ?? []) as PersonSummary[];
+  overview.friends.sort((a, b) => a.display_name.localeCompare(b.display_name));
+  return overview;
+}
+
+/** Find people by username or name. Blocked people never appear (profiles RLS). */
+export async function searchPeople(query: string): Promise<PersonSummary[]> {
+  const viewer = await getViewer();
+  const q = query.toLowerCase().replace(/[^a-z0-9_ ]/g, "").trim().slice(0, 40);
+  if (!viewer || q.length < 2) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("profiles")
+    .select(PERSON)
+    // Values are quoted for PostgREST; q is already reduced to letters, digits, _ and spaces.
+    .or(`username.ilike."${q.replace(/ /g, "_")}%",display_name.ilike."%${q}%"`)
+    .neq("id", viewer.id)
+    .not("onboarded_at", "is", null)
+    .limit(10);
+  return (data ?? []) as PersonSummary[];
+}
+
+export interface FriendActivity {
+  id: number;
+  percent: number;
+  format: ReadingFormat;
+  created_at: string;
+  user: PersonSummary | null;
+  book: Pick<BookRow, "id" | "title" | "authors" | "cover_url"> | null;
+}
+
+/** Recent progress from friends (RLS: shelves are visible to friends and clubmates). */
+export async function getFriendActivity(friendIds: string[], limit = 20): Promise<FriendActivity[]> {
+  if (friendIds.length === 0) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("progress_events")
+    .select(`id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url)`)
+    .in("user_id", friendIds)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent) }));
+}
+
+export interface PersonPage {
+  person: PersonSummary & { bio: string | null };
+  isMe: boolean;
+  friendship: { id: string; status: "pending" | "accepted"; incoming: boolean } | null;
+  blockedByMe: boolean;
+  sharedClubs: { id: string; name: string }[];
+  reading: (ShelfEntry & { book: BookRow })[];
+}
+
+export async function getPerson(username: string): Promise<PersonPage | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const supabase = await createClient();
+  const { data: person } = await supabase
+    .from("profiles")
+    .select(`${PERSON}, bio`)
+    .eq("username", username.toLowerCase())
+    .maybeSingle();
+  if (!person) return null;
+
+  const [friendship, block, theirClubs, myClubs, shelf] = await Promise.all([
+    supabase
+      .from("friendships")
+      .select("id, status, requester_id")
+      .or(`and(requester_id.eq.${viewer.id},addressee_id.eq.${person.id}),and(requester_id.eq.${person.id},addressee_id.eq.${viewer.id})`)
+      .maybeSingle(),
+    supabase.from("blocks").select("blocked_id").eq("blocker_id", viewer.id).eq("blocked_id", person.id).maybeSingle(),
+    supabase.from("club_memberships").select("club:clubs(id, name)").eq("user_id", person.id),
+    supabase.from("club_memberships").select("club_id").eq("user_id", viewer.id),
+    supabase
+      .from("user_books")
+      .select(`${SHELF_COLUMNS}, book:books!inner(${BOOK_COLUMNS})`)
+      .eq("user_id", person.id)
+      .in("status", ["reading", "finished"])
+      .order("updated_at", { ascending: false })
+      .limit(12),
+  ]);
+  const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
+  return {
+    person: person as PersonPage["person"],
+    isMe: person.id === viewer.id,
+    friendship: friendship.data
+      ? { id: friendship.data.id, status: friendship.data.status, incoming: friendship.data.requester_id === person.id }
+      : null,
+    blockedByMe: !!block.data,
+    sharedClubs: ((theirClubs.data ?? []) as unknown as { club: { id: string; name: string } | null }[])
+      .map((r) => r.club)
+      .filter((c): c is { id: string; name: string } => !!c && mine.has(c.id)),
+    reading: ((shelf.data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((e) => ({
+      ...e,
+      progress_percent: Number(e.progress_percent),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Moderation
+// ---------------------------------------------------------------------------
+
+export interface ReportRow {
+  id: string;
+  subject_type: "user" | "comment" | "club" | "meeting";
+  subject_id: string;
+  reason: string;
+  details: string | null;
+  status: "open" | "actioned" | "dismissed";
+  created_at: string;
+  reporter: Pick<Profile, "display_name"> | null;
+}
+
+/** Reports about a club's content, for its admins (RLS returns nothing to others). */
+export async function getClubReports(clubId: string): Promise<{ reports: ReportRow[]; comments: Map<string, CommentRow & { club_book_id: string }> }> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("reports")
+    .select("id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)")
+    .eq("club_id", clubId)
+    .order("status")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  const reports = (data ?? []) as unknown as ReportRow[];
+  const commentIds = reports.filter((r) => r.subject_type === "comment").map((r) => r.subject_id);
+  const comments = new Map<string, CommentRow & { club_book_id: string }>();
+  if (commentIds.length) {
+    // Admins see hidden comments; spoiler gating still applies to what they've read.
+    const { data: rows } = await supabase
+      .from("comments")
+      .select(
+        "id, club_book_id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)",
+      )
+      .in("id", commentIds);
+    for (const c of (rows ?? []) as unknown as (CommentRow & { club_book_id: string })[]) comments.set(c.id, c);
+  }
+  return { reports, comments };
+}
+
+export async function countOpenReports(clubId: string): Promise<number> {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("reports")
+    .select("id", { count: "exact", head: true })
+    .eq("club_id", clubId)
+    .eq("status", "open");
+  return count ?? 0;
+}

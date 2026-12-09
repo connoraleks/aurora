@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { ReportButton } from "@/components/report-button";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -126,6 +127,7 @@ export function CommentItem({
             {ctx.isAdmin && !mine && (
               <ModerateButton ctx={ctx} commentId={comment.id} op={comment.hidden_at ? "unhide" : "hide"} label={comment.hidden_at ? "Unhide" : "Hide"} />
             )}
+            {!mine && <ReportButton subjectType="comment" subjectId={comment.id} />}
           </div>
         )}
         {mode === "reply" && (

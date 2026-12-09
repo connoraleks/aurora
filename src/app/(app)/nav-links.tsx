@@ -4,11 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 
-// Phase 1 IA. "Friends" arrives with the friends work.
+// Phase 1 IA.
 const links = [
   { href: "/home", label: "Home" },
   { href: "/shelf", label: "Shelf" },
   { href: "/clubs", label: "Clubs" },
+  { href: "/friends", label: "Friends" },
 ] as const;
 
 export function NavLinks({ mobile = false }: { mobile?: boolean }) {
@@ -19,7 +20,8 @@ export function NavLinks({ mobile = false }: { mobile?: boolean }) {
         const active =
           pathname === link.href ||
           pathname.startsWith(`${link.href}/`) ||
-          (link.href === "/shelf" && pathname.startsWith("/books/"));
+          (link.href === "/shelf" && pathname.startsWith("/books/")) ||
+          (link.href === "/friends" && pathname.startsWith("/people/"));
         return (
           <li key={link.href}>
             <Link
