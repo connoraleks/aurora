@@ -108,7 +108,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private func wantsSpread() -> Bool {
         let bounds = view.bounds.size
         guard allowsSpreads, bounds.width >= 600 else { return false }
-        return traitCollection.horizontalSizeClass == .regular || bounds.width > bounds.height
+        // Facing pages only when the screen is wider than it is tall, like Apple Books. A
+        // regular-width screen held upright (an unfolded phone, an iPad in portrait) would
+        // otherwise get two tall, narrow halves.
+        return bounds.width > bounds.height
     }
 
     private func buildPager(_ mode: Mode) {
