@@ -209,7 +209,8 @@ struct SignInView: View {
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard address.contains("@"), !isWorking else { return }
         run {
-            switch try await auth.signInMethod(for: address) {
+            // If the lookup fails (e.g. before its migration is live), fall back to a code.
+            switch (try? await auth.signInMethod(for: address)) ?? .code {
             case .password:
                 step = .password(email: address)
             case .code:
