@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @Environment(AuthModel.self) private var auth
     @Environment(LibraryStore.self) private var library
+    @Environment(SessionLog.self) private var sessions
     let api: AuroraAPI
 
     @State private var showsImporter = false
@@ -62,7 +63,7 @@ struct LibraryView: View {
             }
         }
         .fullScreenCover(item: $openBook) { book in
-            ReaderView(book: book, library: library, api: api)
+            ReaderView(book: book, library: library, sessions: sessions, api: api)
         }
         .sheet(item: $linkingBook) { book in
             LinkBookSheet(book: book, api: api, library: library)

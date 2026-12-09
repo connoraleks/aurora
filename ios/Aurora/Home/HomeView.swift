@@ -4,6 +4,7 @@ struct HomeView: View {
     let api: AuroraAPI
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
+    @Environment(SessionLog.self) private var sessions
     @State private var backdrop: UIImage?
     @State private var openBook: LocalBook?
 
@@ -55,7 +56,7 @@ struct HomeView: View {
             .task { await shelf.load() }
             .task(id: shelf.reading.first?.id) { await loadBackdrop() }
             .fullScreenCover(item: $openBook) { book in
-                ReaderView(book: book, library: library, api: api)
+                ReaderView(book: book, library: library, sessions: sessions, api: api)
                     .onDisappear { Task { await shelf.refresh() } }
             }
         }

@@ -7,6 +7,7 @@ struct BookDetailView: View {
     let entryId: UUID
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
+    @Environment(SessionLog.self) private var sessions
     @State private var reviews: [FriendReview] = []
     @State private var showsReview = false
     @State private var showsLog = false
@@ -62,7 +63,7 @@ struct BookDetailView: View {
             if let entry { LogProgressSheet(api: api, entry: entry) { await shelf.refresh() } }
         }
         .fullScreenCover(item: $openBook) { book in
-            ReaderView(book: book, library: library, api: api)
+            ReaderView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
         }
     }
