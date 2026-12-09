@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseProgressEntry, type ProgressMode } from "@/domain/progress";
+import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
 import { createClient } from "@/lib/supabase/server";
 
 export interface FormState {
@@ -273,4 +274,44 @@ export async function deleteProgressEventAction(formData: FormData) {
   await supabase.from("progress_events").delete().eq("id", eventId);
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
+}
+
+const reviewSchema = z.object({
+  shelfId: z.uuid(),
+  bookId: z.uuid(),
+  rating: z.union([z.literal(""), z.coerce.number().int().min(1).max(10)]),
+  review: z.string().trim().max(5000, "Keep reviews under 5,000 characters."),
+  spoilers: z.boolean(),
+  moods: z.array(z.enum(MOODS)).max(MAX_MOODS, `Pick up to ${MAX_MOODS} moods.`),
+  pace: z.union([z.literal(""), z.enum(PACES)]),
+});
+
+/** Save (or clear) the reader's rating, review, moods and pace for a shelf entry. */
+export async function saveReviewAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = reviewSchema.safeParse({
+    shelfId: formData.get("shelfId"),
+    bookId: formData.get("bookId"),
+    rating: formData.get("rating") ?? "",
+    review: formData.get("review") ?? "",
+    spoilers: formData.get("spoilers") === "on",
+    moods: formData.getAll("moods"),
+    pace: formData.get("pace") ?? "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check your review and try again." };
+  const r = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("user_books")
+    .update({
+      rating: r.rating === "" ? null : r.rating,
+      review: r.review || null,
+      review_has_spoilers: r.review ? r.spoilers : false,
+      moods: r.moods,
+      pace: r.pace || null,
+    })
+    .eq("id", r.shelfId);
+  if (error) return { error: "Couldn't save your review. Try again." };
+  revalidatePath(`/books/${r.bookId}`);
+  revalidatePath("/shelf");
+  return { ok: "Saved." };
 }

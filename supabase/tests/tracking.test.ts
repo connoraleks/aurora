@@ -55,3 +55,30 @@ describe("reading goals", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("reviews", () => {
+  it("lets readers rate and review their own shelf entry, visible to friends only", async () => {
+    const [book] = await db.admin<{ id: string }>("insert into public.books (title) values ('Review Me') returning id");
+    const [entry] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'finished') returning id", [book.id]),
+    );
+    const [saved] = await db.as(reader, (q) =>
+      q<{ reviewed_at: string | null }>(
+        "update public.user_books set rating = 9, review = 'Loved it', moods = '{dark,tense}', pace = 'fast' where id = $1 returning reviewed_at",
+        [entry.id],
+      ),
+    );
+    expect(saved.reviewed_at).not.toBeNull();
+
+    expect(await db.as(friend, (q) => q("select review from public.user_books where id = $1", [entry.id]))).toEqual([{ review: "Loved it" }]);
+    expect(await db.as(stranger, (q) => q("select review from public.user_books where id = $1", [entry.id]))).toHaveLength(0);
+    expect(await db.as(friend, (q) => q("update public.user_books set review = 'meh' where id = $1 returning id", [entry.id]))).toHaveLength(0);
+  });
+
+  it("only accepts known moods", async () => {
+    const [book] = await db.admin<{ id: string }>("insert into public.books (title) values ('Moody') returning id");
+    await expect(
+      db.as(reader, (q) => q("insert into public.user_books (book_id, moods) values ($1, '{spooky}')", [book.id])),
+    ).rejects.toThrow();
+  });
+});
