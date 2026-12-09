@@ -92,17 +92,19 @@ describe("progress entry", () => {
     expect(parseProgressEntry("page", "136", "272")).toMatchObject({ percent: 50, page: 136, totalPages: 272 });
     expect(parseProgressEntry("time", "2:30", "10h")).toMatchObject({ percent: 25, positionSeconds: 9000, totalSeconds: 36000 });
     expect(parseProgressEntry("percent", "42%", null)).toMatchObject({ percent: 42, page: null });
+    expect(parseProgressEntry("left", "7h 30m", "10h")).toMatchObject({ percent: 25, positionSeconds: 9000, totalSeconds: 36000 });
   });
 
   it("explains bad input", () => {
     expect(parseProgressEntry("page", "300", "272")).toHaveProperty("error");
     expect(parseProgressEntry("page", "12", "")).toHaveProperty("error");
     expect(parseProgressEntry("time", "soon", "10:00")).toHaveProperty("error");
+    expect(parseProgressEntry("left", "11h", "10h")).toHaveProperty("error");
     expect(parseProgressEntry("percent", "140", null)).toHaveProperty("error");
   });
 
   it("picks a mode per format and formats clocks", () => {
-    expect(defaultMode("audiobook")).toBe("time");
+    expect(defaultMode("audiobook")).toBe("left");
     expect(defaultMode("ebook")).toBe("percent");
     expect(defaultMode(null)).toBe("page");
     expect(toClock(3725)).toBe("1:02");
