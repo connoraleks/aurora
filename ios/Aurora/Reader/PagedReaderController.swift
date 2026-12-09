@@ -47,6 +47,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// landscape); laying out against the live value would reflow the text, with wider margins,
     /// every time the menu opens. The menu floats over the pages instead.
     private var stableSafeArea: (size: CGSize, insets: UIEdgeInsets)?
+    /// A `show` is waiting for its layout; the pages on screen are about to be replaced.
+    private var isShowing = false
     /// Page controllers by layout and page, so a text container only ever has one text view.
     private var pages: [PageKey: PageViewController] = [:]
     private var spreads: [PageKey: SpreadViewController] = [:]
@@ -76,6 +78,16 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         tap.delegate = self
         view.addGestureRecognizer(tap)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        // Rotating, folding and unfolding: check again once the new size has settled, in case a
+        // layout pass during the animation saw the old bounds.
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.relayoutIfNeeded(force: false)
+        }
     }
 
     /// Catches up on a size change that happened while the app was in the background.
@@ -98,7 +110,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let (size, newInsets) = metrics(spread: spread)
         guard size.width >= 80, size.height >= 80 else { return }
         let newMode = Mode(turn: pageTurn, spread: spread)
-        guard force || newMode != mode || size != pageSize || newInsets != insets else { return }
+        // Pages on screen laid out for another size (a rotation or fold the pager swallowed)
+        // are stale even when the stored size is current.
+        let stale = !isShowing && visiblePages().map { $0.first.layout.pageSize != size } == true
+        guard force || stale || newMode != mode || size != pageSize || newInsets != insets else { return }
         pageSize = size
         insets = newInsets
         if newMode != mode { buildPager(newMode) }
@@ -227,12 +242,15 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         guard pageSize != .zero, session.document.readingOrder.indices.contains(position.index) else { return }
         generation += 1
         let token = generation
+        isShowing = true
         let style = style
         let theme = theme
         let size = pageSize
         Task {
             let layout = await session.layout(at: position.index, style: style, theme: theme, pageSize: size)
-            guard token == generation, let pager, let mode else { return }
+            guard token == generation else { return }
+            isShowing = false
+            guard let pager, let mode else { return }
             // Never swap pages under a turn in progress; finish it first.
             guard !isTransitioning else {
                 deferredShow = (position, animated, isJump)
