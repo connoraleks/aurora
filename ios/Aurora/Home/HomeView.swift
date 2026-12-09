@@ -12,6 +12,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
+                    brandBar
                     header
                     if let current = shelf.reading.first {
                         ContinueReadingCard(
@@ -38,17 +39,9 @@ struct HomeView: View {
             }
             .background(AmbientBackground(cover: backdrop))
             .scrollContentBackground(.hidden)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 8) {
-                        Circle().fill(Theme.aurora).frame(width: 18, height: 18)
-                        Text("Book Worms").font(Theme.display(20))
-                    }
-                    .foregroundStyle(Theme.ink)
-                }
-                ToolbarItem(placement: .topBarTrailing) { AccountMenu() }
-            }
-            .toolbarBackground(.hidden, for: .navigationBar)
+            // The brand row lives in the content, not the toolbar: on iOS 26 a custom view in a
+            // toolbar item is clipped into a small glass circle, which showed only "B".
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ShelfEntry.self) { entry in
                 BookDetailView(api: api, entryId: entry.id)
             }
@@ -60,6 +53,17 @@ struct HomeView: View {
                     .onDisappear { Task { await shelf.refresh() } }
             }
         }
+    }
+
+    private var brandBar: some View {
+        HStack(spacing: 8) {
+            Circle().fill(Theme.aurora).frame(width: 18, height: 18)
+            Text("Book Worms").font(Theme.display(20)).lineLimit(1)
+            Spacer()
+            AccountMenu().font(.title3)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.top, 4)
     }
 
     private var header: some View {
