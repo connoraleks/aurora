@@ -67,7 +67,7 @@ struct ReaderPreferences: Codable, Equatable {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
     }
 
-    func readiumTheme(systemIsDark: Bool) -> Theme {
+    func readiumTheme(systemIsDark: Bool) -> ReadiumNavigator.Theme {
         switch appearance {
         case .system: return systemIsDark ? .dark : .light
         case .paper: return .light
