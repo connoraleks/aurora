@@ -312,3 +312,77 @@ export async function getMeeting(meetingId: string): Promise<MeetingRow | null> 
   const { data } = await supabase.from("meetings").select(MEETING_COLUMNS).eq("id", meetingId).maybeSingle();
   return (data as unknown as MeetingRow | null) ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// Discussion
+// ---------------------------------------------------------------------------
+
+export interface CommentRow {
+  id: string;
+  parent_id: string | null;
+  author_id: string | null;
+  body: string;
+  anchor_percent: number;
+  anchor_label: string | null;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+  hidden_at: string | null;
+  author: Pick<Profile, "display_name" | "username" | "avatar_url"> | null;
+}
+
+export interface DiscussionSummary {
+  visible_count: number;
+  locked_count: number;
+  viewer_percent: number;
+  next_locked_percent: number | null;
+}
+
+export interface Discussion {
+  clubBook: { id: string; club_id: string; status: string; book: BookRow };
+  comments: CommentRow[];
+  summary: DiscussionSummary;
+  myShelf: ShelfEntry | null;
+}
+
+/** Comments the viewer may see (the spoiler gate is RLS) plus a count of what's still locked. */
+export async function getDiscussion(clubBookId: string): Promise<Discussion | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const supabase = await createClient();
+  const { data: clubBook } = await supabase
+    .from("club_books")
+    .select(`id, club_id, status, book:books!inner(${BOOK_COLUMNS})`)
+    .eq("id", clubBookId)
+    .maybeSingle();
+  if (!clubBook) return null;
+  const book = clubBook.book as unknown as BookRow;
+
+  const [comments, summary, shelf] = await Promise.all([
+    supabase
+      .from("comments")
+      .select(
+        "id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)",
+      )
+      .eq("club_book_id", clubBookId)
+      .order("anchor_percent")
+      .order("created_at")
+      .limit(500),
+    supabase.rpc("discussion_summary", { p_club_book: clubBookId }),
+    supabase.from("user_books").select(SHELF_COLUMNS).eq("user_id", viewer.id).eq("book_id", book.id).maybeSingle(),
+  ]);
+  if (comments.error) throw comments.error;
+  const s = (summary.data as DiscussionSummary[] | null)?.[0];
+
+  return {
+    clubBook: { id: clubBook.id, club_id: clubBook.club_id, status: clubBook.status, book },
+    comments: (comments.data ?? []).map((c) => ({ ...c, anchor_percent: Number(c.anchor_percent) })) as unknown as CommentRow[],
+    summary: {
+      visible_count: Number(s?.visible_count ?? 0),
+      locked_count: Number(s?.locked_count ?? 0),
+      viewer_percent: Number(s?.viewer_percent ?? 0),
+      next_locked_percent: s?.next_locked_percent == null ? null : Number(s.next_locked_percent),
+    },
+    myShelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
+  };
+}

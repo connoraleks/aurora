@@ -1,0 +1,145 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BookCover } from "@/components/ui/book-cover";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardBody } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ProgressBar } from "@/components/ui/progress";
+import { buildThreads } from "@/domain/discussion";
+import { lockedMessage } from "@/domain/spoilers";
+import { getClub, getDiscussion, getMyProfile } from "@/lib/data";
+import { getViewer } from "@/lib/supabase/server";
+import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
+import { CommentItem, type CommentContext } from "./comment-item";
+import { Composer } from "./composer";
+
+export const metadata: Metadata = { title: "Discussion" };
+
+export default async function DiscussionPage({ params }: PageProps<"/clubs/[clubId]/books/[clubBookId]">) {
+  const { clubId, clubBookId } = await params;
+  const [club, discussion, viewer, profile] = await Promise.all([
+    getClub(clubId),
+    getDiscussion(clubBookId),
+    getViewer(),
+    getMyProfile(),
+  ]);
+  if (!club || !discussion || !viewer || discussion.clubBook.club_id !== club.id) notFound();
+  const { clubBook, comments, summary, myShelf } = discussion;
+  const book = clubBook.book;
+  const threads = buildThreads(comments);
+  const locked = lockedMessage(summary.locked_count, summary.next_locked_percent);
+
+  const ctx: CommentContext = {
+    clubId: club.id,
+    clubBookId: clubBook.id,
+    viewerId: viewer.id,
+    viewerPercent: summary.viewer_percent,
+    isAdmin: club.myRole !== "member",
+    filterProfanity: profile?.filter_profanity ?? true,
+  };
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <header className="flex gap-5">
+        <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-20" />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Link href={`/clubs/${club.id}`} className="text-xs font-semibold tracking-[0.12em] text-ink-faint uppercase hover:text-accent">
+            {club.name}
+          </Link>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">{book.title}</h1>
+          <p className="text-sm text-ink-muted">Discussion · {book.authors.join(", ")}</p>
+        </div>
+      </header>
+
+      {/* Where the viewer is, and what that unlocks. */}
+      <Card>
+        <CardBody className="flex flex-col gap-3">
+          {!myShelf ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-ink-muted">
+                Log where you are to see discussion up to that point. Until then you only see comments about the start.
+              </p>
+              <form action={shelveBookAction}>
+                <input type="hidden" name="bookId" value={book.id} />
+                <Button type="submit" size="sm">
+                  Start reading
+                </Button>
+              </form>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-4 text-sm">
+                <span>
+                  {myShelf.spoiler_shield && myShelf.status !== "finished"
+                    ? `Showing discussion up to ${Math.floor(summary.viewer_percent)}%, where you are.`
+                    : myShelf.status === "finished"
+                      ? "You've finished, so everything is visible."
+                      : "Spoiler shield is off: you see everything."}
+                </span>
+                <ButtonLink href={`/books/${book.id}`} size="sm" variant="secondary">
+                  Log progress
+                </ButtonLink>
+              </div>
+              <ProgressBar value={summary.viewer_percent} label="Your position" />
+            </>
+          )}
+          {locked && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-sunken px-3 py-2 text-sm text-ink-muted">
+              <span>🔒 {locked}</span>
+              {myShelf && myShelf.spoiler_shield && (
+                <form action={updateShelfAction}>
+                  <input type="hidden" name="shelfId" value={myShelf.id} />
+                  <input type="hidden" name="bookId" value={book.id} />
+                  <input type="hidden" name="spoilerShield" value="off" />
+                  <Button type="submit" size="sm" variant="ghost">
+                    Show everything
+                  </Button>
+                </form>
+              )}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardBody>
+          <Composer clubId={club.id} clubBookId={clubBook.id} viewerPercent={summary.viewer_percent} />
+        </CardBody>
+      </Card>
+
+      {threads.length === 0 ? (
+        <EmptyState title={summary.locked_count > 0 ? "Nothing here yet at your point" : "No comments yet"}>
+          {summary.locked_count > 0 ? "Others are further ahead. Keep reading." : "Start the conversation."}
+        </EmptyState>
+      ) : (
+        <ol className="flex flex-col gap-4">
+          {threads.map((t) => (
+            <li key={t.comment.id}>
+              <Card>
+                <CardBody className="flex flex-col gap-4">
+                  <CommentItem
+                    ctx={ctx}
+                    comment={t.comment}
+                    rootAnchor={t.comment.anchor_percent}
+                    canReply={!t.comment.deleted_at}
+                    note={t.orphan ? "Replying to a comment you can't see." : undefined}
+                  />
+                  {t.replies.length > 0 && (
+                    <ol className="ml-4 flex flex-col gap-4 border-l-2 border-line pl-4">
+                      {t.replies.map((r) => (
+                        <li key={r.id}>
+                          <CommentItem ctx={ctx} comment={r} rootAnchor={t.comment.anchor_percent} canReply />
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </CardBody>
+              </Card>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}

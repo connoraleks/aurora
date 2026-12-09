@@ -64,7 +64,13 @@ without revealing them.
 This is enforced in the `comments_select` policy, so it holds for every client. `src/domain/spoilers.ts`
 mirrors the rule for UI copy.
 
+The discussion page is `/clubs/:clubId/books/:clubBookId`. New comments default to the writer's
+own position; they can lower it to talk about earlier parts, or add a chapter label. Locked
+comments show only as a count ("3 comments further ahead"), with a one-click "show everything"
+that turns the shield off for that book. Other people's text passes through the profanity filter
+when the viewer has it on.
+
 ## Not here yet (later work)
 
-Porting features from the old app (rounds and ranked voting, quotes, polls, badges), meeting reminders, discussion UI, friends UI, imports, notifications, the moderation queue,
+Porting features from the old app (rounds and ranked voting, quotes, polls, badges), meeting reminders, friends UI, imports, notifications, the moderation queue,
 and the data migration from the old MongoDB backups.
