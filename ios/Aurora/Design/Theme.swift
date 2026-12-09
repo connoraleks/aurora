@@ -1,60 +1,193 @@
 import SwiftUI
 import UIKit
 
-/// Aurora's design tokens, mirrored from the web app's `src/app/globals.css`
-/// ("Paper" light and "Night" dark). Views use these names, never raw colours.
+/// Aurora's design tokens, mirrored from the web app (`src/design/tokens.ts`):
+/// "Night" (the default) is near-black with glass panels and cream pill buttons;
+/// "Paper" is the same layout in warm editorial light. Views use these names, never raw colours.
 enum Theme {
-    static let bg = dynamic(light: 0xF7F3EC, dark: 0x14121A)
-    static let surface = dynamic(light: 0xFFFDF9, dark: 0x1C1924)
-    static let surfaceSunken = dynamic(light: 0xF0EADF, dark: 0x110F16)
-    static let line = dynamic(light: 0xE4DACB, dark: 0x2F2A3A)
-    static let ink = dynamic(light: 0x211D18, dark: 0xF1ECE4)
-    static let inkMuted = dynamic(light: 0x6B6156, dark: 0xB3AA9E)
-    static let inkFaint = dynamic(light: 0x9A8F82, dark: 0x7D7469)
-    static let accent = dynamic(light: 0xB4532A, dark: 0xE8A44A)
-    static let accentInk = dynamic(light: 0xFFFAF5, dark: 0x1C1408)
-    static let accentSoft = dynamic(light: 0xF6E4D9, dark: 0x3A2A17)
-    static let danger = dynamic(light: 0xB42318, dark: 0xF28B7D)
+    static let bg = dynamic(light: .hex(0xF5F0E8), dark: .hex(0x0E0C0B))
+    /// Glass panel fill (translucent, sits over the glow).
+    static let surface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
+    static let surfaceRaised = dynamic(light: .hex(0xFFFDF9), dark: .hex(0x1B1816))
+    static let surfaceSunken = dynamic(light: .hex(0x211D18, 0.06), dark: .hex(0xFFFFFF, 0.07))
+    static let line = dynamic(light: .hex(0x211D18, 0.10), dark: .hex(0xFFFFFF, 0.10))
+    static let lineStrong = dynamic(light: .hex(0x211D18, 0.20), dark: .hex(0xFFFFFF, 0.20))
+    static let ink = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
+    static let inkMuted = dynamic(light: .hex(0x6B6156), dark: .hex(0xF4EFE4, 0.66))
+    static let inkFaint = dynamic(light: .hex(0x9A8F82), dark: .hex(0xF4EFE4, 0.42))
+    /// Primary actions: cream pills with dark text at night, ink pills on paper.
+    static let primary = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
+    static let primaryInk = dynamic(light: .hex(0xF7F3EC), dark: .hex(0x1D1611))
+    static let accent = dynamic(light: .hex(0xB4532A), dark: .hex(0xF0B768))
+    static let accentInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
+    static let accentSoft = dynamic(light: .hex(0xF6E4D9), dark: .hex(0xF0B768, 0.14))
+    static let success = dynamic(light: .hex(0x2F7A4F), dark: .hex(0x7FD0A0))
+    static let danger = dynamic(light: .hex(0xB42318), dark: .hex(0xF28B7D))
+
+    /// Ambient glow colours behind every screen.
+    static let glow = [
+        dynamic(light: .hex(0xF2B48F), dark: .hex(0x7A3B2A)),
+        dynamic(light: .hex(0xC9B8E8), dark: .hex(0x3B3A6B)),
+        dynamic(light: .hex(0xF3D08F), dark: .hex(0x6B4A1F)),
+    ]
+
+    static let auroraColors = [Color(UIColor.hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
 
     /// The brand gradient, used for the wordmark and progress.
-    static let aurora = LinearGradient(
-        colors: [Color(hex: 0xE8A44A), Color(hex: 0xD9645A), Color(hex: 0x7B5EA7)],
-        startPoint: .leading,
-        endPoint: .trailing
-    )
+    static let aurora = LinearGradient(colors: auroraColors, startPoint: .leading, endPoint: .trailing)
+    static let auroraVertical = LinearGradient(colors: auroraColors, startPoint: .top, endPoint: .bottom)
 
     /// Display type: the system serif (New York) stands in for the web's Fraunces.
     static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
         .system(size: size, weight: weight, design: .serif)
     }
 
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
-        Color(UIColor { traits in
-            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
-        })
-    }
-}
-
-extension Color {
-    init(hex: UInt32) {
-        self.init(UIColor(hex: hex))
+    static func dynamic(light: UIColor, dark: UIColor) -> Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 }
 
 extension UIColor {
-    convenience init(hex: UInt32) {
-        self.init(
+    static func hex(_ hex: UInt32, _ alpha: CGFloat = 1) -> UIColor {
+        UIColor(
             red: CGFloat((hex >> 16) & 0xFF) / 255,
             green: CGFloat((hex >> 8) & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255,
-            alpha: 1
+            alpha: alpha
         )
+    }
+}
+
+// MARK: - Surfaces
+
+/// A frosted glass panel, the basic container of the Sleek Night look.
+struct GlassPanel: ViewModifier {
+    var cornerRadius: CGFloat = 24
+    var padding: CGFloat = 20
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .background {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(Theme.surface))
+            }
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(Theme.line, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+}
+
+extension View {
+    func glassPanel(cornerRadius: CGFloat = 24, padding: CGFloat = 20) -> some View {
+        modifier(GlassPanel(cornerRadius: cornerRadius, padding: padding))
+    }
+}
+
+/// The screen background: near-black (or paper) lit by a soft glow, optionally tinted
+/// by a blurred book cover, like the website's Home.
+struct AmbientBackground: View {
+    var cover: UIImage?
+
+    var body: some View {
+        ZStack {
+            Theme.bg
+            GeometryReader { geo in
+                let w = geo.size.width
+                ZStack {
+                    Circle().fill(Theme.glow[0]).frame(width: w * 1.1).offset(x: -w * 0.45, y: -w * 0.55)
+                    Circle().fill(Theme.glow[1]).frame(width: w * 1.0).offset(x: w * 0.55, y: w * 0.2)
+                    Circle().fill(Theme.glow[2]).frame(width: w * 0.9).offset(x: -w * 0.2, y: geo.size.height * 0.75)
+                }
+                .blur(radius: 90)
+                .opacity(0.45)
+
+                if let cover {
+                    Image(uiImage: cover)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: w, height: geo.size.height * 0.6)
+                        .clipped()
+                        .blur(radius: 60)
+                        .opacity(0.5)
+                        .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
+                        .transition(.opacity)
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+// MARK: - Controls
+
+/// Pill buttons: `.primary` is the cream pill, `.secondary` a glass pill.
+struct PillButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary }
+    var kind: Kind = .primary
+    var fullWidth = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .lineLimit(1)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .padding(.vertical, 13)
+            .padding(.horizontal, 22)
+            .foregroundStyle(kind == .primary ? Theme.primaryInk : Theme.ink)
+            .background {
+                Capsule().fill(kind == .primary ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface))
+            }
+            .overlay { if kind == .secondary { Capsule().stroke(Theme.line) } }
+            .opacity(configuration.isPressed ? 0.85 : (isEnabled ? 1 : 0.5))
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+    }
+}
+
+extension ButtonStyle where Self == PillButtonStyle {
+    static var pill: PillButtonStyle { PillButtonStyle() }
+    static var pillSecondary: PillButtonStyle { PillButtonStyle(kind: .secondary) }
+    static var pillWide: PillButtonStyle { PillButtonStyle(fullWidth: true) }
+}
+
+/// A small glass chip, e.g. "🔥 5-day streak".
+struct Chip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Theme.surface))
+            .overlay(Capsule().stroke(Theme.line))
+    }
+}
+
+/// Small spaced capitals above a heading: "TUESDAY EVENING", "CONTINUE READING".
+struct Overline: View {
+    let text: String
+    var color: Color = Theme.inkFaint
+
+    init(_ text: String, color: Color = Theme.inkFaint) {
+        self.text = text
+        self.color = color
+    }
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.caption.weight(.semibold))
+            .tracking(2.4)
+            .foregroundStyle(color)
     }
 }
 
 /// A thin progress bar in the aurora gradient.
 struct AuroraProgressBar: View {
     var fraction: Double
+    var height: CGFloat = 4
 
     var body: some View {
         GeometryReader { geo in
@@ -65,25 +198,24 @@ struct AuroraProgressBar: View {
                     .frame(width: max(0, min(1, fraction)) * geo.size.width)
             }
         }
-        .frame(height: 4)
+        .frame(height: height)
         .accessibilityElement()
         .accessibilityLabel("Progress")
         .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
     }
 }
 
-/// The primary filled button style.
-struct AuroraButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .foregroundStyle(Theme.accentInk)
-            .background(Theme.accent.opacity(configuration.isPressed ? 0.85 : 1))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .opacity(isEnabled ? 1 : 0.5)
+/// A text field in a glass well.
+struct GlassFieldStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(14)
+            .foregroundStyle(Theme.ink)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
     }
+}
+
+extension View {
+    func glassField() -> some View { modifier(GlassFieldStyle()) }
 }

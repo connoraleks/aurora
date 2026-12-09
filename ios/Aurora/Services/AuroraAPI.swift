@@ -8,6 +8,11 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
     let status: String
     let format: String?
     let progressPercent: Double
+    let rating: Int?
+    let review: String?
+    let reviewHasSpoilers: Bool
+    let moods: [String]
+    let pace: String?
     let book: Book
 
     struct Book: Decodable, Hashable {
@@ -29,7 +34,56 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
         case bookId = "book_id"
         case status, format
         case progressPercent = "progress_percent"
+        case rating, review
+        case reviewHasSpoilers = "review_has_spoilers"
+        case moods, pace
         case book
+    }
+}
+
+/// A friend's or clubmate's rating and review of a book.
+struct FriendReview: Decodable, Identifiable {
+    let userId: UUID
+    let status: String
+    let rating: Int?
+    let review: String?
+    let reviewHasSpoilers: Bool
+    let moods: [String]
+    let pace: String?
+    let profile: Profile
+
+    struct Profile: Decodable {
+        let username: String
+        let displayName: String
+        enum CodingKeys: String, CodingKey {
+            case username
+            case displayName = "display_name"
+        }
+    }
+
+    var id: UUID { userId }
+
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case status, rating, review
+        case reviewHasSpoilers = "review_has_spoilers"
+        case moods, pace, profile
+    }
+}
+
+/// The reader's own rating, review, moods and pace for a shelf entry.
+struct ReviewInput: Encodable {
+    var rating: Int?
+    var review: String?
+    var review_has_spoilers: Bool
+    var moods: [String]
+    var pace: String?
+}
+
+struct ProfileSummary: Decodable {
+    let displayName: String
+    enum CodingKeys: String, CodingKey {
+        case displayName = "display_name"
     }
 }
 
@@ -42,10 +96,89 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, book:books(id, title, authors, cover_url, isbn13)"
+        "id, book_id, status, format, progress_percent, rating, review, review_has_spoilers, moods, pace, book:books(id, title, authors, cover_url, isbn13)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id
+    }
+
+    func myProfile() async throws -> ProfileSummary? {
+        let userId = try await currentUserId()
+        let rows: [ProfileSummary] = try await client
+            .from("profiles")
+            .select("display_name")
+            .eq("id", value: userId.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        return rows.first
+    }
+
+    /// Streaks, totals, goal and estimates from the website's API (bearer token).
+    func stats() async throws -> ReadingStats {
+        let token = try await client.auth.session.accessToken
+        var components = URLComponents(url: AppConfig.webURL.appending(path: "api/v1/stats"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "tz", value: TimeZone.current.identifier)]
+        var request = URLRequest(url: components.url!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONDecoder().decode(ReadingStats.self, from: data)
+    }
+
+    func setYearlyGoal(year: Int, books: Int?) async throws {
+        let userId = try await currentUserId()
+        if let books {
+            struct Goal: Encodable {
+                let user_id: UUID
+                let year: Int
+                let books: Int
+            }
+            try await client
+                .from("reading_goals")
+                .upsert(Goal(user_id: userId, year: year, books: books), onConflict: "user_id,year")
+                .execute()
+        } else {
+            try await client
+                .from("reading_goals")
+                .delete()
+                .eq("user_id", value: userId.uuidString)
+                .eq("year", value: year)
+                .execute()
+        }
+    }
+
+    /// Other readers' reviews of a book that RLS lets this reader see (friends and clubmates).
+    func friendsReviews(bookId: UUID) async throws -> [FriendReview] {
+        let userId = try await currentUserId()
+        return try await client
+            .from("user_books")
+            .select("user_id, status, rating, review, review_has_spoilers, moods, pace, profile:profiles(username, display_name)")
+            .eq("book_id", value: bookId.uuidString)
+            .neq("user_id", value: userId.uuidString)
+            .not("reviewed_at", operator: .is, value: "null")
+            .order("reviewed_at", ascending: false)
+            .limit(30)
+            .execute()
+            .value
+    }
+
+    func saveReview(shelfEntryId: UUID, _ input: ReviewInput) async throws {
+        try await client
+            .from("user_books")
+            .update(input)
+            .eq("id", value: shelfEntryId.uuidString)
+            .execute()
+    }
+
+    func setStatus(shelfEntryId: UUID, status: String) async throws {
+        try await client
+            .from("user_books")
+            .update(["status": status])
+            .eq("id", value: shelfEntryId.uuidString)
+            .execute()
     }
 
     /// The reader's whole shelf, most recently touched first.
@@ -103,7 +236,7 @@ struct AuroraAPI {
 
     /// Appends a progress event. The database moves the shelf position (and so the
     /// reader's spoiler gate) to match.
-    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?) async throws {
+    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, format: String = "ebook", source: String = "in_app") async throws {
         struct Event: Encodable {
             let user_book_id: UUID
             let format: String
@@ -114,7 +247,7 @@ struct AuroraAPI {
         let label = chapter.map { String($0.prefix(200)) }
         try await client
             .from("progress_events")
-            .insert(Event(user_book_id: shelfEntryId, format: "ebook", percent: percent, chapter_label: label, source: "in_app"))
+            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, chapter_label: label, source: source))
             .execute()
     }
 }

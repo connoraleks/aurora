@@ -19,10 +19,14 @@ struct SignInView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Aurora")
-                        .font(Theme.display(44))
-                        .foregroundStyle(Theme.aurora)
-                    Text("Your books, your club, your pace.")
+                    HStack(spacing: 10) {
+                        Circle().fill(Theme.aurora).frame(width: 28, height: 28)
+                        Text("Book Worms").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    }
+                    (Text("Your books, your club, ") + Text("your pace.").italic().fontWeight(.regular))
+                        .font(Theme.display(40))
+                        .foregroundStyle(Theme.ink)
+                    Text("Read any way you like. Keep up with your club without spoilers.")
                         .font(.title3)
                         .foregroundStyle(Theme.inkMuted)
                 }
@@ -44,7 +48,7 @@ struct SignInView: View {
             }
             .padding(.horizontal, 24)
         }
-        .background(Theme.bg.ignoresSafeArea())
+        .background(AmbientBackground())
         .onAppear { focused = true }
     }
 
@@ -60,14 +64,11 @@ struct SignInView: View {
                 .focused($focused)
                 .submitLabel(.send)
                 .onSubmit(sendCode)
-                .padding(14)
-                .background(Theme.surface)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .glassField()
             Button(action: sendCode) {
-                if isWorking { ProgressView().tint(Theme.accentInk) } else { Text("Email me a code") }
+                if isWorking { ProgressView().tint(Theme.primaryInk) } else { Text("Email me a code") }
             }
-            .buttonStyle(AuroraButtonStyle())
+            .buttonStyle(.pillWide)
             .disabled(isWorking || !email.contains("@"))
         }
     }
@@ -81,19 +82,16 @@ struct SignInView: View {
                 .keyboardType(.numberPad)
                 .font(.system(.title2, design: .monospaced))
                 .focused($focused)
-                .padding(14)
-                .background(Theme.surface)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .glassField()
                 .onChange(of: code) { _, value in
                     let digits = String(value.filter(\.isNumber).prefix(6))
                     if digits != value { code = digits }
                     if digits.count == 6 { verify(address) }
                 }
             Button { verify(address) } label: {
-                if isWorking { ProgressView().tint(Theme.accentInk) } else { Text("Sign in") }
+                if isWorking { ProgressView().tint(Theme.primaryInk) } else { Text("Sign in") }
             }
-            .buttonStyle(AuroraButtonStyle())
+            .buttonStyle(.pillWide)
             .disabled(isWorking || code.count != 6)
             Button("Use a different email") {
                 step = .email
