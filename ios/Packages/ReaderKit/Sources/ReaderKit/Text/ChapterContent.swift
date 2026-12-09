@@ -68,3 +68,14 @@ public struct ChapterContent {
     public let anchors: [String: Int]
     public let title: String?
 }
+
+public extension ChapterContent {
+    /// Stands in for a chapter that couldn't be parsed: one generated paragraph and no
+    /// canonical text, so positions and progress treat the chapter as empty.
+    static func notice(_ message: String, index: Int, href: String) -> ChapterContent {
+        let none = NSRange(location: 0, length: 0)
+        let run = InlineRun(text: message, canonicalRange: none, style: .root, link: nil, isNoteRef: false, image: nil)
+        let block = Block(kind: .paragraph, style: .root, runs: [run], canonicalRange: none, breakBefore: false, breakAfter: false, id: nil)
+        return ChapterContent(index: index, href: href, canonicalText: "", blocks: [block], footnotes: [:], anchors: [:], title: nil)
+    }
+}

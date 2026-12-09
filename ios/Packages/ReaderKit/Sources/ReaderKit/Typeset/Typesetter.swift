@@ -296,8 +296,10 @@ public struct Typesetter {
 
     private func textColor(for run: ComputedStyle) -> RGBA {
         guard style.mode == .publisher, let color = run.color, color.a > 0.1 else { return theme.text }
-        // Black or white text is the publisher assuming a page colour; follow the theme instead.
-        if color.luminance < 0.25 || color.luminance > 0.85 { return theme.text }
+        // Near-black or near-white grey text is the publisher assuming a page colour; follow the
+        // theme instead. Coloured text (a dark red, say) keeps its hue.
+        let chroma = max(color.r, color.g, color.b) - min(color.r, color.g, color.b)
+        if chroma < 0.12, color.luminance < 0.25 || color.luminance > 0.85 { return theme.text }
         return color.mixed(with: theme.text, amount: 0.3)
     }
 

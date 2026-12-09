@@ -4,6 +4,15 @@ import XCTest
 final class TypesetterTests: XCTestCase {
     private let page = CGSize(width: 300, height: 500)
 
+    func testNoticeChapterShowsMessageWithNoCanonicalText() {
+        let c = ChapterContent.notice("This chapter couldn't be displayed.", index: 3, href: "OEBPS/bad.xhtml")
+        XCTAssertEqual(c.canonicalLength, 0)
+        let text = typesetter().typeset(c, contentSize: page)
+        XCTAssertEqual(text.attributed.string, "This chapter couldn't be displayed.")
+        XCTAssertEqual(text.offsetMap.canonical(fromRendered: 10), 0)
+        XCTAssertEqual(ChapterLayout.layout(text, pageSize: page).pageCount, 1)
+    }
+
     func testPublisherModeKeepsItalicSizeAndOffsets() throws {
         let c = try content("<p>Plain <em>slanted</em> end</p><h1 style='page-break-before:always'>Big</h1>")
         let text = typesetter().typeset(c, contentSize: page)

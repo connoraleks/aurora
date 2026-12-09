@@ -99,11 +99,13 @@ public enum XMLDocumentParser {
         return try parse(string: declaringKnownPrefixes(text))
     }
 
-    /// Tries a strict parse, then repairs common HTML-isms and tries once more.
+    /// Tries a strict parse, then repairs common HTML-isms and tries once more. Named HTML
+    /// entities are always made numeric first: with an external DTD in the DOCTYPE, libxml2
+    /// accepts an undeclared `&eacute;` but silently drops it.
     public static func parseLenient(_ data: Data) throws -> XMLNode {
         let text = String(decoding: data, as: UTF8.self)
         do {
-            return try parse(string: declaringKnownPrefixes(text))
+            return try parse(string: declaringKnownPrefixes(XHTMLRepair.numericEntities(text)))
         } catch {
             return try parse(string: declaringKnownPrefixes(XHTMLRepair.repair(text)))
         }
@@ -213,13 +215,7 @@ public enum XHTMLRepair {
         // A DOCTYPE pointing at an external DTD can't be resolved offline; entities are handled below.
         text = text.replacingOccurrences(of: "<!DOCTYPE[^>]*>", with: "", options: [.regularExpression, .caseInsensitive])
 
-        // Named HTML entities become numeric references; unknown names become literal text.
-        text = replaceMatches(in: text, pattern: "&([A-Za-z][A-Za-z0-9]*);") { match in
-            let name = match[1]
-            if xmlEntities.contains(name) { return match[0] }
-            if let code = HTMLEntities.codePoints[name] { return "&#\(code);" }
-            return "&amp;\(name);"
-        }
+        text = numericEntities(text)
 
         // Bare ampersands.
         text = text.replacingOccurrences(of: "&(?!(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);)", with: "&amp;", options: .regularExpression)
@@ -232,6 +228,17 @@ public enum XHTMLRepair {
             options: [.regularExpression, .caseInsensitive]
         )
         return text
+    }
+
+    /// Named HTML entities become numeric references; unknown names become literal text.
+    public static func numericEntities(_ html: String) -> String {
+        guard html.contains("&") else { return html }
+        return replaceMatches(in: html, pattern: "&([A-Za-z][A-Za-z0-9]*);") { match in
+            let name = match[1]
+            if xmlEntities.contains(name) { return match[0] }
+            if let code = HTMLEntities.codePoints[name] { return "&#\(code);" }
+            return "&amp;\(name);"
+        }
     }
 
     private static func replaceMatches(in text: String, pattern: String, _ transform: ([String]) -> String) -> String {
