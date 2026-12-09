@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContinueReading } from "@/components/continue-reading";
+import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
 import { WeekBars, describeAmount, streakText } from "@/components/stats";
@@ -53,6 +54,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-10">
+      {current && <CoverBackdrop book={current.book} shelf={[...otherReading, ...upNext].map((e) => e.book)} />}
       <header className="flex flex-col gap-4">
         <p className="text-xs font-semibold tracking-[0.2em] text-ink-faint uppercase">
           {when.weekday} {when.part}

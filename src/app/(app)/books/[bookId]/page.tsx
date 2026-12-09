@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CoverBackdrop } from "@/components/cover-backdrop";
 import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
@@ -130,6 +131,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
 
   return (
     <>
+      <CoverBackdrop book={book} />
       <div className="flex flex-col gap-6 pb-8 sm:flex-row sm:items-end">
         <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-32" />
         <div className="flex flex-col gap-2">

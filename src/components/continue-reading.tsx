@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CoverTint } from "@/components/cover-backdrop";
 import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
@@ -21,7 +22,7 @@ export function ContinueReading({
   const finish = estimate && today ? describeFinish(estimate, today) : null;
   return (
     <section aria-label="Continue reading" className="glass relative overflow-hidden rounded-2xl p-6 sm:p-7">
-      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(120deg,var(--accent-soft),transparent_65%)]" />
+      <CoverTint book={entry.book} />
       <div className="relative flex gap-5 sm:gap-7">
         <Link href={`/books/${entry.book.id}`} className="shrink-0">
           <BookCover

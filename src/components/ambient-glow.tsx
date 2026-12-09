@@ -9,18 +9,21 @@ export function AmbientGlow({ tint }: { tint?: string | null }) {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       style={{ opacity: "var(--glow-opacity)" }}
     >
-      <div
-        className="absolute -top-48 -left-40 size-[44rem] rounded-full blur-[140px]"
-        style={{ background: tint ?? "var(--glow-1)" }}
-      />
-      <div
-        className="absolute top-24 -right-40 size-[38rem] rounded-full blur-[140px]"
-        style={{ background: "var(--glow-2)" }}
-      />
-      <div
-        className="absolute -bottom-56 left-1/3 size-[36rem] rounded-full blur-[150px] opacity-70"
-        style={{ background: "var(--glow-3)" }}
-      />
+      {/* Anchored to the content column, not the viewport corners, so wide screens stay lit where you read. */}
+      <div className="relative mx-auto h-full max-w-[90rem]">
+        <div
+          className="absolute -top-48 -left-40 size-[44rem] rounded-full blur-[140px]"
+          style={{ background: tint ?? "var(--glow-1)" }}
+        />
+        <div
+          className="absolute top-24 -right-40 size-[38rem] rounded-full blur-[140px]"
+          style={{ background: "var(--glow-2)" }}
+        />
+        <div
+          className="absolute -bottom-56 left-1/3 size-[36rem] rounded-full blur-[150px] opacity-70"
+          style={{ background: "var(--glow-3)" }}
+        />
+      </div>
     </div>
   );
 }
