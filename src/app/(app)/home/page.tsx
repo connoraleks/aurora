@@ -6,6 +6,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ShelfItem } from "@/components/shelf-item";
+import { ReadingGoal } from "@/components/reading-goal";
 import { WeekBars, describeAmount, streakText } from "@/components/stats";
 import { getMyClubs, getMyProfile, getMyShelf } from "@/lib/data";
 import { loadReadingStats } from "@/lib/stats";
@@ -96,6 +97,9 @@ export default async function HomePage() {
                   {stats.thisWeek.activeDays > 0 && ` ${describeAmount(stats.thisWeek)} so far.`}
                 </p>
                 <WeekBars days={stats.lastSevenDays} today={stats.today} />
+                <div className="border-t border-line pt-4">
+                  <ReadingGoal year={stats.year.year} pace={stats.goal} compact />
+                </div>
               </CardBody>
             </Card>
           )}
