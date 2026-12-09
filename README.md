@@ -54,3 +54,4 @@ CI runs everything on each PR.
 | `src/design/tokens.ts` | Design tokens as data, for generating native themes later. |
 | `src/app/` | Routes. `(app)/` is the signed-in area. |
 | `docs/architecture.md` | How auth, the schema and spoiler gating fit together. |
+| `docs/deploy.md` | Production: Vercel, domain, environment variables, Supabase auth URLs. |
