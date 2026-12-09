@@ -85,8 +85,8 @@ describe("profiles", () => {
   });
 
   it("are invisible to signed-out visitors", async () => {
-    const rows = await db.as(null, (q) => q("select * from public.profiles"));
-    expect(rows).toHaveLength(0);
+    // anon has no table grants at all, so this is refused before RLS runs.
+    await expectDenied(db.as(null, (q) => q("select * from public.profiles")));
   });
 });
 
@@ -149,8 +149,11 @@ describe("clubs and invites", () => {
   });
 
   it("stop members from promoting themselves", async () => {
-    await db.as(member, (q) =>
-      q("update public.club_memberships set role = 'owner' where club_id = $1 and user_id = $2", [clubId, member]),
+    // Role changes only go through set_club_member_role; there is no direct UPDATE grant.
+    await expectDenied(
+      db.as(member, (q) =>
+        q("update public.club_memberships set role = 'owner' where club_id = $1 and user_id = $2", [clubId, member]),
+      ),
     );
     await expectDenied(
       db.as(member, (q) => q("select public.set_club_member_role($1, $2, 'admin')", [clubId, member])),

@@ -40,8 +40,9 @@ $$;
 
 grant execute on function auth.uid() to anon, authenticated, service_role;
 
--- Supabase grants table privileges to the API roles by default and relies on RLS.
+-- Supabase no longer grants table or sequence privileges to the API roles automatically
+-- (enforced on every project since 30 October 2026), so neither does the shim: migrations
+-- must grant them explicitly, and a table that forgets fails these tests the way it would
+-- fail in production.
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;

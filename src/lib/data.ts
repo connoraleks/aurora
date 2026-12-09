@@ -29,11 +29,14 @@ export const getMyProfile = cache(async (): Promise<Profile | null> => {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("id, username, display_name, avatar_url, bio, filter_profanity, onboarded_at")
     .eq("id", viewer.id)
-    .single();
+    .maybeSingle();
+  // Surface real failures instead of treating them as "no profile": the app layout sends a
+  // missing profile to /sign-in, which the proxy bounces straight back to /home.
+  if (error) throw error;
   return data as Profile | null;
 });
 
