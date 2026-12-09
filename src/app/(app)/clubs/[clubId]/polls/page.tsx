@@ -6,11 +6,14 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getClub, getPolls } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { NewPollForm } from "./new-poll-form";
+import { z } from "zod";
 
 export const metadata: Metadata = { title: "Polls" };
 
 export default async function PollsPage({ params }: PageProps<"/clubs/[clubId]/polls">) {
   const { clubId } = await params;
+  // A malformed id would make the list queries throw (500) before the club check runs.
+  if (!z.uuid().safeParse(clubId).success) notFound();
   const [club, polls, viewer] = await Promise.all([getClub(clubId), getPolls(clubId, 50), getViewer()]);
   if (!club || !viewer) notFound();
   const isAdmin = club.myRole !== "member";

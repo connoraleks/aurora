@@ -21,7 +21,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <nav aria-label="Main" className="hidden sm:block">
             <NavLinks />
           </nav>
-          <div className="flex items-center justify-end gap-1">
+          {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
+          <div className="col-start-3 flex items-center justify-end gap-1">
             <ThemeCycleButton />
             <Link
               href={`/people/${profile.username}`}
