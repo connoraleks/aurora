@@ -21,6 +21,9 @@ struct PageInfo {
     var isJump = false
     /// 2 on a two-page spread.
     var visiblePages = 1
+    /// The chapter shown and the canonical text the visible pages cover (end exclusive).
+    var chapter = 0
+    var visibleText: Range<Int> = 0 ..< 0
 }
 
 /// One open book: the parsed EPUB, chapter contents and their page layouts, cached.

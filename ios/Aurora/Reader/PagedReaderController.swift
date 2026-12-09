@@ -22,6 +22,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private(set) var allowsSpreads: Bool
     var onPositionChange: ((Position, PageInfo) -> Void)?
     var onTapCenter: (() -> Void)?
+    /// Called just before a jump, while the reader is still at the place they're leaving.
+    var onWillJump: (() -> Void)?
     /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
     private(set) var currentPosition: Position?
 
@@ -179,8 +181,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         show(position, animated: false, isJump: false)
     }
 
-    /// Jumps to a position from the contents or a link.
+    /// Jumps to a position from the contents, the scrubber, a bookmark or a link.
     func go(to position: Position, animated: Bool) {
+        onWillJump?()
         target = position
         show(position, animated: animated, isJump: true)
     }
@@ -292,6 +295,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         currentPosition = position
         var pageInfo = info(chapter: chapter, firstPage: firstPage, lastPage: lastPage, layout: layout, position: position)
         pageInfo.isJump = isJump
+        pageInfo.chapter = chapter
+        let textStart = layout.canonicalStart(ofPage: firstPage)
+        let chapterLength = session.cachedContent(at: chapter)?.canonicalLength ?? Int.max
+        let textEnd = lastPage + 1 < layout.pageCount ? layout.canonicalStart(ofPage: lastPage + 1) : chapterLength
+        pageInfo.visibleText = textStart ..< max(textStart, textEnd)
         onPositionChange?(position, pageInfo)
 
         session.evictLayouts(keeping: chapter, style: style, theme: theme, pageSize: pageSize)
