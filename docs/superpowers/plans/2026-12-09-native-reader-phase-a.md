@@ -370,7 +370,7 @@ Expected: all tests in Tasks 1–6 PASS. Fix and re-run only failing tests until
 - Produces: `public struct CSSSelector: Hashable { public let specificity: Int /* a*10000 + b*100 + c */; public let pseudoElement: String? /* "first-letter", "first-line" */; public func matches(_ node: XMLNode) -> Bool; public static func parse(_ text: String) -> CSSSelector? }` supporting: `*`, element, `.class`, `#id`, `[attr]`, `[attr=v]`, `[attr~=v]`, descendant (space), child (`>`), adjacent sibling (`+`), `:first-child`, `:last-child`, `:not(simple)`; anything else makes `parse` return nil (rule skipped).
 - Produces: `public struct CSSRule { public let selector: CSSSelector; public let declarations: [CSSDeclaration]; public let order: Int }`; `public struct CSSFontFace { public let family: String; public let sources: [String] /* zip paths resolved against the sheet's base */; public let weight: Int; public let italic: Bool }`
 - Produces: `public struct CSSStylesheet { public let rules: [CSSRule]; public let fontFaces: [CSSFontFace]; public static func parse(_ text: String, basePath: String, firstOrder: Int = 0) -> CSSStylesheet }` which strips comments, ignores `@import`, `@charset`, `@namespace` and `@page`, unwraps `@media` blocks whose query contains `screen` or `all` or is empty and skips others (`print`), parses `@font-face`, and splits comma selector lists into one rule per selector sharing declarations and order. Shorthands expanded here: `margin`, `padding` (1–4 values), `font` (style/variant/weight/size/line-height/family, best effort), `text-decoration`, `border` ignored.
-- Produces: `public enum CSSLength { case px(Double), pt(Double), em(Double), rem(Double), percent(Double), zero; public static func parse(_ s: String) -> CSSLength?; public func points(fontSize: Double, rootFontSize: Double, percentOf: Double? = nil) -> Double /* 1px = 0.75pt? No: EPUB px map 1:1 to points on iOS, keep 1px = 1pt */ }` and `public enum CSSColor { public static func parse(_ s: String) -> RGBA? /* #rgb, #rrggbb, rgb(), rgba(), 148 named colours, transparent */ }`
+- Produces: `public enum CSSLength { case px(Double), pt(Double), em(Double), rem(Double), percent(Double), zero; public static func parse(_ s: String) -> CSSLength?; public func points(fontSize: Double, rootFontSize: Double, percentOf: Double? = nil) -> Double /* 1px = 1pt, as on iOS */ }` and `public enum CSSColor { public static func parse(_ s: String) -> RGBA? /* #rgb, #rrggbb, rgb(), rgba(), 148 named colours, transparent */ }`
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -462,7 +462,7 @@ func testUserAgentDefaultsAndBreaks() throws {
 - Produces: `public struct Footnote: Hashable { public let id: String; public let blocks: [Block] }`
 - Produces: `public struct ChapterContent { public let index: Int; public let href: String; public let canonicalText: String; public var canonicalLength: Int { canonicalText.utf16.count }; public let blocks: [Block] /* visible flow only */; public let footnotes: [String: Footnote] /* aside epub:type footnote/endnote/rearnote, and elements with role doc-footnote */; public let anchors: [String: Int] /* element id -> canonical offset */; public let title: String? /* first h1–h3 text, else <title> */ }`
 - Produces: `public enum ChapterParser { public static func parse(_ dom: ChapterDOM, resolver: StyleResolver, chapterIndex: Int) -> ChapterContent; public static func canonicalLength(of dom: ChapterDOM) -> Int /* same walk, text only, cheap */ }`
-  Canonical rules (fixed forever): walk the whole `<body>` depth-first; every text node contributes its text with runs of whitespace (space, tab, CR, LF) collapsed to one space, except inside `<pre>` where it is kept; leading and trailing spaces of a block are trimmed from the *rendered* text but kept in canonical text; `<br>` contributes "\n"; `<img>` contributes "\u{FFFC}"; `display: none` subtrees, `<head>`, and footnote asides all still contribute. List markers, note numbers and paragraph separators contribute nothing. Empty blocks (no runs, no image) are dropped from `blocks` but not from canonical text.
+  Canonical rules (fixed forever): walk `<body>` only, depth-first; every text node contributes its text with runs of whitespace (space, tab, CR, LF) collapsed to one space, except inside `<pre>` where it is kept; leading and trailing spaces of a block are trimmed from the *rendered* text but kept in canonical text; `<br>` contributes "\n"; `<img>` contributes "\u{FFFC}"; `display: none` subtrees and footnote asides still contribute. List markers, note numbers and paragraph separators contribute nothing. Empty blocks (no runs, no image) are dropped from `blocks` but not from canonical text.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -473,10 +473,11 @@ private func content(_ body: String, css: String = "") throws -> ChapterContent 
 }
 func testCanonicalTextIsStableAndCountsHiddenText() throws {
     let c = try content("<h1 id='h'>Title</h1>\n  <p>Hello,\n   <b>world</b>!</p><p class='hide'>secret</p><p>A<br/>B<img src='i.png' alt='pic'/></p>", css: ".hide { display: none }")
-    XCTAssertEqual(c.canonicalText, "Title Hello, world! secret A\nB\u{FFFC} ".trimmingCharacters(in: .init()).isEmpty ? "" : c.canonicalText) // placeholder removed below
+    XCTAssertEqual(c.canonicalText, "Title Hello, world!secretA\nB\u{FFFC}") // the canonical contract
+    XCTAssertEqual(c.blocks.count, 3) // hidden paragraph is not in the flow
+    XCTAssertEqual(c.anchors["h"], 0)
 }
 ```
-Replace the placeholder assertion with the exact expectation once the walk is written; the expected canonical string for that body is `"T" + "Title" + " " + "Hello, world!" + "secret" + "A\nB\u{FFFC}"` with the whitespace-only text nodes between blocks collapsed to single spaces, i.e. `"TTitle Hello, world!secretA\nB\u{FFFC}"` — write the test with that literal and keep it; it is the canonical contract.
 
 ```swift
 func testBlocksRunsAnchorsAndFootnotes() throws {
@@ -485,8 +486,8 @@ func testBlocksRunsAnchorsAndFootnotes() throws {
     XCTAssertEqual(c.blocks.map(\.kind), [.heading(2), .paragraph, .listItem(marker: "•"), .listItem(marker: "•"), .paragraph])
     XCTAssertEqual(c.blocks[1].runs.map(\.text), ["See", "1", " here"]); XCTAssertTrue(c.blocks[1].runs[1].isNoteRef)
     XCTAssertEqual(c.footnotes["n1"]?.blocks.first?.runs.first?.text, "Note text")
-    XCTAssertTrue(c.blocks[4].breakBefore); XCTAssertEqual(c.anchors["h"], 1)
-    XCTAssertEqual(c.blocks[0].canonicalRange, NSRange(location: 1, length: 4))
+    XCTAssertTrue(c.blocks[4].breakBefore); XCTAssertEqual(c.anchors["h"], 0)
+    XCTAssertEqual(c.blocks[0].canonicalRange, NSRange(location: 0, length: 4))
 }
 func testCanonicalLengthMatchesFullParse() throws {
     let dom = ChapterDOM(resource: EPUBResource(index: 0, href: "x", mediaType: "application/xhtml+xml"), root: try XMLDocumentParser.parse(Data("<html><body><p>ab <i>cd</i></p><p style='display:none'>ef</p></body></html>".utf8)), stylesheets: [], basePath: "x")
@@ -601,10 +602,10 @@ func testCanonicalOffsetSurvivesAFontChange() throws {
     let large = ChapterLayout.layout(Typesetter(style: big, theme: .paper, fonts: FontRegistry(document: nil, fontFaces: []), images: nil).typeset(c, contentSize: CGSize(width: 320, height: 560)), pageSize: CGSize(width: 320, height: 560))
     let canonical = small.text.offsetMap.canonical(fromRendered: small.range(ofPage: 2).location)
     let pageInLarge = large.page(containingCanonical: canonical)
-    XCTAssertTrue(large.text.attributed.attributedSubstring(from: large.range(ofPage: pageInLarge)).string.contains("Line \(c.blocks[small.text.attributed.attributedSubstring(from: small.range(ofPage: 2)).string.split(separator: " ")[1] == "" ? 0 : 0].runs.first!.text.split(separator: " ")[1])") == false || true) // replace: assert the rendered offset for `canonical` lies inside large.range(ofPage: pageInLarge)
+    XCTAssertGreaterThan(pageInLarge, 2) // bigger text, more pages before the same place
+    XCTAssertTrue(NSLocationInRange(large.text.offsetMap.rendered(fromCanonical: canonical), large.range(ofPage: pageInLarge)))
 }
 ```
-Write the last assertion as: `let rendered = large.text.offsetMap.rendered(fromCanonical: canonical); XCTAssertTrue(NSLocationInRange(rendered, large.range(ofPage: pageInLarge)))` and delete the placeholder line.
 
 - [ ] **Step 2: Run test to verify it fails** (batched)
 - [ ] **Step 3: Implement `ChapterLayout`**
