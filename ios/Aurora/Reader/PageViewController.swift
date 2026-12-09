@@ -1,10 +1,10 @@
 import ReaderKit
 import UIKit
 
-/// One page of a laid-out chapter: a non-scrolling text view over the page's text
-/// container, plus a small footer. A page index equal to the chapter's page count is the
-/// blank page that pads an odd chapter out to a full spread.
-final class PageViewController: UIViewController, UITextViewDelegate {
+/// One page of a laid-out chapter: the page's text drawn straight from its text container,
+/// plus a small footer. A page index equal to the chapter's page count is the blank page that
+/// pads an odd chapter out to a full spread.
+final class PageViewController: UIViewController {
     let ref: PageRef
     let layout: ChapterLayout
     private let theme: ReaderTheme
@@ -12,7 +12,7 @@ final class PageViewController: UIViewController, UITextViewDelegate {
     var insets: UIEdgeInsets {
         didSet { if insets != oldValue, isViewLoaded { view.setNeedsLayout() } }
     }
-    private(set) var textView: UITextView?
+    private(set) var pageView: PageTextView?
     private let footerLabel = UILabel()
 
     var isBlank: Bool { ref.page >= layout.pageCount }
@@ -35,21 +35,16 @@ final class PageViewController: UIViewController, UITextViewDelegate {
         view = root
         guard !isBlank else { return }
 
-        let container = layout.textContainer(forPage: ref.page)
-        container.widthTracksTextView = false
-        container.heightTracksTextView = false
-        let textView = UITextView(frame: CGRect(origin: .zero, size: layout.pageSize), textContainer: container)
-        textView.isEditable = false
-        textView.isSelectable = true
-        textView.isScrollEnabled = false
-        textView.textContainerInset = .zero
-        textView.backgroundColor = .clear
-        textView.dataDetectorTypes = []
-        // Links keep the colours the typesetter gave them.
-        textView.linkTextAttributes = [:]
-        textView.delegate = self
-        root.addSubview(textView)
-        self.textView = textView
+        // Not a UITextView: attaching one to the shared container and setting it up resizes
+        // the container, which makes the chapter's layout manager redo its layout from this
+        // page on, right as a page turn starts (the curl stutter). This view only draws.
+        let pageView = PageTextView(
+            manager: layout.layoutManager(forPage: ref.page),
+            container: layout.textContainer(forPage: ref.page),
+            size: layout.pageSize
+        )
+        root.addSubview(pageView)
+        self.pageView = pageView
 
         footerLabel.text = footer
         footerLabel.font = .preferredFont(forTextStyle: .caption2)
@@ -60,39 +55,92 @@ final class PageViewController: UIViewController, UITextViewDelegate {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard let textView else { return }
+        guard let pageView else { return }
         let size = layout.pageSize
         // Centre the page between its insets (they differ on the two sides of a spread).
         let room = view.bounds.width - insets.left - insets.right
         let x = (insets.left + max(0, room - size.width) / 2).rounded()
-        textView.frame = CGRect(x: x, y: insets.top, width: size.width, height: size.height)
+        pageView.frame = CGRect(x: x, y: insets.top, width: size.width, height: size.height)
         let footerHeight: CGFloat = 16
         let footerTop = insets.top + size.height + max(4, (insets.bottom - footerHeight) / 2 - 6)
         footerLabel.frame = CGRect(x: x, y: footerTop, width: size.width, height: footerHeight)
     }
 
+    /// Loads the view, lays it out at `size` and draws the page now, so a page turn that
+    /// reaches it only has to animate.
+    func prepare(size: CGSize) {
+        loadViewIfNeeded()
+        if view.bounds.size != size { view.frame = CGRect(origin: .zero, size: size) }
+        view.layoutIfNeeded()
+        pageView?.layer.displayIfNeeded()
+    }
+
     /// The link under a point in this page's view, if any.
     func link(at pointInView: CGPoint) -> String? {
-        guard let textView, let storage = textView.layoutManager.textStorage, storage.length > 0 else { return nil }
-        let point = view.convert(pointInView, to: textView)
-        guard textView.bounds.contains(point) else { return nil }
-        let manager = textView.layoutManager
-        let container = textView.textContainer
+        guard let pageView else { return nil }
+        return pageView.link(at: view.convert(pointInView, to: pageView))
+    }
+
+    // Selection comes in phase C (for example a UITextView swapped in on long press); until
+    // then pages have none, and taps always turn pages or follow links.
+    var hasSelection: Bool { false }
+}
+
+/// Draws one page's text container with its layout manager. It never changes the container,
+/// so showing a page doesn't disturb the layout of the rest of the chapter.
+final class PageTextView: UIView {
+    private let manager: NSLayoutManager
+    private let container: NSTextContainer
+
+    init(manager: NSLayoutManager, container: NSTextContainer, size: CGSize) {
+        self.manager = manager
+        self.container = container
+        super.init(frame: CGRect(origin: .zero, size: size))
+        isOpaque = false
+        backgroundColor = .clear
+        contentMode = .redraw
+        isAccessibilityElement = true
+        accessibilityTraits = .staticText
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private var glyphRange: NSRange { manager.glyphRange(for: container) }
+
+    override func draw(_ rect: CGRect) {
+        let range = glyphRange
+        guard range.length > 0 else { return }
+        // Colours, images (attachments with an image) and link styling all come from the
+        // attributes the typesetter set, so the layout manager draws the page as laid out.
+        manager.drawBackground(forGlyphRange: range, at: .zero)
+        manager.drawGlyphs(forGlyphRange: range, at: .zero)
+    }
+
+    override var accessibilityLabel: String? {
+        get {
+            guard let storage = manager.textStorage else { return nil }
+            let characters = manager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
+            guard characters.length > 0, NSMaxRange(characters) <= storage.length else { return nil }
+            return storage.attributedSubstring(from: characters).string
+        }
+        set {}
+    }
+
+    /// The link under a point in this view, if any.
+    func link(at point: CGPoint) -> String? {
+        guard bounds.contains(point), let storage = manager.textStorage, storage.length > 0 else { return nil }
+        let range = glyphRange
+        guard range.length > 0 else { return nil }
         let glyph = manager.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: nil)
-        let bounds = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
-        guard bounds.insetBy(dx: -4, dy: -4).contains(point) else { return nil }
+        guard NSLocationInRange(glyph, range) else { return nil }
+        let box = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
+        guard box.insetBy(dx: -4, dy: -4).contains(point) else { return nil }
         let index = manager.characterIndexForGlyph(at: glyph)
         guard index < storage.length else { return nil }
         let value = storage.attribute(.link, at: index, effectiveRange: nil)
         if let url = value as? URL { return url.absoluteString }
         return value as? String
-    }
-
-    var hasSelection: Bool { (textView?.selectedRange.length ?? 0) > 0 }
-
-    // Page turns handle link taps, so the text view's own link action is off.
-    func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
-        nil
     }
 }
 
@@ -126,6 +174,15 @@ final class SpreadViewController: UIViewController {
             view.addSubview(page.view)
             page.didMove(toParent: self)
         }
+    }
+
+    /// Loads both pages at their place in the spread and draws them now (see
+    /// `PageViewController.prepare`).
+    func prepare(size: CGSize) {
+        loadViewIfNeeded()
+        if view.bounds.size != size { view.frame = CGRect(origin: .zero, size: size) }
+        view.layoutIfNeeded()
+        for page in [left, right] { page.prepare(size: page.view.bounds.size) }
     }
 
     override func viewDidLayoutSubviews() {
