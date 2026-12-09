@@ -33,7 +33,7 @@ struct ReaderSettingsSheet: View {
                 } header: {
                     Text("Pages")
                 } footer: {
-                    Text("Two pages show side by side when the Duo is unfolded or turned sideways.")
+                    Text("Two pages show side by side when the screen is wider than it is tall, like the Duo unfolded and turned sideways.")
                 }
                 Section("Appearance") {
                     Picker("Appearance", selection: $model.preferences.appearance) {
