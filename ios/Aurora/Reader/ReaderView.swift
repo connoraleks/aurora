@@ -31,7 +31,14 @@ struct ReaderView: View {
             case .failed(let message):
                 ContentUnavailableView("Can't open this book", systemImage: "book.closed", description: Text(message))
             case .ready(let session):
-                PagedReaderHost(session: session, model: model, style: model.textStyle, theme: model.theme) {
+                PagedReaderHost(
+                    session: session,
+                    model: model,
+                    style: model.textStyle,
+                    theme: model.theme,
+                    pageTurn: model.preferences.pageTurn,
+                    allowsSpreads: model.preferences.spreads
+                ) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                 }
                 .ignoresSafeArea()
@@ -162,10 +169,12 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     let model: ReaderModel
     let style: TextStyle
     let theme: ReaderTheme
+    let pageTurn: PageTurn
+    let allowsSpreads: Bool
     let onTapCenter: () -> Void
 
     func makeUIViewController(context: Context) -> PagedReaderController {
-        let controller = PagedReaderController(session: session, style: style, theme: theme)
+        let controller = PagedReaderController(session: session, style: style, theme: theme, pageTurn: pageTurn, allowsSpreads: allowsSpreads)
         controller.onPositionChange = { [weak model] position, info in
             model?.positionChanged(position, info: info)
         }
@@ -178,5 +187,6 @@ struct PagedReaderHost: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: PagedReaderController, context: Context) {
         controller.onTapCenter = onTapCenter
         controller.apply(style: style, theme: theme)
+        controller.apply(pageTurn: pageTurn, allowsSpreads: allowsSpreads)
     }
 }

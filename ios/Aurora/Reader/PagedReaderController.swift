@@ -1,40 +1,63 @@
 import ReaderKit
 import UIKit
 
-/// Shows a book page by page on top of `BookSession` layouts. Phase A slides between
-/// pages; the page curl and two-page spread come next.
+/// How pages turn.
+enum PageTurn: String, Codable, CaseIterable, Identifiable {
+    case curl, slide
+    var id: String { rawValue }
+    var label: String { self == .curl ? "Curl" : "Slide" }
+}
+
+/// Shows a book on top of `BookSession` layouts: one page, or a two-page spread when the
+/// screen is wide (the unfolded iPhone Duo, landscape), turning with a page curl or a slide.
+///
+/// The engine only knows pages. A spread is two consecutive pages of one chapter; a chapter
+/// with an odd page count gets a blank page at its end, so every chapter opens on a left page.
 @MainActor
 final class PagedReaderController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
     let session: BookSession
     private(set) var style: TextStyle
     private(set) var theme: ReaderTheme
+    private(set) var pageTurn: PageTurn
+    private(set) var allowsSpreads: Bool
     var onPositionChange: ((Position, PageInfo) -> Void)?
     var onTapCenter: (() -> Void)?
-    /// Where the reader is: the start of the page shown, or the exact place they jumped to.
+    /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
     private(set) var currentPosition: Position?
 
-    private let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 0])
-    /// The exact place to keep in view across re-layouts, until the reader turns a page.
-    private var target: Position?
-    private var currentRef: PageRef?
-    private var pageSize: CGSize = .zero
-    private var insets: UIEdgeInsets = .zero
-    /// Page controllers by layout and page, so a text container only ever has one text view.
-    private var pages: [PageKey: PageViewController] = [:]
-    private var generation = 0
-    private var isTransitioning = false
-    /// A jump or re-layout that finished while a page turn was animating.
-    private var deferredShow: (position: Position, animated: Bool, isJump: Bool)?
+    private struct Mode: Equatable {
+        var turn: PageTurn
+        var spread: Bool
+    }
 
     private struct PageKey: Hashable {
         let layout: ObjectIdentifier
         let page: Int
     }
 
-    init(session: BookSession, style: TextStyle, theme: ReaderTheme) {
+    private var pager: UIPageViewController?
+    private var mode: Mode?
+    /// The exact place to keep in view across re-layouts, until the reader turns a page.
+    private var target: Position?
+    private var current: (chapter: Int, page: Int)?
+    private var pageSize: CGSize = .zero
+    private var insets: UIEdgeInsets = .zero
+    /// Page controllers by layout and page, so a text container only ever has one text view.
+    private var pages: [PageKey: PageViewController] = [:]
+    private var spreads: [PageKey: SpreadViewController] = [:]
+    private var generation = 0
+    private var isTransitioning = false
+    /// A jump or re-layout that finished while a page turn was animating.
+    private var deferredShow: (position: Position, animated: Bool, isJump: Bool)?
+    /// Chapters being laid out because the reader reached their edge.
+    private var awaitedChapters: Set<Int> = []
+
+    init(session: BookSession, style: TextStyle, theme: ReaderTheme, pageTurn: PageTurn = .curl, allowsSpreads: Bool = true) {
         self.session = session
         self.style = style
         self.theme = theme
+        self.pageTurn = pageTurn
+        self.allowsSpreads = allowsSpreads
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -44,14 +67,6 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = theme.background.platformColor
-        addChild(pager)
-        pager.view.frame = view.bounds
-        pager.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(pager.view)
-        pager.didMove(toParent: self)
-        pager.dataSource = self
-        pager.delegate = self
-
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.delegate = self
         view.addGestureRecognizer(tap)
@@ -59,13 +74,68 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let (size, newInsets) = metrics()
+        relayoutIfNeeded(force: false)
+    }
+
+    /// Picks one page or a spread for the current size, and lays out again when the page size
+    /// changes (rotating, folding, unfolding), keeping the same place.
+    private func relayoutIfNeeded(force: Bool) {
+        guard isViewLoaded else { return }
+        let spread = wantsSpread()
+        let (size, newInsets) = metrics(spread: spread)
         guard size.width >= 80, size.height >= 80 else { return }
-        guard size != pageSize || newInsets != insets else { return }
-        // Rotation, folding or unfolding: lay out again for the new page size, same place.
+        let newMode = Mode(turn: pageTurn, spread: spread)
+        guard force || newMode != mode || size != pageSize || newInsets != insets else { return }
         pageSize = size
         insets = newInsets
+        if newMode != mode { buildPager(newMode) }
         if let position = target ?? currentPosition { show(position, animated: false, isJump: false) }
+    }
+
+    private func wantsSpread() -> Bool {
+        let bounds = view.bounds.size
+        guard allowsSpreads, bounds.width >= 600 else { return false }
+        return traitCollection.horizontalSizeClass == .regular || bounds.width > bounds.height
+    }
+
+    private func buildPager(_ mode: Mode) {
+        if let old = pager {
+            old.willMove(toParent: nil)
+            old.view.removeFromSuperview()
+            old.removeFromParent()
+        }
+        pages.removeAll()
+        spreads.removeAll()
+        isTransitioning = false
+
+        let pager: UIPageViewController
+        switch mode.turn {
+        case .curl:
+            let spine: UIPageViewController.SpineLocation = mode.spread ? .mid : .min
+            pager = UIPageViewController(
+                transitionStyle: .pageCurl,
+                navigationOrientation: .horizontal,
+                options: [.spineLocation: NSNumber(value: spine.rawValue)]
+            )
+            pager.isDoubleSided = mode.spread
+            // Edge taps are ours (they also follow links and toggle the controls); the
+            // pager's own tap recognizers would turn the page a second time.
+            for recognizer in pager.gestureRecognizers where recognizer is UITapGestureRecognizer {
+                recognizer.isEnabled = false
+            }
+        case .slide:
+            pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 0])
+        }
+        pager.dataSource = self
+        pager.delegate = self
+        addChild(pager)
+        pager.view.frame = view.bounds
+        pager.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        pager.view.backgroundColor = theme.background.platformColor
+        view.insertSubview(pager.view, at: 0)
+        pager.didMove(toParent: self)
+        self.pager = pager
+        self.mode = mode
     }
 
     // MARK: - Navigation
@@ -88,30 +158,42 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         self.theme = theme
         guard isViewLoaded else { return }
         view.backgroundColor = theme.background.platformColor
+        pager?.view.backgroundColor = theme.background.platformColor
         session.invalidateLayouts()
-        let (size, newInsets) = metrics()
-        pageSize = size
-        insets = newInsets
-        if let position = target ?? currentPosition { show(position, animated: false, isJump: false) }
+        pages.removeAll()
+        spreads.removeAll()
+        relayoutIfNeeded(force: true)
+    }
+
+    func apply(pageTurn: PageTurn, allowsSpreads: Bool) {
+        guard pageTurn != self.pageTurn || allowsSpreads != self.allowsSpreads else { return }
+        self.pageTurn = pageTurn
+        self.allowsSpreads = allowsSpreads
+        relayoutIfNeeded(force: true)
     }
 
     func goForward() { turn(forward: true) }
     func goBackward() { turn(forward: false) }
 
-    private func turn(forward: Bool) {
-        guard !isTransitioning, let current = pager.viewControllers?.first else { return }
-        let next = forward
-            ? pageViewController(pager, viewControllerAfter: current)
-            : pageViewController(pager, viewControllerBefore: current)
-        guard let next else { return }
+    private func turn(forward: Bool, retried: Bool = false) {
+        guard !isTransitioning, let pager, let mode, let shown = pager.viewControllers, !shown.isEmpty else { return }
+        guard let next = neighbours(of: shown, forward: forward) else {
+            // The next chapter isn't laid out yet: wait for it once, then turn.
+            guard !retried, let edge = edgeChapter(of: shown, forward: forward) else { return }
+            Task {
+                _ = await session.layout(at: edge, style: style, theme: theme, pageSize: pageSize)
+                turn(forward: forward, retried: true)
+            }
+            return
+        }
         isTransitioning = true
-        pager.setViewControllers([next], direction: forward ? .forward : .reverse, animated: true) { [weak self] _ in
-            // Re-set without animation so the pager forgets stale neighbours.
+        pager.setViewControllers(next, direction: forward ? .forward : .reverse, animated: true) { [weak self] _ in
             DispatchQueue.main.async {
-                guard let self else { return }
-                self.pager.setViewControllers([next], direction: .forward, animated: false)
+                guard let self, self.pager === pager else { return }
+                // A slide pager remembers stale neighbours after a programmatic turn.
+                if mode.turn == .slide { pager.setViewControllers(next, direction: .forward, animated: false) }
                 self.isTransitioning = false
-                self.didLand(on: next)
+                self.didLand()
                 self.runDeferredShow()
             }
         }
@@ -132,76 +214,57 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let size = pageSize
         Task {
             let layout = await session.layout(at: position.index, style: style, theme: theme, pageSize: size)
-            guard token == generation else { return }
+            guard token == generation, let pager, let mode else { return }
             // Never swap pages under a turn in progress; finish it first.
             guard !isTransitioning else {
                 deferredShow = (position, animated, isJump)
                 return
             }
-            let ref = PageRef(chapter: position.index, page: layout.page(containingCanonical: position.offset))
-            let page = pageController(ref, layout: layout)
-            let backwards = currentRef.map { (ref.chapter, ref.page) < ($0.chapter, $0.page) } ?? false
-            pager.setViewControllers([page], direction: backwards ? .reverse : .forward, animated: animated)
-            settle(on: page, exact: position, isJump: isJump)
+            let page = layout.page(containingCanonical: position.offset)
+            let first = mode.spread ? page - page % 2 : page
+            let controllers = sheet(chapter: position.index, firstPage: first, layout: layout)
+            let backwards = current.map { (position.index, first) < ($0.chapter, $0.page) } ?? false
+            pager.setViewControllers(controllers, direction: backwards ? .reverse : .forward, animated: animated)
+            settle(chapter: position.index, firstPage: first, layout: layout, exact: position, isJump: isJump)
         }
     }
 
-    private func didLand(on controller: UIViewController) {
-        if let page = controller as? PageViewController {
-            target = nil
-            settle(on: page, exact: nil)
-        } else if let loading = controller as? LoadingPageViewController,
-                  let layout = session.cachedLayout(at: loading.chapter, style: style, theme: theme, pageSize: pageSize)
-        {
-            replace(loading, with: layout)
-        }
-    }
-
-    private func replace(_ loading: LoadingPageViewController, with layout: ChapterLayout) {
-        let ref = PageRef(chapter: loading.chapter, page: loading.atEnd ? layout.pageCount - 1 : 0)
-        let page = pageController(ref, layout: layout)
-        pager.setViewControllers([page], direction: .forward, animated: false)
+    /// After a completed turn, records the pages now showing.
+    private func didLand() {
         target = nil
-        settle(on: page, exact: nil)
+        guard let shown = visiblePages() else { return }
+        settle(chapter: shown.first.ref.chapter, firstPage: shown.first.ref.page, layout: shown.first.layout, exact: nil, isJump: false)
     }
 
     /// Records where the reader is and reports it.
-    private func settle(on page: PageViewController, exact: Position?, isJump: Bool = false) {
-        let ref = page.ref
-        let href = session.document.readingOrder[ref.chapter].href
-        var position = Position(index: ref.chapter, offset: page.layout.canonicalStart(ofPage: ref.page), href: href)
-        let isLastPage = ref.chapter == session.document.readingOrder.count - 1 && ref.page == page.layout.pageCount - 1
-        if isLastPage, let length = session.cachedContent(at: ref.chapter)?.canonicalLength {
+    private func settle(chapter: Int, firstPage: Int, layout: ChapterLayout, exact: Position?, isJump: Bool) {
+        let href = session.document.readingOrder[chapter].href
+        let shownCount = (mode?.spread ?? false) ? 2 : 1
+        let lastPage = min(firstPage + shownCount - 1, layout.pageCount - 1)
+        var position = Position(index: chapter, offset: layout.canonicalStart(ofPage: firstPage), href: href)
+        let showsLastPage = chapter == session.document.readingOrder.count - 1 && lastPage == layout.pageCount - 1
+        if showsLastPage, let length = session.cachedContent(at: chapter)?.canonicalLength {
             // The last page of the book is the end of it: 100%, so the book counts as finished.
-            position = Position(index: ref.chapter, offset: length, href: href)
-        } else if let exact, exact.index == ref.chapter, page.layout.page(containingCanonical: exact.offset) == ref.page {
+            position = Position(index: chapter, offset: length, href: href)
+        } else if let exact, exact.index == chapter,
+                  (firstPage ... max(firstPage, lastPage)).contains(layout.page(containingCanonical: exact.offset))
+        {
             position = Position(index: exact.index, offset: exact.offset, href: href)
         }
-        currentRef = ref
+        current = (chapter, firstPage)
         currentPosition = position
-        var pageInfo = info(for: ref, layout: page.layout, position: position)
+        var pageInfo = info(chapter: chapter, firstPage: firstPage, lastPage: lastPage, layout: layout, position: position)
         pageInfo.isJump = isJump
         onPositionChange?(position, pageInfo)
 
-        session.evictLayouts(keeping: ref.chapter, style: style, theme: theme, pageSize: pageSize)
-        evictPages(around: page)
-        session.prefetch(around: ref.chapter, style: style, theme: theme, pageSize: pageSize)
+        session.evictLayouts(keeping: chapter, style: style, theme: theme, pageSize: pageSize)
+        evictPages(chapter: chapter, page: firstPage, layout: layout)
+        session.prefetch(around: chapter, style: style, theme: theme, pageSize: pageSize)
     }
 
-    /// Keeps the pages the pager can reach next: two either side in this chapter, and the
-    /// edge pages of the neighbouring chapters in the current style.
-    private func evictPages(around current: PageViewController) {
-        pages = pages.filter { _, page in
-            if page.layout === current.layout { return abs(page.ref.page - current.ref.page) <= 2 }
-            guard abs(page.ref.chapter - current.ref.chapter) == 1,
-                  session.cachedLayout(at: page.ref.chapter, style: style, theme: theme, pageSize: pageSize) === page.layout
-            else { return false }
-            return page.ref.page <= 1 || page.ref.page >= page.layout.pageCount - 2
-        }
-    }
-
-    private func info(for ref: PageRef, layout: ChapterLayout, position: Position) -> PageInfo {
-        var info = PageInfo(pageInChapter: ref.page, chapterPageCount: layout.pageCount, bookPage: nil, bookPageCount: nil, isEstimate: true)
+    private func info(chapter: Int, firstPage: Int, lastPage: Int, layout: ChapterLayout, position: Position) -> PageInfo {
+        var info = PageInfo(pageInChapter: firstPage, chapterPageCount: layout.pageCount, bookPage: nil, bookPageCount: nil, isEstimate: true)
+        info.visiblePages = max(1, lastPage - firstPage + 1)
         if let progress = session.progress,
            let perPage = session.charactersPerPage(style: style, theme: theme, pageSize: pageSize), perPage > 0
         {
@@ -212,69 +275,165 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         return info
     }
 
-    // MARK: - Pages
+    // MARK: - Pages and spreads
 
-    private func metrics() -> (CGSize, UIEdgeInsets) {
+    private func metrics(spread: Bool) -> (CGSize, UIEdgeInsets) {
         let bounds = view.bounds.size
         let safe = view.safeAreaInsets
         let side = max(20 * CGFloat(style.margins), safe.left + 8, safe.right + 8).rounded()
         let top = max(44, safe.top + 6).rounded()
         let bottom = max(36, safe.bottom + 14).rounded()
-        let size = CGSize(width: max(0, bounds.width - 2 * side).rounded(.down), height: max(0, bounds.height - top - bottom).rounded(.down))
-        return (size, UIEdgeInsets(top: top, left: side, bottom: bottom, right: side))
+        let height = max(0, bounds.height - top - bottom).rounded(.down)
+        if spread {
+            // Each page gets half the screen: the outer margin, and a gutter at the spine.
+            let inner = max(18, (side * 0.9).rounded())
+            let width = max(0, (bounds.width / 2).rounded(.down) - side - inner)
+            return (CGSize(width: width, height: height), UIEdgeInsets(top: top, left: side, bottom: bottom, right: inner))
+        }
+        let width = max(0, bounds.width - 2 * side).rounded(.down)
+        return (CGSize(width: width, height: height), UIEdgeInsets(top: top, left: side, bottom: bottom, right: side))
     }
 
-    private func pageController(_ ref: PageRef, layout: ChapterLayout) -> PageViewController {
-        let key = PageKey(layout: ObjectIdentifier(layout), page: ref.page)
+    /// Pages a chapter occupies in this mode: its page count, plus a blank page to finish an
+    /// odd chapter's last spread.
+    private func slots(_ layout: ChapterLayout) -> Int {
+        let count = layout.pageCount
+        return (mode?.spread ?? false) ? count + count % 2 : count
+    }
+
+    private func pageController(chapter: Int, page: Int, layout: ChapterLayout) -> PageViewController {
+        // Right-hand pages of a spread mirror the margins: gutter on the left.
+        let pageInsets = (mode?.spread ?? false) && page % 2 == 1
+            ? UIEdgeInsets(top: insets.top, left: insets.right, bottom: insets.bottom, right: insets.left)
+            : insets
+        let key = PageKey(layout: ObjectIdentifier(layout), page: page)
         if let cached = pages[key], cached.layout === layout {
-            cached.insets = insets
+            cached.insets = pageInsets
             return cached
         }
-        let footer = layout.pageCount > 1 ? "\(ref.page + 1) of \(layout.pageCount)" : ""
-        let page = PageViewController(layout: layout, ref: ref, theme: theme, footer: footer, insets: insets)
-        pages[key] = page
-        return page
+        let footer = page < layout.pageCount && layout.pageCount > 1 ? "\(page + 1) of \(layout.pageCount)" : ""
+        let controller = PageViewController(layout: layout, ref: PageRef(chapter: chapter, page: page), theme: theme, footer: footer, insets: pageInsets)
+        pages[key] = controller
+        return controller
     }
 
-    private func neighbour(chapter: Int, atEnd: Bool) -> UIViewController? {
-        guard session.document.readingOrder.indices.contains(chapter) else { return nil }
-        if let layout = session.cachedLayout(at: chapter, style: style, theme: theme, pageSize: pageSize) {
-            return pageController(PageRef(chapter: chapter, page: atEnd ? layout.pageCount - 1 : 0), layout: layout)
+    /// What the pager shows for the pages starting at `firstPage`.
+    private func sheet(chapter: Int, firstPage: Int, layout: ChapterLayout) -> [UIViewController] {
+        guard let mode else { return [] }
+        let first = pageController(chapter: chapter, page: firstPage, layout: layout)
+        guard mode.spread else { return [first] }
+        let second = pageController(chapter: chapter, page: firstPage + 1, layout: layout)
+        switch mode.turn {
+        case .curl:
+            return [first, second]
+        case .slide:
+            let key = PageKey(layout: ObjectIdentifier(layout), page: firstPage)
+            if let cached = spreads[key], cached.left === first, cached.right === second { return [cached] }
+            let spread = SpreadViewController(left: first, right: second, theme: theme)
+            spreads[key] = spread
+            return [spread]
         }
-        let loading = LoadingPageViewController(chapter: chapter, atEnd: atEnd, theme: theme)
-        let token = generation
-        let style = style
-        let theme = theme
-        let size = pageSize
-        Task {
-            let layout = await session.layout(at: chapter, style: style, theme: theme, pageSize: size)
-            guard token == generation, !isTransitioning, let shown = pager.viewControllers?.first else { return }
-            if shown === loading {
-                replace(loading, with: layout)
-            } else {
-                // Refresh the pager's neighbours so it stops offering the placeholder.
-                pager.setViewControllers([shown], direction: .forward, animated: false)
+    }
+
+    /// The first and last page controllers on screen.
+    private func visiblePages() -> (first: PageViewController, last: PageViewController)? {
+        guard let shown = pager?.viewControllers, let head = shown.first else { return nil }
+        if let spread = head as? SpreadViewController { return (spread.left, spread.right) }
+        guard let first = head as? PageViewController else { return nil }
+        return (first, (shown.last as? PageViewController) ?? first)
+    }
+
+    /// Keeps the pages the pager can reach next and drops the rest.
+    private func evictPages(chapter: Int, page: Int, layout: ChapterLayout) {
+        func keep(_ controller: PageViewController) -> Bool {
+            if controller.layout === layout { return abs(controller.ref.page - page) <= 3 }
+            guard abs(controller.ref.chapter - chapter) == 1,
+                  session.cachedLayout(at: controller.ref.chapter, style: style, theme: theme, pageSize: pageSize) === controller.layout
+            else { return false }
+            return controller.ref.page <= 1 || controller.ref.page >= slots(controller.layout) - 2
+        }
+        pages = pages.filter { keep($0.value) }
+        spreads = spreads.filter { keep($0.value.left) }
+    }
+
+    /// The pages after (or before) what's showing, in the shape the pager expects.
+    private func neighbours(of shown: [UIViewController], forward: Bool) -> [UIViewController]? {
+        guard let pager, let mode else { return nil }
+        if mode.turn == .curl, mode.spread {
+            if forward {
+                guard let last = shown.last, let a = pageViewController(pager, viewControllerAfter: last),
+                      let b = pageViewController(pager, viewControllerAfter: a) else { return nil }
+                return [a, b]
             }
+            guard let first = shown.first, let b = pageViewController(pager, viewControllerBefore: first),
+                  let a = pageViewController(pager, viewControllerBefore: b) else { return nil }
+            return [a, b]
         }
-        return loading
+        guard let head = shown.first else { return nil }
+        let next = forward ? pageViewController(pager, viewControllerAfter: head) : pageViewController(pager, viewControllerBefore: head)
+        return next.map { [$0] }
+    }
+
+    /// The chapter a turn would cross into, when the turn is at a chapter's edge.
+    private func edgeChapter(of shown: [UIViewController], forward: Bool) -> Int? {
+        guard let pages = visiblePages() else { return nil }
+        let chapter = forward ? pages.last.ref.chapter + 1 : pages.first.ref.chapter - 1
+        return session.document.readingOrder.indices.contains(chapter) ? chapter : nil
+    }
+
+    /// The page `step` slots from (chapter, page), crossing into neighbouring chapters when
+    /// they're laid out. Starts laying out a neighbour that isn't, and answers nil meanwhile.
+    private func page(from chapter: Int, page: Int, layout: ChapterLayout, step: Int) -> (chapter: Int, page: Int, layout: ChapterLayout)? {
+        let target = page + step
+        if target >= 0, target < slots(layout) { return (chapter, target, layout) }
+        let other = chapter + (step > 0 ? 1 : -1)
+        guard session.document.readingOrder.indices.contains(other) else { return nil }
+        guard let otherLayout = session.cachedLayout(at: other, style: style, theme: theme, pageSize: pageSize) else {
+            awaitLayout(of: other)
+            return nil
+        }
+        let count = slots(otherLayout)
+        let landing = step > 0 ? step - 1 : count + step
+        guard landing >= 0, landing < count else { return nil }
+        return (other, landing, otherLayout)
+    }
+
+    /// Lays out a chapter the reader is about to reach, then lets the pager offer it.
+    private func awaitLayout(of chapter: Int) {
+        guard !awaitedChapters.contains(chapter) else { return }
+        awaitedChapters.insert(chapter)
+        let token = generation
+        Task {
+            _ = await session.layout(at: chapter, style: style, theme: theme, pageSize: pageSize)
+            awaitedChapters.remove(chapter)
+            guard token == generation, !isTransitioning, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
+            // Re-setting what's showing makes the pager ask for its neighbours again.
+            pager.setViewControllers(shown, direction: .forward, animated: false)
+        }
     }
 
     // MARK: - UIPageViewControllerDataSource
 
     func pageViewController(_ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController) -> UIViewController? {
-        guard let page = viewController as? PageViewController else { return nil }
-        if page.ref.page > 0 {
-            return pageController(PageRef(chapter: page.ref.chapter, page: page.ref.page - 1), layout: page.layout)
-        }
-        return neighbour(chapter: page.ref.chapter - 1, atEnd: true)
+        step(from: viewController, by: -1)
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController) -> UIViewController? {
-        guard let page = viewController as? PageViewController else { return nil }
-        if page.ref.page < page.layout.pageCount - 1 {
-            return pageController(PageRef(chapter: page.ref.chapter, page: page.ref.page + 1), layout: page.layout)
+        step(from: viewController, by: 1)
+    }
+
+    private func step(from controller: UIViewController, by direction: Int) -> UIViewController? {
+        if let spread = controller as? SpreadViewController {
+            // Slide between spreads: two pages at a time, always a left page first.
+            let start = direction > 0 ? spread.right : spread.left
+            guard let next = page(from: start.ref.chapter, page: start.ref.page, layout: start.layout, step: direction) else { return nil }
+            let first = next.page - next.page % 2
+            return sheet(chapter: next.chapter, firstPage: first, layout: next.layout).first
         }
-        return neighbour(chapter: page.ref.chapter + 1, atEnd: false)
+        guard let current = controller as? PageViewController,
+              let next = page(from: current.ref.chapter, page: current.ref.page, layout: current.layout, step: direction)
+        else { return nil }
+        return pageController(chapter: next.chapter, page: next.page, layout: next.layout)
     }
 
     // MARK: - UIPageViewControllerDelegate
@@ -285,23 +444,34 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
         isTransitioning = false
-        if completed, let shown = pageViewController.viewControllers?.first { didLand(on: shown) }
+        if completed { didLand() }
         runDeferredShow()
     }
 
     // MARK: - Taps
 
+    /// Page controllers on screen, left to right.
+    private var shownPages: [PageViewController] {
+        guard let shown = pager?.viewControllers else { return [] }
+        return shown.flatMap { controller -> [PageViewController] in
+            if let spread = controller as? SpreadViewController { return [spread.left, spread.right] }
+            return (controller as? PageViewController).map { [$0] } ?? []
+        }
+    }
+
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
-        if let page = pager.viewControllers?.first as? PageViewController,
-           let link = page.link(at: gesture.location(in: page.textView))
-        {
-            follow(link)
-            return
+        for page in shownPages where page.isViewLoaded && page.view.window != nil {
+            if let link = page.link(at: gesture.location(in: page.view)) {
+                follow(link)
+                return
+            }
         }
         let x = gesture.location(in: view).x / max(view.bounds.width, 1)
-        if x < 0.25 {
+        // On a spread the outer fifths turn pages, leaving the text of both pages tappable.
+        let edge: CGFloat = (mode?.spread ?? false) ? 0.2 : 0.25
+        if x < edge {
             goBackward()
-        } else if x > 0.75 {
+        } else if x > 1 - edge {
             goForward()
         } else {
             onTapCenter?()
@@ -325,9 +495,6 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         // A tap while text is selected just clears the selection.
-        if let page = pager.viewControllers?.first as? PageViewController, page.textView.selectedRange.length > 0 {
-            return false
-        }
-        return true
+        !shownPages.contains { $0.hasSelection }
     }
 }

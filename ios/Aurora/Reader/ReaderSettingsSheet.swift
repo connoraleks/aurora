@@ -24,6 +24,17 @@ struct ReaderSettingsSheet: View {
                         ? "The book's own fonts and spacing, as the publisher designed it."
                         : "Your typeface and spacing, keeping the book's headings, italics and images.")
                 }
+                Section {
+                    Picker("Page turn", selection: $model.preferences.pageTurn) {
+                        ForEach(PageTurn.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Two pages when there's room", isOn: $model.preferences.spreads)
+                } header: {
+                    Text("Pages")
+                } footer: {
+                    Text("Two pages show side by side when the Duo is unfolded or turned sideways.")
+                }
                 Section("Appearance") {
                     Picker("Appearance", selection: $model.preferences.appearance) {
                         ForEach(ReaderPreferences.Appearance.allCases) { Text($0.label).tag($0) }
