@@ -1,0 +1,88 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+
+export interface CommentFormState {
+  error?: string;
+  /** Bumped after each successful post so the form can reset. */
+  posted?: number;
+}
+
+const postSchema = z.object({
+  clubId: z.uuid(),
+  clubBookId: z.uuid(),
+  parentId: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
+  body: z.string().trim().min(1, "Write something first.").max(4000, "Keep it under 4,000 characters."),
+  anchorPercent: z.coerce.number().min(0).max(100),
+  anchorLabel: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((v) => v || null),
+});
+
+const path = (clubId: string, clubBookId: string) => `/clubs/${clubId}/books/${clubBookId}`;
+
+export async function postCommentAction(_prev: CommentFormState, formData: FormData): Promise<CommentFormState> {
+  const parsed = postSchema.safeParse({
+    clubId: formData.get("clubId"),
+    clubBookId: formData.get("clubBookId"),
+    parentId: formData.get("parentId") ?? "",
+    body: formData.get("body") ?? "",
+    anchorPercent: formData.get("anchorPercent") ?? 0,
+    anchorLabel: formData.get("anchorLabel") ?? "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check your comment." };
+  const p = parsed.data;
+  const supabase = await createClient();
+  // club_id, book_id and author are filled by the database; a reply's anchor is raised to its parent's.
+  const { error } = await supabase.from("comments").insert({
+    club_book_id: p.clubBookId,
+    parent_id: p.parentId,
+    body: p.body,
+    anchor_percent: Math.round(p.anchorPercent * 100) / 100,
+    anchor_label: p.anchorLabel,
+  });
+  if (error) return { error: "Couldn't post that. Are you still in this club?" };
+  revalidatePath(path(p.clubId, p.clubBookId));
+  return { posted: Date.now() };
+}
+
+const editSchema = z.object({
+  clubId: z.uuid(),
+  clubBookId: z.uuid(),
+  commentId: z.uuid(),
+  body: z.string().trim().min(1, "Write something first.").max(4000),
+});
+
+export async function editCommentAction(_prev: CommentFormState, formData: FormData): Promise<CommentFormState> {
+  const parsed = editSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check your comment." };
+  const p = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("comments").update({ body: p.body }).eq("id", p.commentId);
+  if (error) return { error: "Couldn't save that edit." };
+  revalidatePath(path(p.clubId, p.clubBookId));
+  return { posted: Date.now() };
+}
+
+const moderateSchema = z.object({
+  clubId: z.uuid(),
+  clubBookId: z.uuid(),
+  commentId: z.uuid(),
+  op: z.enum(["delete", "hide", "unhide"]),
+});
+
+/** Authors delete their own comments (soft delete); club admins hide or unhide anyone's. */
+export async function moderateCommentAction(formData: FormData) {
+  const p = moderateSchema.parse(Object.fromEntries(formData));
+  const supabase = await createClient();
+  const change =
+    p.op === "delete"
+      ? { deleted_at: new Date().toISOString() }
+      : { hidden_at: p.op === "hide" ? new Date().toISOString() : null };
+  await supabase.from("comments").update(change).eq("id", p.commentId);
+  revalidatePath(path(p.clubId, p.clubBookId));
+}

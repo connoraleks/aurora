@@ -71,7 +71,10 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                         </span>
                       )}
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <ButtonLink href={`/books/${current.book.id}`} size="sm">
+                        <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
+                          Discussion
+                        </ButtonLink>
+                        <ButtonLink href={`/books/${current.book.id}`} size="sm" variant="secondary">
                           {myProgress ? "Log progress" : "Start reading"}
                         </ButtonLink>
                         {isAdmin && (
