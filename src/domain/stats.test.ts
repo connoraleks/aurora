@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { averageStars, formatStars, toStars, topMoods } from "./reviews";
 import {
   addDays,
   dailyActivity,
@@ -193,5 +194,19 @@ describe("estimateFinish", () => {
     const soon = { remaining: "", percentPerDay: 50, daysLeft: 1, finishDate: "2027-03-12" };
     expect(describeFinish(soon, "2027-03-11")).toBe("Could finish tomorrow");
     expect(describeFinish({ ...soon, daysLeft: 4, finishDate: "2027-03-15" }, "2027-03-11")).toBe("Done by Monday at your pace");
+  });
+});
+
+describe("reviews", () => {
+  it("converts and averages half-star ratings", () => {
+    expect(toStars(7)).toBe(3.5);
+    expect(formatStars(7)).toBe("3.5 stars");
+    expect(formatStars(2)).toBe("1 star");
+    expect(averageStars([8, 9, null])).toBe(4.3);
+    expect(averageStars([null])).toBeNull();
+  });
+
+  it("finds the most common moods", () => {
+    expect(topMoods([["dark", "tense"], ["tense", "sad"], ["tense", "dark"], ["spooky"]])).toEqual(["tense", "dark", "sad"]);
   });
 });

@@ -171,6 +171,12 @@ export interface ShelfEntry {
   started_on: string | null;
   finished_on: string | null;
   updated_at: string;
+  /** 1–10, shown as half stars. */
+  rating: number | null;
+  review: string | null;
+  review_has_spoilers: boolean;
+  moods: string[];
+  pace: "slow" | "medium" | "fast" | null;
 }
 
 export interface ProgressEventRow {
@@ -186,7 +192,7 @@ export interface ProgressEventRow {
 
 const BOOK_COLUMNS = "id, title, subtitle, authors, cover_url, published_year, page_count";
 const SHELF_COLUMNS =
-  "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at";
+  "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace";
 
 export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> {
   const viewer = await getViewer();
@@ -210,6 +216,20 @@ export interface BookPage {
   clubReads: { id: string; status: string; club: { id: string; name: string } }[];
   /** The next club meeting about this book, if any of the reader's clubs has one. */
   nextMeeting: { id: string; title: string; starts_at: string; club_id: string } | null;
+  /** Friends' and clubmates' ratings and reviews (RLS decides who), newest first. */
+  reviews: BookReview[];
+}
+
+export interface BookReview {
+  user_id: string;
+  status: ShelfStatus;
+  rating: number | null;
+  review: string | null;
+  review_has_spoilers: boolean;
+  moods: string[];
+  pace: "slow" | "medium" | "fast" | null;
+  reviewed_at: string | null;
+  profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null;
 }
 
 export async function getBookPage(bookId: string): Promise<BookPage | null> {
@@ -237,6 +257,15 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
         .maybeSingle()
     : { data: null };
 
+  const { data: reviews } = await supabase
+    .from("user_books")
+    .select("user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)")
+    .eq("book_id", bookId)
+    .neq("user_id", viewer.id)
+    .not("reviewed_at", "is", null)
+    .order("reviewed_at", { ascending: false })
+    .limit(30);
+
   let events: ProgressEventRow[] = [];
   if (shelf.data) {
     const { data } = await supabase
@@ -254,6 +283,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     events,
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
     nextMeeting: (nextMeeting as BookPage["nextMeeting"]) ?? null,
+    reviews: (reviews ?? []) as unknown as BookReview[],
   };
 }
 

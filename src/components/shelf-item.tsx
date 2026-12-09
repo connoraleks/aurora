@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
 import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress } from "@/domain/progress";
@@ -30,6 +31,7 @@ export function ShelfItem({
             <span className="shrink-0 text-xs text-ink-faint">{describeProgress(entry.format, entry.progress_percent)}</span>
           </span>
         )}
+        {entry.status !== "reading" && entry.rating != null && <Stars rating={entry.rating} starClassName="size-3.5" />}
         {entry.status === "reading" && estimate && (
           <span className="truncate text-xs text-ink-muted">
             {estimate.remaining}

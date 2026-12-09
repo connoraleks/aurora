@@ -9,10 +9,16 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress, formatDuration } from "@/domain/progress";
 import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
-import { getBookPage, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
+import { ReportButton } from "@/components/report-button";
+import { Stars } from "@/components/star-rating";
+import { Avatar } from "@/components/ui/avatar";
+import { displayText } from "@/domain/moderation";
+import { averageStars, formatStars, topMoods } from "@/domain/reviews";
+import { getBookPage, getMyProfile, type BookReview, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { deleteProgressEventAction, removeFromShelfAction, shelveBookAction, updateShelfAction } from "../actions";
 import { ProgressLogger } from "./progress-logger";
+import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Book" };
 
@@ -31,11 +37,73 @@ function describeEvent(e: ProgressEventRow) {
 
 const dateFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" });
 
+/** Friends' and clubmates' ratings and reviews, with a summary line. */
+function FriendsReviews({ reviews, filterProfanity }: { reviews: BookReview[]; filterProfanity: boolean }) {
+  if (reviews.length === 0) return null;
+  const avg = averageStars(reviews.map((r) => r.rating));
+  const rated = reviews.filter((r) => r.rating != null).length;
+  const moods = topMoods(reviews.map((r) => r.moods));
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>What friends thought</CardTitle>
+        {avg != null && (
+          <span className="flex items-center gap-2 text-sm text-ink-muted">
+            <Stars rating={avg * 2} />
+            {avg} from {rated}
+          </span>
+        )}
+      </CardHeader>
+      <CardBody className="flex flex-col gap-4">
+        {moods.length > 0 && <p className="text-sm text-ink-muted">Mostly {moods.join(", ")}</p>}
+        <ul className="flex flex-col divide-y divide-line">
+          {reviews.map((r) => (
+            <li key={r.user_id} className="flex gap-3 py-4 first:pt-0">
+              <Avatar name={r.profile?.display_name ?? "Reader"} src={r.profile?.avatar_url} size="sm" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {r.profile ? (
+                    <Link href={`/people/${r.profile.username}`} className="font-medium hover:text-accent">
+                      {r.profile.display_name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">A reader</span>
+                  )}
+                  {r.rating != null && <Stars rating={r.rating} />}
+                  {r.status === "did_not_finish" && <Badge>Didn&apos;t finish</Badge>}
+                </div>
+                {(r.moods.length > 0 || r.pace) && (
+                  <p className="text-xs text-ink-faint first-letter:uppercase">{[...r.moods, r.pace && `${r.pace} pace`].filter(Boolean).join(" · ")}</p>
+                )}
+                {r.review &&
+                  (r.review_has_spoilers ? (
+                    <details className="text-sm text-ink-muted">
+                      <summary className="cursor-pointer text-ink-faint hover:text-ink">Contains spoilers. Show review</summary>
+                      <p className="mt-2 whitespace-pre-line">{displayText(r.review, filterProfanity)}</p>
+                    </details>
+                  ) : (
+                    <p className="text-sm whitespace-pre-line text-ink-muted">{displayText(r.review, filterProfanity)}</p>
+                  ))}
+                {r.review && (
+                  <div className="-ml-3">
+                    <ReportButton subjectType="user" subjectId={r.user_id} label="Report review" />
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
+  );
+}
+
 export default async function BookPage({ params }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
-  const [page, timeZone] = await Promise.all([getBookPage(bookId), getViewerTimeZone()]);
+  const [page, timeZone, me] = await Promise.all([getBookPage(bookId), getViewerTimeZone(), getMyProfile()]);
   if (!page) notFound();
-  const { book, shelf, events, clubReads, nextMeeting } = page;
+  const { book, shelf, events, clubReads, nextMeeting, reviews } = page;
+  const filterProfanity = me?.filter_profanity ?? true;
 
   const today = dayKey(new Date(), timeZone);
   const estimate =
@@ -100,6 +168,11 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
             </EmptyState>
           </CardBody>
         </Card>
+      ) : null}
+      {!shelf ? (
+        <div className="mt-6">
+          <FriendsReviews reviews={reviews} filterProfanity={filterProfanity} />
+        </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="flex flex-col gap-6">
@@ -141,6 +214,29 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                 <ProgressLogger shelf={shelf} bookPageCount={book.page_count} />
               </CardBody>
             </Card>
+
+            <Card id="review" className="scroll-mt-24">
+              <CardHeader>
+                <CardTitle>{shelf.status === "finished" || shelf.status === "did_not_finish" ? "Your review" : "Rate it so far"}</CardTitle>
+                {shelf.rating != null && <span className="text-sm text-ink-muted">{formatStars(shelf.rating)}</span>}
+              </CardHeader>
+              <CardBody>
+                {shelf.status === "finished" || shelf.status === "did_not_finish" || shelf.rating != null || shelf.review ? (
+                  <ReviewForm shelfId={shelf.id} bookId={book.id} initial={shelf} />
+                ) : (
+                  <details>
+                    <summary className="cursor-pointer text-sm text-ink-muted hover:text-ink">
+                      You can rate and review once you finish, or now if you&apos;d like.
+                    </summary>
+                    <div className="mt-5">
+                      <ReviewForm shelfId={shelf.id} bookId={book.id} initial={shelf} />
+                    </div>
+                  </details>
+                )}
+              </CardBody>
+            </Card>
+
+            <FriendsReviews reviews={reviews} filterProfanity={filterProfanity} />
 
             <Card>
               <CardHeader>
