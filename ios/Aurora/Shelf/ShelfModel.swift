@@ -11,6 +11,8 @@ final class ShelfModel {
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var loadedAt: Date?
+    /// Bumps after every finished load (shelf and stats), so views can react once both are in.
+    private(set) var version = 0
 
     @ObservationIgnored private let api: AuroraAPI
 
@@ -42,6 +44,7 @@ final class ShelfModel {
         }
         self.stats = try? await stats
         isLoading = false
+        version += 1
     }
 
     func refresh() async { await load(force: true) }

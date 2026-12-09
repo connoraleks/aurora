@@ -1,0 +1,127 @@
+import AppIntents
+import WidgetKit
+
+/// One moment of widget content: the snapshot as of `date`.
+struct SnapshotEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot?
+    /// The book picked in the widget's settings (Continue reading only). Nil means "current book".
+    var selectedBookId: UUID?
+
+    var book: WidgetSnapshot.Book? { snapshot?.book(id: selectedBookId) }
+    var otherBooks: [WidgetSnapshot.Book] { (snapshot?.reading ?? []).filter { $0.id != book?.id } }
+    var streak: (current: Int, atRisk: Bool)? { snapshot?.streak?.value(on: date) }
+    /// False when the build has no App Group, so there is nothing to show yet.
+    var isSetUp: Bool { snapshot != nil }
+}
+
+enum WidgetTimes {
+    /// Now, then the next two midnights: the streak and "Done by …" copy change at midnight,
+    /// everything else changes only when the app writes a new snapshot (and reloads us).
+    static func dates(from now: Date = Date(), calendar: Calendar = .current) -> [Date] {
+        let today = calendar.startOfDay(for: now)
+        let next = [1, 2].compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        return [now] + next
+    }
+
+    static func timeline(selectedBookId: UUID? = nil) -> Timeline<SnapshotEntry> {
+        let snapshot = WidgetStore.read()
+        let entries = dates().map { SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId) }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+}
+
+/// For the goal and streak widgets, which have no settings.
+struct SnapshotProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry {
+        SnapshotEntry(date: Date(), snapshot: .sample)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
+        let snapshot = WidgetStore.read()
+        completion(SnapshotEntry(date: Date(), snapshot: context.isPreview && (snapshot?.reading.isEmpty ?? true) ? .sample : snapshot))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+        completion(WidgetTimes.timeline())
+    }
+}
+
+/// For Continue reading, which can be pinned to one book.
+struct ReadingProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry {
+        SnapshotEntry(date: Date(), snapshot: .sample)
+    }
+
+    func snapshot(for configuration: SelectBookIntent, in context: Context) async -> SnapshotEntry {
+        let snapshot = WidgetStore.read()
+        let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
+        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id)
+    }
+
+    func timeline(for configuration: SelectBookIntent, in context: Context) async -> Timeline<SnapshotEntry> {
+        WidgetTimes.timeline(selectedBookId: configuration.book?.id)
+    }
+}
+
+// MARK: - Picking a book
+
+struct SelectBookIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Choose a book"
+    static var description = IntentDescription("Show one book, or whatever you're reading now.")
+
+    @Parameter(title: "Book")
+    var book: BookEntity?
+}
+
+struct BookEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Book"
+    static var defaultQuery = BookQuery()
+
+    let id: UUID
+    let title: String
+    let author: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: author.isEmpty ? nil : "\(author)")
+    }
+
+    init(_ book: WidgetSnapshot.Book) {
+        id = book.id
+        title = book.title
+        author = book.authorLine
+    }
+}
+
+/// Offers the books on the reader's Currently reading shelf, from the snapshot.
+struct BookQuery: EntityQuery {
+    func entities(for identifiers: [UUID]) async throws -> [BookEntity] {
+        books().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [BookEntity] {
+        books()
+    }
+
+    private func books() -> [BookEntity] {
+        (WidgetStore.read()?.reading ?? []).map(BookEntity.init)
+    }
+}
+
+// MARK: - Sample data for previews and the widget gallery
+
+extension WidgetSnapshot {
+    static let sample = WidgetSnapshot(
+        reading: [
+            Book(id: UUID(), bookId: UUID(), title: "Saltwater Hymns", authors: ["Ada Okafor"], percent: 41,
+                 remaining: "4h 30m left", finishText: "Done by Saturday at your pace", coverFile: nil),
+            Book(id: UUID(), bookId: UUID(), title: "The Long Quiet", authors: ["M. Hale"], percent: 64,
+                 remaining: "2h 10m left", finishText: nil, coverFile: nil),
+            Book(id: UUID(), bookId: UUID(), title: "Fern Country", authors: ["J. Ruiz"], percent: 12,
+                 remaining: nil, finishText: nil, coverFile: nil),
+        ],
+        goal: Goal(year: 2026, target: 24, finished: 18, paceText: "Right on track"),
+        streak: Streak(current: 12, atRisk: false, day: Streak.dayFormatter.string(from: Date())),
+        updatedAt: Date()
+    )
+}

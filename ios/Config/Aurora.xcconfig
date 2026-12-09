@@ -12,4 +12,10 @@ AURORA_SUPABASE_PUBLISHABLE_KEY =
 AURORA_ENTITLEMENTS =
 CODE_SIGN_ENTITLEMENTS = $(AURORA_ENTITLEMENTS)
 
+// Home Screen and Lock Screen widgets read a snapshot the app writes to a shared App Group.
+// App Groups also need a paid team, so they're opt-in too: without them the widgets build and
+// install but show "Open Aurora to see your reading here". See docs/widgets.md.
+AURORA_APP_GROUP =
+AURORA_WIDGET_ENTITLEMENTS =
+
 #include? "Secrets.xcconfig"
