@@ -61,6 +61,7 @@ final class ReaderModel {
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let sessions: SessionLog
     @ObservationIgnored private let syncer: ProgressSyncer?
+    @ObservationIgnored private let api: AuroraAPI?
     @ObservationIgnored private var session: BookSession?
     @ObservationIgnored private var lastPosition: Position?
     @ObservationIgnored private var lastInfo: PageInfo?
@@ -81,6 +82,7 @@ final class ReaderModel {
         self.library = library
         self.sessions = sessions
         syncer = api.map { ProgressSyncer(api: $0, library: library, bookId: book.id) }
+        self.api = api
         let saved = UserDefaults.standard.double(forKey: Self.paceKey)
         pace = PaceTracker(secondsPerPosition: saved > 0 ? saved : nil)
     }
@@ -106,6 +108,7 @@ final class ReaderModel {
             Task {
                 await session.prepare()
                 refreshProgress()
+                shareChapterMap()
             }
         } catch {
             loadState = .failed(error.localizedDescription)
@@ -168,6 +171,41 @@ final class ReaderModel {
         guard !browsing.isBrowsing else { return }
         let percent = percent
         library.update(bookId) { $0.percent = percent }
+    }
+
+    /// Shares where each contents entry starts (as a percent of the text) with the book's
+    /// Aurora record, so listeners and paper readers can line up with chapters. Titles and
+    /// positions only; the book stays on the phone. Skipped when the book already has a list
+    /// measured from an EPUB, and done once per book on this device.
+    private func shareChapterMap() {
+        guard let api, let session, let progress = session.progress, progress.total > 0,
+              let auroraBookId = library.book(id: bookId)?.auroraBookId else { return }
+        let key = "chapters.shared.\(auroraBookId.uuidString)"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+
+        var chapters: [(title: String, startPercent: Double)] = []
+        var last = -1.0
+        for item in tableOfContents {
+            guard let index = item.chapterIndex else { continue }
+            let offset = item.fragment.flatMap { session.cachedContent(at: index)?.anchors[$0] } ?? 0
+            let percent = min(100, Double(progress.chapterStart(index) + offset) / Double(progress.total) * 100)
+            guard percent >= last else { continue }
+            chapters.append((item.title, percent))
+            last = percent
+        }
+        guard chapters.count >= 2 else { return }
+
+        Task {
+            do {
+                let existing = try await api.chapterLists(bookId: auroraBookId)
+                if existing.textSource != "epub" {
+                    try await api.shareTextChapters(bookId: auroraBookId, chapters: chapters)
+                }
+                UserDefaults.standard.set(true, forKey: key)
+            } catch {
+                // Try again next time the book opens.
+            }
+        }
     }
 
     /// Sends any unsynced position and closes the sitting (on close or backgrounding).

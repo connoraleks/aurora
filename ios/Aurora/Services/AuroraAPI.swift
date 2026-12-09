@@ -8,6 +8,9 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
     let status: String
     let format: String?
     let progressPercent: Double
+    /// Size of the reader's own copy, remembered from earlier logs.
+    let totalPages: Int?
+    let totalSeconds: Int?
     let rating: Int?
     let review: String?
     let reviewHasSpoilers: Bool
@@ -34,6 +37,8 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
         case bookId = "book_id"
         case status, format
         case progressPercent = "progress_percent"
+        case totalPages = "total_pages"
+        case totalSeconds = "total_seconds"
         case rating, review
         case reviewHasSpoilers = "review_has_spoilers"
         case moods, pace
@@ -96,7 +101,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, rating, review, review_has_spoilers, moods, pace, book:books(id, title, authors, cover_url, isbn13)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, book:books(id, title, authors, cover_url, isbn13)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id
