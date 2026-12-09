@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
 import { Avatar } from "@/components/ui/avatar";
@@ -18,8 +19,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <NavLinks />
           </nav>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-ink-muted md:inline">@{profile.username}</span>
-            <Avatar name={profile.display_name} src={profile.avatar_url} size="sm" />
+            <Link href={`/people/${profile.username}`} className="flex items-center gap-3 rounded-md hover:text-ink">
+              <span className="hidden text-sm text-ink-muted md:inline">@{profile.username}</span>
+              <Avatar name={profile.display_name} src={profile.avatar_url} size="sm" />
+            </Link>
             <form action="/auth/sign-out" method="post">
               <button type="submit" className="rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-surface-sunken hover:text-ink">
                 Sign out

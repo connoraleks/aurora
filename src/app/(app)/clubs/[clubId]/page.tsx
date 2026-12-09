@@ -12,7 +12,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { formatMeetingTime } from "@/domain/meetings";
 import { describeProgress } from "@/domain/progress";
 import { PollCard, isPollOpen } from "@/components/poll-card";
-import { getClub, getMembersProgress, getPolls, getRounds } from "@/lib/data";
+import { countOpenReports, getClub, getMembersProgress, getPolls, getRounds } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
@@ -38,6 +38,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const [polls, rounds] = await Promise.all([getPolls(club.id, 5), getRounds(club.id)]);
   const openPolls = polls.filter((p) => isPollOpen(p)).slice(0, 2);
   const openRound = rounds.find((r) => r.status !== "closed");
+  const openReports = isAdmin ? await countOpenReports(club.id) : 0;
   const memberName = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
 
   return (
@@ -243,15 +244,18 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   const name = m.profile?.display_name ?? "Former member";
                   return (
                     <li key={m.user_id} className="flex items-center gap-3">
-                      <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-medium">{name}</span>
-                        {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
-                      </span>
+                      <Link
+                        href={m.profile ? `/people/${m.profile.username}` : "#"}
+                        className="flex min-w-0 flex-1 items-center gap-3 hover:text-accent"
+                      >
+                        <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate text-sm font-medium">{name}</span>
+                          {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
+                        </span>
+                      </Link>
                       {m.role !== "member" && (
-                        <Badge tone={m.role === "owner" ? "accent" : "neutral"} className="ml-auto">
-                          {m.role}
-                        </Badge>
+                        <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{m.role}</Badge>
                       )}
                     </li>
                   );
@@ -260,6 +264,11 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             </CardBody>
           </Card>
 
+          {isAdmin && (
+            <ButtonLink href={`/clubs/${club.id}/reports`} variant="ghost" size="sm" className="self-start">
+              Reports{openReports ? ` (${openReports})` : ""}
+            </ButtonLink>
+          )}
           {isAdmin && <InvitePanel clubId={club.id} invites={club.invites} canGrantAdmin={club.myRole === "owner"} />}
         </div>
       </div>

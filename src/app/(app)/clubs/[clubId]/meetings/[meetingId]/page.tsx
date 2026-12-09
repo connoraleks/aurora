@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalTime } from "@/components/local-time";
+import { ReportButton } from "@/components/report-button";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonClasses, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -93,6 +94,7 @@ export default async function MeetingPage({ params }: PageProps<"/clubs/[clubId]
               <a href={google} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "ghost", size: "sm" })}>
                 Google Calendar
               </a>
+              {!isAdmin && <ReportButton subjectType="meeting" subjectId={meeting.id} />}
             </div>
           </CardBody>
         </Card>

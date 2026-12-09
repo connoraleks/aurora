@@ -117,3 +117,16 @@ describe("polls", () => {
     await expect(db.as(bob, (q) => q("insert into public.poll_votes (option_id) values ($1)", [options[2].id]))).rejects.toThrow();
   });
 });
+
+describe("blocks", () => {
+  it("lists only your own blocks, with names, for unblocking", async () => {
+    await db.as(alice, (q) => q("insert into public.blocks (blocked_id) values ($1)", [bob]));
+    const mine = await db.as(alice, (q) => q<{ id: string; username: string }>("select * from public.my_blocks()"));
+    expect(mine.map((b) => b.id)).toEqual([bob]);
+    expect(mine[0].username).toBeTruthy();
+    // The profile itself stays hidden both ways.
+    expect(await db.as(alice, (q) => q("select id from public.profiles where id = $1", [bob]))).toHaveLength(0);
+    expect(await db.as(bob, (q) => q("select * from public.my_blocks()"))).toHaveLength(0);
+    await expect(db.as(null, (q) => q("select * from public.my_blocks()"))).rejects.toThrow();
+  });
+});
