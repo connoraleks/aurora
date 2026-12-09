@@ -42,6 +42,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private var current: (chapter: Int, page: Int)?
     private var pageSize: CGSize = .zero
     private var insets: UIEdgeInsets = .zero
+    /// The smallest safe area seen at the current screen size. Showing the reader's menu also
+    /// shows the status bar, which grows the safe area on some devices (beside the pages in
+    /// landscape); laying out against the live value would reflow the text, with wider margins,
+    /// every time the menu opens. The menu floats over the pages instead.
+    private var stableSafeArea: (size: CGSize, insets: UIEdgeInsets)?
     /// Page controllers by layout and page, so a text container only ever has one text view.
     private var pages: [PageKey: PageViewController] = [:]
     private var spreads: [PageKey: SpreadViewController] = [:]
@@ -288,9 +293,28 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     // MARK: - Pages and spreads
 
+    /// The live safe area, except that at an unchanged screen size it only ever shrinks, so
+    /// the status bar coming and going with the menu doesn't change the page margins.
+    /// A new size (rotating, folding, unfolding) starts afresh.
+    private func stableSafeAreaInsets(for bounds: CGSize) -> UIEdgeInsets {
+        let live = view.safeAreaInsets
+        guard let stored = stableSafeArea, stored.size == bounds else {
+            stableSafeArea = (bounds, live)
+            return live
+        }
+        let kept = UIEdgeInsets(
+            top: min(stored.insets.top, live.top),
+            left: min(stored.insets.left, live.left),
+            bottom: min(stored.insets.bottom, live.bottom),
+            right: min(stored.insets.right, live.right)
+        )
+        stableSafeArea = (bounds, kept)
+        return kept
+    }
+
     private func metrics(spread: Bool) -> (CGSize, UIEdgeInsets) {
         let bounds = view.bounds.size
-        let safe = view.safeAreaInsets
+        let safe = stableSafeAreaInsets(for: bounds)
         let side = max(20 * CGFloat(style.margins), safe.left + 8, safe.right + 8).rounded()
         let top = max(44, safe.top + 6).rounded()
         let bottom = max(36, safe.bottom + 14).rounded()
