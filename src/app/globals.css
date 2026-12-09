@@ -197,6 +197,18 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /* Big monitors: scale the whole UI (everything is in rem) so it doesn't float tiny in the middle */
+  @media (min-width: 1800px) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 2400px) {
+    html {
+      font-size: 125%;
+    }
+  }
+
   body {
     background: var(--bg);
     color: var(--ink);
