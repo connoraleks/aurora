@@ -1,8 +1,8 @@
 # Aurora for iPhone
 
-The native reading app for Book Worms / Aurora: a SwiftUI app with a built-in EPUB reader
-([Readium](https://github.com/readium/swift-toolkit)) that signs in to the same Supabase
-backend as the website and syncs your reading position to your Aurora shelf.
+The native reading app for Book Worms / Aurora: a SwiftUI app with its own EPUB reader
+engine (**ReaderKit**, in `Packages/ReaderKit`) that signs in to the same Supabase backend as
+the website and syncs your reading position to your Aurora shelf.
 
 ## What works
 
@@ -22,11 +22,15 @@ backend as the website and syncs your reading position to your Aurora shelf.
 - **Sign in** with the same 6-digit email code as the website (one account everywhere).
 - **Library:** add DRM-free EPUBs from Files, or "Open in Aurora" / share from another app.
   Files are copied into the app's private storage on this device and are **never uploaded**.
-- **Reader:** paginated or scrolling EPUB with edge-tap / swipe page turns, tap the middle to
-  show or hide controls, table of contents, and a settings sheet: Paper / Sepia / Night / Auto,
-  typeface (book's own, serif, sans, OpenDyslexic), size, line spacing, margins, keep the
-  screen awake. It reopens exactly where you left off. Select a word for the system
-  dictionary ("Look Up").
+- **Reader:** ReaderKit parses the EPUB, applies the book's CSS (with its embedded fonts),
+  typesets each chapter with TextKit and paginates it. Edge-tap / swipe page turns, tap the
+  middle to show or hide controls, table of contents, in-book links, and a settings sheet:
+  **Publisher** layout (the book's own typography) or **Aurora** layout (your typeface: New
+  York, Iowan, Helvetica or OpenDyslexic; line spacing; justify), Paper / Sepia / Night /
+  Auto, size, margins, keep the screen awake. Pages re-lay when you rotate, fold or unfold
+  and keep your place. It reopens exactly where you left off (books read with the old
+  Readium reader are migrated, and a book new to this phone opens at your synced percent).
+  Select a word for the system dictionary ("Look Up").
 - **Time left:** the reader times your page turns (ignoring jumps and pauses) and shows
   minutes left in the chapter and in the book.
 - **Reading sessions:** each sitting is logged on the phone (start, end, how far you got) and
@@ -36,7 +40,8 @@ backend as the website and syncs your reading position to your Aurora shelf.
 - **Progress sync:** while you read, your position goes to `progress_events` as an in-app
   ebook read, which moves your shelf percent and so your spoiler gate in club discussions.
   It sends on every 1% of movement, when you finish, after two minutes, and when you close
-  the book or leave the app. If you're offline it tries again on the next move.
+  the book or leave the app, and only ever forwards: flicking back to the contents never
+  moves your shelf or spoiler gate back. If you're offline it tries again on the next move.
 
 DRM-locked books (Kindle, Apple Books, Audible) can't be opened; log those on the website.
 
@@ -58,7 +63,12 @@ open Aurora.xcodeproj
 
 Pick the **Aurora** scheme, then a simulator or your plugged-in iPhone, and press Run.
 Tests: `xcodebuild test -scheme Aurora -destination 'platform=iOS Simulator,name=iPhone 17'`
-(or ⌘U in Xcode).
+(or ⌘U in Xcode). The reader engine has its own tests that run on the Mac itself, no
+simulator needed:
+
+```sh
+cd ios/Packages/ReaderKit && swift test
+```
 
 `project.yml` is the source of truth for the Xcode project; `Aurora.xcodeproj` and
 `Aurora/Info.plist` are generated and git-ignored. Re-run `xcodegen generate` after pulling
@@ -72,8 +82,9 @@ changes that add files.
 | `Aurora/Auth` | Email-code sign-in (supabase-swift) |
 | `Aurora/Home`, `Aurora/Shelf`, `Aurora/Stats` | Home, book page with reviews, stats and the shelf model (Supabase + `/api/v1/stats`) |
 | `Aurora/Library` | On-device library, importing, linking a file to an Aurora book |
-| `Aurora/Reader` | Readium navigator host, reader UI, progress syncing |
-| `Aurora/Services` | `AuroraAPI` (Supabase queries under RLS), `PublicationService` (Readium) |
+| `Packages/ReaderKit` | The EPUB engine: zip/OPF/nav parsing, font de-obfuscation, CSS cascade, canonical text and positions, typesetting (Publisher/Aurora), TextKit pagination. No UI |
+| `Aurora/Reader` | `BookSession` (cached chapters and layouts), the paged controller and page views, reader UI and settings, progress syncing |
+| `Aurora/Services` | `AuroraAPI` (Supabase queries under RLS), reading stats |
 | `Aurora/Domain` | Pure logic with unit tests: ISBN parsing, title matching, sync policy, reading pace, sessions |
 | `Aurora/Design` | Paper/Night colour tokens mirrored from the web app |
 
@@ -85,10 +96,15 @@ changes that add files.
 
 ## Next up
 
-- Highlights and notes, shared to clubs (Readium decorations + a `highlights` table).
+The native reader lands in phases (design: `docs/superpowers/specs/2026-12-09-native-reader-design.md`):
+B page curl, two-page spread when the iPhone Duo is unfolded, scrubber and bookmarks;
+C highlights, notes, search and footnote popovers; D font picker, themes and brightness;
+E a cover-grid library.
+
+- Highlights and notes, shared to clubs (ReaderKit positions + a `highlights` table).
 - Spoiler-safe club discussion inside the reader, gated by the same position.
 - AI reading companion ("story so far", questions about what you've read). The reader
-  already knows the exact position (`Locator.totalProgression`), so anything sent to a model
+  already knows the exact position (a character offset in the book's own text), so anything sent to a model
   can be cut off at that point and never see text ahead of the reader.
 - Report / block / filter in-app (App Store requirement for user content).
 - Sign in with Apple (required on iOS once Google sign-in is offered).

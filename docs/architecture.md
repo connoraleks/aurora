@@ -23,15 +23,21 @@
 
 - **Email one-time code** (6 digits) is the default for everyone. It works the same in a browser and a
   native app, unlike magic links. Template: `supabase/templates/sign-in-code.html`.
-- **Sign in with Apple and Google** are wired in the UI and config but off until the provider
-  credentials exist (`NEXT_PUBLIC_AUTH_*_ENABLED`, `supabase/config.jsonc`). Apple is required on iOS
-  once any other social login is offered.
+- **Sign-in options**: email + password, a 6-digit email code (also how accounts are created and how a
+  forgotten password is reset), and Apple/Google. Apple and Google buttons appear when the provider is
+  on in Supabase (`GET /auth/v1/settings`), so no redeploy is needed. Apple is required on iOS once any
+  other social login is offered. Setup and session notes: `docs/sign-in.md`.
 - **Web:** `@supabase/ssr` cookie session, refreshed in `src/proxy.ts` on every request. Pages use
   `getClaims()`, which verifies the JWT rather than trusting the cookie.
 - **Native (phase 2):** the SwiftUI app in `ios/` (see `ios/README.md`) uses `supabase-swift` for the
   same email-code flow, then either query Supabase directly or call `/api/v1/*` with
   `Authorization: Bearer <access_token>`. OAuth redirects go to `aurora://auth-callback`, already in
   the redirect allow-list.
+- **iOS reader engine:** the app reads EPUBs with its own Swift package, ReaderKit
+  (`ios/Packages/ReaderKit`): EPUB parsing, the book's CSS cascade and embedded fonts, TextKit
+  typesetting and pagination. Positions are character offsets in each chapter's canonical text
+  (stable across font size, page size and layout mode), and only the resulting percent is synced,
+  forward-only, as an `in_app` progress event. Book files never leave the phone.
 
 ## Data model (phase 1 social core)
 

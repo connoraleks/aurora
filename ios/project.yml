@@ -17,9 +17,9 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 packages:
-  Readium:
-    url: https://github.com/readium/swift-toolkit.git
-    from: 3.11.1
+  # Aurora's own EPUB engine (parsing, CSS, typesetting, pagination). `swift test` in its folder.
+  ReaderKit:
+    path: Packages/ReaderKit
   Supabase:
     url: https://github.com/supabase/supabase-swift.git
     from: 2.55.7
@@ -62,6 +62,12 @@ targets:
           - CFBundleURLName: com.connoraleks.aurora
             CFBundleURLSchemes:
               - aurora
+        # OpenDyslexic (SIL OFL 1.1) for the reader's dyslexia-friendly typeface.
+        UIAppFonts:
+          - OpenDyslexic-Regular.otf
+          - OpenDyslexic-Bold.otf
+          - OpenDyslexic-Italic.otf
+          - OpenDyslexic-BoldItalic.otf
         AuroraSupabaseHost: $(AURORA_SUPABASE_HOST)
         AuroraSupabaseKey: $(AURORA_SUPABASE_PUBLISHABLE_KEY)
     settings:
@@ -72,12 +78,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
-      - package: Readium
-        product: ReadiumShared
-      - package: Readium
-        product: ReadiumStreamer
-      - package: Readium
-        product: ReadiumNavigator
+      - package: ReaderKit
       - package: Supabase
         product: Supabase
   AuroraTests:

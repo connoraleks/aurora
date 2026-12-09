@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PasswordForm } from "@/components/password-form";
 import { GoalForm } from "@/components/reading-goal";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { hasPassword } from "@/domain/auth";
 import { getMyProfile, getMySettings } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { DeleteAccount } from "./delete-account";
@@ -25,7 +27,11 @@ export default async function SettingsPage() {
 
   const year = new Date().getFullYear();
   const supabase = await createClient();
-  const { data: goal } = await supabase.from("reading_goals").select("books").eq("user_id", viewer.id).eq("year", year).maybeSingle();
+  const [{ data: goal }, { data: auth }] = await Promise.all([
+    supabase.from("reading_goals").select("books").eq("user_id", viewer.id).eq("year", year).maybeSingle(),
+    // Fresh from the auth server: the token's copy of the metadata lags a password change.
+    supabase.auth.getUser(),
+  ]);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -97,7 +103,11 @@ export default async function SettingsPage() {
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium text-ink">Signed in as</p>
             <p className="text-ink-muted">{viewer.email ?? "No email on file"}</p>
-            <p className="text-sm text-ink-faint">You sign in with a 6-digit code sent to this email.</p>
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-line pt-5">
+            <p className="text-sm font-medium text-ink">Password</p>
+            <PasswordForm email={auth.user?.email ?? viewer.email} hasPassword={hasPassword(auth.user?.user_metadata)} />
           </div>
 
           <div className="flex flex-wrap gap-2">

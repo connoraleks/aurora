@@ -66,12 +66,15 @@ struct RootView: View {
             }
         }
         .task { await auth.observe() }
+        .sheet(isPresented: Binding(get: { auth.offersPasswordSetup }, set: { auth.offersPasswordSetup = $0 })) {
+            SetPasswordView(isOffer: true)
+        }
         .onOpenURL { url in
             if url.isFileURL {
                 // "Open in Aurora" from Files or another app.
                 incomingFile = url
             } else if url.scheme == "aurora" {
-                // OAuth redirects (Sign in with Apple/Google, once enabled).
+                // Sign in with Google returns here (the web sheet usually catches it first).
                 auth.client.auth.handle(url)
             }
         }

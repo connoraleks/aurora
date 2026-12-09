@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Account settings: the values the website and the iPhone app both read from `user_settings`.
 // A reader with no row gets DEFAULT_SETTINGS. Keep in step with the CHECKs in
-// supabase/migrations/20261210000200_account_settings.sql and ios/Aurora/Settings.
+// supabase/migrations/20261210000300_account_settings.sql and ios/Aurora/Settings.
 
 export const THEMES = ["night", "paper", "system"] as const;
 export const BACKDROP_STYLES = ["cover", "calm", "plain"] as const;

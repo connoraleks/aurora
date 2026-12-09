@@ -298,6 +298,7 @@ struct AccountMenu: View {
     @Environment(AuthModel.self) private var auth
     @Environment(\.auroraAPI) private var api
     @State private var showsSettings = false
+    @State private var showsPassword = false
 
     var body: some View {
         Menu {
@@ -305,6 +306,7 @@ struct AccountMenu: View {
             if api != nil {
                 Button { showsSettings = true } label: { Label("Settings", systemImage: "gearshape") }
             }
+            Button(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
             Link("Open Book Worms on the web", destination: AppConfig.webURL)
             Button("Sign out", role: .destructive) { Task { await auth.signOut() } }
         } label: {
@@ -314,5 +316,6 @@ struct AccountMenu: View {
         .sheet(isPresented: $showsSettings) {
             if let api { SettingsView(api: api) }
         }
+        .sheet(isPresented: $showsPassword) { SetPasswordView() }
     }
 }

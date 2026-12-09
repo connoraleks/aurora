@@ -34,6 +34,7 @@ struct SettingsView: View {
     @State private var exportURL: URL?
     @State private var isExporting = false
     @State private var showsDelete = false
+    @State private var showsPassword = false
     @State private var saveTask: Task<Void, Never>?
 
     private let year = Calendar.current.component(.year, from: Date())
@@ -70,6 +71,7 @@ struct SettingsView: View {
                     goal = try? await api.yearlyGoal(year: year)
                 }
             }
+            .sheet(isPresented: $showsPassword) { SetPasswordView() }
             .sheet(isPresented: $showsDelete) {
                 DeleteAccountSheet(api: api, username: savedProfile?.username ?? "")
             }
@@ -234,6 +236,7 @@ struct SettingsView: View {
             if case .signedIn(_, let email) = auth.state, let email {
                 LabeledContent("Signed in as", value: email)
             }
+            Button(auth.hasPassword ? "Change password" : "Set a password") { showsPassword = true }
             if let exportURL {
                 ShareLink("Share my data", item: exportURL)
             } else {
@@ -245,7 +248,7 @@ struct SettingsView: View {
         } header: {
             Text("Account")
         } footer: {
-            Text("You sign in with a 6-digit code sent to your email.")
+            Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
         }
     }
 

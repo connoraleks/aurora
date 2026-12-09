@@ -1,0 +1,174 @@
+import Foundation
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
+
+/// A chapter split into pages with TextKit 1: one text storage and layout manager per
+/// stretch between forced page breaks, one text container per page. Each page can be
+/// shown by a non-editable text view built on its container.
+///
+/// Build it off the main thread, then hand it to the main thread; don't share it between threads.
+public final class ChapterLayout {
+    public let text: ChapterText
+    public let pageSize: CGSize
+
+    private struct Page {
+        var range: NSRange
+        let manager: NSLayoutManager
+        let container: NSTextContainer
+    }
+
+    private var pages: [Page] = []
+    private var storages: [NSTextStorage] = []
+
+    public var pageCount: Int { pages.count }
+
+    private init(text: ChapterText, pageSize: CGSize) {
+        self.text = text
+        self.pageSize = pageSize
+    }
+
+    public static func layout(_ text: ChapterText, pageSize: CGSize) -> ChapterLayout {
+        let layout = ChapterLayout(text: text, pageSize: pageSize)
+        layout.build()
+        return layout
+    }
+
+    private func build() {
+        let total = text.attributed.length
+        var cuts = Array(Set(text.pageBreaksBefore.filter { $0 > 0 && $0 < total })).sorted()
+        cuts.insert(0, at: 0)
+        cuts.append(total)
+        for i in 0 ..< cuts.count - 1 {
+            let start = cuts[i]
+            let end = cuts[i + 1]
+            guard end > start || total == 0 else { continue }
+            layoutSegment(NSRange(location: start, length: end - start))
+        }
+    }
+
+    private func makeContainer() -> NSTextContainer {
+        let container = NSTextContainer(size: pageSize)
+        container.lineFragmentPadding = 0
+        return container
+    }
+
+    private func layoutSegment(_ segment: NSRange) {
+        let storage = NSTextStorage(attributedString: text.attributed.attributedSubstring(from: segment))
+        let manager = NSLayoutManager()
+        manager.usesFontLeading = true
+        manager.allowsNonContiguousLayout = false
+        storage.addLayoutManager(manager)
+        storages.append(storage)
+
+        if storage.length == 0 {
+            let container = makeContainer()
+            manager.addTextContainer(container)
+            pages.append(Page(range: NSRange(location: segment.location, length: 0), manager: manager, container: container))
+            return
+        }
+
+        let firstPage = pages.count
+        while true {
+            let container = makeContainer()
+            manager.addTextContainer(container)
+            let glyphs = manager.glyphRange(for: container)
+            let chars = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            let laidOutEnd = pages.count > firstPage ? NSMaxRange(pages[pages.count - 1].range) - segment.location : 0
+            if chars.length == 0 {
+                // The next line is taller than a page (a huge glyph or image). Give it a page of
+                // its own, clipped at the bottom, and carry on so the rest of the chapter shows.
+                manager.removeTextContainer(at: manager.textContainers.count - 1)
+                if let tall = oversizedLineContainer(manager) {
+                    let tallChars = manager.characterRange(forGlyphRange: manager.glyphRange(for: tall), actualGlyphRange: nil)
+                    let start = segment.location + max(tallChars.location, laidOutEnd)
+                    let end = segment.location + NSMaxRange(tallChars)
+                    pages.append(Page(range: NSRange(location: start, length: end - start), manager: manager, container: tall))
+                    if NSMaxRange(tallChars) >= storage.length { break }
+                    continue
+                }
+                manager.addTextContainer(container)
+                // Nothing fits at all: keep the rest on the last page so offsets still resolve.
+                if pages.count > firstPage {
+                    manager.removeTextContainer(at: manager.textContainers.count - 1)
+                    pages[pages.count - 1].range.length = NSMaxRange(segment) - pages[pages.count - 1].range.location
+                } else {
+                    pages.append(Page(range: segment, manager: manager, container: container))
+                }
+                break
+            }
+            let start = segment.location + max(chars.location, laidOutEnd)
+            let end = segment.location + NSMaxRange(chars)
+            pages.append(Page(range: NSRange(location: start, length: end - start), manager: manager, container: container))
+            if NSMaxRange(chars) >= storage.length { break }
+        }
+
+        // A last page holding only the paragraph break before the next segment is not a page.
+        if pages.count - firstPage > 1, let last = pages.last {
+            let content = (text.attributed.string as NSString).substring(with: last.range)
+            if content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                manager.removeTextContainer(at: manager.textContainers.count - 1)
+                pages.removeLast()
+                pages[pages.count - 1].range.length += last.range.length
+            }
+        }
+    }
+
+    /// A container holding exactly the next line, however tall, or nil if even that fails.
+    private func oversizedLineContainer(_ manager: NSLayoutManager) -> NSTextContainer? {
+        let container = NSTextContainer(size: CGSize(width: pageSize.width, height: 100_000))
+        container.lineFragmentPadding = 0
+        manager.addTextContainer(container)
+        let glyphs = manager.glyphRange(for: container)
+        guard glyphs.length > 0 else {
+            manager.removeTextContainer(at: manager.textContainers.count - 1)
+            return nil
+        }
+        let line = manager.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil)
+        container.size = CGSize(width: pageSize.width, height: line.maxY.rounded(.up))
+        guard manager.glyphRange(for: container).length > 0 else {
+            manager.removeTextContainer(at: manager.textContainers.count - 1)
+            return nil
+        }
+        return container
+    }
+
+    /// Rendered offsets shown on `page`, chapter-wide.
+    public func range(ofPage page: Int) -> NSRange {
+        pages[clamp(page)].range
+    }
+
+    public func page(containingRendered offset: Int) -> Int {
+        guard !pages.isEmpty else { return 0 }
+        var low = 0
+        var high = pages.count - 1
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if pages[mid].range.location <= offset { low = mid } else { high = mid - 1 }
+        }
+        return low
+    }
+
+    public func page(containingCanonical offset: Int) -> Int {
+        page(containingRendered: text.offsetMap.rendered(fromCanonical: offset))
+    }
+
+    public func textContainer(forPage page: Int) -> NSTextContainer {
+        pages[clamp(page)].container
+    }
+
+    public func layoutManager(forPage page: Int) -> NSLayoutManager {
+        pages[clamp(page)].manager
+    }
+
+    /// The canonical offset at the top of `page`.
+    public func canonicalStart(ofPage page: Int) -> Int {
+        text.offsetMap.canonical(fromRendered: range(ofPage: page).location)
+    }
+
+    private func clamp(_ page: Int) -> Int {
+        min(max(0, page), max(0, pages.count - 1))
+    }
+}

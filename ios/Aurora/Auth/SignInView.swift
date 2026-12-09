@@ -1,15 +1,21 @@
+import AuthenticationServices
 import SwiftUI
 
+/// Email first, like most apps: Apple/Google or an email; then a password if the account has
+/// one, otherwise a 6-digit code (which also creates new accounts).
 struct SignInView: View {
     @Environment(AuthModel.self) private var auth
+    @Environment(\.colorScheme) private var colorScheme
 
     private enum Step: Equatable {
         case email
+        case password(email: String)
         case code(email: String)
     }
 
     @State private var step: Step = .email
     @State private var email = ""
+    @State private var password = ""
     @State private var code = ""
     @State private var isWorking = false
     @State private var error: String?
@@ -18,23 +24,19 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 10) {
-                        Circle().fill(Theme.aurora).frame(width: 28, height: 28)
-                        Text("Book Worms").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    }
-                    (Text("Your books, your club, ") + Text("your pace.").italic().fontWeight(.regular))
-                        .font(Theme.display(40))
-                        .foregroundStyle(Theme.ink)
-                    Text("Read any way you like. Keep up with your club without spoilers.")
-                        .font(.title3)
-                        .foregroundStyle(Theme.inkMuted)
+                HStack(spacing: 10) {
+                    Circle().fill(Theme.aurora).frame(width: 28, height: 28)
+                    Text("Book Worms").font(Theme.display(22)).foregroundStyle(Theme.ink)
                 }
                 .padding(.top, 72)
+
+                header
 
                 switch step {
                 case .email:
                     emailStep
+                case .password(let address):
+                    passwordStep(address)
                 case .code(let address):
                     codeStep(address)
                 }
@@ -47,36 +49,137 @@ struct SignInView: View {
                 }
             }
             .padding(.horizontal, 24)
+            .animation(.snappy, value: step)
         }
         .background(AmbientBackground())
         .onAppear { focused = true }
+        .task { await auth.loadProviders() }
     }
+
+    // MARK: Header
+
+    @ViewBuilder private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch step {
+            case .email:
+                title("Welcome in")
+                Text("Sign in or create an account.").foregroundStyle(Theme.inkMuted)
+            case .password(let address):
+                title("Welcome back")
+                emailLine(address)
+            case .code(let address):
+                title("Check your email")
+                Text("We sent a 6-digit code to \(address).").foregroundStyle(Theme.inkMuted)
+                changeEmailButton
+            }
+        }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text).font(Theme.display(36)).foregroundStyle(Theme.ink)
+    }
+
+    private func emailLine(_ address: String) -> some View {
+        HStack(spacing: 6) {
+            Text(address).foregroundStyle(Theme.inkMuted)
+            changeEmailButton
+        }
+    }
+
+    private var changeEmailButton: some View {
+        Button("Change") {
+            step = .email
+            password = ""
+            code = ""
+            error = nil
+            focused = true
+        }
+        .font(.body.weight(.semibold))
+        .foregroundStyle(Theme.ink)
+    }
+
+    // MARK: Steps
 
     private var emailStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Sign in with the email you use for Book Worms. We'll send you a 6-digit code.")
-                .foregroundStyle(Theme.ink)
-            TextField("you@example.com", text: $email)
-                .textContentType(.emailAddress)
+            socialButtons
+            TextField("Email", text: $email)
+                .textContentType(.username)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .focused($focused)
-                .submitLabel(.send)
-                .onSubmit(sendCode)
+                .submitLabel(.continue)
+                .onSubmit(continueWithEmail)
                 .glassField()
-            Button(action: sendCode) {
-                if isWorking { ProgressView().tint(Theme.primaryInk) } else { Text("Email me a code") }
+            Button(action: continueWithEmail) {
+                if isWorking { ProgressView().tint(Theme.primaryInk) } else { Text("Continue") }
             }
             .buttonStyle(.pillWide)
             .disabled(isWorking || !email.contains("@"))
         }
     }
 
+    @ViewBuilder private var socialButtons: some View {
+        if auth.providers.apple || auth.providers.google {
+            if auth.providers.apple {
+                SignInWithAppleButton(.continue) { request in
+                    auth.prepare(request)
+                } onCompletion: { result in
+                    if case .failure(let error as ASAuthorizationError) = result, error.code == .canceled { return }
+                    run { try await auth.completeAppleSignIn(result) }
+                }
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                .frame(height: 50)
+                .clipShape(Capsule())
+                .disabled(isWorking)
+            }
+            if auth.providers.google {
+                Button {
+                    run { try await auth.signInWithGoogle() }
+                } label: {
+                    Label("Continue with Google", systemImage: "globe")
+                }
+                .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: true))
+                .disabled(isWorking)
+            }
+            HStack(spacing: 12) {
+                Rectangle().fill(Theme.line).frame(height: 1)
+                Text("or").font(.footnote).foregroundStyle(Theme.inkFaint)
+                Rectangle().fill(Theme.line).frame(height: 1)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func passwordStep(_ address: String) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // Lets AutoFill match the saved login.
+            TextField("Email", text: .constant(address))
+                .textContentType(.username)
+                .frame(height: 0)
+                .opacity(0)
+                .accessibilityHidden(true)
+            SecureField("Password", text: $password)
+                .textContentType(.password)
+                .focused($focused)
+                .submitLabel(.go)
+                .onSubmit { signIn(address) }
+                .glassField()
+            Button { signIn(address) } label: {
+                if isWorking { ProgressView().tint(Theme.primaryInk) } else { Text("Sign in") }
+            }
+            .buttonStyle(.pillWide)
+            .disabled(isWorking || password.isEmpty)
+            Button("Forgot it? Email me a code") { sendCode(to: address) }
+                .font(.callout)
+                .foregroundStyle(Theme.inkMuted)
+                .disabled(isWorking)
+        }
+    }
+
     private func codeStep(_ address: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Enter the code we sent to **\(address)**.")
-                .foregroundStyle(Theme.ink)
             TextField("123456", text: $code)
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
@@ -89,25 +192,49 @@ struct SignInView: View {
                     if digits.count == 6 { verify(address) }
                 }
             Button { verify(address) } label: {
-                if isWorking { ProgressView().tint(Theme.primaryInk) } else { Text("Sign in") }
+                if isWorking { ProgressView().tint(Theme.primaryInk) } else { Text("Continue") }
             }
             .buttonStyle(.pillWide)
             .disabled(isWorking || code.count != 6)
-            Button("Use a different email") {
-                step = .email
-                code = ""
-                error = nil
-            }
-            .font(.callout)
-            .foregroundStyle(Theme.inkMuted)
+            Button("Send a new code") { sendCode(to: address) }
+                .font(.callout)
+                .foregroundStyle(Theme.inkMuted)
+                .disabled(isWorking)
         }
     }
 
-    private func sendCode() {
+    // MARK: Actions
+
+    private func continueWithEmail() {
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard address.contains("@"), !isWorking else { return }
         run {
+            // If the lookup fails (e.g. before its migration is live), fall back to a code.
+            switch (try? await auth.signInMethod(for: address)) ?? .code {
+            case .password:
+                step = .password(email: address)
+            case .code:
+                try await auth.sendCode(to: address)
+                step = .code(email: address)
+            }
+            focused = true
+        }
+    }
+
+    private func signIn(_ address: String) {
+        guard !password.isEmpty, !isWorking else { return }
+        run {
+            try await auth.signIn(email: address, password: password)
+        } onError: {
+            password = ""
+        }
+    }
+
+    private func sendCode(to address: String) {
+        guard !isWorking else { return }
+        run {
             try await auth.sendCode(to: address)
+            code = ""
             step = .code(email: address)
             focused = true
         }
@@ -138,11 +265,17 @@ struct SignInView: View {
 
     private static func message(for error: Error) -> String {
         let text = error.localizedDescription.lowercased()
+        if text.contains("invalid login") || text.contains("invalid_credentials") {
+            return "That password isn't right. Try again, or email yourself a code."
+        }
         if text.contains("expired") || text.contains("invalid") {
             return "That code didn't work. Check the latest email, or send a new one."
         }
         if text.contains("rate") || text.contains("seconds") {
             return "Too many tries. Wait a minute and try again."
+        }
+        if text.contains("canceled") || text.contains("cancelled") {
+            return "Sign-in was cancelled."
         }
         return error.localizedDescription
     }
