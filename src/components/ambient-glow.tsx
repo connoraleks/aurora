@@ -7,7 +7,7 @@ export function AmbientGlow({ tint }: { tint?: string | null }) {
     <div
       aria-hidden
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      style={{ opacity: "var(--glow-opacity)" }}
+      style={{ opacity: "calc(var(--glow-opacity) * var(--backdrop-scale, 1))" }}
     >
       {/* Anchored to the content column, not the viewport corners, so wide screens stay lit where you read. */}
       <div className="relative mx-auto h-full max-w-[90rem]">

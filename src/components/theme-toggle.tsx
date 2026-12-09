@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { cn } from "@/lib/cn";
 
 export type Theme = "night" | "paper" | "system";
@@ -18,7 +18,7 @@ function subscribe(fn: () => void) {
 }
 const read = (): Theme => (document.documentElement.dataset.theme as Theme) ?? "night";
 
-function setTheme(theme: Theme) {
+export function setTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
   try {
     localStorage.setItem(KEY, theme);
@@ -26,8 +26,8 @@ function setTheme(theme: Theme) {
   listeners.forEach((fn) => fn());
 }
 
-/** Night / Paper / Match device. */
-export function ThemeToggle({ className }: { className?: string }) {
+/** Night / Paper / Match device. `onChange` lets signed-in pages save the choice to the account. */
+export function ThemeToggle({ className, onChange }: { className?: string; onChange?: (theme: Theme) => void }) {
   const theme = useSyncExternalStore(subscribe, read, () => "night" as Theme);
   return (
     <div role="radiogroup" aria-label="Theme" className={cn("glass inline-flex rounded-full p-1 text-sm", className)}>
@@ -37,7 +37,10 @@ export function ThemeToggle({ className }: { className?: string }) {
           type="button"
           role="radio"
           aria-checked={theme === t}
-          onClick={() => setTheme(t)}
+          onClick={() => {
+            setTheme(t);
+            onChange?.(t);
+          }}
           className={cn(
             "rounded-full px-3 py-1.5 font-medium transition-colors",
             theme === t ? "bg-primary text-primary-ink" : "text-ink-muted hover:text-ink",
@@ -53,12 +56,15 @@ export function ThemeToggle({ className }: { className?: string }) {
 const NEXT: Record<Theme, Theme> = { night: "paper", paper: "system", system: "night" };
 
 /** One small button for the header: Night → Paper → Match device. */
-export function ThemeCycleButton() {
+export function ThemeCycleButton({ onChange }: { onChange?: (theme: Theme) => void }) {
   const theme = useSyncExternalStore(subscribe, read, () => "night" as Theme);
   return (
     <button
       type="button"
-      onClick={() => setTheme(NEXT[theme])}
+      onClick={() => {
+        setTheme(NEXT[theme]);
+        onChange?.(NEXT[theme]);
+      }}
       className="grid size-9 place-items-center rounded-full text-ink-muted hover:bg-surface-sunken hover:text-ink"
       title={`Theme: ${LABELS[theme]} (switch to ${LABELS[NEXT[theme]]})`}
       aria-label={`Theme: ${LABELS[theme]}. Switch to ${LABELS[NEXT[theme]]}`}
@@ -89,4 +95,15 @@ export function ThemeCycleButton() {
       </svg>
     </button>
   );
+}
+
+/**
+ * Applies the theme saved to the account (so a change on the phone follows you to the laptop).
+ * Only when the account has one saved: otherwise this browser's own choice stands.
+ */
+export function AccountThemeSync({ theme }: { theme: Theme | null }) {
+  useEffect(() => {
+    if (theme && theme !== read()) setTheme(theme);
+  }, [theme]);
+  return null;
 }

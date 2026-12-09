@@ -114,28 +114,3 @@ export async function resolveReportAction(formData: FormData) {
   await supabase.from("reports").update({ status: p.status }).eq("id", p.reportId).eq("club_id", p.clubId);
   revalidatePath(`/clubs/${p.clubId}/reports`);
 }
-
-const settingsSchema = z.object({
-  bio: z
-    .string()
-    .trim()
-    .max(500)
-    .transform((v) => v || null),
-  filterProfanity: z.boolean(),
-});
-
-/** Bio and the profanity filter (App Store guideline 1.2), from your own profile page. */
-export async function updateSettingsAction(formData: FormData) {
-  const parsed = settingsSchema.parse({ bio: formData.get("bio") ?? "", filterProfanity: formData.get("filterProfanity") === "on" });
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  const me = claims?.claims?.sub;
-  if (!me) return;
-  const { data } = await supabase
-    .from("profiles")
-    .update({ bio: parsed.bio, filter_profanity: parsed.filterProfanity })
-    .eq("id", me)
-    .select("username")
-    .single();
-  if (data) revalidatePath(`/people/${data.username}`);
-}

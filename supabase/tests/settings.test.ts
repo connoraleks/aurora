@@ -197,3 +197,14 @@ describe("delete_my_account", () => {
     expect(comments).toEqual([{ author_id: null }]);
   });
 });
+
+describe("profile_access", () => {
+  it("tells a viewer whether they can see the shelf and send a request", async () => {
+    await setSettings(friend, { shelf_visibility: "friends", friend_requests_from: "nobody" });
+    const [row] = await db.as(stranger, (q) => q("select * from public.profile_access($1)", [friend]));
+    expect(row).toEqual({ can_see_shelf: false, accepts_friend_requests: false });
+    await setSettings(friend, { shelf_visibility: "everyone", friend_requests_from: "everyone" });
+    const [open] = await db.as(stranger, (q) => q("select * from public.profile_access($1)", [friend]));
+    expect(open).toEqual({ can_see_shelf: true, accepts_friend_requests: true });
+  });
+});

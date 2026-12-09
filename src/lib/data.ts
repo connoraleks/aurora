@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_COLUMNS, type UserSettings } from "@/domain/settings";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 // Hand-written row shapes for what the UI reads today. Once a Supabase project exists,
@@ -14,6 +15,7 @@ export interface Profile {
   avatar_url: string | null;
   bio: string | null;
   filter_profanity: boolean;
+  favorite_genres: string[];
   onboarded_at: string | null;
 }
 
@@ -31,13 +33,22 @@ export const getMyProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, username, display_name, avatar_url, bio, filter_profanity, onboarded_at")
+    .select("id, username, display_name, avatar_url, bio, filter_profanity, favorite_genres, onboarded_at")
     .eq("id", viewer.id)
     .maybeSingle();
   // Surface real failures instead of treating them as "no profile": the app layout sends a
   // missing profile to /sign-in, which the proxy bounces straight back to /home.
   if (error) throw error;
   return data as Profile | null;
+});
+
+/** The reader's account settings, with defaults filled in when they've never saved any. */
+export const getMySettings = cache(async (): Promise<UserSettings & { saved: boolean }> => {
+  const viewer = await getViewer();
+  if (!viewer) return { ...DEFAULT_SETTINGS, saved: false };
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_settings").select(SETTINGS_COLUMNS).eq("user_id", viewer.id).maybeSingle();
+  return { ...normalizeSettings(data), saved: !!data };
 });
 
 export async function getMyClubs(): Promise<ClubSummary[]> {
@@ -637,8 +648,11 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
 }
 
 export interface PersonPage {
-  person: PersonSummary & { bio: string | null };
+  person: PersonSummary & { bio: string | null; favorite_genres: string[] };
   isMe: boolean;
+  /** From profile_access(): whether their privacy settings let the viewer see the shelf or send a request. */
+  canSeeShelf: boolean;
+  acceptsFriendRequests: boolean;
   friendship: { id: string; status: "pending" | "accepted"; incoming: boolean } | null;
   blockedByMe: boolean;
   sharedClubs: { id: string; name: string }[];
@@ -653,13 +667,13 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   const supabase = await createClient();
   const { data: person } = await supabase
     .from("profiles")
-    .select(`${PERSON}, bio`)
+    .select(`${PERSON}, bio, favorite_genres`)
     .eq("username", username.toLowerCase())
     .maybeSingle();
   if (!person) return null;
 
   const year = new Date().getUTCFullYear();
-  const [friendship, block, theirClubs, myClubs, shelf, goal, finished] = await Promise.all([
+  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -684,11 +698,18 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .eq("status", "finished")
       .gte("finished_on", `${year}-01-01`)
       .lte("finished_on", `${year}-12-31`),
+    supabase.rpc("profile_access", { p_user: person.id }).maybeSingle<{ can_see_shelf: boolean; accepts_friend_requests: boolean }>(),
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
     person: person as PersonPage["person"],
     isMe: person.id === viewer.id,
+    // Falls back to the old rule (friends or clubmates) if the RPC isn't deployed yet.
+    canSeeShelf:
+      person.id === viewer.id ||
+      (access.data ? access.data.can_see_shelf : friendship.data?.status === "accepted" ||
+          ((theirClubs.data ?? []) as unknown as { club: { id: string } | null }[]).some((r) => !!r.club && mine.has(r.club.id))),
+    acceptsFriendRequests: access.data?.accepts_friend_requests ?? true,
     friendship: friendship.data
       ? { id: friendship.data.id, status: friendship.data.status, incoming: friendship.data.requester_id === person.id }
       : null,

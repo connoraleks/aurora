@@ -140,6 +140,22 @@ create policy friendships_request on public.friendships for insert to authentica
     and app.accepts_friend_request(requester_id, addressee_id)
   );
 
+-- What the viewer may do on someone's profile page, so the UI can explain an empty shelf
+-- or a missing "Add friend" button without exposing the other person's settings.
+create function public.profile_access(p_user uuid)
+returns table (can_see_shelf boolean, accepts_friend_requests boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.can_see_reader(p_user), app.accepts_friend_request(auth.uid(), p_user)
+  where auth.uid() is not null;
+$$;
+
+revoke all on function public.profile_access(uuid) from public, anon;
+grant execute on function public.profile_access(uuid) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Reading defaults: new shelf entries take the reader's default format and spoiler shield
 -- ---------------------------------------------------------------------------
