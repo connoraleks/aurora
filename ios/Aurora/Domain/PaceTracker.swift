@@ -1,6 +1,6 @@
 import Foundation
 
-/// Learns how long a Readium "position" (roughly a page) takes this reader, so the
+/// Learns how long a "position" (a page of the book, as the reader lays it out) takes this reader, so the
 /// reader can say how much time is left in the chapter and the book.
 ///
 /// Page turns are timed; jumps (table of contents, links) and long pauses are ignored.

@@ -58,9 +58,15 @@ final class ProgressPolicyTests: XCTestCase {
         let recent = now.addingTimeInterval(-30)
         XCTAssertFalse(policy.shouldSync(percent: 10.5, lastSyncedPercent: 10, lastSyncedAt: recent, now: now))
         XCTAssertTrue(policy.shouldSync(percent: 11, lastSyncedPercent: 10, lastSyncedAt: recent, now: now))
-        XCTAssertTrue(policy.shouldSync(percent: 9, lastSyncedPercent: 10, lastSyncedAt: recent, now: now))
         let old = now.addingTimeInterval(-300)
         XCTAssertTrue(policy.shouldSync(percent: 10.5, lastSyncedPercent: 10, lastSyncedAt: old, now: now))
+    }
+
+    func testProgressPolicyNeverSyncsBackwards() {
+        XCTAssertFalse(policy.shouldSync(percent: 0.3, lastSyncedPercent: 62, lastSyncedAt: nil, force: true))
+        XCTAssertFalse(policy.shouldSync(percent: 61, lastSyncedPercent: 62, lastSyncedAt: Date.distantPast))
+        XCTAssertFalse(policy.shouldSync(percent: 9, lastSyncedPercent: 10, lastSyncedAt: now.addingTimeInterval(-30), now: now))
+        XCTAssertTrue(policy.shouldSync(percent: 63.5, lastSyncedPercent: 62, lastSyncedAt: nil))
     }
 
     func testFinishingAndForcing() {
@@ -68,6 +74,31 @@ final class ProgressPolicyTests: XCTestCase {
         XCTAssertTrue(policy.shouldSync(percent: 100, lastSyncedPercent: 99.5, lastSyncedAt: recent, now: now))
         XCTAssertTrue(policy.shouldSync(percent: 10.2, lastSyncedPercent: 10, lastSyncedAt: recent, now: now, force: true))
         XCTAssertFalse(policy.shouldSync(percent: 10, lastSyncedPercent: 10, lastSyncedAt: recent, now: now, force: true))
+    }
+}
+
+final class BrowsingGuardTests: XCTestCase {
+    func testPageTurnsAndSmallJumpsCountAsReading() {
+        var guardrail = BrowsingGuard()
+        XCTAssertTrue(guardrail.record(percent: 40.1, readingPercent: 40, isJump: false))
+        XCTAssertTrue(guardrail.record(percent: 41, readingPercent: 40.1, isJump: true))
+        XCTAssertFalse(guardrail.isBrowsing)
+    }
+
+    func testFarJumpIsBrowsingUntilThreeTurns() {
+        var guardrail = BrowsingGuard()
+        XCTAssertFalse(guardrail.record(percent: 97, readingPercent: 40, isJump: true))
+        XCTAssertFalse(guardrail.record(percent: 97.2, readingPercent: 40, isJump: false))
+        XCTAssertFalse(guardrail.record(percent: 97.4, readingPercent: 40, isJump: false))
+        XCTAssertTrue(guardrail.record(percent: 97.6, readingPercent: 40, isJump: false))
+        XCTAssertFalse(guardrail.isBrowsing)
+    }
+
+    func testJumpingBackHomeEndsBrowsing() {
+        var guardrail = BrowsingGuard()
+        XCTAssertFalse(guardrail.record(percent: 97, readingPercent: 40, isJump: true))
+        XCTAssertTrue(guardrail.record(percent: 40, readingPercent: 40, isJump: true))
+        XCTAssertFalse(guardrail.isBrowsing)
     }
 }
 

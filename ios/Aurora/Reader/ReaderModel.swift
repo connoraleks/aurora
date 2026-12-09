@@ -1,17 +1,16 @@
 import Foundation
 import Observation
-import ReadiumNavigator
-import ReadiumShared
+import ReaderKit
 import UIKit
 
-/// State for one open book: the publication, where the reader is, how fast they're
-/// going, and the navigator that renders it.
+/// State for one open book: the ReaderKit session, where the reader is, how fast they're
+/// going, and the paged controller that shows it.
 @MainActor
 @Observable
 final class ReaderModel {
     enum LoadState {
         case loading
-        case ready(Publication)
+        case ready(BookSession)
         case failed(String)
     }
 
@@ -21,30 +20,39 @@ final class ReaderModel {
     private(set) var chapter: String?
     private(set) var percent: Double
     private(set) var tableOfContents: [ReaderTOCItem] = []
-    /// Time left in the current section and in the whole book, at the reader's pace.
+    /// "Page 12 of 40 in chapter", plus the book page once it can be estimated.
+    private(set) var pageLabel: String?
+    /// Time left in the current chapter and in the whole book, at the reader's pace.
     private(set) var chapterTimeLeft: TimeInterval?
     private(set) var bookTimeLeft: TimeInterval?
-    /// Pages (positions) left in the current section.
+    /// Pages left in the current chapter.
     private(set) var chapterPagesLeft: Int?
+    /// Where the book opens: the saved position, or the synced percent for a new device.
+    private(set) var initialPosition: Position?
 
     var preferences = ReaderPreferences.load() {
         didSet {
             guard preferences != oldValue else { return }
             preferences.save()
-            applyPreferences()
+            applyStyle()
             UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
         }
     }
 
-    @ObservationIgnored weak var navigator: EPUBNavigatorViewController?
+    private(set) var systemIsDark = false
+    var textStyle: TextStyle { preferences.textStyle() }
+    var theme: ReaderTheme { preferences.theme(systemIsDark: systemIsDark) }
+
+    @ObservationIgnored weak var controller: PagedReaderController?
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let sessions: SessionLog
     @ObservationIgnored private let syncer: ProgressSyncer?
-    @ObservationIgnored private var systemIsDark = false
-    @ObservationIgnored private var positionsByResource: [[Locator]] = []
-    @ObservationIgnored private var totalPositions = 0
+    @ObservationIgnored private var session: BookSession?
+    @ObservationIgnored private var lastPosition: Position?
+    @ObservationIgnored private var lastInfo: PageInfo?
     @ObservationIgnored private var pace: PaceTracker
-    @ObservationIgnored private var session: ReadingSession?
+    @ObservationIgnored private var browsing = BrowsingGuard()
+    @ObservationIgnored private var reading: ReadingSession?
     @ObservationIgnored private var lastActivity = Date()
 
     private static let paceKey = "reader.secondsPerPosition"
@@ -63,63 +71,86 @@ final class ReaderModel {
         pace = PaceTracker(secondsPerPosition: saved > 0 ? saved : nil)
     }
 
-    var initialLocation: Locator? {
-        guard let json = library.book(id: bookId)?.lastLocatorJSON,
-              let data = json.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data),
-              let value = JSONValue(object)
-        else { return nil }
-        return try? Locator(json: value)
-    }
-
     var isLinked: Bool { library.book(id: bookId)?.isLinked ?? false }
-
-    var epubPreferences: EPUBPreferences {
-        preferences.epubPreferences(systemIsDark: systemIsDark)
-    }
 
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
         do {
-            let publication = try await PublicationService.shared.open(fileAt: library.fileURL(for: book))
-            library.update(bookId) { $0.lastOpenedAt = Date() }
-            loadState = .ready(publication)
+            let document = try await BookOpener.open(library.fileURL(for: book))
+            let session = BookSession(document: document)
+            self.session = session
+            library.update(bookId) {
+                $0.lastOpenedAt = Date()
+                if $0.bookKey == nil { $0.bookKey = document.bookKey }
+            }
+            tableOfContents = ReaderTOCItem.flatten(document.tableOfContents, in: document)
+            initialPosition = await resolveInitialPosition(book: book, session: session)
+            loadState = .ready(session)
             UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
-            if case .success(let links) = await publication.tableOfContents() {
-                tableOfContents = ReaderTOCItem.flatten(links)
+            // Measure every chapter (for percentages) without holding up the first page.
+            Task {
+                await session.prepare()
+                refreshProgress()
             }
-            if case .success(let positions) = await publication.positionsByReadingOrder() {
-                positionsByResource = positions
-                totalPositions = positions.reduce(0) { $0 + $1.count }
-            }
-            updateTimeLeft(for: initialLocation)
         } catch {
             loadState = .failed(error.localizedDescription)
         }
     }
 
-    func locationChanged(_ locator: Locator) {
-        let now = Date()
-        if let value = ProgressPolicy.percent(fromTotalProgression: locator.locations.totalProgression) {
-            percent = value
+    /// Saved ReaderKit position → migrated Readium locator → the furthest synced or local
+    /// percent → the start of the book.
+    private func resolveInitialPosition(book: LocalBook, session: BookSession) async -> Position {
+        let document = session.document
+        if let json = book.lastLocatorJSON {
+            if let position = PositionCodec.decode(json, in: document) { return position }
+            await session.prepare()
+            if let lengths = session.chapterLengths,
+               let position = PositionCodec.migrateReadium(json, in: document, chapterLengths: lengths)
+            {
+                return position
+            }
         }
-        chapter = locator.title ?? chapter
-        let json = try? locator.jsonString()
+        let percent = max(book.lastSyncedPercent ?? 0, book.percent)
+        if percent > 0 {
+            await session.prepare()
+            if let progress = session.progress { return progress.position(atPercent: percent) }
+        }
+        return Position(index: 0, offset: 0, href: document.readingOrder.first?.href)
+    }
+
+    func positionChanged(_ position: Position, info: PageInfo) {
+        let now = Date()
+        lastPosition = position
+        lastInfo = info
+        if let progress = session?.progress { percent = progress.percent(at: position) }
+        chapter = chapterTitle(for: position) ?? chapter
+        updatePages(info)
+        touchSession(at: now)
+
+        // A peek elsewhere in the book (contents, a link) isn't saved or synced until the
+        // reader settles in there; closing the book returns them to their place.
+        let readingPercent = library.book(id: bookId)?.percent ?? percent
+        guard browsing.record(percent: percent, readingPercent: readingPercent, isJump: info.isJump) else { return }
+        let json = PositionCodec.encode(position)
         let percent = percent
         let chapter = chapter
         library.update(bookId) {
-            $0.lastLocatorJSON = json ?? $0.lastLocatorJSON
+            $0.lastLocatorJSON = json
             $0.percent = percent
             $0.chapter = chapter
         }
-
-        if let position = locator.locations.position {
-            pace.record(position: position, at: now)
-            if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
-        }
-        updateTimeLeft(for: locator)
-        touchSession(at: now)
+        pace.record(position: info.bookPage ?? info.pageInChapter, at: now)
+        if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
         syncer?.positionChanged()
+    }
+
+    /// Once every chapter is measured, percentages become exact.
+    private func refreshProgress() {
+        guard let position = lastPosition, let progress = session?.progress else { return }
+        percent = progress.percent(at: position)
+        guard !browsing.isBrowsing else { return }
+        let percent = percent
+        library.update(bookId) { $0.percent = percent }
     }
 
     /// Sends any unsynced position and closes the sitting (on close or backgrounding).
@@ -135,80 +166,103 @@ final class ReaderModel {
     }
 
     func go(to item: ReaderTOCItem) {
-        Task { _ = await navigator?.go(to: item.link) }
+        guard let session else { return }
+        Task {
+            if let position = await session.position(forLink: item.link) {
+                controller?.go(to: position, animated: false)
+            }
+        }
     }
 
     func setSystemAppearance(isDark: Bool) {
+        guard isDark != systemIsDark else { return }
         systemIsDark = isDark
-        applyPreferences()
+        applyStyle()
     }
 
-    // MARK: - Time left
+    private func applyStyle() {
+        controller?.apply(style: textStyle, theme: theme)
+    }
 
-    private func updateTimeLeft(for locator: Locator?) {
-        guard totalPositions > 0, let locator, let position = locator.locations.position else {
-            chapterTimeLeft = nil
-            bookTimeLeft = nil
-            chapterPagesLeft = nil
-            return
+    // MARK: - Chapter and pages
+
+    /// The last contents entry at or before the position, else the chapter's own heading.
+    private func chapterTitle(for position: Position) -> String? {
+        guard let session else { return nil }
+        var best: String?
+        for item in tableOfContents {
+            guard let index = item.chapterIndex, index <= position.index else { continue }
+            if index < position.index {
+                best = item.title
+            } else {
+                let offset = item.fragment.flatMap { session.cachedContent(at: index)?.anchors[$0] } ?? 0
+                if offset <= position.offset { best = item.title }
+            }
         }
-        bookTimeLeft = pace.timeLeft(positions: max(0, totalPositions - position))
-        if let resource = positionsByResource.first(where: { $0.first?.href.string == locator.href.string }),
-           let last = resource.last?.locations.position
-        {
-            let left = max(0, last - position)
-            chapterPagesLeft = left
-            chapterTimeLeft = pace.timeLeft(positions: left)
+        return best ?? session.cachedContent(at: position.index)?.title
+    }
+
+    private func updatePages(_ info: PageInfo) {
+        let chapterLeft = max(0, info.chapterPageCount - 1 - info.pageInChapter)
+        chapterPagesLeft = chapterLeft
+        chapterTimeLeft = pace.timeLeft(positions: chapterLeft)
+        var label = "Page \(info.pageInChapter + 1) of \(info.chapterPageCount) in chapter"
+        if let page = info.bookPage, let count = info.bookPageCount {
+            bookTimeLeft = pace.timeLeft(positions: max(0, count - 1 - page))
+            label += " · about \(page + 1) of \(count)"
         } else {
-            chapterPagesLeft = nil
-            chapterTimeLeft = nil
+            bookTimeLeft = nil
         }
+        pageLabel = label
     }
 
     // MARK: - Sessions
 
     private func touchSession(at now: Date) {
-        if let current = session, now.timeIntervalSince(lastActivity) > Self.sessionIdleGap {
+        if let current = reading, now.timeIntervalSince(lastActivity) > Self.sessionIdleGap {
             sessions.upsert(current)
-            session = nil
+            reading = nil
         }
         lastActivity = now
-        if var current = session {
+        if var current = reading {
             current.endedAt = now
             current.endPercent = percent
-            session = current
+            reading = current
         } else {
-            session = ReadingSession(id: UUID(), bookId: bookId, startedAt: now, endedAt: now, startPercent: percent, endPercent: percent)
+            reading = ReadingSession(id: UUID(), bookId: bookId, startedAt: now, endedAt: now, startPercent: percent, endPercent: percent)
         }
     }
 
     private func endSession() {
-        guard var current = session else { return }
+        guard var current = reading else { return }
         // Count the time since the last page turn too, capped so a forgotten tab doesn't inflate it.
         let tail = min(Date().timeIntervalSince(lastActivity), 5 * 60)
         current.endedAt = lastActivity.addingTimeInterval(tail)
         current.endPercent = percent
         sessions.upsert(current)
-        session = nil
-    }
-
-    private func applyPreferences() {
-        navigator?.submitPreferences(epubPreferences)
+        reading = nil
     }
 }
 
 /// A flattened table-of-contents row with its nesting depth.
 struct ReaderTOCItem: Identifiable {
     let id = UUID()
-    let link: Link
     let title: String
     let depth: Int
+    /// Package path with an optional `#fragment`, resolved to a position when tapped.
+    let link: String
+    /// Reading-order index of the entry's file, when it's in the spine.
+    let chapterIndex: Int?
+    let fragment: String?
 
-    static func flatten(_ links: [Link], depth: Int = 0) -> [ReaderTOCItem] {
-        links.flatMap { link -> [ReaderTOCItem] in
-            let title = link.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let row = title.isEmpty ? [] : [ReaderTOCItem(link: link, title: title, depth: depth)]
-            return row + flatten(link.children, depth: depth + 1)
+    static func flatten(_ entries: [TOCEntry], in document: EPUBDocument, depth: Int = 0) -> [ReaderTOCItem] {
+        entries.flatMap { entry -> [ReaderTOCItem] in
+            let title = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let link = entry.fragment.map { "\(entry.href)#\($0)" } ?? entry.href
+            let row = title.isEmpty || entry.href.isEmpty
+                ? []
+                : [ReaderTOCItem(title: title, depth: depth, link: link, chapterIndex: document.index(ofHref: entry.href), fragment: entry.fragment)]
+            return row + flatten(entry.children, in: document, depth: depth + 1)
         }
     }
 }

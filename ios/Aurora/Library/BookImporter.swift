@@ -1,6 +1,33 @@
 import Foundation
-import ReadiumShared
+import ReaderKit
 import UIKit
+
+enum PublicationError: LocalizedError {
+    case cannotOpen(String)
+    case protected
+    case unsupported
+
+    var errorDescription: String? {
+        switch self {
+        case .cannotOpen(let detail):
+            return "This book couldn't be opened. \(detail)"
+        case .protected:
+            return "This book is DRM-protected (for example from Kindle or Apple Books), so it can't be opened here. You can still log your progress on the Aurora website."
+        case .unsupported:
+            return "Aurora reads EPUB books for now."
+        }
+    }
+
+    /// Maps the engine's errors onto the wording readers see.
+    static func from(_ error: Error) -> Error {
+        guard let epub = error as? EPUBError else { return error }
+        switch epub {
+        case .protected: return PublicationError.protected
+        case .notAZip, .missingContainer, .missingPackage: return PublicationError.unsupported
+        case .malformedChapter: return PublicationError.cannotOpen(epub.localizedDescription)
+        }
+    }
+}
 
 /// Copies a picked EPUB into the app's private library and reads its metadata.
 @MainActor
@@ -21,8 +48,8 @@ enum BookImporter {
         try FileManager.default.copyItem(at: source, to: destination)
 
         do {
-            let publication = try await PublicationService.shared.open(fileAt: destination)
-            let metadata = publication.metadata
+            let document = try await BookOpener.open(destination)
+            let metadata = document.metadata
             let title = metadata.title?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
                 ?? source.deletingPathExtension().lastPathComponent
             let identifier = metadata.identifier
@@ -33,7 +60,8 @@ enum BookImporter {
             }
 
             var coverFileName: String?
-            if case .success(let image?) = await publication.cover(),
+            if let coverData = document.coverImageData(),
+               let image = UIImage(data: coverData),
                let data = image.jpegData(compressionQuality: 0.8)
             {
                 let name = "\(id.uuidString).jpg"
@@ -46,17 +74,29 @@ enum BookImporter {
                 id: id,
                 fileName: fileName,
                 title: title,
-                authors: metadata.authors.map(\.name).filter { !$0.isEmpty },
+                authors: metadata.authors.filter { !$0.isEmpty },
                 identifier: identifier,
                 isbn13: ISBN.isbn13(from: identifier),
                 coverFileName: coverFileName,
-                addedAt: Date()
+                addedAt: Date(),
+                bookKey: document.bookKey
             )
             library.add(book)
             return .added(book)
         } catch {
             try? FileManager.default.removeItem(at: destination)
             throw error
+        }
+    }
+}
+
+/// Opens EPUBs off the main thread and turns engine errors into reader-facing ones.
+enum BookOpener {
+    static func open(_ url: URL) async throws -> EPUBDocument {
+        do {
+            return try await Task.detached(priority: .userInitiated) { try EPUBDocument.open(url: url) }.value
+        } catch {
+            throw PublicationError.from(error)
         }
     }
 }

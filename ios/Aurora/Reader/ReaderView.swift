@@ -1,4 +1,4 @@
-import ReadiumShared
+import ReaderKit
 import SwiftUI
 
 struct ReaderView: View {
@@ -14,18 +14,12 @@ struct ReaderView: View {
         _model = State(initialValue: ReaderModel(book: book, library: library, sessions: sessions, api: api))
     }
 
-    /// The page colour behind the navigator, so the chrome and safe areas match the text.
+    /// The page colour behind the pages, so the chrome and safe areas match the text.
     private var pageBackground: Color {
-        switch model.preferences.readiumTheme(systemIsDark: colorScheme == .dark) {
-        case .light: return Color.white
-        case .sepia: return Color(UIColor.hex(0xFAF4E8))
-        case .dark: return Color.black
-        }
+        Color(uiColor: model.theme.background.platformColor)
     }
 
-    private var isDarkPage: Bool {
-        model.preferences.readiumTheme(systemIsDark: colorScheme == .dark) == .dark
-    }
+    private var isDarkPage: Bool { model.theme.isDark }
 
     var body: some View {
         ZStack {
@@ -36,8 +30,8 @@ struct ReaderView: View {
                 ProgressView()
             case .failed(let message):
                 ContentUnavailableView("Can't open this book", systemImage: "book.closed", description: Text(message))
-            case .ready(let publication):
-                NavigatorContainer(publication: publication, model: model) {
+            case .ready(let session):
+                PagedReaderHost(session: session, model: model, style: model.textStyle, theme: model.theme) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                 }
                 .ignoresSafeArea()
@@ -97,6 +91,14 @@ struct ReaderView: View {
     private var bottomBar: some View {
         VStack(spacing: 8) {
             AuroraProgressBar(fraction: model.percent / 100)
+            if let pageLabel = model.pageLabel {
+                Text(pageLabel)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
             HStack(spacing: 12) {
                 Text("\(Int(model.percent.rounded()))%").monospacedDigit()
                 if let text = timeLeftText {
@@ -151,5 +153,30 @@ struct ReaderView: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Hosts the UIKit page controller and keeps it in step with the reader's settings.
+struct PagedReaderHost: UIViewControllerRepresentable {
+    let session: BookSession
+    let model: ReaderModel
+    let style: TextStyle
+    let theme: ReaderTheme
+    let onTapCenter: () -> Void
+
+    func makeUIViewController(context: Context) -> PagedReaderController {
+        let controller = PagedReaderController(session: session, style: style, theme: theme)
+        controller.onPositionChange = { [weak model] position, info in
+            model?.positionChanged(position, info: info)
+        }
+        controller.onTapCenter = onTapCenter
+        model.controller = controller
+        controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))
+        return controller
+    }
+
+    func updateUIViewController(_ controller: PagedReaderController, context: Context) {
+        controller.onTapCenter = onTapCenter
+        controller.apply(style: style, theme: theme)
     }
 }

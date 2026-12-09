@@ -33,6 +33,11 @@
   same email-code flow, then either query Supabase directly or call `/api/v1/*` with
   `Authorization: Bearer <access_token>`. OAuth redirects go to `aurora://auth-callback`, already in
   the redirect allow-list.
+- **iOS reader engine:** the app reads EPUBs with its own Swift package, ReaderKit
+  (`ios/Packages/ReaderKit`): EPUB parsing, the book's CSS cascade and embedded fonts, TextKit
+  typesetting and pagination. Positions are character offsets in each chapter's canonical text
+  (stable across font size, page size and layout mode), and only the resulting percent is synced,
+  forward-only, as an `in_app` progress event. Book files never leave the phone.
 
 ## Data model (phase 1 social core)
 
