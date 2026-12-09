@@ -70,6 +70,12 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.delegate = self
         view.addGestureRecognizer(tap)
+        NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    /// Catches up on a size change that happened while the app was in the background.
+    @objc private func didBecomeActive() {
+        relayoutIfNeeded(force: false)
     }
 
     override func viewDidLayoutSubviews() {
@@ -80,7 +86,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// Picks one page or a spread for the current size, and lays out again when the page size
     /// changes (rotating, folding, unfolding), keeping the same place.
     private func relayoutIfNeeded(force: Bool) {
-        guard isViewLoaded else { return }
+        // Going to the background, iOS turns the window to the other orientation for the app
+        // switcher's snapshots. Don't rebuild pages for that; catch up when the app is back.
+        guard isViewLoaded, UIApplication.shared.applicationState != .background else { return }
         let spread = wantsSpread()
         let (size, newInsets) = metrics(spread: spread)
         guard size.width >= 80, size.height >= 80 else { return }
@@ -437,6 +445,16 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     // MARK: - UIPageViewControllerDelegate
+
+    /// Asked on every rotation, including the pretend ones iOS makes for app switcher snapshots.
+    /// Without an answer the curl pager falls back to a single-page spine, finds two pages
+    /// showing and throws, crashing the app. Keep the spine that matches what's showing; the
+    /// choice between one page and a spread follows the size, in `relayoutIfNeeded`.
+    func pageViewController(_ pageViewController: UIPageViewController, spineLocationFor orientation: UIInterfaceOrientation) -> UIPageViewController.SpineLocation {
+        let twoPages = (pageViewController.viewControllers?.count ?? 1) == 2
+        pageViewController.isDoubleSided = twoPages
+        return twoPages ? .mid : .min
+    }
 
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
         isTransitioning = true
