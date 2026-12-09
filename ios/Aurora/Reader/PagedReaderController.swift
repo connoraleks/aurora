@@ -297,6 +297,30 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         session.evictLayouts(keeping: chapter, style: style, theme: theme, pageSize: pageSize)
         evictPages(chapter: chapter, page: firstPage, layout: layout)
         session.prefetch(around: chapter, style: style, theme: theme, pageSize: pageSize)
+        prepareNeighboursSoon()
+    }
+
+    /// After a page settles, builds and draws the pages a turn either way would show, on the
+    /// next run loop pass so the landing frame isn't held up. Then a turn only animates.
+    private func prepareNeighboursSoon() {
+        let token = generation
+        DispatchQueue.main.async { [weak self] in
+            guard let self, token == generation, !isTransitioning, let pager, let mode,
+                  let shown = pager.viewControllers, !shown.isEmpty else { return }
+            let bounds = pager.view.bounds.size
+            let pageSize = mode.spread && mode.turn == .curl
+                ? CGSize(width: (bounds.width / 2).rounded(.down), height: bounds.height)
+                : bounds
+            for forward in [true, false] {
+                for controller in neighbours(of: shown, forward: forward) ?? [] {
+                    if let page = controller as? PageViewController {
+                        page.prepare(size: pageSize)
+                    } else if let spread = controller as? SpreadViewController {
+                        spread.prepare(size: bounds)
+                    }
+                }
+            }
+        }
     }
 
     private func info(chapter: Int, firstPage: Int, lastPage: Int, layout: ChapterLayout, position: Position) -> PageInfo {
