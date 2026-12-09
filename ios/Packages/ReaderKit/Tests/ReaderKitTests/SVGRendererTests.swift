@@ -4,7 +4,7 @@ import XCTest
 
 final class SVGRendererTests: XCTestCase {
     /// The divider from Dungeon Crawler Carl: a 3pt grey bar across a 144x64 box.
-    private let divider = #"<svg xmlns="http://www.w3.org/2000/svg" width="144" height="64"><path d="M0 30h144v3H0z" fill="#606060" fill-rule="evenodd"/></svg>"#
+    private let divider = ##"<svg xmlns="http://www.w3.org/2000/svg" width="144" height="64"><path d="M0 30h144v3H0z" fill="#606060" fill-rule="evenodd"/></svg>"##
 
     func testSimpleDividerDrawsItsBar() throws {
         let (image, size) = try XCTUnwrap(SVGRenderer.render(Data(divider.utf8), scale: 1))
