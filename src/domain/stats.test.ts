@@ -3,6 +3,8 @@ import {
   addDays,
   dailyActivity,
   dayKey,
+  describeGoalPace,
+  goalPace,
   formatHours,
   heatmap,
   streaks,
@@ -136,5 +138,20 @@ describe("yearSummary", () => {
     expect(formatHours(45 * 60)).toBe("45m");
     expect(formatHours(200 * 60)).toBe("3h 20m");
     expect(formatHours(12 * 3600 + 120)).toBe("12h");
+  });
+});
+
+describe("goalPace", () => {
+  it("compares finishes with an even pace through the year", () => {
+    // 1 July 2027 is day 182 of 365: an even pace for 24 books is ~11.97.
+    expect(goalPace(24, 12, "2027-07-01")).toMatchObject({ status: "on_track", delta: 0, percent: 50 });
+    expect(goalPace(24, 14, "2027-07-01")).toMatchObject({ status: "ahead", delta: 2 });
+    const behind = goalPace(24, 9, "2027-07-01");
+    expect(behind).toMatchObject({ status: "behind", delta: -2 });
+    expect(behind.perMonthNeeded).toBe(2.5);
+    expect(describeGoalPace(behind)).toBe("2 behind. About 2.5 a month gets you there.");
+    expect(describeGoalPace(goalPace(24, 14, "2027-12-09"))).toBe("8 behind, 10 to go before the year ends.");
+    expect(goalPace(24, 26, "2027-11-01")).toMatchObject({ status: "done", percent: 100, perMonthNeeded: 0 });
+    expect(describeGoalPace(goalPace(1, 1, "2027-01-02"))).toBe("Goal reached!");
   });
 });

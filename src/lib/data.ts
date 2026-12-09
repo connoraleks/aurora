@@ -598,6 +598,8 @@ export interface PersonPage {
   blockedByMe: boolean;
   sharedClubs: { id: string; name: string }[];
   reading: (ShelfEntry & { book: BookRow })[];
+  /** This calendar year's goal and finishes, when the viewer can see their shelf and they set one. */
+  goal: { year: number; books: number; finished: number } | null;
 }
 
 export async function getPerson(username: string): Promise<PersonPage | null> {
@@ -611,7 +613,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     .maybeSingle();
   if (!person) return null;
 
-  const [friendship, block, theirClubs, myClubs, shelf] = await Promise.all([
+  const year = new Date().getUTCFullYear();
+  const [friendship, block, theirClubs, myClubs, shelf, goal, finished] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -627,6 +630,15 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .in("status", ["reading", "finished"])
       .order("updated_at", { ascending: false })
       .limit(12),
+    // RLS returns these only to people who can see the shelf.
+    supabase.from("reading_goals").select("books").eq("user_id", person.id).eq("year", year).maybeSingle(),
+    supabase
+      .from("user_books")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", person.id)
+      .eq("status", "finished")
+      .gte("finished_on", `${year}-01-01`)
+      .lte("finished_on", `${year}-12-31`),
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
@@ -643,6 +655,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       ...e,
       progress_percent: Number(e.progress_percent),
     })),
+    goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
   };
 }
 

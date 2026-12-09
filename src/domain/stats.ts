@@ -259,3 +259,55 @@ export function formatHours(seconds: number): string {
   const rest = m % 60;
   return h >= 10 || rest === 0 ? `${h}h` : `${h}h ${rest}m`;
 }
+
+export interface GoalPace {
+  target: number;
+  finished: number;
+  /** 0–100, for the progress ring. */
+  percent: number;
+  /** Books ahead (+) or behind (-) of an even pace, rounded toward zero. */
+  delta: number;
+  status: "done" | "ahead" | "on_track" | "behind";
+  /** Books a month needed from here to hit the target (0 once done). */
+  perMonthNeeded: number;
+}
+
+function isLeap(year: number) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/** How a yearly goal is going on `today` (YYYY-MM-DD, in the goal's year). */
+export function goalPace(target: number, finished: number, today: string): GoalPace {
+  const year = Number(today.slice(0, 4));
+  const dayOfYear = daysBetween(`${year}-01-01`, today) + 1;
+  const expected = (target * dayOfYear) / (isLeap(year) ? 366 : 365);
+  const raw = finished - expected;
+  const delta = raw >= 0 ? Math.floor(raw) : Math.ceil(raw);
+  const monthsLeft = 12 - Number(today.slice(5, 7)) + 1 - (Number(today.slice(8, 10)) - 1) / 31;
+  const remaining = Math.max(0, target - finished);
+  return {
+    target,
+    finished,
+    percent: Math.min(100, Math.round((finished / target) * 100)),
+    delta,
+    status: finished >= target ? "done" : delta >= 1 ? "ahead" : delta <= -1 ? "behind" : "on_track",
+    perMonthNeeded: remaining === 0 ? 0 : Math.round((remaining / Math.max(monthsLeft, 0.25)) * 10) / 10,
+  };
+}
+
+export function describeGoalPace(p: GoalPace): string {
+  switch (p.status) {
+    case "done":
+      return p.finished > p.target ? `Goal smashed, ${p.finished - p.target} over.` : "Goal reached!";
+    case "ahead":
+      return `${p.delta} ${p.delta === 1 ? "book" : "books"} ahead of schedule`;
+    case "behind": {
+      const left = p.target - p.finished;
+      // In the last month, "13.5 a month" reads oddly; say what's left instead.
+      if (p.perMonthNeeded >= left) return `${-p.delta} behind, ${left} to go before the year ends.`;
+      return `${-p.delta} behind. About ${p.perMonthNeeded} a month gets you there.`;
+    }
+    default:
+      return "Right on track";
+  }
+}

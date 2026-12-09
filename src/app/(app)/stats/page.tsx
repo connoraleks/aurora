@@ -4,6 +4,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ActivityHeatmap, MonthBars, StatTile, WeekBars, describeAmount, streakText } from "@/components/stats";
+import { ReadingGoal } from "@/components/reading-goal";
 import { formatCount, formatHours } from "@/domain/stats";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -24,6 +25,14 @@ export default async function StatsPage() {
     return (
       <>
         <PageHeader eyebrow="Stats" title="Your reading" />
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>{year.year} reading goal</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ReadingGoal year={year.year} pace={stats.goal} />
+          </CardBody>
+        </Card>
         <EmptyState
           title="No reading logged yet"
           action={
@@ -66,6 +75,15 @@ export default async function StatsPage() {
           />
           <StatTile label={`Listened in ${year.year}`} value={formatHours(year.seconds)} />
         </section>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{year.year} reading goal</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ReadingGoal year={year.year} pace={stats.goal} />
+          </CardBody>
+        </Card>
 
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
