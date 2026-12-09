@@ -253,7 +253,10 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                       <li key={e.id} className="flex items-start justify-between gap-4 py-3">
                         <div className="flex flex-col gap-0.5">
                           <span className="text-sm font-medium">
-                            {describeEvent(e)} <span className="text-ink-faint">· {Math.floor(e.percent)}%</span>
+                            {describeEvent(e)}
+                            {(e.page != null || e.position_seconds != null) && (
+                              <span className="text-ink-faint"> · {Math.floor(e.percent)}%</span>
+                            )}
                           </span>
                           {e.note && <p className="text-sm text-ink-muted">{e.note}</p>}
                         </div>

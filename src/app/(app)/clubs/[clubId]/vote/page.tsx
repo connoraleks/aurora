@@ -11,6 +11,7 @@ import { getViewer } from "@/lib/supabase/server";
 import { cancelRoundAction, withdrawNominationAction } from "./actions";
 import { Ballot } from "./ballot";
 import { AdvanceRoundButton, StartRoundForm } from "./round-controls";
+import { z } from "zod";
 
 export const metadata: Metadata = { title: "Vote" };
 
@@ -59,6 +60,8 @@ function Results({ detail }: { detail: RoundDetail }) {
 
 export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vote">) {
   const { clubId } = await params;
+  // A malformed id would make the list queries throw (500) before the club check runs.
+  if (!z.uuid().safeParse(clubId).success) notFound();
   const [club, rounds, viewer] = await Promise.all([getClub(clubId), getRounds(clubId), getViewer()]);
   if (!club) notFound();
   const isAdmin = club.myRole !== "member";
