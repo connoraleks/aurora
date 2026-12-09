@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 
-// Phase 1 IA. "Shelf" and "Friends" arrive with progress logging and friends work.
+// Phase 1 IA. "Friends" arrives with the friends work.
 const links = [
   { href: "/home", label: "Home" },
+  { href: "/shelf", label: "Shelf" },
   { href: "/clubs", label: "Clubs" },
 ] as const;
 
@@ -15,7 +16,10 @@ export function NavLinks({ mobile = false }: { mobile?: boolean }) {
   return (
     <ul className={cn("flex", mobile ? "justify-around py-2" : "gap-1")}>
       {links.map((link) => {
-        const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+        const active =
+          pathname === link.href ||
+          pathname.startsWith(`${link.href}/`) ||
+          (link.href === "/shelf" && pathname.startsWith("/books/"));
         return (
           <li key={link.href}>
             <Link

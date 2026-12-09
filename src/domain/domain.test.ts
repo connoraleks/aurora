@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { formatInviteCode, isWellFormedInviteCode, normalizeInviteCode } from "./invites";
 import { containsProfanity, displayText, maskProfanity } from "./moderation";
-import { clampPercent, describeProgress, formatDuration, parseDuration, toPercent } from "./progress";
+import { dedupeCandidates, parseGoogleBooks, parseOpenLibrary, toIsbn13 } from "./book-search";
+import {
+  clampPercent,
+  defaultMode,
+  describeProgress,
+  formatDuration,
+  parseDuration,
+  parseProgressEntry,
+  toClock,
+  toPercent,
+} from "./progress";
 import { canSeeAnchor, effectivePosition, lockedMessage, replyAnchor } from "./spoilers";
 import { usernameSchema } from "./usernames";
 
@@ -21,7 +31,8 @@ describe("progress", () => {
 
   it("parses and formats durations", () => {
     expect(parseDuration("1:02:03")).toBe(3723);
-    expect(parseDuration("45:10")).toBe(2710);
+    expect(parseDuration("4:30")).toBe(16200);
+    expect(parseDuration("45m")).toBe(2700);
     expect(parseDuration("3h 20m")).toBe(12000);
     expect(parseDuration("12:75")).toBeNull();
     expect(parseDuration("soon")).toBeNull();
@@ -73,5 +84,89 @@ describe("invites and usernames", () => {
     expect(usernameSchema.parse(" Connor_A ")).toBe("connor_a");
     expect(usernameSchema.safeParse("no").success).toBe(false);
     expect(usernameSchema.safeParse("has space").success).toBe(false);
+  });
+});
+
+describe("progress entry", () => {
+  it("parses pages, time and percent", () => {
+    expect(parseProgressEntry("page", "136", "272")).toMatchObject({ percent: 50, page: 136, totalPages: 272 });
+    expect(parseProgressEntry("time", "2:30", "10h")).toMatchObject({ percent: 25, positionSeconds: 9000, totalSeconds: 36000 });
+    expect(parseProgressEntry("percent", "42%", null)).toMatchObject({ percent: 42, page: null });
+  });
+
+  it("explains bad input", () => {
+    expect(parseProgressEntry("page", "300", "272")).toHaveProperty("error");
+    expect(parseProgressEntry("page", "12", "")).toHaveProperty("error");
+    expect(parseProgressEntry("time", "soon", "10:00")).toHaveProperty("error");
+    expect(parseProgressEntry("percent", "140", null)).toHaveProperty("error");
+  });
+
+  it("picks a mode per format and formats clocks", () => {
+    expect(defaultMode("audiobook")).toBe("time");
+    expect(defaultMode("ebook")).toBe("percent");
+    expect(defaultMode(null)).toBe("page");
+    expect(toClock(3725)).toBe("1:02");
+  });
+});
+
+describe("book search", () => {
+  it("validates and converts ISBNs", () => {
+    expect(toIsbn13("0-306-40615-2")).toBe("9780306406157");
+    expect(toIsbn13("978-0-306-40615-7")).toBe("9780306406157");
+    expect(toIsbn13("9780306406158")).toBeNull();
+    expect(toIsbn13("123")).toBeNull();
+  });
+
+  it("normalises Open Library results", () => {
+    const [book] = parseOpenLibrary({
+      docs: [
+        {
+          key: "/works/OL20048417W",
+          title: "Piranesi",
+          author_name: ["Susanna Clarke"],
+          first_publish_year: 2020,
+          cover_i: 10450129,
+          number_of_pages_median: 272,
+          isbn: ["0306406152", "9781635575637"],
+        },
+        { key: "/works/x" },
+      ],
+    });
+    expect(book).toEqual({
+      title: "Piranesi",
+      subtitle: null,
+      authors: ["Susanna Clarke"],
+      coverUrl: "https://covers.openlibrary.org/b/id/10450129-L.jpg",
+      publishedYear: 2020,
+      pageCount: 272,
+      isbn13: "9781635575637",
+      openLibraryId: "OL20048417W",
+      googleBooksId: null,
+    });
+    expect(parseOpenLibrary({ nope: true })).toEqual([]);
+  });
+
+  it("normalises Google Books results and upgrades covers to https", () => {
+    const [book] = parseGoogleBooks({
+      items: [
+        {
+          id: "abc123",
+          volumeInfo: {
+            title: "Piranesi",
+            authors: ["Susanna Clarke"],
+            publishedDate: "2020-09-15",
+            pageCount: 245,
+            industryIdentifiers: [{ type: "ISBN_10", identifier: "0306406152" }],
+            imageLinks: { thumbnail: "http://books.google.com/x.jpg" },
+          },
+        },
+      ],
+    });
+    expect(book).toMatchObject({ googleBooksId: "abc123", publishedYear: 2020, isbn13: "9780306406157", coverUrl: "https://books.google.com/x.jpg" });
+  });
+
+  it("drops duplicates", () => {
+    const base = parseOpenLibrary({ docs: [{ key: "/works/a", title: "Piranesi", author_name: ["Susanna Clarke"] }] })[0];
+    expect(dedupeCandidates([base, { ...base, openLibraryId: "b" }])).toHaveLength(1);
   });
 });

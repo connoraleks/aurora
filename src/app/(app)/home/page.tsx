@@ -5,7 +5,8 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getMyClubs, getMyProfile } from "@/lib/data";
+import { ShelfItem } from "@/components/shelf-item";
+import { getMyClubs, getMyProfile, getMyShelf } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -15,7 +16,8 @@ function greeting() {
 }
 
 export default async function HomePage() {
-  const [profile, clubs] = await Promise.all([getMyProfile(), getMyClubs()]);
+  const [profile, clubs, shelf] = await Promise.all([getMyProfile(), getMyClubs(), getMyShelf()]);
+  const reading = shelf.filter((e) => e.status === "reading");
   const firstName = profile?.display_name.split(" ")[0] ?? "reader";
 
   return (
@@ -63,11 +65,31 @@ export default async function HomePage() {
         <Card>
           <CardHeader>
             <CardTitle>Currently reading</CardTitle>
+            <ButtonLink href="/books/add" variant="ghost" size="sm">
+              Add
+            </ButtonLink>
           </CardHeader>
-          <CardBody>
-            <EmptyState title="Nothing on the go">
-              Progress logging for paper, ebooks and audiobooks is coming next.
-            </EmptyState>
+          <CardBody className="pt-2">
+            {reading.length === 0 ? (
+              <EmptyState
+                title="Nothing on the go"
+                action={
+                  <ButtonLink href="/books/add" size="sm">
+                    Add a book
+                  </ButtonLink>
+                }
+              >
+                Log pages, percent or audiobook time, whatever you&apos;re reading on.
+              </EmptyState>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line">
+                {reading.map((entry) => (
+                  <li key={entry.id}>
+                    <ShelfItem entry={entry} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardBody>
         </Card>
       </div>

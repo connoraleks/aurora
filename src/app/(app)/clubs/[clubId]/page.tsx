@@ -6,7 +6,13 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { getClub } from "@/lib/data";
+import Link from "next/link";
+import { ButtonLink, Button } from "@/components/ui/button";
+import { ProgressBar } from "@/components/ui/progress";
+import { describeProgress } from "@/domain/progress";
+import { getClub, getMembersProgress } from "@/lib/data";
+import { getViewer } from "@/lib/supabase/server";
+import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
 
 export const metadata: Metadata = { title: "Club" };
@@ -20,6 +26,17 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const club = await getClub(clubId);
   if (!club) notFound();
   const isAdmin = club.myRole !== "member";
+  const viewer = await getViewer();
+  const current = club.currentBooks.find((cb) => cb.status === "current");
+  const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
+  const progress = current
+    ? await getMembersProgress(
+        current.book_id,
+        club.members.map((m) => m.user_id),
+      )
+    : [];
+  const myProgress = progress.find((p) => p.user_id === viewer?.id);
+  const memberName = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
 
   return (
     <>
@@ -30,25 +47,105 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           <Card>
             <CardHeader>
               <CardTitle>Reading now</CardTitle>
+              {isAdmin && (
+                <ButtonLink href={`/books/add?club=${club.id}`} variant="secondary" size="sm">
+                  Choose a book
+                </ButtonLink>
+              )}
             </CardHeader>
-            <CardBody>
-              {club.currentBooks.length === 0 ? (
-                <EmptyState title="No book picked yet">Choosing the next read arrives with the voting feature.</EmptyState>
+            <CardBody className="flex flex-col gap-6">
+              {!current ? (
+                <EmptyState title="No book picked yet">
+                  {isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read."}
+                </EmptyState>
               ) : (
-                <ul className="flex flex-col gap-4">
-                  {club.currentBooks.map((cb) => (
-                    <li key={cb.id} className="flex gap-4">
-                      <BookCover title={cb.book.title} authors={cb.book.authors} src={cb.book.cover_url} className="w-16" />
-                      <div className="flex flex-col gap-1">
-                        <span className="font-display text-lg font-semibold">{cb.book.title}</span>
-                        <span className="text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
-                        <Badge tone={cb.status === "current" ? "accent" : "neutral"} className="self-start">
-                          {cb.status === "current" ? "Reading now" : "Up next"}
-                        </Badge>
+                <div className="flex flex-col gap-5">
+                  <div className="flex gap-4">
+                    <BookCover title={current.book.title} authors={current.book.authors} src={current.book.cover_url} className="w-20" />
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <Link href={`/books/${current.book.id}`} className="font-display text-xl font-semibold hover:text-accent">
+                        {current.book.title}
+                      </Link>
+                      <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
+                      {current.finish_by && (
+                        <span className="text-sm text-ink-faint">
+                          Finish by {new Date(current.finish_by).toLocaleDateString("en", { month: "short", day: "numeric" })}
+                        </span>
+                      )}
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <ButtonLink href={`/books/${current.book.id}`} size="sm">
+                          {myProgress ? "Log progress" : "Start reading"}
+                        </ButtonLink>
+                        {isAdmin && (
+                          <form action={setClubBookStatusAction}>
+                            <input type="hidden" name="clubId" value={club.id} />
+                            <input type="hidden" name="clubBookId" value={current.id} />
+                            <input type="hidden" name="status" value="finished" />
+                            <Button type="submit" size="sm" variant="ghost">
+                              Mark finished
+                            </Button>
+                          </form>
+                        )}
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3">
+                    <h3 className="text-sm font-semibold text-ink-muted">Where everyone is</h3>
+                    {progress.length === 0 ? (
+                      <p className="text-sm text-ink-muted">Nobody has logged progress yet.</p>
+                    ) : (
+                      <ul className="flex flex-col gap-3">
+                        {[...progress]
+                          .sort((a, b) => b.progress_percent - a.progress_percent)
+                          .map((p) => (
+                            <li key={p.user_id} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm">
+                              <span className="truncate">{memberName(p.user_id)}</span>
+                              <ProgressBar value={p.progress_percent} label={`${memberName(p.user_id)}'s progress`} />
+                              <span className="text-xs text-ink-faint">{describeProgress(p.format, p.progress_percent)}</span>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {upNext.length > 0 && (
+                <div className="flex flex-col gap-3">
+                  <h3 className="text-sm font-semibold text-ink-muted">Up next</h3>
+                  <ul className="flex flex-col gap-3">
+                    {upNext.map((cb) => (
+                      <li key={cb.id} className="flex items-center gap-3">
+                        <BookCover title={cb.book.title} authors={cb.book.authors} src={cb.book.cover_url} className="w-10" />
+                        <Link href={`/books/${cb.book.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
+                          <span className="truncate font-medium">{cb.book.title}</span>
+                          <span className="truncate text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
+                        </Link>
+                        {isAdmin && (
+                          <span className="flex gap-1">
+                            <form action={setClubBookStatusAction}>
+                              <input type="hidden" name="clubId" value={club.id} />
+                              <input type="hidden" name="clubBookId" value={cb.id} />
+                              <input type="hidden" name="status" value="current" />
+                              <Button type="submit" size="sm" variant="ghost">
+                                Start
+                              </Button>
+                            </form>
+                            <form action={setClubBookStatusAction}>
+                              <input type="hidden" name="clubId" value={club.id} />
+                              <input type="hidden" name="clubBookId" value={cb.id} />
+                              <input type="hidden" name="status" value="remove" />
+                              <Button type="submit" size="sm" variant="ghost">
+                                Remove
+                              </Button>
+                            </form>
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </CardBody>
           </Card>

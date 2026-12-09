@@ -75,7 +75,13 @@ export interface ClubDetail {
   members: { user_id: string; role: ClubRole; joined_at: string; profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null }[];
   invites: { id: string; code: string; role: ClubRole; expires_at: string; max_uses: number | null; use_count: number }[];
   meetings: { id: string; title: string; starts_at: string; timezone: string; location: string | null }[];
-  currentBooks: { id: string; status: string; book: { title: string; authors: string[]; cover_url: string | null } }[];
+  currentBooks: {
+    id: string;
+    status: "upcoming" | "current" | "finished";
+    book_id: string;
+    finish_by: string | null;
+    book: { id: string; title: string; authors: string[]; cover_url: string | null };
+  }[];
 }
 
 export async function getClub(clubId: string): Promise<ClubDetail | null> {
@@ -108,7 +114,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
       .limit(3),
     supabase
       .from("club_books")
-      .select("id, status, book:books(title, authors, cover_url)")
+      .select("id, status, book_id, finish_by, book:books(id, title, authors, cover_url)")
       .eq("club_id", clubId)
       .in("status", ["current", "upcoming"])
       .order("created_at", { ascending: false }),
@@ -127,4 +133,123 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
     meetings: (meetings.data ?? []) as ClubDetail["meetings"],
     currentBooks: (books.data ?? []) as unknown as ClubDetail["currentBooks"],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Books, shelves and progress
+// ---------------------------------------------------------------------------
+
+export type ShelfStatus = "want_to_read" | "reading" | "finished" | "did_not_finish";
+export type ReadingFormat = "physical" | "ebook" | "audiobook";
+
+export interface BookRow {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  authors: string[];
+  cover_url: string | null;
+  published_year: number | null;
+  page_count: number | null;
+}
+
+export interface ShelfEntry {
+  id: string;
+  book_id: string;
+  status: ShelfStatus;
+  format: ReadingFormat | null;
+  total_pages: number | null;
+  total_seconds: number | null;
+  progress_percent: number;
+  spoiler_shield: boolean;
+  started_on: string | null;
+  finished_on: string | null;
+  updated_at: string;
+}
+
+export interface ProgressEventRow {
+  id: number;
+  format: ReadingFormat;
+  percent: number;
+  page: number | null;
+  position_seconds: number | null;
+  note: string | null;
+  source: string;
+  created_at: string;
+}
+
+const BOOK_COLUMNS = "id, title, subtitle, authors, cover_url, published_year, page_count";
+const SHELF_COLUMNS =
+  "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at";
+
+export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("user_books")
+    .select(`${SHELF_COLUMNS}, book:books!inner(${BOOK_COLUMNS})`)
+    .eq("user_id", viewer.id)
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({ ...row, progress_percent: Number(row.progress_percent) })) as unknown as (ShelfEntry & {
+    book: BookRow;
+  })[];
+}
+
+export interface BookPage {
+  book: BookRow;
+  shelf: ShelfEntry | null;
+  events: ProgressEventRow[];
+  clubReads: { id: string; status: string; club: { id: string; name: string } }[];
+}
+
+export async function getBookPage(bookId: string): Promise<BookPage | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const supabase = await createClient();
+  const { data: book } = await supabase.from("books").select(BOOK_COLUMNS).eq("id", bookId).maybeSingle();
+  if (!book) return null;
+
+  const [shelf, clubReads] = await Promise.all([
+    supabase.from("user_books").select(SHELF_COLUMNS).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle(),
+    // RLS limits club_books to clubs the viewer belongs to.
+    supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
+  ]);
+
+  let events: ProgressEventRow[] = [];
+  if (shelf.data) {
+    const { data } = await supabase
+      .from("progress_events")
+      .select("id, format, percent, page, position_seconds, note, source, created_at")
+      .eq("user_book_id", shelf.data.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    events = (data ?? []).map((e) => ({ ...e, percent: Number(e.percent) })) as ProgressEventRow[];
+  }
+
+  return {
+    book: book as BookRow,
+    shelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
+    events,
+    clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
+  };
+}
+
+export interface MemberProgress {
+  user_id: string;
+  progress_percent: number;
+  status: ShelfStatus;
+  format: ReadingFormat | null;
+}
+
+/** Club members' positions in a book (RLS shows clubmates' shelves, never across a block). */
+export async function getMembersProgress(bookId: string, userIds: string[]): Promise<MemberProgress[]> {
+  if (userIds.length === 0) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("user_books")
+    .select("user_id, progress_percent, status, format")
+    .eq("book_id", bookId)
+    .in("user_id", userIds);
+  return (data ?? []).map((r) => ({ ...r, progress_percent: Number(r.progress_percent) })) as MemberProgress[];
 }

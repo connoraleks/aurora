@@ -44,6 +44,11 @@
 | Discussion | `comments` | Anchored to a percent (and optional chapter label). |
 | Moderation | `reports` (+ `blocks`, `profiles.filter_profanity`) | Club content reports route to that club's admins; user and club reports go to operators via the service role. |
 
+Books are added through `upsert_book()`, which matches on ISBN, Open Library or Google Books id
+before inserting, so the same book added twice (or from two sources) stays one row. Search goes
+through `/api/v1/books/search` (Open Library first, Google Books as fallback; optional
+`GOOGLE_BOOKS_API_KEY`). Deleting a progress event rolls the shelf back to the latest remaining one.
+
 Imports (Goodreads/StoryGraph CSV, Hardcover) write `user_books` + `progress_events` with
 `source` set accordingly; `external_id` de-duplicates re-imports.
 
@@ -61,6 +66,5 @@ mirrors the rule for UI copy.
 
 ## Not here yet (later work)
 
-Porting features from the old app (rounds and ranked voting, quotes, polls, badges), progress logging
-UI, meetings UI with `.ics`, discussion UI, friends UI, imports, notifications, the moderation queue,
+Porting features from the old app (rounds and ranked voting, quotes, polls, badges), meetings UI with `.ics`, discussion UI, friends UI, imports, notifications, the moderation queue,
 and the data migration from the old MongoDB backups.

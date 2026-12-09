@@ -30,7 +30,10 @@ export function toPercent(input: ProgressInput): number {
   }
 }
 
-/** "1:02:03" / "45:10" / "3h 20m" style durations into seconds. */
+/**
+ * Audiobook positions into seconds: "1:02:03" (h:mm:ss), "4:30" (h:mm, since books run
+ * for hours), "3h 20m", "3h" or "45m".
+ */
 export function parseDuration(text: string): number | null {
   const trimmed = text.trim().toLowerCase();
   const hm = /^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?$/.exec(trimmed);
@@ -39,7 +42,8 @@ export function parseDuration(text: string): number | null {
   if (parts.length < 2 || parts.length > 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
   const nums = parts.map(Number);
   if (nums.slice(1).some((n) => n >= 60)) return null;
-  return nums.reduce((total, n) => total * 60 + n, 0);
+  const [h, m, sec = 0] = nums;
+  return h * 3600 + m * 60 + sec;
 }
 
 export function formatDuration(totalSeconds: number): string {
@@ -55,4 +59,74 @@ export function describeProgress(format: ReadingFormat | null, percent: number):
   if (p === 0) return "Not started";
   const verb = format === "audiobook" ? "listened" : "read";
   return `${Math.floor(p)}% ${verb}`;
+}
+
+export type ProgressMode = "page" | "percent" | "time";
+
+export interface ProgressEntry {
+  percent: number;
+  page: number | null;
+  positionSeconds: number | null;
+  /** Total to save on the shelf entry, so the next log needs only the position. */
+  totalPages: number | null;
+  totalSeconds: number | null;
+}
+
+/** The usual way to log each format. Ebooks can also log pages. */
+export function defaultMode(format: ReadingFormat | null): ProgressMode {
+  return format === "audiobook" ? "time" : format === "ebook" ? "percent" : "page";
+}
+
+/**
+ * Turn what a reader typed ("page 136 of 272", "4:30 of 10:05", "42%") into a progress entry.
+ * Returns an error message for the form instead of throwing.
+ */
+export function parseProgressEntry(
+  mode: ProgressMode,
+  position: string,
+  total: string | null,
+): ProgressEntry | { error: string } {
+  const pos = position.trim();
+  const tot = total?.trim() ?? "";
+  switch (mode) {
+    case "percent": {
+      const n = Number(pos.replace(/%$/, ""));
+      if (!pos || !Number.isFinite(n) || n < 0 || n > 100) return { error: "Enter a percent from 0 to 100." };
+      return { percent: clampPercent(n), page: null, positionSeconds: null, totalPages: null, totalSeconds: null };
+    }
+    case "page": {
+      const page = Number(pos);
+      const totalPages = Number(tot);
+      if (!/^\d+$/.test(pos)) return { error: "Enter the page you're on." };
+      if (!/^\d+$/.test(tot) || totalPages <= 0 || totalPages > 50_000) return { error: "Enter how many pages your copy has." };
+      if (page > totalPages) return { error: "That page is past the end of the book." };
+      return {
+        percent: toPercent({ kind: "page", page, totalPages }),
+        page,
+        positionSeconds: null,
+        totalPages,
+        totalSeconds: null,
+      };
+    }
+    case "time": {
+      const positionSeconds = parseDuration(pos);
+      const totalSeconds = parseDuration(tot);
+      if (positionSeconds == null) return { error: "Enter where you are, like 4:30 or 4h 30m." };
+      if (!totalSeconds) return { error: "Enter the audiobook's length, like 10:05 or 10h 5m." };
+      if (positionSeconds > totalSeconds) return { error: "That's past the end of the audiobook." };
+      return {
+        percent: toPercent({ kind: "time", positionSeconds, totalSeconds }),
+        page: null,
+        positionSeconds,
+        totalPages: null,
+        totalSeconds,
+      };
+    }
+  }
+}
+
+/** "h:mm" for prefilling a duration input. */
+export function toClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
 }

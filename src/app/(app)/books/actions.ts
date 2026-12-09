@@ -1,0 +1,253 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { parseProgressEntry, type ProgressMode } from "@/domain/progress";
+import { createClient } from "@/lib/supabase/server";
+
+export interface FormState {
+  error?: string;
+  ok?: string;
+}
+
+const httpsOrNull = z
+  .string()
+  .nullable()
+  .transform((url) => (url && /^https:\/\//.test(url) ? url.slice(0, 1000) : null));
+
+const candidateSchema = z.object({
+  title: z.string().trim().min(1).max(500),
+  subtitle: z.string().trim().max(500).nullable(),
+  authors: z.array(z.string().trim().min(1).max(200)).max(10),
+  coverUrl: httpsOrNull,
+  publishedYear: z.number().int().min(1).max(3000).nullable(),
+  pageCount: z.number().int().min(1).max(50_000).nullable(),
+  isbn13: z.string().regex(/^\d{13}$/).nullable(),
+  openLibraryId: z.string().max(40).nullable(),
+  googleBooksId: z.string().max(40).nullable(),
+});
+
+const manualSchema = z.object({
+  title: z.string().trim().min(1, "Enter a title.").max(500),
+  author: z.string().trim().max(200),
+  pages: z.union([z.literal(""), z.coerce.number().int().min(1).max(50_000)]),
+});
+
+const placementSchema = z.object({
+  // Where the book goes: your own shelf, or a club's reading list (admins only).
+  status: z.enum(["reading", "want_to_read", "finished"]).default("reading"),
+  clubId: z.union([z.literal(""), z.uuid()]).default(""),
+  clubStatus: z.enum(["current", "upcoming"]).default("current"),
+});
+
+async function upsertBook(c: z.infer<typeof candidateSchema>) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("upsert_book", {
+    p_title: c.title,
+    p_authors: c.authors,
+    p_subtitle: c.subtitle,
+    p_cover_url: c.coverUrl,
+    p_published_year: c.publishedYear,
+    p_page_count: c.pageCount,
+    p_isbn13: c.isbn13,
+    p_open_library_id: c.openLibraryId,
+    p_google_books_id: c.googleBooksId,
+  });
+  if (error || !data) return null;
+  return data as string;
+}
+
+/** Add a book from search results (or typed in by hand) to your shelf or a club's list. */
+export async function addBookAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  let candidate: z.infer<typeof candidateSchema>;
+  const raw = formData.get("candidate");
+  if (typeof raw === "string" && raw) {
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return { error: "That search result didn't come through. Try again." };
+    }
+    const parsed = candidateSchema.safeParse(json);
+    if (!parsed.success) return { error: "That search result is missing details. Try another edition." };
+    candidate = parsed.data;
+  } else {
+    const parsed = manualSchema.safeParse({
+      title: formData.get("title") ?? "",
+      author: formData.get("author") ?? "",
+      pages: formData.get("pages") ?? "",
+    });
+    if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the book details." };
+    candidate = {
+      title: parsed.data.title,
+      subtitle: null,
+      authors: parsed.data.author ? [parsed.data.author] : [],
+      coverUrl: null,
+      publishedYear: null,
+      pageCount: parsed.data.pages === "" ? null : parsed.data.pages,
+      isbn13: null,
+      openLibraryId: null,
+      googleBooksId: null,
+    };
+  }
+
+  const place = placementSchema.safeParse({
+    status: formData.get("status") || undefined,
+    clubId: formData.get("clubId") || undefined,
+    clubStatus: formData.get("clubStatus") || undefined,
+  });
+  if (!place.success) return { error: "Invalid choice." };
+
+  const bookId = await upsertBook(candidate);
+  if (!bookId) return { error: "Couldn't save that book. Try again." };
+  const supabase = await createClient();
+
+  if (place.data.clubId) {
+    const clubId = place.data.clubId;
+    // Only one current read per club: moving a new book to current finishes the old one.
+    if (place.data.clubStatus === "current") {
+      await supabase.from("club_books").update({ status: "finished" }).eq("club_id", clubId).eq("status", "current");
+    }
+    const { error } = await supabase
+      .from("club_books")
+      .upsert({ club_id: clubId, book_id: bookId, status: place.data.clubStatus }, { onConflict: "club_id,book_id" });
+    if (error) return { error: "Only club admins can set the club's books." };
+    revalidatePath(`/clubs/${clubId}`);
+    redirect(`/clubs/${clubId}`);
+  }
+
+  const { error } = await supabase
+    .from("user_books")
+    .upsert(
+      {
+        book_id: bookId,
+        status: place.data.status,
+        total_pages: candidate.pageCount,
+        ...(place.data.status === "finished"
+          ? { progress_percent: 100, finished_on: new Date().toISOString().slice(0, 10) }
+          : {}),
+      },
+      { onConflict: "user_id,book_id", ignoreDuplicates: true },
+    );
+  if (error) return { error: "Couldn't add it to your shelf." };
+  revalidatePath("/shelf");
+  revalidatePath("/home");
+  redirect(`/books/${bookId}`);
+}
+
+/** Put a club's book on your own shelf so you can log progress against it. */
+export async function shelveBookAction(formData: FormData) {
+  const bookId = z.uuid().parse(formData.get("bookId"));
+  const supabase = await createClient();
+  const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
+  await supabase
+    .from("user_books")
+    .upsert({ book_id: bookId, status: "reading", total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true });
+  revalidatePath(`/books/${bookId}`);
+  redirect(`/books/${bookId}`);
+}
+
+const logSchema = z.object({
+  shelfId: z.uuid(),
+  bookId: z.uuid(),
+  format: z.enum(["physical", "ebook", "audiobook"]),
+  mode: z.enum(["page", "percent", "time"]),
+  position: z.string().max(40),
+  total: z.string().max(40).optional(),
+  note: z.string().trim().max(1000).optional(),
+});
+
+export async function logProgressAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = logSchema.safeParse({
+    shelfId: formData.get("shelfId"),
+    bookId: formData.get("bookId"),
+    format: formData.get("format"),
+    mode: formData.get("mode"),
+    position: formData.get("position") ?? "",
+    total: formData.get("total") ?? undefined,
+    note: formData.get("note") || undefined,
+  });
+  if (!parsed.success) return { error: "Check what you entered." };
+  const { shelfId, bookId, format, mode, position, total, note } = parsed.data;
+
+  const entry = parseProgressEntry(mode as ProgressMode, position, total ?? null);
+  if ("error" in entry) return { error: entry.error };
+
+  const supabase = await createClient();
+  // Remember the size of this reader's copy and the format they're using.
+  const shelfUpdate: Record<string, unknown> = { format };
+  if (entry.totalPages) shelfUpdate.total_pages = entry.totalPages;
+  if (entry.totalSeconds) shelfUpdate.total_seconds = entry.totalSeconds;
+  const { error: shelfError } = await supabase.from("user_books").update(shelfUpdate).eq("id", shelfId);
+  if (shelfError) return { error: "Couldn't update your shelf." };
+
+  const { error } = await supabase.from("progress_events").insert({
+    user_book_id: shelfId,
+    format,
+    percent: entry.percent,
+    page: entry.page,
+    position_seconds: entry.positionSeconds,
+    note: note ?? null,
+  });
+  if (error) return { error: "Couldn't save your progress. Try again." };
+
+  revalidatePath(`/books/${bookId}`);
+  revalidatePath("/shelf");
+  revalidatePath("/home");
+  return { ok: entry.percent >= 100 ? "Finished! Nice work." : `Saved: ${Math.floor(entry.percent)}%.` };
+}
+
+const shelfSchema = z.object({
+  shelfId: z.uuid(),
+  bookId: z.uuid(),
+  status: z.enum(["want_to_read", "reading", "finished", "did_not_finish"]).optional(),
+  spoilerShield: z.enum(["on", "off"]).optional(),
+});
+
+export async function updateShelfAction(formData: FormData) {
+  const parsed = shelfSchema.parse({
+    shelfId: formData.get("shelfId"),
+    bookId: formData.get("bookId"),
+    status: formData.get("status") || undefined,
+    spoilerShield: formData.get("spoilerShield") || undefined,
+  });
+  const supabase = await createClient();
+  if (parsed.status === "finished") {
+    // Log it, so the history and spoiler position agree with the status.
+    const { data: shelf } = await supabase.from("user_books").select("format").eq("id", parsed.shelfId).maybeSingle();
+    await supabase
+      .from("progress_events")
+      .insert({ user_book_id: parsed.shelfId, format: shelf?.format ?? "physical", percent: 100 });
+  } else if (parsed.status) {
+    await supabase
+      .from("user_books")
+      .update({ status: parsed.status, ...(parsed.status === "want_to_read" ? { finished_on: null } : {}) })
+      .eq("id", parsed.shelfId);
+  }
+  if (parsed.spoilerShield) {
+    await supabase.from("user_books").update({ spoiler_shield: parsed.spoilerShield === "on" }).eq("id", parsed.shelfId);
+  }
+  revalidatePath(`/books/${parsed.bookId}`);
+  revalidatePath("/shelf");
+  revalidatePath("/home");
+}
+
+export async function removeFromShelfAction(formData: FormData) {
+  const shelfId = z.uuid().parse(formData.get("shelfId"));
+  const supabase = await createClient();
+  await supabase.from("user_books").delete().eq("id", shelfId);
+  revalidatePath("/shelf");
+  revalidatePath("/home");
+  redirect("/shelf");
+}
+
+/** Undo a mistaken entry. The shelf falls back to the latest remaining event. */
+export async function deleteProgressEventAction(formData: FormData) {
+  const eventId = z.coerce.number().int().positive().parse(formData.get("eventId"));
+  const bookId = z.uuid().parse(formData.get("bookId"));
+  const supabase = await createClient();
+  await supabase.from("progress_events").delete().eq("id", eventId);
+  revalidatePath(`/books/${bookId}`);
+  revalidatePath("/shelf");
+}
