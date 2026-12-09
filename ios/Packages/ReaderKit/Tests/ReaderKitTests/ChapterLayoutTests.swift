@@ -95,4 +95,42 @@ final class ChapterLayoutTests: XCTestCase {
         let layout = ChapterLayout.layout(text, pageSize: page)
         assertEveryPageDraws(layout, length: attributed.length)
     }
+
+    func testChapterOpenerSpaceShowsAtTheTopOfThePage() throws {
+        let css = """
+        .heading { display: block; margin-bottom: 2em; min-height: 12em; text-align: center }
+        .contents { display: block; padding-top: 3em }
+        .number-block { display: block; min-height: 1.65em }
+        .title { display: block; font-size: 1em; line-height: 1.2; margin: 0 }
+        p { margin: 0 }
+        """
+        let c = try content("<div class='heading'><div class='contents'><div><div class='number-block'></div><div><h1 class='title'>48</h1></div></div></div></div><p>Body</p>", css: css)
+        let text = typesetter().typeset(c, contentSize: page)
+        let layout = ChapterLayout.layout(text, pageSize: page)
+        XCTAssertEqual(layout.pageCount, 1)
+        XCTAssertGreaterThanOrEqual(top(of: 0, in: layout), 74.4 - 1)
+        let body = (text.attributed.string as NSString).range(of: "Body").location
+        XCTAssertGreaterThan(top(of: body, in: layout), 74.4 + 19 + 90)
+    }
+
+    func testSpaceAboveASectionAfterAPageBreakIsKept() throws {
+        let c = try content("<p>One</p><h2 style='page-break-before: always; margin-top: 60px'>Two</h2>", css: "p { margin: 0 }")
+        let text = typesetter().typeset(c, contentSize: page)
+        let layout = ChapterLayout.layout(text, pageSize: page)
+        XCTAssertEqual(layout.pageCount, 2)
+        XCTAssertGreaterThanOrEqual(top(of: layout.range(ofPage: 1).location, in: layout), 59)
+        XCTAssertLessThan(top(of: 0, in: layout), 10)
+    }
+
+    /// The top of the glyph at rendered offset `offset`, in its page's coordinates.
+    private func top(of offset: Int, in layout: ChapterLayout) -> CGFloat {
+        let page = layout.page(containingRendered: offset)
+        let manager = layout.layoutManager(forPage: page)
+        let container = layout.textContainer(forPage: page)
+        // Each stretch between forced breaks has its own storage, starting at offset 0.
+        let local = manager.characterRange(forGlyphRange: manager.glyphRange(for: container), actualGlyphRange: nil).location
+        let storageStart = layout.range(ofPage: page).location - local
+        let glyph = manager.glyphIndexForCharacter(at: offset - storageStart)
+        return manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).minY
+    }
 }

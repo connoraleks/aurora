@@ -73,6 +73,9 @@ public final class ChapterLayout {
         let firstPage = pages.count
         while true {
             let container = makeContainer()
+            if pages.count == firstPage, let top = text.topSpacing[segment.location], top > 0 {
+                reserveTop(min(top, pageSize.height / 2), in: container)
+            }
             manager.addTextContainer(container)
             let glyphs = manager.glyphRange(for: container)
             let chars = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
@@ -114,6 +117,16 @@ public final class ChapterLayout {
                 pages[pages.count - 1].range.length += last.range.length
             }
         }
+    }
+
+    /// Keeps the top of a page empty: the space above a chapter opener or a section after a break.
+    private func reserveTop(_ height: Double, in container: NSTextContainer) {
+        let band = CGRect(x: 0, y: 0, width: pageSize.width, height: height)
+        #if canImport(UIKit)
+        container.exclusionPaths = [UIBezierPath(rect: band)]
+        #else
+        container.exclusionPaths = [NSBezierPath(rect: band)]
+        #endif
     }
 
     /// A container holding exactly the next line, however tall, or nil if even that fails.

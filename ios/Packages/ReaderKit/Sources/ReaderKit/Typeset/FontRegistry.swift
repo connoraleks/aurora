@@ -21,6 +21,7 @@ public final class FontRegistry: @unchecked Sendable {
     private var tried: Set<String> = []
     private var pending: [CSSFontFace] = []
     private var cache: [String: PlatformFont] = [:]
+    private var smallCapsSupport: [String: Bool] = [:]
 
     public init(document: EPUBDocument?, fontFaces: [CSSFontFace] = []) {
         self.document = document
@@ -51,6 +52,39 @@ public final class FontRegistry: @unchecked Sendable {
         if smallCaps { font = Self.smallCaps(font) }
         cache[key] = font
         return font
+    }
+
+    /// Whether `font` has real small capitals; when it doesn't, the typesetter fakes them.
+    public func hasSmallCaps(_ font: PlatformFont) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if let known = smallCapsSupport[font.fontName] { return known }
+        let result = Self.supportsSmallCaps(font)
+        smallCapsSupport[font.fontName] = result
+        return result
+    }
+
+    static func supportsSmallCaps(_ font: PlatformFont) -> Bool {
+        guard let features = CTFontCopyFeatures(font as CTFont) as? [[String: Any]] else { return false }
+        for feature in features {
+            if feature[kCTFontOpenTypeFeatureTag as String] as? String == "smcp" { return true }
+            let type = feature[kCTFontFeatureTypeIdentifierKey as String] as? Int
+            for selector in feature[kCTFontFeatureTypeSelectorsKey as String] as? [[String: Any]] ?? [] {
+                if selector[kCTFontOpenTypeFeatureTag as String] as? String == "smcp" { return true }
+                if type == kLowerCaseType, selector[kCTFontFeatureSelectorIdentifierKey as String] as? Int == kLowerCaseSmallCapsSelector {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    static func resized(_ font: PlatformFont, to size: CGFloat) -> PlatformFont {
+        #if canImport(UIKit)
+        return font.withSize(size)
+        #else
+        return NSFont(descriptor: font.fontDescriptor, size: size) ?? font
+        #endif
     }
 
     private func loadPending() {

@@ -23,6 +23,10 @@ public struct ComputedStyle: Hashable {
     public var marginRight: Double
     public var paddingLeft: Double
     public var paddingRight: Double
+    public var paddingTop: Double
+    public var paddingBottom: Double
+    /// `min-height`, in points; 0 when unset.
+    public var minHeight: Double
     public var letterSpacing: Double
     public var textTransform: TextTransform
     public var underline: Bool
@@ -42,7 +46,7 @@ public struct ComputedStyle: Hashable {
     public static let root = ComputedStyle(
         fontFamilies: ["serif"], fontSize: 16, fontWeight: 400, italic: false, smallCaps: false, lineHeight: nil,
         textAlign: .start, textIndent: 0, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
-        paddingLeft: 0, paddingRight: 0, letterSpacing: 0, textTransform: .none, underline: false, strikethrough: false,
+        paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, minHeight: 0, letterSpacing: 0, textTransform: .none, underline: false, strikethrough: false,
         color: nil, backgroundColor: nil, display: .block, listStyle: .none, breakBefore: false, breakAfter: false,
         verticalAlign: .baseline, width: nil, height: nil, preservesWhitespace: false
     )
@@ -56,6 +60,9 @@ public struct ComputedStyle: Hashable {
         child.marginRight = 0
         child.paddingLeft = 0
         child.paddingRight = 0
+        child.paddingTop = 0
+        child.paddingBottom = 0
+        child.minHeight = 0
         child.backgroundColor = nil
         child.display = .inline
         child.breakBefore = false
