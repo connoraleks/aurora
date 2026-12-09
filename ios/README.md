@@ -6,6 +6,14 @@ backend as the website and syncs your reading position to your Aurora shelf.
 
 ## What works
 
+- **Home:** greeting, streak and goal chips, a "Continue reading" hero with time left and
+  finish date, this week's bars, and an "Up next" strip, over a blurred cover backdrop
+  (the website's Sleek Night look; Paper in light mode).
+- **Book page:** progress and estimates, half-star rating, moods, pace and review, and
+  "What friends thought" from clubmates and friends. Log progress for books read elsewhere.
+- **Stats:** streaks, last 7 days, yearly goal with on-track pace, books per month, a year
+  heatmap and all-time totals, from `GET /api/v1/stats` so the numbers match the website.
+
 - **Sign in** with the same 6-digit email code as the website (one account everywhere).
 - **Library:** add DRM-free EPUBs from Files, or "Open in Aurora" / share from another app.
   Files are copied into the app's private storage on this device and are **never uploaded**.
@@ -51,6 +59,7 @@ changes that add files.
 |---|---|
 | `Aurora/App` | App entry, configuration, root navigation |
 | `Aurora/Auth` | Email-code sign-in (supabase-swift) |
+| `Aurora/Home`, `Aurora/Shelf`, `Aurora/Stats` | Home, book page with reviews, stats and the shelf model (Supabase + `/api/v1/stats`) |
 | `Aurora/Library` | On-device library, importing, linking a file to an Aurora book |
 | `Aurora/Reader` | Readium navigator host, reader UI, progress syncing |
 | `Aurora/Services` | `AuroraAPI` (Supabase queries under RLS), `PublicationService` (Readium) |
@@ -65,6 +74,7 @@ changes that add files.
 
 ## Next up
 
+- Reader polish: themes, fonts, spacing, time left in chapter, dictionary, keep awake, reading sessions.
 - Highlights and notes, shared to clubs (Readium decorations + a `highlights` table).
 - Spoiler-safe club discussion inside the reader, gated by the same position.
 - AI reading companion ("story so far", questions about what you've read). The reader

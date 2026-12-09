@@ -17,6 +17,7 @@ struct AuroraApp: App {
                 }
             }
             .tint(Theme.accent)
+            .preferredColorScheme(nil)
         }
     }
 }
@@ -57,7 +58,7 @@ struct RootView: View {
             case .signedOut:
                 SignInView()
             case .signedIn:
-                LibraryView(api: api, incomingFile: $incomingFile)
+                MainTabView(api: api, incomingFile: $incomingFile)
             }
         }
         .task { await auth.observe() }

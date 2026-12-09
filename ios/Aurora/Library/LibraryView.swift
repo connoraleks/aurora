@@ -19,25 +19,33 @@ struct LibraryView: View {
                 if library.books.isEmpty {
                     emptyState
                 } else {
-                    List {
-                        ForEach(library.sortedBooks) { book in
-                            Button { openBook = book } label: { BookRow(book: book, cover: library.coverImage(for: book)) }
-                                .listRowBackground(Theme.surface)
-                                .contextMenu { menu(for: book) }
-                                .swipeActions {
-                                    Button("Remove", role: .destructive) { library.remove(book) }
-                                }
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(library.sortedBooks) { book in
+                                Button { openBook = book } label: { BookRow(book: book, cover: library.coverImage(for: book)) }
+                                    .buttonStyle(.plain)
+                                    .contextMenu { menu(for: book) }
+                                Divider().overlay(Theme.line)
+                            }
+                            Text("Books stay on this device. Only your reading position is shared with Aurora.")
+                                .font(.caption)
+                                .foregroundStyle(Theme.inkFaint)
+                                .padding(.top, 14)
                         }
+                        .glassPanel(padding: 16)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
                     }
                     .scrollContentBackground(.hidden)
                 }
             }
-            .background(Theme.bg.ignoresSafeArea())
+            .background(AmbientBackground())
             .navigationTitle("Library")
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { accountMenu }
+                ToolbarItem(placement: .topBarLeading) { AccountMenu() }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showsImporter = true } label: { Image(systemName: "plus") }
+                    Button { showsImporter = true } label: { Image(systemName: "plus").foregroundStyle(Theme.ink) }
                         .accessibilityLabel("Add a book")
                         .disabled(isImporting)
                 }
@@ -69,19 +77,20 @@ struct LibraryView: View {
     private var emptyState: some View {
         VStack(spacing: 16) {
             Image(systemName: "books.vertical")
-                .font(.system(size: 48))
+                .font(.system(size: 44))
                 .foregroundStyle(Theme.aurora)
-            Text("Your library is empty")
-                .font(Theme.display(24))
+            (Text("Your library is ") + Text("empty.").italic().fontWeight(.regular))
+                .font(Theme.display(30))
                 .foregroundStyle(Theme.ink)
-            Text("Add an EPUB from Files, or share one to Aurora from another app. Books stay on this device.")
+            Text("Add a DRM-free EPUB from Files, or share one to Aurora from another app. Books stay on this device.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.inkMuted)
             Button("Add a book") { showsImporter = true }
-                .buttonStyle(AuroraButtonStyle())
-                .frame(maxWidth: 240)
+                .buttonStyle(.pill)
         }
-        .padding(32)
+        .padding(28)
+        .glassPanel()
+        .padding(20)
     }
 
     @ViewBuilder
@@ -92,19 +101,6 @@ struct LibraryView: View {
         Button("Remove from this device", systemImage: "trash", role: .destructive) {
             library.remove(book)
         }
-    }
-
-    private var accountMenu: some View {
-        Menu {
-            if case .signedIn(_, let email) = auth.state, let email {
-                Text(email)
-            }
-            Link("Open Book Worms on the web", destination: AppConfig.webURL)
-            Button("Sign out", role: .destructive) { Task { await auth.signOut() } }
-        } label: {
-            Image(systemName: "person.crop.circle")
-        }
-        .accessibilityLabel("Account")
     }
 
     private func importBook(_ url: URL) {
@@ -131,18 +127,7 @@ private struct BookRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Group {
-                if let cover {
-                    Image(uiImage: cover).resizable().scaledToFill()
-                } else {
-                    ZStack {
-                        Theme.surfaceSunken
-                        Image(systemName: "book.closed").foregroundStyle(Theme.inkFaint)
-                    }
-                }
-            }
-            .frame(width: 52, height: 78)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            BookCoverView(title: book.title, author: book.authors.first, image: cover, width: 52)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(book.title)
@@ -167,6 +152,7 @@ private struct BookRow: View {
                 }
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
     }
 }
