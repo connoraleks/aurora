@@ -56,6 +56,36 @@ describe("reading goals", () => {
   });
 });
 
+describe("finishing a book", () => {
+  it("records the finish date and 100% when only the status changes", async () => {
+    const [book] = await db.admin<{ id: string }>("insert into public.books (title) values ('Done Deal') returning id");
+    const [entry] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status, progress_percent) values ($1, 'reading', 62) returning id", [
+        book.id,
+      ]),
+    );
+    const [row] = await db.as(reader, (q) =>
+      q<{ finished_on: string | null; progress_percent: string }>(
+        "update public.user_books set status = 'finished' where id = $1 returning finished_on::text, progress_percent::text",
+        [entry.id],
+      ),
+    );
+    expect(row.finished_on).not.toBeNull();
+    expect(Number(row.progress_percent)).toBe(100);
+  });
+
+  it("keeps a finish date the client chose", async () => {
+    const [book] = await db.admin<{ id: string }>("insert into public.books (title) values ('Back Then') returning id");
+    const [row] = await db.as(reader, (q) =>
+      q<{ finished_on: string }>(
+        "insert into public.user_books (book_id, status, finished_on) values ($1, 'finished', '2027-03-01') returning finished_on::text",
+        [book.id],
+      ),
+    );
+    expect(row.finished_on).toBe("2027-03-01");
+  });
+});
+
 describe("reviews", () => {
   it("lets readers rate and review their own shelf entry, visible to friends only", async () => {
     const [book] = await db.admin<{ id: string }>("insert into public.books (title) values ('Review Me') returning id");

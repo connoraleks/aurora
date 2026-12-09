@@ -18,7 +18,7 @@ describe("meeting times", () => {
 
 describe("ics", () => {
   it("escapes and folds", () => {
-    expect(icsEscape("a,b;c\\d\ne")).toBe("a\\,b\;c\\\\d\\ne");
+    expect(icsEscape("a,b;c\\d\ne")).toBe("a\\,b\\;c\\\\d\\ne");
     const folded = icsFold("DESCRIPTION:" + "é".repeat(60));
     for (const line of folded.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
     expect(folded.split("\r\n").slice(1).every((l) => l.startsWith(" "))).toBe(true);
