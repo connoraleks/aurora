@@ -78,7 +78,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
       ) : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="flex flex-col gap-6">
-            <Card>
+            <Card id="log" className="scroll-mt-24">
               <CardHeader>
                 <CardTitle>Your progress</CardTitle>
                 <Badge tone={shelf.status === "finished" ? "success" : "neutral"}>{STATUS_LABEL[shelf.status]}</Badge>

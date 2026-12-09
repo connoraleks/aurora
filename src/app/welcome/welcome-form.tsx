@@ -16,7 +16,7 @@ export function WelcomeForm({ username, displayName }: { username: string; displ
       </Field>
       <Field label="Username" hint="Lowercase letters, numbers and underscores." error={state.fieldErrors?.username}>
         {(props) => (
-          <div className="flex items-center rounded-md border border-line bg-surface shadow-sm focus-within:border-focus">
+          <div className="flex items-center rounded-xl border border-line bg-surface-sunken focus-within:border-focus">
             <span className="pl-3 text-ink-faint">@</span>
             <Input {...props} name="username" defaultValue={username} maxLength={24} required autoCapitalize="none" spellCheck={false} className="border-0 shadow-none" />
           </div>

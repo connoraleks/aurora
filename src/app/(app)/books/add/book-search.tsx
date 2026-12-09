@@ -8,7 +8,7 @@ import { Field, Input } from "@/components/ui/field";
 import type { BookCandidate } from "@/domain/book-search";
 import { addBookAction, type FormState } from "../actions";
 
-const selectClass = "h-10 rounded-md border border-line bg-surface px-3 text-[15px] text-ink";
+const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink";
 
 /** Where an added book goes: your shelf (with a status) or a club's list. */
 function PlacementFields({ clubId, roundId }: { clubId?: string; roundId?: string }) {
@@ -98,7 +98,7 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
           <p className="text-sm text-ink-muted">No matches. Try fewer words, or add it by hand below.</p>
         )}
         {results.length > 0 && (
-          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
+          <ul className="flex flex-col divide-y divide-line glass rounded-2xl">
             {results.map((book) => (
               <li key={`${book.openLibraryId ?? book.googleBooksId}-${book.isbn13}`} className="flex gap-4 p-4">
                 <BookCover title={book.title} authors={book.authors} src={book.coverUrl} className="w-14" />
@@ -124,7 +124,7 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
         )}
       </div>
 
-      <details className="rounded-lg border border-line bg-surface p-4">
+      <details className="glass rounded-2xl p-4">
         <summary className="cursor-pointer text-sm font-medium">Can&apos;t find it? Add it by hand</summary>
         <form action={action} className="mt-4 flex flex-col gap-4">
           <Field label="Title">{(props) => <Input {...props} name="title" required maxLength={500} />}</Field>
