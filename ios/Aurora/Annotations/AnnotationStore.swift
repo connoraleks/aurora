@@ -36,7 +36,9 @@ final class AnnotationStore {
 
     static let directory = LibraryStore.rootDirectory.appendingPathComponent("Annotations", isDirectory: true)
 
-    init(bookKey: String, directory: URL = AnnotationStore.directory) {
+    /// `directory` defaults to `AnnotationStore.directory`; tests pass their own.
+    init(bookKey: String, directory: URL? = nil) {
+        let directory = directory ?? Self.directory
         self.bookKey = bookKey
         let digest = SHA256.hash(data: Data(bookKey.utf8)).map { String(format: "%02x", $0) }.joined()
         fileURL = directory.appendingPathComponent("\(digest).json")
