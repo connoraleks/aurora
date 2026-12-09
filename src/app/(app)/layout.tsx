@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
+import { TimeZoneSync } from "@/components/time-zone-sync";
 import { Avatar } from "@/components/ui/avatar";
 import { getMyProfile } from "@/lib/data";
 import { NavLinks } from "./nav-links";
@@ -12,6 +13,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <TimeZoneSync />
       <header className="sticky top-0 z-10 border-b border-line bg-bg/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-5">
           <Wordmark href="/home" />

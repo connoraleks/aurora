@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import { ButtonLink } from "@/components/ui/button";
+import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { ActivityHeatmap, MonthBars, StatTile, WeekBars, describeAmount, streakText } from "@/components/stats";
+import { formatCount, formatHours } from "@/domain/stats";
+import { loadReadingStats } from "@/lib/stats";
+import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
+
+export const metadata: Metadata = { title: "Stats" };
+
+const FORMAT_LABELS = { physical: "Paper", ebook: "Ebook", audiobook: "Audiobook", unknown: "Unspecified" } as const;
+
+export default async function StatsPage() {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone()]);
+  const stats = await loadReadingStats(supabase, viewer.id, timeZone);
+  const { year, streaks } = stats;
+
+  if (!stats.hasActivity && stats.allTime.booksFinished === 0) {
+    return (
+      <>
+        <PageHeader eyebrow="Stats" title="Your reading" />
+        <EmptyState
+          title="No reading logged yet"
+          action={
+            <ButtonLink href="/shelf" size="sm">
+              Go to your shelf
+            </ButtonLink>
+          }
+        >
+          Every time you log a page, percent or audiobook time, it shows up here as streaks, a year heatmap and totals.
+        </EmptyState>
+      </>
+    );
+  }
+
+  const formats = Object.entries(year.finishedByFormat).filter(([, n]) => n > 0) as [
+    keyof typeof FORMAT_LABELS,
+    number,
+  ][];
+
+  return (
+    <>
+      <PageHeader eyebrow="Stats" title="Your reading" description={streakText(streaks.current, streaks.atRisk)} />
+
+      <div className="flex flex-col gap-6">
+        <section aria-label="Highlights" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <StatTile
+            label="Streak"
+            value={`${streaks.current} ${streaks.current === 1 ? "day" : "days"}`}
+            hint={`Longest: ${streaks.longest}`}
+          />
+          <StatTile
+            label={`Finished in ${year.year}`}
+            value={year.booksFinished}
+            hint={year.didNotFinish > 0 ? `${year.didNotFinish} set aside` : undefined}
+          />
+          <StatTile
+            label={`Pages in ${year.year}`}
+            value={formatCount(year.pages)}
+            hint={`${year.activeDays} reading ${year.activeDays === 1 ? "day" : "days"}`}
+          />
+          <StatTile label={`Listened in ${year.year}`} value={formatHours(year.seconds)} />
+        </section>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>This week</CardTitle>
+              <span className="text-sm text-ink-muted">{describeAmount(stats.thisWeek)}</span>
+            </CardHeader>
+            <CardBody>
+              <WeekBars days={stats.lastSevenDays} today={stats.today} />
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Finished in {year.year}</CardTitle>
+              {formats.length > 0 && (
+                <span className="text-sm text-ink-muted">
+                  {formats.map(([f, n]) => `${n} ${FORMAT_LABELS[f].toLowerCase()}`).join(" · ")}
+                </span>
+              )}
+            </CardHeader>
+            <CardBody>
+              <MonthBars counts={year.finishedByMonth} currentMonth={Number(stats.today.slice(5, 7)) - 1} />
+            </CardBody>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Reading days</CardTitle>
+            <span className="text-sm text-ink-muted">Past year</span>
+          </CardHeader>
+          <CardBody>
+            <ActivityHeatmap weeks={stats.heatmap} />
+          </CardBody>
+        </Card>
+
+        <p className="text-sm text-ink-faint">
+          All time: {stats.allTime.booksFinished} {stats.allTime.booksFinished === 1 ? "book" : "books"} finished,{" "}
+          {describeAmount(stats.allTime).toLowerCase()} logged across {stats.allTime.activeDays}{" "}
+          {stats.allTime.activeDays === 1 ? "day" : "days"}. Pages and listening time count from what you log, so books
+          without a page count or audiobook length only add to streaks.
+        </p>
+      </div>
+    </>
+  );
+}
