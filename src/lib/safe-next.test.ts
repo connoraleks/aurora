@@ -8,5 +8,9 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/\\evil.com")).toBe("/home");
     expect(safeNextPath("https://evil.com")).toBe("/home");
     expect(safeNextPath(null)).toBe("/home");
+    // Browsers strip tabs and newlines from URLs, which would turn these into "//evil.com".
+    expect(safeNextPath("/\t/evil.com")).toBe("/home");
+    expect(safeNextPath("/\n/evil.com")).toBe("/home");
+    expect(safeNextPath("/join/ABC")).toBe("/join/ABC");
   });
 });

@@ -4,6 +4,7 @@ import { Wordmark } from "@/components/brand";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { normalizeInviteCode } from "@/domain/invites";
+import { getMyProfile } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Join a club" };
@@ -14,6 +15,9 @@ async function join(formData: FormData) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("redeem_club_invite", { p_code: code });
   if (error || !data) redirect(`/join/${code}?failed=1`);
+  // New members pick a name first, then land in the club they just joined.
+  const me = await getMyProfile();
+  if (me && !me.onboarded_at) redirect(`/welcome?next=${encodeURIComponent(`/clubs/${data}`)}`);
   redirect(`/clubs/${data}`);
 }
 
