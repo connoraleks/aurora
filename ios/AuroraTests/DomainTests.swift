@@ -70,3 +70,77 @@ final class ProgressPolicyTests: XCTestCase {
         XCTAssertFalse(policy.shouldSync(percent: 10, lastSyncedPercent: 10, lastSyncedAt: recent, now: now, force: true))
     }
 }
+
+final class PaceTrackerTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_000_000)
+
+    func testLearnsSecondsPerPositionFromPageTurns() {
+        var pace = PaceTracker()
+        XCTAssertNil(pace.secondsPerPosition)
+        pace.record(position: 10, at: t0)
+        pace.record(position: 11, at: t0.addingTimeInterval(60))
+        XCTAssertEqual(pace.secondsPerPosition, 60)
+        pace.record(position: 12, at: t0.addingTimeInterval(100)) // 40s page
+        XCTAssertEqual(pace.secondsPerPosition!, 50, accuracy: 0.001) // early samples weigh 0.5
+        XCTAssertEqual(pace.timeLeft(positions: 10)!, 500, accuracy: 0.001)
+    }
+
+    func testIgnoresJumpsPausesAndFlipping() {
+        var pace = PaceTracker(secondsPerPosition: 60)
+        pace.record(position: 10, at: t0)
+        pace.record(position: 40, at: t0.addingTimeInterval(60)) // jumped via contents
+        XCTAssertEqual(pace.secondsPerPosition, 60)
+        pace.record(position: 41, at: t0.addingTimeInterval(60 + 3600)) // came back an hour later
+        XCTAssertEqual(pace.secondsPerPosition, 60)
+        pace.record(position: 42, at: t0.addingTimeInterval(60 + 3600 + 1)) // flipped past a page
+        XCTAssertEqual(pace.secondsPerPosition, 60)
+        pace.record(position: 40, at: t0.addingTimeInterval(60 + 3600 + 30)) // went backwards
+        XCTAssertEqual(pace.secondsPerPosition, 60)
+    }
+
+    func testTimeLeftWithoutPace() {
+        let pace = PaceTracker()
+        XCTAssertNil(pace.timeLeft(positions: 5))
+        XCTAssertEqual(pace.timeLeft(positions: 0), 0)
+    }
+
+    func testDescribe() {
+        XCTAssertEqual(PaceTracker.describe(20), "less than a minute")
+        XCTAssertEqual(PaceTracker.describe(12 * 60), "12 min")
+        XCTAssertEqual(PaceTracker.describe(80 * 60), "1h 20m")
+        XCTAssertEqual(PaceTracker.describe(120 * 60), "2h")
+    }
+}
+
+final class ReadingSessionSummaryTests: XCTestCase {
+    private func session(start: Date, minutes: Double, from: Double, to: Double) -> ReadingSession {
+        ReadingSession(id: UUID(), bookId: UUID(), startedAt: start, endedAt: start.addingTimeInterval(minutes * 60), startPercent: from, endPercent: to)
+    }
+
+    func testTotalsAndDaily() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_765_000_000) // 2025-12-06 06:26:40 UTC
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        let sessions = [
+            session(start: today.addingTimeInterval(3600), minutes: 20, from: 10, to: 14),
+            session(start: yesterday.addingTimeInterval(3600), minutes: 45, from: 0, to: 10),
+            session(start: calendar.date(byAdding: .day, value: -10, to: today)!, minutes: 60, from: 0, to: 5),
+        ]
+        let todayTotals = ReadingSessionSummary.totals(sessions, from: today)
+        XCTAssertEqual(todayTotals.seconds, 1200)
+        XCTAssertEqual(todayTotals.sessions, 1)
+        XCTAssertEqual(todayTotals.percent, 4)
+
+        let week = ReadingSessionSummary.totals(sessions, from: calendar.date(byAdding: .day, value: -6, to: today)!)
+        XCTAssertEqual(week.seconds, 3900)
+        XCTAssertEqual(week.sessions, 2)
+
+        let daily = ReadingSessionSummary.daily(sessions, days: 7, now: now, calendar: calendar)
+        XCTAssertEqual(daily.count, 7)
+        XCTAssertEqual(daily.last?.seconds, 1200)
+        XCTAssertEqual(daily[5].seconds, 2700)
+        XCTAssertEqual(daily.first?.seconds, 0)
+    }
+}

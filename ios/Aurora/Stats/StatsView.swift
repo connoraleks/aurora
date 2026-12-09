@@ -3,6 +3,7 @@ import SwiftUI
 struct StatsView: View {
     let api: AuroraAPI
     @Environment(ShelfModel.self) private var shelf
+    @Environment(SessionLog.self) private var sessions
     @State private var showsGoalEditor = false
 
     var body: some View {
@@ -84,6 +85,8 @@ struct StatsView: View {
             }
             .glassPanel()
 
+            if !sessions.sessions.isEmpty { onThisPhone }
+
             VStack(alignment: .leading, spacing: 6) {
                 Overline("All time")
                 Text("\(stats.allTime.booksFinished) books · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(stats.allTime.activeDays) days")
@@ -93,6 +96,50 @@ struct StatsView: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 32)
+    }
+
+    /// Time spent in the app's reader, logged on this phone.
+    private var onThisPhone: some View {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let weekStart = calendar.date(byAdding: .day, value: -6, to: today)!
+        let todayTotals = ReadingSessionSummary.totals(sessions.sessions, from: today)
+        let weekTotals = ReadingSessionSummary.totals(sessions.sessions, from: weekStart)
+        let days = ReadingSessionSummary.daily(sessions.sessions, days: 7)
+        let max = Swift.max(60, days.map(\.seconds).max() ?? 60)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Reading time").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                Spacer()
+                Text("in the app, on this phone").font(.caption).foregroundStyle(Theme.inkFaint)
+            }
+            HStack {
+                yearFact(DateFormatting.hours(Int(todayTotals.seconds)), "today")
+                yearFact(DateFormatting.hours(Int(weekTotals.seconds)), "last 7 days")
+                yearFact("\(weekTotals.sessions)", weekTotals.sessions == 1 ? "sitting" : "sittings")
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(days, id: \.day) { entry in
+                    VStack(spacing: 6) {
+                        GeometryReader { geo in
+                            VStack {
+                                Spacer(minLength: 0)
+                                Capsule()
+                                    .fill(entry.seconds > 0 ? AnyShapeStyle(Theme.auroraVertical) : AnyShapeStyle(Theme.surfaceSunken))
+                                    .frame(height: entry.seconds > 0 ? Swift.max(8, geo.size.height * entry.seconds / max) : 4)
+                            }
+                        }
+                        Text(entry.day.formatted(.dateTime.weekday(.narrow)))
+                            .font(.caption2)
+                            .foregroundStyle(calendar.isDateInToday(entry.day) ? Theme.ink : Theme.inkFaint)
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel("\(entry.day.formatted(date: .abbreviated, time: .omitted)): \(DateFormatting.hours(Int(entry.seconds)))")
+                }
+            }
+            .frame(height: 80)
+        }
+        .glassPanel()
     }
 
     private func yearFact(_ value: String, _ label: String) -> some View {

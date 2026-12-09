@@ -5,17 +5,31 @@ struct ReaderView: View {
     @State private var model: ReaderModel
     @State private var showsChrome = true
     @State private var showsContents = false
+    @State private var showsSettings = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
-    init(book: LocalBook, library: LibraryStore, api: AuroraAPI?) {
-        _model = State(initialValue: ReaderModel(book: book, library: library, api: api))
+    init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?) {
+        _model = State(initialValue: ReaderModel(book: book, library: library, sessions: sessions, api: api))
+    }
+
+    /// The page colour behind the navigator, so the chrome and safe areas match the text.
+    private var pageBackground: Color {
+        switch model.preferences.readiumTheme(systemIsDark: colorScheme == .dark) {
+        case .light: return Color.white
+        case .sepia: return Color(UIColor.hex(0xFAF4E8))
+        case .dark: return Color.black
+        }
+    }
+
+    private var isDarkPage: Bool {
+        model.preferences.readiumTheme(systemIsDark: colorScheme == .dark) == .dark
     }
 
     var body: some View {
         ZStack {
-            Theme.bg.ignoresSafeArea()
+            pageBackground.ignoresSafeArea()
 
             switch model.loadState {
             case .loading:
@@ -32,56 +46,50 @@ struct ReaderView: View {
         .overlay(alignment: .top) { if showsChrome { topBar } }
         .overlay(alignment: .bottom) { if showsChrome { bottomBar } }
         .statusBarHidden(!showsChrome)
+        .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
-        .onAppear { model.setColorScheme(colorScheme == .dark ? .dark : .light) }
-        .onChange(of: colorScheme) { _, scheme in model.setColorScheme(scheme == .dark ? .dark : .light) }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { model.flush() } }
+        .onAppear { model.setSystemAppearance(isDark: colorScheme == .dark) }
+        .onChange(of: colorScheme) { _, scheme in model.setSystemAppearance(isDark: scheme == .dark) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.resume() } else { model.flush() }
+        }
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsContents) { contents }
+        .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Button {
                 model.flush()
                 dismiss()
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.body.weight(.semibold))
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
             }
             .accessibilityLabel("Close book")
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(model.title).font(Theme.display(15)).lineLimit(1)
                 if let chapter = model.chapter {
-                    Text(chapter).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                    Text(chapter).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer()
-            Menu {
-                Button("Larger text", systemImage: "textformat.size.larger") {
-                    model.fontScale = min(2.5, model.fontScale + 0.1)
-                }
-                Button("Smaller text", systemImage: "textformat.size.smaller") {
-                    model.fontScale = max(0.7, model.fontScale - 0.1)
-                }
-                Button("Reset text size", systemImage: "arrow.counterclockwise") {
-                    model.fontScale = 1.0
-                }
-            } label: {
-                Image(systemName: "textformat.size").frame(width: 36, height: 36)
+            Button { showsSettings = true } label: {
+                Image(systemName: "textformat.size").frame(width: 40, height: 40)
             }
-            .accessibilityLabel("Text size")
+            .accessibilityLabel("Reading settings")
             Button { showsContents = true } label: {
-                Image(systemName: "list.bullet").frame(width: 36, height: 36)
+                Image(systemName: "list.bullet").frame(width: 40, height: 40)
             }
             .accessibilityLabel("Contents")
             .disabled(model.tableOfContents.isEmpty)
         }
-        .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
         .background(.regularMaterial)
         .transition(.move(edge: .top).combined(with: .opacity))
     }
@@ -89,22 +97,37 @@ struct ReaderView: View {
     private var bottomBar: some View {
         VStack(spacing: 8) {
             AuroraProgressBar(fraction: model.percent / 100)
-            HStack {
-                Text("\(Int(model.percent.rounded()))%")
-                    .monospacedDigit()
-                Spacer()
-                Label(
-                    model.isLinked ? "Syncing to Aurora" : "Not linked to Aurora",
-                    systemImage: model.isLinked ? "checkmark.icloud" : "icloud.slash"
-                )
+            HStack(spacing: 12) {
+                Text("\(Int(model.percent.rounded()))%").monospacedDigit()
+                if let text = timeLeftText {
+                    Text("·").foregroundStyle(.tertiary)
+                    Text(text).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
+                    .accessibilityLabel(model.isLinked ? "Syncing to Aurora" : "Not linked to Aurora")
             }
             .font(.caption)
-            .foregroundStyle(Theme.inkMuted)
+            .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.regularMaterial)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// "12 min left in chapter · 4h 10m in book", or pages when the pace isn't known yet.
+    private var timeLeftText: String? {
+        var parts: [String] = []
+        if let chapter = model.chapterTimeLeft {
+            parts.append("\(PaceTracker.describe(chapter)) left in chapter")
+        } else if let pages = model.chapterPagesLeft {
+            parts.append("\(pages) \(pages == 1 ? "page" : "pages") left in chapter")
+        }
+        if let book = model.bookTimeLeft, book > 0 {
+            parts.append("\(PaceTracker.describe(book)) in book")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var contents: some View {
@@ -115,7 +138,7 @@ struct ReaderView: View {
                     model.go(to: item)
                 } label: {
                     Text(item.title)
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(.primary)
                         .padding(.leading, CGFloat(item.depth) * 16)
                 }
             }
