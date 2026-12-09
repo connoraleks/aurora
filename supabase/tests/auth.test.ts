@@ -5,12 +5,13 @@ let db: TestDb;
 
 beforeAll(async () => {
   db = await createTestDb();
-  const withPassword = await db.createUser("reader@example.com");
-  await db.admin("update auth.users set encrypted_password = '$2a$10$hash' where id = $1", [withPassword]);
+  // Supabase gives code-created accounts a random password, so every account has a hash;
+  // only the has_password flag (set when the person picks one) means "ask for a password".
+  await db.createUser("reader@example.com", { has_password: true });
   const passwordless = await db.createUser("coder@example.com");
-  await db.admin("update auth.users set encrypted_password = '' where id = $1", [passwordless]);
-  const gone = await db.createUser("gone@example.com");
-  await db.admin("update auth.users set encrypted_password = '$2a$10$hash', deleted_at = now() where id = $1", [gone]);
+  await db.admin("update auth.users set encrypted_password = '$2a$10$random' where id = $1", [passwordless]);
+  const gone = await db.createUser("gone@example.com", { has_password: true });
+  await db.admin("update auth.users set deleted_at = now() where id = $1", [gone]);
 });
 
 afterAll(async () => {
