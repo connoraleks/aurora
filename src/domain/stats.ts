@@ -2,9 +2,12 @@
  * Reading stats from the progress log: daily activity, streaks, a year heatmap and
  * yearly totals. Pure TypeScript, so the web app and /api/v1 share it.
  *
- * Every progress entry is a position, not an amount, so what was read on a day is the
- * change in position since the reader's previous entry for that book. A move backwards
- * (a correction) counts as nothing, and the next entry is measured from the corrected spot.
+ * Every progress entry is a position, not an amount, so what was read on a day is how far
+ * the reader got past the furthest point they had reached in that book. Going back (to
+ * re-read a chapter, or because a reader app reopened at the start) counts as nothing,
+ * and neither does returning to where they were: only new ground counts. After a book is
+ * finished, a move back below 100% starts a re-read, measured from there.
+ * To fix a mistaken entry, delete it; the furthest point is recomputed without it.
  */
 
 import type { ReadingFormat } from "./progress";
@@ -77,13 +80,15 @@ export function dailyActivity(
   timeZone: string,
 ): Map<string, DayActivity> {
   const sorted = [...events].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  const last = new Map<string, number>();
+  const furthest = new Map<string, number>();
   const days = new Map<string, DayActivity>();
 
   for (const e of sorted) {
-    const prev = last.get(e.userBookId) ?? 0;
-    last.set(e.userBookId, e.percent);
-    const delta = e.percent - prev;
+    let high = furthest.get(e.userBookId) ?? 0;
+    // Back below the end of a finished book: a re-read, counted from where it restarts.
+    if (high >= 100 && e.percent < 100) high = e.percent;
+    furthest.set(e.userBookId, Math.max(high, e.percent));
+    const delta = e.percent - high;
     if (delta <= 0 || IMPORTED.has(e.source)) continue;
 
     const date = dayKey(e.createdAt, timeZone);

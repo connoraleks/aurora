@@ -76,13 +76,44 @@ describe("dailyActivity", () => {
     );
     expect(days.get("2027-01-01")?.pages).toBe(200);
     expect(days.has("2027-01-02")).toBe(false); // went back to 30
-    expect(days.get("2027-01-03")?.pages).toBe(40); // 30 -> 40
+    expect(days.has("2027-01-03")).toBe(false); // 40 is still behind the furthest point, 50
     expect(days.has("2027-01-04")).toBe(false);
   });
 
   it("still counts percent when the copy's size is unknown", () => {
     const days = dailyActivity([ev("mystery", 12.5, "2027-01-01T10:00:00Z", { format: "ebook" })], copies, "UTC");
     expect(days.get("2027-01-01")).toMatchObject({ pages: 0, seconds: 0, percent: 12.5 });
+  });
+});
+
+describe("dailyActivity with a reader app jumping around", () => {
+  const copies = new Map<string, StatCopy>([["ebook", { pages: 700, seconds: null }]]);
+
+  it("doesn't count pages again after reopening at the start and jumping back", () => {
+    const days = dailyActivity(
+      [
+        ev("ebook", 60, "2027-01-01T10:00:00Z", { format: "ebook" }),
+        ev("ebook", 0.3, "2027-01-02T10:00:00Z", { format: "ebook", source: "in_app" }),
+        ev("ebook", 60, "2027-01-02T10:05:00Z", { format: "ebook", source: "in_app" }),
+        ev("ebook", 62, "2027-01-02T11:00:00Z", { format: "ebook", source: "in_app" }),
+      ],
+      copies,
+      "UTC",
+    );
+    expect(days.get("2027-01-02")?.pages).toBe(14); // only 60 -> 62
+  });
+
+  it("counts a re-read after finishing", () => {
+    const days = dailyActivity(
+      [
+        ev("ebook", 100, "2027-01-01T10:00:00Z", { format: "ebook" }),
+        ev("ebook", 0, "2027-02-01T10:00:00Z", { format: "ebook" }),
+        ev("ebook", 10, "2027-02-02T10:00:00Z", { format: "ebook" }),
+      ],
+      copies,
+      "UTC",
+    );
+    expect(days.get("2027-02-02")?.pages).toBe(70);
   });
 });
 
