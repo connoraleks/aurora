@@ -208,10 +208,28 @@ Connor picked 3 after seeing the trade-offs.
 ### Reader UI (Aurora/Reader)
 
 - `ReaderView` (SwiftUI) hosts `PagedReaderController` (UIKit).
-- One page at a time on every device and orientation in this project. On
-  iPad and in landscape the page is a single column with a capped measure
-  and wider margins; a two-page spread with the curl in the middle is a
-  later option, not designed for here.
+- Target device first: Connor's iPhone Duo (Apple's foldable). Folded it is a
+  compact-width phone of about 466×678 pt; unfolded it is a regular-width
+  669×951 pt screen with a 1.42 aspect ratio and a fold down the middle
+  (the OS reports a reserved region of about 40 pt while partly open). The
+  window resizes live when it folds or unfolds. Layout rules:
+  - Compact width (folded Duo, other iPhones): one page.
+  - Regular width (unfolded Duo, iPad): a two-page spread with the spine in
+    the middle, gutter centred on the fold, like a real book; the curl turns
+    the right-hand page over the spine (`UIPageViewController` with
+    `spineLocation: .mid`, `isDoubleSided: true`). In Scroll mode a spread
+    becomes one wide column with a capped measure.
+  - The layout API is page-based; a spread is two consecutive pages shown
+    side by side, so the engine, positions and page numbers do not know
+    about spreads. Footer reads "212–213 of 540" on a spread.
+  - A size change (fold, unfold, rotate) invalidates the layout cache and
+    re-lays from the current position without losing it, with a brief
+    crossfade rather than a curl.
+  - No `UIScreen.main` (deprecated since iOS 26): brightness and scale come
+    from the window's screen. Fold-aware APIs are used behind availability
+    checks since the deployment target stays iOS 17.
+  Phase A ships one page everywhere; the spread arrives with the curl in
+  phase B.
 - Page turn styles: Curl (`UIPageViewController(transitionStyle: .pageCurl)`,
   interactive drag, tap-edge), Slide (`.scroll`), Scroll (continuous
   vertical `UIScrollView` of chapter text views). Default Curl.
@@ -282,8 +300,10 @@ Connor picked 3 after seeing the trade-offs.
   position maths (percent round trips, migration), pagination invariants
   (pages cover all text with no overlap, page(containing:) is the inverse of
   range(ofPage:)), search snippets.
-- Device check per phase on Connor's iPhone with the EPUB he already has;
-  the cloud session can't run iOS code.
+- Device check per phase on Connor's iPhone Duo, folded and unfolded, with
+  the EPUB he already has; the cloud session can't run iOS code. If the
+  iOS 27 simulator runtime is ever installed on the Mac, the Duo simulator
+  adds an automated size-change check.
 
 ### Left to the builder
 
