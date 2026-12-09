@@ -519,7 +519,16 @@
   // Anything set inside an entry overrides the base config for that project.
   "remotes": {
     "production": {
-      "project_id": "amgprbtvwavtianzmgpy"
+      "project_id": "amgprbtvwavtianzmgpy",
+      // The live web app on Vercel. Auth redirects are only allowed back to these URLs.
+      "auth": {
+        "site_url": "https://bookworms.connoraleks.com",
+        "additional_redirect_urls": [
+          "https://bookworms.connoraleks.com/auth/callback",
+          "http://localhost:3000/auth/callback",
+          "aurora://auth-callback"
+        ]
+      }
     }
   }
 }
