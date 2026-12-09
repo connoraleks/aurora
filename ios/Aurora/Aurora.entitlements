@@ -12,5 +12,10 @@
 	<array>
 		<string>webcredentials:bookworms.connoraleks.com</string>
 	</array>
+	<!-- Shares the widget snapshot with the widget extension (docs/widgets.md). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(AURORA_APP_GROUP)</string>
+	</array>
 </dict>
 </plist>

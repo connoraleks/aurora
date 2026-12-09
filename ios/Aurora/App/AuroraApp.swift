@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct AuroraApp: App {
     @State private var services = AppServices.make()
+    @State private var links = DeepLinks()
     @AppStorage(AppearancePrefs.themeKey) private var theme = "system"
 
     var body: some Scene {
@@ -14,6 +15,7 @@ struct AuroraApp: App {
                         .environment(services.auth)
                         .environment(services.library)
                         .environment(services.sessions)
+                        .environment(links)
                 } else {
                     MissingConfigView()
                 }
@@ -48,6 +50,7 @@ struct AppServices {
 
 struct RootView: View {
     @Environment(AuthModel.self) private var auth
+    @Environment(DeepLinks.self) private var links
     let api: AuroraAPI
     @State private var incomingFile: URL?
 
@@ -74,6 +77,8 @@ struct RootView: View {
                 // "Open in Aurora" from Files or another app.
                 incomingFile = url
             } else if url.scheme == "aurora" {
+                // Widgets link to aurora://book/<id>, aurora://stats and aurora://home.
+                if links.handle(url) { return }
                 // Sign in with Google returns here (the web sheet usually catches it first).
                 auth.client.auth.handle(url)
             }

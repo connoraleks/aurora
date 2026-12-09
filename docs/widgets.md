@@ -1,0 +1,48 @@
+# iPhone widgets
+
+Aurora ships three widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`):
+
+| Widget | Sizes | Shows | Tap opens |
+|---|---|---|---|
+| Continue reading | Small, Medium, Large, Lock Screen inline + rectangular | Cover, %, time left, finish estimate; Large adds "Also reading". Long-press → Edit Widget to pin one book. | The book (the reader if the file is on the phone, else its page) |
+| Reading goal | Small, Lock Screen circular | Yearly goal ring + streak | Stats |
+| Reading streak | Lock Screen circular + inline | Streak days; "read today" when it's at risk | Stats |
+
+Research, mockups and what comes next (book club, log progress, extra-large dashboard):
+project files `aurora/widgets/`.
+
+## How the data gets there
+
+The widgets never sign in or use the network. After every shelf/stats load, and when the app goes
+to the background, the app (`Aurora/Widgets/WidgetSync.swift`) writes `widget-snapshot.json` and
+small cover JPEGs to the shared App Group, then calls `WidgetCenter.reloadAllTimelines()` if anything
+changed. The widget model and store live in `ios/Shared/`, compiled into both targets.
+
+Timelines hold an entry for now and for the next two midnights, because the streak and the
+"Done by Saturday" copy change at midnight. Everything else changes only when the app writes.
+
+Links: `aurora://book/<book id>`, `aurora://stats`, `aurora://home` (routed by `DeepLinks`).
+
+## Turning them on (paid Apple Developer team)
+
+App Groups need a paid team, so they're opt-in like Sign in with Apple. On a free Personal Team the
+app and widget still build and install; the widgets just say "Open Aurora to see your reading here".
+
+Once the paid account is active, add to `ios/Config/Secrets.xcconfig`:
+
+```
+AURORA_ENTITLEMENTS = Aurora/Aurora.entitlements
+AURORA_APP_GROUP = group.com.connoraleks.aurora
+AURORA_WIDGET_ENTITLEMENTS = AuroraWidgets/AuroraWidgets.entitlements
+```
+
+then `xcodegen generate` and build. Automatic signing registers the group and the
+`com.connoraleks.aurora.widgets` App ID. Open the app once (signed in) so it writes the first
+snapshot, then add the widgets from the Home Screen.
+
+## Testing tips
+
+- Xcode previews: open `ContinueReadingWidget.swift` or `GoalWidgets.swift`; previews use sample data.
+- Turn on Settings → Developer → WidgetKit Developer Mode on the phone to lift reload limits.
+- Check tinted and clear Home Screen styles: covers stay in color, the background turns to glass.
+- iPhone Duo: check both folded and unfolded Home Screens.

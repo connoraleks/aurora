@@ -29,6 +29,8 @@ targets:
     platform: iOS
     sources:
       - path: Aurora
+      # Widget snapshot model and store, shared with the widget extension.
+      - path: Shared
     configFiles:
       Debug: Config/Aurora.xcconfig
       Release: Config/Aurora.xcconfig
@@ -70,6 +72,7 @@ targets:
           - OpenDyslexic-BoldItalic.otf
         AuroraSupabaseHost: $(AURORA_SUPABASE_HOST)
         AuroraSupabaseKey: $(AURORA_SUPABASE_PUBLISHABLE_KEY)
+        AuroraAppGroup: $(AURORA_APP_GROUP)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.connoraleks.aurora
@@ -81,6 +84,36 @@ targets:
       - package: ReaderKit
       - package: Supabase
         product: Supabase
+      - target: AuroraWidgets
+  # Home Screen and Lock Screen widgets (docs/widgets.md). Reads the snapshot the app writes to
+  # the App Group; no network, no sign-in.
+  AuroraWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AuroraWidgets
+        excludes:
+          - "*.entitlements"
+      - path: Shared
+    configFiles:
+      Debug: Config/Aurora.xcconfig
+      Release: Config/Aurora.xcconfig
+    info:
+      path: AuroraWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Aurora
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        AuroraAppGroup: $(AURORA_APP_GROUP)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.connoraleks.aurora.widgets
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: $(AURORA_WIDGET_ENTITLEMENTS)
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
   AuroraTests:
     type: bundle.unit-test
     platform: iOS

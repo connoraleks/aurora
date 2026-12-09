@@ -5,6 +5,9 @@ struct MainTabView: View {
     @Binding var incomingFile: URL?
     @State private var shelf: ShelfModel
     @State private var selection: Tab = .home
+    @Environment(LibraryStore.self) private var library
+    @Environment(DeepLinks.self) private var links
+    @Environment(\.scenePhase) private var scenePhase
 
     enum Tab: Hashable { case home, library, stats }
 
@@ -34,6 +37,27 @@ struct MainTabView: View {
         }
         .onChange(of: incomingFile) { _, url in
             if url != nil { selection = .library }
+        }
+        // Widgets: refresh their snapshot whenever the shelf reloads, and on the way out.
+        .task(id: shelf.version) { await WidgetSync.update(shelf: shelf, library: library) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { Task { await WidgetSync.update(shelf: shelf, library: library) } }
+            if phase == .active { Task { await shelf.load() } }
+        }
+        .onChange(of: links.pending, initial: true) { _, route in
+            switch route {
+            case .stats:
+                selection = .stats
+                links.pending = nil
+            case .home:
+                selection = .home
+                links.pending = nil
+            case .book:
+                // HomeView opens the book and clears the link.
+                selection = .home
+            case nil:
+                break
+            }
         }
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
     }

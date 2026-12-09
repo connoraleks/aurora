@@ -7,9 +7,11 @@ struct HomeView: View {
     @Environment(SessionLog.self) private var sessions
     @State private var backdrop: UIImage?
     @State private var openBook: LocalBook?
+    @State private var path = NavigationPath()
+    @Environment(DeepLinks.self) private var links
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     brandBar
@@ -48,6 +50,9 @@ struct HomeView: View {
             .refreshable { await shelf.refresh() }
             .task { await shelf.load() }
             .task(id: shelf.reading.first?.id) { await loadBackdrop() }
+            // A widget tap (aurora://book/<id>) lands here, possibly before the shelf has loaded.
+            .onChange(of: links.pending, initial: true) { openLinkedBook() }
+            .onChange(of: shelf.version) { openLinkedBook() }
             .fullScreenCover(item: $openBook) { book in
                 ReaderView(book: book, library: library, sessions: sessions, api: api)
                     .onDisappear { Task { await shelf.refresh() } }
@@ -145,6 +150,24 @@ struct HomeView: View {
                 }
                 .padding(.vertical, 12)
             }
+        }
+    }
+
+    /// Opens the book a widget linked to: straight into the reader when the file is on this
+    /// device, else its book page.
+    private func openLinkedBook() {
+        guard case .book(let bookId) = links.pending else { return }
+        guard let entry = shelf.entry(bookId: bookId) else {
+            // Loaded and not on the shelf any more: drop the link.
+            if shelf.loadedAt != nil { links.pending = nil }
+            return
+        }
+        links.pending = nil
+        if let local = localBook(for: entry) {
+            path = NavigationPath()
+            openBook = local
+        } else {
+            path = NavigationPath([entry])
         }
     }
 

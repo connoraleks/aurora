@@ -1,0 +1,193 @@
+import SwiftUI
+import WidgetKit
+
+/// The current book: cover, progress and time left. Tapping opens it in Aurora.
+struct ContinueReadingWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "ContinueReading", intent: SelectBookIntent.self, provider: ReadingProvider()) { entry in
+            ContinueReadingView(entry: entry)
+                .containerBackground(for: .widget) { NightBackground(cover: entry.book) }
+        }
+        .configurationDisplayName("Continue reading")
+        .description("Your current book, how far along you are, and how long is left.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryInline, .accessoryRectangular])
+    }
+}
+
+struct ContinueReadingView: View {
+    let entry: SnapshotEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            if let book = entry.book {
+                switch family {
+                case .systemSmall: small(book)
+                case .systemMedium: medium(book)
+                case .systemLarge: large(book)
+                case .accessoryInline: inline(book)
+                case .accessoryRectangular: rectangular(book)
+                default: medium(book)
+                }
+            } else {
+                empty
+            }
+        }
+        .foregroundStyle(WidgetTheme.ink)
+        .widgetURL(entry.book.map { AuroraLink.book($0.bookId) } ?? AuroraLink.home)
+    }
+
+    // MARK: Home Screen
+
+    private func small(_ book: WidgetSnapshot.Book) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WidgetCover(book: book, width: 54)
+            Spacer(minLength: 6)
+            Text(book.title)
+                .font(WidgetTheme.display(13))
+                .lineLimit(1)
+            HStack(spacing: 4) {
+                Text(book.percentText).fontWeight(.semibold)
+                if let remaining = book.remaining {
+                    Text("· \(remaining)").foregroundStyle(WidgetTheme.inkMuted)
+                }
+            }
+            .font(.system(size: 11))
+            .lineLimit(1)
+            .padding(.top, 2)
+            AuroraBar(percent: book.percent).padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func medium(_ book: WidgetSnapshot.Book) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            WidgetCover(book: book, width: 88)
+            details(book, titleSize: 19)
+        }
+    }
+
+    private func large(_ book: WidgetSnapshot.Book) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                WidgetCover(book: book, width: 112)
+                details(book, titleSize: 22)
+            }
+            .frame(height: 168)
+            if !entry.otherBooks.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("ALSO READING")
+                        .font(WidgetTheme.overline)
+                        .tracking(1.2)
+                        .foregroundStyle(WidgetTheme.inkFaint)
+                    ForEach(entry.otherBooks.prefix(3)) { other in
+                        Link(destination: AuroraLink.book(other.bookId)) { row(other) }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func details(_ book: WidgetSnapshot.Book, titleSize: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("READING NOW")
+                .font(WidgetTheme.overline)
+                .tracking(1.2)
+                .foregroundStyle(WidgetTheme.inkFaint)
+            Text(book.title)
+                .font(WidgetTheme.display(titleSize))
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+            if !book.authorLine.isEmpty {
+                Text(book.authorLine)
+                    .font(.caption)
+                    .foregroundStyle(WidgetTheme.inkMuted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            HStack {
+                Text(book.percentText).fontWeight(.semibold)
+                Spacer()
+                if let detail = book.finishText ?? book.remaining {
+                    Text(detail).foregroundStyle(WidgetTheme.inkMuted).lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+            .font(.system(size: 11))
+            AuroraBar(percent: book.percent).padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func row(_ book: WidgetSnapshot.Book) -> some View {
+        HStack(spacing: 10) {
+            WidgetCover(book: book, width: 26, radius: 3)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(book.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                    Spacer()
+                    Text(book.percentText).font(.caption).foregroundStyle(WidgetTheme.inkMuted)
+                }
+                AuroraBar(percent: book.percent, height: 3)
+            }
+        }
+    }
+
+    // MARK: Lock Screen
+
+    private func inline(_ book: WidgetSnapshot.Book) -> some View {
+        Label("\(book.title) · \(book.percentText)", systemImage: "book.fill")
+    }
+
+    private func rectangular(_ book: WidgetSnapshot.Book) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(book.title).font(.headline).lineLimit(1).widgetAccentable()
+            Text([book.percentText, book.remaining].compactMap { $0 }.joined(separator: " · "))
+                .font(.caption)
+                .lineLimit(1)
+            ProgressView(value: min(max(book.percent, 0), 100), total: 100)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Empty
+
+    @ViewBuilder private var empty: some View {
+        switch family {
+        case .accessoryInline:
+            Label("Nothing on the go", systemImage: "book")
+        case .accessoryRectangular:
+            VStack(alignment: .leading) {
+                Text("Aurora").font(.headline)
+                Text(entry.isSetUp ? "Start a book to see it here" : "Open Aurora to set up").font(.caption)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            SetupNote(text: entry.isSetUp ? "Nothing on the go. Start a book in Aurora." : "Open Aurora to see your reading here.")
+        }
+    }
+}
+
+#Preview("Small", as: .systemSmall) {
+    ContinueReadingWidget()
+} timeline: {
+    SnapshotEntry(date: .now, snapshot: .sample)
+}
+
+#Preview("Medium", as: .systemMedium) {
+    ContinueReadingWidget()
+} timeline: {
+    SnapshotEntry(date: .now, snapshot: .sample)
+}
+
+#Preview("Large", as: .systemLarge) {
+    ContinueReadingWidget()
+} timeline: {
+    SnapshotEntry(date: .now, snapshot: .sample)
+}
+
+#Preview("Lock Screen", as: .accessoryRectangular) {
+    ContinueReadingWidget()
+} timeline: {
+    SnapshotEntry(date: .now, snapshot: .sample)
+}
