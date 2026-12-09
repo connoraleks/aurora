@@ -1,0 +1,133 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PasswordForm } from "@/components/password-form";
+import { GoalForm } from "@/components/reading-goal";
+import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { hasPassword } from "@/domain/auth";
+import { getMyProfile, getMySettings } from "@/lib/data";
+import { createClient, getViewer } from "@/lib/supabase/server";
+import { DeleteAccount } from "./delete-account";
+import { AppearanceSettings, PrivacySettings, ReadingSettings } from "./preferences";
+import { ProfileForm } from "./profile-form";
+
+export const metadata: Metadata = { title: "Settings" };
+
+const SECTIONS = [
+  ["profile", "Profile"],
+  ["appearance", "Appearance"],
+  ["reading", "Reading"],
+  ["privacy", "Privacy"],
+  ["account", "Account"],
+] as const;
+
+export default async function SettingsPage() {
+  const [profile, settings, viewer] = await Promise.all([getMyProfile(), getMySettings(), getViewer()]);
+  if (!profile || !viewer) return null;
+
+  const year = new Date().getFullYear();
+  const supabase = await createClient();
+  const [{ data: goal }, { data: auth }] = await Promise.all([
+    supabase.from("reading_goals").select("books").eq("user_id", viewer.id).eq("year", year).maybeSingle(),
+    // Fresh from the auth server: the token's copy of the metadata lags a password change.
+    supabase.auth.getUser(),
+  ]);
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <PageHeader eyebrow="Your account" title={<>Make it <em>yours</em></>} />
+
+      <nav aria-label="Settings sections" className="-mt-4 -mx-5 overflow-x-auto px-5">
+        <ul className="flex gap-2 text-sm">
+          {SECTIONS.map(([id, label]) => (
+            <li key={id}>
+              <a href={`#${id}`} className="glass block rounded-full px-3.5 py-1.5 whitespace-nowrap text-ink-muted hover:text-ink">
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <Card id="profile" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Profile</CardTitle>
+          <Link href={`/people/${profile.username}`} className="text-sm text-ink-muted hover:text-ink">
+            View profile
+          </Link>
+        </CardHeader>
+        <CardBody>
+          <ProfileForm profile={profile} userId={viewer.id} />
+        </CardBody>
+      </Card>
+
+      <Card id="appearance" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Appearance</CardTitle>
+        </CardHeader>
+        <CardBody>
+          <AppearanceSettings initial={settings} />
+        </CardBody>
+      </Card>
+
+      <Card id="reading" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Reading</CardTitle>
+        </CardHeader>
+        <CardBody className="flex flex-col gap-6">
+          <ReadingSettings initial={settings} filterProfanity={profile.filter_profanity} />
+          <div className="flex flex-col gap-2 border-t border-line pt-5">
+            <h3 className="text-sm font-medium text-ink">{year} reading goal</h3>
+            <GoalForm year={year} current={(goal?.books as number | undefined) ?? null} />
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card id="privacy" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Privacy</CardTitle>
+          <Link href="/friends" className="text-sm text-ink-muted hover:text-ink">
+            Blocked people
+          </Link>
+        </CardHeader>
+        <CardBody>
+          <PrivacySettings initial={settings} />
+        </CardBody>
+      </Card>
+
+      <Card id="account" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Account</CardTitle>
+        </CardHeader>
+        <CardBody className="flex flex-col gap-6">
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium text-ink">Signed in as</p>
+            <p className="text-ink-muted">{viewer.email ?? "No email on file"}</p>
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-line pt-5">
+            <p className="text-sm font-medium text-ink">Password</p>
+            <PasswordForm email={auth.user?.email ?? viewer.email} hasPassword={hasPassword(auth.user?.user_metadata)} />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <a
+              href="/api/v1/me/export"
+              download
+              className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken"
+            >
+              Download my data
+            </a>
+            <form action="/auth/sign-out" method="post">
+              <button type="submit" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">
+                Sign out
+              </button>
+            </form>
+          </div>
+
+          <DeleteAccount username={profile.username} />
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

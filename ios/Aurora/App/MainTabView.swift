@@ -27,6 +27,11 @@ struct MainTabView: View {
                 .tag(Tab.stats)
         }
         .environment(shelf)
+        .environment(\.auroraAPI, api)
+        // Pick up appearance changed on the website (theme, background).
+        .task {
+            if let settings = try? await api.accountSettings() { AppearancePrefs.store(settings) }
+        }
         .onChange(of: incomingFile) { _, url in
             if url != nil { selection = .library }
         }

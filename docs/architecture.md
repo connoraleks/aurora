@@ -43,6 +43,7 @@
 
 | Area | Tables | Notes |
 |---|---|---|
+| Settings | `user_settings` (owner-only), `profiles.favorite_genres`, Storage bucket `avatars` | Theme and background, reading defaults (applied to new shelf entries by trigger), privacy: `shelf_visibility` feeds `app.can_see_reader`, `friend_requests_from` gates the friendship insert policy. A missing row means defaults. `profile_access()` tells the UI what a viewer may do. `delete_my_account()` hands owned clubs on, then deletes the auth user (App Store 5.1.1(v)). Export: `GET /api/v1/me/export`. |
 | People | `profiles`, `friendships`, `blocks` | Profile auto-created on sign-up. One friendship row per pair. A block hides both people from each other everywhere and ends the friendship. |
 | Clubs | `clubs`, `club_memberships`, `club_invites` | Invites expire (default 7 days, max 90), have a use limit, a role, and can be revoked. Only the owner can mint admin invites. |
 | Reading | `books`, `user_books`, `progress_events`, `club_books` | `books` is shared metadata only (Google Books / Open Library / Hardcover ids). Progress is an append-only log in pages, percent or audio seconds, normalised to a percent. The latest event updates the shelf. |

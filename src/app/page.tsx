@@ -8,9 +8,15 @@ const points = [
   { title: "Meetings that happen", body: "Pick the next book, set the date, see who's coming, and add it to your calendar." },
 ];
 
-export default function Landing() {
+export default async function Landing({ searchParams }: PageProps<"/">) {
+  const { account } = await searchParams;
   return (
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-6">
+      {account === "deleted" && (
+        <p role="status" className="glass mt-6 rounded-2xl px-5 py-3 text-sm text-ink">
+          Your account has been deleted. Thanks for reading with us.
+        </p>
+      )}
       <header className="flex items-center justify-between py-6">
         <Wordmark />
         <ButtonLink href="/sign-in" variant="secondary" size="sm">

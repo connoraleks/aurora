@@ -296,11 +296,16 @@ struct ThisWeekCard: View {
 
 struct AccountMenu: View {
     @Environment(AuthModel.self) private var auth
+    @Environment(\.auroraAPI) private var api
+    @State private var showsSettings = false
     @State private var showsPassword = false
 
     var body: some View {
         Menu {
             if case .signedIn(_, let email) = auth.state, let email { Text(email) }
+            if api != nil {
+                Button { showsSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+            }
             Button(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
             Link("Open Book Worms on the web", destination: AppConfig.webURL)
             Button("Sign out", role: .destructive) { Task { await auth.signOut() } }
@@ -308,6 +313,9 @@ struct AccountMenu: View {
             Image(systemName: "person.crop.circle").foregroundStyle(Theme.ink)
         }
         .accessibilityLabel("Account")
+        .sheet(isPresented: $showsSettings) {
+            if let api { SettingsView(api: api) }
+        }
         .sheet(isPresented: $showsPassword) { SetPasswordView() }
     }
 }

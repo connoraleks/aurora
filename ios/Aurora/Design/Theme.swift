@@ -88,8 +88,12 @@ extension View {
 /// by a blurred book cover, like the website's Home.
 struct AmbientBackground: View {
     var cover: UIImage?
+    /// Settings → Appearance: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
+    @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
+    @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
 
     var body: some View {
+        let scale = style == "plain" ? 0 : Double(intensity) / 100
         ZStack {
             Theme.bg
             GeometryReader { geo in
@@ -100,7 +104,7 @@ struct AmbientBackground: View {
                     Circle().fill(Theme.glow[2]).frame(width: w * 0.9).offset(x: -w * 0.2, y: geo.size.height * 0.75)
                 }
                 .blur(radius: 90)
-                .opacity(0.45)
+                .opacity(style == "cover" ? min(1, 0.45 * scale) : 0)
 
                 if let cover {
                     Image(uiImage: cover)
@@ -109,7 +113,7 @@ struct AmbientBackground: View {
                         .frame(width: w, height: geo.size.height * 0.6)
                         .clipped()
                         .blur(radius: 60)
-                        .opacity(0.5)
+                        .opacity(min(1, 0.5 * scale))
                         .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
                         .transition(.opacity)
                 }

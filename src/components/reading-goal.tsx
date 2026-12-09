@@ -48,7 +48,7 @@ export function GoalRing({
   );
 }
 
-function GoalForm({ year, current, onDone }: { year: number; current: number | null; onDone?: () => void }) {
+export function GoalForm({ year, current, onDone }: { year: number; current: number | null; onDone?: () => void }) {
   const [state, action, pending] = useActionState<GoalState, FormData>(async (prev, form) => {
     const next = await setGoalAction(prev, form);
     if (next.ok) onDone?.();

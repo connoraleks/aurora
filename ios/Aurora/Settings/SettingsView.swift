@@ -1,0 +1,547 @@
+import PhotosUI
+import SwiftUI
+
+/// Lets any view reach the API without threading it through (used by `AccountMenu`).
+private struct AuroraAPIKey: EnvironmentKey {
+    static let defaultValue: AuroraAPI? = nil
+}
+
+extension EnvironmentValues {
+    var auroraAPI: AuroraAPI? {
+        get { self[AuroraAPIKey.self] }
+        set { self[AuroraAPIKey.self] = newValue }
+    }
+}
+
+/// Account settings, matching the website's Settings page: profile, appearance, reading,
+/// privacy and account. Preferences save as you change them; the profile has a Save button.
+struct SettingsView: View {
+    let api: AuroraAPI
+    @Environment(AuthModel.self) private var auth
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var profile: EditableProfile?
+    @State private var savedProfile: EditableProfile?
+    @State private var settings = AccountSettings.defaults
+    @State private var goal: Int?
+    @State private var loadError: String?
+    @State private var profileError: String?
+    @State private var settingsStatus: String?
+    @State private var isSavingProfile = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var isUploadingPhoto = false
+    @State private var showsGoalEditor = false
+    @State private var exportURL: URL?
+    @State private var isExporting = false
+    @State private var showsDelete = false
+    @State private var showsPassword = false
+    @State private var saveTask: Task<Void, Never>?
+
+    private let year = Calendar.current.component(.year, from: Date())
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let loadError {
+                    Section { Text(loadError).foregroundStyle(Theme.danger) }
+                }
+                if profile != nil { profileSection }
+                appearanceSection
+                readingSection
+                privacySection
+                accountSection
+            }
+            .scrollContentBackground(.hidden)
+            .background(AmbientBackground())
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                if profile != savedProfile {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(isSavingProfile ? "Saving…" : "Save") { saveProfile() }
+                            .disabled(isSavingProfile)
+                    }
+                }
+            }
+            .task { await load() }
+            .onChange(of: photoItem) { _, item in if let item { upload(item) } }
+            .sheet(isPresented: $showsGoalEditor) {
+                GoalEditor(api: api, year: year, current: goal) {
+                    goal = try? await api.yearlyGoal(year: year)
+                }
+            }
+            .sheet(isPresented: $showsPassword) { SetPasswordView() }
+            .sheet(isPresented: $showsDelete) {
+                DeleteAccountSheet(api: api, username: savedProfile?.username ?? "")
+            }
+        }
+    }
+
+    // MARK: Sections
+
+    private var profileSection: some View {
+        Section {
+            HStack(spacing: 16) {
+                AvatarImage(url: profile?.avatarUrl, name: profile?.displayName ?? "")
+                    .frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: 8) {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Text(isUploadingPhoto ? "Uploading…" : profile?.avatarUrl == nil ? "Add a photo" : "Change photo")
+                    }
+                    .disabled(isUploadingPhoto)
+                    if profile?.avatarUrl != nil {
+                        Button("Remove photo", role: .destructive) { removePhoto() }
+                            .disabled(isUploadingPhoto)
+                    }
+                }
+                .buttonStyle(.borderless)
+            }
+            TextField("Name", text: binding(\.displayName))
+                .textContentType(.name)
+            HStack(spacing: 2) {
+                Text("@").foregroundStyle(Theme.inkFaint)
+                TextField("username", text: binding(\.username))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            TextField("Bio: what do you like to read?", text: Binding(
+                get: { profile?.bio ?? "" },
+                set: { profile?.bio = String($0.prefix(500)) }
+            ), axis: .vertical)
+                .lineLimit(2 ... 6)
+            NavigationLink {
+                GenrePicker(genres: binding(\.favoriteGenres))
+            } label: {
+                LabeledContent("Favorite genres") {
+                    Text(profile?.favoriteGenres.isEmpty == false ? profile!.favoriteGenres.joined(separator: ", ") : "None")
+                        .lineLimit(1)
+                }
+            }
+            if let profileError { Text(profileError).foregroundStyle(Theme.danger) }
+        } header: {
+            Text("Profile")
+        } footer: {
+            Text("Your name, username, photo and bio are visible to people signed in to Book Worms.")
+        }
+    }
+
+    private var appearanceSection: some View {
+        Section {
+            Picker("Theme", selection: setting(\.theme)) {
+                Text("Night").tag("night")
+                Text("Paper").tag("paper")
+                Text("Match device").tag("system")
+            }
+            Picker("Background", selection: setting(\.backdropStyle)) {
+                Text("Cover glow").tag("cover")
+                Text("Calm").tag("calm")
+                Text("Plain").tag("plain")
+            }
+            if settings.backdropStyle != "plain" {
+                VStack(alignment: .leading) {
+                    LabeledContent("Glow strength", value: "\(settings.backdropIntensity)%")
+                    Slider(
+                        value: Binding(
+                            get: { Double(settings.backdropIntensity) },
+                            set: { settings.backdropIntensity = Int($0); AppearancePrefs.store(settings) }
+                        ),
+                        in: 0 ... 150,
+                        step: 10
+                    ) { editing in
+                        if !editing { scheduleSave() }
+                    }
+                }
+            }
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("Saved to your account, so the website matches.")
+        }
+    }
+
+    private var readingSection: some View {
+        Section {
+            Picker("I usually read", selection: Binding(
+                get: { settings.defaultFormat ?? "any" },
+                set: { settings.defaultFormat = $0 == "any" ? nil : $0; scheduleSave() }
+            )) {
+                Text("A mix").tag("any")
+                Text("Paper").tag("physical")
+                Text("Ebook").tag("ebook")
+                Text("Audiobook").tag("audiobook")
+            }
+            Picker("Log progress in", selection: setting(\.progressUnit)) {
+                Text("Pages").tag("page")
+                Text("Percent").tag("percent")
+            }
+            Toggle("Spoiler shield on new books", isOn: setting(\.defaultSpoilerShield))
+            if profile != nil {
+                Toggle("Filter strong language", isOn: Binding(
+                    get: { profile?.filterProfanity ?? true },
+                    set: { on in
+                        profile?.filterProfanity = on
+                        savedProfile?.filterProfanity = on
+                        Task { try? await api.setProfanityFilter(on) }
+                    }
+                ))
+            }
+            Button {
+                showsGoalEditor = true
+            } label: {
+                LabeledContent("\(String(year)) reading goal", value: goal.map { "\($0) books" } ?? "Not set")
+            }
+            .foregroundStyle(Theme.ink)
+        } header: {
+            Text("Reading")
+        } footer: {
+            Text("New books on your shelf start with this format and spoiler shield. The shield hides club discussion past where you are.")
+        }
+    }
+
+    private var privacySection: some View {
+        Section {
+            Picker("Who can see my reading", selection: setting(\.shelfVisibility)) {
+                Text("Anyone on Book Worms").tag("everyone")
+                Text("Friends and clubmates").tag("friends_and_clubs")
+                Text("Friends only").tag("friends")
+                Text("Only me").tag("only_me")
+            }
+            Picker("Friend requests from", selection: setting(\.friendRequestsFrom)) {
+                Text("Anyone").tag("everyone")
+                Text("People in my clubs").tag("clubmates")
+                Text("Nobody").tag("nobody")
+            }
+        } header: {
+            Text("Privacy")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(privacyHint)
+                if let settingsStatus { Text(settingsStatus).foregroundStyle(Theme.danger) }
+            }
+        }
+    }
+
+    private var privacyHint: String {
+        switch settings.shelfVisibility {
+        case "everyone": "Anyone signed in can see your shelf, progress, goal and reviews."
+        case "friends": "Only friends see your shelf. Clubmates won't see your progress."
+        case "only_me": "Your shelf and progress stay private, even from your clubs."
+        default: "Friends and people in your clubs can see your shelf, progress, goal and reviews."
+        }
+    }
+
+    private var accountSection: some View {
+        Section {
+            if case .signedIn(_, let email) = auth.state, let email {
+                LabeledContent("Signed in as", value: email)
+            }
+            Button(auth.hasPassword ? "Change password" : "Set a password") { showsPassword = true }
+            if let exportURL {
+                ShareLink("Share my data", item: exportURL)
+            } else {
+                Button(isExporting ? "Preparing…" : "Download my data") { export() }
+                    .disabled(isExporting)
+            }
+            Button("Sign out") { Task { await auth.signOut() } }
+            Button("Delete account…", role: .destructive) { showsDelete = true }
+        } header: {
+            Text("Account")
+        } footer: {
+            Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
+        }
+    }
+
+    // MARK: Bindings
+
+    private func binding<T>(_ keyPath: WritableKeyPath<EditableProfile, T>) -> Binding<T> where T: SettingsPlaceholder {
+        Binding(
+            get: { profile?[keyPath: keyPath] ?? T.placeholder },
+            set: { profile?[keyPath: keyPath] = $0 }
+        )
+    }
+
+    /// A settings field that saves itself (and updates the local appearance cache).
+    private func setting<T>(_ keyPath: WritableKeyPath<AccountSettings, T>) -> Binding<T> {
+        Binding(
+            get: { settings[keyPath: keyPath] },
+            set: {
+                settings[keyPath: keyPath] = $0
+                AppearancePrefs.store(settings)
+                scheduleSave()
+            }
+        )
+    }
+
+    // MARK: Actions
+
+    private func load() async {
+        do {
+            async let p = api.editableProfile()
+            async let s = api.accountSettings()
+            async let g = api.yearlyGoal(year: year)
+            let (loadedProfile, loadedSettings, loadedGoal) = try await (p, s, g)
+            profile = loadedProfile
+            savedProfile = loadedProfile
+            if let loadedSettings {
+                settings = loadedSettings
+                AppearancePrefs.store(loadedSettings)
+            } else {
+                // Never saved: start from what this phone shows today.
+                settings.theme = UserDefaults.standard.string(forKey: AppearancePrefs.themeKey) ?? "system"
+            }
+            goal = loadedGoal
+        } catch {
+            loadError = "Couldn't load your settings. Close this and try again."
+        }
+    }
+
+    private func scheduleSave() {
+        saveTask?.cancel()
+        let snapshot = settings
+        saveTask = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            do {
+                try await api.saveAccountSettings(snapshot)
+                settingsStatus = nil
+            } catch {
+                settingsStatus = "Couldn't save your settings. Check your connection."
+            }
+        }
+    }
+
+    private func saveProfile() {
+        guard let profile else { return }
+        let username = profile.username.trimmingCharacters(in: .whitespaces).lowercased()
+        guard username.range(of: "^[a-z0-9_]{3,24}$", options: .regularExpression) != nil else {
+            profileError = "Usernames are 3–24 lowercase letters, numbers or underscores."
+            return
+        }
+        guard !profile.displayName.trimmingCharacters(in: .whitespaces).isEmpty else {
+            profileError = "Add a name."
+            return
+        }
+        isSavingProfile = true
+        Task {
+            do {
+                try await api.saveProfile(profile)
+                self.profile?.username = username
+                savedProfile = self.profile
+                profileError = nil
+            } catch {
+                profileError = error.localizedDescription
+            }
+            isSavingProfile = false
+        }
+    }
+
+    private func upload(_ item: PhotosPickerItem) {
+        isUploadingPhoto = true
+        Task {
+            defer { isUploadingPhoto = false; photoItem = nil }
+            do {
+                guard let data = try await item.loadTransferable(type: Data.self),
+                      let jpeg = AvatarImage.squareJPEG(from: data)
+                else { throw URLError(.cannotDecodeContentData) }
+                let url = try await api.setAvatar(jpeg: jpeg)
+                profile?.avatarUrl = url
+                savedProfile?.avatarUrl = url
+                profileError = nil
+            } catch {
+                profileError = "Couldn't upload that photo."
+            }
+        }
+    }
+
+    private func removePhoto() {
+        isUploadingPhoto = true
+        Task {
+            defer { isUploadingPhoto = false }
+            do {
+                _ = try await api.setAvatar(jpeg: nil)
+                profile?.avatarUrl = nil
+                savedProfile?.avatarUrl = nil
+            } catch {
+                profileError = "Couldn't remove your photo."
+            }
+        }
+    }
+
+    private func export() {
+        isExporting = true
+        Task {
+            defer { isExporting = false }
+            exportURL = try? await api.exportData()
+            if exportURL == nil { settingsStatus = "Couldn't prepare your data. Try again." }
+        }
+    }
+}
+
+/// Lets `binding(_:)` return something while the profile is still loading.
+protocol SettingsPlaceholder { static var placeholder: Self { get } }
+extension String: SettingsPlaceholder { static var placeholder: String { "" } }
+extension Array: SettingsPlaceholder { static var placeholder: [Element] { [] } }
+
+// MARK: - Pieces
+
+struct AvatarImage: View {
+    let url: String?
+    let name: String
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.accentSoft)
+            Text(name.first.map { String($0).uppercased() } ?? "?")
+                .font(Theme.display(26))
+                .foregroundStyle(Theme.accent)
+            if let url, let parsed = URL(string: url) {
+                AsyncImage(url: parsed) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
+        }
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Theme.line, lineWidth: 1))
+    }
+
+    /// Square-crops and shrinks a photo to 512px JPEG before upload.
+    static func squareJPEG(from data: Data) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+        let side = min(image.size.width, image.size.height)
+        let target = min(512, side)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: target, height: target), format: {
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = 1
+            return f
+        }())
+        let scaled = renderer.image { _ in
+            let scale = target / side
+            let w = image.size.width * scale
+            let h = image.size.height * scale
+            image.draw(in: CGRect(x: (target - w) / 2, y: (target - h) / 2, width: w, height: h))
+        }
+        return scaled.jpegData(compressionQuality: 0.86)
+    }
+}
+
+struct GenrePicker: View {
+    @Binding var genres: [String]
+    @State private var draft = ""
+
+    static let suggested = [
+        "Fantasy", "Science fiction", "Mystery", "Thriller", "Romance", "Literary fiction",
+        "Historical fiction", "Horror", "Nonfiction", "Memoir", "Graphic novels", "Poetry",
+    ]
+
+    private func has(_ g: String) -> Bool { genres.contains { $0.caseInsensitiveCompare(g) == .orderedSame } }
+
+    private func toggle(_ g: String) {
+        if has(g) {
+            genres.removeAll { $0.caseInsensitiveCompare(g) == .orderedSame }
+        } else if genres.count < 12 {
+            genres.append(g)
+        }
+    }
+
+    var body: some View {
+        let custom = genres.filter { g in !Self.suggested.contains { $0.caseInsensitiveCompare(g) == .orderedSame } }
+        Form {
+            Section {
+                ForEach(Self.suggested + custom, id: \.self) { g in
+                    Button {
+                        toggle(g)
+                    } label: {
+                        HStack {
+                            Text(g).foregroundStyle(Theme.ink)
+                            Spacer()
+                            if has(g) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                        }
+                    }
+                }
+            } footer: {
+                Text("Pick up to 12. They show on your profile.")
+            }
+            Section("Add your own") {
+                HStack {
+                    TextField("Cozy fantasy, manga…", text: $draft)
+                        .onSubmit(addDraft)
+                    Button("Add", action: addDraft)
+                        .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || genres.count >= 12)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(AmbientBackground())
+        .navigationTitle("Favorite genres")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func addDraft() {
+        let g = String(draft.trimmingCharacters(in: .whitespaces).prefix(32))
+        guard !g.isEmpty, !has(g), genres.count < 12 else { draft = ""; return }
+        genres.append(g.prefix(1).uppercased() + g.dropFirst())
+        draft = ""
+    }
+}
+
+struct DeleteAccountSheet: View {
+    let api: AuroraAPI
+    let username: String
+    @Environment(AuthModel.self) private var auth
+    @Environment(\.dismiss) private var dismiss
+    @State private var typed = ""
+    @State private var isDeleting = false
+    @State private var error: String?
+
+    private var confirmed: Bool {
+        !username.isEmpty && typed.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "@", with: "") == username
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Label("Your profile, shelf, progress, reviews, goals and settings are erased. This can't be undone.", systemImage: "trash")
+                    Label("Clubs you own pass to the longest-standing admin or member. Clubs with nobody else are deleted.", systemImage: "person.3")
+                    Label("Your discussion comments stay in their clubs, shown as from a deleted account.", systemImage: "text.bubble")
+                    Label("Books on this iPhone stay on this iPhone.", systemImage: "iphone")
+                }
+                .font(.callout)
+                .foregroundStyle(Theme.inkMuted)
+                Section {
+                    TextField(username, text: $typed)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Type \(username) to confirm")
+                }
+                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                Section {
+                    Button(isDeleting ? "Deleting…" : "Delete my account", role: .destructive) { delete() }
+                        .disabled(!confirmed || isDeleting)
+                }
+            }
+            .navigationTitle("Delete account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+    }
+
+    private func delete() {
+        isDeleting = true
+        Task {
+            do {
+                try await api.deleteAccount()
+                await auth.signOut()
+            } catch {
+                self.error = "Couldn't delete your account. Check your connection and try again."
+                isDeleting = false
+            }
+        }
+    }
+}

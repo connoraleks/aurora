@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
-import { defaultMode, toClock, type ProgressMode, type ReadingFormat } from "@/domain/progress";
+import { toClock, type ProgressMode, type ReadingFormat } from "@/domain/progress";
+import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
 import { logProgressAction, type FormState } from "../actions";
@@ -62,14 +63,23 @@ function Segmented<T extends string>({
   );
 }
 
-export function ProgressLogger({ shelf, bookPageCount }: { shelf: ShelfEntry; bookPageCount: number | null }) {
+export function ProgressLogger({
+  shelf,
+  bookPageCount,
+  progressUnit = "page",
+}: {
+  shelf: ShelfEntry;
+  bookPageCount: number | null;
+  /** The reader's "log progress in" setting. */
+  progressUnit?: UserSettings["progress_unit"];
+}) {
   const [format, setFormat] = useState<ReadingFormat>(shelf.format ?? "physical");
-  const [mode, setMode] = useState<ProgressMode>(defaultMode(shelf.format));
+  const [mode, setMode] = useState<ProgressMode>(preferredProgressMode(shelf.format, progressUnit));
   const [state, action, pending] = useActionState<FormState, FormData>(logProgressAction, {});
 
   function pickFormat(next: ReadingFormat) {
     setFormat(next);
-    setMode(defaultMode(next));
+    setMode(preferredProgressMode(next, progressUnit));
   }
 
   const totalPages = shelf.total_pages ?? bookPageCount;

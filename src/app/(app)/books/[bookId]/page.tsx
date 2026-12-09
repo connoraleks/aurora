@@ -15,7 +15,7 @@ import { Stars } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
 import { displayText } from "@/domain/moderation";
 import { averageStars, formatStars, topMoods } from "@/domain/reviews";
-import { getBookPage, getMyProfile, type BookReview, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
+import { getBookPage, getMyProfile, getMySettings, type BookReview, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { deleteProgressEventAction, removeFromShelfAction, shelveBookAction, updateShelfAction } from "../actions";
 import { ProgressLogger } from "./progress-logger";
@@ -101,7 +101,7 @@ function FriendsReviews({ reviews, filterProfanity }: { reviews: BookReview[]; f
 
 export default async function BookPage({ params }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
-  const [page, timeZone, me] = await Promise.all([getBookPage(bookId), getViewerTimeZone(), getMyProfile()]);
+  const [page, timeZone, me, settings] = await Promise.all([getBookPage(bookId), getViewerTimeZone(), getMyProfile(), getMySettings()]);
   if (!page) notFound();
   const { book, shelf, events, clubReads, nextMeeting, reviews } = page;
   const filterProfanity = me?.filter_profanity ?? true;
@@ -213,7 +213,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                     </p>
                   )}
                 </div>
-                <ProgressLogger shelf={shelf} bookPageCount={book.page_count} />
+                <ProgressLogger shelf={shelf} bookPageCount={book.page_count} progressUnit={settings.progress_unit} />
               </CardBody>
             </Card>
 

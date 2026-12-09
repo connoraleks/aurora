@@ -14,6 +14,11 @@ the website and syncs your reading position to your Aurora shelf.
 - **Stats:** streaks, last 7 days, yearly goal with on-track pace, books per month, a year
   heatmap and all-time totals, from `GET /api/v1/stats` so the numbers match the website.
 
+- **Settings** (Account menu → Settings): profile photo, name, username, bio and favorite
+  genres; theme (Night / Paper / Match device) and background style and strength; reading
+  defaults, yearly goal and language filter; privacy; download your data; delete account.
+  Saved to the account, so the website matches.
+
 - **Sign in** with the same 6-digit email code as the website (one account everywhere).
 - **Library:** add DRM-free EPUBs from Files, or "Open in Aurora" / share from another app.
   Files are copied into the app's private storage on this device and are **never uploaded**.
