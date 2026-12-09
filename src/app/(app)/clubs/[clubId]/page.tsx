@@ -12,7 +12,8 @@ import { ProgressBar } from "@/components/ui/progress";
 import { formatMeetingTime } from "@/domain/meetings";
 import { describeProgress } from "@/domain/progress";
 import { PollCard, isPollOpen } from "@/components/poll-card";
-import { countOpenReports, getClub, getMembersProgress, getPolls, getRounds } from "@/lib/data";
+import { describeInMyFormat } from "@/domain/chapters";
+import { countOpenReports, getBookChapters, getClub, getMembersProgress, getPolls, getRounds } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
@@ -35,6 +36,18 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       )
     : [];
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
+  const chapters = current ? (await getBookChapters(current.book_id)).chapters : [];
+  // Where others are, in the viewer's own format ("Ch. 12 · about p. 210 in yours").
+  const inMyFormat = (percent: number) =>
+    myProgress
+      ? describeInMyFormat(percent, {
+          chapters,
+          viewerPercent: myProgress.status === "finished" || !myProgress.spoiler_shield ? 100 : myProgress.progress_percent,
+          viewerFormat: myProgress.format,
+          viewerPages: myProgress.total_pages,
+          viewerSeconds: myProgress.total_seconds,
+        })
+      : null;
   const [polls, rounds] = await Promise.all([getPolls(club.id, 5), getRounds(club.id)]);
   const openPolls = polls.filter((p) => isPollOpen(p)).slice(0, 2);
   const openRound = rounds.find((r) => r.status !== "closed");
@@ -108,7 +121,10 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                             <li key={p.user_id} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm">
                               <span className="truncate">{memberName(p.user_id)}</span>
                               <ProgressBar value={p.progress_percent} label={`${memberName(p.user_id)}'s progress`} />
-                              <span className="text-xs text-ink-faint">{describeProgress(p.format, p.progress_percent)}</span>
+                              <span className="flex flex-col items-end text-right text-xs text-ink-faint">
+                                <span>{describeProgress(p.format, p.progress_percent)}</span>
+                                {p.user_id !== viewer?.id && inMyFormat(p.progress_percent) && <span>{inMyFormat(p.progress_percent)}</span>}
+                              </span>
                             </li>
                           ))}
                       </ul>

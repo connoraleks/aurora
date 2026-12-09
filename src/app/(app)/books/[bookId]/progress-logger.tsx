@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
-import { toClock, type ProgressMode, type ReadingFormat } from "@/domain/progress";
+import type { Chapter } from "@/domain/chapters";
+import { audioPositionFromReading, readPlayerText } from "@/domain/player-screenshot";
+import { formatDuration, toClock, type ProgressMode, type ReadingFormat } from "@/domain/progress";
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
@@ -16,7 +18,9 @@ const FORMATS: { value: ReadingFormat; label: string }[] = [
   { value: "audiobook", label: "Audiobook" },
 ];
 
-const MODES_FOR: Record<ReadingFormat, { value: ProgressMode; label: string }[]> = {
+type LogMode = ProgressMode | "chapter";
+
+const MODES_FOR: Record<ReadingFormat, { value: LogMode; label: string }[]> = {
   physical: [
     { value: "page", label: "Page" },
     { value: "percent", label: "Percent" },
@@ -64,26 +68,108 @@ function Segmented<T extends string>({
   );
 }
 
+interface Prefill {
+  position: string;
+  total: string;
+  chapterIndex: number | null;
+  chapterTimeKind: "in" | "left";
+  summary: string;
+}
+
+function mss(seconds: number) {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
 export function ProgressLogger({
   shelf,
   bookPageCount,
   progressUnit = "page",
+  chapters = [],
+  bookAudioSeconds = null,
 }: {
   shelf: ShelfEntry;
   bookPageCount: number | null;
   /** The reader's "log progress in" setting. */
   progressUnit?: UserSettings["progress_unit"];
+  /** The book's merged chapter list, for logging by chapter. */
+  chapters?: Chapter[];
+  /** Runtime of the audiobook edition the chapter times belong to. */
+  bookAudioSeconds?: number | null;
 }) {
   const [format, setFormat] = useState<ReadingFormat>(shelf.format ?? "physical");
-  const [mode, setMode] = useState<ProgressMode>(preferredProgressMode(shelf.format, progressUnit));
+  const [mode, setMode] = useState<LogMode>(preferredProgressMode(shelf.format, progressUnit));
   const [state, action, pending] = useActionState<FormState, FormData>(logProgressAction, {});
+  const [prefill, setPrefill] = useState<Prefill | null>(null);
+  const [prefillKey, setPrefillKey] = useState(0);
+  const [reading, setReading] = useState<"idle" | "busy" | string>("idle");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [chapterIndex, setChapterIndex] = useState<number>(prefill?.chapterIndex ?? 0);
+  const [chapterTimeKind, setChapterTimeKind] = useState<"in" | "left">("in");
 
   function pickFormat(next: ReadingFormat) {
     setFormat(next);
     setMode(preferredProgressMode(next, progressUnit));
+    setPrefill(null);
   }
 
   const totalPages = shelf.total_pages ?? bookPageCount;
+  const totalSeconds = shelf.total_seconds ?? bookAudioSeconds;
+  const modes = chapters.length ? [...MODES_FOR[format], { value: "chapter" as const, label: "Chapter" }] : MODES_FOR[format];
+  const chapter = chapters[chapterIndex];
+  const chapterHasAudio = chapter?.audioStart != null;
+
+  async function readScreenshot(file: File) {
+    setReading("busy");
+    try {
+      const { recognizeScreenshot } = await import("@/lib/ocr");
+      const text = await recognizeScreenshot(file);
+      const r = readPlayerText(text, chapters);
+      const parts = [
+        r.chapterTitle,
+        r.chapterElapsed != null ? `${mss(r.chapterElapsed)} in` : null,
+        r.bookLeft != null ? `${formatDuration(r.bookLeft)} left${r.speed && r.speed !== 1 ? ` at ${r.speed}×` : ""}` : null,
+      ].filter(Boolean);
+      if (r.bookLeft != null) {
+        // The whole book's time left is the most reliable reading. Audible scales it by speed.
+        const left = Math.round(r.bookLeft * (r.speed ?? 1));
+        const pos = audioPositionFromReading(r, chapters, totalSeconds);
+        setMode("left");
+        setPrefill({
+          position: toClock(left),
+          total: totalSeconds ? toClock(totalSeconds) : "",
+          chapterIndex: r.chapterIndex,
+          chapterTimeKind: "in",
+          summary: `Read ${parts.join(" · ")}.${pos == null && !totalSeconds ? " Add the audiobook's length to finish." : ""}`,
+        });
+      } else if (r.chapterIndex != null) {
+        setMode("chapter");
+        setChapterIndex(r.chapterIndex);
+        setChapterTimeKind(r.chapterElapsed == null && r.chapterLeft != null ? "left" : "in");
+        setPrefill({
+          position: r.chapterElapsed != null ? mss(r.chapterElapsed) : r.chapterLeft != null ? mss(r.chapterLeft) : "",
+          total: "",
+          chapterIndex: r.chapterIndex,
+          chapterTimeKind: r.chapterElapsed == null && r.chapterLeft != null ? "left" : "in",
+          summary: `Read ${parts.join(" · ")}.`,
+        });
+      } else {
+        setReading(
+          r.chapterTitle
+            ? `Found "${r.chapterTitle}" but no time left for the whole book. In Audible's player settings, show the time left for the whole title, or add this book's chapter list.`
+            : "Couldn't find the chapter or time left in that picture. Screenshot the full player screen.",
+        );
+        return;
+      }
+      setPrefillKey((k) => k + 1);
+      setReading("idle");
+    } catch {
+      setReading("Couldn't read that picture. Try another screenshot, or type the time.");
+    }
+  }
 
   return (
     <form action={action} className="flex flex-col gap-4">
@@ -91,11 +177,50 @@ export function ProgressLogger({
       <input type="hidden" name="bookId" value={shelf.book_id} />
       <input type="hidden" name="format" value={format} />
       <input type="hidden" name="mode" value={mode} />
+      {mode === "chapter" && (
+        <>
+          <input type="hidden" name="chapterIndex" value={chapterIndex} />
+          <input type="hidden" name="chapterTimeKind" value={chapterTimeKind} />
+        </>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <Segmented label="Format" value={format} options={FORMATS} onChange={pickFormat} />
-        <Segmented label="Log by" value={mode} options={MODES_FOR[format]} onChange={setMode} />
+        <Segmented
+          label="Log by"
+          value={mode}
+          options={modes}
+          onChange={(m) => {
+            setMode(m);
+            setPrefill(null);
+          }}
+        />
       </div>
+
+      {format === "audiobook" && (
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              aria-label="Audiobook player screenshot"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void readScreenshot(f);
+                e.target.value = "";
+              }}
+            />
+            <Button type="button" size="sm" variant="secondary" disabled={reading === "busy"} onClick={() => fileRef.current?.click()}>
+              {reading === "busy" ? "Reading screenshot…" : "Fill in from a screenshot"}
+            </Button>
+            <span className="text-xs text-ink-faint">A screenshot of the Audible player. It&apos;s read on this device, not uploaded.</span>
+          </div>
+          {prefill && <p className="text-sm text-ink-muted">{prefill.summary} Check it, then save.</p>}
+          {reading !== "idle" && reading !== "busy" && <p className="text-sm text-warning">{reading}</p>}
+        </div>
+      )}
 
       {mode === "page" && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
@@ -134,7 +259,7 @@ export function ProgressLogger({
             required
             placeholder="10:05"
             className="w-28"
-            defaultValue={shelf.total_seconds ? toClock(shelf.total_seconds) : ""}
+            defaultValue={totalSeconds ? toClock(totalSeconds) : ""}
           />
           <span>h:mm, or 4h 30m</span>
         </div>
@@ -143,7 +268,16 @@ export function ProgressLogger({
       {mode === "left" && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-            <Input id="position" name="position" required placeholder="6:12" className="w-28" aria-label="Time left" />
+            <Input
+              id="position"
+              name="position"
+              required
+              placeholder="6:12"
+              className="w-28"
+              aria-label="Time left"
+              key={`left-${prefillKey}`}
+              defaultValue={prefill?.position ?? ""}
+            />
             <label htmlFor="position">left of</label>
             <Input
               id="total"
@@ -152,13 +286,72 @@ export function ProgressLogger({
               placeholder="10:05"
               className="w-28"
               aria-label="Audiobook length"
-              defaultValue={shelf.total_seconds ? toClock(shelf.total_seconds) : ""}
+              key={`total-${prefillKey}`}
+              defaultValue={prefill?.total || (totalSeconds ? toClock(totalSeconds) : "")}
             />
             <span>h:mm, or 6h 12m</span>
           </div>
           <p className="text-xs text-ink-muted">
             Only seeing the chapter in Audible? In the player, tap ⋯ then Player settings and set the progress bar to the
             whole title to see the book&apos;s time left. Use the time left at normal (1×) speed.
+          </p>
+        </div>
+      )}
+
+      {mode === "chapter" && chapters.length > 0 && (
+        <div className="flex flex-col gap-2 text-sm text-ink-muted">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="chapter">In</label>
+            <select
+              id="chapter"
+              value={chapterIndex}
+              onChange={(e) => setChapterIndex(Number(e.target.value))}
+              className="h-10 max-w-72 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink"
+            >
+              {chapters.map((c) => (
+                <option key={c.index} value={c.index}>
+                  {c.index + 1}. {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+          {format === "audiobook" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id="position"
+                name="position"
+                placeholder="14:03"
+                className="w-24"
+                aria-label="Time in the chapter"
+                key={`ch-${prefillKey}`}
+                defaultValue={prefill?.position ?? ""}
+              />
+              <Segmented
+                label="Time is"
+                value={chapterTimeKind}
+                options={[
+                  { value: "in", label: "in" },
+                  { value: "left", label: "left" },
+                ]}
+                onChange={setChapterTimeKind}
+              />
+              {!chapterHasAudio && (
+                <>
+                  <span>of a</span>
+                  <Input name="total" placeholder="42:10" className="w-24" aria-label="Chapter length" />
+                  <span>chapter</span>
+                </>
+              )}
+            </div>
+          ) : (
+            <input type="hidden" name="position" value="" />
+          )}
+          <p className="text-xs text-ink-faint">
+            {format === "audiobook"
+              ? chapterHasAudio
+                ? "The chapter time from your player, m:ss. Leave it empty for the start of the chapter."
+                : "This book has no audiobook chapter times yet, so add the chapter's length, or find them under Chapters."
+              : "Logs the start of the chapter."}
           </p>
         </div>
       )}

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
+import type { Chapter } from "@/domain/chapters";
 import { anchorText } from "@/domain/discussion";
 import { postCommentAction, type CommentFormState } from "./actions";
 
@@ -18,6 +19,7 @@ export function Composer({
   parentId,
   parentAnchor = 0,
   onDone,
+  chapters = [],
 }: {
   clubId: string;
   clubBookId: string;
@@ -25,9 +27,12 @@ export function Composer({
   parentId?: string;
   parentAnchor?: number;
   onDone?: () => void;
+  /** Chapters the writer has reached; picking one tags the comment and hides it until readers finish that chapter. */
+  chapters?: Chapter[];
 }) {
   const floor = Math.ceil(parentAnchor);
   const [anchor, setAnchor] = useState(Math.max(floor, Math.floor(viewerPercent)));
+  const [chapterLabel, setChapterLabel] = useState("");
   const [state, action, pending] = useActionState<CommentFormState, FormData>(async (prev, data) => {
     const result = await postCommentAction(prev, data);
     if (result.posted) onDone?.();
@@ -64,9 +69,32 @@ export function Composer({
           />
           <span className="w-14 font-medium text-ink tabular-nums">{anchorText(anchor, null)}</span>
         </label>
-        {!parentId && (
-          <Input name="anchorLabel" maxLength={200} placeholder="Chapter (optional)" className="h-8 w-40 text-sm" aria-label="Chapter" />
+        {!parentId && chapters.length > 0 && (
+          <select
+            aria-label="About chapter"
+            className="h-8 max-w-56 rounded-xl border border-line bg-surface-sunken px-2 text-sm text-ink"
+            value={chapterLabel}
+            onChange={(e) => {
+              const c = chapters.find((ch) => ch.title === e.target.value);
+              setChapterLabel(e.target.value);
+              // Visible once readers reach the end of that chapter. Rounded up, never early.
+              if (c) setAnchor(Math.max(floor, Math.min(100, Math.ceil(c.endPercent))));
+            }}
+          >
+            <option value="">About a chapter (optional)</option>
+            {chapters.map((c) => (
+              <option key={c.index} value={c.title}>
+                {c.title}
+              </option>
+            ))}
+          </select>
         )}
+        {!parentId &&
+          (chapters.length > 0 ? (
+            <input type="hidden" name="anchorLabel" value={chapterLabel} />
+          ) : (
+            <Input name="anchorLabel" maxLength={200} placeholder="Chapter (optional)" className="h-8 w-40 text-sm" aria-label="Chapter" />
+          ))}
       </div>
       {anchor > viewerPercent && viewerPercent < 100 && (
         <p className="text-xs text-warning">That&apos;s past where you are, so you&apos;re tagging it for readers further along.</p>

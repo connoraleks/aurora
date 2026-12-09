@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { mergeChapters, type Chapter, type ChapterLists } from "@/domain/chapters";
 import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_COLUMNS, type UserSettings } from "@/domain/settings";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -196,6 +197,7 @@ export interface ProgressEventRow {
   percent: number;
   page: number | null;
   position_seconds: number | null;
+  chapter_label: string | null;
   note: string | null;
   source: string;
   created_at: string;
@@ -281,7 +283,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   if (shelf.data) {
     const { data } = await supabase
       .from("progress_events")
-      .select("id, format, percent, page, position_seconds, note, source, created_at")
+      .select("id, format, percent, page, position_seconds, chapter_label, note, source, created_at")
       .eq("user_book_id", shelf.data.id)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -298,11 +300,44 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   };
 }
 
+export interface BookChapterData {
+  lists: ChapterLists;
+  chapters: Chapter[];
+  audibleAsin: string | null;
+  textSource: "epub" | "manual" | null;
+  audioSource: "audnexus" | "manual" | null;
+}
+
+/** A book's text and audio chapter lists, merged into the list readers pick from. */
+export const getBookChapters = cache(async (bookId: string): Promise<BookChapterData> => {
+  const supabase = await createClient();
+  const [{ data: rows }, { data: book }] = await Promise.all([
+    supabase.from("book_chapters").select("kind, idx, title, start_percent, start_seconds").eq("book_id", bookId).order("idx"),
+    supabase.from("books").select("audible_asin, audio_seconds, text_chapters_source, audio_chapters_source").eq("id", bookId).maybeSingle(),
+  ]);
+  const all = (rows ?? []) as { kind: string; title: string; start_percent: number | string | null; start_seconds: number | null }[];
+  const lists: ChapterLists = {
+    text: all.filter((r) => r.kind === "text").map((r) => ({ title: r.title, startPercent: Number(r.start_percent) })),
+    audio: all.filter((r) => r.kind === "audio").map((r) => ({ title: r.title, startSeconds: r.start_seconds ?? 0 })),
+    audioSeconds: book?.audio_seconds ?? null,
+  };
+  return {
+    lists,
+    chapters: mergeChapters(lists),
+    audibleAsin: book?.audible_asin ?? null,
+    textSource: book?.text_chapters_source ?? null,
+    audioSource: book?.audio_chapters_source ?? null,
+  };
+});
+
 export interface MemberProgress {
   user_id: string;
   progress_percent: number;
   status: ShelfStatus;
   format: ReadingFormat | null;
+  total_pages: number | null;
+  total_seconds: number | null;
+  spoiler_shield: boolean;
 }
 
 /** Club members' positions in a book (RLS shows clubmates' shelves, never across a block). */
@@ -311,7 +346,7 @@ export async function getMembersProgress(bookId: string, userIds: string[]): Pro
   const supabase = await createClient();
   const { data } = await supabase
     .from("user_books")
-    .select("user_id, progress_percent, status, format")
+    .select("user_id, progress_percent, status, format, total_pages, total_seconds, spoiler_shield")
     .eq("book_id", bookId)
     .in("user_id", userIds);
   return (data ?? []).map((r) => ({ ...r, progress_percent: Number(r.progress_percent) })) as MemberProgress[];
