@@ -209,8 +209,9 @@ Connor picked 3 after seeing the trade-offs.
 
 - `ReaderView` (SwiftUI) hosts `PagedReaderController` (UIKit).
 - Target device first: Connor's iPhone Duo (Apple's foldable). Folded it is a
-  compact-width phone of about 466×678 pt; unfolded it is a regular-width
-  669×951 pt screen with a 1.42 aspect ratio and a fold down the middle
+  compact-width phone of about 466×678 pt (1398×2034 px at 3x); unfolded it
+  is a regular-width screen of about 626×890 pt (1878×2670 px at 3x, from
+  Apple's specs) with a 1.42 aspect ratio and a fold down the middle
   (the OS reports a reserved region of about 40 pt while partly open). The
   window resizes live when it folds or unfolds. Layout rules:
   - Compact width (folded Duo, other iPhones): one page.
