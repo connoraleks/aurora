@@ -8,6 +8,8 @@ struct ReaderView: View {
     @State private var showsChrome = false
     @State private var showsContents = false
     @State private var showsSettings = false
+    /// Where the scrubber is being dragged, 0...100, for the preview label.
+    @State private var scrubPercent: Double?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -51,6 +53,25 @@ struct ReaderView: View {
                 .ignoresSafeArea()
             }
         }
+        // A ribbon in the corner of a bookmarked page, like a real one.
+        .overlay(alignment: .topTrailing) {
+            if isReady, !showsChrome, model.isBookmarked {
+                // Pinned to the screen's top corner, above the text's top margin.
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "bookmark.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(Theme.accent)
+                            .padding(.top, 10)
+                            .padding(.trailing, 28)
+                            .accessibilityLabel("Bookmarked page")
+                    }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
         // Until the book is open (or if it can't be), keep the close button reachable.
         .overlay(alignment: .top) { if showsChrome || !isReady { topBar } }
         .overlay(alignment: .bottom) { if showsChrome { bottomBar } }
@@ -63,74 +84,135 @@ struct ReaderView: View {
             if phase == .active { model.resume() } else { model.flush() }
         }
         .onDisappear { model.flush() }
-        .sheet(isPresented: $showsContents) { contents }
+        .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
         .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
     }
 
+    /// Apple Books-style: close on the left, the book and chapter in the middle, and the
+    /// contents, bookmark and appearance buttons on the right.
     private var topBar: some View {
-        HStack(spacing: 8) {
-            Button {
-                model.flush()
-                dismiss()
-            } label: {
-                Image(systemName: "chevron.down")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 40, height: 40)
-            }
-            .accessibilityLabel("Close book")
-
-            VStack(alignment: .leading, spacing: 2) {
+        ZStack {
+            VStack(spacing: 1) {
                 Text(model.title).font(Theme.display(15)).lineLimit(1)
                 if let chapter = model.chapter {
                     Text(chapter).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            Spacer()
-            Button { showsSettings = true } label: {
-                Image(systemName: "textformat.size").frame(width: 40, height: 40)
+            .padding(.horizontal, 140)
+            HStack(spacing: 8) {
+                ReaderBarButton(systemImage: "xmark", label: "Close book") {
+                    model.flush()
+                    dismiss()
+                }
+                Spacer()
+                if isReady {
+                    ReaderBarButton(systemImage: "list.bullet", label: "Contents and bookmarks") {
+                        showsContents = true
+                    }
+                    ReaderBarButton(
+                        systemImage: model.isBookmarked ? "bookmark.fill" : "bookmark",
+                        label: model.isBookmarked ? "Remove bookmark" : "Bookmark this page",
+                        isOn: model.isBookmarked
+                    ) {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        model.toggleBookmark()
+                    }
+                    ReaderBarButton(systemImage: "textformat.size", label: "Appearance") {
+                        showsSettings = true
+                    }
+                }
             }
-            .accessibilityLabel("Reading settings")
-            Button { showsContents = true } label: {
-                Image(systemName: "list.bullet").frame(width: 40, height: 40)
-            }
-            .accessibilityLabel("Contents")
-            .disabled(model.tableOfContents.isEmpty)
         }
         .foregroundStyle(.primary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
         .background(.regularMaterial)
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
+    /// The scrubber over the whole book, where the reader is, and time left. After a jump a
+    /// "Back to page 212" pill floats above it.
     private var bottomBar: some View {
-        VStack(spacing: 8) {
-            AuroraProgressBar(fraction: model.percent / 100)
-            if let pageLabel = model.pageLabel {
-                Text(pageLabel)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            HStack(spacing: 12) {
-                Text("\(Int(model.percent.rounded()))%").monospacedDigit()
-                if let text = timeLeftText {
-                    Text("·").foregroundStyle(.tertiary)
-                    Text(text).lineLimit(1).minimumScaleFactor(0.8)
+        VStack(spacing: 10) {
+            if let back = model.jumpBack.title {
+                HStack(spacing: 0) {
+                    Button {
+                        model.goBack()
+                    } label: {
+                        Label(back, systemImage: "arrow.uturn.backward")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.leading, 14)
+                            .padding(.trailing, 6)
+                            .padding(.vertical, 8)
+                    }
+                    Button {
+                        withAnimation { model.dismissJumpBack() }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.bold))
+                            .padding(.trailing, 12)
+                            .padding(.leading, 4)
+                            .padding(.vertical, 8)
+                    }
+                    .accessibilityLabel("Dismiss")
                 }
-                Spacer(minLength: 4)
-                Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
-                    .accessibilityLabel(model.isLinked ? "Syncing to Aurora" : "Not linked to Aurora")
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.primaryInk)
+                .background(Theme.primary, in: Capsule())
+                .transition(.scale.combined(with: .opacity))
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            VStack(spacing: 6) {
+                if model.position(atPercent: 0) != nil {
+                    BookScrubber(
+                        percent: model.percent,
+                        ticks: model.chapterTicks,
+                        onChanged: { scrubPercent = $0 },
+                        onCommit: { model.scrub(toPercent: $0) }
+                    )
+                } else {
+                    AuroraProgressBar(fraction: model.percent / 100)
+                        .padding(.vertical, 13)
+                }
+                if let scrubPercent {
+                    let preview = model.scrubPreview(atPercent: scrubPercent)
+                    HStack {
+                        Text(preview.chapter ?? "").lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(preview.page ?? "\(Int(scrubPercent.rounded()))%").monospacedDigit()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                } else {
+                    HStack(spacing: 12) {
+                        Text(pageText).monospacedDigit().lineLimit(1)
+                        if let text = timeLeftText {
+                            Text("·").foregroundStyle(.tertiary)
+                            Text(text).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
+                            .accessibilityLabel(model.isLinked ? "Syncing to Aurora" : "Not linked to Aurora")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .background(.regularMaterial)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(.regularMaterial)
+        .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// "Page 212 of 540", else the percent until page numbers can be estimated.
+    private var pageText: String {
+        if let page = model.bookPage, let count = model.bookPageCount {
+            return "Page \(page + 1) of \(count)"
+        }
+        return "\(Int(model.percent.rounded()))%"
     }
 
     /// "12 min left in chapter · 4h 10m in book", or pages when the pace isn't known yet.
@@ -145,29 +227,6 @@ struct ReaderView: View {
             parts.append("\(PaceTracker.describe(book)) in book")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    private var contents: some View {
-        NavigationStack {
-            List(model.tableOfContents) { item in
-                Button {
-                    showsContents = false
-                    model.go(to: item)
-                } label: {
-                    Text(item.title)
-                        .foregroundStyle(.primary)
-                        .padding(.leading, CGFloat(item.depth) * 16)
-                }
-            }
-            .navigationTitle("Contents")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showsContents = false }
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -187,6 +246,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
             model?.positionChanged(position, info: info)
         }
         controller.onTapCenter = onTapCenter
+        controller.onWillJump = { [weak model] in model?.willJump() }
         model.controller = controller
         controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))
         return controller

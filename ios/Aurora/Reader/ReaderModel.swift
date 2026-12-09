@@ -29,6 +29,20 @@ final class ReaderModel {
     private(set) var chapterPagesLeft: Int?
     /// Where the book opens: the saved position, or the synced percent for a new device.
     private(set) var initialPosition: Position?
+    /// The book page shown and the book's page count, estimated from the chapters laid out.
+    private(set) var bookPage: Int?
+    private(set) var bookPageCount: Int?
+    /// The chapter and canonical text on screen, for bookmarks.
+    private(set) var visibleText: VisibleText?
+    /// This book's bookmarks (and later highlights), once the book is open.
+    private(set) var annotations: AnnotationStore?
+    /// "Back to page 212" after a jump.
+    private(set) var jumpBack = JumpBack()
+
+    struct VisibleText: Equatable {
+        var chapter: Int
+        var range: Range<Int>
+    }
 
     var preferences = ReaderPreferences.load() {
         didSet {
@@ -83,6 +97,7 @@ final class ReaderModel {
                 $0.lastOpenedAt = Date()
                 if $0.bookKey == nil { $0.bookKey = document.bookKey }
             }
+            annotations = AnnotationStore(bookKey: library.book(id: bookId)?.bookKey ?? document.bookKey)
             tableOfContents = ReaderTOCItem.flatten(document.tableOfContents, in: document)
             initialPosition = await resolveInitialPosition(book: book, session: session)
             loadState = .ready(session)
@@ -122,6 +137,8 @@ final class ReaderModel {
         let now = Date()
         lastPosition = position
         lastInfo = info
+        visibleText = VisibleText(chapter: info.chapter, range: info.visibleText)
+        if !info.isJump { jumpBack.didTurnPage() }
         if let progress = session?.progress { percent = progress.percent(at: position) }
         chapter = chapterTitle(for: position) ?? chapter
         updatePages(info)
@@ -163,6 +180,119 @@ final class ReaderModel {
     /// Resumes keep-awake when the app comes back to the foreground.
     func resume() {
         if case .ready = loadState { UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake }
+    }
+
+    // MARK: - Jumps, scrubbing and bookmarks
+
+    /// Called by the page controller just before any jump, while the reader is still here.
+    func willJump() {
+        guard let position = lastPosition else { return }
+        let label = bookPage.map { "page \($0 + 1)" } ?? chapter ?? "where you were"
+        jumpBack.willJump(from: JumpBack.Place(position: position, label: label))
+    }
+
+    /// Returns to the place before the last jump (which then offers the way back again).
+    func goBack() {
+        guard let place = jumpBack.place else { return }
+        controller?.go(to: place.position, animated: false)
+    }
+
+    func dismissJumpBack() { jumpBack.clear() }
+
+    /// Where `percent` of the way through the book is, once every chapter is measured.
+    func position(atPercent percent: Double) -> Position? {
+        session?.progress?.position(atPercent: percent)
+    }
+
+    /// The chapter and estimated page at a point on the scrubber.
+    func scrubPreview(atPercent percent: Double) -> (chapter: String?, page: String?) {
+        guard let position = position(atPercent: percent) else { return (nil, nil) }
+        var page: String?
+        if let count = bookPageCount, count > 0 {
+            let number = min(count, Int(percent / 100 * Double(count)) + 1)
+            page = "Page \(number) of \(count)"
+        }
+        return (chapterTitle(for: position), page)
+    }
+
+    func scrub(toPercent percent: Double) {
+        guard var position = position(atPercent: percent) else { return }
+        position.href = session?.document.readingOrder[position.index].href
+        controller?.go(to: position, animated: false)
+    }
+
+    /// Where each top-level chapter starts, 0...1 through the book, for the scrubber's ticks.
+    var chapterTicks: [Double] {
+        guard let progress = session?.progress, progress.total > 0 else { return [] }
+        let starts = Set(tableOfContents.filter { $0.depth == 0 }.compactMap(\.chapterIndex))
+        return starts.sorted().compactMap { index in
+            let fraction = Double(progress.chapterStart(index)) / Double(progress.total)
+            return fraction > 0.001 && fraction < 0.999 ? fraction : nil
+        }
+    }
+
+    /// How much of each contents entry is read, and which entry the reader is in.
+    func contentsProgress() -> (fractions: [Double], current: Int?) {
+        guard let session, let progress = session.progress, let position = lastPosition else {
+            return (Array(repeating: 0, count: tableOfContents.count), nil)
+        }
+        var previous = 0
+        let starts = tableOfContents.map { item -> Int in
+            guard let index = item.chapterIndex else { return previous }
+            let offset = item.fragment.flatMap { session.cachedContent(at: index)?.anchors[$0] } ?? 0
+            previous = progress.chapterStart(index) + offset
+            return previous
+        }
+        let current = progress.characters(at: position)
+        return (
+            ContentsProgress.fractions(starts: starts, total: progress.total, current: current),
+            ContentsProgress.currentEntry(starts: starts, current: current)
+        )
+    }
+
+    var bookmarks: [Annotation] { annotations?.bookmarks ?? [] }
+
+    /// The bookmarks on the page (or spread) on screen.
+    var visibleBookmarks: [Annotation] {
+        guard let annotations, let visibleText else { return [] }
+        return annotations.bookmarks(inChapter: visibleText.chapter, text: visibleText.range)
+    }
+
+    var isBookmarked: Bool { !visibleBookmarks.isEmpty }
+
+    /// Bookmarks the page on screen, or removes its bookmarks.
+    func toggleBookmark() {
+        guard let annotations, let visibleText, !visibleText.range.isEmpty else { return }
+        let existing = visibleBookmarks
+        if !existing.isEmpty {
+            annotations.remove(ids: Set(existing.map(\.id)))
+            return
+        }
+        let href = session?.document.readingOrder[visibleText.chapter].href
+        let position = Position(index: visibleText.chapter, offset: visibleText.range.lowerBound, href: href)
+        let now = Date()
+        annotations.add(Annotation(
+            id: UUID(), kind: .bookmark, position: position, length: 0, colour: nil,
+            excerpt: excerpt(at: position), note: nil, chapterTitle: chapter, createdAt: now, updatedAt: now
+        ))
+    }
+
+    func go(to bookmark: Annotation) {
+        controller?.go(to: bookmark.position, animated: false)
+    }
+
+    func remove(_ bookmarks: [Annotation]) {
+        annotations?.remove(ids: Set(bookmarks.map(\.id)))
+    }
+
+    /// About the first fifteen words from `position`, on one line.
+    private func excerpt(at position: Position) -> String {
+        guard let text = session?.cachedContent(at: position.index)?.canonicalText as NSString? else { return "" }
+        let start = min(max(0, position.offset), text.length)
+        let piece = text.substring(with: NSRange(location: start, length: min(240, text.length - start)))
+        let words = piece.split(whereSeparator: \.isWhitespace)
+        let head = words.prefix(15).joined(separator: " ")
+        return words.count > 15 ? head + "…" : head
     }
 
     func go(to item: ReaderTOCItem) {
@@ -211,6 +341,8 @@ final class ReaderModel {
         var label = info.visiblePages > 1 && lastShown > info.pageInChapter
             ? "Pages \(info.pageInChapter + 1)–\(lastShown + 1) of \(info.chapterPageCount) in chapter"
             : "Page \(info.pageInChapter + 1) of \(info.chapterPageCount) in chapter"
+        bookPage = info.bookPage
+        bookPageCount = info.bookPageCount
         if let page = info.bookPage, let count = info.bookPageCount {
             bookTimeLeft = pace.timeLeft(positions: max(0, count - 1 - page))
             label += " · about \(page + 1) of \(count)"
