@@ -5,6 +5,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ShelfItem } from "@/components/shelf-item";
 import { getMyShelf, type ShelfStatus } from "@/lib/data";
+import { loadReadingStats } from "@/lib/stats";
+import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 
 export const metadata: Metadata = { title: "Shelf" };
 
@@ -16,7 +19,8 @@ const SECTIONS: { status: ShelfStatus; title: string }[] = [
 ];
 
 export default async function ShelfPage() {
-  const shelf = await getMyShelf();
+  const [shelf, viewer, supabase, timeZone] = await Promise.all([getMyShelf(), getViewer(), createClient(), getViewerTimeZone()]);
+  const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
   const addButton = <ButtonLink href="/books/add">Add a book</ButtonLink>;
 
   return (
@@ -46,7 +50,7 @@ export default async function ShelfPage() {
                   <ul className="flex flex-col divide-y divide-line">
                     {items.map((entry) => (
                       <li key={entry.id}>
-                        <ShelfItem entry={entry} />
+                        <ShelfItem entry={entry} estimate={stats?.estimates[entry.id]} today={stats?.today} />
                       </li>
                     ))}
                   </ul>

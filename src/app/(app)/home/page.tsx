@@ -78,7 +78,12 @@ export default async function HomePage() {
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         {current ? (
-          <ContinueReading entry={current} othersReading={otherReading.length} />
+          <ContinueReading
+            entry={current}
+            othersReading={otherReading.length}
+            estimate={stats?.estimates[current.id]}
+            today={stats?.today}
+          />
         ) : (
           <EmptyState
             title="Nothing on the go"
@@ -168,7 +173,7 @@ export default async function HomePage() {
               <ul className="flex flex-col divide-y divide-line">
                 {otherReading.map((entry) => (
                   <li key={entry.id}>
-                    <ShelfItem entry={entry} />
+                    <ShelfItem entry={entry} estimate={stats?.estimates[entry.id]} today={stats?.today} />
                   </li>
                 ))}
               </ul>

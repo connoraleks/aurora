@@ -311,3 +311,83 @@ export function describeGoalPace(p: GoalPace): string {
       return "Right on track";
   }
 }
+
+// ---------------------------------------------------------------------------
+// Time left and finish estimates
+// ---------------------------------------------------------------------------
+
+export interface FinishEstimate {
+  /** "136 pages left", "3h 20m left" or "46% to go". */
+  remaining: string;
+  /** Percent of the book per day at the reader's recent pace, or null without enough history. */
+  percentPerDay: number | null;
+  daysLeft: number | null;
+  /** YYYY-MM-DD, in the reader's zone. */
+  finishDate: string | null;
+}
+
+const PACE_WINDOW_DAYS = 30;
+
+/**
+ * How much is left and, from the last month of entries for this book, when it'll be done.
+ * Pace counts calendar days up to today, so a stalled book slows its own estimate.
+ */
+export function estimateFinish(
+  bookEvents: readonly { percent: number; createdAt: string }[],
+  current: { percent: number; format: ReadingFormat | null; pages: number | null; seconds: number | null; startedOn?: string | null },
+  today: string,
+  timeZone: string,
+): FinishEstimate {
+  const left = Math.max(0, 100 - current.percent);
+  let remaining: string;
+  if (left === 0) remaining = "Finished";
+  else if (current.format === "audiobook" && current.seconds) remaining = `${formatHours((left / 100) * current.seconds)} left`;
+  else if (current.format !== "audiobook" && current.pages) {
+    const pages = Math.max(1, Math.round((left / 100) * current.pages));
+    remaining = `${formatCount(pages)} ${pages === 1 ? "page" : "pages"} left`;
+  } else remaining = `${Math.ceil(left)}% to go`;
+
+  const none = { remaining, percentPerDay: null, daysLeft: null, finishDate: null };
+  if (left === 0) return none;
+
+  const sorted = [...bookEvents]
+    .map((e) => ({ percent: e.percent, date: dayKey(e.createdAt, timeZone) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const windowStart = addDays(today, -PACE_WINDOW_DAYS);
+  const before = sorted.filter((e) => e.date < windowStart).at(-1);
+  const inWindow = sorted.filter((e) => e.date >= windowStart);
+  const latest = inWindow.at(-1);
+  if (!latest) return none;
+
+  // With no older entry, a recent start date counts as 0% on that day.
+  const started = !before && current.startedOn && current.startedOn >= windowStart && current.startedOn < inWindow[0].date;
+  const base = before ?? (started ? { percent: 0, date: current.startedOn! } : inWindow[0]);
+  const startDate = before ? windowStart : base.date;
+  const gain = latest.percent - base.percent;
+  const span = Math.max(1, daysBetween(startDate, today));
+  if (gain <= 0 || (!before && !started && inWindow.length < 2)) return none;
+
+  const percentPerDay = gain / span;
+  const daysLeft = Math.ceil(left / percentPerDay);
+  if (daysLeft > 365) return { ...none, percentPerDay };
+  return { remaining, percentPerDay, daysLeft, finishDate: addDays(today, daysLeft) };
+}
+
+/** Where the reader will be on `date` at their pace (for "by the meeting you'll be at 78%"). */
+export function projectedPercent(estimate: FinishEstimate, currentPercent: number, today: string, date: string): number | null {
+  if (estimate.percentPerDay == null) return null;
+  return Math.min(100, Math.round(currentPercent + estimate.percentPerDay * Math.max(0, daysBetween(today, date))));
+}
+
+/** "Done by Sat, Dec 13", "Could finish tomorrow", or null when there's no estimate. */
+export function describeFinish(estimate: FinishEstimate, today: string): string | null {
+  if (estimate.daysLeft == null || !estimate.finishDate) return null;
+  if (estimate.daysLeft <= 0 || estimate.finishDate === today) return "Could finish today";
+  if (estimate.daysLeft === 1) return "Could finish tomorrow";
+  const label = new Date(`${estimate.finishDate}T12:00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    weekday: estimate.daysLeft < 7 ? "long" : "short",
+    ...(estimate.daysLeft < 7 ? {} : { month: "short", day: "numeric" }),
+  });
+  return `Done by ${label} at your pace`;
+}

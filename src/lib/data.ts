@@ -208,6 +208,8 @@ export interface BookPage {
   shelf: ShelfEntry | null;
   events: ProgressEventRow[];
   clubReads: { id: string; status: string; club: { id: string; name: string } }[];
+  /** The next club meeting about this book, if any of the reader's clubs has one. */
+  nextMeeting: { id: string; title: string; starts_at: string; club_id: string } | null;
 }
 
 export async function getBookPage(bookId: string): Promise<BookPage | null> {
@@ -222,6 +224,18 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     // RLS limits club_books to clubs the viewer belongs to.
     supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
   ]);
+
+  const clubBookIds = ((clubReads.data ?? []) as { id: string }[]).map((cr) => cr.id);
+  const { data: nextMeeting } = clubBookIds.length
+    ? await supabase
+        .from("meetings")
+        .select("id, title, starts_at, club_id")
+        .in("club_book_id", clubBookIds)
+        .gt("starts_at", new Date().toISOString())
+        .order("starts_at")
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
 
   let events: ProgressEventRow[] = [];
   if (shelf.data) {
@@ -239,6 +253,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     shelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
     events,
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
+    nextMeeting: (nextMeeting as BookPage["nextMeeting"]) ?? null,
   };
 }
 

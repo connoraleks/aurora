@@ -5,6 +5,7 @@ import {
   addDays,
   dailyActivity,
   dayKey,
+  estimateFinish,
   goalPace,
   heatmap,
   streaks,
@@ -12,6 +13,7 @@ import {
   weekday,
   yearSummary,
   type DayActivity,
+  type FinishEstimate,
   type GoalPace,
   type HeatmapCell,
   type PeriodTotals,
@@ -36,6 +38,8 @@ export interface ReadingStats {
   hasActivity: boolean;
   /** This year's goal, if the reader set one. */
   goal: GoalPace | null;
+  /** Time left and finish estimate for each book being read, by shelf entry id. */
+  estimates: Record<string, FinishEstimate>;
 }
 
 // Plenty for years of daily logging; the query is the reader's own rows only.
@@ -55,7 +59,9 @@ export async function loadReadingStats(
   const [shelfRes, eventsRes, goalRes] = await Promise.all([
     supabase
       .from("user_books")
-      .select("id, status, format, total_pages, total_seconds, finished_on, book:books!inner(page_count)")
+      .select(
+        "id, status, format, total_pages, total_seconds, progress_percent, started_on, finished_on, book:books!inner(page_count)",
+      )
       .eq("user_id", userId),
     supabase
       .from("progress_events")
@@ -74,6 +80,8 @@ export async function loadReadingStats(
     format: ShelfStat["format"];
     total_pages: number | null;
     total_seconds: number | null;
+    progress_percent: number | string;
+    started_on: string | null;
     finished_on: string | null;
     book: { page_count: number | null };
   };
@@ -124,5 +132,21 @@ export async function loadReadingStats(
     },
     hasActivity: days.size > 0,
     goal: target ? goalPace(target, yearStats.booksFinished, today) : null,
+    estimates: Object.fromEntries(
+      shelf
+        .filter((row) => row.status === "reading")
+        .map((row) => {
+          const copy = copies.get(row.id)!;
+          const bookEvents = events.filter((e) => e.userBookId === row.id);
+          const current = {
+            percent: Number(row.progress_percent),
+            format: row.format,
+            pages: copy.pages,
+            seconds: copy.seconds,
+            startedOn: row.started_on,
+          };
+          return [row.id, estimateFinish(bookEvents, current, today, timeZone)];
+        }),
+    ),
   };
 }

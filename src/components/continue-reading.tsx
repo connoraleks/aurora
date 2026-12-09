@@ -3,16 +3,22 @@ import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress } from "@/domain/progress";
+import { describeFinish, type FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfEntry } from "@/lib/data";
 
 /** Home's hero: the book you're most recently into, big, with a way back in. */
 export function ContinueReading({
   entry,
   othersReading,
+  estimate,
+  today,
 }: {
   entry: ShelfEntry & { book: BookRow };
   othersReading: number;
+  estimate?: FinishEstimate;
+  today?: string;
 }) {
+  const finish = estimate && today ? describeFinish(estimate, today) : null;
   return (
     <section aria-label="Continue reading" className="glass relative overflow-hidden rounded-2xl p-6 sm:p-7">
       <div aria-hidden className="absolute inset-0 bg-[linear-gradient(120deg,var(--accent-soft),transparent_65%)]" />
@@ -34,9 +40,14 @@ export function ContinueReading({
           </h2>
           <p className="mt-1 truncate text-ink-muted">{entry.book.authors.join(", ")}</p>
           <div className="mt-auto pt-6">
-            <div className="mb-2 flex justify-between text-sm text-ink-muted">
+            <div className="mb-2 flex justify-between gap-4 text-sm text-ink-muted">
               <span>{describeProgress(entry.format, entry.progress_percent)}</span>
-              <span className="tabular-nums">{Math.floor(entry.progress_percent)}%</span>
+              {estimate && (
+                <span className="truncate text-right">
+                  {estimate.remaining}
+                  {finish && <span className="hidden sm:inline"> · {finish}</span>}
+                </span>
+              )}
             </div>
             <ProgressBar value={entry.progress_percent} label={`${entry.book.title} progress`} />
             <div className="mt-5 flex flex-wrap gap-2">
