@@ -12,6 +12,7 @@ struct AuroraApp: App {
                     RootView(api: services.api)
                         .environment(services.auth)
                         .environment(services.library)
+                        .environment(services.sessions)
                 } else {
                     MissingConfigView()
                 }
@@ -27,6 +28,7 @@ struct AuroraApp: App {
 struct AppServices {
     let auth: AuthModel
     let library: LibraryStore
+    let sessions: SessionLog
     let api: AuroraAPI
 
     static func make() -> AppServices? {
@@ -38,7 +40,7 @@ struct AppServices {
                 auth: .init(redirectToURL: URL(string: "aurora://auth-callback"), emitLocalSessionAsInitialSession: true)
             )
         )
-        return AppServices(auth: AuthModel(client: client), library: LibraryStore(), api: AuroraAPI(client: client))
+        return AppServices(auth: AuthModel(client: client), library: LibraryStore(), sessions: SessionLog(), api: AuroraAPI(client: client))
     }
 }
 

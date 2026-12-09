@@ -18,7 +18,7 @@ struct NavigatorContainer: UIViewControllerRepresentable {
             let navigator = try EPUBNavigatorViewController(
                 publication: publication,
                 initialLocation: model.initialLocation,
-                config: .init(preferences: model.preferences)
+                config: .init(preferences: model.epubPreferences)
             )
             navigator.delegate = context.coordinator
             model.navigator = navigator

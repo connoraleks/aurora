@@ -17,9 +17,15 @@ backend as the website and syncs your reading position to your Aurora shelf.
 - **Sign in** with the same 6-digit email code as the website (one account everywhere).
 - **Library:** add DRM-free EPUBs from Files, or "Open in Aurora" / share from another app.
   Files are copied into the app's private storage on this device and are **never uploaded**.
-- **Reader:** paginated EPUB with edge-tap / swipe page turns, tap the middle to show or hide
-  controls, table of contents, text size, light/dark following the system. It reopens
-  exactly where you left off.
+- **Reader:** paginated or scrolling EPUB with edge-tap / swipe page turns, tap the middle to
+  show or hide controls, table of contents, and a settings sheet: Paper / Sepia / Night / Auto,
+  typeface (book's own, serif, sans, OpenDyslexic), size, line spacing, margins, keep the
+  screen awake. It reopens exactly where you left off. Select a word for the system
+  dictionary ("Look Up").
+- **Time left:** the reader times your page turns (ignoring jumps and pauses) and shows
+  minutes left in the chapter and in the book.
+- **Reading sessions:** each sitting is logged on the phone (start, end, how far you got) and
+  shown on the Stats tab as reading time today, over the last week, and per day.
 - **Link to Aurora:** after adding a book you link it to a book on your shelf (it suggests a
   match by ISBN or title), or add it as a new book.
 - **Progress sync:** while you read, your position goes to `progress_events` as an in-app
@@ -63,7 +69,7 @@ changes that add files.
 | `Aurora/Library` | On-device library, importing, linking a file to an Aurora book |
 | `Aurora/Reader` | Readium navigator host, reader UI, progress syncing |
 | `Aurora/Services` | `AuroraAPI` (Supabase queries under RLS), `PublicationService` (Readium) |
-| `Aurora/Domain` | Pure logic with unit tests: ISBN parsing, title matching, sync policy |
+| `Aurora/Domain` | Pure logic with unit tests: ISBN parsing, title matching, sync policy, reading pace, sessions |
 | `Aurora/Design` | Paper/Night colour tokens mirrored from the web app |
 
 ## Ground rules
@@ -74,7 +80,6 @@ changes that add files.
 
 ## Next up
 
-- Reader polish: themes, fonts, spacing, time left in chapter, dictionary, keep awake, reading sessions.
 - Highlights and notes, shared to clubs (Readium decorations + a `highlights` table).
 - Spoiler-safe club discussion inside the reader, gated by the same position.
 - AI reading companion ("story so far", questions about what you've read). The reader
