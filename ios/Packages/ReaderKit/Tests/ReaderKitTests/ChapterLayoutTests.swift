@@ -75,6 +75,11 @@ final class ChapterLayoutTests: XCTestCase {
         let text = typesetter(style, images: Big()).typeset(c, contentSize: page)
         let layout = ChapterLayout.layout(text, pageSize: page)
         assertEveryPageDraws(layout, length: text.attributed.length)
+        // TextKit puts an oversized line on an empty page anyway; it must not be clipped.
+        for p in 0 ..< layout.pageCount {
+            let used = layout.layoutManager(forPage: p).usedRect(for: layout.textContainer(forPage: p))
+            XCTAssertLessThanOrEqual(used.maxY, page.height + 0.5, "page \(p) is clipped")
+        }
     }
 
     func testLineTallerThanThePageStillLetsTheRestOfTheChapterShow() {
