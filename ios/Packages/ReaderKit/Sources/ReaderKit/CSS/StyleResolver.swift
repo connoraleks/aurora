@@ -4,25 +4,94 @@ import Foundation
 /// importance, specificity and order, then `style` attributes, with CSS inheritance.
 public struct StyleResolver {
     private let rules: [CSSRule]
+    /// `::before` and `::after` rules, by pseudo-element name.
+    private let generatedRules: [String: [CSSRule]]
     private let rootFontSize: Double
     /// What percentages of width resolve against; the real column width isn't known here.
     static let assumedWidth = 320.0
 
     public init(stylesheets: [CSSStylesheet], rootFontSize: Double = 16) {
-        rules = stylesheets.flatMap(\.rules).filter { $0.selector.pseudoElement == nil }
+        let all = stylesheets.flatMap(\.rules)
+        rules = all.filter { $0.selector.pseudoElement == nil }
+        generatedRules = Dictionary(grouping: all.filter { $0.selector.pseudoElement == "before" || $0.selector.pseudoElement == "after" }) { $0.selector.pseudoElement ?? "" }
         self.rootFontSize = rootFontSize
     }
 
-    public func style(for node: XMLNode, parent: ComputedStyle) -> ComputedStyle {
-        var style = parent.inheritedByChild()
-        guard node.isElement else { return style }
-
-        struct Weighted {
-            let declaration: CSSDeclaration
-            let rank: Int // 0 user agent, 1 author, 2 style attribute
-            let specificity: Int
-            let order: Int
+    /// The text and style of `node`'s `::before` or `::after` box, if its `content` makes one.
+    /// Only strings, quotes and `attr()` are generated; counters and images are not.
+    public func generatedContent(_ pseudo: String, for node: XMLNode, style: ComputedStyle) -> (text: String, style: ComputedStyle)? {
+        guard node.isElement, let candidates = generatedRules[pseudo] else { return nil }
+        var weighted: [Weighted] = []
+        for rule in candidates where rule.selector.matches(node) {
+            for d in rule.declarations {
+                weighted.append(Weighted(declaration: d, rank: 1, specificity: rule.specificity, order: rule.order))
+            }
         }
+        guard !weighted.isEmpty else { return nil }
+        let sorted = Self.cascade(weighted)
+        guard let content = sorted.last(where: { $0.property == "content" }),
+              let text = Self.contentText(content.value, node: node), !text.isEmpty
+        else { return nil }
+        let generated = computed(sorted, parent: style)
+        guard generated.display != .none else { return nil }
+        return (text, generated)
+    }
+
+    static func contentText(_ value: String, node: XMLNode) -> String? {
+        let v = value.trimmingCharacters(in: .whitespaces)
+        if ["none", "normal", ""].contains(v.lowercased()) { return nil }
+        var result = ""
+        var chars = Substring(v)
+        while let c = chars.first {
+            if c == "\"" || c == "'" {
+                chars.removeFirst()
+                var piece = ""
+                while let d = chars.first, d != c {
+                    chars.removeFirst()
+                    if d == "\\", let next = chars.first {
+                        // CSS escapes: "\201C" (hex, optional trailing space) or an escaped character.
+                        let hex = chars.prefix { $0.isHexDigit }.prefix(6)
+                        if !hex.isEmpty, let scalar = UInt32(hex, radix: 16).flatMap({ UnicodeScalar($0) }) {
+                            piece.unicodeScalars.append(scalar)
+                            chars.removeFirst(hex.count)
+                            if chars.first == " " { chars.removeFirst() }
+                        } else if next != "\n" {
+                            piece.append(next)
+                            chars.removeFirst()
+                        } else {
+                            chars.removeFirst()
+                        }
+                    } else {
+                        piece.append(d)
+                    }
+                }
+                if !chars.isEmpty { chars.removeFirst() }
+                result += piece
+            } else if c.isWhitespace {
+                chars.removeFirst()
+            } else {
+                let word = chars.prefix { !$0.isWhitespace && $0 != "\"" && $0 != "'" && $0 != "(" }
+                chars.removeFirst(word.count)
+                var argument = ""
+                if chars.first == "(" {
+                    let inner = chars.prefix { $0 != ")" }
+                    argument = String(inner.dropFirst()).trimmingCharacters(in: .whitespaces)
+                    chars.removeFirst(min(chars.count, inner.count + 1))
+                }
+                switch word.lowercased() {
+                case "open-quote": result += "\u{201C}"
+                case "close-quote": result += "\u{201D}"
+                case "attr": result += node.attribute(argument) ?? ""
+                default: break // counter(), url() and the rest aren't generated
+                }
+            }
+        }
+        return result
+    }
+
+    public func style(for node: XMLNode, parent: ComputedStyle) -> ComputedStyle {
+        guard node.isElement else { return parent.inheritedByChild() }
+
         var weighted: [Weighted] = []
         for (i, d) in (Self.userAgent[node.name] ?? []).enumerated() {
             weighted.append(Weighted(declaration: d, rank: 0, specificity: 0, order: i))
@@ -40,8 +109,20 @@ public struct StyleResolver {
         if node.attribute("hidden") != nil {
             weighted.append(Weighted(declaration: CSSDeclaration(property: "display", value: "none"), rank: 1, specificity: 0, order: -1))
         }
+        return computed(Self.cascade(weighted), parent: parent)
+    }
+
+    private struct Weighted {
+        let declaration: CSSDeclaration
+        let rank: Int // 0 user agent, 1 author, 2 style attribute
+        let specificity: Int
+        let order: Int
+    }
+
+    /// Declarations in the order they apply, the winner last.
+    private static func cascade(_ weighted: [Weighted]) -> [CSSDeclaration] {
         // Stable sort: importance first (author/inline important beats everything normal), then rank, specificity, order.
-        let sorted = weighted.enumerated().sorted { lhs, rhs in
+        weighted.enumerated().sorted { lhs, rhs in
             let a = lhs.element, b = rhs.element
             let ai = a.declaration.important && a.rank > 0, bi = b.declaration.important && b.rank > 0
             if ai != bi { return !ai }
@@ -50,7 +131,10 @@ public struct StyleResolver {
             if a.order != b.order { return a.order < b.order }
             return lhs.offset < rhs.offset
         }.map(\.element.declaration)
+    }
 
+    private func computed(_ sorted: [CSSDeclaration], parent: ComputedStyle) -> ComputedStyle {
+        var style = parent.inheritedByChild()
         // Font size first: other lengths in em depend on it.
         if let size = sorted.last(where: { $0.property == "font-size" }) {
             style.fontSize = fontSize(size.value, parent: parent.fontSize)
@@ -137,6 +221,11 @@ public struct StyleResolver {
         case "margin-right": if let v = length(lower, style, percentOf: Self.assumedWidth) { style.marginRight = v }
         case "padding-left": if let v = length(lower, style, percentOf: Self.assumedWidth) { style.paddingLeft = v }
         case "padding-right": if let v = length(lower, style, percentOf: Self.assumedWidth) { style.paddingRight = v }
+        case "padding-top": if let v = length(lower, style, percentOf: Self.assumedWidth) { style.paddingTop = v }
+        case "padding-bottom": if let v = length(lower, style, percentOf: Self.assumedWidth) { style.paddingBottom = v }
+        case "min-height":
+            // Percentages of an unknown page height can't be honoured.
+            if !lower.hasSuffix("%"), let v = length(lower, style) { style.minHeight = max(0, v) }
         case "letter-spacing":
             style.letterSpacing = lower == "normal" ? 0 : (length(lower, style) ?? style.letterSpacing)
         case "text-transform":

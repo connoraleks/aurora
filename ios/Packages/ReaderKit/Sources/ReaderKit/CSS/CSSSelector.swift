@@ -79,7 +79,7 @@ public struct CSSSelector: Hashable {
     let compounds: [Compound]
     let combinators: [Combinator]
     public let specificity: Int
-    /// "first-letter" or "first-line" when the selector targets one; such rules are kept for later use.
+    /// "before", "after", "first-letter" or "first-line" when the selector targets one.
     public let pseudoElement: String?
 
     public func matches(_ node: XMLNode) -> Bool {
@@ -253,7 +253,7 @@ private struct SelectorScanner {
                 }
                 guard let name = identifier()?.lowercased() else { return nil }
                 switch name {
-                case "first-letter", "first-line":
+                case "first-letter", "first-line", "before", "after":
                     pseudoElement = name
                 case "first-child" where !isElement: result.pseudoClasses.append(.firstChild)
                 case "last-child" where !isElement: result.pseudoClasses.append(.lastChild)

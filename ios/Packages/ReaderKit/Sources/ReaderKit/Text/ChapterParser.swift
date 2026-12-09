@@ -7,7 +7,7 @@ public enum ChapterParser {
         let title = builder.blocks.first { block in
             if case .heading(let level) = block.kind { return level <= 3 }
             return false
-        }.map { $0.runs.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines) }
+        }.map { $0.runs.filter { !$0.isGenerated }.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines) }
             ?? dom.root.first { $0.name == "title" }.map { NavParser.collapse($0.textContent) }
         return ChapterContent(
             index: chapterIndex,
@@ -69,6 +69,39 @@ private final class ChapterBuilder {
         var indentLeft: Double
         var indentRight: Double
         var emitted = false
+        /// `blocks.count` when the element opened: blocks from here on are its content.
+        var firstBlock = 0
+    }
+
+    /// Vertical space waiting for the next block: margins collapse (the largest wins) until
+    /// padding or an element's height separates them.
+    struct Spacing {
+        var margin = 0.0
+        var fixed = 0.0
+
+        var total: Double { fixed + margin }
+
+        mutating func add(margin m: Double, padding: Double) {
+            margin = max(margin, m)
+            if padding > 0 {
+                fixed += margin + padding
+                margin = 0
+            }
+        }
+    }
+
+    /// What a percentage width resolves against inside an element with a set width.
+    enum WidthBasis {
+        case points(Double)
+        /// A fraction of the text column.
+        case fraction(Double)
+
+        func scaled(_ factor: Double) -> WidthBasis {
+            switch self {
+            case .points(let p): return .points(p * factor)
+            case .fraction(let f): return .fraction(f * factor)
+            }
+        }
     }
 
     let dom: ChapterDOM
@@ -81,6 +114,8 @@ private final class ChapterBuilder {
     private var contexts: [Context] = []
     private var runs: [InlineRun] = []
     private var pendingBreak = false
+    private var pendingTop = Spacing()
+    private var widths: [WidthBasis] = []
 
     private static let footnoteTypes: Set<String> = ["footnote", "endnote", "rearnote", "doc-footnote", "doc-endnote", "doc-rearnote"]
 
@@ -139,7 +174,7 @@ private final class ChapterBuilder {
             let ref = ImageRef(
                 href: ZipContainer.resolve(href: src, relativeTo: dom.basePath),
                 alt: node.attribute("alt"),
-                width: style.width ?? node.attribute("width").flatMap(CSSLength.parse),
+                width: resolvedWidth(style.width ?? node.attribute("width").flatMap(CSSLength.parse)),
                 height: style.height ?? node.attribute("height").flatMap(CSSLength.parse)
             )
             runs.append(InlineRun(text: "\u{FFFC}", canonicalRange: range, style: style, link: link, isNoteRef: false, image: ref))
@@ -152,11 +187,17 @@ private final class ChapterBuilder {
                 var ruleStyle = style
                 ruleStyle.marginLeft = ctx.indentLeft
                 ruleStyle.marginRight = ctx.indentRight
+                pendingTop.add(margin: style.marginTop, padding: 0)
+                ruleStyle.marginTop = pendingTop.total
+                pendingTop = Spacing()
                 blocks.append(Block(kind: .rule, style: ruleStyle, runs: [], canonicalRange: NSRange(location: canonicalCount, length: 0), breakBefore: takeBreak(style.breakBefore), breakAfter: style.breakAfter, id: node.id))
                 if style.breakAfter { pendingBreak = true }
             }
             return
         }
+
+        let setsWidth = pushWidth(style)
+        defer { if setsWidth { widths.removeLast() } }
 
         var childLink = link
         var childNoteRef = isNoteRef
@@ -173,6 +214,8 @@ private final class ChapterBuilder {
             flush()
             let savedBlocks = blocks
             let savedBreak = pendingBreak
+            let savedTop = pendingTop
+            pendingTop = Spacing()
             blocks = []
             contexts.append(Context(style: style, kind: .paragraph, id: nil, indentLeft: 0, indentRight: 0))
             for child in node.children {
@@ -183,6 +226,7 @@ private final class ChapterBuilder {
             footnotes[id] = Footnote(id: id, blocks: blocks)
             blocks = savedBlocks
             pendingBreak = savedBreak
+            pendingTop = savedTop
             return
         }
 
@@ -202,14 +246,19 @@ private final class ChapterBuilder {
                 kind: kind(for: node, style: style),
                 id: node.id,
                 indentLeft: parent.indentLeft + style.marginLeft + style.paddingLeft,
-                indentRight: parent.indentRight + style.marginRight + style.paddingRight
+                indentRight: parent.indentRight + style.marginRight + style.paddingRight,
+                firstBlock: blocks.count
             )
+            pendingTop.add(margin: style.marginTop, padding: style.paddingTop)
             contexts.append(context)
+            addGenerated("before", node: node, style: style, link: childLink)
             for child in node.children {
                 walk(child, parentStyle: style, inPre: childInPre, hidden: false, link: childLink, isNoteRef: childNoteRef)
             }
+            addGenerated("after", node: node, style: style, link: childLink)
             flush()
             contexts.removeLast()
+            close(context)
             if style.breakAfter {
                 pendingBreak = true
                 if !blocks.isEmpty { blocks[blocks.count - 1].breakAfter = true }
@@ -222,9 +271,83 @@ private final class ChapterBuilder {
                 walk(child, parentStyle: style, inPre: childInPre, hidden: hiddenHere, link: childLink, isNoteRef: childNoteRef)
             }
         case .inline, .none:
+            if !hiddenHere { addGenerated("before", node: node, style: style, link: childLink) }
             for child in node.children {
                 walk(child, parentStyle: style, inPre: childInPre, hidden: hiddenHere, link: childLink, isNoteRef: childNoteRef)
             }
+            if !hiddenHere { addGenerated("after", node: node, style: style, link: childLink) }
+        }
+    }
+
+    /// `::before` / `::after` text: shown, but not part of the canonical text.
+    private func addGenerated(_ pseudo: String, node: XMLNode, style: ComputedStyle, link: String?) {
+        guard let (text, generatedStyle) = resolver.generatedContent(pseudo, for: node, style: style) else { return }
+        let shown = generatedStyle.preservesWhitespace ? text : ChapterParser.collapseWhitespace(text)
+        guard !shown.isEmpty else { return }
+        runs.append(InlineRun(text: shown, canonicalRange: NSRange(location: canonicalCount, length: 0), style: generatedStyle, link: link, isNoteRef: false, image: nil))
+    }
+
+    /// Ends a block element: its bottom padding, margin and min-height go below its last
+    /// block, or wait for the next block when it showed nothing.
+    private func close(_ context: Context) {
+        let style = context.style
+        guard blocks.count > context.firstBlock else {
+            var height = style.minHeight
+            if let h = style.height {
+                if case .percent = h {} else { height = max(height, h.points(fontSize: style.fontSize, rootFontSize: 16)) }
+            }
+            pendingTop.add(margin: 0, padding: style.paddingBottom + height)
+            pendingTop.add(margin: style.marginBottom, padding: 0)
+            return
+        }
+        var extra = 0.0
+        if style.minHeight > 0 {
+            let used = style.paddingTop + Self.estimatedHeight(blocks[context.firstBlock...]) + style.paddingBottom
+            extra = max(0, style.minHeight - used)
+        }
+        var last = blocks[blocks.count - 1]
+        if style.paddingBottom > 0 || extra > 0 {
+            last.style.marginBottom += style.paddingBottom + extra + style.marginBottom
+        } else {
+            last.style.marginBottom = max(last.style.marginBottom, style.marginBottom)
+        }
+        blocks[blocks.count - 1] = last
+    }
+
+    /// A rough height for blocks of text, for `min-height`: lines of half-em-wide characters.
+    static func estimatedHeight(_ blocks: ArraySlice<Block>) -> Double {
+        var total = 0.0
+        for (i, block) in zip(blocks.indices, blocks) {
+            let size = block.runs.first?.style.fontSize ?? block.style.fontSize
+            let lineHeight = size * (block.style.lineHeight ?? 1.2)
+            let width = max(100, StyleResolver.assumedWidth - block.style.marginLeft - block.style.marginRight)
+            let characters = Double(block.runs.reduce(0) { $0 + $1.text.count })
+            let lines = max(1, (characters * size * 0.5 / width).rounded(.up))
+            total += block.style.marginTop + lines * lineHeight
+            if i < blocks.endIndex - 1 { total += block.style.marginBottom }
+        }
+        return total
+    }
+
+    private func pushWidth(_ style: ComputedStyle) -> Bool {
+        guard let width = style.width else { return false }
+        switch width {
+        case .zero:
+            return false
+        case .percent(let p):
+            widths.append(widths.last?.scaled(p / 100) ?? .fraction(p / 100))
+        default:
+            widths.append(.points(width.points(fontSize: style.fontSize, rootFontSize: 16)))
+        }
+        return true
+    }
+
+    /// An image's percentage width, made relative to the column when an ancestor sets a width.
+    private func resolvedWidth(_ width: CSSLength?) -> CSSLength? {
+        guard let width, case .percent(let p) = width, let basis = widths.last else { return width }
+        switch basis.scaled(p / 100) {
+        case .points(let points): return .px(points)
+        case .fraction(let f): return .percent(f * 100)
         }
     }
 
@@ -326,17 +449,19 @@ private final class ChapterBuilder {
             runs.removeLast()
             if !trimmed.text.isEmpty { runs.append(trimmed) }
         }
-        while let first = runs.first, first.isGenerated { runs.removeFirst() }
+        while let first = runs.first, first.isGenerated, first.text == "\t" { runs.removeFirst() }
         guard !runs.isEmpty, var context = contexts.last else { return }
 
         var style = context.style
         style.marginLeft = context.indentLeft
         style.marginRight = context.indentRight
         var kind = context.kind
-        if context.emitted {
-            if case .listItem = kind { kind = .paragraph }
-            style.marginTop = 0
-        }
+        if context.emitted, case .listItem = kind { kind = .paragraph }
+        // The element's own top margin is in `pendingTop` with its ancestors'; its bottom
+        // margin is added when it closes.
+        style.marginTop = pendingTop.total
+        style.marginBottom = 0
+        pendingTop = Spacing()
         let visible = runs.filter { !($0.text.trimmingCharacters(in: .whitespaces).isEmpty && $0.image == nil) }
         if !visible.isEmpty, visible.allSatisfy({ $0.image != nil }) { kind = .image }
 

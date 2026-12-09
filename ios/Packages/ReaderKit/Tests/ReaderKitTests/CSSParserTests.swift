@@ -29,7 +29,7 @@ final class CSSParserTests: XCTestCase {
         XCTAssertTrue(CSSSelector.parse("p:not(.first)")!.matches(ps[1]))
         XCTAssertEqual(CSSSelector.parse("p::first-letter")?.pseudoElement, "first-letter")
         XCTAssertNil(CSSSelector.parse("p:nth-child(2n)"))
-        XCTAssertNil(CSSSelector.parse("p::before"))
+        XCTAssertEqual(CSSSelector.parse("p::before")?.pseudoElement, "before")
     }
 
     func testEpubTypeAttributeSelector() throws {

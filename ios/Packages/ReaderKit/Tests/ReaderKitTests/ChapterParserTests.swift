@@ -52,5 +52,52 @@ final class ChapterParserTests: XCTestCase {
         XCTAssertNotNil(c.footnotes["n1"])
         XCTAssertNotNil(c.anchors["e1"])
     }
-}
 
+    func testBeforeAndAfterContentIsShownButNotCanonical() throws {
+        let c = try content("<h1 class='title open close'>48</h1><p>Text</p>", css: ".open:before { content: \"[ \" } .close::after { content: ' ]' }")
+        XCTAssertEqual(c.canonicalText, "48Text")
+        XCTAssertEqual(c.blocks[0].runs.map(\.text), ["[ ", "48", " ]"])
+        XCTAssertTrue(c.blocks[0].runs[0].isGenerated)
+        XCTAssertEqual(c.blocks[0].canonicalRange, NSRange(location: 0, length: 2))
+        XCTAssertEqual(c.title, "48")
+    }
+
+    func testContentValuesStringsEscapesQuotesAndAttr() {
+        let node = XMLNode(name: "a", attributes: ["title": "T"])
+        XCTAssertEqual(StyleResolver.contentText(#""\201C" attr(title) open-quote 'x'"#, node: node), "\u{201C}T\u{201C}x")
+        XCTAssertNil(StyleResolver.contentText("none", node: node))
+        XCTAssertEqual(StyleResolver.contentText("counter(chapter)", node: node), "")
+    }
+
+    func testChapterOpenerSpacingComesFromContainerPaddingAndMinHeight() throws {
+        let css = """
+        .heading { display: block; margin-bottom: 2em; min-height: 12em; text-align: center }
+        .contents { display: block; padding-top: 3em }
+        .number-block { display: block; min-height: 1.65em }
+        .title { display: block; font-size: 1em; line-height: 1.2; margin: 0 }
+        p { margin: 0 }
+        """
+        let c = try content("<div class='heading'><div class='contents'><div><div class='number-block'></div><div><h1 class='title'>48</h1></div></div></div></div><p>Body</p>", css: css)
+        XCTAssertEqual(c.blocks.count, 2)
+        XCTAssertEqual(c.blocks[0].style.marginTop, 3 * 16 + 1.65 * 16, accuracy: 0.01) // padding, then the empty box's height
+        // min-height 12em less what the heading used (74.4 above plus one 19.2pt line), then the 2em margin.
+        XCTAssertEqual(c.blocks[0].style.marginBottom, (192 - 93.6) + 32, accuracy: 0.01)
+        XCTAssertEqual(c.blocks[1].style.marginTop, 0)
+    }
+
+    func testNestedMarginsCollapseIntoTheFirstBlock() throws {
+        let c = try content("<div style='margin-top: 20px; margin-bottom: 30px'><p style='margin: 10px 0'>One</p></div><p style='margin: 5px 0'>Two</p>")
+        XCTAssertEqual(c.blocks[0].style.marginTop, 20)
+        XCTAssertEqual(c.blocks[0].style.marginBottom, 30)
+        XCTAssertEqual(c.blocks[1].style.marginTop, 5)
+    }
+
+    func testImagePercentWidthResolvesAgainstInlineBlockAncestors() throws {
+        let css = ".block { display: inline-block; width: 11.2em } .size { display: inline-block; width: 28.1% } img { width: 100% }"
+        let c = try content("<div><span class='block'><span class='size'><img src='rule.svg'/></span></span></div><p><img src='wide.png' style='width: 50%'/></p>", css: css)
+        let ornament = try XCTUnwrap(c.blocks[0].runs.first?.image)
+        guard case .px(let width) = ornament.width else { return XCTFail("expected an absolute width, got \(String(describing: ornament.width))") }
+        XCTAssertEqual(width, 11.2 * 16 * 0.281, accuracy: 0.01)
+        XCTAssertEqual(c.blocks[1].runs.first?.image?.width, .percent(50)) // no sized ancestor: still a share of the column
+    }
+}

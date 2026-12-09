@@ -66,6 +66,10 @@ public struct ChapterText {
     /// Element id -> canonical offset.
     public let anchors: [String: Int]
     public let footnotes: [String: NSAttributedString]
+    /// Space above the first line of a page that starts at this rendered offset (the chapter
+    /// start or a forced break). TextKit drops paragraph spacing at the top of its text, so
+    /// the layout reserves this space itself.
+    public var topSpacing: [Int: Double] = [:]
 }
 
 /// Turns `ChapterContent` into attributed text in either layout mode.
@@ -93,7 +97,8 @@ public struct Typesetter {
             offsetMap: OffsetMap(pairs: main.pairs, renderedLength: main.string.length, canonicalLength: content.canonicalLength),
             pageBreaksBefore: main.breaks,
             anchors: content.anchors,
-            footnotes: notes
+            footnotes: notes,
+            topSpacing: main.topSpacing
         )
     }
 
@@ -101,22 +106,29 @@ public struct Typesetter {
         let string: NSAttributedString
         let pairs: [(rendered: Int, canonical: Int, length: Int)]
         let breaks: [Int]
+        let topSpacing: [Int: Double]
     }
 
     private func build(_ blocks: [Block], contentSize: CGSize) -> Built {
         let out = NSMutableAttributedString()
         var pairs: [(rendered: Int, canonical: Int, length: Int)] = []
         var breaks: [Int] = []
+        var topSpacing: [Int: Double] = [:]
         var previous: Block?
         var previousFullPage = false
 
         for (index, block) in blocks.enumerated() {
             let start = out.length
             let fullPage = isFullPageImage(block, contentSize: contentSize)
-            if start > 0, block.breakBefore || previous?.breakAfter == true || fullPage || previousFullPage {
-                breaks.append(start)
+            let startsPage = start == 0 || block.breakBefore || previous?.breakAfter == true || fullPage || previousFullPage
+            if start > 0, startsPage { breaks.append(start) }
+            var paragraph = fitted(paragraphStyle(for: block, previous: previous, fullPage: fullPage), pageHeight: contentSize.height)
+            if startsPage, paragraph.paragraphSpacingBefore > 0 {
+                topSpacing[start] = Double(paragraph.paragraphSpacingBefore)
+                let moved = paragraph.mutableCopy() as! NSMutableParagraphStyle
+                moved.paragraphSpacingBefore = 0
+                paragraph = moved
             }
-            let paragraph = fitted(paragraphStyle(for: block, previous: previous, fullPage: fullPage), pageHeight: contentSize.height)
 
             if case .listItem(let marker) = block.kind, !marker.isEmpty {
                 let attrs = attributes(for: block.runs.first?.style ?? block.style, block: block, paragraph: paragraph, link: nil, noteRef: false)
@@ -130,13 +142,11 @@ public struct Typesetter {
             for run in block.runs {
                 let location = out.length
                 if let image = run.image {
+                    // An image that can't be drawn shows nothing, not the system's file icon.
+                    guard let picture = images?.image(href: image.href) else { continue }
                     let attachment = NSTextAttachment()
-                    if let picture = images?.image(href: image.href) {
-                        attachment.image = picture
-                        attachment.bounds = CGRect(origin: .zero, size: imageSize(picture.size, ref: image, block: block, contentSize: contentSize, fullPage: fullPage, lineHeightMultiple: paragraph.lineHeightMultiple))
-                    } else {
-                        attachment.bounds = .zero
-                    }
+                    attachment.image = picture
+                    attachment.bounds = CGRect(origin: .zero, size: imageSize(picture.size, ref: image, block: block, contentSize: contentSize, fullPage: fullPage, lineHeightMultiple: paragraph.lineHeightMultiple))
                     let piece = NSMutableAttributedString(attributedString: NSAttributedString(attachment: attachment))
                     piece.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: piece.length))
                     if let link = run.link { piece.addAttribute(.link, value: link, range: NSRange(location: 0, length: piece.length)) }
@@ -145,7 +155,12 @@ public struct Typesetter {
                     var text = run.text
                     if block.kind == .preformatted { text = text.replacingOccurrences(of: "\n", with: "\u{2028}") }
                     text = transformed(text, run.style.textTransform)
-                    out.append(NSAttributedString(string: text, attributes: attributes(for: run.style, block: block, paragraph: paragraph, link: run.link, noteRef: run.isNoteRef)))
+                    let attrs = attributes(for: run.style, block: block, paragraph: paragraph, link: run.link, noteRef: run.isNoteRef)
+                    if run.style.smallCaps, let font = attrs[.font] as? PlatformFont, !fonts.hasSmallCaps(font) {
+                        out.append(Self.syntheticSmallCaps(text, attributes: attrs, font: font))
+                    } else {
+                        out.append(NSAttributedString(string: text, attributes: attrs))
+                    }
                 }
                 if !run.isGenerated {
                     pairs.append((rendered: location, canonical: run.canonicalRange.location, length: run.canonicalRange.length))
@@ -160,7 +175,7 @@ public struct Typesetter {
             previous = block
             previousFullPage = fullPage
         }
-        return Built(string: out, pairs: pairs, breaks: breaks)
+        return Built(string: out, pairs: pairs, breaks: breaks, topSpacing: topSpacing)
     }
 
     // MARK: - Paragraphs
@@ -197,8 +212,16 @@ public struct Typesetter {
         if block.kind == .image || block.kind == .rule {
             p.alignment = .center
             p.firstLineHeadIndent = s.marginLeft
-            p.paragraphSpacingBefore = fullPage ? 0 : 6
-            p.paragraphSpacing = fullPage ? 0 : 6
+            if fullPage {
+                p.paragraphSpacingBefore = 0
+                p.paragraphSpacing = 0
+            } else if style.mode == .publisher {
+                p.paragraphSpacingBefore = max(0, s.marginTop - (previous?.style.marginBottom ?? 0)) * style.sizeScale
+                p.paragraphSpacing = s.marginBottom * style.sizeScale
+            } else {
+                p.paragraphSpacingBefore = 6
+                p.paragraphSpacing = 6
+            }
             p.lineHeightMultiple = 1
             return p
         }
@@ -311,6 +334,33 @@ public struct Typesetter {
         let chroma = max(color.r, color.g, color.b) - min(color.r, color.g, color.b)
         if chroma < 0.12, color.luminance < 0.25 || color.luminance > 0.85 { return theme.text }
         return color.mixed(with: theme.text, amount: 0.3)
+    }
+
+    /// Small caps for a font without them: lowercase letters as capitals at 70% size, as
+    /// browsers do. Each character keeps its UTF-16 length so offsets still line up.
+    static func syntheticSmallCaps(_ text: String, attributes: [NSAttributedString.Key: Any], font: PlatformFont) -> NSAttributedString {
+        var smallAttributes = attributes
+        smallAttributes[.font] = FontRegistry.resized(font, to: font.pointSize * 0.7)
+        let out = NSMutableAttributedString()
+        var piece = ""
+        var pieceIsSmall = false
+        func emit() {
+            guard !piece.isEmpty else { return }
+            out.append(NSAttributedString(string: piece, attributes: pieceIsSmall ? smallAttributes : attributes))
+            piece = ""
+        }
+        for character in text {
+            let original = String(character)
+            let upper = original.uppercased()
+            let small = character.isLowercase && upper != original && upper.utf16.count == original.utf16.count
+            if small != pieceIsSmall {
+                emit()
+                pieceIsSmall = small
+            }
+            piece += small ? upper : original
+        }
+        emit()
+        return out
     }
 
     private func transformed(_ text: String, _ transform: TextTransform) -> String {

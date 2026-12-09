@@ -195,7 +195,10 @@ public final class EPUBDocument: @unchecked Sendable {
     public func image(href: String) -> PlatformImage? {
         let path = ZipContainer.normalize(href)
         if let cached = images.object(forKey: path as NSString) { return cached }
-        guard let data = try? zip.data(at: path), let image = PlatformImage(data: data) else { return nil }
+        guard let data = try? zip.data(at: path) else { return nil }
+        // UIImage can't read SVG; ornaments and dividers are often SVG.
+        let isSVG = path.lowercased().hasSuffix(".svg") || SVGRenderer.looksLikeSVG(data)
+        guard let image = isSVG ? SVGRenderer.image(from: data) : PlatformImage(data: data) else { return nil }
         images.setObject(image, forKey: path as NSString)
         return image
     }
