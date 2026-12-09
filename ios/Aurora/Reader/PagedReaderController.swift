@@ -19,9 +19,17 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private var currentRef: PageRef?
     private var pageSize: CGSize = .zero
     private var insets: UIEdgeInsets = .zero
-    private var pages: [PageRef: PageViewController] = [:]
+    /// Page controllers by layout and page, so a text container only ever has one text view.
+    private var pages: [PageKey: PageViewController] = [:]
     private var generation = 0
     private var isTransitioning = false
+    /// A jump or re-layout that finished while a page turn was animating.
+    private var deferredShow: (position: Position, animated: Bool, isJump: Bool)?
+
+    private struct PageKey: Hashable {
+        let layout: ObjectIdentifier
+        let page: Int
+    }
 
     init(session: BookSession, style: TextStyle, theme: ReaderTheme) {
         self.session = session
@@ -57,15 +65,21 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // Rotation, folding or unfolding: lay out again for the new page size, same place.
         pageSize = size
         insets = newInsets
-        pages.removeAll()
-        if let position = target ?? currentPosition { show(position, animated: false) }
+        if let position = target ?? currentPosition { show(position, animated: false, isJump: false) }
     }
 
     // MARK: - Navigation
 
+    /// Opens the book at a position (not a jump: it doesn't count as browsing).
+    func open(at position: Position) {
+        target = position
+        show(position, animated: false, isJump: false)
+    }
+
+    /// Jumps to a position from the contents or a link.
     func go(to position: Position, animated: Bool) {
         target = position
-        show(position, animated: animated)
+        show(position, animated: animated, isJump: true)
     }
 
     func apply(style: TextStyle, theme: ReaderTheme) {
@@ -74,12 +88,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         self.theme = theme
         guard isViewLoaded else { return }
         view.backgroundColor = theme.background.platformColor
-        pages.removeAll()
         session.invalidateLayouts()
         let (size, newInsets) = metrics()
         pageSize = size
         insets = newInsets
-        if let position = target ?? currentPosition { show(position, animated: false) }
+        if let position = target ?? currentPosition { show(position, animated: false, isJump: false) }
     }
 
     func goForward() { turn(forward: true) }
@@ -99,11 +112,18 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                 self.pager.setViewControllers([next], direction: .forward, animated: false)
                 self.isTransitioning = false
                 self.didLand(on: next)
+                self.runDeferredShow()
             }
         }
     }
 
-    private func show(_ position: Position, animated: Bool) {
+    private func runDeferredShow() {
+        guard let pending = deferredShow else { return }
+        deferredShow = nil
+        show(pending.position, animated: pending.animated, isJump: pending.isJump)
+    }
+
+    private func show(_ position: Position, animated: Bool, isJump: Bool) {
         guard pageSize != .zero, session.document.readingOrder.indices.contains(position.index) else { return }
         generation += 1
         let token = generation
@@ -113,11 +133,16 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         Task {
             let layout = await session.layout(at: position.index, style: style, theme: theme, pageSize: size)
             guard token == generation else { return }
+            // Never swap pages under a turn in progress; finish it first.
+            guard !isTransitioning else {
+                deferredShow = (position, animated, isJump)
+                return
+            }
             let ref = PageRef(chapter: position.index, page: layout.page(containingCanonical: position.offset))
             let page = pageController(ref, layout: layout)
             let backwards = currentRef.map { (ref.chapter, ref.page) < ($0.chapter, $0.page) } ?? false
             pager.setViewControllers([page], direction: backwards ? .reverse : .forward, animated: animated)
-            settle(on: page, exact: position)
+            settle(on: page, exact: position, isJump: isJump)
         }
     }
 
@@ -141,20 +166,38 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     /// Records where the reader is and reports it.
-    private func settle(on page: PageViewController, exact: Position?) {
+    private func settle(on page: PageViewController, exact: Position?, isJump: Bool = false) {
         let ref = page.ref
         let href = session.document.readingOrder[ref.chapter].href
         var position = Position(index: ref.chapter, offset: page.layout.canonicalStart(ofPage: ref.page), href: href)
-        if let exact, exact.index == ref.chapter, page.layout.page(containingCanonical: exact.offset) == ref.page {
+        let isLastPage = ref.chapter == session.document.readingOrder.count - 1 && ref.page == page.layout.pageCount - 1
+        if isLastPage, let length = session.cachedContent(at: ref.chapter)?.canonicalLength {
+            // The last page of the book is the end of it: 100%, so the book counts as finished.
+            position = Position(index: ref.chapter, offset: length, href: href)
+        } else if let exact, exact.index == ref.chapter, page.layout.page(containingCanonical: exact.offset) == ref.page {
             position = Position(index: exact.index, offset: exact.offset, href: href)
         }
         currentRef = ref
         currentPosition = position
-        onPositionChange?(position, info(for: ref, layout: page.layout, position: position))
+        var pageInfo = info(for: ref, layout: page.layout, position: position)
+        pageInfo.isJump = isJump
+        onPositionChange?(position, pageInfo)
 
         session.evictLayouts(keeping: ref.chapter, style: style, theme: theme, pageSize: pageSize)
-        pages = pages.filter { abs($0.key.chapter - ref.chapter) <= 1 }
+        evictPages(around: page)
         session.prefetch(around: ref.chapter, style: style, theme: theme, pageSize: pageSize)
+    }
+
+    /// Keeps the pages the pager can reach next: two either side in this chapter, and the
+    /// edge pages of the neighbouring chapters in the current style.
+    private func evictPages(around current: PageViewController) {
+        pages = pages.filter { _, page in
+            if page.layout === current.layout { return abs(page.ref.page - current.ref.page) <= 2 }
+            guard abs(page.ref.chapter - current.ref.chapter) == 1,
+                  session.cachedLayout(at: page.ref.chapter, style: style, theme: theme, pageSize: pageSize) === page.layout
+            else { return false }
+            return page.ref.page <= 1 || page.ref.page >= page.layout.pageCount - 2
+        }
     }
 
     private func info(for ref: PageRef, layout: ChapterLayout, position: Position) -> PageInfo {
@@ -182,10 +225,14 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     private func pageController(_ ref: PageRef, layout: ChapterLayout) -> PageViewController {
-        if let cached = pages[ref], cached.layout === layout { return cached }
+        let key = PageKey(layout: ObjectIdentifier(layout), page: ref.page)
+        if let cached = pages[key], cached.layout === layout {
+            cached.insets = insets
+            return cached
+        }
         let footer = layout.pageCount > 1 ? "\(ref.page + 1) of \(layout.pageCount)" : ""
         let page = PageViewController(layout: layout, ref: ref, theme: theme, footer: footer, insets: insets)
-        pages[ref] = page
+        pages[key] = page
         return page
     }
 
@@ -238,8 +285,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
         isTransitioning = false
-        guard completed, let shown = pageViewController.viewControllers?.first else { return }
-        didLand(on: shown)
+        if completed, let shown = pageViewController.viewControllers?.first { didLand(on: shown) }
+        runDeferredShow()
     }
 
     // MARK: - Taps

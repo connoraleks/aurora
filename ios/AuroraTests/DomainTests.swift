@@ -77,6 +77,31 @@ final class ProgressPolicyTests: XCTestCase {
     }
 }
 
+final class BrowsingGuardTests: XCTestCase {
+    func testPageTurnsAndSmallJumpsCountAsReading() {
+        var guardrail = BrowsingGuard()
+        XCTAssertTrue(guardrail.record(percent: 40.1, readingPercent: 40, isJump: false))
+        XCTAssertTrue(guardrail.record(percent: 41, readingPercent: 40.1, isJump: true))
+        XCTAssertFalse(guardrail.isBrowsing)
+    }
+
+    func testFarJumpIsBrowsingUntilThreeTurns() {
+        var guardrail = BrowsingGuard()
+        XCTAssertFalse(guardrail.record(percent: 97, readingPercent: 40, isJump: true))
+        XCTAssertFalse(guardrail.record(percent: 97.2, readingPercent: 40, isJump: false))
+        XCTAssertFalse(guardrail.record(percent: 97.4, readingPercent: 40, isJump: false))
+        XCTAssertTrue(guardrail.record(percent: 97.6, readingPercent: 40, isJump: false))
+        XCTAssertFalse(guardrail.isBrowsing)
+    }
+
+    func testJumpingBackHomeEndsBrowsing() {
+        var guardrail = BrowsingGuard()
+        XCTAssertFalse(guardrail.record(percent: 97, readingPercent: 40, isJump: true))
+        XCTAssertTrue(guardrail.record(percent: 40, readingPercent: 40, isJump: true))
+        XCTAssertFalse(guardrail.isBrowsing)
+    }
+}
+
 final class PaceTrackerTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_000_000)
 

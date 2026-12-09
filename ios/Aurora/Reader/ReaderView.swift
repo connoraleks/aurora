@@ -171,7 +171,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         }
         controller.onTapCenter = onTapCenter
         model.controller = controller
-        controller.go(to: model.initialPosition ?? Position(index: 0, offset: 0), animated: false)
+        controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))
         return controller
     }
 

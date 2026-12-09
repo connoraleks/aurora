@@ -116,7 +116,7 @@ public struct Typesetter {
             if start > 0, block.breakBefore || previous?.breakAfter == true || fullPage || previousFullPage {
                 breaks.append(start)
             }
-            let paragraph = paragraphStyle(for: block, previous: previous, fullPage: fullPage)
+            let paragraph = fitted(paragraphStyle(for: block, previous: previous, fullPage: fullPage), pageHeight: contentSize.height)
 
             if case .listItem(let marker) = block.kind, !marker.isEmpty {
                 let attrs = attributes(for: block.runs.first?.style ?? block.style, block: block, paragraph: paragraph, link: nil, noteRef: false)
@@ -133,7 +133,7 @@ public struct Typesetter {
                     let attachment = NSTextAttachment()
                     if let picture = images?.image(href: image.href) {
                         attachment.image = picture
-                        attachment.bounds = CGRect(origin: .zero, size: imageSize(picture.size, ref: image, block: block, contentSize: contentSize, fullPage: fullPage))
+                        attachment.bounds = CGRect(origin: .zero, size: imageSize(picture.size, ref: image, block: block, contentSize: contentSize, fullPage: fullPage, lineHeightMultiple: paragraph.lineHeightMultiple))
                     } else {
                         attachment.bounds = .zero
                     }
@@ -173,6 +173,16 @@ public struct Typesetter {
         case 4: return 1.1
         default: return 1
         }
+    }
+
+    /// Keeps a block's spacing from pushing a single line off the page.
+    private func fitted(_ style: NSParagraphStyle, pageHeight: CGFloat) -> NSParagraphStyle {
+        let cap = pageHeight * 0.25
+        guard style.paragraphSpacingBefore > cap || style.paragraphSpacing > cap else { return style }
+        let p = style.mutableCopy() as! NSMutableParagraphStyle
+        p.paragraphSpacingBefore = min(p.paragraphSpacingBefore, cap)
+        p.paragraphSpacing = min(p.paragraphSpacing, cap)
+        return p
     }
 
     private func paragraphStyle(for block: Block, previous: Block?, fullPage: Bool) -> NSParagraphStyle {
@@ -325,14 +335,15 @@ public struct Typesetter {
         guard block.kind == .image, let ref = block.runs.first(where: { $0.image != nil })?.image,
               let picture = images?.image(href: ref.href)
         else { return false }
-        if block.breakBefore { return true }
         let natural = picture.size
         guard natural.width > 0, natural.height > 0 else { return false }
         let fitted = natural.height * min(1, availableWidth(block, contentSize: contentSize) / natural.width)
-        return fitted >= contentSize.height * 0.7
+        // A page break before a big image (a cover, a map) makes it a page of its own; a small
+        // ornament after a break just opens the chapter.
+        return fitted >= contentSize.height * (block.breakBefore ? 0.5 : 0.7)
     }
 
-    private func imageSize(_ natural: CGSize, ref: ImageRef, block: Block, contentSize: CGSize, fullPage: Bool) -> CGSize {
+    private func imageSize(_ natural: CGSize, ref: ImageRef, block: Block, contentSize: CGSize, fullPage: Bool, lineHeightMultiple: CGFloat) -> CGSize {
         guard natural.width > 0, natural.height > 0 else { return .zero }
         let maxWidth = availableWidth(block, contentSize: contentSize)
         var width = natural.width
@@ -344,7 +355,10 @@ public struct Typesetter {
             height = h.points(fontSize: block.style.fontSize, rootFontSize: 16, percentOf: contentSize.height)
             width = height * natural.width / natural.height
         }
-        let maxHeight = contentSize.height * (fullPage ? 0.9 : 0.7)
+        // The line holding the image is taller than the image by the line-height multiple, and
+        // that whole line has to fit on one page.
+        let multiple = max(1, Double(lineHeightMultiple))
+        let maxHeight = contentSize.height * (fullPage ? 0.9 : 0.7) / multiple
         let scale = min(1, maxWidth / width, maxHeight / height)
         return CGSize(width: (width * scale).rounded(.down), height: (height * scale).rounded(.down))
     }

@@ -78,7 +78,19 @@ public final class ChapterLayout {
             let chars = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
             let laidOutEnd = pages.count > firstPage ? NSMaxRange(pages[pages.count - 1].range) - segment.location : 0
             if chars.length == 0 {
-                // Nothing more fits (an oversized glyph): keep the rest on the last page so offsets still resolve.
+                // The next line is taller than a page (a huge glyph or image). Give it a page of
+                // its own, clipped at the bottom, and carry on so the rest of the chapter shows.
+                manager.removeTextContainer(at: manager.textContainers.count - 1)
+                if let tall = oversizedLineContainer(manager) {
+                    let tallChars = manager.characterRange(forGlyphRange: manager.glyphRange(for: tall), actualGlyphRange: nil)
+                    let start = segment.location + max(tallChars.location, laidOutEnd)
+                    let end = segment.location + NSMaxRange(tallChars)
+                    pages.append(Page(range: NSRange(location: start, length: end - start), manager: manager, container: tall))
+                    if NSMaxRange(tallChars) >= storage.length { break }
+                    continue
+                }
+                manager.addTextContainer(container)
+                // Nothing fits at all: keep the rest on the last page so offsets still resolve.
                 if pages.count > firstPage {
                     manager.removeTextContainer(at: manager.textContainers.count - 1)
                     pages[pages.count - 1].range.length = NSMaxRange(segment) - pages[pages.count - 1].range.location
@@ -102,6 +114,25 @@ public final class ChapterLayout {
                 pages[pages.count - 1].range.length += last.range.length
             }
         }
+    }
+
+    /// A container holding exactly the next line, however tall, or nil if even that fails.
+    private func oversizedLineContainer(_ manager: NSLayoutManager) -> NSTextContainer? {
+        let container = NSTextContainer(size: CGSize(width: pageSize.width, height: 100_000))
+        container.lineFragmentPadding = 0
+        manager.addTextContainer(container)
+        let glyphs = manager.glyphRange(for: container)
+        guard glyphs.length > 0 else {
+            manager.removeTextContainer(at: manager.textContainers.count - 1)
+            return nil
+        }
+        let line = manager.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil)
+        container.size = CGSize(width: pageSize.width, height: line.maxY.rounded(.up))
+        guard manager.glyphRange(for: container).length > 0 else {
+            manager.removeTextContainer(at: manager.textContainers.count - 1)
+            return nil
+        }
+        return container
     }
 
     /// Rendered offsets shown on `page`, chapter-wide.

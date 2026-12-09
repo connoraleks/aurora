@@ -167,8 +167,9 @@ private final class ChapterBuilder {
         }
         let childInPre = inPre || node.name == "pre"
 
-        // Footnotes leave the flow and are kept for popovers.
-        if let id = node.id, node.name != "a", !node.semanticTypes.isDisjoint(with: Self.footnoteTypes) {
+        // Footnote asides leave the flow and are kept for popovers. Endnotes in lists or
+        // sections stay in the flow: they're a chapter of their own that readers page through.
+        if let id = node.id, node.name == "aside", !node.semanticTypes.isDisjoint(with: Self.footnoteTypes) {
             flush()
             let savedBlocks = blocks
             let savedBreak = pendingBreak

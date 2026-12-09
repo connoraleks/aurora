@@ -17,6 +17,8 @@ struct PageInfo {
     var bookPage: Int?
     var bookPageCount: Int?
     var isEstimate: Bool
+    /// True when the reader jumped here (contents, a link) rather than turning a page.
+    var isJump = false
 }
 
 /// One open book: the parsed EPUB, chapter contents and their page layouts, cached.

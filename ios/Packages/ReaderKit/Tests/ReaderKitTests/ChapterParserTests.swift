@@ -43,4 +43,14 @@ final class ChapterParserTests: XCTestCase {
         XCTAssertEqual(c.blocks[0].runs.map(\.text).joined(), "One two three")
         XCTAssertEqual(c.blocks[1].kind, .listItem(marker: "3."))
     }
+
+    func testEndnotesStayInTheFlowAndAsideFootnotesLeaveIt() throws {
+        let c = try content("<p>Text<a epub:type='noteref' href='#n1'>1</a></p><aside epub:type='footnote' id='n1'><p>Side</p></aside><ol><li epub:type='endnote' id='e1'><p>End text</p></li></ol>")
+        let flow = c.blocks.flatMap(\.runs).map(\.text).joined()
+        XCTAssertTrue(flow.contains("End text"))
+        XCTAssertFalse(flow.contains("Side"))
+        XCTAssertNotNil(c.footnotes["n1"])
+        XCTAssertNotNil(c.anchors["e1"])
+    }
 }
+

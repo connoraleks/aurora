@@ -8,7 +8,9 @@ final class PageViewController: UIViewController, UITextViewDelegate {
     let layout: ChapterLayout
     private let theme: ReaderTheme
     private let footer: String
-    private let insets: UIEdgeInsets
+    var insets: UIEdgeInsets {
+        didSet { if insets != oldValue, isViewLoaded { view.setNeedsLayout() } }
+    }
     private(set) var textView: UITextView!
     private let footerLabel = UILabel()
 

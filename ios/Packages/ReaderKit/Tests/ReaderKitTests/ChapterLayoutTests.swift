@@ -53,4 +53,41 @@ final class ChapterLayoutTests: XCTestCase {
         XCTAssertEqual(layout.pageCount, 1)
         XCTAssertEqual(layout.range(ofPage: 0).length, 0)
     }
+
+    /// Every page draws something and the pages draw all of the text.
+    private func assertEveryPageDraws(_ layout: ChapterLayout, length: Int, file: StaticString = #filePath, line: UInt = #line) {
+        var drawn = 0
+        for p in 0 ..< layout.pageCount {
+            let manager = layout.layoutManager(forPage: p)
+            let glyphs = manager.glyphRange(for: layout.textContainer(forPage: p))
+            XCTAssertGreaterThan(glyphs.length, 0, "page \(p) draws nothing", file: file, line: line)
+            drawn += manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil).length
+        }
+        XCTAssertEqual(drawn, length, "some text is never drawn", file: file, line: line)
+    }
+
+    func testInlineFigureWithCaptionFitsAtLargeLineSpacing() throws {
+        struct Big: ImageProvider { func image(href: String) -> PlatformImage? { solidImage(size: CGSize(width: 2000, height: 3000)) } }
+        var style = TextStyle()
+        style.mode = .aurora
+        style.lineHeight = 1.15 * 1.5
+        let c = try content("<p>Before</p><p><img src='map.png'/><br/>Caption</p><p>After the figure.</p>")
+        let text = typesetter(style, images: Big()).typeset(c, contentSize: page)
+        let layout = ChapterLayout.layout(text, pageSize: page)
+        assertEveryPageDraws(layout, length: text.attributed.length)
+    }
+
+    func testLineTallerThanThePageStillLetsTheRestOfTheChapterShow() {
+        let attributed = NSMutableAttributedString(string: "Huge\n", attributes: [.font: PlatformFont.systemFont(ofSize: 900)])
+        attributed.append(NSAttributedString(string: "The rest of the chapter.", attributes: [.font: PlatformFont.systemFont(ofSize: 17)]))
+        let text = ChapterText(
+            attributed: attributed,
+            offsetMap: OffsetMap(pairs: [(rendered: 0, canonical: 0, length: attributed.length)], renderedLength: attributed.length, canonicalLength: attributed.length),
+            pageBreaksBefore: [],
+            anchors: [:],
+            footnotes: [:]
+        )
+        let layout = ChapterLayout.layout(text, pageSize: page)
+        assertEveryPageDraws(layout, length: attributed.length)
+    }
 }

@@ -51,6 +51,7 @@ final class ReaderModel {
     @ObservationIgnored private var lastPosition: Position?
     @ObservationIgnored private var lastInfo: PageInfo?
     @ObservationIgnored private var pace: PaceTracker
+    @ObservationIgnored private var browsing = BrowsingGuard()
     @ObservationIgnored private var reading: ReadingSession?
     @ObservationIgnored private var lastActivity = Date()
 
@@ -123,6 +124,13 @@ final class ReaderModel {
         lastInfo = info
         if let progress = session?.progress { percent = progress.percent(at: position) }
         chapter = chapterTitle(for: position) ?? chapter
+        updatePages(info)
+        touchSession(at: now)
+
+        // A peek elsewhere in the book (contents, a link) isn't saved or synced until the
+        // reader settles in there; closing the book returns them to their place.
+        let readingPercent = library.book(id: bookId)?.percent ?? percent
+        guard browsing.record(percent: percent, readingPercent: readingPercent, isJump: info.isJump) else { return }
         let json = PositionCodec.encode(position)
         let percent = percent
         let chapter = chapter
@@ -131,11 +139,8 @@ final class ReaderModel {
             $0.percent = percent
             $0.chapter = chapter
         }
-
         pace.record(position: info.bookPage ?? info.pageInChapter, at: now)
         if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
-        updatePages(info)
-        touchSession(at: now)
         syncer?.positionChanged()
     }
 
@@ -143,6 +148,7 @@ final class ReaderModel {
     private func refreshProgress() {
         guard let position = lastPosition, let progress = session?.progress else { return }
         percent = progress.percent(at: position)
+        guard !browsing.isBrowsing else { return }
         let percent = percent
         library.update(bookId) { $0.percent = percent }
     }

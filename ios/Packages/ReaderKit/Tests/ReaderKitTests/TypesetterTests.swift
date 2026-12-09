@@ -55,4 +55,14 @@ final class TypesetterTests: XCTestCase {
         XCTAssertEqual(text.attributed.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? PlatformColor, ReaderTheme.night.text.platformColor)
         XCTAssertNotEqual(text.attributed.attribute(.foregroundColor, at: 5, effectiveRange: nil) as? PlatformColor, ReaderTheme.night.text.platformColor)
     }
+
+    func testSmallImageAfterAPageBreakIsNotAFullPageFigure() throws {
+        struct Small: ImageProvider { func image(href: String) -> PlatformImage? { solidImage(size: CGSize(width: 40, height: 40)) } }
+        let c = try content("<p>Before</p><div style='page-break-before:always'><img src='ornament.png'/></div><p>After</p>")
+        let text = typesetter(images: Small()).typeset(c, contentSize: page)
+        XCTAssertEqual(text.pageBreaksBefore.count, 1) // only the requested break, none after the ornament
+        let attachment = try XCTUnwrap(text.attributed.attribute(.attachment, at: text.pageBreaksBefore[0], effectiveRange: nil) as? NSTextAttachment)
+        XCTAssertEqual(attachment.bounds.height, 40, accuracy: 0.5)
+    }
 }
+
