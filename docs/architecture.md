@@ -5,7 +5,7 @@
 ```
  Web (Next.js)  ──cookie session──┐
                                   ├──►  Supabase  (Auth · Postgres + RLS · RPCs)
- Native app (phase 2) ──bearer────┘          ▲
+ iOS app (ios/) ──bearer──────────┘          ▲
                                              │ same access token
  /api/v1/* route handlers ───────────────────┘  (cookie or bearer, see src/lib/supabase/request.ts)
 ```
@@ -28,7 +28,7 @@
   once any other social login is offered.
 - **Web:** `@supabase/ssr` cookie session, refreshed in `src/proxy.ts` on every request. Pages use
   `getClaims()`, which verifies the JWT rather than trusting the cookie.
-- **Native (phase 2):** use `supabase-swift` (or `supabase-js` in a cross-platform shell) for the
+- **Native (phase 2):** the SwiftUI app in `ios/` (see `ios/README.md`) uses `supabase-swift` for the
   same email-code flow, then either query Supabase directly or call `/api/v1/*` with
   `Authorization: Bearer <access_token>`. OAuth redirects go to `aurora://auth-callback`, already in
   the redirect allow-list.

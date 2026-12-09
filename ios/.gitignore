@@ -1,0 +1,8 @@
+Aurora.xcodeproj/
+Config/Secrets.xcconfig
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+Aurora/Info.plist
