@@ -3,7 +3,9 @@ import SwiftUI
 
 struct ReaderView: View {
     @State private var model: ReaderModel
-    @State private var showsChrome = true
+    /// The book opens straight to the page, like Apple Books; a tap shows the menu. The page
+    /// is laid out once with the status bar hidden, so showing the menu never moves the text.
+    @State private var showsChrome = false
     @State private var showsContents = false
     @State private var showsSettings = false
     @Environment(\.dismiss) private var dismiss
@@ -20,6 +22,11 @@ struct ReaderView: View {
     }
 
     private var isDarkPage: Bool { model.theme.isDark }
+
+    private var isReady: Bool {
+        if case .ready = model.loadState { return true }
+        return false
+    }
 
     var body: some View {
         ZStack {
@@ -44,7 +51,8 @@ struct ReaderView: View {
                 .ignoresSafeArea()
             }
         }
-        .overlay(alignment: .top) { if showsChrome { topBar } }
+        // Until the book is open (or if it can't be), keep the close button reachable.
+        .overlay(alignment: .top) { if showsChrome || !isReady { topBar } }
         .overlay(alignment: .bottom) { if showsChrome { bottomBar } }
         .statusBarHidden(!showsChrome)
         .preferredColorScheme(isDarkPage ? .dark : .light)
