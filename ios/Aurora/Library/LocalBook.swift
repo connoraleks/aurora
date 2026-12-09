@@ -13,10 +13,14 @@ struct LocalBook: Codable, Identifiable, Hashable {
     var coverFileName: String?
     var addedAt: Date
     var lastOpenedAt: Date?
+    /// ReaderKit's stable key for the book (its unique identifier, or a hash of the file).
+    /// Highlights and bookmarks will be stored under it. Nil for books imported before ReaderKit.
+    var bookKey: String?
 
-    /// Readium `Locator` JSON for resuming exactly where the reader left off.
+    /// Where the reader left off: ReaderKit `PositionCodec` JSON (books opened before
+    /// ReaderKit hold a Readium `Locator`, migrated on first open).
     var lastLocatorJSON: String?
-    /// 0–100, from the locator's total progression.
+    /// 0–100, by characters read.
     var percent: Double = 0
     var chapter: String?
 
