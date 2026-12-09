@@ -1,0 +1,282 @@
+# Native ereader design
+
+Date: 2026-12-09. Status: proposed, waiting for Connor's approval.
+
+## Intent
+
+Connor wants the iPhone reader to feel like Apple Books: real pages that curl
+under your finger, typography that is ours rather than the publisher's, and
+the small things (page numbers, scrubber, highlights, notes, search, lookup)
+that make a reader feel finished. The current reader is Readium's web view:
+competent, but a rendered web page with a slide, and it makes him "miss Apple
+Books". He chose the biggest option deliberately ("go big or go home"): render
+the book natively instead of layering tricks on a web view.
+
+A native text pipeline also gives Aurora the plain text of every chapter, which
+is the foundation for the spoiler-safe AI companion ("story so far") Connor is
+most excited about, and for in-app search and club-shared highlights later.
+
+## Goals
+
+- Real page turns: an interactive, finger-following page curl like Apple Books,
+  plus slide and continuous scroll as alternatives.
+- Our typography: a font picker with previews, size, line spacing, margins,
+  justification, hyphenation, bold text; themes Paper, Sepia, Gray, Quiet,
+  Night, Auto; brightness in the reader.
+- Page numbers ("page 212 of 540"), a chapter scrubber, "back to where I was",
+  a Contents sheet with progress per chapter, bookmarks.
+- Selection with highlights (4 colours), notes, copy, Look Up, search in the
+  book, footnote popovers, tap-to-zoom images.
+- Keep everything that works today: resume position, progress sync to Aurora
+  (spoiler gate), pace and time left, reading sessions, keep awake, settings
+  persistence, linking a file to a shelf entry.
+- Fix the sync bug the audit found: a freshly linked book opens at the cover
+  and the first page turn overwrites the server's 62% with 0.3%.
+- Open a normal novel to its first page in under a second; a font change
+  re-lays the current chapter instantly and the rest in the background.
+- The engine is testable on Connor's Mac without an iOS Simulator (none is
+  installed), so parsing, layout and position maths get real unit tests.
+
+## Non-goals (for this project)
+
+- Fixed-layout EPUBs, comics (CBZ/CBR), PDF, audiobooks. Later phases.
+- Publisher CSS fidelity. We honour structure and emphasis, not the
+  publisher's layout (same stance as Apple Books with "publisher's default"
+  off). Embedded publisher fonts are a later option.
+- Vertical text, right-to-left books, MathML, interactive scripts, media
+  overlays.
+- Syncing highlights, notes and bookmarks to the server or clubs. They are
+  stored locally in a shape that can sync later (ids, timestamps, book
+  identifier, stable text positions).
+- A full VoiceOver reading experience beyond what UITextView gives for free.
+
+## Anti-goals
+
+- Anything that stores or shares book files beyond the device. Metadata,
+  positions, highlights only (AGENTS.md rule).
+- A reader that is pretty but loses your place: positions must survive font
+  changes, app updates and the migration from the Readium locators saved today.
+- A rewrite that stalls the social side for a month without anything on
+  Connor's phone. Each phase below ships to his phone as its own PR.
+
+## Constraints
+
+- iOS 17+, SwiftUI app in `ios/`, XcodeGen project, Swift 5 mode, builds on
+  Connor's MacBook through Remote Control (no simulator; tests must run on
+  macOS or on his iPhone).
+- Dependencies stay small and permissively licensed. Readium goes away.
+- Keep the Aurora API contract: progress is `percent` plus a chapter label and
+  a source `in_app`; `LocalBook.lastLocatorJSON` keeps its name but changes
+  format (see Positions).
+- The audit thread is not touching `ios/Aurora/Reader` or `ios/Aurora/Library`;
+  this project owns them. It is moving the Home brand row; avoid HomeView.
+
+## Approaches considered
+
+1. **Keep Readium, add a curl over snapshots.** Snapshot the current and next
+   page, animate a curl between the images, swap the live web view back in.
+   Cheapest (days), keeps Readium's EPUB handling. But the curl is a frozen
+   image, typography stays CSS in a web view, and the text is not ours (no
+   clean chapter text for AI, search or highlights without more web bridging).
+2. **Swap to a web paginator (foliate-js in WKWebView).** Same limits as 1 for
+   the curl and for native text; mostly swaps one web engine for another.
+3. **Native rendering with TextKit (chosen).** Parse the EPUB ourselves,
+   convert each chapter's XHTML into an attributed string, paginate with
+   TextKit, show pages in native views with UIPageViewController's curl. Real
+   pages, native selection and typography, plain text in hand. Highest
+   effort (weeks, phased) and we own HTML quirks from now on.
+
+Connor picked 3 after seeing the trade-offs.
+
+## Design
+
+### Package layout
+
+- `ios/Packages/ReaderKit`: a Swift package with no UIKit dependency in its
+  core, compiled for iOS and macOS so `swift test` runs on the Mac.
+  Targets: `ReaderKit` (EPUB, HTML to text, layout, positions, search) and
+  `ReaderKitTests` with fixture EPUBs built in tests (tiny, hand-made, no real
+  books committed).
+  Platform-specific types are aliased (`PlatformFont`, `PlatformColor`,
+  `PlatformImage`) so Foundation/TextKit code is shared.
+- `ios/Aurora/Reader`: the UIKit/SwiftUI reader (pages, chrome, sheets).
+- `ios/Aurora/Library`: importer and store switch from Readium to ReaderKit.
+- Dependencies: ZIPFoundation (MIT) for the container. Readium removed from
+  `project.yml`. OpenDyslexic (SIL OFL) bundled as a font asset.
+
+### EPUB parsing (ReaderKit.EPUB)
+
+- `EPUBDocument.open(url)`: reads `META-INF/container.xml`, the OPF
+  (metadata: title, authors, identifier, language, cover; manifest; spine
+  order), the navigation document (`nav.xhtml`, falling back to `toc.ncx`),
+  and exposes `readingOrder: [Resource]` (href, media type) and
+  `tableOfContents: [TOCEntry]` (title, href+fragment, children).
+- Resources are read lazily from the zip; images decoded on demand with a
+  small cache. Cover extraction for the library stays.
+- `isProtected` when `META-INF/encryption.xml` names anything but font
+  obfuscation; such books show today's DRM message. Obfuscated fonts are
+  ignored (we don't use embedded fonts).
+- EPUB 2 and 3; XHTML parsed with Foundation's `XMLParser` (EPUB XHTML is
+  well-formed XML); a lenient fallback repairs common breakage (unclosed
+  `<br>`, `&nbsp;` entities) before giving up on a chapter with a readable
+  error page rather than failing the book.
+
+### HTML to attributed text (ReaderKit.Typeset)
+
+- `ChapterText`: for one resource, an `NSAttributedString` plus a side table
+  of `Block`s (paragraph, heading level, list item, image, table-as-text,
+  horizontal rule, page break) and `Anchors` (element ids to character
+  offsets, for TOC fragments and footnote targets).
+- Semantics honoured: headings, paragraphs, emphasis/strong/italic/bold,
+  underline, strike, small caps (`font-variant`), superscript/subscript,
+  blockquote, lists (bullets and numbers), `pre`/`code`, `hr`, `br`, images
+  (block and inline), tables (rendered as stacked rows; good enough for
+  novels, flagged as a later improvement), `display: none`, text-align, and
+  `page-break-before/after` and `break-before` on block elements (start a new
+  page). Links keep their href; `epub:type="noteref"` and `role="doc-noteref"`
+  become footnote links; `aside epub:type="footnote"` blocks are hidden from
+  the flow and shown in a popover.
+- Styles come from a `TextStyle` (font family, base size, line height
+  multiplier, paragraph spacing or first-line indent, justification,
+  hyphenation, bold, theme colours). Publisher CSS is consulted only for the
+  properties above (a small CSS parser for element, class and id selectors,
+  no cascade beyond specificity order). Everything else is ours, which is
+  the point.
+- Images become `NSTextAttachment`s sized to the column width, capped at
+  70% of the page height; a figure taller than that gets its own page.
+- Result is cached per (resource, TextStyle hash) in memory; the structural
+  parse (DOM to blocks) is cached independently of style so a font change
+  only re-styles.
+
+### Pagination (ReaderKit.Layout)
+
+- TextKit 1: one `NSTextStorage` and `NSLayoutManager` per chapter, with one
+  `NSTextContainer` per page, added until all glyphs are laid out. This is
+  the classic multi-page pattern, deterministic, and it lets each page be a
+  non-editable `UITextView` sharing the layout manager, which gives native
+  selection, handles, edit menu, Look Up, link taps and accessibility for
+  free. TextKit 2 was considered: better paragraph rendering, but no
+  multi-container pagination; revisit if TextKit 1 hits a wall.
+- `PageLayout` for a chapter: `pageCount`, `range(ofPage:)`,
+  `page(containing: offset)`. Laid out on a background queue (the chapter's
+  layout objects are owned by that task until done; never shared across
+  threads). Current chapter first, then neighbours, then the rest idle-time.
+  Cache keyed by (resource, style hash, page size).
+- Book page numbers: sum of laid-out chapters' pages; chapters not yet laid
+  out are estimated from characters per page measured so far, shown as
+  "about 540 pages" until exact, like Apple Books.
+- Orientation or size change invalidates the cache and re-lays from the
+  current position.
+
+### Positions
+
+- `Position { readingOrderIndex: Int, offset: Int }`, offset in UTF-16 units
+  of the chapter's attributed text, which is stable across fonts, sizes and
+  page size. Stored on `LocalBook.lastLocatorJSON` as
+  `{"v":2,"index":3,"offset":1842,"href":"OEBPS/ch03.xhtml"}`.
+- Progress for Aurora: percent = (characters before this chapter + offset) /
+  total characters, computed from text lengths (every chapter's text length
+  is known after parsing, which is fast; layout isn't needed).
+- Migration from Readium locators (`v` absent): take `href` and
+  `locations.progression` and map to offset = progression × chapter length.
+- Opening a book: saved position wins; with none and a linked shelf entry at
+  a server percent above 0, open there (map percent to chapter + offset).
+- Sync policy (ProgressPolicy): forward moves sync as today. A backwards
+  move larger than 5 points or a jump of more than one chapter is treated as
+  browsing: it is not synced, and a "Jump back to where you were?" pill
+  returns the reader; the synced position only moves once the reader turns a
+  page past the old high-water mark or taps "Set as my position" (Apple
+  Books-style). Position changes while a sheet is open (TOC, search) do not
+  sync until the reader turns a page.
+
+### Reader UI (Aurora/Reader)
+
+- `ReaderView` (SwiftUI) hosts `PagedReaderController` (UIKit).
+- Page turn styles: Curl (`UIPageViewController(transitionStyle: .pageCurl)`,
+  interactive drag, tap-edge), Slide (`.scroll`), Scroll (continuous
+  vertical `UIScrollView` of chapter text views). Default Curl.
+- `PageViewController` shows one `(chapter, page)` as a `UITextView` in the
+  theme's colours with a footer "Chapter title · page 212 of 540" and nothing
+  else; the reader chrome overlays it.
+- Chrome, Apple Books-style: top bar (close, title, chapter; actions:
+  contents, bookmark, search, appearance), bottom scrubber: a slider over the
+  whole book with chapter tick marks, the current page label, and a "Back to
+  page 212" pill after a jump. Chrome fades with tap in the middle; edges
+  turn pages.
+- Contents sheet: chapters with a thin progress line each and a "You're here"
+  marker; Bookmarks and Highlights & Notes tabs in the same sheet.
+- Appearance sheet: themes row (Paper, Sepia, Gray, Quiet, Night, Auto),
+  brightness slider (`UIScreen.main.brightness`), font picker with the font's
+  name rendered in itself (New York, Charter, Georgia, Palatino, Iowan Old
+  Style, Baskerville, Times, San Francisco, Avenir, OpenDyslexic), size
+  stepper, line spacing, margins, justify toggle, hyphenate toggle, bold
+  toggle, page turn style, keep awake.
+- Selection: UITextView's own selection; the edit menu offers Highlight
+  (colour row: yellow, green, blue, pink), Note, Copy, Look Up
+  (`UIReferenceLibraryViewController`), Search Book, Share (text only).
+  Highlights are drawn by a `NSLayoutManager` subclass as rounded
+  background rects behind the text, so they never alter layout.
+- Highlights, notes, bookmarks: `Annotation { id, bookId, kind
+  (highlight|note|bookmark), position, length, colour, text excerpt, note,
+  createdAt, updatedAt }` in `annotations-<bookId>.json` under the library
+  folder. Tapping a highlight opens a small card to change colour, edit
+  note, delete.
+- Search: case-insensitive over chapter plain text with word snippets,
+  results grouped by chapter, tapping jumps and flashes the match.
+- Footnotes: tapping a noteref shows the note in a popover; other internal
+  links navigate with a back pill; external links open in Safari after a
+  confirmation.
+- Time left: PaceTracker switches from Readium positions to our pages
+  (seconds per page, same EMA); chapter and book time left as today.
+
+### Library changes
+
+- Importer and link sheet use `EPUBDocument` for title, authors, identifier,
+  ISBN, cover.
+- Library shows a cover grid with progress rings and a finished badge (phase
+  E); sort by recent, title, author.
+
+### Phases (each a PR to main, each run on Connor's phone)
+
+- **A. Engine at parity.** ReaderKit (EPUB, typeset, layout, positions,
+  tests). App switches to it with Slide turns, today's settings sheet, TOC,
+  progress sync, time left, sessions. Readium removed. Migration of saved
+  positions. This is the risky one; it ships first.
+- **B. Pages and chrome.** Curl and Scroll styles, Apple-style chrome,
+  scrubber with page numbers, back pill, Contents with progress, bookmarks,
+  the open-at-server-position fix and the browsing-vs-reading sync policy.
+- **C. Marking up.** Selection menu, highlights, notes, Look Up, search,
+  footnote popovers, image zoom, Highlights & Notes tab.
+- **D. Typography and themes.** Font picker with previews, bold, justify,
+  hyphenation, Gray and Quiet, brightness, auto Night by appearance.
+- **E. Library.** Cover grid, rings, sort, delete and reimport.
+
+### Testing
+
+- ReaderKit unit tests on macOS (`swift test` in the package on the Mac):
+  container and OPF parsing on hand-built fixtures, nav and NCX, XHTML to
+  blocks (headings, lists, footnotes, hidden elements, page breaks),
+  position maths (percent round trips, migration), pagination invariants
+  (pages cover all text with no overlap, page(containing:) is the inverse of
+  range(ofPage:)), search snippets.
+- Device check per phase on Connor's iPhone with the EPUB he already has;
+  the cloud session can't run iOS code.
+
+### Left to the builder
+
+- Exact CSS subset and the lenient-XHTML repair list; grow them by testing
+  against real books Connor owns.
+- Page footer and scrubber visuals, animation timings, haptics.
+- Exact JSON for annotations and caching strategy details.
+- Whether chapter layout uses an actor or a serial queue.
+
+## Risks
+
+- Real-world EPUB HTML is messy; an unreadable chapter must degrade to a
+  clear error page, never a crash or a blank book.
+- TextKit 1 pagination of a very long chapter (hundreds of KB) could take a
+  second or two on older phones; mitigated by laying out from the current
+  position outward and showing a page skeleton.
+- UIPageViewController's curl needs the next page ready synchronously; the
+  data source returns a placeholder page while a chapter is still laying
+  out, replaced when done.
