@@ -12,7 +12,7 @@ const PLACEHOLDER_TONES = [
   ["#2f4f6b", "#0d1620"],
 ] as const;
 
-function toneFor(title: string) {
+export function toneFor(title: string) {
   let h = 0;
   for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return PLACEHOLDER_TONES[h % PLACEHOLDER_TONES.length];
