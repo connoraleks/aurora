@@ -72,20 +72,8 @@ export interface ClubDetail {
   name: string;
   description: string | null;
   myRole: ClubRole;
-  members: {
-    user_id: string;
-    role: ClubRole;
-    joined_at: string;
-    profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null;
-  }[];
-  invites: {
-    id: string;
-    code: string;
-    role: ClubRole;
-    expires_at: string;
-    max_uses: number | null;
-    use_count: number;
-  }[];
+  members: { user_id: string; role: ClubRole; joined_at: string; profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null }[];
+  invites: { id: string; code: string; role: ClubRole; expires_at: string; max_uses: number | null; use_count: number }[];
   meetings: {
     id: string;
     title: string;
@@ -210,10 +198,7 @@ export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> 
     .eq("user_id", viewer.id)
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []).map((row) => ({
-    ...row,
-    progress_percent: Number(row.progress_percent),
-  })) as unknown as (ShelfEntry & {
+  return (data ?? []).map((row) => ({ ...row, progress_percent: Number(row.progress_percent) })) as unknown as (ShelfEntry & {
     book: BookRow;
   })[];
 }
@@ -391,19 +376,14 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
 
   return {
     clubBook: { id: clubBook.id, club_id: clubBook.club_id, status: clubBook.status, book },
-    comments: (comments.data ?? []).map((c) => ({
-      ...c,
-      anchor_percent: Number(c.anchor_percent),
-    })) as unknown as CommentRow[],
+    comments: (comments.data ?? []).map((c) => ({ ...c, anchor_percent: Number(c.anchor_percent) })) as unknown as CommentRow[],
     summary: {
       visible_count: Number(s?.visible_count ?? 0),
       locked_count: Number(s?.locked_count ?? 0),
       viewer_percent: Number(s?.viewer_percent ?? 0),
       next_locked_percent: s?.next_locked_percent == null ? null : Number(s.next_locked_percent),
     },
-    myShelf: shelf.data
-      ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry)
-      : null,
+    myShelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
   };
 }
 
@@ -471,9 +451,7 @@ export async function getRound(roundId: string): Promise<RoundDetail | null> {
   const [noms, ballot, results] = await Promise.all([
     supabase
       .from("round_nominations")
-      .select(
-        `id, book_id, nominated_by, pitch, book:books!inner(${BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(display_name)`,
-      )
+      .select(`id, book_id, nominated_by, pitch, book:books!inner(${BOOK_COLUMNS}), nominator:profiles!round_nominations_nominated_by_fkey(display_name)`)
       .eq("round_id", roundId)
       .order("created_at"),
     supabase.from("round_ballots").select("ranking").eq("round_id", roundId).eq("user_id", viewer.id).maybeSingle(),
@@ -516,10 +494,7 @@ export async function getPolls(clubId: string, limit = 10): Promise<PollRow[]> {
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return ((data ?? []) as unknown as PollRow[]).map((p) => ({
-    ...p,
-    options: [...p.options].sort((a, b) => a.position - b.position),
-  }));
+  return ((data ?? []) as unknown as PollRow[]).map((p) => ({ ...p, options: [...p.options].sort((a, b) => a.position - b.position) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -580,11 +555,7 @@ export async function getFriendsOverview(): Promise<FriendsOverview> {
 /** Find people by username or name. Blocked people never appear (profiles RLS). */
 export async function searchPeople(query: string): Promise<PersonSummary[]> {
   const viewer = await getViewer();
-  const q = query
-    .toLowerCase()
-    .replace(/[^a-z0-9_ ]/g, "")
-    .trim()
-    .slice(0, 40);
+  const q = query.toLowerCase().replace(/[^a-z0-9_ ]/g, "").trim().slice(0, 40);
   if (!viewer || q.length < 2) return [];
   const supabase = await createClient();
   const { data } = await supabase
@@ -613,9 +584,7 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   const supabase = await createClient();
   const { data } = await supabase
     .from("progress_events")
-    .select(
-      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url)`,
-    )
+    .select(`id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url)`)
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -649,9 +618,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     supabase
       .from("friendships")
       .select("id, status, requester_id")
-      .or(
-        `and(requester_id.eq.${viewer.id},addressee_id.eq.${person.id}),and(requester_id.eq.${person.id},addressee_id.eq.${viewer.id})`,
-      )
+      .or(`and(requester_id.eq.${viewer.id},addressee_id.eq.${person.id}),and(requester_id.eq.${person.id},addressee_id.eq.${viewer.id})`)
       .maybeSingle(),
     supabase.from("blocks").select("blocked_id").eq("blocker_id", viewer.id).eq("blocked_id", person.id).maybeSingle(),
     supabase.from("club_memberships").select("club:clubs(id, name)").eq("user_id", person.id),
@@ -708,15 +675,11 @@ export interface ReportRow {
 }
 
 /** Reports about a club's content, for its admins (RLS returns nothing to others). */
-export async function getClubReports(
-  clubId: string,
-): Promise<{ reports: ReportRow[]; comments: Map<string, CommentRow & { club_book_id: string }> }> {
+export async function getClubReports(clubId: string): Promise<{ reports: ReportRow[]; comments: Map<string, CommentRow & { club_book_id: string }> }> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("reports")
-    .select(
-      "id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)",
-    )
+    .select("id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)")
     .eq("club_id", clubId)
     .order("status")
     .order("created_at", { ascending: false })

@@ -114,20 +114,10 @@ export default async function PersonPage({ params }: PageProps<"/people/[usernam
             <form action={updateSettingsAction} className="flex flex-col gap-4">
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Bio
-                <Textarea
-                  name="bio"
-                  defaultValue={me.bio ?? ""}
-                  maxLength={500}
-                  placeholder="What do you like to read?"
-                />
+                <Textarea name="bio" defaultValue={me.bio ?? ""} maxLength={500} placeholder="What do you like to read?" />
               </label>
               <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="filterProfanity"
-                  defaultChecked={me.filter_profanity}
-                  className="mt-1 accent-accent"
-                />
+                <input type="checkbox" name="filterProfanity" defaultChecked={me.filter_profanity} className="mt-1 accent-accent" />
                 <span>
                   <span className="font-medium">Filter strong language</span>
                   <span className="block text-ink-muted">Masks swear words in other people&apos;s comments.</span>
