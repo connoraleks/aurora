@@ -2,7 +2,8 @@ import ReaderKit
 import UIKit
 
 /// One page of a laid-out chapter: a non-scrolling text view over the page's text
-/// container, plus a small footer.
+/// container, plus a small footer. A page index equal to the chapter's page count is the
+/// blank page that pads an odd chapter out to a full spread.
 final class PageViewController: UIViewController, UITextViewDelegate {
     let ref: PageRef
     let layout: ChapterLayout
@@ -11,8 +12,10 @@ final class PageViewController: UIViewController, UITextViewDelegate {
     var insets: UIEdgeInsets {
         didSet { if insets != oldValue, isViewLoaded { view.setNeedsLayout() } }
     }
-    private(set) var textView: UITextView!
+    private(set) var textView: UITextView?
     private let footerLabel = UILabel()
+
+    var isBlank: Bool { ref.page >= layout.pageCount }
 
     init(layout: ChapterLayout, ref: PageRef, theme: ReaderTheme, footer: String, insets: UIEdgeInsets) {
         self.layout = layout
@@ -29,6 +32,8 @@ final class PageViewController: UIViewController, UITextViewDelegate {
     override func loadView() {
         let root = UIView()
         root.backgroundColor = theme.background.platformColor
+        view = root
+        guard !isBlank else { return }
 
         let container = layout.textContainer(forPage: ref.page)
         container.widthTracksTextView = false
@@ -50,24 +55,27 @@ final class PageViewController: UIViewController, UITextViewDelegate {
         footerLabel.font = .preferredFont(forTextStyle: .caption2)
         footerLabel.textColor = theme.text.mixed(with: theme.background, amount: 0.5).platformColor
         footerLabel.textAlignment = .center
-        footerLabel.isAccessibilityElement = true
         root.addSubview(footerLabel)
-        view = root
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        guard let textView else { return }
         let size = layout.pageSize
-        let x = ((view.bounds.width - size.width) / 2).rounded()
+        // Centre the page between its insets (they differ on the two sides of a spread).
+        let room = view.bounds.width - insets.left - insets.right
+        let x = (insets.left + max(0, room - size.width) / 2).rounded()
         textView.frame = CGRect(x: x, y: insets.top, width: size.width, height: size.height)
         let footerHeight: CGFloat = 16
         let footerTop = insets.top + size.height + max(4, (insets.bottom - footerHeight) / 2 - 6)
         footerLabel.frame = CGRect(x: x, y: footerTop, width: size.width, height: footerHeight)
     }
 
-    /// The link under a point in the text view's coordinates, if any.
-    func link(at point: CGPoint) -> String? {
+    /// The link under a point in this page's view, if any.
+    func link(at pointInView: CGPoint) -> String? {
         guard let textView, let storage = textView.layoutManager.textStorage, storage.length > 0 else { return nil }
+        let point = view.convert(pointInView, to: textView)
+        guard textView.bounds.contains(point) else { return nil }
         let manager = textView.layoutManager
         let container = textView.textContainer
         let glyph = manager.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: nil)
@@ -80,22 +88,23 @@ final class PageViewController: UIViewController, UITextViewDelegate {
         return value as? String
     }
 
+    var hasSelection: Bool { (textView?.selectedRange.length ?? 0) > 0 }
+
     // Page turns handle link taps, so the text view's own link action is off.
     func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
         nil
     }
 }
 
-/// Shown while a neighbouring chapter is being laid out.
-final class LoadingPageViewController: UIViewController {
-    let chapter: Int
-    /// True when the reader is paging backwards into the chapter (show its last page).
-    let atEnd: Bool
+/// Two facing pages as one item, for sliding between spreads.
+final class SpreadViewController: UIViewController {
+    let left: PageViewController
+    let right: PageViewController
     private let theme: ReaderTheme
 
-    init(chapter: Int, atEnd: Bool, theme: ReaderTheme) {
-        self.chapter = chapter
-        self.atEnd = atEnd
+    init(left: PageViewController, right: PageViewController, theme: ReaderTheme) {
+        self.left = left
+        self.right = right
         self.theme = theme
         super.init(nibName: nil, bundle: nil)
     }
@@ -103,18 +112,26 @@ final class LoadingPageViewController: UIViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override func loadView() {
-        let root = UIView()
-        root.backgroundColor = theme.background.platformColor
-        let spinner = UIActivityIndicatorView(style: .medium)
-        spinner.color = theme.text.mixed(with: theme.background, amount: 0.5).platformColor
-        spinner.translatesAutoresizingMaskIntoConstraints = false
-        spinner.startAnimating()
-        root.addSubview(spinner)
-        NSLayoutConstraint.activate([
-            spinner.centerXAnchor.constraint(equalTo: root.centerXAnchor),
-            spinner.centerYAnchor.constraint(equalTo: root.centerYAnchor),
-        ])
-        view = root
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = theme.background.platformColor
+        for page in [left, right] {
+            // A page may still sit in a spread the pager let go of.
+            if page.parent != nil {
+                page.willMove(toParent: nil)
+                page.view.removeFromSuperview()
+                page.removeFromParent()
+            }
+            addChild(page)
+            view.addSubview(page.view)
+            page.didMove(toParent: self)
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let half = (view.bounds.width / 2).rounded(.down)
+        left.view.frame = CGRect(x: 0, y: 0, width: half, height: view.bounds.height)
+        right.view.frame = CGRect(x: half, y: 0, width: view.bounds.width - half, height: view.bounds.height)
     }
 }

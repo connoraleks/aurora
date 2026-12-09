@@ -19,6 +19,8 @@ struct PageInfo {
     var isEstimate: Bool
     /// True when the reader jumped here (contents, a link) rather than turning a page.
     var isJump = false
+    /// 2 on a two-page spread.
+    var visiblePages = 1
 }
 
 /// One open book: the parsed EPUB, chapter contents and their page layouts, cached.

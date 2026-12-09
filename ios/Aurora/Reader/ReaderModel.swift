@@ -182,6 +182,7 @@ final class ReaderModel {
 
     private func applyStyle() {
         controller?.apply(style: textStyle, theme: theme)
+        controller?.apply(pageTurn: preferences.pageTurn, allowsSpreads: preferences.spreads)
     }
 
     // MARK: - Chapter and pages
@@ -203,10 +204,13 @@ final class ReaderModel {
     }
 
     private func updatePages(_ info: PageInfo) {
-        let chapterLeft = max(0, info.chapterPageCount - 1 - info.pageInChapter)
+        let lastShown = info.pageInChapter + info.visiblePages - 1
+        let chapterLeft = max(0, info.chapterPageCount - 1 - lastShown)
         chapterPagesLeft = chapterLeft
         chapterTimeLeft = pace.timeLeft(positions: chapterLeft)
-        var label = "Page \(info.pageInChapter + 1) of \(info.chapterPageCount) in chapter"
+        var label = info.visiblePages > 1 && lastShown > info.pageInChapter
+            ? "Pages \(info.pageInChapter + 1)–\(lastShown + 1) of \(info.chapterPageCount) in chapter"
+            : "Page \(info.pageInChapter + 1) of \(info.chapterPageCount) in chapter"
         if let page = info.bookPage, let count = info.bookPageCount {
             bookTimeLeft = pace.timeLeft(positions: max(0, count - 1 - page))
             label += " · about \(page + 1) of \(count)"

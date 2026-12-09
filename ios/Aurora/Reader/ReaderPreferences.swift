@@ -53,6 +53,10 @@ struct ReaderPreferences: Codable, Equatable {
     /// Page margins, 0.5–2.0.
     var margins: Double = 1.0
     var justify = false
+    /// Page curl (like Apple Books) or a plain slide.
+    var pageTurn: PageTurn = .curl
+    /// Two facing pages when the screen is wide (unfolded, landscape).
+    var spreads = true
     /// Unused since the native reader (paged only for now); kept so saved settings decode.
     var scroll = false
     var keepAwake = true
@@ -75,6 +79,8 @@ struct ReaderPreferences: Codable, Equatable {
         lineHeight = try c.decodeIfPresent(Double.self, forKey: .lineHeight) ?? defaults.lineHeight
         margins = try c.decodeIfPresent(Double.self, forKey: .margins) ?? defaults.margins
         justify = try c.decodeIfPresent(Bool.self, forKey: .justify) ?? defaults.justify
+        pageTurn = try c.decodeIfPresent(PageTurn.self, forKey: .pageTurn) ?? defaults.pageTurn
+        spreads = try c.decodeIfPresent(Bool.self, forKey: .spreads) ?? defaults.spreads
         scroll = try c.decodeIfPresent(Bool.self, forKey: .scroll) ?? defaults.scroll
         keepAwake = try c.decodeIfPresent(Bool.self, forKey: .keepAwake) ?? defaults.keepAwake
     }
