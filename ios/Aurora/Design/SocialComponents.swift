@@ -1,0 +1,263 @@
+import SwiftUI
+
+/// A glass card with a serif title and an optional trailing control, like the website's Card.
+struct SectionCard<Trailing: View, Content: View>: View {
+    let title: String
+    var subtitle: String?
+    @ViewBuilder var trailing: () -> Trailing
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkFaint) }
+                }
+                Spacer(minLength: 8)
+                trailing()
+            }
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+    }
+}
+
+extension SectionCard where Trailing == EmptyView {
+    init(title: String, subtitle: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title: title, subtitle: subtitle, trailing: { EmptyView() }, content: content)
+    }
+}
+
+/// A small text action in the accent colour, for card headers.
+struct CardAction: View {
+    let title: String
+    var action: () -> Void
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(title, action: action)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+    }
+}
+
+/// A compact pill button for rows ("Accept", "Add", "Going").
+struct SmallPillStyle: ButtonStyle {
+    var selected = false
+    var destructive = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .foregroundStyle(selected ? Theme.primaryInk : destructive ? Theme.danger : Theme.ink)
+            .background(Capsule().fill(selected ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface)))
+            .overlay { if !selected { Capsule().stroke(Theme.line) } }
+            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
+    }
+}
+
+extension ButtonStyle where Self == SmallPillStyle {
+    static var smallPill: SmallPillStyle { SmallPillStyle() }
+    static func smallPill(selected: Bool = false, destructive: Bool = false) -> SmallPillStyle {
+        SmallPillStyle(selected: selected, destructive: destructive)
+    }
+}
+
+/// A tinted tag: role badges, spoiler levels.
+struct TagBadge: View {
+    let text: String
+    var accent = false
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(accent ? Theme.accent : Theme.inkMuted)
+            .background(Capsule().fill(accent ? Theme.accentSoft : Theme.surfaceSunken))
+    }
+}
+
+/// A person with photo, name and @handle; taps open their profile.
+struct PersonRowView<Actions: View>: View {
+    let person: Person
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        HStack(spacing: 12) {
+            NavigationLink(value: PersonRoute(username: person.username)) {
+                HStack(spacing: 12) {
+                    AvatarImage(url: person.avatarUrl, name: person.displayName)
+                        .frame(width: 38, height: 38)
+                        .font(.system(size: 15))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text("@\(person.username)").font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            actions()
+        }
+        .padding(.vertical, 8)
+    }
+}
+
+extension PersonRowView where Actions == EmptyView {
+    init(person: Person) {
+        self.init(person: person, actions: { EmptyView() })
+    }
+}
+
+/// Navigation value for a profile, so any screen can push one.
+struct PersonRoute: Hashable {
+    let username: String
+}
+
+/// Navigation values for club screens.
+enum ClubRoute: Hashable {
+    case club(UUID)
+    case discussion(clubId: UUID, clubBookId: UUID)
+    case meetings(UUID)
+    case meeting(clubId: UUID, meetingId: UUID)
+    case vote(UUID)
+    case polls(UUID)
+    case reports(UUID)
+}
+
+/// A soft line of explanatory text for empty sections.
+struct EmptyNote: View {
+    let title: String
+    var detail: String?
+
+    init(_ title: String, detail: String? = nil) {
+        self.title = title
+        self.detail = detail
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+            if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.inkMuted) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+    }
+}
+
+/// Thin dividers between rows in a card.
+struct RowDivider: View {
+    var body: some View { Divider().overlay(Theme.line) }
+}
+
+/// Report a person, comment, meeting or club. Comment and meeting reports go to the
+/// club's admins; the rest to Aurora's moderators.
+struct ReportSheet: View {
+    let api: AuroraAPI
+    let subject: ReportSubject
+    let subjectId: UUID
+    var title = "Report"
+    @Environment(\.dismiss) private var dismiss
+    @State private var reason: ReportReason?
+    @State private var details = ""
+    @State private var sending = false
+    @State private var sent = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if sent {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Reported. Thanks.").font(Theme.display(24)).foregroundStyle(Theme.ink)
+                            Text("We'll take a look. You can also block someone from their profile.").foregroundStyle(Theme.inkMuted)
+                        }
+                    } else {
+                        Text("What's wrong?").font(Theme.display(24)).foregroundStyle(Theme.ink)
+                        VStack(spacing: 0) {
+                            ForEach(ReportReason.allCases) { r in
+                                Button { reason = r } label: {
+                                    HStack {
+                                        Text(r.label).foregroundStyle(Theme.ink)
+                                        Spacer()
+                                        Image(systemName: reason == r ? "largecircle.fill.circle" : "circle")
+                                            .foregroundStyle(reason == r ? Theme.accent : Theme.inkFaint)
+                                    }
+                                    .padding(.vertical, 12)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if r != ReportReason.allCases.last { RowDivider() }
+                            }
+                        }
+                        .glassPanel(padding: 16)
+                        TextField("Anything else we should know? (optional)", text: $details, axis: .vertical)
+                            .lineLimit(3 ... 6)
+                            .glassField()
+                        if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+                        Button(sending ? "Sending…" : "Send report") { send() }
+                            .buttonStyle(.pillWide)
+                            .disabled(reason == nil || sending)
+                    }
+                }
+                .padding(20)
+            }
+            .background(AmbientBackground())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(sent ? "Done" : "Cancel") { dismiss() } }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func send() {
+        guard let reason else { return }
+        sending = true
+        error = nil
+        Task {
+            do {
+                try await api.report(subject, id: subjectId, reason: reason, details: details)
+                sent = true
+            } catch {
+                self.error = "Couldn't send the report. Try again."
+            }
+            sending = false
+        }
+    }
+}
+
+/// Runs an action, showing a failure as an alert-friendly message.
+@MainActor
+func perform(_ message: Binding<String?>, _ work: @escaping () async throws -> Void) async {
+    do {
+        try await work()
+    } catch {
+        message.wrappedValue = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."
+    }
+}
+
+extension View {
+    /// Shows `message` as an alert and clears it when dismissed.
+    func errorAlert(_ message: Binding<String?>) -> some View {
+        alert("Couldn't do that", isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(message.wrappedValue ?? "")
+        }
+    }
+}
