@@ -222,6 +222,48 @@ final class ReaderModel {
         pingPresence()
     }
 
+    // MARK: - The Story So Far
+
+    /// The book's text up to the saved reading position, for on-device recaps. Uses where
+    /// the reader settled (not a page they're only peeking at after a jump), so it can't
+    /// include anything ahead of them.
+    func storySource() async -> StorySource? {
+        guard let session else { return nil }
+        await session.prepare()
+        guard let progress = session.progress else { return nil }
+        let readPercent = min(library.book(id: bookId)?.percent ?? percent, 100)
+        let limit = readPercent >= 100
+            ? Position(index: max(0, session.chapterCount - 1), offset: Int.max)
+            : progress.position(atPercent: readPercent)
+        var chapters: [StorySource.Chapter] = []
+        for index in 0 ... min(limit.index, session.chapterCount - 1) {
+            let content = await session.content(at: index)
+            var text = content.canonicalText
+            let complete = index < limit.index || readPercent >= 100
+            if !complete {
+                let utf16 = text.utf16
+                let end = utf16.index(utf16.startIndex, offsetBy: min(max(0, limit.offset), utf16.count))
+                text = String(text[..<end])
+            }
+            let title = chapterTitle(for: Position(index: index, offset: 0)) ?? content.title ?? "Chapter \(index + 1)"
+            chapters.append(.init(index: index, title: title, text: text, complete: complete))
+        }
+        let label: String
+        if let bookPageCount, bookPageCount > 0 {
+            let pages = max(1, Int((Double(bookPageCount) * readPercent / 100).rounded()))
+            label = "Only from the \(pages) page\(pages == 1 ? "" : "s") you've read"
+        } else {
+            label = "Only from the \(Int(readPercent.rounded(.down)))% you've read"
+        }
+        return StorySource(
+            bookKey: library.book(id: bookId)?.bookKey ?? session.document.bookKey,
+            bookTitle: title,
+            chapters: chapters,
+            readPercent: readPercent,
+            limitLabel: label
+        )
+    }
+
     // MARK: - Reading now
 
     /// The Aurora book this file is linked to; presence is only shared for linked books.
