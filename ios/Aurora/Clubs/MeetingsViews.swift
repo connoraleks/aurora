@@ -1,0 +1,446 @@
+import EventKit
+import EventKitUI
+import SwiftUI
+
+/// "Tue, Dec 9, 7:30 PM EST" in the reader's own time zone.
+enum MeetingTime {
+    static func text(_ date: Date, zone: TimeZone = .current) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.timeZone = zone
+        f.dateFormat = "EEE, MMM d, h:mm a zzz"
+        return f.string(from: date)
+    }
+}
+
+/// A meeting's name, time, place and RSVP counts.
+struct MeetingSummary: View {
+    let meeting: Meeting
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(meeting.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+            Text(MeetingTime.text(meeting.start) + (meeting.location.map { " · \($0)" } ?? ""))
+                .font(.footnote).foregroundStyle(Theme.inkMuted)
+            Text(meeting.rsvpSummary).font(.caption).foregroundStyle(Theme.inkFaint)
+        }
+    }
+}
+
+/// Going / Maybe / Can't make it. The current answer is highlighted; pressing it again clears it.
+struct RsvpButtons: View {
+    let mine: RsvpResponse?
+    var onChange: (RsvpResponse?) -> Void
+
+    private let options: [(RsvpResponse, String)] = [("going", "Going"), ("maybe", "Maybe"), ("not_going", "Can't make it")]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(options, id: \.0) { value, label in
+                Button(label) { onChange(mine == value ? nil : value) }
+                    .buttonStyle(.smallPill(selected: mine == value))
+                    .accessibilityAddTraits(mine == value ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// All of a club's meetings: upcoming, then recent past.
+struct MeetingsView: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    @State private var upcoming: [Meeting] = []
+    @State private var past: [Meeting] = []
+    @State private var club: AuroraAPI.ClubDetail?
+    @State private var me: UUID?
+    @State private var loaded = false
+    @State private var scheduling = false
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SectionCard(title: "Upcoming") {
+                    if upcoming.isEmpty {
+                        EmptyNote(loaded ? "Nothing scheduled" : "Loading…",
+                                  detail: loaded ? (club?.myRole.isAdmin == true ? "Schedule the next meeting and members can RSVP." : "An admin will schedule the next one.") : nil)
+                    }
+                    ForEach(upcoming) { m in
+                        VStack(alignment: .leading, spacing: 10) {
+                            NavigationLink(value: ClubRoute.meeting(clubId: clubId, meetingId: m.id)) {
+                                MeetingSummary(meeting: m).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            RsvpButtons(mine: m.mine(me)) { r in act { try await api.rsvp(meetingId: m.id, response: r) } }
+                        }
+                        .padding(.vertical, 8)
+                        if m.id != upcoming.last?.id { RowDivider() }
+                    }
+                }
+                if !past.isEmpty {
+                    SectionCard(title: "Past") {
+                        ForEach(past) { m in
+                            NavigationLink(value: ClubRoute.meeting(clubId: clubId, meetingId: m.id)) {
+                                MeetingSummary(meeting: m).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.vertical, 8)
+                            if m.id != past.last?.id { RowDivider() }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+        }
+        .background(AmbientBackground())
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Meetings")
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            if club?.myRole.isAdmin == true {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { scheduling = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Schedule a meeting")
+                }
+            }
+        }
+        .task { await load() }
+        .refreshable { await load() }
+        .sheet(isPresented: $scheduling) {
+            MeetingFormSheet(api: api, clubId: clubId, books: club?.books ?? [], meeting: nil) { _ in await load() }
+        }
+        .errorAlert($error)
+    }
+
+    private func load() async {
+        me = try? await api.currentUserId()
+        async let clubTask = api.club(clubId)
+        do {
+            let result = try await api.meetings(clubId: clubId)
+            upcoming = result.upcoming
+            past = result.past
+        } catch {
+            if !loaded { self.error = "Couldn't load meetings. Pull to try again." }
+        }
+        club = (try? await clubTask) ?? club
+        loaded = true
+    }
+
+    private func act(_ work: @escaping () async throws -> Void) {
+        Task {
+            await perform($error, work)
+            await load()
+        }
+    }
+}
+
+/// One meeting: when and where, the book, notes, who's coming, RSVP and add to calendar.
+struct MeetingDetailView: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    let meetingId: UUID
+    @Environment(\.dismiss) private var dismiss
+    @State private var meeting: Meeting?
+    @State private var club: AuroraAPI.ClubDetail?
+    @State private var me: UUID?
+    @State private var loaded = false
+    @State private var editing = false
+    @State private var confirmDelete = false
+    @State private var addingToCalendar = false
+    @State private var reporting = false
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            if let meeting {
+                content(meeting)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
+            } else if loaded {
+                ContentUnavailableView("Meeting not found", systemImage: "calendar", description: Text("It may have been cancelled."))
+                    .padding(.top, 60)
+            } else {
+                ProgressView().padding(.top, 80)
+            }
+        }
+        .background(AmbientBackground())
+        .scrollContentBackground(.hidden)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if meeting != nil {
+                    Menu {
+                        Button("Add to calendar", systemImage: "calendar.badge.plus") { addingToCalendar = true }
+                        if club?.myRole.isAdmin == true {
+                            Button("Edit", systemImage: "pencil") { editing = true }
+                            Button("Delete meeting", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                        } else {
+                            Button("Report", systemImage: "flag") { reporting = true }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityLabel("Meeting options")
+                }
+            }
+        }
+        .task { await load() }
+        .refreshable { await load() }
+        .sheet(isPresented: $editing) {
+            if let meeting { MeetingFormSheet(api: api, clubId: clubId, books: club?.books ?? [], meeting: meeting) { _ in await load() } }
+        }
+        .sheet(isPresented: $addingToCalendar) {
+            if let meeting { CalendarEventSheet(meeting: meeting, clubName: club?.name).ignoresSafeArea() }
+        }
+        .sheet(isPresented: $reporting) {
+            ReportSheet(api: api, subject: .meeting, subjectId: meetingId, title: "Report meeting")
+        }
+        .confirmationDialog("Delete this meeting?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    await perform($error) { try await api.deleteMeeting(meetingId, clubId: clubId) }
+                    if error == nil { dismiss() }
+                }
+            }
+        } message: {
+            Text("Members' RSVPs go with it.")
+        }
+        .errorAlert($error)
+    }
+
+    private func content(_ m: Meeting) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let club { Overline(club.name) }
+                Text(m.title).font(Theme.display(32)).foregroundStyle(Theme.ink)
+                Text(MeetingTime.text(m.start)).foregroundStyle(Theme.inkMuted)
+                if TimeZone(identifier: m.timezone).map({ $0.secondsFromGMT(for: m.start) != TimeZone.current.secondsFromGMT(for: m.start) }) == true,
+                   let zone = TimeZone(identifier: m.timezone) {
+                    Text("Club time: \(MeetingTime.text(m.start, zone: zone))").font(.footnote).foregroundStyle(Theme.inkFaint)
+                }
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Are you coming?").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                RsvpButtons(mine: m.mine(me)) { r in act { try await api.rsvp(meetingId: m.id, response: r) } }
+                Button("Add to calendar") { addingToCalendar = true }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel()
+
+            VStack(alignment: .leading, spacing: 12) {
+                if let location = m.location, !location.isEmpty {
+                    Label(location, systemImage: "mappin.and.ellipse")
+                }
+                if let video = m.videoUrl, let url = URL(string: video) {
+                    Link(destination: url) { Label("Join the video call", systemImage: "video") }
+                        .foregroundStyle(Theme.accent)
+                }
+                if let book = m.clubBook?.book {
+                    Label("Discussing \(book.title)", systemImage: "book")
+                }
+                if let notes = m.notes, !notes.isEmpty {
+                    Text(notes).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            SectionCard(title: "Who's coming", subtitle: m.rsvpSummary) {
+                let groups: [(String, String)] = [("going", "Going"), ("maybe", "Maybe"), ("not_going", "Can't make it")]
+                ForEach(groups, id: \.0) { value, label in
+                    let names = m.rsvps.filter { $0.response == value }.map { $0.profile?.displayName ?? "Member" }
+                    if !names.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(label).font(.caption.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                            Text(names.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.ink)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        me = try? await api.currentUserId()
+        async let clubTask = api.club(clubId)
+        meeting = try? await api.meeting(meetingId)
+        club = (try? await clubTask) ?? club
+        loaded = true
+    }
+
+    private func act(_ work: @escaping () async throws -> Void) {
+        Task {
+            await perform($error, work)
+            await load()
+        }
+    }
+}
+
+/// Schedule or edit a meeting (club admins).
+struct MeetingFormSheet: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    let books: [ClubBook]
+    let meeting: Meeting?
+    var onSaved: (UUID) async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+    @State private var start: Date
+    @State private var minutes: Int
+    @State private var location: String
+    @State private var videoUrl: String
+    @State private var notes: String
+    @State private var clubBookId: UUID?
+    @State private var saving = false
+    @State private var error: String?
+
+    init(api: AuroraAPI, clubId: UUID, books: [ClubBook], meeting: Meeting?, onSaved: @escaping (UUID) async -> Void) {
+        self.api = api
+        self.clubId = clubId
+        self.books = books
+        self.meeting = meeting
+        self.onSaved = onSaved
+        let defaultStart: Date = {
+            // Next week, 7 PM.
+            let week = Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
+            return Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: week) ?? week
+        }()
+        _title = State(initialValue: meeting?.title ?? "Book club")
+        _start = State(initialValue: meeting?.start ?? defaultStart)
+        let duration = meeting.flatMap { m in m.end.map { Int($0.timeIntervalSince(m.start) / 60) } } ?? 90
+        _minutes = State(initialValue: [30, 60, 90, 120, 180].contains(duration) ? duration : 90)
+        _location = State(initialValue: meeting?.location ?? "")
+        _videoUrl = State(initialValue: meeting?.videoUrl ?? "")
+        _notes = State(initialValue: meeting?.notes ?? "")
+        _clubBookId = State(initialValue: meeting?.clubBookId ?? books.first { $0.status == "current" }?.id)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Title", text: $title)
+                    DatePicker("Starts", selection: $start)
+                    Picker("Length", selection: $minutes) {
+                        Text("30 min").tag(30)
+                        Text("1 hour").tag(60)
+                        Text("1½ hours").tag(90)
+                        Text("2 hours").tag(120)
+                        Text("3 hours").tag(180)
+                    }
+                }
+                Section {
+                    TextField("Where (optional)", text: $location)
+                    TextField("Video link, https://… (optional)", text: $videoUrl)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                if !books.isEmpty {
+                    Section {
+                        Picker("Book", selection: $clubBookId) {
+                            Text("None").tag(UUID?.none)
+                            ForEach(books) { b in Text(b.book.title).tag(UUID?.some(b.id)) }
+                        }
+                    }
+                }
+                Section("Notes") {
+                    TextField("Chapters to cover, what to bring…", text: $notes, axis: .vertical).lineLimit(3 ... 8)
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(Theme.danger) }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AmbientBackground())
+            .navigationTitle(meeting == nil ? "Schedule a meeting" : "Edit meeting")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(saving ? "Saving…" : "Save") { save() }
+                        .disabled(saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        let video = videoUrl.trimmingCharacters(in: .whitespaces)
+        if !video.isEmpty, !video.hasPrefix("https://") || video.contains(" ") {
+            error = "Video links must start with https://"
+            return
+        }
+        func optional(_ s: String, _ max: Int) -> String? {
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            return t.isEmpty ? nil : String(t.prefix(max))
+        }
+        let input = AuroraAPI.MeetingInput(
+            club_id: clubId,
+            title: String(title.trimmingCharacters(in: .whitespaces).prefix(120)),
+            starts_at: Timestamp.string(start),
+            ends_at: Timestamp.string(start.addingTimeInterval(Double(minutes) * 60)),
+            timezone: TimeZone.current.identifier,
+            location: optional(location, 300),
+            video_url: optional(video, 500),
+            notes: optional(notes, 4000),
+            club_book_id: clubBookId
+        )
+        saving = true
+        error = nil
+        Task {
+            do {
+                let id = try await api.saveMeeting(id: meeting?.id, input)
+                await onSaved(id)
+                dismiss()
+            } catch {
+                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save the meeting."
+            }
+            saving = false
+        }
+    }
+}
+
+/// The system's "new event" sheet, prefilled. iOS 17 lets apps show it without calendar access.
+struct CalendarEventSheet: UIViewControllerRepresentable {
+    let meeting: Meeting
+    let clubName: String?
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> EKEventEditViewController {
+        let store = EKEventStore()
+        let event = EKEvent(eventStore: store)
+        event.title = clubName.map { "\(meeting.title) · \($0)" } ?? meeting.title
+        event.startDate = meeting.start
+        event.endDate = meeting.end ?? meeting.start.addingTimeInterval(90 * 60)
+        event.location = meeting.location
+        event.notes = [meeting.notes, meeting.videoUrl].compactMap { $0 }.joined(separator: "\n\n")
+        if let video = meeting.videoUrl { event.url = URL(string: video) }
+        let controller = EKEventEditViewController()
+        controller.eventStore = store
+        controller.event = event
+        controller.editViewDelegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: EKEventEditViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator { dismiss() } }
+
+    final class Coordinator: NSObject, EKEventEditViewDelegate {
+        let done: () -> Void
+        init(done: @escaping () -> Void) { self.done = done }
+        func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
+            done()
+        }
+    }
+}

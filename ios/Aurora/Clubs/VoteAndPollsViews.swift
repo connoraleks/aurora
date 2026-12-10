@@ -1,0 +1,575 @@
+import SwiftUI
+
+// MARK: - Book vote (ranked choice)
+
+/// Pick the next book: nominate, rank, and let the count decide (Borda count, on the server).
+struct VoteView: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    @State private var club: AuroraAPI.ClubDetail?
+    @State private var open: RoundDetail?
+    @State private var last: RoundDetail?
+    @State private var me: UUID?
+    @State private var loaded = false
+    @State private var nominating = false
+    @State private var startingRound = false
+    @State private var confirmCancel = false
+    @State private var ranking: [UUID] = []
+    @State private var ballotMessage: String?
+    @State private var error: String?
+
+    private var isAdmin: Bool { club?.myRole.isAdmin == true }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Nominate, rank, and let the count decide.").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                if let open {
+                    openRound(open)
+                } else if loaded {
+                    SectionCard(title: "No round open") {
+                        if isAdmin {
+                            Button("Start a round") { startingRound = true }.buttonStyle(.pill)
+                        } else {
+                            Text("An admin can start the next round.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                        }
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                }
+                if let last {
+                    SectionCard(title: "Last round: \(last.round.title)") {
+                        if last.results.isEmpty {
+                            Text("No votes were cast.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                        } else {
+                            RoundResults(detail: last)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+        }
+        .background(AmbientBackground())
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Pick the next book")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .task { await load() }
+        .refreshable { await load() }
+        .sheet(isPresented: $nominating) {
+            if let open { BookSearchSheet(api: api, purpose: .nominate(roundId: open.round.id)) { await load() } }
+        }
+        .sheet(isPresented: $startingRound) {
+            StartRoundSheet(api: api, clubId: clubId) { await load() }
+        }
+        .confirmationDialog("Cancel this round?", isPresented: $confirmCancel, titleVisibility: .visible) {
+            Button("Cancel round", role: .destructive) {
+                if let open { act { try await api.cancelRound(open.round.id, clubId: clubId) } }
+            }
+        } message: {
+            Text("Its nominations and votes are deleted.")
+        }
+        .errorAlert($error)
+    }
+
+    private func openRound(_ d: RoundDetail) -> some View {
+        let mine = d.nominations.filter { $0.nominatedBy == me }.count
+        return SectionCard(
+            title: d.round.title,
+            subtitle: d.round.status == "nominating"
+                ? "Suggest up to \(d.round.nominationsPerMember) \(d.round.nominationsPerMember == 1 ? "book" : "books"). Voting opens when an admin moves the round on."
+                : "Rank the books, favourite first. Results stay hidden until the round closes."
+        ) {
+            TagBadge(text: d.round.status == "nominating" ? "Nominating" : "Voting", accent: true)
+        } content: {
+            VStack(alignment: .leading, spacing: 16) {
+                if d.round.status == "nominating" {
+                    if d.nominations.isEmpty {
+                        EmptyNote("No nominations yet", detail: "Be the first to suggest something.")
+                    }
+                    ForEach(d.nominations) { n in
+                        HStack(spacing: 12) {
+                            NominationLabel(nomination: n)
+                            if n.nominatedBy == me || isAdmin {
+                                Button(n.nominatedBy == me ? "Withdraw" : "Remove") { act { try await api.withdrawNomination(n.id) } }
+                                    .buttonStyle(.smallPill)
+                            }
+                        }
+                        if n.id != d.nominations.last?.id { RowDivider() }
+                    }
+                    HStack {
+                        if mine < d.round.nominationsPerMember {
+                            Button("Nominate a book") { nominating = true }.buttonStyle(.smallPill(selected: true))
+                        } else {
+                            Text("You've used your nominations.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                        }
+                        Spacer()
+                        Text("\(mine)/\(d.round.nominationsPerMember) used").font(.caption).foregroundStyle(Theme.inkFaint)
+                    }
+                } else {
+                    ballot(d)
+                }
+                if isAdmin {
+                    RowDivider()
+                    HStack(spacing: 10) {
+                        Button(d.round.status == "nominating" ? "Open voting" : "Close and pick the winner") {
+                            act { try await api.advanceRound(d.round.id) }
+                        }
+                        .buttonStyle(.smallPill(selected: true))
+                        Button("Cancel round") { confirmCancel = true }.buttonStyle(.smallPill(destructive: true))
+                    }
+                }
+            }
+        }
+    }
+
+    private func ballot(_ d: RoundDetail) -> some View {
+        let byId = Dictionary(d.nominations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(ranking.enumerated()), id: \.element) { index, id in
+                if let n = byId[id] {
+                    HStack(spacing: 10) {
+                        Text("\(index + 1)").font(.headline.monospacedDigit()).foregroundStyle(index == 0 ? Theme.accent : Theme.inkFaint).frame(width: 22)
+                        NominationLabel(nomination: n, compact: true)
+                        VStack(spacing: 2) {
+                            Button { move(index, by: -1) } label: { Image(systemName: "chevron.up") }
+                                .disabled(index == 0)
+                                .accessibilityLabel("Move \(n.book.title) up")
+                            Button { move(index, by: 1) } label: { Image(systemName: "chevron.down") }
+                                .disabled(index == ranking.count - 1)
+                                .accessibilityLabel("Move \(n.book.title) down")
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 32)
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surfaceSunken))
+                }
+            }
+            if let ballotMessage { Text(ballotMessage).font(.footnote).foregroundStyle(Theme.success) }
+            Button(d.myBallot == nil ? "Cast my vote" : "Update my vote") {
+                let order = ranking
+                act {
+                    try await api.castBallot(roundId: d.round.id, ranking: order)
+                    ballotMessage = "Vote saved. You can change it until the round closes."
+                }
+            }
+            .buttonStyle(.pill)
+            .disabled(ranking.isEmpty)
+        }
+    }
+
+    private func move(_ index: Int, by delta: Int) {
+        let target = index + delta
+        guard ranking.indices.contains(target) else { return }
+        withAnimation(.snappy) { ranking.swapAt(index, target) }
+        ballotMessage = nil
+    }
+
+    private func load() async {
+        me = try? await api.currentUserId()
+        async let clubTask = api.club(clubId)
+        do {
+            let rounds = try await api.rounds(clubId: clubId)
+            open = nil
+            last = nil
+            if let o = rounds.first(where: { $0.status != "closed" }) { open = try await api.round(o.id) }
+            if let l = rounds.first(where: { $0.status == "closed" }) { last = try await api.round(l.id) }
+            if let open, open.round.status == "voting" {
+                // Saved order first, then anything nominated since.
+                let ids = open.nominations.map(\.id)
+                let saved = (open.myBallot ?? []).filter(ids.contains)
+                if ranking.isEmpty || Set(ranking) != Set(ids) {
+                    ranking = saved + ids.filter { !saved.contains($0) }
+                }
+            }
+        } catch {
+            if !loaded { self.error = "Couldn't load the vote. Pull to try again." }
+        }
+        club = (try? await clubTask) ?? club
+        loaded = true
+    }
+
+    private func act(_ work: @escaping () async throws -> Void) {
+        Task {
+            await perform($error, work)
+            await load()
+        }
+    }
+}
+
+private struct NominationLabel: View {
+    let nomination: Nomination
+    var compact = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            BookCoverView(title: nomination.book.title, author: nomination.book.authors.first, url: nomination.book.coverURL, width: compact ? 32 : 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(nomination.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text("\(nomination.book.authors.joined(separator: ", ")) · nominated by \(nomination.nominator?.displayName ?? "a member")")
+                    .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                if !compact, let pitch = nomination.pitch, !pitch.isEmpty {
+                    Text("“\(pitch)”").font(.caption).italic().foregroundStyle(Theme.inkMuted)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private struct RoundResults: View {
+    let detail: RoundDetail
+
+    var body: some View {
+        let byId = Dictionary(detail.nominations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let results = detail.results.sorted { $0.points > $1.points }
+        let top = max(1, results.map(\.points).max() ?? 1)
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(results.enumerated()), id: \.element.nominationId) { i, r in
+                if let n = byId[r.nominationId] {
+                    HStack(spacing: 10) {
+                        Text("\(i + 1)").font(.footnote.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(width: 18)
+                        BookCoverView(title: n.book.title, author: n.book.authors.first, url: n.book.coverURL, width: 30)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text(n.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                                if i == 0 { TagBadge(text: "Winner", accent: true) }
+                            }
+                            AuroraProgressBar(fraction: r.points / top, height: 5)
+                        }
+                        Text("\(Int(r.points)) pts · \(r.firstPlace) first").font(.caption2.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                    }
+                }
+            }
+            if let first = results.first {
+                Text("\(first.ballots) \(first.ballots == 1 ? "ballot" : "ballots"). Ranked choice (Borda): with N books, a 1st place is worth N points, 2nd N−1, and so on.")
+                    .font(.caption2).foregroundStyle(Theme.inkFaint)
+            }
+        }
+    }
+}
+
+private struct StartRoundSheet: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    var onStarted: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var perMember = 2
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Round name, e.g. January pick", text: $title)
+                Stepper("\(perMember) \(perMember == 1 ? "nomination" : "nominations") each", value: $perMember, in: 1 ... 10)
+                if let error { Text(error).foregroundStyle(Theme.danger) }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AmbientBackground())
+            .navigationTitle("Start a round")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Start") {
+                        saving = true
+                        Task {
+                            do {
+                                try await api.startRound(clubId: clubId, title: String(title.trimmingCharacters(in: .whitespaces).prefix(120)), perMember: perMember)
+                                await onStarted()
+                                dismiss()
+                            } catch {
+                                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't start the round."
+                            }
+                            saving = false
+                        }
+                    }
+                    .disabled(saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Polls
+
+/// A poll with tappable options and live counts. Tapping your choice again takes the vote back.
+struct PollCard: View {
+    let poll: Poll
+    let me: UUID?
+    let canManage: Bool
+    var onVote: (UUID, Bool) -> Void
+    var onClose: (() -> Void)?
+    var onDelete: (() -> Void)?
+
+    var body: some View {
+        let total = max(1, poll.votes.count)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(poll.question).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    Text([poll.creator?.displayName, poll.allowMultiple ? "Pick any" : "Pick one", poll.isOpen ? nil : "Closed"].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption2).foregroundStyle(Theme.inkFaint)
+                }
+                Spacer()
+                if canManage {
+                    Menu {
+                        if poll.isOpen, let onClose { Button("Close poll", systemImage: "lock", action: onClose) }
+                        if let onDelete { Button("Delete poll", systemImage: "trash", role: .destructive, action: onDelete) }
+                    } label: {
+                        Image(systemName: "ellipsis").foregroundStyle(Theme.inkFaint).frame(width: 28, height: 22)
+                    }
+                    .accessibilityLabel("Poll options")
+                }
+            }
+            ForEach(poll.sortedOptions) { option in
+                let count = poll.votes(for: option.id)
+                let mine = poll.voted(option.id, by: me)
+                Button { onVote(option.id, !mine) } label: {
+                    ZStack(alignment: .leading) {
+                        GeometryReader { geo in
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(mine ? Theme.accentSoft : Theme.surfaceSunken)
+                                .frame(width: max(0, geo.size.width * Double(count) / Double(total)))
+                        }
+                        HStack {
+                            Image(systemName: mine ? (poll.allowMultiple ? "checkmark.square.fill" : "largecircle.fill.circle") : (poll.allowMultiple ? "square" : "circle"))
+                                .foregroundStyle(mine ? Theme.accent : Theme.inkFaint)
+                            Text(option.label).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                            Spacer()
+                            Text("\(count)").font(.footnote.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                        }
+                        .font(.subheadline)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.line))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!poll.isOpen)
+            }
+            Text("\(poll.voterCount) \(poll.voterCount == 1 ? "person" : "people") voted").font(.caption2).foregroundStyle(Theme.inkFaint)
+        }
+    }
+}
+
+/// All of a club's polls, and starting a new one.
+struct PollsView: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    @State private var polls: [Poll] = []
+    @State private var club: AuroraAPI.ClubDetail?
+    @State private var me: UUID?
+    @State private var loaded = false
+    @State private var creating = false
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Button("Start a poll") { creating = true }.buttonStyle(.pill)
+                if polls.isEmpty && loaded {
+                    EmptyNote("No polls yet", detail: "Ask the club anything: when to meet, snacks, the next genre.").glassPanel()
+                }
+                ForEach(polls) { poll in
+                    PollCard(
+                        poll: poll,
+                        me: me,
+                        canManage: poll.createdBy == me || club?.myRole.isAdmin == true,
+                        onVote: { option, on in act { try await api.vote(optionId: option, on: on) } },
+                        onClose: { act { try await api.closePoll(poll.id) } },
+                        onDelete: { act { try await api.deletePoll(poll.id) } }
+                    )
+                    .glassPanel(padding: 16)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+        }
+        .background(AmbientBackground())
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Polls")
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .task { await load() }
+        .refreshable { await load() }
+        .sheet(isPresented: $creating) { NewPollSheet(api: api, clubId: clubId) { await load() } }
+        .errorAlert($error)
+    }
+
+    private func load() async {
+        me = try? await api.currentUserId()
+        async let clubTask = api.club(clubId)
+        do {
+            polls = try await api.polls(clubId: clubId, limit: 30)
+        } catch {
+            if !loaded { self.error = "Couldn't load polls. Pull to try again." }
+        }
+        club = (try? await clubTask) ?? club
+        loaded = true
+    }
+
+    private func act(_ work: @escaping () async throws -> Void) {
+        Task {
+            await perform($error, work)
+            await load()
+        }
+    }
+}
+
+private struct NewPollSheet: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    var onCreated: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var question = ""
+    @State private var options = ["", "", ""]
+    @State private var allowMultiple = false
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section { TextField("Question", text: $question, axis: .vertical) }
+                Section("Options") {
+                    ForEach(options.indices, id: \.self) { i in
+                        TextField("Option \(i + 1)", text: $options[i])
+                    }
+                    if options.count < 10 {
+                        Button("Add option") { options.append("") }
+                    }
+                }
+                Section { Toggle("Allow picking more than one", isOn: $allowMultiple) }
+                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AmbientBackground())
+            .navigationTitle("New poll")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        saving = true
+                        Task {
+                            do {
+                                try await api.createPoll(clubId: clubId, question: question.trimmingCharacters(in: .whitespacesAndNewlines), options: options, allowMultiple: allowMultiple)
+                                await onCreated()
+                                dismiss()
+                            } catch {
+                                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't create the poll."
+                            }
+                            saving = false
+                        }
+                    }
+                    .disabled(saving || question.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Reports (club admins)
+
+/// Reports about this club's comments and meetings, for its admins.
+struct ClubReportsView: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    @State private var reports: [ClubReport] = []
+    @State private var comments: [UUID: DiscussionComment] = [:]
+    @State private var loaded = false
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Reports about comments and meetings in this club. Hiding a comment keeps it from everyone but admins.")
+                    .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                if reports.isEmpty && loaded {
+                    EmptyNote("Nothing reported", detail: "When a member reports something here, it shows up for admins.").glassPanel()
+                }
+                ForEach(reports) { r in
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            TagBadge(text: ReportReason(rawValue: r.reason)?.label ?? r.reason, accent: r.status == "open")
+                            Spacer()
+                            Text(r.status == "open" ? "Open" : r.status == "actioned" ? "Actioned" : "Dismissed")
+                                .font(.caption).foregroundStyle(Theme.inkFaint)
+                        }
+                        Text("\(r.reporter?.displayName ?? "Someone") reported a \(r.subjectType) · \(Timestamp.short(r.createdAt))")
+                            .font(.caption).foregroundStyle(Theme.inkMuted)
+                        if let details = r.details, !details.isEmpty {
+                            Text("“\(details)”").font(.footnote).italic().foregroundStyle(Theme.inkMuted)
+                        }
+                        if r.subjectType == "comment" {
+                            if let c = comments[r.subjectId] {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(c.authorName + (c.hiddenAt != nil ? " · hidden" : "")).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink)
+                                    Text(c.body).font(.footnote).foregroundStyle(Theme.ink)
+                                }
+                                .padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surfaceSunken))
+                            } else {
+                                Text("The comment is past where you've read, or was deleted.").font(.caption).foregroundStyle(Theme.inkFaint)
+                            }
+                        }
+                        if r.status == "open" {
+                            HStack(spacing: 8) {
+                                if r.subjectType == "comment", let c = comments[r.subjectId], c.hiddenAt == nil {
+                                    Button("Hide comment") { act { try await api.resolveReport(r.id, clubId: clubId, status: "actioned", hideComment: c.id) } }
+                                        .buttonStyle(.smallPill(selected: true))
+                                } else {
+                                    Button("Mark handled") { act { try await api.resolveReport(r.id, clubId: clubId, status: "actioned", hideComment: nil) } }
+                                        .buttonStyle(.smallPill(selected: true))
+                                }
+                                Button("Dismiss") { act { try await api.resolveReport(r.id, clubId: clubId, status: "dismissed", hideComment: nil) } }
+                                    .buttonStyle(.smallPill)
+                            }
+                        }
+                    }
+                    .glassPanel(padding: 16)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+        }
+        .background(AmbientBackground())
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Reports")
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .task { await load() }
+        .refreshable { await load() }
+        .errorAlert($error)
+    }
+
+    private func load() async {
+        do {
+            let result = try await api.clubReports(clubId: clubId)
+            reports = result.reports
+            comments = result.comments
+        } catch {
+            if !loaded { self.error = "Couldn't load reports." }
+        }
+        loaded = true
+    }
+
+    private func act(_ work: @escaping () async throws -> Void) {
+        Task {
+            await perform($error, work)
+            await load()
+        }
+    }
+}
