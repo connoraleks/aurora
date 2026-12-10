@@ -11,6 +11,7 @@ struct BookDetailView: View {
     @State private var reviews: [FriendReview] = []
     @State private var showsReview = false
     @State private var showsLog = false
+    @State private var showsFinishDate = false
     @State private var openBook: LocalBook?
     @State private var backdrop: UIImage?
 
@@ -62,6 +63,9 @@ struct BookDetailView: View {
         .sheet(isPresented: $showsLog) {
             if let entry { LogProgressSheet(api: api, entry: entry) { await shelf.refresh() } }
         }
+        .sheet(isPresented: $showsFinishDate) {
+            if let entry { FinishDateSheet(api: api, entry: entry) { await shelf.refresh() } }
+        }
         .fullScreenCover(item: $openBook) { book in
             ReaderView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
@@ -99,6 +103,10 @@ struct BookDetailView: View {
                     Button("Log progress") { showsLog = true }.buttonStyle(.pill)
                 }
                 Chip(text: statusLabel(entry.status))
+            }
+            if entry.status == "finished" {
+                Text(FinishDateSheet.describe(entry.finishedOn))
+                    .font(.caption).foregroundStyle(Theme.inkFaint)
             }
         }
         .frame(maxWidth: .infinity)
@@ -191,7 +199,18 @@ struct BookDetailView: View {
 
     @ViewBuilder
     private func statusButtons(_ entry: ShelfEntry) -> some View {
-        ForEach(["want_to_read", "reading", "finished", "did_not_finish"], id: \.self) { status in
+        if entry.status == "finished" {
+            Button("Change finish date…") { showsFinishDate = true }
+        } else {
+            Button("Finished it today") {
+                Task {
+                    try? await api.finishToday(entry)
+                    await shelf.refresh()
+                }
+            }
+            Button("Read it before…") { showsFinishDate = true }
+        }
+        ForEach(["want_to_read", "reading", "did_not_finish"], id: \.self) { status in
             if status != entry.status {
                 Button(statusLabel(status)) {
                     Task {

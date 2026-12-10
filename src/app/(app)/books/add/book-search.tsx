@@ -32,12 +32,53 @@ function PlacementFields({ clubId, roundId }: { clubId?: string; roundId?: strin
       </>
     );
   }
+  return <ShelfFields />;
+}
+
+/**
+ * Shelf status, and for a finished book when it was finished. Most books added as finished
+ * were read long ago, so the default is "a while ago": no date, and no reading time today.
+ */
+function ShelfFields() {
+  const [status, setStatus] = useState("reading");
+  const [when, setWhen] = useState("earlier");
+  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
   return (
-    <select name="status" aria-label="Shelf" defaultValue="reading" className={selectClass}>
-      <option value="reading">Reading</option>
-      <option value="want_to_read">Want to read</option>
-      <option value="finished">Finished</option>
-    </select>
+    <>
+      <select
+        name="status"
+        aria-label="Shelf"
+        value={status}
+        onChange={(e) => setStatus(e.target.value)}
+        className={selectClass}
+      >
+        <option value="reading">Reading</option>
+        <option value="want_to_read">Want to read</option>
+        <option value="finished">Finished</option>
+      </select>
+      {status === "finished" &&
+        (when === "date" ? (
+          <>
+            <input type="hidden" name="finishedWhen" value="earlier" />
+            <Input type="date" name="finishedOn" max={today} required aria-label="Finished on" className="h-10 w-44" />
+            <button type="button" onClick={() => setWhen("earlier")} className="text-sm text-ink-muted underline">
+              Don&apos;t remember
+            </button>
+          </>
+        ) : (
+          <select
+            name="finishedWhen"
+            aria-label="When did you finish it?"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+            className={selectClass}
+          >
+            <option value="earlier">A while ago</option>
+            <option value="today">Today</option>
+            <option value="date">On a date…</option>
+          </select>
+        ))}
+    </>
   );
 }
 

@@ -40,6 +40,9 @@ const manualSchema = z.object({
 const placementSchema = z.object({
   // Where the book goes: your own shelf, or a club's reading list (admins only).
   status: z.enum(["reading", "want_to_read", "finished"]).default("reading"),
+  // For a finished book: today, or before it was shelved (on a date, or "don't remember").
+  finishedWhen: z.enum(["today", "earlier"]).default("earlier"),
+  finishedOn: z.union([z.literal(""), z.iso.date()]).default(""),
   clubId: z.union([z.literal(""), z.uuid()]).default(""),
   clubStatus: z.enum(["current", "upcoming"]).default("current"),
   // Or a nomination in a club's book round.
@@ -100,6 +103,8 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
 
   const place = placementSchema.safeParse({
     status: formData.get("status") || undefined,
+    finishedWhen: formData.get("finishedWhen") || undefined,
+    finishedOn: formData.get("finishedOn") || undefined,
     clubId: formData.get("clubId") || undefined,
     clubStatus: formData.get("clubStatus") || undefined,
     roundId: formData.get("roundId") || undefined,
@@ -143,20 +148,29 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
     redirect(`/clubs/${clubId}`);
   }
 
-  const { error } = await supabase
+  const finishedToday = place.data.status === "finished" && place.data.finishedWhen === "today";
+  const { data: added, error } = await supabase
     .from("user_books")
     .upsert(
       {
         book_id: bookId,
         status: place.data.status,
         total_pages: candidate.pageCount,
-        ...(place.data.status === "finished"
-          ? { progress_percent: 100, finished_on: new Date().toISOString().slice(0, 10) }
-          : {}),
+        ...(finishedToday ? { progress_percent: 100, finished_on: new Date().toISOString().slice(0, 10) } : {}),
       },
       { onConflict: "user_id,book_id", ignoreDuplicates: true },
-    );
+    )
+    .select("id");
   if (error) return { error: "Couldn't add it to your shelf." };
+  // Read before it was shelved: give it the real finish date (or none), not today.
+  const newShelfId = added?.[0]?.id as string | undefined;
+  if (newShelfId && place.data.status === "finished" && !finishedToday) {
+    const { error: finishError } = await supabase.rpc("finish_book_earlier", {
+      p_user_book: newShelfId,
+      p_finished_on: place.data.finishedOn || null,
+    });
+    if (finishError) return { error: "Added, but couldn't set the finish date. Set it on the book page." };
+  }
   revalidatePath("/shelf");
   revalidatePath("/home");
   redirect(`/books/${bookId}`);
@@ -271,6 +285,10 @@ const shelfSchema = z.object({
   shelfId: z.uuid(),
   bookId: z.uuid(),
   status: z.enum(["want_to_read", "reading", "finished", "did_not_finish"]).optional(),
+  // Finishing: "today" logs it as reading done now; "earlier" is a book read before it was
+  // shelved, finished on finishedOn (or no date), which counts no reading time.
+  finishedWhen: z.enum(["today", "earlier"]).default("today"),
+  finishedOn: z.union([z.literal(""), z.iso.date()]).default(""),
   spoilerShield: z.enum(["on", "off"]).optional(),
 });
 
@@ -279,10 +297,14 @@ export async function updateShelfAction(formData: FormData) {
     shelfId: formData.get("shelfId"),
     bookId: formData.get("bookId"),
     status: formData.get("status") || undefined,
+    finishedWhen: formData.get("finishedWhen") || undefined,
+    finishedOn: formData.get("finishedOn") || undefined,
     spoilerShield: formData.get("spoilerShield") || undefined,
   });
   const supabase = await createClient();
-  if (parsed.status === "finished") {
+  if (parsed.status === "finished" && parsed.finishedWhen === "earlier") {
+    await supabase.rpc("finish_book_earlier", { p_user_book: parsed.shelfId, p_finished_on: parsed.finishedOn || null });
+  } else if (parsed.status === "finished") {
     // Log it, so the history and spoiler position agree with the status.
     const { data: shelf } = await supabase.from("user_books").select("format").eq("id", parsed.shelfId).maybeSingle();
     await supabase
