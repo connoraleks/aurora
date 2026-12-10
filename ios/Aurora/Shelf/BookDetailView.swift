@@ -14,6 +14,11 @@ struct BookDetailView: View {
     @State private var showsFinishDate = false
     @State private var openBook: LocalBook?
     @State private var backdrop: UIImage?
+    @State private var events: [ProgressEvent] = []
+    @State private var newShelf = false
+    @State private var confirmRemove = false
+    @State private var error: String?
+    @Environment(\.dismiss) private var dismiss
 
     private var entry: ShelfEntry? { shelf.entry(id: entryId) }
     private var local: LocalBook? { library.books.first { $0.shelfEntryId == entryId } }
@@ -25,7 +30,10 @@ struct BookDetailView: View {
                     hero(entry)
                     if entry.status == "reading" { progress(entry) }
                     yourReview(entry)
+                    shelves(entry)
                     friendsReviews
+                    history(entry)
+                    spoilerShield(entry)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
@@ -42,6 +50,7 @@ struct BookDetailView: View {
                         statusButtons(entry)
                         Divider()
                         Link("Open on the web", destination: AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())"))
+                        Button("Remove from shelf", systemImage: "trash", role: .destructive) { confirmRemove = true }
                     } label: {
                         Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
                     }
@@ -69,6 +78,138 @@ struct BookDetailView: View {
         .fullScreenCover(item: $openBook) { book in
             ReaderView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
+        }
+        // History reloads whenever the shelf does (after logging, finishing, undoing).
+        .task(id: shelf.version) {
+            events = (try? await api.progressEvents(shelfEntryId: entryId)) ?? events
+        }
+        .sheet(isPresented: $newShelf) {
+            ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
+                try await api.createCollection(name: name, entryId: entryId)
+                await shelf.reloadCollections()
+            }
+        }
+        .confirmationDialog("Remove this book from your shelf?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { remove() }
+        } message: {
+            Text("Its progress history, rating and review go too. Books on this phone stay in the reader.")
+        }
+        .errorAlert($error)
+    }
+
+    // MARK: Shelves, history, spoiler shield
+
+    private func shelves(_ entry: ShelfEntry) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Shelves").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            if shelf.collections.isEmpty {
+                Text("Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+            FlowLayout(spacing: 8) {
+                ForEach(shelf.collections) { c in
+                    let on = c.entryIds.contains(entry.id)
+                    Button {
+                        toggle(c, on: !on)
+                    } label: {
+                        Label(c.name, systemImage: on ? "checkmark" : "plus")
+                    }
+                    .buttonStyle(.smallPill(selected: on))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityHint(on ? "Takes the book off this shelf" : "Puts the book on this shelf")
+                }
+                Button { newShelf = true } label: { Label("New shelf", systemImage: "rectangle.stack.badge.plus") }
+                    .buttonStyle(.smallPill)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+    }
+
+    @ViewBuilder
+    private func history(_ entry: ShelfEntry) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("History").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            if events.isEmpty {
+                Text("Your log entries will show up here.").font(.footnote).foregroundStyle(Theme.inkMuted)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(events) { event in
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 4) {
+                                    Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                    if event.page != nil || event.positionSeconds != nil {
+                                        Text("· \(Int(event.percent.rounded(.down)))%").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                                    }
+                                }
+                                if let chapter = event.chapterLabel {
+                                    Text(chapter).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                                }
+                                if let note = event.note, !note.isEmpty {
+                                    Text(note).font(.footnote).foregroundStyle(Theme.inkMuted)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            Text(Timestamp.short(event.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+                            Button("Undo") { undo(event) }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Theme.accent)
+                                .accessibilityLabel("Delete this entry")
+                        }
+                        .padding(.vertical, 9)
+                        if event.id != events.last?.id { RowDivider() }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+    }
+
+    private func spoilerShield(_ entry: ShelfEntry) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: Binding(get: { entry.spoilerShield }, set: { on in
+                Task {
+                    await perform($error) { try await api.setSpoilerShield(shelfEntryId: entry.id, on: on) }
+                    await shelf.refresh()
+                }
+            })) {
+                Text("Spoiler shield").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            }
+            .tint(Theme.accent)
+            Text(entry.spoilerShield
+                ? "On. Club discussion past your position stays hidden until you catch up."
+                : "Off. You'll see all club discussion for this book, including what's ahead of you.")
+                .font(.footnote).foregroundStyle(Theme.inkMuted)
+        }
+        .glassPanel()
+    }
+
+    private func toggle(_ collection: ShelfCollection, on: Bool) {
+        Task {
+            await perform($error) { try await api.setOnCollection(collection.id, entryId: entryId, on: on) }
+            await shelf.reloadCollections()
+        }
+    }
+
+    private func undo(_ event: ProgressEvent) {
+        Task {
+            await perform($error) { try await api.deleteProgressEvent(event.id) }
+            events.removeAll { $0.id == event.id }
+            await shelf.refresh()
+        }
+    }
+
+    private func remove() {
+        Task {
+            await perform($error) { try await api.removeFromShelf(entryId) }
+            if error == nil {
+                // Keep the EPUB on this phone, but stop syncing it to an entry that's gone.
+                if let local { library.update(local.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil } }
+                dismiss()
+                await shelf.refresh()
+            }
         }
     }
 

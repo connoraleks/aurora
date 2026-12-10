@@ -222,6 +222,40 @@ export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> 
   })[];
 }
 
+/** A reader's own named shelf ("Favorites", "Cozy fantasy"). entryIds are user_books ids. */
+export interface ShelfCollection {
+  id: string;
+  name: string;
+  description: string | null;
+  entryIds: string[];
+}
+
+/** Someone's custom shelves, in their order. RLS returns none when their shelf is hidden from the viewer. */
+async function loadCollections(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<ShelfCollection[]> {
+  const { data, error } = await supabase
+    .from("collections")
+    .select("id, name, description, books:collection_books(user_book_id, added_at)")
+    .eq("user_id", userId)
+    .order("position")
+    .order("created_at");
+  // Before the migration is deployed the table doesn't exist; show no shelves rather than failing.
+  if (error) return [];
+  return (data ?? []).map((c) => ({
+    id: c.id as string,
+    name: c.name as string,
+    description: (c.description as string | null) ?? null,
+    entryIds: ((c.books ?? []) as { user_book_id: string; added_at: string }[])
+      .sort((a, b) => b.added_at.localeCompare(a.added_at))
+      .map((b) => b.user_book_id),
+  }));
+}
+
+export async function getMyCollections(): Promise<ShelfCollection[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  return loadCollections(await createClient(), viewer.id);
+}
+
 export interface BookPage {
   book: BookRow;
   shelf: ShelfEntry | null;
@@ -691,7 +725,9 @@ export interface PersonPage {
   friendship: { id: string; status: "pending" | "accepted"; incoming: boolean } | null;
   blockedByMe: boolean;
   sharedClubs: { id: string; name: string }[];
-  reading: (ShelfEntry & { book: BookRow })[];
+  /** Their whole shelf, newest activity first (empty when it isn't shared with the viewer). */
+  shelf: (ShelfEntry & { book: BookRow })[];
+  collections: ShelfCollection[];
   /** This calendar year's goal and finishes, when the viewer can see their shelf and they set one. */
   goal: { year: number; books: number; finished: number } | null;
 }
@@ -708,7 +744,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   if (!person) return null;
 
   const year = new Date().getUTCFullYear();
-  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access] = await Promise.all([
+  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -721,9 +757,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .from("user_books")
       .select(`${SHELF_COLUMNS}, book:books!inner(${BOOK_COLUMNS})`)
       .eq("user_id", person.id)
-      .in("status", ["reading", "finished"])
       .order("updated_at", { ascending: false })
-      .limit(12),
+      .limit(2000),
     // RLS returns these only to people who can see the shelf.
     supabase.from("reading_goals").select("books").eq("user_id", person.id).eq("year", year).maybeSingle(),
     supabase
@@ -734,6 +769,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .gte("finished_on", `${year}-01-01`)
       .lte("finished_on", `${year}-12-31`),
     supabase.rpc("profile_access", { p_user: person.id }).maybeSingle<{ can_see_shelf: boolean; accepts_friend_requests: boolean }>(),
+    loadCollections(supabase, person.id),
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
@@ -752,7 +788,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     sharedClubs: ((theirClubs.data ?? []) as unknown as { club: { id: string; name: string } | null }[])
       .map((r) => r.club)
       .filter((c): c is { id: string; name: string } => !!c && mine.has(c.id)),
-    reading: ((shelf.data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((e) => ({
+    collections,
+    shelf: ((shelf.data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((e) => ({
       ...e,
       progress_percent: Number(e.progress_percent),
     })),

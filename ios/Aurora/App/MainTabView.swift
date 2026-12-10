@@ -9,7 +9,7 @@ struct MainTabView: View {
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Tab: Hashable { case home, library, clubs, friends, stats }
+    enum Tab: Hashable { case home, shelf, clubs, friends, stats }
 
     init(api: AuroraAPI, incomingFile: Binding<URL?>) {
         self.api = api
@@ -22,9 +22,9 @@ struct MainTabView: View {
             HomeView(api: api)
                 .tabItem { Label("Home", systemImage: "house") }
                 .tag(Tab.home)
-            LibraryView(api: api, incomingFile: $incomingFile)
-                .tabItem { Label("Library", systemImage: "books.vertical") }
-                .tag(Tab.library)
+            ShelfView(api: api, incomingFile: $incomingFile)
+                .tabItem { Label("Shelf", systemImage: "books.vertical") }
+                .tag(Tab.shelf)
             ClubsView(api: api)
                 .tabItem { Label("Clubs", systemImage: "person.3") }
                 .tag(Tab.clubs)
@@ -42,7 +42,7 @@ struct MainTabView: View {
             if let settings = try? await api.accountSettings() { AppearancePrefs.store(settings) }
         }
         .onChange(of: incomingFile) { _, url in
-            if url != nil { selection = .library }
+            if url != nil { selection = .shelf }
         }
         // Widgets: refresh their snapshot whenever the shelf reloads, and on the way out.
         .task(id: shelf.version) { await WidgetSync.update(shelf: shelf, library: library) }

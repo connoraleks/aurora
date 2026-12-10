@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { bookcaseHref, bookcaseSections, finishedByYear, parseSort, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+
+const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
+  id,
+  status: over.status ?? "finished",
+  rating: over.rating ?? null,
+  finished_on: over.finished_on ?? null,
+  updated_at: over.updated_at ?? "2026-01-01T00:00:00Z",
+  book: { title: over.title ?? id, authors: over.author ? [over.author] : [] },
+});
+
+describe("sortEntries", () => {
+  it("sorts by title ignoring leading articles", () => {
+    const list = [entry("a", { title: "The Wind" }), entry("b", { title: "Piranesi" }), entry("c", { title: "A Memory" })];
+    expect(sortEntries(list, "title").map((e) => e.id)).toEqual(["c", "b", "a"]);
+  });
+
+  it("sorts by author's last name", () => {
+    const list = [entry("a", { author: "Susanna Clarke" }), entry("b", { author: "Ursula K. Le Guin" }), entry("c", { author: "Ann Leckie" })];
+    expect(sortEntries(list, "author").map((e) => e.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("puts the best rated first and unrated last", () => {
+    const list = [entry("a", { rating: 6 }), entry("b"), entry("c", { rating: 10 })];
+    expect(sortEntries(list, "rating").map((e) => e.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("sorts by finish date with undated books last", () => {
+    const list = [entry("a", { finished_on: "2025-03-01" }), entry("b"), entry("c", { finished_on: "2026-02-01" })];
+    expect(sortEntries(list, "finished").map((e) => e.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("falls back to recent for unknown sorts", () => {
+    expect(parseSort("nonsense")).toBe("recent");
+    expect(parseSort("rating")).toBe("rating");
+  });
+});
+
+describe("finishedByYear", () => {
+  it("groups finished books by year, newest first, undated last", () => {
+    const groups = finishedByYear([
+      entry("a", { finished_on: "2025-05-01" }),
+      entry("b"),
+      entry("c", { finished_on: "2026-01-09" }),
+      entry("d", { finished_on: "2026-07-09" }),
+      entry("e", { status: "reading" }),
+    ]);
+    expect(groups.map((g) => [g.year, g.entries.map((e) => e.id)])).toEqual([
+      [2026, ["d", "c"]],
+      [2025, ["a"]],
+      [null, ["b"]],
+    ]);
+  });
+});
+
+describe("validateShelfName", () => {
+  it("trims and rejects duplicates and blanks", () => {
+    expect(validateShelfName("  Cozy   fantasy ", [])).toEqual({ name: "Cozy fantasy" });
+    expect(validateShelfName("favorites", ["Favorites"])).toHaveProperty("error");
+    expect(validateShelfName("   ", [])).toHaveProperty("error");
+    expect(validateShelfName("x".repeat(61), [])).toHaveProperty("error");
+  });
+});
+
+describe("bookcaseSections", () => {
+  const e = (id: string, status: BookcaseEntry["status"], finished_on: string | null = null): BookcaseEntry => ({
+    id,
+    status,
+    rating: null,
+    finished_on,
+    updated_at: `2026-01-0${id.length}T00:00:00Z`,
+    book: { title: id, authors: [] },
+  });
+  const shelf = [e("a", "reading"), e("b", "finished", "2025-03-01"), e("c", "finished", "2026-02-01"), e("d", "want_to_read"), e("ee", "finished")];
+
+  it("groups finished books by year when sorting by date", () => {
+    expect(bookcaseSections(shelf, "recent").map((s) => s.title)).toEqual([
+      "Reading now",
+      "Read in 2026",
+      "Read in 2025",
+      "Read, date unknown",
+      "Want to read",
+    ]);
+  });
+
+  it("keeps one Read section for other sorts", () => {
+    const sections = bookcaseSections(shelf, "title");
+    expect(sections.map((s) => s.title)).toEqual(["Reading now", "Read", "Want to read"]);
+    expect(sections[1].entries.map((x) => x.id)).toEqual(["b", "c", "ee"]);
+  });
+});
+
+describe("bookcaseHref", () => {
+  it("leaves defaults out", () => {
+    expect(bookcaseHref("/shelf", { view: "covers", sort: "recent" })).toBe("/shelf");
+    expect(bookcaseHref("/shelf", { view: "list", sort: "title", shelf: "x" })).toBe("/shelf?shelf=x&sort=title&view=list");
+  });
+});

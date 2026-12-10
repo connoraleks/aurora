@@ -10,10 +10,11 @@ export async function GET(request: Request) {
   if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { supabase, userId } = auth;
 
-  const [profile, settings, shelf, goals, friendships, clubs, comments, rsvps, ballots, pollVotes] = await Promise.all([
+  const [profile, settings, shelf, collections, goals, friendships, clubs, comments, rsvps, ballots, pollVotes] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
     supabase.from("user_books").select("*, book:books(title, authors, isbn13)").eq("user_id", userId),
+    supabase.from("collections").select("name, description, position, created_at, books:collection_books(user_book_id, added_at)").eq("user_id", userId),
     supabase.from("reading_goals").select("year, books").eq("user_id", userId),
     supabase.from("friendships").select("status, created_at, requester_id, addressee_id").or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
     supabase.from("club_memberships").select("role, joined_at, club:clubs(name)").eq("user_id", userId),
@@ -42,6 +43,7 @@ export async function GET(request: Request) {
     profile: profile.data,
     settings: settings.data,
     shelf: shelf.data ?? [],
+    shelves: collections.data ?? [],
     progress_events: events,
     reading_goals: goals.data ?? [],
     friendships: friendships.data ?? [],

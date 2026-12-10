@@ -1,0 +1,193 @@
+import Link from "next/link";
+import { ShelfItem } from "@/components/shelf-item";
+import { Stars } from "@/components/star-rating";
+import { BookCover } from "@/components/ui/book-cover";
+import { ProgressBar } from "@/components/ui/progress";
+import {
+  bookcaseHref,
+  bookcaseSections,
+  countLabel,
+  SORT_LABELS,
+  SORTS,
+  sortEntries,
+  type BookcaseSort,
+  type BookcaseView,
+} from "@/domain/bookcase";
+import type { FinishEstimate } from "@/domain/stats";
+import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
+import { cn } from "@/lib/cn";
+
+type Entry = ShelfEntry & { book: BookRow };
+
+const pill =
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors whitespace-nowrap";
+const pillOff = "glass border-line text-ink-muted hover:text-ink hover:border-line-strong";
+const pillOn = "border-transparent bg-primary text-primary-ink";
+
+/**
+ * A reader's books as a bookcase: covers standing on shelves (or a list), grouped into
+ * reading now, read (by year), want to read and didn't finish, with their custom shelves as
+ * filters. Used for your own Shelf page and for a profile, which is what friends see.
+ */
+export function Bookcase({
+  entries,
+  collections,
+  base,
+  view,
+  sort,
+  shelfId,
+  estimates,
+  today,
+  toolbarExtra,
+}: {
+  entries: Entry[];
+  collections: ShelfCollection[];
+  /** The page these filters link back to, e.g. /shelf or /people/ana. */
+  base: string;
+  view: BookcaseView;
+  sort: BookcaseSort;
+  /** A custom shelf to show on its own. */
+  shelfId: string | null;
+  estimates?: Record<string, FinishEstimate>;
+  today?: string;
+  /** Extra controls at the end of the shelf filters (the owner's "New shelf"). */
+  toolbarExtra?: React.ReactNode;
+}) {
+  const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }) =>
+    bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, ...o });
+
+  const sections = selected
+    ? [
+        {
+          key: selected.id,
+          title: selected.name,
+          entries: sortEntries(
+            selected.entryIds.map((id) => byId.get(id)).filter((e): e is Entry => !!e),
+            sort,
+          ),
+        },
+      ]
+    : bookcaseSections(entries, sort);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <nav aria-label="Shelves" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <Link href={href({ shelf: null })} className={cn(pill, !selected ? pillOn : pillOff)} aria-current={!selected ? "page" : undefined}>
+          All books <span className="opacity-60">{entries.length}</span>
+        </Link>
+        {collections.map((c) => {
+          const on = selected?.id === c.id;
+          return (
+            <Link key={c.id} href={href({ shelf: c.id })} className={cn(pill, on ? pillOn : pillOff)} aria-current={on ? "page" : undefined}>
+              {c.name} <span className="opacity-60">{c.entryIds.filter((id) => byId.has(id)).length}</span>
+            </Link>
+          );
+        })}
+        {toolbarExtra}
+      </nav>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="flex items-center gap-2">
+          <span className="text-ink-faint">Sort</span>
+          <SortLinks current={sort} hrefFor={(s) => href({ sort: s })} />
+        </div>
+        <div role="group" aria-label="View" className="glass inline-flex rounded-full border border-line p-0.5">
+          {(["covers", "list"] as const).map((v) => (
+            <Link
+              key={v}
+              href={href({ view: v })}
+              aria-current={view === v ? "true" : undefined}
+              className={cn(
+                "rounded-full px-3 py-1 font-medium transition-colors",
+                view === v ? "bg-surface-sunken text-ink" : "text-ink-muted hover:text-ink",
+              )}
+            >
+              {v === "covers" ? "Covers" : "List"}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {selected?.description && <p className="max-w-prose text-ink-muted">{selected.description}</p>}
+
+      {sections.length === 0 || sections.every((s) => s.entries.length === 0) ? (
+        <p className="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-sm text-ink-muted">
+          {selected ? "No books on this shelf yet. Add them from a book's page." : "No books here yet."}
+        </p>
+      ) : (
+        sections.map((section) => (
+          <section key={section.key} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
+            <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
+              <h2 id={`shelf-${section.key}`} className="font-display text-2xl font-semibold tracking-tight">
+                {section.title}
+              </h2>
+              <span className="text-sm text-ink-faint">{countLabel(section.entries.length)}</span>
+            </header>
+            {view === "list" ? (
+              <ul className="flex flex-col divide-y divide-line">
+                {section.entries.map((entry) => (
+                  <li key={entry.id}>
+                    <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                {section.entries.map((entry) => (
+                  <li key={entry.id}>
+                    <CoverTile entry={entry} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
+
+function SortLinks({ current, hrefFor }: { current: BookcaseSort; hrefFor: (s: BookcaseSort) => string }) {
+  return (
+    <span role="group" aria-label="Sort" className="flex flex-wrap gap-1">
+      {SORTS.map((s) => (
+        <Link
+          key={s}
+          href={hrefFor(s)}
+          aria-current={s === current ? "true" : undefined}
+          className={cn(
+            "rounded-full px-2.5 py-1 transition-colors",
+            s === current ? "bg-accent-soft font-medium text-accent" : "text-ink-muted hover:text-ink",
+          )}
+        >
+          {SORT_LABELS[s]}
+        </Link>
+      ))}
+    </span>
+  );
+}
+
+/** One book standing on the shelf: cover, a soft shadow below, then progress or rating. */
+function CoverTile({ entry }: { entry: Entry }) {
+  const { book } = entry;
+  return (
+    <Link href={`/books/${book.id}`} className="group flex flex-col gap-2" title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}>
+      <span className="relative block">
+        <BookCover
+          title={book.title}
+          authors={book.authors}
+          src={book.cover_url}
+          className="w-full transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1"
+        />
+        <span aria-hidden className="absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
+      </span>
+      {entry.status === "reading" ? (
+        <ProgressBar value={entry.progress_percent} label={`${book.title} progress`} className="h-1" />
+      ) : entry.rating != null ? (
+        <Stars rating={entry.rating} starClassName="size-3" />
+      ) : null}
+    </Link>
+  );
+}

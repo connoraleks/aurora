@@ -1,0 +1,149 @@
+import Foundation
+
+/// Anything that can stand on a bookcase: your own shelf entries and a friend's.
+protocol BookcaseItem: Identifiable, Hashable where ID == UUID {
+    var id: UUID { get }
+    var status: String { get }
+    var rating: Int? { get }
+    /// YYYY-MM-DD, or nil when the reader doesn't remember.
+    var finishedOn: String? { get }
+    var updatedAt: String { get }
+    var progressPercent: Double { get }
+    var bookcaseTitle: String { get }
+    var bookcaseAuthors: [String] { get }
+    var bookcaseCoverURL: URL? { get }
+    var bookcaseBookId: UUID { get }
+}
+
+extension ShelfEntry: BookcaseItem {
+    var bookcaseTitle: String { book.title }
+    var bookcaseAuthors: [String] { book.authors }
+    var bookcaseCoverURL: URL? { book.coverUrl.flatMap(URL.init(string:)) }
+    var bookcaseBookId: UUID { bookId }
+}
+
+enum BookcaseSort: String, CaseIterable, Identifiable {
+    case recent, title, author, rating, finished
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .recent: return "Recently updated"
+        case .title: return "Title"
+        case .author: return "Author"
+        case .rating: return "Rating"
+        case .finished: return "Date finished"
+        }
+    }
+}
+
+enum BookcaseLayout: String, CaseIterable, Identifiable {
+    case covers, list
+    var id: String { rawValue }
+}
+
+/// Arranging a reader's books for display. Mirrors src/domain/bookcase.ts on the web, so
+/// the app and the website show the same sections in the same order.
+enum Bookcase {
+    struct Section<T: BookcaseItem>: Identifiable {
+        let id: String
+        let title: String
+        let entries: [T]
+    }
+
+    static let statusTitles: [String: String] = [
+        "reading": "Reading now",
+        "want_to_read": "Want to read",
+        "finished": "Read",
+        "did_not_finish": "Didn't finish",
+    ]
+
+    static func countLabel(_ n: Int) -> String { "\(n) \(n == 1 ? "book" : "books")" }
+
+    private static func titleKey(_ title: String) -> String {
+        title.replacingOccurrences(of: #"(?i)^(the|a|an)\s+"#, with: "", options: .regularExpression).lowercased()
+    }
+
+    private static func authorKey(_ authors: [String]) -> String {
+        let name = authors.first?.trimmingCharacters(in: .whitespaces) ?? ""
+        let last = name.split(separator: " ").last.map(String.init) ?? ""
+        return "\(last) \(name)".lowercased()
+    }
+
+    static func sort<T: BookcaseItem>(_ entries: [T], by sort: BookcaseSort) -> [T] {
+        let byTitle: (T, T) -> Bool = { titleKey($0.bookcaseTitle) < titleKey($1.bookcaseTitle) }
+        switch sort {
+        case .title:
+            return entries.sorted(by: byTitle)
+        case .author:
+            return entries.sorted { a, b in
+                let ka = authorKey(a.bookcaseAuthors), kb = authorKey(b.bookcaseAuthors)
+                return ka != kb ? ka < kb : byTitle(a, b)
+            }
+        case .rating:
+            return entries.sorted { a, b in
+                let ra = a.rating ?? -1, rb = b.rating ?? -1
+                return ra != rb ? ra > rb : byTitle(a, b)
+            }
+        case .finished:
+            return entries.sorted { a, b in
+                let fa = a.finishedOn ?? "", fb = b.finishedOn ?? ""
+                return fa != fb ? fa > fb : a.updatedAt > b.updatedAt
+            }
+        case .recent:
+            return entries.sorted { $0.updatedAt > $1.updatedAt }
+        }
+    }
+
+    /// Reading now, then what they've read (by year when sorting by date), want to read,
+    /// and didn't finish. Empty sections are left out.
+    static func sections<T: BookcaseItem>(_ entries: [T], sort: BookcaseSort) -> [Section<T>] {
+        func of(_ status: String) -> [T] { self.sort(entries.filter { $0.status == status }, by: sort) }
+        var sections = [Section(id: "reading", title: statusTitles["reading"]!, entries: of("reading"))]
+        if sort == .recent || sort == .finished {
+            let finished = entries.filter { $0.status == "finished" }
+            let groups = Dictionary(grouping: finished) { $0.finishedOn.flatMap { Int($0.prefix(4)) } }
+            let years = groups.keys.sorted { a, b in
+                switch (a, b) {
+                case (nil, _): return false
+                case (_, nil): return true
+                case let (x?, y?): return x > y
+                }
+            }
+            for year in years {
+                sections.append(Section(
+                    id: "finished-\(year.map(String.init) ?? "undated")",
+                    title: year.map { "Read in \(String($0))" } ?? "Read, date unknown",
+                    entries: self.sort(groups[year] ?? [], by: .finished)
+                ))
+            }
+        } else {
+            sections.append(Section(id: "finished", title: statusTitles["finished"]!, entries: of("finished")))
+        }
+        sections.append(Section(id: "want_to_read", title: statusTitles["want_to_read"]!, entries: of("want_to_read")))
+        sections.append(Section(id: "did_not_finish", title: statusTitles["did_not_finish"]!, entries: of("did_not_finish")))
+        return sections.filter { !$0.entries.isEmpty }
+    }
+
+    /// The trimmed name, or why it can't be used. Mirrors the database's checks.
+    static func validateShelfName(_ name: String, existing: [String]) -> Result<String, ShelfNameError> {
+        let trimmed = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if trimmed.isEmpty { return .failure(.blank) }
+        if trimmed.count > 60 { return .failure(.tooLong) }
+        if existing.contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased() == trimmed.lowercased() }) {
+            return .failure(.duplicate)
+        }
+        return .success(trimmed)
+    }
+
+    enum ShelfNameError: Error, LocalizedError {
+        case blank, tooLong, duplicate
+        var errorDescription: String? {
+            switch self {
+            case .blank: return "Give the shelf a name."
+            case .tooLong: return "Keep shelf names under 60 characters."
+            case .duplicate: return "You already have a shelf with that name."
+            }
+        }
+    }
+}

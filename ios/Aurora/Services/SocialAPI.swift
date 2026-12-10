@@ -94,26 +94,16 @@ struct PersonPage {
         let incoming: Bool
     }
 
-    struct Reading: Decodable, Identifiable {
-        let id: UUID
-        let status: String
-        let progressPercent: Double
-        let rating: Int?
-        let book: BookSummary
-
-        enum CodingKeys: String, CodingKey {
-            case id, status, rating, book
-            case progressPercent = "progress_percent"
-        }
-    }
-
     let person: Detail
     let isMe: Bool
     let canSeeShelf: Bool
     let acceptsFriendRequests: Bool
     let friendship: Friendship?
     let sharedClubs: [ClubRef]
-    let reading: [Reading]
+    /// Their whole shelf (empty when it isn't shared with the reader).
+    let shelf: [FriendShelfEntry]
+    /// Their custom shelves, visible to the same people as the shelf.
+    let collections: [ShelfCollection]
     let goal: (year: Int, books: Int, finished: Int)?
 }
 
@@ -856,15 +846,8 @@ extension AuroraAPI {
             .value
         async let theirClubs: [ClubRow] = client.from("club_memberships").select("club:clubs(id, name)").eq("user_id", value: pid).execute().value
         async let myClubs: [MyClub] = client.from("club_memberships").select("club_id").eq("user_id", value: me.uuidString).execute().value
-        async let shelf: [PersonPage.Reading] = client
-            .from("user_books")
-            .select("id, status, progress_percent, rating, book:books!inner(id, title, authors, cover_url)")
-            .eq("user_id", value: pid)
-            .in("status", values: ["reading", "finished"])
-            .order("updated_at", ascending: false)
-            .limit(12)
-            .execute()
-            .value
+        async let shelf = friendShelf(userId: person.id)
+        async let collections = self.collections(userId: person.id)
         async let goal: [Goal] = client.from("reading_goals").select("books").eq("user_id", value: pid).eq("year", value: year).limit(1).execute().value
         async let finished = client
             .from("user_books")
@@ -890,7 +873,8 @@ extension AuroraAPI {
             acceptsFriendRequests: acc?.acceptsFriendRequests ?? true,
             friendship: f.map { .init(id: $0.id, status: $0.status, incoming: $0.requesterId == person.id) },
             sharedClubs: ((try? await theirClubs) ?? []).compactMap(\.club).filter { mine.contains($0.id) },
-            reading: (try? await shelf) ?? [],
+            shelf: (try? await shelf) ?? [],
+            collections: (try? await collections) ?? [],
             goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) }
         )
     }
