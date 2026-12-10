@@ -8,6 +8,8 @@ struct HomeView: View {
     @State private var backdrop: UIImage?
     @State private var openBook: LocalBook?
     @State private var path = NavigationPath()
+    @State private var readingNow: [ReadingNow] = []
+    @State private var cheers: [CheerReceived] = []
     @Environment(DeepLinks.self) private var links
 
     var body: some View {
@@ -16,6 +18,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     brandBar
                     header
+                    ReadingNowStrip(rows: readingNow)
                     if let current = shelf.reading.first {
                         ContinueReadingCard(
                             entry: current,
@@ -47,8 +50,13 @@ struct HomeView: View {
             .navigationDestination(for: ShelfEntry.self) { entry in
                 BookDetailView(api: api, entryId: entry.id)
             }
-            .refreshable { await shelf.refresh() }
+            .socialDestinations(api: api)
+            .refreshable {
+                await shelf.refresh()
+                await loadSocial()
+            }
             .task { await shelf.load() }
+            .task { await loadSocial() }
             .task(id: shelf.reading.first?.id) { await loadBackdrop() }
             // A widget tap (aurora://book/<id>) lands here, possibly before the shelf has loaded.
             .onChange(of: links.pending, initial: true) { openLinkedBook() }
@@ -58,6 +66,37 @@ struct HomeView: View {
                     .onDisappear { Task { await shelf.refresh() } }
             }
         }
+    }
+
+    /// Friends reading right now, and cheers on your progress.
+    private func loadSocial() async {
+        async let r = api.readingNow()
+        async let c = api.cheersForMe()
+        readingNow = (try? await r) ?? []
+        cheers = (try? await c) ?? []
+    }
+
+    private var cheersList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(cheers.prefix(3)) { c in
+                if let from = c.from, let cheer = c.cheer {
+                    NavigationLink(value: PersonRoute(username: from.username)) {
+                        (Text("\(cheer.emoji) ")
+                            + Text(from.displayName.split(separator: " ").first.map(String.init) ?? from.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
+                            + Text(" cheered ").foregroundColor(Theme.inkMuted)
+                            + Text(cheerSubject(c)).foregroundColor(Theme.inkMuted))
+                            .font(.subheadline)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func cheerSubject(_ c: CheerReceived) -> String {
+        guard let event = c.event, let book = event.book else { return "your reading" }
+        return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
     }
 
     private var brandBar: some View {
@@ -93,6 +132,7 @@ struct HomeView: View {
                     }
                 }
             }
+            if !cheers.isEmpty { cheersList }
         }
         .padding(.top, 12)
     }

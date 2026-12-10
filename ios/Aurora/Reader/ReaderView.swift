@@ -78,6 +78,7 @@ struct ReaderView: View {
         .statusBarHidden(!showsChrome)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
+        .task { await model.keepPresence() }
         .onAppear { model.setSystemAppearance(isDark: colorScheme == .dark) }
         .onChange(of: colorScheme) { _, scheme in model.setSystemAppearance(isDark: scheme == .dark) }
         .onChange(of: scenePhase) { _, phase in

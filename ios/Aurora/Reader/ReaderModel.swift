@@ -212,12 +212,39 @@ final class ReaderModel {
     func flush() {
         syncer?.positionChanged(force: true)
         endSession()
+        endPresence()
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
     /// Resumes keep-awake when the app comes back to the foreground.
     func resume() {
         if case .ready = loadState { UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake }
+        pingPresence()
+    }
+
+    // MARK: - Reading now
+
+    /// The Aurora book this file is linked to; presence is only shared for linked books.
+    private var presenceBookId: UUID? { library.book(id: bookId)?.auroraBookId }
+
+    /// While the reader is on screen, tells friends "reading now" every couple of minutes
+    /// (they see a green ring on your photo). Ends when the view goes away.
+    func keepPresence() async {
+        guard api != nil, presenceBookId != nil else { return }
+        while !Task.isCancelled {
+            if UIApplication.shared.applicationState == .active { pingPresence() }
+            try? await Task.sleep(for: .seconds(ReadingNow.heartbeatSeconds))
+        }
+    }
+
+    private func pingPresence() {
+        guard let api, let id = presenceBookId else { return }
+        Task { try? await api.setReadingNow(bookId: id) }
+    }
+
+    private func endPresence() {
+        guard let api, presenceBookId != nil else { return }
+        Task { try? await api.setReadingNow(bookId: nil) }
     }
 
     // MARK: - Jumps, scrubbing and bookmarks

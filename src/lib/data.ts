@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { mergeChapters, type Chapter, type ChapterLists } from "@/domain/chapters";
 import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_COLUMNS, type UserSettings } from "@/domain/settings";
+import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 // Hand-written row shapes for what the UI reads today. Once a Supabase project exists,
@@ -701,6 +702,8 @@ export interface FriendActivity {
   created_at: string;
   user: PersonSummary | null;
   book: Pick<BookRow, "id" | "title" | "authors" | "cover_url"> | null;
+  /** Cheers on this entry (RLS hides any from people across a block). */
+  cheers: CheerRow[];
 }
 
 /** Recent progress from friends (RLS: shelves are visible to friends and clubmates). */
@@ -709,11 +712,65 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   const supabase = await createClient();
   const { data } = await supabase
     .from("progress_events")
-    .select(`id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url)`)
+    .select(
+      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url), cheers(emoji, from_user)`,
+    )
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
     .limit(limit);
-  return ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent) }));
+  return ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
+}
+
+export interface ReadingNowRow {
+  user: PersonSummary;
+  book: Pick<BookRow, "id" | "title" | "authors" | "cover_url">;
+  started_at: string;
+  updated_at: string;
+}
+
+/**
+ * Who has a book open in the app right now. RLS shows only people whose shelf you can see
+ * and who left "Show when I'm reading" on; stale heartbeats are dropped here.
+ */
+export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]> {
+  const viewer = await getViewer();
+  if (!viewer || userIds?.length === 0) return [];
+  const supabase = await createClient();
+  const since = new Date(Date.now() - PRESENCE_FRESH_SECONDS * 1000).toISOString();
+  let query = supabase
+    .from("reading_presence")
+    .select(`started_at, updated_at, user:profiles(${PERSON}), book:books(id, title, authors, cover_url)`)
+    .neq("user_id", viewer.id)
+    .gte("updated_at", since)
+    .order("started_at", { ascending: false })
+    .limit(30);
+  if (userIds) query = query.in("user_id", userIds);
+  const { data } = await query;
+  return ((data ?? []) as unknown as ReadingNowRow[]).filter((r) => r.user && r.book && isReadingNow(r.updated_at));
+}
+
+export interface CheerReceived {
+  id: string;
+  emoji: Cheer;
+  created_at: string;
+  from: PersonSummary | null;
+  event: { percent: number; book: Pick<BookRow, "id" | "title"> | null } | null;
+}
+
+/** Cheers other people gave your progress lately, newest first. */
+export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceived[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const supabase = await createClient();
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const { data } = await supabase
+    .from("cheers")
+    .select(`id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(percent, book:books(id, title))`)
+    .eq("to_user", viewer.id)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return ((data ?? []) as unknown as CheerReceived[]).filter((c) => c.from && isCheer(c.emoji));
 }
 
 export interface PersonPage {
