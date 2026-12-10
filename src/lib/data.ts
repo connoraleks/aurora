@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { mergeChapters, type Chapter, type ChapterLists } from "@/domain/chapters";
 import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_COLUMNS, type UserSettings } from "@/domain/settings";
+import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -385,6 +386,26 @@ export async function getMembersProgress(bookId: string, userIds: string[]): Pro
     .eq("book_id", bookId)
     .in("user_id", userIds);
   return (data ?? []).map((r) => ({ ...r, progress_percent: Number(r.progress_percent) })) as MemberProgress[];
+}
+
+/** Everyone's place in a club read, with where they were a week ago (RLS leaves out private readers). */
+export async function getClubRace(clubBookId: string): Promise<RaceRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("club_race", { p_club_book: clubBookId });
+  type Row = { user_id: string; progress_percent: number | string; status: ShelfStatus; week_ago_percent: number | string };
+  return ((data ?? []) as Row[]).map((r) => ({
+    user_id: r.user_id,
+    percent: Number(r.progress_percent),
+    week_ago_percent: Number(r.week_ago_percent),
+    finished: r.status === "finished",
+  }));
+}
+
+/** Days read this week, books this year and streak for each clubmate whose reading you can see. */
+export async function getClubLeaderboard(clubId: string, timeZone: string): Promise<BoardRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("club_leaderboard", { p_club: clubId, p_tz: timeZone });
+  return rankBoard((data ?? []) as BoardRow[]);
 }
 
 // ---------------------------------------------------------------------------

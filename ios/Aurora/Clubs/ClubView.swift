@@ -9,6 +9,9 @@ struct ClubView: View {
     @Environment(ShelfModel.self) private var shelf
     @State private var club: AuroraAPI.ClubDetail?
     @State private var progress: [MemberProgress] = []
+    @State private var race: [RaceRow] = []
+    @State private var board: [BoardRow] = []
+    @State private var readingIds: Set<UUID> = []
     @State private var polls: [Poll] = []
     @State private var openRound: BookRound?
     @State private var overlaps: [WishlistOverlap] = []
@@ -94,6 +97,11 @@ struct ClubView: View {
             .padding(.top, 4)
 
             readingNow(club)
+            if !board.isEmpty {
+                SectionCard(title: "Leaderboard", subtitle: "This week") {
+                    LeaderboardView(rows: board, club: club, me: me)
+                }
+            }
             meetings(club)
             activity(club)
             members(club)
@@ -166,6 +174,9 @@ struct ClubView: View {
     private func whereEveryoneIs(_ club: AuroraAPI.ClubDetail) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Where everyone is").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+            if !race.isEmpty {
+                RaceLineView(rows: race, club: club, me: me, readingIds: readingIds)
+            }
             if progress.isEmpty {
                 Text("Nobody has logged progress yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
             } else {
@@ -346,11 +357,17 @@ struct ClubView: View {
             async let roundsTask: [BookRound] = api.rounds(clubId: clubId)
             async let overlapTask: [WishlistOverlap] = api.wishlistOverlap(clubId: clubId)
             async let wishlistsTask: [ClubWishlistShare] = api.clubWishlists(clubId: clubId)
+            async let boardTask: [BoardRow] = api.clubLeaderboard(clubId: clubId)
+            async let readingTask: [ReadingNow] = api.readingNow(userIds: detail.members.map(\.userId))
             if let current = detail.current {
                 progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
+                race = (try? await api.clubRace(clubBookId: current.id)) ?? []
             } else {
                 progress = []
+                race = []
             }
+            board = (try? await boardTask) ?? []
+            readingIds = Set(((try? await readingTask) ?? []).map(\.user.id))
             polls = (try? await pollsTask) ?? []
             openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }
             overlaps = (try? await overlapTask) ?? []
