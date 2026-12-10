@@ -10,7 +10,6 @@ Supabase project `amgprbtvwavtianzmgpy`.
 | Database schema, auth settings | `supabase/migrations/` and `supabase/config.jsonc` (`remotes.production`). The Supabase GitHub integration applies them on merge to `main`. |
 | Sign-in email | Supabase Auth custom SMTP (Resend), sender `noreply@bookworms.live` once that domain is verified in Resend (was `noreply@connoraleks.com`). |
 | DNS | Cloudflare: `bookworms.live` zone (site, mail) and `connoraleks.com` zone (old address). |
-| Support mail | `support@bookworms.live`. |
 
 ## Environment variables (Vercel → Project → Settings → Environment Variables)
 
