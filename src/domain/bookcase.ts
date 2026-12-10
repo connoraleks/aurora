@@ -1,0 +1,103 @@
+/**
+ * Arranging a reader's shelf for display: sections by status, finished books grouped by the
+ * year they were finished, sorting, and custom shelves. Pure TypeScript, shared by the
+ * reader's own Shelf page and their profile (what friends see). The iPhone app mirrors this
+ * in ios/Aurora/Shelf/Bookcase.swift.
+ */
+
+export type BookcaseStatus = "reading" | "want_to_read" | "finished" | "did_not_finish";
+
+export interface BookcaseEntry {
+  id: string;
+  status: BookcaseStatus;
+  rating: number | null;
+  finished_on: string | null;
+  updated_at: string;
+  book: { title: string; authors: string[] };
+}
+
+export const SORTS = ["recent", "title", "author", "rating", "finished"] as const;
+export type BookcaseSort = (typeof SORTS)[number];
+
+export const SORT_LABELS: Record<BookcaseSort, string> = {
+  recent: "Recently updated",
+  title: "Title",
+  author: "Author",
+  rating: "Rating",
+  finished: "Date finished",
+};
+
+export function parseSort(value: unknown): BookcaseSort {
+  return SORTS.includes(value as BookcaseSort) ? (value as BookcaseSort) : "recent";
+}
+
+/** "Le Guin" from "Ursula K. Le Guin" is too clever; sort by the last word of the first author. */
+function authorKey(e: BookcaseEntry): string {
+  const name = e.book.authors[0]?.trim() ?? "";
+  const last = name.split(/\s+/).pop() ?? "";
+  return `${last} ${name}`.toLowerCase();
+}
+
+function titleKey(e: BookcaseEntry): string {
+  return e.book.title.replace(/^(the|a|an)\s+/i, "").toLowerCase();
+}
+
+export function sortEntries<T extends BookcaseEntry>(entries: readonly T[], sort: BookcaseSort): T[] {
+  const list = [...entries];
+  const byTitle = (a: T, b: T) => titleKey(a).localeCompare(titleKey(b));
+  switch (sort) {
+    case "title":
+      return list.sort(byTitle);
+    case "author":
+      return list.sort((a, b) => authorKey(a).localeCompare(authorKey(b)) || byTitle(a, b));
+    case "rating":
+      // Rated books first, best first; unrated after, by title.
+      return list.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || byTitle(a, b));
+    case "finished":
+      // Most recently finished first; books without a date go last.
+      return list.sort(
+        (a, b) => (b.finished_on ?? "").localeCompare(a.finished_on ?? "") || b.updated_at.localeCompare(a.updated_at),
+      );
+    default:
+      return list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  }
+}
+
+export interface YearGroup<T> {
+  /** null for books read so long ago the reader doesn't remember when. */
+  year: number | null;
+  entries: T[];
+}
+
+/** Finished books by the year they were finished, newest year first, undated last. */
+export function finishedByYear<T extends BookcaseEntry>(entries: readonly T[], sort: BookcaseSort = "finished"): YearGroup<T>[] {
+  const groups = new Map<number | null, T[]>();
+  for (const e of entries) {
+    if (e.status !== "finished") continue;
+    const year = e.finished_on ? Number(e.finished_on.slice(0, 4)) : null;
+    groups.set(year, [...(groups.get(year) ?? []), e]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a == null ? 1 : b == null ? -1 : b - a))
+    .map(([year, list]) => ({ year, entries: sortEntries(list, sort) }));
+}
+
+export const STATUS_TITLES: Record<BookcaseStatus, string> = {
+  reading: "Reading now",
+  want_to_read: "Want to read",
+  finished: "Read",
+  did_not_finish: "Didn't finish",
+};
+
+export function countLabel(n: number): string {
+  return `${n} ${n === 1 ? "book" : "books"}`;
+}
+
+/** Trimmed shelf name, or an error message. Mirrors the collections migration's checks. */
+export function validateShelfName(name: string, existing: readonly string[]): { name: string } | { error: string } {
+  const trimmed = name.trim().replace(/\s+/g, " ");
+  if (!trimmed) return { error: "Give the shelf a name." };
+  if (trimmed.length > 60) return { error: "Keep shelf names under 60 characters." };
+  if (existing.some((n) => n.trim().toLowerCase() === trimmed.toLowerCase())) return { error: "You already have a shelf with that name." };
+  return { name: trimmed };
+}
