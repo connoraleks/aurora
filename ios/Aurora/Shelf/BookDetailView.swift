@@ -122,7 +122,7 @@ struct BookDetailView: View {
             }
             AuroraProgressBar(fraction: entry.progressPercent / 100, height: 6)
             if local == nil {
-                Text("Reading this somewhere else? Log pages, percent or audiobook time.")
+                Text("Reading this somewhere else? Log pages, percent, audiobook time or a chapter.")
                     .font(.caption).foregroundStyle(Theme.inkFaint)
             }
         }
@@ -375,62 +375,6 @@ struct StarPicker: View {
         .accessibilityAdjustableAction { direction in
             rating = min(10, max(0, rating + (direction == .increment ? 1 : -1)))
         }
-    }
-}
-
-/// Log progress by percent or page for a book read outside the app.
-struct LogProgressSheet: View {
-    let api: AuroraAPI
-    let entry: ShelfEntry
-    var onSaved: () async -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var percent: Double
-    @State private var isSaving = false
-    @State private var error: String?
-
-    init(api: AuroraAPI, entry: ShelfEntry, onSaved: @escaping () async -> Void) {
-        self.api = api
-        self.entry = entry
-        self.onSaved = onSaved
-        _percent = State(initialValue: entry.progressPercent)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    HStack {
-                        Text("\(Int(percent.rounded()))%").font(Theme.display(28)).monospacedDigit()
-                        Slider(value: $percent, in: 0 ... 100, step: 1)
-                    }
-                } footer: {
-                    Text("Your clubs see discussion up to this point. For pages or audiobook time, use the website.")
-                }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
-            }
-            .navigationTitle("Log progress")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        isSaving = true
-                        Task {
-                            do {
-                                try await api.logProgress(shelfEntryId: entry.id, percent: percent, chapter: nil, format: entry.format ?? "physical", source: "manual")
-                                await onSaved()
-                                dismiss()
-                            } catch {
-                                self.error = error.localizedDescription
-                            }
-                            isSaving = false
-                        }
-                    }
-                    .disabled(isSaving)
-                }
-            }
-        }
-        .presentationDetents([.medium])
     }
 }
 

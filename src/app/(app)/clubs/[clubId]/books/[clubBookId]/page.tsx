@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
 import { buildThreads } from "@/domain/discussion";
 import { lockedMessage } from "@/domain/spoilers";
-import { getClub, getDiscussion, getMyProfile } from "@/lib/data";
+import { getClub, getDiscussion, getMyProfile, getBookChapters } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
 import { CommentItem, type CommentContext } from "./comment-item";
@@ -28,6 +28,9 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
   const { clubBook, comments, summary, myShelf } = discussion;
   const book = clubBook.book;
   const threads = buildThreads(comments);
+  // Chapters the viewer has reached, so a comment can be tagged "about chapter 12" without
+  // showing titles further ahead.
+  const chapters = (await getBookChapters(book.id)).chapters.filter((c) => c.startPercent <= summary.viewer_percent);
   const locked = lockedMessage(summary.locked_count, summary.next_locked_percent);
 
   const ctx: CommentContext = {
@@ -104,7 +107,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
 
       <Card>
         <CardBody>
-          <Composer clubId={club.id} clubBookId={clubBook.id} viewerPercent={summary.viewer_percent} />
+          <Composer clubId={club.id} clubBookId={clubBook.id} viewerPercent={summary.viewer_percent} chapters={chapters} />
         </CardBody>
       </Card>
 

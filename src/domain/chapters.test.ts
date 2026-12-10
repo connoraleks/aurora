@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import {
+  audioFromPercent,
+  chapterAt,
+  chapterKey,
+  describeInMyFormat,
+  mergeChapters,
+  parseChapterLines,
+  percentFromAudio,
+  percentFromChapterTime,
+  sameAudioEdition,
+  type ChapterLists,
+} from "./chapters";
+import { audioPositionFromReading, readPlayerText } from "./player-screenshot";
+
+describe("chapterKey", () => {
+  it("gives the same key to the usual spellings of a numbered chapter", () => {
+    for (const t of ["Chapter 12", "CHAPTER TWELVE", "12", "12. The Storm", "Chapter 12: The Storm", "Ch. 12", "Chapter XII", "Twelve"]) {
+      expect(chapterKey(t)).toBe("ch:12");
+    }
+    expect(chapterKey("Chapter Twenty-One")).toBe("ch:21");
+  });
+  it("keeps named chapters as words", () => {
+    expect(chapterKey("Prologue")).toBe("prologue");
+    expect(chapterKey("Opening Credits")).toBe("opening credits");
+    expect(chapterKey("Part One")).toBe("part one");
+  });
+});
+
+// A 10-hour audiobook with 2 minutes of credits, and a text list with a prologue.
+const lists: ChapterLists = {
+  text: [
+    { title: "Prologue", startPercent: 0 },
+    { title: "Chapter 1", startPercent: 5 },
+    { title: "Chapter 2", startPercent: 40 },
+    { title: "Chapter 3", startPercent: 80 },
+  ],
+  audio: [
+    { title: "Opening Credits", startSeconds: 0 },
+    { title: "Prologue", startSeconds: 120 },
+    { title: "Chapter 1", startSeconds: 2000 },
+    { title: "Chapter 2", startSeconds: 14000 },
+    { title: "Chapter 3", startSeconds: 30000 },
+    { title: "End Credits", startSeconds: 35900 },
+  ],
+  audioSeconds: 36000,
+};
+
+describe("mergeChapters", () => {
+  const chapters = mergeChapters(lists);
+  it("uses the text list and attaches matching audio times", () => {
+    expect(chapters.map((c) => c.title)).toEqual(["Prologue", "Chapter 1", "Chapter 2", "Chapter 3"]);
+    expect(chapters[1]).toMatchObject({ startPercent: 5, endPercent: 40, audioStart: 2000, audioEnd: 14000 });
+    expect(chapters[3]).toMatchObject({ endPercent: 100, audioStart: 30000, audioEnd: 35900 });
+  });
+  it("falls back to the audio list placed by time", () => {
+    const audioOnly = mergeChapters({ ...lists, text: [] });
+    expect(audioOnly).toHaveLength(6);
+    expect(audioOnly[3].startPercent).toBeCloseTo(38.89, 1);
+  });
+  it("is empty with nothing to go on", () => {
+    expect(mergeChapters({ text: [], audio: lists.audio, audioSeconds: null })).toEqual([]);
+  });
+});
+
+describe("converting between formats", () => {
+  const chapters = mergeChapters(lists);
+  it("maps a listener halfway through chapter 2 to halfway through its text", () => {
+    expect(percentFromAudio(chapters, 22000, 36000)).toBe(60);
+  });
+  it("uses a time ratio during credits", () => {
+    expect(percentFromAudio(chapters, 60, 36000)).toBeCloseTo(0.17, 2);
+  });
+  it("goes back from a percent to audio time", () => {
+    expect(audioFromPercent(chapters, 60, 36000)).toBe(22000);
+    expect(audioFromPercent([], 50, 36000)).toBe(18000);
+  });
+  it("finds the chapter for a percent", () => {
+    expect(chapterAt(chapters, 39.9)?.title).toBe("Chapter 1");
+    expect(chapterAt(chapters, 40)?.title).toBe("Chapter 2");
+  });
+  it("logs from chapter plus time in or time left", () => {
+    expect(percentFromChapterTime(chapters[2], { elapsed: 8000 })).toBe(60);
+    expect(percentFromChapterTime(chapters[2], { left: 8000 })).toBe(60);
+    // No audio times: a typed chapter length still works.
+    const textOnly = mergeChapters({ ...lists, audio: [] });
+    expect(percentFromChapterTime(textOnly[2], { elapsed: 30 * 60 }, 60 * 60)).toBe(60);
+    expect(percentFromChapterTime(textOnly[2], { elapsed: 30 * 60 })).toBe(40);
+  });
+  it("only trusts chapter times for the same edition", () => {
+    expect(sameAudioEdition(36000, 36500)).toBe(true);
+    expect(sameAudioEdition(36000, 42000)).toBe(false);
+    expect(sameAudioEdition(null, 36000)).toBe(false);
+  });
+});
+
+describe("describeInMyFormat", () => {
+  const chapters = mergeChapters(lists);
+  const base = { chapters, viewerPercent: 50, viewerFormat: "physical" as const, viewerPages: 300, viewerSeconds: null };
+  it("shows a page for paper readers", () => {
+    expect(describeInMyFormat(45, base)).toBe("Ch. 2 · about p. 135 in yours");
+  });
+  it("hides chapter names ahead of the viewer", () => {
+    expect(describeInMyFormat(90, { ...base, chapters: mergeChapters({ ...lists, text: [...lists.text.slice(0, 3), { title: "The Betrayal", startPercent: 80 }] }) })).toBe(
+      "Ch. 4 of 4 · about p. 270 in yours",
+    );
+  });
+  it("shows time left for listeners", () => {
+    expect(describeInMyFormat(60, { ...base, viewerFormat: "audiobook", viewerSeconds: 36000 })).toBe("Ch. 2 · about 3h 53m left in yours");
+  });
+  it("says nothing at the very start or end", () => {
+    expect(describeInMyFormat(0, base)).toBeNull();
+    expect(describeInMyFormat(100, base)).toBeNull();
+  });
+});
+
+describe("parseChapterLines", () => {
+  it("reads audio start times", () => {
+    expect(parseChapterLines("audio", "Opening Credits | 0:00\nChapter 1 | 0:02:00\nChapter 2 1:05:30")).toEqual({
+      chapters: [
+        { title: "Opening Credits", start: 0 },
+        { title: "Chapter 1", start: 120 },
+        { title: "Chapter 2", start: 3930 },
+      ],
+    });
+  });
+  it("reads text percents and pages, spreading unplaced chapters", () => {
+    expect(parseChapterLines("text", "One\nTwo\nThree | p. 101\nFour", 200)).toEqual({
+      chapters: [
+        { title: "One", start: 0 },
+        { title: "Two", start: 25 },
+        { title: "Three", start: 50 },
+        { title: "Four", start: 75 },
+      ],
+    });
+    expect(parseChapterLines("text", "A | 0%\nB | 12.5%")).toEqual({ chapters: [{ title: "A", start: 0 }, { title: "B", start: 12.5 }] });
+  });
+  it("explains mistakes", () => {
+    expect(parseChapterLines("audio", "Chapter 1 | 0:00\nChapter 2")).toHaveProperty("error");
+    expect(parseChapterLines("text", "A | 50%\nB | 10%")).toHaveProperty("error");
+    expect(parseChapterLines("text", "A | p. 4")).toHaveProperty("error");
+  });
+});
+
+describe("readPlayerText", () => {
+  const chapters = mergeChapters(lists);
+  const screenshot = ["9:41", "Project Hail Mary", "Andy Weir", "Chapter 2", "14:03", "-1:02:41", "8h 3m left (1.5x)", "1.5x  Speed", "Sleep  Timer"].join("\n");
+
+  it("reads chapter, times and speed", () => {
+    expect(readPlayerText(screenshot, chapters)).toEqual({
+      chapterTitle: "Chapter 2",
+      chapterIndex: 2,
+      chapterElapsed: 843,
+      chapterLeft: 3761,
+      bookLeft: 8 * 3600 + 3 * 60,
+      speed: 1.5,
+    });
+  });
+  it("prefers the book's time left, scaled for speed", () => {
+    const reading = readPlayerText(screenshot, chapters);
+    expect(audioPositionFromReading(reading, chapters, 72_000)).toBe(72_000 - Math.round((8 * 3600 + 3 * 60) * 1.5));
+  });
+  it("uses chapter plus time in when the book length isn't known", () => {
+    const reading = readPlayerText(screenshot, chapters);
+    expect(audioPositionFromReading(reading, chapters, null)).toBe(14000 + 843);
+  });
+  it("copes with nothing useful", () => {
+    const reading = readPlayerText("Library\nHome", chapters);
+    expect(reading).toMatchObject({ chapterTitle: null, chapterIndex: null, bookLeft: null });
+    expect(audioPositionFromReading(reading, chapters, 36000)).toBeNull();
+  });
+  it("picks up a chapter-looking line without a chapter list", () => {
+    expect(readPlayerText("Chapter 7: Dust\n3:10\n-20:00\n2h left", []).chapterTitle).toBe("Chapter 7: Dust");
+    expect(readPlayerText("Chapter 7: Dust\n3:10\n-20:00\n2h left", []).bookLeft).toBe(7200);
+  });
+});
+
+describe("Audible metadata", async () => {
+  const { asinFromInput, parseAudibleCatalog, parseAudnexusChapters } = await import("./audible");
+  it("finds an ASIN in a pasted link", () => {
+    expect(asinFromInput("https://www.audible.com/pd/Project-Hail-Mary-Audiobook/B08G9PRS1K?qid=1")).toBe("B08G9PRS1K");
+    expect(asinFromInput("b08g9prs1k")).toBe("B08G9PRS1K");
+    expect(asinFromInput("hello")).toBeNull();
+  });
+  it("parses catalog results", () => {
+    expect(
+      parseAudibleCatalog({
+        products: [
+          { asin: "B08G9PRS1K", title: "Project Hail Mary", authors: [{ asin: "x", name: "Andy Weir" }], narrators: [{ name: "Ray Porter" }], runtime_length_min: 970 },
+          { asin: "bad", title: "Nope" },
+        ],
+      }),
+    ).toEqual([{ asin: "B08G9PRS1K", title: "Project Hail Mary", authors: ["Andy Weir"], narrators: ["Ray Porter"], runtimeSeconds: 58200 }]);
+    expect(parseAudibleCatalog("garbage")).toEqual([]);
+  });
+  it("parses Audnexus chapters", () => {
+    expect(
+      parseAudnexusChapters({
+        asin: "B08G9PRS1K",
+        brandIntroDurationMs: 2043,
+        runtimeLengthSec: 58200,
+        chapters: [
+          { lengthMs: 30000, startOffsetMs: 0, startOffsetSec: 0, title: "Opening Credits" },
+          { lengthMs: 1000, startOffsetMs: 30000, startOffsetSec: 30, title: "Chapter 1" },
+        ],
+      }),
+    ).toEqual({ asin: "B08G9PRS1K", runtimeSeconds: 58200, chapters: [{ title: "Opening Credits", start: 0 }, { title: "Chapter 1", start: 30 }] });
+    expect(parseAudnexusChapters({ error: "not found" })).toBeNull();
+  });
+});

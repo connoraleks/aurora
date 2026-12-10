@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { parseProgressEntry, type ProgressMode } from "@/domain/progress";
+import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, sameAudioEdition } from "@/domain/chapters";
+import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode } from "@/domain/progress";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
+import { getBookChapters } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 export interface FormState {
@@ -176,8 +178,10 @@ const logSchema = z.object({
   shelfId: z.uuid(),
   bookId: z.uuid(),
   format: z.enum(["physical", "ebook", "audiobook"]),
-  mode: z.enum(["page", "percent", "time", "left"]),
+  mode: z.enum(["page", "percent", "time", "left", "chapter"]),
   position: z.string().max(40),
+  chapterIndex: z.coerce.number().int().min(0).max(999).optional(),
+  chapterTimeKind: z.enum(["in", "left"]).optional(),
   total: z.string().max(40).optional(),
   note: z.string().trim().max(1000).optional(),
 });
@@ -190,13 +194,44 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
     mode: formData.get("mode"),
     position: formData.get("position") ?? "",
     total: formData.get("total") ?? undefined,
+    chapterIndex: formData.get("chapterIndex") || undefined,
+    chapterTimeKind: formData.get("chapterTimeKind") || undefined,
     note: formData.get("note") || undefined,
   });
   if (!parsed.success) return { error: "Check what you entered." };
-  const { shelfId, bookId, format, mode, position, total, note } = parsed.data;
+  const { shelfId, bookId, format, mode, position, total, note, chapterIndex, chapterTimeKind } = parsed.data;
 
-  const entry = parseProgressEntry(mode as ProgressMode, position, total ?? null);
-  if ("error" in entry) return { error: entry.error };
+  const { chapters, lists } = await getBookChapters(bookId);
+  let entry: ProgressEntry;
+  let chapterLabel: string | null = null;
+
+  if (mode === "chapter") {
+    const chapter = chapterIndex != null ? chapters[chapterIndex] : undefined;
+    if (!chapter) return { error: "Pick a chapter." };
+    chapterLabel = chapter.title;
+    // Times inside a chapter are m:ss (or h:mm:ss), as players show them.
+    const seconds = position.trim() ? chapterClock(position) : null;
+    if (position.trim() && seconds == null) return { error: "Enter the time like 14:03, or leave it empty." };
+    const fallbackLength = total?.trim() ? (chapterClock(total) ?? parseDuration(total) ?? undefined) : undefined;
+    const percent =
+      seconds == null
+        ? chapter.startPercent
+        : percentFromChapterTime(chapter, chapterTimeKind === "left" ? { left: seconds } : { elapsed: seconds }, fallbackLength);
+    const positionSeconds =
+      format === "audiobook" && chapter.audioStart != null && lists.audioSeconds
+        ? Math.round(audioFromPercent(chapters, percent, lists.audioSeconds))
+        : null;
+    entry = { percent, page: null, positionSeconds, totalPages: null, totalSeconds: positionSeconds != null ? lists.audioSeconds : null };
+  } else {
+    const result = parseProgressEntry(mode as ProgressMode, position, total ?? null);
+    if ("error" in result) return { error: result.error };
+    entry = result;
+    // Audiobook time: land at the same spot in the matching chapter rather than a straight ratio.
+    if (entry.positionSeconds != null && entry.totalSeconds && sameAudioEdition(lists.audioSeconds, entry.totalSeconds)) {
+      entry.percent = percentFromAudio(chapters, entry.positionSeconds, entry.totalSeconds);
+    }
+    chapterLabel = chapterAt(chapters, entry.percent)?.title ?? null;
+  }
 
   const supabase = await createClient();
   // Remember the size of this reader's copy and the format they're using.
@@ -212,6 +247,7 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
     percent: entry.percent,
     page: entry.page,
     position_seconds: entry.positionSeconds,
+    chapter_label: chapterLabel,
     note: note ?? null,
   });
   if (error) return { error: "Couldn't save your progress. Try again." };
@@ -219,7 +255,16 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
   revalidatePath("/home");
-  return { ok: entry.percent >= 100 ? "Finished! Nice work." : `Saved: ${Math.floor(entry.percent)}%.` };
+  if (entry.percent >= 100) return { ok: "Finished! Nice work." };
+  return { ok: `Saved: ${Math.floor(entry.percent)}%${chapterLabel ? `, ${chapterLabel}` : ""}.` };
+}
+
+/** "14:03" inside a chapter means minutes and seconds; "1:02:41" hours too. */
+function chapterClock(text: string): number | null {
+  const m = /^(\d{1,3}):(\d{2})(?::(\d{2}))?$/.exec(text.trim().replace(/^-/, ""));
+  if (!m) return null;
+  if (Number(m[2]) >= 60 || (m[3] != null && Number(m[3]) >= 60)) return null;
+  return m[3] == null ? Number(m[1]) * 60 + Number(m[2]) : Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
 }
 
 const shelfSchema = z.object({

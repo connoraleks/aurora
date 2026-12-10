@@ -15,9 +15,10 @@ import { Stars } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
 import { displayText } from "@/domain/moderation";
 import { averageStars, formatStars, topMoods } from "@/domain/reviews";
-import { getBookPage, getMyProfile, getMySettings, type BookReview, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
+import { getBookChapters, getBookPage, getMyProfile, getMySettings, type BookReview, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { deleteProgressEventAction, removeFromShelfAction, shelveBookAction, updateShelfAction } from "../actions";
+import { ChaptersPanel } from "./chapters-panel";
 import { ProgressLogger } from "./progress-logger";
 import { ReviewForm } from "./review-form";
 
@@ -101,7 +102,13 @@ function FriendsReviews({ reviews, filterProfanity }: { reviews: BookReview[]; f
 
 export default async function BookPage({ params }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
-  const [page, timeZone, me, settings] = await Promise.all([getBookPage(bookId), getViewerTimeZone(), getMyProfile(), getMySettings()]);
+  const [page, timeZone, me, settings, chapterData] = await Promise.all([
+    getBookPage(bookId),
+    getViewerTimeZone(),
+    getMyProfile(),
+    getMySettings(),
+    getBookChapters(bookId),
+  ]);
   if (!page) notFound();
   const { book, shelf, events, clubReads, nextMeeting, reviews } = page;
   const filterProfanity = me?.filter_profanity ?? true;
@@ -213,7 +220,13 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                     </p>
                   )}
                 </div>
-                <ProgressLogger shelf={shelf} bookPageCount={book.page_count} progressUnit={settings.progress_unit} />
+                <ProgressLogger
+                  shelf={shelf}
+                  bookPageCount={book.page_count}
+                  progressUnit={settings.progress_unit}
+                  chapters={chapterData.chapters}
+                  bookAudioSeconds={chapterData.lists.audioSeconds}
+                />
               </CardBody>
             </Card>
 
@@ -258,6 +271,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                               <span className="text-ink-faint"> · {Math.floor(e.percent)}%</span>
                             )}
                           </span>
+                          {e.chapter_label && <span className="text-xs text-ink-faint">{e.chapter_label}</span>}
                           {e.note && <p className="text-sm text-ink-muted">{e.note}</p>}
                         </div>
                         <span className="flex items-center gap-1 text-xs text-ink-faint">
@@ -297,6 +311,23 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                     {shelf.spoiler_shield ? "Turn off" : "Turn on"}
                   </Button>
                 </form>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Chapters</CardTitle>
+              </CardHeader>
+              <CardBody>
+                <ChaptersPanel
+                  bookId={book.id}
+                  searchHint={[book.title, book.authors[0]].filter(Boolean).join(" ")}
+                  lists={chapterData.lists}
+                  textSource={chapterData.textSource}
+                  audioSource={chapterData.audioSource}
+                  audibleAsin={chapterData.audibleAsin}
+                  totalPages={shelf.total_pages ?? book.page_count}
+                />
               </CardBody>
             </Card>
 
