@@ -368,7 +368,15 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private func metrics(spread: Bool) -> (CGSize, UIEdgeInsets) {
         let bounds = view.bounds.size
         let safe = stableSafeAreaInsets(for: bounds)
-        let side = max(20 * CGFloat(style.margins), safe.left + 8, safe.right + 8).rounded()
+        // Side margins like Apple Books: about 8.5% of the page's width (≈40 pt on the folded
+        // Duo, ≈53 pt unfolded upright), scaled by the Margins setting. Side safe-area insets
+        // only matter in landscape (the camera housing, or the Duo's side status bar); upright
+        // they're never hardware, so they don't widen the margins.
+        let landscape = bounds.width > bounds.height
+        let pageWidth = spread ? bounds.width / 2 : bounds.width
+        let base = min(56, max(16, pageWidth * 0.085)) * CGFloat(style.margins)
+        let hardware = landscape ? max(safe.left, safe.right) + 8 : 0
+        let side = max(base, hardware).rounded()
         let top = max(44, safe.top + 6).rounded()
         let bottom = max(36, safe.bottom + 14).rounded()
         let height = max(0, bounds.height - top - bottom).rounded(.down)
