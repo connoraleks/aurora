@@ -8,6 +8,10 @@ final class ShelfModel {
     private(set) var entries: [ShelfEntry] = []
     private(set) var stats: ReadingStats?
     private(set) var firstName = "reader"
+    /// For "See it as friends do" and sharing the profile link.
+    private(set) var username: String?
+    /// The reader's custom shelves ("Favorites", "Cozy fantasy").
+    private(set) var collections: [ShelfCollection] = []
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var loadedAt: Date?
@@ -35,19 +39,33 @@ final class ShelfModel {
         async let shelf = api.shelf()
         async let profile = api.myProfile()
         async let stats = api.stats()
+        async let collections = api.myCollections()
         do {
             entries = try await shelf
-            if let name = (try await profile)?.displayName.split(separator: " ").first { firstName = String(name) }
+            let me = try await profile
+            if let name = me?.displayName.split(separator: " ").first { firstName = String(name) }
+            username = me?.username
             loadedAt = Date()
         } catch {
             self.error = "Couldn't load your shelf. \(error.localizedDescription)"
         }
+        // Before the custom shelves migration is deployed this fails; carry on without them.
+        self.collections = (try? await collections) ?? self.collections
         self.stats = try? await stats
         isLoading = false
         version += 1
     }
 
     func refresh() async { await load(force: true) }
+
+    func reloadCollections() async {
+        if let fresh = try? await api.myCollections() { collections = fresh }
+    }
+
+    /// Custom shelves holding this entry.
+    func collections(containing entryId: UUID) -> [ShelfCollection] {
+        collections.filter { $0.entryIds.contains(entryId) }
+    }
 }
 
 /// Greeting copy for Home, mirroring the website's `partOfDay`.

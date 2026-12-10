@@ -18,6 +18,10 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
     let pace: String?
     /// YYYY-MM-DD; nil for a book read so long ago the reader doesn't remember when.
     let finishedOn: String?
+    /// Hides club discussion past the reader's position.
+    let spoilerShield: Bool
+    /// When the entry last changed, for "recently updated" sorting.
+    let updatedAt: String
     let book: Book
 
     struct Book: Decodable, Hashable {
@@ -45,6 +49,8 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
         case reviewHasSpoilers = "review_has_spoilers"
         case moods, pace
         case finishedOn = "finished_on"
+        case spoilerShield = "spoiler_shield"
+        case updatedAt = "updated_at"
         case book
     }
 }
@@ -90,8 +96,10 @@ struct ReviewInput: Encodable {
 
 struct ProfileSummary: Decodable {
     let displayName: String
+    let username: String
     enum CodingKeys: String, CodingKey {
         case displayName = "display_name"
+        case username
     }
 }
 
@@ -104,7 +112,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, book:books(id, title, authors, cover_url, isbn13)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, spoiler_shield, updated_at, book:books(id, title, authors, cover_url, isbn13)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id
@@ -114,7 +122,7 @@ struct AuroraAPI {
         let userId = try await currentUserId()
         let rows: [ProfileSummary] = try await client
             .from("profiles")
-            .select("display_name")
+            .select("display_name, username")
             .eq("id", value: userId.uuidString)
             .limit(1)
             .execute()

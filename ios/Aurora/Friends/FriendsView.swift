@@ -226,6 +226,9 @@ extension View {
         navigationDestination(for: PersonRoute.self) { route in
             PersonView(api: api, username: route.username)
         }
+        .navigationDestination(for: BookRoute.self) { route in
+            BookRouteView(api: api, bookId: route.bookId)
+        }
         .navigationDestination(for: ClubRoute.self) { route in
             switch route {
             case .club(let id): ClubView(api: api, clubId: id)

@@ -11,6 +11,9 @@ struct PersonView: View {
     @State private var error: String?
     @State private var reporting = false
     @State private var confirmBlock = false
+    @State private var selectedShelf: UUID?
+    @State private var sort: BookcaseSort = .recent
+    @State private var layout: BookcaseLayout = .covers
 
     var body: some View {
         ScrollView {
@@ -18,7 +21,7 @@ struct PersonView: View {
                 content(page)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 32)
-                    .frame(maxWidth: 720)
+                    .frame(maxWidth: 900)
                     .frame(maxWidth: .infinity)
             } else if loaded {
                 ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
@@ -32,6 +35,17 @@ struct PersonView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
+            if let page, page.canSeeShelf, !page.shelf.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) { BookcaseOptionsMenu(sort: $sort, layout: $layout) }
+            }
+            if let page, page.isMe {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
+                        Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityLabel("Share my shelf")
+                }
+            }
             if let page, !page.isMe {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -103,39 +117,54 @@ struct PersonView: View {
                 .glassPanel()
             }
 
-            SectionCard(title: "Reading") {
-                if !page.canSeeShelf {
-                    Text("\(page.person.displayName)'s reading isn't shared with you.").font(.footnote).foregroundStyle(Theme.inkMuted)
-                } else if page.reading.isEmpty {
-                    Text("Nothing on the shelf yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(page.reading) { entry in
-                            HStack(spacing: 14) {
-                                BookCoverView(title: entry.book.title, author: entry.book.authors.first, url: entry.book.coverURL, width: 44)
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(entry.book.title).font(Theme.display(17)).foregroundStyle(Theme.ink).lineLimit(2)
-                                    Text(entry.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                                    if entry.status == "reading" {
-                                        HStack(spacing: 8) {
-                                            AuroraProgressBar(fraction: entry.progressPercent / 100)
-                                            Text("\(Int(entry.progressPercent.rounded()))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
-                                        }
-                                    } else if let rating = entry.rating {
-                                        Stars(rating: rating, size: 11)
-                                    } else {
-                                        Text("Finished").font(.caption).foregroundStyle(Theme.inkFaint)
-                                    }
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 10)
-                            if entry.id != page.reading.last?.id { RowDivider() }
-                        }
-                    }
+            bookcase(page)
+        }
+    }
+
+    @ViewBuilder
+    private func bookcase(_ page: PersonPage) -> some View {
+        let first = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(page.isMe ? "Your bookcase" : "\(first)'s bookcase").font(Theme.display(26)).foregroundStyle(Theme.ink)
+                Spacer()
+                if page.canSeeShelf, !page.shelf.isEmpty {
+                    Text("\(Bookcase.countLabel(page.shelf.count)), \(page.shelf.filter { $0.status == "finished" }.count) read")
+                        .font(.footnote).foregroundStyle(Theme.inkFaint)
                 }
             }
+            if page.isMe {
+                Text("This is what people who can see your shelf see. Change who that is in Settings.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+            if !page.canSeeShelf {
+                Text("\(page.person.displayName)'s shelf isn't shared with you.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassPanel()
+            } else if page.shelf.isEmpty {
+                Text("Nothing on the shelf yet.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassPanel()
+            } else {
+                if !page.collections.isEmpty {
+                    ShelfChips(total: page.shelf.count, collections: page.collections, present: Set(page.shelf.map(\.id)), selected: $selectedShelf)
+                }
+                let chosen = selectedShelf.flatMap { id in page.collections.first { $0.id == id } }
+                if let d = chosen?.description, !d.isEmpty {
+                    Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                }
+                BookcaseSectionsView(sections: sections(page, shelf: chosen), layout: layout, route: { BookRoute(bookId: $0.book.id) })
+            }
         }
+    }
+
+    private func sections(_ page: PersonPage, shelf chosen: ShelfCollection?) -> [Bookcase.Section<FriendShelfEntry>] {
+        guard let chosen else { return Bookcase.sections(page.shelf, sort: sort) }
+        let byId = Dictionary(uniqueKeysWithValues: page.shelf.map { ($0.id, $0) })
+        let entries = Bookcase.sort(chosen.entryIds.compactMap { byId[$0] }, by: sort)
+        return entries.isEmpty ? [] : [Bookcase.Section(id: chosen.id.uuidString, title: chosen.name, entries: entries)]
     }
 
     @ViewBuilder

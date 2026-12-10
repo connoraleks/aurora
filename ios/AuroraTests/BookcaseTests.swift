@@ -1,0 +1,46 @@
+import XCTest
+@testable import Aurora
+
+private struct Item: BookcaseItem {
+    let id = UUID()
+    let status: String
+    var rating: Int?
+    var finishedOn: String?
+    var updatedAt = "2026-01-01T00:00:00+00:00"
+    var progressPercent: Double = 0
+    let bookcaseTitle: String
+    var bookcaseAuthors: [String] = []
+    var bookcaseCoverURL: URL? { nil }
+    let bookcaseBookId = UUID()
+}
+
+final class BookcaseTests: XCTestCase {
+    func testTitleSortIgnoresArticles() {
+        let items = [Item(status: "finished", bookcaseTitle: "The Wind"), Item(status: "finished", bookcaseTitle: "Anathem"), Item(status: "finished", bookcaseTitle: "A Memory")]
+        XCTAssertEqual(Bookcase.sort(items, by: .title).map(\.bookcaseTitle), ["Anathem", "A Memory", "The Wind"])
+    }
+
+    func testRatingSortPutsUnratedLast() {
+        let items = [Item(status: "finished", rating: nil, bookcaseTitle: "B"), Item(status: "finished", rating: 6, bookcaseTitle: "C"), Item(status: "finished", rating: 9, bookcaseTitle: "A")]
+        XCTAssertEqual(Bookcase.sort(items, by: .rating).map(\.bookcaseTitle), ["A", "C", "B"])
+    }
+
+    func testSectionsGroupFinishedByYear() {
+        let items = [
+            Item(status: "reading", bookcaseTitle: "Now"),
+            Item(status: "finished", finishedOn: "2025-03-01", bookcaseTitle: "Old"),
+            Item(status: "finished", finishedOn: "2026-02-01", bookcaseTitle: "New"),
+            Item(status: "finished", bookcaseTitle: "Undated"),
+            Item(status: "want_to_read", bookcaseTitle: "Next"),
+        ]
+        XCTAssertEqual(Bookcase.sections(items, sort: .recent).map(\.title), ["Reading now", "Read in 2026", "Read in 2025", "Read, date unknown", "Want to read"])
+        XCTAssertEqual(Bookcase.sections(items, sort: .title).map(\.title), ["Reading now", "Read", "Want to read"])
+    }
+
+    func testShelfNameValidation() {
+        XCTAssertEqual(try Bookcase.validateShelfName("  Cozy   fantasy ", existing: []).get(), "Cozy fantasy")
+        XCTAssertThrowsError(try Bookcase.validateShelfName("   ", existing: []).get())
+        XCTAssertThrowsError(try Bookcase.validateShelfName("favorites", existing: ["Favorites"]).get())
+        XCTAssertThrowsError(try Bookcase.validateShelfName(String(repeating: "x", count: 61), existing: []).get())
+    }
+}

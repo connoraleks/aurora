@@ -1,0 +1,214 @@
+import Foundation
+import Supabase
+
+/// A reader's own named shelf ("Favorites", "Cozy fantasy"). `entryIds` are shelf entry
+/// (user_books) ids, most recently added first.
+struct ShelfCollection: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let name: String
+    let description: String?
+    let entryIds: [UUID]
+
+    private struct Link: Decodable {
+        let userBookId: UUID
+        let addedAt: String
+        enum CodingKeys: String, CodingKey {
+            case userBookId = "user_book_id"
+            case addedAt = "added_at"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey { case id, name, description, books }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        let links = (try? c.decode([Link].self, forKey: .books)) ?? []
+        entryIds = links.sorted { $0.addedAt > $1.addedAt }.map(\.userBookId)
+    }
+}
+
+/// One entry in a book's progress history.
+struct ProgressEvent: Decodable, Identifiable {
+    let id: Int
+    let format: String
+    let percent: Double
+    let page: Int?
+    let positionSeconds: Int?
+    let chapterLabel: String?
+    let note: String?
+    let createdAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, format, percent, page, note
+        case positionSeconds = "position_seconds"
+        case chapterLabel = "chapter_label"
+        case createdAt = "created_at"
+    }
+
+    /// "Page 120", "2h 14m in", or "45%", as on the website's history list.
+    var summary: String {
+        if let page { return "Page \(page)" }
+        if let s = positionSeconds {
+            let h = s / 3600, m = (s % 3600) / 60
+            return h > 0 ? "\(h)h \(m)m in" : "\(m)m in"
+        }
+        return "\(Int(percent.rounded(.down)))%"
+    }
+}
+
+/// A friend's shelf entry, as it shows on their bookcase.
+struct FriendShelfEntry: Decodable, BookcaseItem {
+    let id: UUID
+    let status: String
+    let progressPercent: Double
+    let rating: Int?
+    let finishedOn: String?
+    let updatedAt: String
+    let book: BookSummary
+
+    enum CodingKeys: String, CodingKey {
+        case id, status, rating, book
+        case progressPercent = "progress_percent"
+        case finishedOn = "finished_on"
+        case updatedAt = "updated_at"
+    }
+
+    var bookcaseTitle: String { book.title }
+    var bookcaseAuthors: [String] { book.authors }
+    var bookcaseCoverURL: URL? { book.coverURL }
+    var bookcaseBookId: UUID { book.id }
+}
+
+/// Opens a book from anywhere: your own book page if it's on your shelf, else a preview
+/// with friends' reviews and a way to add it.
+struct BookRoute: Hashable {
+    let bookId: UUID
+}
+
+extension AuroraAPI {
+    private static let collectionColumns = "id, name, description, books:collection_books(user_book_id, added_at)"
+
+    /// Someone's custom shelves. RLS returns none when their shelf is hidden from the reader.
+    func collections(userId: UUID) async throws -> [ShelfCollection] {
+        try await client
+            .from("collections")
+            .select(Self.collectionColumns)
+            .eq("user_id", value: userId.uuidString)
+            .order("position")
+            .order("created_at")
+            .execute()
+            .value
+    }
+
+    func myCollections() async throws -> [ShelfCollection] {
+        try await collections(userId: try await currentUserId())
+    }
+
+    /// Makes a shelf, optionally putting a book straight on it.
+    @discardableResult
+    func createCollection(name: String, entryId: UUID? = nil) async throws -> UUID {
+        struct Row: Encodable { let name: String }
+        struct Created: Decodable { let id: UUID }
+        let created: Created = try await client
+            .from("collections")
+            .insert(Row(name: name))
+            .select("id")
+            .single()
+            .execute()
+            .value
+        if let entryId { try await setOnCollection(created.id, entryId: entryId, on: true) }
+        return created.id
+    }
+
+    func updateCollection(_ id: UUID, name: String, description: String?) async throws {
+        struct Update: Encodable {
+            let name: String
+            let description: String?
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(name, forKey: .name)
+                try c.encode(description, forKey: .description) // explicit null clears it
+            }
+            enum CodingKeys: String, CodingKey { case name, description }
+        }
+        try await client
+            .from("collections")
+            .update(Update(name: name, description: description), returning: .minimal)
+            .eq("id", value: id.uuidString)
+            .execute()
+    }
+
+    /// Deletes the shelf only; its books stay on the reader's shelf.
+    func deleteCollection(_ id: UUID) async throws {
+        try await client.from("collections").delete(returning: .minimal).eq("id", value: id.uuidString).execute()
+    }
+
+    func setOnCollection(_ collectionId: UUID, entryId: UUID, on: Bool) async throws {
+        if on {
+            struct Link: Encodable {
+                let collection_id: UUID
+                let user_book_id: UUID
+            }
+            try await client
+                .from("collection_books")
+                .upsert(Link(collection_id: collectionId, user_book_id: entryId), onConflict: "collection_id,user_book_id", returning: .minimal, ignoreDuplicates: true)
+                .execute()
+        } else {
+            try await client
+                .from("collection_books")
+                .delete(returning: .minimal)
+                .eq("collection_id", value: collectionId.uuidString)
+                .eq("user_book_id", value: entryId.uuidString)
+                .execute()
+        }
+    }
+
+    /// A friend's whole shelf (empty when it isn't shared with the reader).
+    func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {
+        try await client
+            .from("user_books")
+            .select("id, status, progress_percent, rating, finished_on, updated_at, book:books!inner(id, title, authors, cover_url)")
+            .eq("user_id", value: userId.uuidString)
+            .order("updated_at", ascending: false)
+            .limit(2000)
+            .execute()
+            .value
+    }
+
+    // MARK: Book page
+
+    func progressEvents(shelfEntryId: UUID) async throws -> [ProgressEvent] {
+        try await client
+            .from("progress_events")
+            .select("id, format, percent, page, position_seconds, chapter_label, note, created_at")
+            .eq("user_book_id", value: shelfEntryId.uuidString)
+            .order("created_at", ascending: false)
+            .limit(50)
+            .execute()
+            .value
+    }
+
+    /// Undo a mistaken entry. The shelf falls back to the latest remaining one.
+    func deleteProgressEvent(_ id: Int) async throws {
+        try await client.from("progress_events").delete(returning: .minimal).eq("id", value: id).execute()
+    }
+
+    /// Takes the book off the reader's shelf, with its progress, review and custom shelves.
+    func removeFromShelf(_ entryId: UUID) async throws {
+        try await client.from("user_books").delete(returning: .minimal).eq("id", value: entryId.uuidString).execute()
+    }
+
+    func book(_ id: UUID) async throws -> BookSummary? {
+        let rows: [BookSummary] = try await client
+            .from("books")
+            .select("id, title, authors, cover_url")
+            .eq("id", value: id.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        return rows.first
+    }
+}

@@ -1,0 +1,264 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The Shelf tab: every book the reader tracks, however they read it, as a bookcase of
+/// covers or a list, with their custom shelves, plus the EPUBs on this phone. Matches the
+/// website's Shelf page.
+struct ShelfView: View {
+    let api: AuroraAPI
+    @Binding var incomingFile: URL?
+    @Environment(ShelfModel.self) private var shelf
+    @Environment(LibraryStore.self) private var library
+    @Environment(SessionLog.self) private var sessions
+
+    @AppStorage("shelf.sort") private var sort: BookcaseSort = .recent
+    @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
+    @State private var selected: UUID?
+    @State private var searchingBooks = false
+    @State private var showsImporter = false
+    @State private var isImporting = false
+    @State private var importError: String?
+    @State private var openBook: LocalBook?
+    @State private var linkingBook: LocalBook?
+    @State private var newShelf = false
+    @State private var editingShelf: ShelfCollection?
+    @State private var confirmDelete = false
+    @State private var error: String?
+
+    private var selectedShelf: ShelfCollection? { selected.flatMap { id in shelf.collections.first { $0.id == id } } }
+
+    private var sections: [Bookcase.Section<ShelfEntry>] {
+        if let c = selectedShelf {
+            let byId = Dictionary(uniqueKeysWithValues: shelf.entries.map { ($0.id, $0) })
+            let entries = Bookcase.sort(c.entryIds.compactMap { byId[$0] }, by: sort)
+            return entries.isEmpty ? [] : [Bookcase.Section(id: c.id.uuidString, title: c.name, entries: entries)]
+        }
+        return Bookcase.sections(shelf.entries, sort: sort)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {
+                        emptyState
+                    } else {
+                        header
+                        ShelfChips(
+                            total: shelf.entries.count,
+                            collections: shelf.collections,
+                            present: Set(shelf.entries.map(\.id)),
+                            selected: $selected,
+                            onNew: { newShelf = true }
+                        )
+                        if let c = selectedShelf {
+                            if let d = c.description, !d.isEmpty {
+                                Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            }
+                            if sections.isEmpty {
+                                EmptyNote("No books on this shelf yet.", detail: "Open a book and use Shelves to add it here.")
+                            }
+                        } else if !library.books.isEmpty {
+                            onThisPhone
+                        }
+                        BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 900)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollContentBackground(.hidden)
+            .background(AmbientBackground())
+            .navigationTitle(selectedShelf?.name ?? "Shelf")
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar { toolbar }
+            .refreshable { await shelf.refresh() }
+            .task { await shelf.load() }
+            .navigationDestination(for: ShelfEntry.self) { entry in BookDetailView(api: api, entryId: entry.id) }
+            .navigationDestination(for: PhoneBooksRoute.self) { _ in PhoneBooksView(api: api) }
+            .socialDestinations(api: api)
+            .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
+        }
+        .sheet(isPresented: $searchingBooks) {
+            BookSearchSheet(api: api, purpose: .shelf) { await shelf.refresh() }
+        }
+        .sheet(isPresented: $newShelf) {
+            ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
+                let id = try await api.createCollection(name: name)
+                await shelf.reloadCollections()
+                selected = id
+            }
+        }
+        .sheet(item: $editingShelf) { c in
+            ShelfNameSheet(
+                title: "Edit shelf",
+                initialName: c.name,
+                initialDescription: c.description ?? "",
+                showsDescription: true,
+                existing: shelf.collections.filter { $0.id != c.id }.map(\.name)
+            ) { name, description in
+                try await api.updateCollection(c.id, name: name, description: description)
+                await shelf.reloadCollections()
+            }
+        }
+        .confirmationDialog("Delete “\(selectedShelf?.name ?? "")”?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete shelf", role: .destructive) { deleteSelected() }
+        } message: {
+            Text("Its books stay on your shelf.")
+        }
+        .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.epub], allowsMultipleSelection: false) { result in
+            if case .success(let urls) = result, let url = urls.first { importBook(url) }
+        }
+        .onChange(of: incomingFile, initial: true) { _, url in
+            if let url {
+                incomingFile = nil
+                importBook(url)
+            }
+        }
+        .fullScreenCover(item: $openBook) { book in
+            ReaderView(book: book, library: library, sessions: sessions, api: api)
+                .onDisappear { Task { await shelf.refresh() } }
+        }
+        .sheet(item: $linkingBook) { book in
+            LinkBookSheet(book: book, api: api, library: library)
+        }
+        .alert("Couldn't add that book", isPresented: .constant(importError != nil)) {
+            Button("OK") { importError = nil }
+        } message: {
+            Text(importError ?? "")
+        }
+        .errorAlert($error)
+    }
+
+    // MARK: Pieces
+
+    private var header: some View {
+        let read = shelf.finished.count
+        return HStack(alignment: .center, spacing: 10) {
+            Text("\(Bookcase.countLabel(shelf.entries.count)), \(read) read")
+                .font(.subheadline).foregroundStyle(Theme.inkMuted)
+            Spacer()
+            if let username = shelf.username {
+                NavigationLink(value: PersonRoute(username: username)) {
+                    Label("As friends see it", systemImage: "eye")
+                }
+                .buttonStyle(.smallPill)
+                ShareLink(item: AppConfig.webURL.appending(path: "people/\(username)")) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .buttonStyle(.smallPill)
+                .accessibilityLabel("Share my shelf")
+            }
+        }
+    }
+
+    private var onThisPhone: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("On this phone").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                Spacer()
+                NavigationLink("See all", value: PhoneBooksRoute())
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(library.sortedBooks.prefix(12)) { book in
+                        Button { openBook = book } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                BookCoverView(title: book.title, author: book.authors.first, image: library.coverImage(for: book), width: 84)
+                                AuroraProgressBar(fraction: book.percent / 100, height: 3).frame(width: 84)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook) }
+                        .accessibilityLabel("\(book.title), \(Int(book.percent.rounded()))% read, open in the reader")
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "books.vertical")
+                .font(.system(size: 44))
+                .foregroundStyle(Theme.aurora)
+            (Text("Your shelf is ") + Text("empty.").italic().fontWeight(.regular))
+                .font(Theme.display(30))
+                .foregroundStyle(Theme.ink)
+            Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs can be read right here.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Theme.inkMuted)
+            Button("Find a book") { searchingBooks = true }
+                .buttonStyle(.pill)
+            Button("Import an EPUB") { showsImporter = true }
+                .buttonStyle(.pillSecondary)
+        }
+        .padding(28)
+        .glassPanel()
+        .padding(.top, 20)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) { AccountMenu() }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            BookcaseOptionsMenu(sort: $sort, layout: $layout)
+            if let c = selectedShelf {
+                Menu {
+                    Button("Edit shelf", systemImage: "pencil") { editingShelf = c }
+                    Button("Delete shelf", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                } label: {
+                    Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
+                }
+                .accessibilityLabel("Shelf options")
+            }
+            Menu {
+                // Paper, Kindle or Audible books: put them on the shelf to log progress.
+                Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
+                Button("Import an EPUB", systemImage: "doc.badge.plus") { showsImporter = true }
+                Divider()
+                Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
+            } label: {
+                Image(systemName: "plus").foregroundStyle(Theme.ink)
+            }
+            .accessibilityLabel("Add")
+            .disabled(isImporting)
+        }
+    }
+
+    // MARK: Actions
+
+    private func localCover(_ entry: ShelfEntry) -> UIImage? {
+        library.books.first { $0.shelfEntryId == entry.id }.flatMap(library.coverImage)
+    }
+
+    private func deleteSelected() {
+        guard let id = selected else { return }
+        Task {
+            await perform($error) { try await api.deleteCollection(id) }
+            selected = nil
+            await shelf.reloadCollections()
+        }
+    }
+
+    private func importBook(_ url: URL) {
+        isImporting = true
+        Task {
+            defer { isImporting = false }
+            do {
+                switch try await BookImporter.importBook(from: url, into: library) {
+                case .added(let book):
+                    linkingBook = book
+                case .alreadyInLibrary(let book):
+                    openBook = book
+                }
+            } catch {
+                importError = error.localizedDescription
+            }
+        }
+    }
+}
