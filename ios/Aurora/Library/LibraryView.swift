@@ -5,6 +5,7 @@ struct LibraryView: View {
     @Environment(AuthModel.self) private var auth
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
+    @Environment(ShelfModel.self) private var shelf
     let api: AuroraAPI
 
     @State private var showsImporter = false
@@ -12,6 +13,7 @@ struct LibraryView: View {
     @State private var isImporting = false
     @State private var openBook: LocalBook?
     @State private var linkingBook: LocalBook?
+    @State private var searchingBooks = false
     @Binding var incomingFile: URL?
 
     var body: some View {
@@ -46,12 +48,21 @@ struct LibraryView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { AccountMenu() }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showsImporter = true } label: { Image(systemName: "plus").foregroundStyle(Theme.ink) }
-                        .accessibilityLabel("Add a book")
-                        .disabled(isImporting)
+                    Menu {
+                        Button("Import an EPUB", systemImage: "doc.badge.plus") { showsImporter = true }
+                        // Paper, Kindle or Audible books: put them on the shelf to log progress.
+                        Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
+                    } label: {
+                        Image(systemName: "plus").foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityLabel("Add a book")
+                    .disabled(isImporting)
                 }
             }
             .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
+        }
+        .sheet(isPresented: $searchingBooks) {
+            BookSearchSheet(api: api, purpose: .shelf) { await shelf.refresh() }
         }
         .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.epub], allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first { importBook(url) }

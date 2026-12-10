@@ -1,0 +1,343 @@
+import SwiftUI
+
+/// A club's page, matching the website's /clubs/[id]: what the club is reading and where
+/// everyone is, up next, meetings with RSVPs, the book vote and polls, members, and for
+/// admins invites and reports.
+struct ClubView: View {
+    let api: AuroraAPI
+    let clubId: UUID
+    @Environment(ShelfModel.self) private var shelf
+    @State private var club: AuroraAPI.ClubDetail?
+    @State private var progress: [MemberProgress] = []
+    @State private var polls: [Poll] = []
+    @State private var openRound: BookRound?
+    @State private var openReports = 0
+    @State private var me: UUID?
+    @State private var loaded = false
+    @State private var error: String?
+    @State private var choosingBook = false
+    @State private var showsInvites = false
+    @State private var reporting = false
+    @State private var scheduling = false
+    @State private var backdrop: UIImage?
+
+    var body: some View {
+        ScrollView {
+            if let club {
+                content(club)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
+            } else if loaded {
+                ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club."))
+                    .padding(.top, 60)
+            } else {
+                ProgressView().padding(.top, 80)
+            }
+        }
+        .background(AmbientBackground(cover: backdrop))
+        .scrollContentBackground(.hidden)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let club {
+                    Menu {
+                        if club.myRole.isAdmin {
+                            Button("Invite people", systemImage: "person.badge.plus") { showsInvites = true }
+                            Button("Choose a book", systemImage: "book") { choosingBook = true }
+                            Button("Schedule a meeting", systemImage: "calendar.badge.plus") { scheduling = true }
+                            Divider()
+                        }
+                        Link(destination: AppConfig.webURL.appending(path: "clubs/\(club.id.uuidString.lowercased())")) {
+                            Label("Open on the web", systemImage: "safari")
+                        }
+                        if !club.myRole.isAdmin {
+                            Button("Report club", systemImage: "flag") { reporting = true }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityLabel("Club options")
+                }
+            }
+        }
+        .task { await load() }
+        .refreshable { await load() }
+        .sheet(isPresented: $choosingBook) {
+            BookSearchSheet(api: api, purpose: .club(clubId)) { await load() }
+        }
+        .sheet(isPresented: $showsInvites) {
+            if let club { InvitesSheet(api: api, clubId: club.id, invites: club.invites, canGrantAdmin: club.myRole == .owner) { await load() } }
+        }
+        .sheet(isPresented: $scheduling) {
+            if let club { MeetingFormSheet(api: api, clubId: club.id, books: club.books, meeting: nil) { _ in await load() } }
+        }
+        .sheet(isPresented: $reporting) {
+            ReportSheet(api: api, subject: .club, subjectId: clubId, title: "Report club")
+        }
+        .errorAlert($error)
+    }
+
+    private func content(_ club: AuroraAPI.ClubDetail) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 8) {
+                Overline("Club")
+                Text(club.name).font(Theme.display(34)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
+                if let d = club.description, !d.isEmpty {
+                    Text(d).foregroundStyle(Theme.inkMuted)
+                }
+            }
+            .padding(.top, 4)
+
+            readingNow(club)
+            meetings(club)
+            activity(club)
+            members(club)
+            if club.myRole.isAdmin {
+                HStack(spacing: 10) {
+                    Button("Invite people") { showsInvites = true }.buttonStyle(.pillSecondary)
+                    NavigationLink(value: ClubRoute.reports(club.id)) {
+                        Text(openReports > 0 ? "Reports (\(openReports))" : "Reports")
+                    }
+                    .buttonStyle(.pillSecondary)
+                }
+            }
+        }
+    }
+
+    // MARK: Reading now
+
+    private func readingNow(_ club: AuroraAPI.ClubDetail) -> some View {
+        SectionCard(title: "Reading now") {
+            if club.myRole.isAdmin { CardAction("Choose a book") { choosingBook = true } }
+        } content: {
+            VStack(alignment: .leading, spacing: 20) {
+                if let current = club.current {
+                    currentBook(current, club: club)
+                    whereEveryoneIs(club)
+                } else {
+                    EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
+                }
+                if !club.upNext.isEmpty { upNext(club) }
+            }
+        }
+    }
+
+    private func currentBook(_ current: ClubBook, club: AuroraAPI.ClubDetail) -> some View {
+        let mine = shelf.entry(bookId: current.bookId)
+        return HStack(alignment: .top, spacing: 16) {
+            BookCoverView(title: current.book.title, author: current.book.authors.first, url: current.book.coverURL, width: 84)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(current.book.title).font(Theme.display(22)).foregroundStyle(Theme.ink).lineLimit(3)
+                Text(current.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                if let finishBy = current.finishBy, let date = DateFormatting.day.date(from: String(finishBy.prefix(10))) {
+                    Text("Finish by \(date.formatted(.dateTime.month(.abbreviated).day()))").font(.footnote).foregroundStyle(Theme.inkFaint)
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { currentButtons(current, club: club, mine: mine) }
+                    VStack(alignment: .leading, spacing: 8) { currentButtons(current, club: club, mine: mine) }
+                }
+                .padding(.top, 6)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func currentButtons(_ current: ClubBook, club: AuroraAPI.ClubDetail, mine: ShelfEntry?) -> some View {
+        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: current.id)) { Text("Discussion") }
+            .buttonStyle(.smallPill(selected: true))
+        if let mine {
+            NavigationLink { BookDetailView(api: api, entryId: mine.id) } label: { Text("Log progress") }
+                .buttonStyle(.smallPill)
+        } else {
+            Button("Start reading") { act { try await api.shelve(bookId: current.bookId); await shelf.refresh() } }
+                .buttonStyle(.smallPill)
+        }
+        if club.myRole.isAdmin {
+            Button("Mark finished") { act { try await api.setClubBookStatus(clubId: club.id, clubBookId: current.id, status: "finished") } }
+                .buttonStyle(.smallPill)
+        }
+    }
+
+    private func whereEveryoneIs(_ club: AuroraAPI.ClubDetail) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Where everyone is").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+            if progress.isEmpty {
+                Text("Nobody has logged progress yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
+            } else {
+                ForEach(progress.sorted { $0.progressPercent > $1.progressPercent }) { p in
+                    HStack(spacing: 12) {
+                        Text(p.userId == me ? "You" : club.name(of: p.userId))
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .frame(width: 96, alignment: .leading)
+                        AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
+                        Text(p.label).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(minWidth: 52, alignment: .trailing)
+                    }
+                }
+            }
+        }
+    }
+
+    private func upNext(_ club: AuroraAPI.ClubDetail) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Up next").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+            ForEach(club.upNext) { cb in
+                HStack(spacing: 12) {
+                    BookCoverView(title: cb.book.title, author: cb.book.authors.first, url: cb.book.coverURL, width: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(cb.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                        Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    if club.myRole.isAdmin {
+                        Menu {
+                            Button("Start reading it now", systemImage: "play") {
+                                act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "current") }
+                            }
+                            Button("Remove", systemImage: "trash", role: .destructive) {
+                                act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "remove") }
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 32, height: 32)
+                        }
+                        .accessibilityLabel("Options for \(cb.book.title)")
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Meetings
+
+    private func meetings(_ club: AuroraAPI.ClubDetail) -> some View {
+        SectionCard(title: "Upcoming meetings") {
+            HStack(spacing: 14) {
+                NavigationLink(value: ClubRoute.meetings(club.id)) { Text("All") }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                if club.myRole.isAdmin { CardAction("Schedule") { scheduling = true } }
+            }
+        } content: {
+            if club.meetings.isEmpty {
+                EmptyNote("Nothing scheduled", detail: club.myRole.isAdmin ? "Schedule the next meeting and members can RSVP." : "An admin will schedule the next one.")
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(club.meetings) { m in
+                        VStack(alignment: .leading, spacing: 10) {
+                            NavigationLink(value: ClubRoute.meeting(clubId: club.id, meetingId: m.id)) {
+                                MeetingSummary(meeting: m).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            RsvpButtons(mine: m.mine(me)) { response in
+                                act { try await api.rsvp(meetingId: m.id, response: response) }
+                            }
+                        }
+                        .padding(.vertical, 12)
+                        if m.id != club.meetings.last?.id { RowDivider() }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Activity
+
+    private func activity(_ club: AuroraAPI.ClubDetail) -> some View {
+        let open = polls.filter(\.isOpen).prefix(2)
+        return SectionCard(title: "Club activity") {
+            VStack(alignment: .leading, spacing: 16) {
+                NavigationLink(value: ClubRoute.vote(club.id)) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Next book vote").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                            Text(roundStatus).font(.caption).foregroundStyle(Theme.inkMuted)
+                        }
+                        Spacer()
+                        Text(openRound == nil ? "View" : openRound?.status == "voting" ? "Vote" : "Nominate")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .foregroundStyle(openRound == nil ? Theme.ink : Theme.primaryInk)
+                            .background(Capsule().fill(openRound == nil ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.primary)))
+                            .overlay { if openRound == nil { Capsule().stroke(Theme.line) } }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                ForEach(Array(open)) { poll in
+                    RowDivider()
+                    PollCard(poll: poll, me: me, canManage: false) { option, on in
+                        act { try await api.vote(optionId: option, on: on) }
+                    }
+                }
+                NavigationLink(value: ClubRoute.polls(club.id)) { Text(open.isEmpty ? "Start a poll" : "All polls") }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+    }
+
+    private var roundStatus: String {
+        guard let r = openRound else { return "No round open" }
+        return r.status == "nominating" ? "\(r.title): nominations open" : "\(r.title): voting open"
+    }
+
+    // MARK: Members
+
+    private func members(_ club: AuroraAPI.ClubDetail) -> some View {
+        SectionCard(title: "Members", subtitle: "\(club.members.count)") {
+            VStack(spacing: 0) {
+                ForEach(club.members) { m in
+                    if let profile = m.profile {
+                        PersonRowView(person: Person(id: m.userId, username: profile.username, displayName: profile.displayName, avatarUrl: profile.avatarUrl)) {
+                            if m.role != .member { TagBadge(text: m.role.rawValue, accent: m.role == .owner) }
+                        }
+                    } else {
+                        Text("Former member").font(.subheadline).foregroundStyle(Theme.inkFaint).padding(.vertical, 8)
+                    }
+                    if m.id != club.members.last?.id { RowDivider() }
+                }
+            }
+        }
+    }
+
+    // MARK: Loading
+
+    private func load() async {
+        do {
+            me = try? await api.currentUserId()
+            guard let detail = try await api.club(clubId) else {
+                club = nil
+                loaded = true
+                return
+            }
+            club = detail
+            async let pollsTask: [Poll] = api.polls(clubId: clubId, limit: 5)
+            async let roundsTask: [BookRound] = api.rounds(clubId: clubId)
+            if let current = detail.current {
+                progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
+            } else {
+                progress = []
+            }
+            polls = (try? await pollsTask) ?? []
+            openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }
+            if detail.myRole.isAdmin { openReports = await api.openReportCount(clubId: clubId) }
+            if let url = detail.current?.book.coverURL, backdrop == nil {
+                backdrop = await CoverLoader.image(for: url)
+            }
+        } catch {
+            if !loaded { self.error = "Couldn't load this club. Pull to try again." }
+        }
+        loaded = true
+    }
+
+    private func act(_ work: @escaping () async throws -> Void) {
+        Task {
+            await perform($error, work)
+            await load()
+        }
+    }
+}

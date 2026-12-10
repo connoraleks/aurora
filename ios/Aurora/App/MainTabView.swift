@@ -9,7 +9,7 @@ struct MainTabView: View {
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Tab: Hashable { case home, library, stats }
+    enum Tab: Hashable { case home, library, clubs, friends, stats }
 
     init(api: AuroraAPI, incomingFile: Binding<URL?>) {
         self.api = api
@@ -25,6 +25,12 @@ struct MainTabView: View {
             LibraryView(api: api, incomingFile: $incomingFile)
                 .tabItem { Label("Library", systemImage: "books.vertical") }
                 .tag(Tab.library)
+            ClubsView(api: api)
+                .tabItem { Label("Clubs", systemImage: "person.3") }
+                .tag(Tab.clubs)
+            FriendsView(api: api)
+                .tabItem { Label("Friends", systemImage: "person.2") }
+                .tag(Tab.friends)
             StatsView(api: api)
                 .tabItem { Label("Stats", systemImage: "flame") }
                 .tag(Tab.stats)

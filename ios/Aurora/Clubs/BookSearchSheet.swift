@@ -1,0 +1,202 @@
+import SwiftUI
+
+/// Finds a book (Open Library, then Google Books, through the website) and puts it where
+/// it's needed: the club's reading list, a book-vote nomination, or the reader's own shelf.
+struct BookSearchSheet: View {
+    enum Purpose {
+        /// Admins choosing the club's book.
+        case club(UUID)
+        /// Any member nominating for a round.
+        case nominate(roundId: UUID)
+        /// The reader's own shelf.
+        case shelf
+    }
+
+    let api: AuroraAPI
+    let purpose: Purpose
+    var onDone: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var results: [BookCandidate] = []
+    @State private var searching = false
+    @State private var picked: BookCandidate?
+    @State private var clubStatus = "current"
+    @State private var shelfStatus = "reading"
+    @State private var pitch = ""
+    @State private var manualTitle = ""
+    @State private var manualAuthor = ""
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let picked {
+                        placement(picked)
+                    } else {
+                        search
+                    }
+                }
+                .padding(20)
+            }
+            .background(AmbientBackground())
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                if picked != nil {
+                    ToolbarItem(placement: .topBarLeading) { Button("Back") { picked = nil } }
+                }
+            }
+            .task(id: query) { await runSearch() }
+        }
+    }
+
+    private var title: String {
+        switch purpose {
+        case .club: "Choose the club's book"
+        case .nominate: "Nominate a book"
+        case .shelf: "Add a book"
+        }
+    }
+
+    private var search: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
+                TextField("Title, author or ISBN", text: $query)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+            }
+            .glassField()
+            if searching && results.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 20) }
+            if !results.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(results) { c in
+                        Button { picked = c } label: { CandidateRow(candidate: c) }
+                            .buttonStyle(.plain)
+                        if c.id != results.last?.id { RowDivider() }
+                    }
+                }
+                .glassPanel(padding: 14)
+            } else if !searching && query.trimmingCharacters(in: .whitespaces).count >= 2 {
+                Text("No matches. Try fewer words, or add it by hand below.").font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+            DisclosureGroup("Can't find it? Add it by hand") {
+                VStack(spacing: 10) {
+                    TextField("Title", text: $manualTitle).glassField()
+                    TextField("Author", text: $manualAuthor).glassField()
+                    Button("Use this book") {
+                        picked = BookCandidate(title: manualTitle.trimmingCharacters(in: .whitespaces), subtitle: nil,
+                                               authors: manualAuthor.trimmingCharacters(in: .whitespaces).isEmpty ? [] : [manualAuthor.trimmingCharacters(in: .whitespaces)],
+                                               coverUrl: nil, publishedYear: nil, pageCount: nil, isbn13: nil, openLibraryId: nil, googleBooksId: nil)
+                    }
+                    .buttonStyle(.pillSecondary)
+                    .disabled(manualTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding(.top, 10)
+            }
+            .font(.subheadline)
+            .tint(Theme.ink)
+            .glassPanel(padding: 16)
+        }
+    }
+
+    private func placement(_ c: BookCandidate) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            CandidateRow(candidate: c, large: true)
+            switch purpose {
+            case .club:
+                Picker("Where", selection: $clubStatus) {
+                    Text("Reading now").tag("current")
+                    Text("Up next").tag("upcoming")
+                }
+                .pickerStyle(.segmented)
+                if clubStatus == "current" {
+                    Text("This becomes the club's current read; the old one is marked finished.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+            case .nominate:
+                TextField("Why this one? (optional)", text: $pitch, axis: .vertical)
+                    .lineLimit(2 ... 5)
+                    .glassField()
+            case .shelf:
+                Picker("Status", selection: $shelfStatus) {
+                    Text("Reading").tag("reading")
+                    Text("Want to read").tag("want_to_read")
+                    Text("Finished").tag("finished")
+                }
+                .pickerStyle(.segmented)
+            }
+            if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+            Button(saving ? "Saving…" : actionTitle) { save(c) }
+                .buttonStyle(.pillWide)
+                .disabled(saving)
+        }
+    }
+
+    private var actionTitle: String {
+        switch purpose {
+        case .club: "Choose for the club"
+        case .nominate: "Nominate"
+        case .shelf: "Add to my shelf"
+        }
+    }
+
+    private func runSearch() async {
+        let q = query
+        guard q.trimmingCharacters(in: .whitespaces).count >= 2 else {
+            results = []
+            return
+        }
+        searching = true
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
+        let found = (try? await api.searchBooks(q)) ?? []
+        guard !Task.isCancelled else { return }
+        results = found
+        searching = false
+    }
+
+    private func save(_ c: BookCandidate) {
+        saving = true
+        error = nil
+        Task {
+            do {
+                switch purpose {
+                case .club(let clubId): try await api.chooseClubBook(clubId: clubId, candidate: c, status: clubStatus)
+                case .nominate(let roundId): try await api.nominate(roundId: roundId, candidate: c, pitch: pitch)
+                case .shelf: _ = try await api.shelve(candidate: c, status: shelfStatus)
+                }
+                await onDone()
+                dismiss()
+            } catch {
+                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save that book. Try again."
+            }
+            saving = false
+        }
+    }
+}
+
+private struct CandidateRow: View {
+    let candidate: BookCandidate
+    var large = false
+
+    var body: some View {
+        HStack(spacing: 14) {
+            BookCoverView(title: candidate.title, author: candidate.authors.first, url: candidate.coverUrl.flatMap(URL.init(string:)), width: large ? 72 : 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(candidate.title).font(large ? Theme.display(22) : .subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(3)
+                if !candidate.authors.isEmpty {
+                    Text(candidate.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                }
+                let facts = [candidate.publishedYear.map(String.init), candidate.pageCount.map { "\($0) pages" }].compactMap { $0 }
+                if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption2).foregroundStyle(Theme.inkFaint) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+    }
+}

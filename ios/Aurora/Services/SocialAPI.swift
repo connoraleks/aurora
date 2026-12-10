@@ -1,0 +1,1564 @@
+import Foundation
+import Supabase
+
+// Friends, people, clubs, discussion, meetings, votes and polls: the website's social
+// features (src/lib/data.ts and the server actions next to each page), as the signed-in
+// reader. Row-level security decides what each query returns, exactly as on the web.
+
+// MARK: - Models
+
+/// Someone as shown in a list: name, handle and photo.
+struct Person: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let username: String
+    let displayName: String
+    let avatarUrl: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, username
+        case displayName = "display_name"
+        case avatarUrl = "avatar_url"
+    }
+}
+
+/// A person with the friendship row that links them to the reader.
+struct FriendLink: Identifiable, Hashable {
+    let person: Person
+    let friendshipId: UUID
+    var id: UUID { person.id }
+}
+
+struct FriendsOverview {
+    var friends: [FriendLink] = []
+    var incoming: [FriendLink] = []
+    var outgoing: [FriendLink] = []
+    var blocked: [Person] = []
+
+    /// Everyone with a friendship row either way, so search doesn't offer "Add" twice.
+    var knownIds: Set<UUID> { Set((friends + incoming + outgoing).map(\.person.id)) }
+}
+
+/// A friend's progress event, for "What friends are reading".
+struct FriendActivity: Decodable, Identifiable {
+    let id: Int
+    let percent: Double
+    let createdAt: String
+    let user: Person?
+    let book: BookSummary?
+
+    enum CodingKeys: String, CodingKey {
+        case id, percent, user, book
+        case createdAt = "created_at"
+    }
+}
+
+/// A catalog book, as embedded in club rows, nominations and activity.
+struct BookSummary: Decodable, Hashable, Identifiable {
+    let id: UUID
+    let title: String
+    let authors: [String]
+    let coverUrl: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, authors
+        case coverUrl = "cover_url"
+    }
+
+    var coverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
+}
+
+/// A person's profile page.
+struct PersonPage {
+    struct Detail: Decodable {
+        let id: UUID
+        let username: String
+        let displayName: String
+        let avatarUrl: String?
+        let bio: String?
+        let favoriteGenres: [String]
+
+        enum CodingKeys: String, CodingKey {
+            case id, username, bio
+            case displayName = "display_name"
+            case avatarUrl = "avatar_url"
+            case favoriteGenres = "favorite_genres"
+        }
+
+        var summary: Person { Person(id: id, username: username, displayName: displayName, avatarUrl: avatarUrl) }
+    }
+
+    struct Friendship {
+        let id: UUID
+        let status: String
+        /// True when they asked the reader.
+        let incoming: Bool
+    }
+
+    struct Reading: Decodable, Identifiable {
+        let id: UUID
+        let status: String
+        let progressPercent: Double
+        let rating: Int?
+        let book: BookSummary
+
+        enum CodingKeys: String, CodingKey {
+            case id, status, rating, book
+            case progressPercent = "progress_percent"
+        }
+    }
+
+    let person: Detail
+    let isMe: Bool
+    let canSeeShelf: Bool
+    let acceptsFriendRequests: Bool
+    let friendship: Friendship?
+    let sharedClubs: [ClubRef]
+    let reading: [Reading]
+    let goal: (year: Int, books: Int, finished: Int)?
+}
+
+struct ClubRef: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let name: String
+}
+
+enum ClubRole: String, Decodable {
+    case owner, admin, member
+    var isAdmin: Bool { self != .member }
+}
+
+struct ClubSummary: Identifiable, Hashable {
+    let id: UUID
+    let name: String
+    let description: String?
+    let role: ClubRole
+    let memberCount: Int
+}
+
+struct ClubMember: Decodable, Identifiable {
+    let userId: UUID
+    let role: ClubRole
+    let profile: Profile?
+
+    struct Profile: Decodable {
+        let username: String
+        let displayName: String
+        let avatarUrl: String?
+        enum CodingKeys: String, CodingKey {
+            case username
+            case displayName = "display_name"
+            case avatarUrl = "avatar_url"
+        }
+    }
+
+    var id: UUID { userId }
+    var name: String { profile?.displayName ?? "Former member" }
+
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case role, profile
+    }
+}
+
+struct ClubInvite: Decodable, Identifiable {
+    let id: UUID
+    let code: String
+    let role: ClubRole
+    let expiresAt: String
+    let maxUses: Int?
+    let useCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, code, role
+        case expiresAt = "expires_at"
+        case maxUses = "max_uses"
+        case useCount = "use_count"
+    }
+
+    /// XXXXX-XXXXX, easier to read aloud (src/domain/invites.ts).
+    var formattedCode: String { InviteCode.format(code) }
+    var link: URL { AppConfig.webURL.appending(path: "join/\(code)") }
+}
+
+enum InviteCode {
+    /// Accepts codes typed with spaces, dashes or lower case.
+    static func normalize(_ input: String) -> String {
+        String(input.uppercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) && $0.isASCII }.map(Character.init))
+    }
+
+    static func format(_ code: String) -> String {
+        let c = normalize(code)
+        guard c.count == 10 else { return c }
+        return "\(c.prefix(5))-\(c.suffix(5))"
+    }
+
+    /// The code from a pasted invite link (…/join/CODE) or the code itself.
+    static func extract(from input: String) -> String {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: trimmed), let i = url.pathComponents.firstIndex(of: "join"), i + 1 < url.pathComponents.count {
+            return normalize(url.pathComponents[i + 1])
+        }
+        return normalize(trimmed)
+    }
+}
+
+struct ClubBook: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let status: String
+    let bookId: UUID
+    let finishBy: String?
+    let book: BookSummary
+
+    enum CodingKeys: String, CodingKey {
+        case id, status, book
+        case bookId = "book_id"
+        case finishBy = "finish_by"
+    }
+}
+
+typealias RsvpResponse = String // "going" | "maybe" | "not_going"
+
+struct Meeting: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let clubId: UUID
+    let clubBookId: UUID?
+    let title: String
+    let startsAt: String
+    let endsAt: String?
+    let timezone: String
+    let location: String?
+    let videoUrl: String?
+    let notes: String?
+    let rsvps: [Rsvp]
+    let clubBook: ClubBookRef?
+
+    struct Rsvp: Decodable, Hashable {
+        let userId: UUID
+        let response: RsvpResponse
+        let profile: Profile?
+
+        struct Profile: Decodable, Hashable {
+            let displayName: String
+            enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case userId = "user_id"
+            case response, profile
+        }
+    }
+
+    struct ClubBookRef: Decodable, Hashable {
+        let book: Ref
+        struct Ref: Decodable, Hashable {
+            let id: UUID
+            let title: String
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, timezone, location, notes, rsvps
+        case clubId = "club_id"
+        case clubBookId = "club_book_id"
+        case startsAt = "starts_at"
+        case endsAt = "ends_at"
+        case videoUrl = "video_url"
+        case clubBook = "club_book"
+    }
+
+    var start: Date { Timestamp.date(startsAt) ?? .distantPast }
+    var end: Date? { endsAt.flatMap(Timestamp.date) }
+    func mine(_ userId: UUID?) -> RsvpResponse? { rsvps.first { $0.userId == userId }?.response }
+
+    /// "3 going · 1 maybe", as on the web.
+    var rsvpSummary: String {
+        let going = rsvps.filter { $0.response == "going" }.count
+        let maybe = rsvps.filter { $0.response == "maybe" }.count
+        let parts = [going > 0 ? "\(going) going" : nil, maybe > 0 ? "\(maybe) maybe" : nil].compactMap { $0 }
+        return parts.isEmpty ? "No RSVPs yet" : parts.joined(separator: " · ")
+    }
+}
+
+/// Where a clubmate is in the current book.
+struct MemberProgress: Decodable, Identifiable {
+    let userId: UUID
+    let progressPercent: Double
+    let status: String
+    let format: String?
+
+    var id: UUID { userId }
+
+    enum CodingKeys: String, CodingKey {
+        case userId = "user_id"
+        case progressPercent = "progress_percent"
+        case status, format
+    }
+
+    /// "54%", "Finished", mirroring describeProgress on the web.
+    var label: String {
+        if status == "finished" || progressPercent >= 100 { return "Finished" }
+        return "\(Int(progressPercent.rounded(.down)))%"
+    }
+}
+
+struct BookRound: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let clubId: UUID
+    let title: String
+    let status: String // nominating | voting | closed
+    let nominationsPerMember: Int
+    let winnerBookId: UUID?
+    let createdAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, status
+        case clubId = "club_id"
+        case nominationsPerMember = "nominations_per_member"
+        case winnerBookId = "winner_book_id"
+        case createdAt = "created_at"
+    }
+}
+
+struct Nomination: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let bookId: UUID
+    let nominatedBy: UUID?
+    let pitch: String?
+    let book: BookSummary
+    let nominator: Nominator?
+
+    struct Nominator: Decodable, Hashable {
+        let displayName: String
+        enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, pitch, book, nominator
+        case bookId = "book_id"
+        case nominatedBy = "nominated_by"
+    }
+}
+
+struct RoundResult: Decodable {
+    let nominationId: UUID
+    let bookId: UUID
+    let points: Double
+    let firstPlace: Int
+    let ballots: Int
+
+    enum CodingKeys: String, CodingKey {
+        case nominationId = "nomination_id"
+        case bookId = "book_id"
+        case points
+        case firstPlace = "first_place"
+        case ballots
+    }
+}
+
+struct RoundDetail {
+    let round: BookRound
+    let nominations: [Nomination]
+    let myBallot: [UUID]?
+    let results: [RoundResult]
+}
+
+struct Poll: Decodable, Identifiable {
+    let id: UUID
+    let question: String
+    let allowMultiple: Bool
+    let closesAt: String?
+    let closedAt: String?
+    let createdBy: UUID?
+    let createdAt: String
+    let creator: Creator?
+    let options: [Option]
+    let votes: [Vote]
+
+    struct Creator: Decodable {
+        let displayName: String
+        enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+    }
+
+    struct Option: Decodable, Identifiable {
+        let id: UUID
+        let label: String
+        let position: Int
+    }
+
+    struct Vote: Decodable {
+        let optionId: UUID
+        let userId: UUID
+        enum CodingKeys: String, CodingKey {
+            case optionId = "option_id"
+            case userId = "user_id"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, question, creator, options, votes
+        case allowMultiple = "allow_multiple"
+        case closesAt = "closes_at"
+        case closedAt = "closed_at"
+        case createdBy = "created_by"
+        case createdAt = "created_at"
+    }
+
+    /// Open until closed by hand or past its closing time (isPollOpen on the web).
+    var isOpen: Bool {
+        if closedAt != nil { return false }
+        if let closesAt, let date = Timestamp.date(closesAt) { return date > Date() }
+        return true
+    }
+
+    var sortedOptions: [Option] { options.sorted { $0.position < $1.position } }
+    func votes(for option: UUID) -> Int { votes.filter { $0.optionId == option }.count }
+    func voted(_ option: UUID, by user: UUID?) -> Bool { votes.contains { $0.optionId == option && $0.userId == user } }
+    var voterCount: Int { Set(votes.map(\.userId)).count }
+}
+
+struct DiscussionComment: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let parentId: UUID?
+    let authorId: UUID?
+    let body: String
+    let anchorPercent: Double
+    let anchorLabel: String?
+    let createdAt: String
+    let editedAt: String?
+    let deletedAt: String?
+    let hiddenAt: String?
+    let author: Author?
+
+    struct Author: Decodable, Hashable {
+        let displayName: String
+        let username: String
+        let avatarUrl: String?
+        enum CodingKeys: String, CodingKey {
+            case displayName = "display_name"
+            case username
+            case avatarUrl = "avatar_url"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, body, author
+        case parentId = "parent_id"
+        case authorId = "author_id"
+        case anchorPercent = "anchor_percent"
+        case anchorLabel = "anchor_label"
+        case createdAt = "created_at"
+        case editedAt = "edited_at"
+        case deletedAt = "deleted_at"
+        case hiddenAt = "hidden_at"
+    }
+
+    var authorName: String { author?.displayName ?? "Former member" }
+}
+
+struct DiscussionSummary: Decodable {
+    let visibleCount: Double
+    let lockedCount: Double
+    let viewerPercent: Double
+    let nextLockedPercent: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case visibleCount = "visible_count"
+        case lockedCount = "locked_count"
+        case viewerPercent = "viewer_percent"
+        case nextLockedPercent = "next_locked_percent"
+    }
+
+    static let empty = DiscussionSummary(visibleCount: 0, lockedCount: 0, viewerPercent: 0, nextLockedPercent: nil)
+}
+
+struct Discussion {
+    let clubBook: ClubBook
+    let clubId: UUID
+    let comments: [DiscussionComment]
+    let summary: DiscussionSummary
+    /// The reader's own shelf entry for the book, if they've started it.
+    let myShelf: MyShelfPosition?
+}
+
+struct MyShelfPosition: Decodable {
+    let id: UUID
+    let status: String
+    let progressPercent: Double
+    let spoilerShield: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, status
+        case progressPercent = "progress_percent"
+        case spoilerShield = "spoiler_shield"
+    }
+}
+
+struct ClubReport: Decodable, Identifiable {
+    let id: UUID
+    let subjectType: String
+    let subjectId: UUID
+    let reason: String
+    let details: String?
+    let status: String
+    let createdAt: String
+    let reporter: Reporter?
+
+    struct Reporter: Decodable {
+        let displayName: String
+        enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, reason, details, status, reporter
+        case subjectType = "subject_type"
+        case subjectId = "subject_id"
+        case createdAt = "created_at"
+    }
+}
+
+/// A search result from Open Library / Google Books (src/domain/book-search.ts).
+struct BookCandidate: Codable, Hashable, Identifiable {
+    let title: String
+    let subtitle: String?
+    let authors: [String]
+    let coverUrl: String?
+    let publishedYear: Int?
+    let pageCount: Int?
+    let isbn13: String?
+    let openLibraryId: String?
+    let googleBooksId: String?
+
+    var id: String { [isbn13, openLibraryId, googleBooksId, title + authors.joined()].compactMap { $0 }.first ?? title }
+}
+
+/// What a report is about.
+enum ReportSubject: String {
+    case user, comment, club, meeting
+}
+
+enum ReportReason: String, CaseIterable, Identifiable {
+    case spoilers, harassment, hate, sexual, spam, piracy, other
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .spoilers: "Unmarked spoilers"
+        case .harassment: "Harassment or bullying"
+        case .hate: "Hate speech"
+        case .sexual: "Sexual content"
+        case .spam: "Spam"
+        case .piracy: "Sharing book files or piracy"
+        case .other: "Something else"
+        }
+    }
+}
+
+/// Postgres timestamps ("2026-12-10T02:44:05.123456+00:00") to dates.
+enum Timestamp {
+    private static let withFraction: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    private static let plain: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
+    static func date(_ string: String) -> Date? {
+        if let d = plain.date(from: string) ?? withFraction.date(from: string) { return d }
+        // Trim microseconds to milliseconds, which every iOS version parses.
+        if let dot = string.firstIndex(of: "."), let zone = string[dot...].firstIndex(where: { $0 == "+" || $0 == "-" || $0 == "Z" }) {
+            let fraction = String(string[string.index(after: dot) ..< zone].prefix(3))
+            let head = String(string[..<dot])
+            let tail = String(string[zone...])
+            return withFraction.date(from: head + "." + fraction + tail)
+        }
+        return nil
+    }
+
+    static func string(_ date: Date) -> String { withFraction.string(from: date) }
+
+    /// "Dec 9"
+    static func short(_ string: String) -> String {
+        guard let d = date(string) else { return "" }
+        return d.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    /// "Dec 9, 7:30 PM"
+    static func dayTime(_ string: String) -> String {
+        guard let d = date(string) else { return "" }
+        return d.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    }
+}
+
+/// Mirrors src/domain/discussion.ts and spoilers.ts.
+enum DiscussionCopy {
+    /// "Start", "34%", "The end", or "Ch. 12 · 34%".
+    static func anchor(_ percent: Double, label: String?) -> String {
+        let pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : "\(Int(percent.rounded(.down)))%"
+        if let label, !label.isEmpty { return "\(label) · \(pct)" }
+        return pct
+    }
+
+    static func locked(count: Int, next: Double?) -> String? {
+        guard count > 0 else { return nil }
+        let noun = count == 1 ? "comment" : "comments"
+        let where_ = next.map { ", the next at \(Int($0.rounded(.up)))%" } ?? ""
+        return "\(count) \(noun) further ahead\(where_). Keep reading to unlock."
+    }
+
+    // Client-side profanity filter (App Store 1.2), same list as src/domain/moderation.ts.
+    private static let blocklist = ["fuck", "fucking", "shit", "bitch", "cunt", "asshole", "bastard", "dick", "motherfucker", "slut", "whore"]
+    private static let pattern = try? NSRegularExpression(pattern: "\\b(\(blocklist.joined(separator: "|")))\\b", options: .caseInsensitive)
+
+    static func display(_ text: String, filter: Bool) -> String {
+        guard filter, let pattern else { return text }
+        let ns = text as NSString
+        var result = text
+        for match in pattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).reversed() {
+            let word = ns.substring(with: match.range)
+            let masked = String(word.prefix(1)) + String(repeating: "•", count: max(0, word.count - 1))
+            result = (result as NSString).replacingCharacters(in: match.range, with: masked)
+        }
+        return result
+    }
+}
+
+/// Threads of comments: replies nest under their root; a reply whose parent the reader
+/// can't see is shown on its own. Mirrors buildThreads in src/domain/discussion.ts.
+struct CommentThread: Identifiable {
+    let comment: DiscussionComment
+    var replies: [DiscussionComment]
+    let orphan: Bool
+    var id: UUID { comment.id }
+
+    static func build(_ comments: [DiscussionComment]) -> [CommentThread] {
+        let byId = Dictionary(comments.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        func root(of c: DiscussionComment) -> DiscussionComment {
+            var current = c
+            var seen: Set<UUID> = []
+            while let parent = current.parentId, let next = byId[parent], !seen.contains(current.id) {
+                seen.insert(current.id)
+                current = next
+            }
+            return current
+        }
+        var order: [UUID] = []
+        var threads: [UUID: CommentThread] = [:]
+        for c in comments {
+            let r = root(of: c)
+            if threads[r.id] == nil {
+                threads[r.id] = CommentThread(comment: r, replies: [], orphan: r.parentId != nil)
+                order.append(r.id)
+            }
+            if r.id != c.id { threads[r.id]?.replies.append(c) }
+        }
+        return order.compactMap { threads[$0] }
+            .filter { $0.comment.deletedAt == nil || $0.replies.contains { $0.deletedAt == nil } }
+            .map { t in
+                var t = t
+                t.replies = t.replies.filter { $0.deletedAt == nil }.sorted { $0.createdAt < $1.createdAt }
+                return t
+            }
+            .sorted { a, b in
+                a.comment.anchorPercent != b.comment.anchorPercent
+                    ? a.comment.anchorPercent < b.comment.anchorPercent
+                    : a.comment.createdAt < b.comment.createdAt
+            }
+    }
+}
+
+enum SocialError: LocalizedError {
+    case message(String)
+    var errorDescription: String? {
+        if case .message(let text) = self { return text }
+        return nil
+    }
+}
+
+// MARK: - Queries and actions
+
+extension AuroraAPI {
+    private static let person = "id, username, display_name, avatar_url"
+
+    // MARK: Friends
+
+    func friendsOverview() async throws -> FriendsOverview {
+        let me = try await currentUserId()
+        struct Row: Decodable {
+            let id: UUID
+            let requesterId: UUID
+            let addresseeId: UUID
+            let status: String
+            let requester: Person?
+            let addressee: Person?
+            enum CodingKeys: String, CodingKey {
+                case id, status, requester, addressee
+                case requesterId = "requester_id"
+                case addresseeId = "addressee_id"
+            }
+        }
+        async let rowsTask: [Row] = client
+            .from("friendships")
+            .select("id, requester_id, addressee_id, status, created_at, requester:profiles!friendships_requester_id_fkey(\(Self.person)), addressee:profiles!friendships_addressee_id_fkey(\(Self.person))")
+            .order("created_at", ascending: false)
+            .execute()
+            .value
+        // Profiles RLS hides blocked people even from the blocker, so this goes through an RPC.
+        async let blockedTask: [Person] = client.rpc("my_blocks").execute().value
+        let rows = try await rowsTask
+        var overview = FriendsOverview()
+        overview.blocked = (try? await blockedTask) ?? []
+        for f in rows {
+            guard let other = f.requesterId == me ? f.addressee : f.requester else { continue } // hidden by a block
+            let link = FriendLink(person: other, friendshipId: f.id)
+            if f.status == "accepted" { overview.friends.append(link) }
+            else if f.addresseeId == me { overview.incoming.append(link) }
+            else { overview.outgoing.append(link) }
+        }
+        overview.friends.sort { $0.person.displayName.localizedCaseInsensitiveCompare($1.person.displayName) == .orderedAscending }
+        return overview
+    }
+
+    /// People by username or name. Blocked people never appear (profiles RLS).
+    func searchPeople(_ query: String) async throws -> [Person] {
+        let me = try await currentUserId()
+        let allowed = CharacterSet.lowercaseLetters.union(.decimalDigits).union(CharacterSet(charactersIn: "_ "))
+        let q = String(String(query.lowercased().unicodeScalars.filter { $0.isASCII && allowed.contains($0) }.map(Character.init))
+            .trimmingCharacters(in: .whitespaces).prefix(40))
+        guard q.count >= 2 else { return [] }
+        return try await client
+            .from("profiles")
+            .select(Self.person)
+            .or("username.ilike.\"\(q.replacingOccurrences(of: " ", with: "_"))%\",display_name.ilike.\"%\(q)%\"")
+            .neq("id", value: me.uuidString)
+            .not("onboarded_at", operator: .is, value: "null")
+            .limit(10)
+            .execute()
+            .value
+    }
+
+    func friendActivity(friendIds: [UUID], limit: Int = 20) async throws -> [FriendActivity] {
+        guard !friendIds.isEmpty else { return [] }
+        return try await client
+            .from("progress_events")
+            .select("id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(\(Self.person)), book:books(id, title, authors, cover_url)")
+            .in("user_id", values: friendIds.map(\.uuidString))
+            .order("created_at", ascending: false)
+            .limit(limit)
+            .execute()
+            .value
+    }
+
+    /// Sends a request, or accepts theirs if they already asked.
+    func addFriend(_ userId: UUID) async throws {
+        let me = try await currentUserId()
+        struct Status: Encodable { let status = "accepted" }
+        struct Id: Decodable { let id: UUID }
+        let accepted: [Id] = try await client
+            .from("friendships")
+            .update(Status())
+            .eq("requester_id", value: userId.uuidString)
+            .eq("addressee_id", value: me.uuidString)
+            .eq("status", value: "pending")
+            .select("id")
+            .execute()
+            .value
+        if accepted.isEmpty {
+            struct New: Encodable { let addressee_id: UUID }
+            try await client.from("friendships").insert(New(addressee_id: userId), returning: .minimal).execute()
+        }
+    }
+
+    func acceptFriend(friendshipId: UUID) async throws {
+        struct Status: Encodable { let status = "accepted" }
+        try await client.from("friendships").update(Status(), returning: .minimal).eq("id", value: friendshipId.uuidString).execute()
+    }
+
+    /// Decline, cancel or unfriend: all delete the row.
+    func removeFriendship(_ friendshipId: UUID) async throws {
+        try await client.from("friendships").delete(returning: .minimal).eq("id", value: friendshipId.uuidString).execute()
+    }
+
+    /// Blocking hides both people from each other everywhere and ends any friendship.
+    func block(_ userId: UUID) async throws {
+        struct New: Encodable { let blocked_id: UUID }
+        try await client.from("blocks").insert(New(blocked_id: userId), returning: .minimal).execute()
+    }
+
+    func unblock(_ userId: UUID) async throws {
+        try await client.from("blocks").delete(returning: .minimal).eq("blocked_id", value: userId.uuidString).execute()
+    }
+
+    func report(_ subject: ReportSubject, id: UUID, reason: ReportReason, details: String?) async throws {
+        struct New: Encodable {
+            let subject_type: String
+            let subject_id: UUID
+            let reason: String
+            let details: String?
+        }
+        let text = details?.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try await client
+                .from("reports")
+                .insert(New(subject_type: subject.rawValue, subject_id: id, reason: reason.rawValue, details: text?.isEmpty == false ? String(text!.prefix(2000)) : nil), returning: .minimal)
+                .execute()
+        } catch let error as PostgrestError where error.code == "23505" {
+            // One open report per person per thing: a repeat is already in the queue.
+        }
+    }
+
+    // MARK: People
+
+    func person(username: String) async throws -> PersonPage? {
+        let me = try await currentUserId()
+        let found: [PersonPage.Detail] = try await client
+            .from("profiles")
+            .select("\(Self.person), bio, favorite_genres")
+            .eq("username", value: username.lowercased())
+            .limit(1)
+            .execute()
+            .value
+        guard let person = found.first else { return nil }
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+
+        struct FriendshipRow: Decodable {
+            let id: UUID
+            let status: String
+            let requesterId: UUID
+            enum CodingKeys: String, CodingKey {
+                case id, status
+                case requesterId = "requester_id"
+            }
+        }
+        struct ClubRow: Decodable { let club: ClubRef? }
+        struct MyClub: Decodable { let clubId: UUID; enum CodingKeys: String, CodingKey { case clubId = "club_id" } }
+        struct Goal: Decodable { let books: Int }
+        struct Access: Decodable {
+            let canSeeShelf: Bool
+            let acceptsFriendRequests: Bool
+            enum CodingKeys: String, CodingKey {
+                case canSeeShelf = "can_see_shelf"
+                case acceptsFriendRequests = "accepts_friend_requests"
+            }
+        }
+        struct Params: Encodable { let p_user: UUID }
+
+        let pid = person.id.uuidString
+        async let friendship: [FriendshipRow] = client
+            .from("friendships")
+            .select("id, status, requester_id")
+            .or("and(requester_id.eq.\(me.uuidString),addressee_id.eq.\(pid)),and(requester_id.eq.\(pid),addressee_id.eq.\(me.uuidString))")
+            .limit(1)
+            .execute()
+            .value
+        async let theirClubs: [ClubRow] = client.from("club_memberships").select("club:clubs(id, name)").eq("user_id", value: pid).execute().value
+        async let myClubs: [MyClub] = client.from("club_memberships").select("club_id").eq("user_id", value: me.uuidString).execute().value
+        async let shelf: [PersonPage.Reading] = client
+            .from("user_books")
+            .select("id, status, progress_percent, rating, book:books!inner(id, title, authors, cover_url)")
+            .eq("user_id", value: pid)
+            .in("status", values: ["reading", "finished"])
+            .order("updated_at", ascending: false)
+            .limit(12)
+            .execute()
+            .value
+        async let goal: [Goal] = client.from("reading_goals").select("books").eq("user_id", value: pid).eq("year", value: year).limit(1).execute().value
+        async let finished = client
+            .from("user_books")
+            .select("id", head: true, count: .exact)
+            .eq("user_id", value: pid)
+            .eq("status", value: "finished")
+            .gte("finished_on", value: "\(year)-01-01")
+            .lte("finished_on", value: "\(year)-12-31")
+            .execute()
+            .count
+        async let access: [Access] = client.rpc("profile_access", params: Params(p_user: person.id)).execute().value
+
+        let mine = Set(((try? await myClubs) ?? []).map(\.clubId))
+        let f = (try? await friendship)?.first
+        let goalRow = (try? await goal)?.first
+        let isMe = person.id == me
+        let acc = (try? await access)?.first
+        let finishedCount: Int = (try? await finished) ?? 0
+        return PersonPage(
+            person: person,
+            isMe: isMe,
+            canSeeShelf: isMe || (acc?.canSeeShelf ?? (f?.status == "accepted")),
+            acceptsFriendRequests: acc?.acceptsFriendRequests ?? true,
+            friendship: f.map { .init(id: $0.id, status: $0.status, incoming: $0.requesterId == person.id) },
+            sharedClubs: ((try? await theirClubs) ?? []).compactMap(\.club).filter { mine.contains($0.id) },
+            reading: (try? await shelf) ?? [],
+            goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) }
+        )
+    }
+
+    // MARK: Clubs
+
+    func myClubs() async throws -> [ClubSummary] {
+        let me = try await currentUserId()
+        struct Row: Decodable {
+            let role: ClubRole
+            let clubs: Club
+            struct Club: Decodable {
+                let id: UUID
+                let name: String
+                let description: String?
+                let clubMemberships: [Count]
+                enum CodingKeys: String, CodingKey {
+                    case id, name, description
+                    case clubMemberships = "club_memberships"
+                }
+            }
+            struct Count: Decodable { let count: Int }
+        }
+        let rows: [Row] = try await client
+            .from("club_memberships")
+            .select("role, clubs!inner(id, name, description, club_memberships(count))")
+            .eq("user_id", value: me.uuidString)
+            .order("joined_at", ascending: true)
+            .execute()
+            .value
+        return rows.map {
+            ClubSummary(id: $0.clubs.id, name: $0.clubs.name, description: $0.clubs.description, role: $0.role, memberCount: $0.clubs.clubMemberships.first?.count ?? 0)
+        }
+    }
+
+    func createClub(name: String, description: String?) async throws -> UUID {
+        struct Params: Encodable {
+            let p_name: String
+            let p_description: String?
+        }
+        let desc = description?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await client
+            .rpc("create_club", params: Params(p_name: name.trimmingCharacters(in: .whitespacesAndNewlines), p_description: desc?.isEmpty == false ? desc : nil))
+            .execute()
+            .value
+    }
+
+    struct InvitePreview: Decodable {
+        let clubId: UUID
+        let clubName: String
+        let memberCount: Int
+        let role: ClubRole
+        enum CodingKeys: String, CodingKey {
+            case clubId = "club_id"
+            case clubName = "club_name"
+            case memberCount = "member_count"
+            case role
+        }
+    }
+
+    func previewInvite(code: String) async throws -> InvitePreview? {
+        struct Params: Encodable { let p_code: String }
+        let rows: [InvitePreview] = try await client.rpc("preview_club_invite", params: Params(p_code: code)).execute().value
+        return rows.first
+    }
+
+    func redeemInvite(code: String) async throws -> UUID {
+        struct Params: Encodable { let p_code: String }
+        return try await client.rpc("redeem_club_invite", params: Params(p_code: code)).execute().value
+    }
+
+    struct ClubDetail {
+        let id: UUID
+        let name: String
+        let description: String?
+        let myRole: ClubRole
+        let members: [ClubMember]
+        let invites: [ClubInvite]
+        let meetings: [Meeting]
+        let books: [ClubBook]
+
+        var current: ClubBook? { books.first { $0.status == "current" } }
+        var upNext: [ClubBook] { books.filter { $0.status == "upcoming" } }
+        func name(of userId: UUID) -> String { members.first { $0.userId == userId }?.name ?? "Member" }
+    }
+
+    private static let meetingColumns =
+        "id, club_id, club_book_id, title, starts_at, ends_at, timezone, location, video_url, notes, updated_at, rsvps:meeting_rsvps(user_id, response, profile:profiles(display_name)), club_book:club_books(book:books(id, title))"
+
+    func club(_ clubId: UUID) async throws -> ClubDetail? {
+        let me = try await currentUserId()
+        struct Club: Decodable {
+            let id: UUID
+            let name: String
+            let description: String?
+        }
+        let cid = clubId.uuidString
+        let found: [Club] = try await client.from("clubs").select("id, name, description").eq("id", value: cid).limit(1).execute().value
+        guard let club = found.first else { return nil }
+        let recent = Timestamp.string(Date().addingTimeInterval(-6 * 3600))
+
+        async let members: [ClubMember] = client
+            .from("club_memberships")
+            .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
+            .eq("club_id", value: cid)
+            .order("joined_at")
+            .execute()
+            .value
+        // RLS returns invites only to admins; members get an empty list.
+        async let invites: [ClubInvite] = client
+            .from("club_invites")
+            .select("id, code, role, expires_at, max_uses, use_count")
+            .eq("club_id", value: cid)
+            .is("revoked_at", value: nil)
+            .gt("expires_at", value: Timestamp.string(Date()))
+            .order("created_at", ascending: false)
+            .execute()
+            .value
+        async let meetings: [Meeting] = client
+            .from("meetings")
+            .select(Self.meetingColumns)
+            .eq("club_id", value: cid)
+            .gte("starts_at", value: recent)
+            .order("starts_at")
+            .limit(3)
+            .execute()
+            .value
+        async let books: [ClubBook] = client
+            .from("club_books")
+            .select("id, status, book_id, finish_by, book:books(id, title, authors, cover_url)")
+            .eq("club_id", value: cid)
+            .in("status", values: ["current", "upcoming"])
+            .order("created_at", ascending: false)
+            .execute()
+            .value
+
+        let memberRows = try await members
+        guard let myRole = memberRows.first(where: { $0.userId == me })?.role else { return nil }
+        return ClubDetail(
+            id: club.id,
+            name: club.name,
+            description: club.description,
+            myRole: myRole,
+            members: memberRows,
+            invites: (try? await invites) ?? [],
+            meetings: (try? await meetings) ?? [],
+            books: try await books
+        )
+    }
+
+    func membersProgress(bookId: UUID, userIds: [UUID]) async throws -> [MemberProgress] {
+        guard !userIds.isEmpty else { return [] }
+        return try await client
+            .from("user_books")
+            .select("user_id, progress_percent, status, format")
+            .eq("book_id", value: bookId.uuidString)
+            .in("user_id", values: userIds.map(\.uuidString))
+            .execute()
+            .value
+    }
+
+    func createInvite(clubId: UUID, role: ClubRole, days: Int) async throws {
+        struct New: Encodable {
+            let club_id: UUID
+            let role: String
+            let expires_at: String
+        }
+        do {
+            try await client
+                .from("club_invites")
+                .insert(New(club_id: clubId, role: role.rawValue, expires_at: Timestamp.string(Date().addingTimeInterval(Double(days) * 86400))), returning: .minimal)
+                .execute()
+        } catch {
+            // RLS rejects non-admins, and admin invites from anyone but the owner.
+            throw SocialError.message("You can't create that invite.")
+        }
+    }
+
+    func revokeInvite(_ inviteId: UUID) async throws {
+        struct Revoke: Encodable { let revoked_at: String }
+        try await client.from("club_invites").update(Revoke(revoked_at: Timestamp.string(Date())), returning: .minimal).eq("id", value: inviteId.uuidString).execute()
+    }
+
+    /// Admins move a club book between up next, reading now and finished, or remove it.
+    func setClubBookStatus(clubId: UUID, clubBookId: UUID, status: String) async throws {
+        let cid = clubId.uuidString
+        struct Status: Encodable { let status: String }
+        if status == "remove" {
+            try await client.from("club_books").delete(returning: .minimal).eq("id", value: clubBookId.uuidString).eq("club_id", value: cid).execute()
+            return
+        }
+        if status == "current" {
+            try await client.from("club_books").update(Status(status: "finished"), returning: .minimal)
+                .eq("club_id", value: cid).eq("status", value: "current").neq("id", value: clubBookId.uuidString).execute()
+        }
+        try await client.from("club_books").update(Status(status: status), returning: .minimal)
+            .eq("id", value: clubBookId.uuidString).eq("club_id", value: cid).execute()
+    }
+
+    // MARK: Books from search
+
+    /// Book metadata from the website's search (Open Library, then Google Books).
+    func searchBooks(_ query: String) async throws -> [BookCandidate] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return [] }
+        let token = try await client.auth.session.accessToken
+        var components = URLComponents(url: AppConfig.webURL.appending(path: "api/v1/books/search"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "q", value: q)]
+        var request = URLRequest(url: components.url!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        struct Body: Decodable { let results: [BookCandidate] }
+        return try JSONDecoder().decode(Body.self, from: data).results
+    }
+
+    /// Finds or creates the catalog row for a search result.
+    func upsertBook(_ c: BookCandidate) async throws -> UUID {
+        struct Params: Encodable {
+            let p_title: String
+            let p_authors: [String]
+            let p_subtitle: String?
+            let p_cover_url: String?
+            let p_published_year: Int?
+            let p_page_count: Int?
+            let p_isbn13: String?
+            let p_open_library_id: String?
+            let p_google_books_id: String?
+        }
+        return try await client
+            .rpc("upsert_book", params: Params(
+                p_title: c.title, p_authors: c.authors, p_subtitle: c.subtitle, p_cover_url: c.coverUrl,
+                p_published_year: c.publishedYear, p_page_count: c.pageCount, p_isbn13: c.isbn13,
+                p_open_library_id: c.openLibraryId, p_google_books_id: c.googleBooksId
+            ))
+            .execute()
+            .value
+    }
+
+    /// Admins set the club's book: reading now (finishing the old one) or up next.
+    func chooseClubBook(clubId: UUID, candidate: BookCandidate, status: String) async throws {
+        let bookId = try await upsertBook(candidate)
+        struct Status: Encodable { let status: String }
+        if status == "current" {
+            try await client.from("club_books").update(Status(status: "finished"), returning: .minimal)
+                .eq("club_id", value: clubId.uuidString).eq("status", value: "current").execute()
+        }
+        struct Row: Encodable {
+            let club_id: UUID
+            let book_id: UUID
+            let status: String
+        }
+        do {
+            try await client.from("club_books")
+                .upsert(Row(club_id: clubId, book_id: bookId, status: status), onConflict: "club_id,book_id", returning: .minimal)
+                .execute()
+        } catch {
+            throw SocialError.message("Only club admins can set the club's books.")
+        }
+    }
+
+    /// Puts a book on the reader's own shelf (want to read, reading or finished today).
+    func shelve(candidate: BookCandidate, status: String) async throws -> UUID {
+        let bookId = try await upsertBook(candidate)
+        return try await shelve(bookId: bookId, status: status, pages: candidate.pageCount)
+    }
+
+    /// Puts a catalog book on the reader's shelf if it isn't there yet. Returns the book id.
+    @discardableResult
+    func shelve(bookId: UUID, status: String = "reading", pages: Int? = nil) async throws -> UUID {
+        struct Row: Encodable {
+            let book_id: UUID
+            let status: String
+            let total_pages: Int?
+            let progress_percent: Double?
+            let finished_on: String?
+            enum CodingKeys: String, CodingKey { case book_id, status, total_pages, progress_percent, finished_on }
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(book_id, forKey: .book_id)
+                try c.encode(status, forKey: .status)
+                try c.encode(total_pages, forKey: .total_pages)
+                try c.encodeIfPresent(progress_percent, forKey: .progress_percent)
+                try c.encodeIfPresent(finished_on, forKey: .finished_on)
+            }
+        }
+        let today = DateFormatting.day.string(from: Date())
+        let finished = status == "finished"
+        try await client
+            .from("user_books")
+            .upsert(Row(book_id: bookId, status: status, total_pages: pages, progress_percent: finished ? 100 : nil, finished_on: finished ? today : nil),
+                    onConflict: "user_id,book_id", returning: .minimal, ignoreDuplicates: true)
+            .execute()
+        return bookId
+    }
+
+    // MARK: Discussion
+
+    func discussion(clubBookId: UUID) async throws -> Discussion? {
+        let me = try await currentUserId()
+        struct Row: Decodable {
+            let id: UUID
+            let clubId: UUID
+            let status: String
+            let bookId: UUID
+            let finishBy: String?
+            let book: BookSummary
+            enum CodingKeys: String, CodingKey {
+                case id, status, book
+                case clubId = "club_id"
+                case bookId = "book_id"
+                case finishBy = "finish_by"
+            }
+        }
+        let rows: [Row] = try await client
+            .from("club_books")
+            .select("id, club_id, status, book_id, finish_by, book:books!inner(id, title, authors, cover_url)")
+            .eq("id", value: clubBookId.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        guard let row = rows.first else { return nil }
+        struct Params: Encodable { let p_club_book: UUID }
+        async let comments: [DiscussionComment] = client
+            .from("comments")
+            .select("id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)")
+            .eq("club_book_id", value: clubBookId.uuidString)
+            .order("anchor_percent")
+            .order("created_at")
+            .limit(500)
+            .execute()
+            .value
+        async let summary: [DiscussionSummary] = client.rpc("discussion_summary", params: Params(p_club_book: clubBookId)).execute().value
+        async let shelf: [MyShelfPosition] = client
+            .from("user_books")
+            .select("id, status, progress_percent, spoiler_shield")
+            .eq("user_id", value: me.uuidString)
+            .eq("book_id", value: row.bookId.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        return Discussion(
+            clubBook: ClubBook(id: row.id, status: row.status, bookId: row.bookId, finishBy: row.finishBy, book: row.book),
+            clubId: row.clubId,
+            comments: try await comments,
+            summary: (try? await summary)?.first ?? .empty,
+            myShelf: (try? await shelf)?.first
+        )
+    }
+
+    /// Club, book and author are filled in by the database; a reply's anchor is raised to its parent's.
+    func postComment(clubBookId: UUID, parentId: UUID?, body: String, anchorPercent: Double, anchorLabel: String?) async throws {
+        struct New: Encodable {
+            let club_book_id: UUID
+            let parent_id: UUID?
+            let body: String
+            let anchor_percent: Double
+            let anchor_label: String?
+        }
+        let label = anchorLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try await client.from("comments").insert(New(
+                club_book_id: clubBookId,
+                parent_id: parentId,
+                body: String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(4000)),
+                anchor_percent: (min(100, max(0, anchorPercent)) * 100).rounded() / 100,
+                anchor_label: label?.isEmpty == false ? String(label!.prefix(200)) : nil
+            ), returning: .minimal).execute()
+        } catch {
+            throw SocialError.message("Couldn't post that. Are you still in this club?")
+        }
+    }
+
+    func editComment(_ id: UUID, body: String) async throws {
+        struct Edit: Encodable { let body: String }
+        try await client.from("comments").update(Edit(body: String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(4000))), returning: .minimal)
+            .eq("id", value: id.uuidString).execute()
+    }
+
+    /// Authors delete their own (soft delete); club admins hide or unhide anyone's.
+    func moderateComment(_ id: UUID, op: String) async throws {
+        struct Change: Encodable {
+            let op: String
+            let now: String
+            enum CodingKeys: String, CodingKey { case deleted_at, hidden_at }
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                switch op {
+                case "delete": try c.encode(now, forKey: .deleted_at)
+                case "hide": try c.encode(now, forKey: .hidden_at)
+                default: try c.encodeNil(forKey: .hidden_at)
+                }
+            }
+        }
+        try await client.from("comments").update(Change(op: op, now: Timestamp.string(Date())), returning: .minimal).eq("id", value: id.uuidString).execute()
+    }
+
+    /// Turns the spoiler shield off for one book, so all of its discussion shows.
+    func setSpoilerShield(shelfEntryId: UUID, on: Bool) async throws {
+        struct Shield: Encodable { let spoiler_shield: Bool }
+        try await client.from("user_books").update(Shield(spoiler_shield: on), returning: .minimal).eq("id", value: shelfEntryId.uuidString).execute()
+    }
+
+    // MARK: Meetings
+
+    func meetings(clubId: UUID) async throws -> (upcoming: [Meeting], past: [Meeting]) {
+        let cutoff = Timestamp.string(Date().addingTimeInterval(-6 * 3600))
+        let cid = clubId.uuidString
+        async let upcoming: [Meeting] = client.from("meetings").select(Self.meetingColumns).eq("club_id", value: cid).gte("starts_at", value: cutoff).order("starts_at").execute().value
+        async let past: [Meeting] = client.from("meetings").select(Self.meetingColumns).eq("club_id", value: cid).lt("starts_at", value: cutoff).order("starts_at", ascending: false).limit(20).execute().value
+        return (try await upcoming, (try? await past) ?? [])
+    }
+
+    func meeting(_ id: UUID) async throws -> Meeting? {
+        let rows: [Meeting] = try await client.from("meetings").select(Self.meetingColumns).eq("id", value: id.uuidString).limit(1).execute().value
+        return rows.first
+    }
+
+    /// Pressing the current answer again clears it (nil).
+    func rsvp(meetingId: UUID, response: RsvpResponse?) async throws {
+        let me = try await currentUserId()
+        if let response {
+            struct Row: Encodable {
+                let meeting_id: UUID
+                let user_id: UUID
+                let response: String
+            }
+            try await client.from("meeting_rsvps")
+                .upsert(Row(meeting_id: meetingId, user_id: me, response: response), onConflict: "meeting_id,user_id", returning: .minimal)
+                .execute()
+        } else {
+            try await client.from("meeting_rsvps").delete(returning: .minimal).eq("meeting_id", value: meetingId.uuidString).eq("user_id", value: me.uuidString).execute()
+        }
+    }
+
+    struct MeetingInput: Encodable {
+        var club_id: UUID
+        var title: String
+        var starts_at: String
+        var ends_at: String
+        var timezone: String
+        var location: String?
+        var video_url: String?
+        var notes: String?
+        var club_book_id: UUID?
+
+        enum CodingKeys: String, CodingKey { case club_id, title, starts_at, ends_at, timezone, location, video_url, notes, club_book_id }
+        // Write nulls explicitly so clearing a field on edit sticks.
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(club_id, forKey: .club_id)
+            try c.encode(title, forKey: .title)
+            try c.encode(starts_at, forKey: .starts_at)
+            try c.encode(ends_at, forKey: .ends_at)
+            try c.encode(timezone, forKey: .timezone)
+            try c.encode(location, forKey: .location)
+            try c.encode(video_url, forKey: .video_url)
+            try c.encode(notes, forKey: .notes)
+            try c.encode(club_book_id, forKey: .club_book_id)
+        }
+    }
+
+    /// Creates or updates a meeting (admins only, enforced by RLS). Returns its id.
+    func saveMeeting(id: UUID?, _ input: MeetingInput) async throws -> UUID {
+        struct Id: Decodable { let id: UUID }
+        if let id {
+            let rows: [Id] = try await client.from("meetings").update(input).eq("id", value: id.uuidString).eq("club_id", value: input.club_id.uuidString).select("id").execute().value
+            guard !rows.isEmpty else { throw SocialError.message("Only club admins can change meetings.") }
+            return id
+        }
+        do {
+            let row: Id = try await client.from("meetings").insert(input).select("id").single().execute().value
+            return row.id
+        } catch {
+            throw SocialError.message("Only club admins can schedule meetings.")
+        }
+    }
+
+    func deleteMeeting(_ id: UUID, clubId: UUID) async throws {
+        try await client.from("meetings").delete(returning: .minimal).eq("id", value: id.uuidString).eq("club_id", value: clubId.uuidString).execute()
+    }
+
+    // MARK: Book rounds (ranked voting)
+
+    private static let roundColumns = "id, club_id, title, status, nominations_per_member, winner_book_id, created_at, closed_at"
+
+    func rounds(clubId: UUID) async throws -> [BookRound] {
+        try await client.from("book_rounds").select(Self.roundColumns).eq("club_id", value: clubId.uuidString)
+            .order("created_at", ascending: false).limit(20).execute().value
+    }
+
+    func round(_ id: UUID) async throws -> RoundDetail? {
+        let me = try await currentUserId()
+        let rows: [BookRound] = try await client.from("book_rounds").select(Self.roundColumns).eq("id", value: id.uuidString).limit(1).execute().value
+        guard let round = rows.first else { return nil }
+        struct Ballot: Decodable { let ranking: [UUID] }
+        struct Params: Encodable { let p_round: UUID }
+        async let noms: [Nomination] = client
+            .from("round_nominations")
+            .select("id, book_id, nominated_by, pitch, book:books!inner(id, title, authors, cover_url), nominator:profiles!round_nominations_nominated_by_fkey(display_name)")
+            .eq("round_id", value: id.uuidString)
+            .order("created_at")
+            .execute()
+            .value
+        async let ballot: [Ballot] = client.from("round_ballots").select("ranking").eq("round_id", value: id.uuidString).eq("user_id", value: me.uuidString).limit(1).execute().value
+        var results: [RoundResult] = []
+        if round.status == "closed" {
+            do {
+                results = try await client.rpc("round_results", params: Params(p_round: id)).execute().value
+            } catch {
+                results = []
+            }
+        }
+        return RoundDetail(round: round, nominations: try await noms, myBallot: (try? await ballot)?.first?.ranking, results: results)
+    }
+
+    func startRound(clubId: UUID, title: String, perMember: Int) async throws {
+        struct New: Encodable {
+            let club_id: UUID
+            let title: String
+            let nominations_per_member: Int
+        }
+        do {
+            try await client.from("book_rounds").insert(New(club_id: clubId, title: title, nominations_per_member: perMember), returning: .minimal).execute()
+        } catch let error as PostgrestError {
+            throw SocialError.message(error.code == "23505" ? "Finish the open round first." : "Only club admins can start a round.")
+        }
+    }
+
+    /// Nominating → voting → closed (picks the winner).
+    func advanceRound(_ id: UUID) async throws {
+        struct Params: Encodable { let p_round: UUID }
+        do {
+            try await client.rpc("advance_round", params: Params(p_round: id)).execute()
+        } catch let error as PostgrestError {
+            throw SocialError.message(error.message.contains("at least one") ? "Nominate at least one book first." : "Couldn't move the round on.")
+        }
+    }
+
+    func cancelRound(_ id: UUID, clubId: UUID) async throws {
+        try await client.from("book_rounds").delete(returning: .minimal).eq("id", value: id.uuidString).eq("club_id", value: clubId.uuidString).execute()
+    }
+
+    func nominate(roundId: UUID, candidate: BookCandidate, pitch: String?) async throws {
+        let bookId = try await upsertBook(candidate)
+        struct New: Encodable {
+            let round_id: UUID
+            let book_id: UUID
+            let pitch: String?
+        }
+        let text = pitch?.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try await client.from("round_nominations")
+                .insert(New(round_id: roundId, book_id: bookId, pitch: text?.isEmpty == false ? String(text!.prefix(500)) : nil), returning: .minimal)
+                .execute()
+        } catch let error as PostgrestError {
+            throw SocialError.message(
+                error.code == "23505" ? "That book is already nominated."
+                    : error.message.contains("all your nominations") ? "You've used all your nominations for this round."
+                    : "Nominations are closed for this round.")
+        }
+    }
+
+    func withdrawNomination(_ id: UUID) async throws {
+        try await client.from("round_nominations").delete(returning: .minimal).eq("id", value: id.uuidString).execute()
+    }
+
+    func castBallot(roundId: UUID, ranking: [UUID]) async throws {
+        struct Row: Encodable {
+            let round_id: UUID
+            let ranking: [UUID]
+        }
+        do {
+            try await client.from("round_ballots").upsert(Row(round_id: roundId, ranking: ranking), onConflict: "round_id,user_id", returning: .minimal).execute()
+        } catch {
+            throw SocialError.message("Voting is closed for this round.")
+        }
+    }
+
+    // MARK: Polls
+
+    func polls(clubId: UUID, limit: Int = 10) async throws -> [Poll] {
+        try await client
+            .from("polls")
+            .select("id, question, allow_multiple, closes_at, closed_at, created_by, created_at, creator:profiles!polls_created_by_fkey(display_name), options:poll_options(id, label, position), votes:poll_votes(option_id, user_id)")
+            .eq("club_id", value: clubId.uuidString)
+            .order("created_at", ascending: false)
+            .limit(limit)
+            .execute()
+            .value
+    }
+
+    func createPoll(clubId: UUID, question: String, options: [String], allowMultiple: Bool) async throws {
+        struct Params: Encodable {
+            let p_club: UUID
+            let p_question: String
+            let p_options: [String]
+            let p_allow_multiple: Bool
+        }
+        let opts = options.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120)) }.filter { !$0.isEmpty }
+        guard opts.count >= 2 else { throw SocialError.message("Add at least two options.") }
+        do {
+            try await client.rpc("create_poll", params: Params(p_club: clubId, p_question: String(question.prefix(300)), p_options: Array(opts.prefix(10)), p_allow_multiple: allowMultiple)).execute()
+        } catch {
+            throw SocialError.message("Couldn't create the poll.")
+        }
+    }
+
+    /// A single-choice poll swaps the previous vote in the database.
+    func vote(optionId: UUID, on: Bool) async throws {
+        if on {
+            struct New: Encodable { let option_id: UUID }
+            try await client.from("poll_votes").insert(New(option_id: optionId), returning: .minimal).execute()
+        } else {
+            let me = try await currentUserId()
+            try await client.from("poll_votes").delete(returning: .minimal).eq("option_id", value: optionId.uuidString).eq("user_id", value: me.uuidString).execute()
+        }
+    }
+
+    func closePoll(_ id: UUID) async throws {
+        struct Close: Encodable { let closed_at: String }
+        try await client.from("polls").update(Close(closed_at: Timestamp.string(Date())), returning: .minimal).eq("id", value: id.uuidString).execute()
+    }
+
+    func deletePoll(_ id: UUID) async throws {
+        try await client.from("polls").delete(returning: .minimal).eq("id", value: id.uuidString).execute()
+    }
+
+    // MARK: Club moderation
+
+    /// Reports about a club's content, for its admins (RLS returns nothing to others).
+    func clubReports(clubId: UUID) async throws -> (reports: [ClubReport], comments: [UUID: DiscussionComment]) {
+        let reports: [ClubReport] = try await client
+            .from("reports")
+            .select("id, subject_type, subject_id, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(display_name)")
+            .eq("club_id", value: clubId.uuidString)
+            .order("status")
+            .order("created_at", ascending: false)
+            .limit(100)
+            .execute()
+            .value
+        let ids = reports.filter { $0.subjectType == "comment" }.map(\.subjectId.uuidString)
+        var comments: [UUID: DiscussionComment] = [:]
+        if !ids.isEmpty {
+            let rows: [DiscussionComment] = (try? await client
+                .from("comments")
+                .select("id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)")
+                .in("id", values: ids)
+                .execute()
+                .value) ?? []
+            for c in rows { comments[c.id] = c }
+        }
+        return (reports, comments)
+    }
+
+    func openReportCount(clubId: UUID) async -> Int {
+        let count = try? await client.from("reports").select("id", head: true, count: .exact)
+            .eq("club_id", value: clubId.uuidString).eq("status", value: "open").execute().count
+        return count ?? 0
+    }
+
+    /// Club admins close a report, optionally hiding the comment it's about.
+    func resolveReport(_ id: UUID, clubId: UUID, status: String, hideComment: UUID?) async throws {
+        if let hideComment { try await moderateComment(hideComment, op: "hide") }
+        struct Status: Encodable { let status: String }
+        try await client.from("reports").update(Status(status: status), returning: .minimal)
+            .eq("id", value: id.uuidString).eq("club_id", value: clubId.uuidString).execute()
+    }
+}
