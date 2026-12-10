@@ -16,9 +16,11 @@ import { Stars } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
 import { displayText } from "@/domain/moderation";
 import { averageStars, formatStars, topMoods } from "@/domain/reviews";
-import { getBookChapters, getBookPage, getMyProfile, getMySettings, type BookReview, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
+import { NewShelfForm } from "@/components/shelf-forms";
+import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookReview, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { deleteProgressEventAction, removeFromShelfAction, shelveBookAction, updateShelfAction } from "../actions";
+import { toggleShelfBookAction } from "../../shelf/actions";
 import { ChaptersPanel } from "./chapters-panel";
 import { ProgressLogger } from "./progress-logger";
 import { ReviewForm } from "./review-form";
@@ -103,12 +105,13 @@ function FriendsReviews({ reviews, filterProfanity }: { reviews: BookReview[]; f
 
 export default async function BookPage({ params }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
-  const [page, timeZone, me, settings, chapterData] = await Promise.all([
+  const [page, timeZone, me, settings, chapterData, collections] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
     getMyProfile(),
     getMySettings(),
     getBookChapters(bookId),
+    getMyCollections(),
   ]);
   if (!page) notFound();
   const { book, shelf, events, clubReads, nextMeeting, reviews } = page;
@@ -329,6 +332,45 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                   audibleAsin={chapterData.audibleAsin}
                   totalPages={shelf.total_pages ?? book.page_count}
                 />
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Your shelves</CardTitle>
+              </CardHeader>
+              <CardBody className="flex flex-col gap-2">
+                {collections.length === 0 && (
+                  <p className="text-sm text-ink-muted">Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.</p>
+                )}
+                {collections.length > 0 && (
+                  <ul className="flex flex-wrap gap-2">
+                    {collections.map((c) => {
+                      const on = c.entryIds.includes(shelf.id);
+                      return (
+                        <li key={c.id}>
+                          <form action={toggleShelfBookAction}>
+                            <input type="hidden" name="shelfId" value={c.id} />
+                            <input type="hidden" name="entryId" value={shelf.id} />
+                            <input type="hidden" name="bookId" value={book.id} />
+                            <input type="hidden" name="on" value={on ? "false" : "true"} />
+                            <Button
+                              type="submit"
+                              size="sm"
+                              variant={on ? "primary" : "secondary"}
+                              aria-pressed={on}
+                              aria-label={on ? `Take off ${c.name}` : `Put on ${c.name}`}
+                            >
+                              {on ? "✓ " : "+ "}
+                              {c.name}
+                            </Button>
+                          </form>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <NewShelfForm entryId={shelf.id} bookId={book.id} compact />
               </CardBody>
             </Card>
 

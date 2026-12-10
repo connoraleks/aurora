@@ -101,3 +101,49 @@ export function validateShelfName(name: string, existing: readonly string[]): { 
   if (existing.some((n) => n.trim().toLowerCase() === trimmed.toLowerCase())) return { error: "You already have a shelf with that name." };
   return { name: trimmed };
 }
+
+export const VIEWS = ["covers", "list"] as const;
+export type BookcaseView = (typeof VIEWS)[number];
+
+export function parseView(value: unknown): BookcaseView {
+  return value === "list" ? "list" : "covers";
+}
+
+export interface BookcaseSection<T> {
+  key: string;
+  title: string;
+  entries: T[];
+}
+
+/**
+ * The whole shelf as display sections: reading now, then what they've read (by year when
+ * sorting by date), then want to read, then didn't finish. Empty sections are left out.
+ */
+export function bookcaseSections<T extends BookcaseEntry>(entries: readonly T[], sort: BookcaseSort): BookcaseSection<T>[] {
+  const of = (status: BookcaseStatus) => sortEntries(entries.filter((e) => e.status === status), sort);
+  const sections: BookcaseSection<T>[] = [{ key: "reading", title: STATUS_TITLES.reading, entries: of("reading") }];
+  if (sort === "recent" || sort === "finished") {
+    for (const group of finishedByYear(entries, "finished")) {
+      sections.push({
+        key: `finished-${group.year ?? "undated"}`,
+        title: group.year == null ? "Read, date unknown" : `Read in ${group.year}`,
+        entries: group.entries,
+      });
+    }
+  } else {
+    sections.push({ key: "finished", title: STATUS_TITLES.finished, entries: of("finished") });
+  }
+  sections.push({ key: "want_to_read", title: STATUS_TITLES.want_to_read, entries: of("want_to_read") });
+  sections.push({ key: "did_not_finish", title: STATUS_TITLES.did_not_finish, entries: of("did_not_finish") });
+  return sections.filter((s) => s.entries.length > 0);
+}
+
+/** Link to a bookcase with the given options, leaving defaults out of the URL. */
+export function bookcaseHref(base: string, opts: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }): string {
+  const q = new URLSearchParams();
+  if (opts.shelf) q.set("shelf", opts.shelf);
+  if (opts.sort && opts.sort !== "recent") q.set("sort", opts.sort);
+  if (opts.view && opts.view !== "covers") q.set("view", opts.view);
+  const s = q.toString();
+  return s ? `${base}?${s}` : base;
+}

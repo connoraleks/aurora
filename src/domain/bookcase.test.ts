@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finishedByYear, parseSort, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, bookcaseSections, finishedByYear, parseSort, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -60,5 +60,40 @@ describe("validateShelfName", () => {
     expect(validateShelfName("favorites", ["Favorites"])).toHaveProperty("error");
     expect(validateShelfName("   ", [])).toHaveProperty("error");
     expect(validateShelfName("x".repeat(61), [])).toHaveProperty("error");
+  });
+});
+
+describe("bookcaseSections", () => {
+  const e = (id: string, status: BookcaseEntry["status"], finished_on: string | null = null): BookcaseEntry => ({
+    id,
+    status,
+    rating: null,
+    finished_on,
+    updated_at: `2026-01-0${id.length}T00:00:00Z`,
+    book: { title: id, authors: [] },
+  });
+  const shelf = [e("a", "reading"), e("b", "finished", "2025-03-01"), e("c", "finished", "2026-02-01"), e("d", "want_to_read"), e("ee", "finished")];
+
+  it("groups finished books by year when sorting by date", () => {
+    expect(bookcaseSections(shelf, "recent").map((s) => s.title)).toEqual([
+      "Reading now",
+      "Read in 2026",
+      "Read in 2025",
+      "Read, date unknown",
+      "Want to read",
+    ]);
+  });
+
+  it("keeps one Read section for other sorts", () => {
+    const sections = bookcaseSections(shelf, "title");
+    expect(sections.map((s) => s.title)).toEqual(["Reading now", "Read", "Want to read"]);
+    expect(sections[1].entries.map((x) => x.id)).toEqual(["b", "c", "ee"]);
+  });
+});
+
+describe("bookcaseHref", () => {
+  it("leaves defaults out", () => {
+    expect(bookcaseHref("/shelf", { view: "covers", sort: "recent" })).toBe("/shelf");
+    expect(bookcaseHref("/shelf", { view: "list", sort: "title", shelf: "x" })).toBe("/shelf?shelf=x&sort=title&view=list");
   });
 });

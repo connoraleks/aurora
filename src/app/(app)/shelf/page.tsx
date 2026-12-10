@@ -1,26 +1,44 @@
 import type { Metadata } from "next";
-import { ButtonLink } from "@/components/ui/button";
+import { Bookcase } from "@/components/bookcase";
+import { NewShelfForm, RenameShelfForm } from "@/components/shelf-forms";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { ShelfItem } from "@/components/shelf-item";
-import { getMyShelf, type ShelfStatus } from "@/lib/data";
+import { countLabel, parseSort, parseView } from "@/domain/bookcase";
+import { getMyCollections, getMyProfile, getMySettings, getMyShelf } from "@/lib/data";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
+import { deleteShelfAction } from "./actions";
 
 export const metadata: Metadata = { title: "Shelf" };
 
-const SECTIONS: { status: ShelfStatus; title: string }[] = [
-  { status: "reading", title: "Reading" },
-  { status: "want_to_read", title: "Want to read" },
-  { status: "finished", title: "Finished" },
-  { status: "did_not_finish", title: "Did not finish" },
-];
+const VISIBILITY_NOTE: Record<string, string> = {
+  everyone: "Anyone on Book Worms can see your shelf.",
+  friends_and_clubs: "Your friends and clubmates can see your shelf.",
+  friends: "Your friends can see your shelf.",
+  only_me: "Only you can see your shelf.",
+};
 
-export default async function ShelfPage() {
-  const [shelf, viewer, supabase, timeZone] = await Promise.all([getMyShelf(), getViewer(), createClient(), getViewerTimeZone()]);
+export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
+  const params = await searchParams;
+  const sort = parseSort(params.sort);
+  const view = parseView(params.view);
+  const shelfId = typeof params.shelf === "string" ? params.shelf : null;
+
+  const [shelf, collections, me, settings, viewer, supabase, timeZone] = await Promise.all([
+    getMyShelf(),
+    getMyCollections(),
+    getMyProfile(),
+    getMySettings(),
+    getViewer(),
+    createClient(),
+    getViewerTimeZone(),
+  ]);
   const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
+  const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
+  const read = shelf.filter((e) => e.status === "finished").length;
   const addButton = <ButtonLink href="/books/add">Add a book</ButtonLink>;
 
   return (
@@ -28,36 +46,56 @@ export default async function ShelfPage() {
       <PageHeader
         eyebrow="Shelf"
         title="Your books"
-        description="Log progress however you read: pages on paper, percent on an e-reader, or time in an audiobook."
-        actions={addButton}
+        description={
+          shelf.length === 0
+            ? "Log progress however you read: pages on paper, percent on an e-reader, or time in an audiobook."
+            : `${countLabel(shelf.length)}, ${read} read. ${VISIBILITY_NOTE[settings.shelf_visibility] ?? ""}`
+        }
+        actions={
+          <>
+            {me && shelf.length > 0 && (
+              <ButtonLink href={`/people/${me.username}`} variant="secondary">
+                See it as friends do
+              </ButtonLink>
+            )}
+            {addButton}
+          </>
+        }
       />
       {shelf.length === 0 ? (
         <EmptyState title="Your shelf is empty" action={addButton}>
           Add what you&apos;re reading now. Kindle, Audible and library books all count; you just log progress by hand.
         </EmptyState>
       ) : (
-        <div className="flex flex-col gap-6">
-          {SECTIONS.map(({ status, title }) => {
-            const items = shelf.filter((e) => e.status === status);
-            if (items.length === 0) return null;
-            return (
-              <Card key={status}>
-                <CardHeader>
-                  <CardTitle>{title}</CardTitle>
-                  <span className="text-sm text-ink-faint">{items.length}</span>
-                </CardHeader>
-                <CardBody className="pt-2">
-                  <ul className="flex flex-col divide-y divide-line">
-                    {items.map((entry) => (
-                      <li key={entry.id}>
-                        <ShelfItem entry={entry} estimate={stats?.estimates[entry.id]} today={stats?.today} />
-                      </li>
-                    ))}
-                  </ul>
-                </CardBody>
-              </Card>
-            );
-          })}
+        <div className="flex flex-col gap-8">
+          <Bookcase
+            entries={shelf}
+            collections={collections}
+            base="/shelf"
+            view={view}
+            sort={sort}
+            shelfId={selected?.id ?? null}
+            estimates={stats?.estimates}
+            today={stats?.today}
+            toolbarExtra={<NewShelfForm />}
+          />
+          {selected && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Edit “{selected.name}”</CardTitle>
+              </CardHeader>
+              <CardBody className="flex flex-col gap-4">
+                <RenameShelfForm key={selected.id} shelfId={selected.id} name={selected.name} description={selected.description} />
+                <form action={deleteShelfAction} className="border-t border-line pt-4">
+                  <input type="hidden" name="shelfId" value={selected.id} />
+                  <p className="mb-2 text-sm text-ink-muted">Deleting a shelf keeps its books on your shelf.</p>
+                  <Button type="submit" size="sm" variant="ghost" className="text-danger">
+                    Delete this shelf
+                  </Button>
+                </form>
+              </CardBody>
+            </Card>
+          )}
         </div>
       )}
     </>

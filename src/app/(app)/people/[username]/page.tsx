@@ -2,26 +2,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReportButton } from "@/components/report-button";
-import { ShelfItem } from "@/components/shelf-item";
+import { Bookcase } from "@/components/bookcase";
+import { ShareLinkButton } from "@/components/share-link-button";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
+import { countLabel, parseSort, parseView } from "@/domain/bookcase";
 import { getPerson } from "@/lib/data";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
 
 export const metadata: Metadata = { title: "Profile" };
 
-export default async function PersonPage({ params }: PageProps<"/people/[username]">) {
-  const { username } = await params;
+export default async function PersonPage({ params, searchParams }: PageProps<"/people/[username]">) {
+  const [{ username }, query] = await Promise.all([params, searchParams]);
+  const sort = parseSort(query.sort);
+  const view = parseView(query.view);
+  const shelfId = typeof query.shelf === "string" ? query.shelf : null;
   const page = await getPerson(username);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
-  const { person, isMe, friendship, sharedClubs, reading, canSeeShelf, acceptsFriendRequests } = page;
+  const { person, isMe, friendship, sharedClubs, shelf, collections, canSeeShelf, acceptsFriendRequests } = page;
+  const read = shelf.filter((e) => e.status === "finished").length;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <Avatar name={person.display_name} src={person.avatar_url} size="lg" />
         <div className="flex flex-1 flex-col gap-1">
@@ -42,9 +48,12 @@ export default async function PersonPage({ params }: PageProps<"/people/[usernam
           )}
         </div>
         {isMe && (
-          <Link href="/settings#profile" className="self-start">
-            <Badge>Edit profile</Badge>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my shelf" />
+            <Link href="/settings#profile">
+              <Badge>Edit profile</Badge>
+            </Link>
+          </div>
         )}
         {!isMe && (
           <div className="flex flex-wrap items-start gap-2">
@@ -90,26 +99,48 @@ export default async function PersonPage({ params }: PageProps<"/people/[usernam
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Reading</CardTitle>
-        </CardHeader>
-        <CardBody className="pt-1">
-          {!canSeeShelf ? (
-            <p className="text-sm text-ink-muted">{person.display_name}&apos;s reading isn&apos;t shared with you.</p>
-          ) : reading.length === 0 ? (
-            <p className="text-sm text-ink-muted">Nothing on the shelf yet.</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-line">
-              {reading.map((entry) => (
-                <li key={entry.id}>
-                  <ShelfItem entry={entry} />
-                </li>
-              ))}
-            </ul>
+      <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="bookcase-title" className="font-display text-3xl font-semibold tracking-tight">
+            {isMe ? "Your bookcase" : `${person.display_name.split(" ")[0]}'s bookcase`}
+          </h2>
+          {canSeeShelf && shelf.length > 0 && (
+            <span className="text-sm text-ink-faint">
+              {countLabel(shelf.length)}, {read} read
+            </span>
           )}
-        </CardBody>
-      </Card>
+        </div>
+        {isMe && (
+          <p className="text-sm text-ink-muted">
+            This is what people who can see your shelf see.{" "}
+            <Link href="/settings#privacy" className="font-medium text-ink underline-offset-2 hover:underline">
+              Change who can see it
+            </Link>
+          </p>
+        )}
+        {!canSeeShelf ? (
+          <Card>
+            <CardBody>
+              <p className="text-sm text-ink-muted">{person.display_name}&apos;s shelf isn&apos;t shared with you.</p>
+            </CardBody>
+          </Card>
+        ) : shelf.length === 0 ? (
+          <Card>
+            <CardBody>
+              <p className="text-sm text-ink-muted">Nothing on the shelf yet.</p>
+            </CardBody>
+          </Card>
+        ) : (
+          <Bookcase
+            entries={shelf}
+            collections={collections}
+            base={`/people/${person.username}`}
+            view={view}
+            sort={sort}
+            shelfId={shelfId}
+          />
+        )}
+      </section>
 
       {!isMe && (
         <div className="flex flex-wrap items-start gap-1 border-t border-line pt-4">
