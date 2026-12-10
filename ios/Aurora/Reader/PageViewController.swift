@@ -144,6 +144,62 @@ final class PageTextView: UIView {
     }
 }
 
+/// The back of a page in a single-page curl: plain paper in the theme's colour, with the
+/// front's text showing through faintly, mirrored, as on a real page.
+final class BackPageViewController: UIViewController {
+    let front: PageViewController
+    private let theme: ReaderTheme
+    private var showThrough: PageTextView?
+
+    init(front: PageViewController, theme: ReaderTheme) {
+        self.front = front
+        self.theme = theme
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func loadView() {
+        let root = UIView()
+        root.backgroundColor = theme.background.platformColor
+        view = root
+        let layout = front.layout
+        guard !front.isBlank else { return }
+        // A second view drawing the same container (drawing never changes it), flipped.
+        let text = PageTextView(
+            manager: layout.layoutManager(forPage: front.ref.page),
+            container: layout.textContainer(forPage: front.ref.page),
+            size: layout.pageSize
+        )
+        text.alpha = 0.12
+        text.isAccessibilityElement = false
+        root.addSubview(text)
+        showThrough = text
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard let showThrough else { return }
+        // Where the front's text sits, seen from behind: mirrored across the page.
+        let size = front.layout.pageSize
+        let insets = front.insets
+        let room = view.bounds.width - insets.left - insets.right
+        let x = (insets.left + max(0, room - size.width) / 2).rounded()
+        showThrough.transform = .identity
+        showThrough.frame = CGRect(x: view.bounds.width - x - size.width, y: insets.top, width: size.width, height: size.height)
+        showThrough.transform = CGAffineTransform(scaleX: -1, y: 1)
+    }
+
+    /// Loads and draws the back now, so a turn that reaches it only has to animate.
+    func prepare(size: CGSize) {
+        loadViewIfNeeded()
+        if view.bounds.size != size { view.frame = CGRect(origin: .zero, size: size) }
+        view.layoutIfNeeded()
+        showThrough?.layer.displayIfNeeded()
+    }
+}
+
 /// Two facing pages as one item, for sliding between spreads.
 final class SpreadViewController: UIViewController {
     let left: PageViewController

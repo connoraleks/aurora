@@ -98,4 +98,30 @@ final class PageRenderingTests: XCTestCase {
         let plainBox = manager.boundingRect(forGlyphRange: manager.glyphRange(forCharacterRange: plainRange, actualCharacterRange: nil), in: container)
         XCTAssertNil(page.link(at: pageView.convert(CGPoint(x: plainBox.midX, y: plainBox.midY), to: page.view)))
     }
+
+    /// A page's back in a single-page curl is opaque paper in the theme's colour, with the
+    /// front's text faintly showing through, mirrored, and leaves the chapter's layout alone.
+    func testPageBackIsPaperWithMirroredShowThrough() throws {
+        let layout = try makeLayout("<p>" + String(repeating: "Words on the page. ", count: 40) + "</p>")
+        let manager = layout.layoutManager(forPage: 0)
+        let laidOut = manager.firstUnlaidCharacterIndex()
+        let front = PageViewController(layout: layout, ref: PageRef(chapter: 0, page: 0), theme: .night, footer: "",
+                                       insets: UIEdgeInsets(top: 20, left: 30, bottom: 20, right: 10))
+        let screen = CGSize(width: pageSize.width + 40, height: pageSize.height + 40)
+        front.prepare(size: screen)
+        let back = BackPageViewController(front: front, theme: .night)
+        back.prepare(size: screen)
+
+        XCTAssertEqual(back.view.backgroundColor, ReaderTheme.night.background.platformColor)
+        XCTAssertTrue(back.front === front)
+        let text = try XCTUnwrap(back.view.subviews.compactMap { $0 as? PageTextView }.first)
+        XCTAssertEqual(text.alpha, 0.12, accuracy: 0.001)
+        XCTAssertEqual(text.transform.a, -1)
+        // The front's text starts 30 from the left, so seen from behind it ends 30 from the right.
+        let frontFrame = try XCTUnwrap(front.pageView).frame
+        XCTAssertEqual(frontFrame.minX, 30)
+        XCTAssertEqual(text.frame.maxX, screen.width - frontFrame.minX, accuracy: 0.5)
+        XCTAssertEqual(text.frame.size, frontFrame.size)
+        XCTAssertEqual(manager.firstUnlaidCharacterIndex(), laidOut)
+    }
 }
