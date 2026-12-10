@@ -47,9 +47,10 @@ caches that answer for five minutes, the app asks at launch.
    `AURORA_ENTITLEMENTS = Aurora/Aurora.entitlements`
    With automatic signing, Xcode adds *Sign in with Apple* and *Associated Domains* to the App ID
    on the next build.
-2. Supabase dashboard → **Authentication → Sign In / Providers → Apple**: turn on, put
-   `com.connoraleks.aurora` in **Client IDs**, leave the secret empty, save. That is all native iOS
-   sign-in needs.
+2. Supabase: the Apple provider is switched on with **Client IDs** `com.connoraleks.aurora` and no
+   secret in `supabase/config.jsonc` (`remotes.production.auth.external.apple`), so the GitHub
+   integration applies it on merge. That is all native iOS sign-in needs. Check it under
+   **Authentication → Sign In / Providers → Apple** if the button doesn't appear.
 3. Optional, Apple on the website: create a Services ID and a Sign in with Apple key, generate the
    secret (Supabase's Apple guide has a generator), list the Services ID *first* in Client IDs, and
    set `AUTH_APPLE_ON_WEB=true` in Vercel. Apple expires that secret every 6 months.
