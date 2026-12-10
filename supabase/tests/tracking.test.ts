@@ -84,6 +84,40 @@ describe("finishing a book", () => {
     );
     expect(row.finished_on).toBe("2027-03-01");
   });
+
+  it("marks a past read finished on an earlier date, or with no date", async () => {
+    const [book] = await db.admin<{ id: string }>("insert into public.books (title) values ('Long Ago') returning id");
+    const [entry] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status, started_on) values ($1, 'reading', current_date) returning id", [
+        book.id,
+      ]),
+    );
+    const read = () =>
+      db.admin<{ status: string; p: number; finished_on: string | null; started_on: string | null }>(
+        "select status, progress_percent::float as p, finished_on::text, started_on::text from public.user_books where id = $1",
+        [entry.id],
+      );
+
+    await db.as(reader, (q) => q("select public.finish_book_earlier($1, '2019-06-01')", [entry.id]));
+    expect(await read()).toEqual([{ status: "finished", p: 100, finished_on: "2019-06-01", started_on: null }]);
+
+    // Already finished: changing to "don't remember" clears the date rather than using today.
+    await db.as(reader, (q) => q("select public.finish_book_earlier($1, null)", [entry.id]));
+    expect((await read())[0].finished_on).toBeNull();
+  });
+
+  it("won't finish someone else's book or a future date", async () => {
+    const [book] = await db.admin<{ id: string }>("insert into public.books (title) values ('Not Yours') returning id");
+    const [entry] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [book.id]),
+    );
+    await expect(db.as(stranger, (q) => q("select public.finish_book_earlier($1, null)", [entry.id]))).rejects.toThrow(
+      /not your shelf entry/,
+    );
+    await expect(
+      db.as(reader, (q) => q("select public.finish_book_earlier($1, current_date + 2)", [entry.id])),
+    ).rejects.toThrow(/future/);
+  });
 });
 
 describe("reviews", () => {

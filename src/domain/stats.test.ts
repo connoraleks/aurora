@@ -80,6 +80,19 @@ describe("dailyActivity", () => {
     expect(days.has("2027-01-04")).toBe(false);
   });
 
+  it("doesn't count a book marked finished without any logging, but counts finishing a tracked one", () => {
+    const days = dailyActivity(
+      [
+        ev("paper", 100, "2027-01-05T10:00:00Z"), // read years ago, shelved as finished today
+        ev("audio", 80, "2027-01-04T10:00:00Z", { format: "audiobook" }),
+        ev("audio", 100, "2027-01-05T11:00:00Z", { format: "audiobook" }),
+      ],
+      copies,
+      "UTC",
+    );
+    expect(days.get("2027-01-05")).toEqual({ date: "2027-01-05", pages: 0, seconds: 7_200, percent: 20 });
+  });
+
   it("still counts percent when the copy's size is unknown", () => {
     const days = dailyActivity([ev("mystery", 12.5, "2027-01-01T10:00:00Z", { format: "ebook" })], copies, "UTC");
     expect(days.get("2027-01-01")).toMatchObject({ pages: 0, seconds: 0, percent: 12.5 });

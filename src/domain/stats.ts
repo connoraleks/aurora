@@ -7,6 +7,9 @@
  * re-read a chapter, or because a reader app reopened at the start) counts as nothing,
  * and neither does returning to where they were: only new ground counts. After a book is
  * finished, a move back below 100% starts a re-read, measured from there.
+ * A book whose first entry is the finish (marked finished without logging along the way,
+ * usually a book read long before it was shelved) counts nothing: there's no telling
+ * when it was read, and crediting the whole book to today inflates time read and streaks.
  * To fix a mistaken entry, delete it; the furthest point is recomputed without it.
  */
 
@@ -84,6 +87,10 @@ export function dailyActivity(
   const days = new Map<string, DayActivity>();
 
   for (const e of sorted) {
+    if (!furthest.has(e.userBookId) && e.percent >= 100) {
+      furthest.set(e.userBookId, 100);
+      continue;
+    }
     let high = furthest.get(e.userBookId) ?? 0;
     // Back below the end of a finished book: a re-read, counted from where it restarts.
     if (high >= 100 && e.percent < 100) high = e.percent;

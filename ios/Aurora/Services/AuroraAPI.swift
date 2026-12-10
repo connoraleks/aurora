@@ -16,6 +16,8 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
     let reviewHasSpoilers: Bool
     let moods: [String]
     let pace: String?
+    /// YYYY-MM-DD; nil for a book read so long ago the reader doesn't remember when.
+    let finishedOn: String?
     let book: Book
 
     struct Book: Decodable, Hashable {
@@ -42,6 +44,7 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
         case rating, review
         case reviewHasSpoilers = "review_has_spoilers"
         case moods, pace
+        case finishedOn = "finished_on"
         case book
     }
 }
@@ -101,7 +104,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, book:books(id, title, authors, cover_url, isbn13)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, book:books(id, title, authors, cover_url, isbn13)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id
@@ -179,10 +182,44 @@ struct AuroraAPI {
     }
 
     func setStatus(shelfEntryId: UUID, status: String) async throws {
+        /// Back to "want to read" also forgets the finish date, as on the web.
+        struct Update: Encodable {
+            let status: String
+            enum CodingKeys: String, CodingKey { case status, finished_on }
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(status, forKey: .status)
+                if status == "want_to_read" { try c.encodeNil(forKey: .finished_on) }
+            }
+        }
         try await client
             .from("user_books")
-            .update(["status": status])
+            .update(Update(status: status))
             .eq("id", value: shelfEntryId.uuidString)
+            .execute()
+    }
+
+    /// Finished just now: logs 100%, so the last stretch counts as reading done today
+    /// (a book never logged before counts no reading time; see `dailyActivity` on the web).
+    func finishToday(_ entry: ShelfEntry) async throws {
+        try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: entry.format ?? "physical", source: "manual")
+    }
+
+    /// A book read before it was shelved, finished on `day` (YYYY-MM-DD) or on a date the
+    /// reader doesn't remember (nil). Counts toward that year's books, with no reading time.
+    func finishEarlier(shelfEntryId: UUID, day: String?) async throws {
+        struct Params: Encodable {
+            let p_user_book: UUID
+            let p_finished_on: String?
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(p_user_book, forKey: .p_user_book)
+                try c.encode(p_finished_on, forKey: .p_finished_on) // explicit null clears the date
+            }
+            enum CodingKeys: String, CodingKey { case p_user_book, p_finished_on }
+        }
+        try await client
+            .rpc("finish_book_earlier", params: Params(p_user_book: shelfEntryId, p_finished_on: day))
             .execute()
     }
 

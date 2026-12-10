@@ -7,6 +7,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
 import { describeProgress, formatDuration } from "@/domain/progress";
 import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
@@ -336,7 +337,23 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                 <CardTitle>Shelf</CardTitle>
               </CardHeader>
               <CardBody className="flex flex-col gap-2">
-                {(["reading", "want_to_read", "finished", "did_not_finish"] as const)
+                {shelf.status === "finished" ? (
+                  <FinishedEarlierForm shelfId={shelf.id} bookId={book.id} label="Change finish date" current={shelf.finished_on} />
+                ) : (
+                  <>
+                    <form action={updateShelfAction}>
+                      <input type="hidden" name="shelfId" value={shelf.id} />
+                      <input type="hidden" name="bookId" value={book.id} />
+                      <input type="hidden" name="status" value="finished" />
+                      <input type="hidden" name="finishedWhen" value="today" />
+                      <Button type="submit" size="sm" variant="ghost" className="w-full justify-start">
+                        Finished it today
+                      </Button>
+                    </form>
+                    <FinishedEarlierForm shelfId={shelf.id} bookId={book.id} label="Read it before" current={null} />
+                  </>
+                )}
+                {(["reading", "want_to_read", "did_not_finish"] as const)
                   .filter((s) => s !== shelf.status)
                   .map((s) => (
                     <form key={s} action={updateShelfAction}>
@@ -361,4 +378,51 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
       )}
     </>
   );
+}
+
+/**
+ * Finish a book read before it was shelved (or fix a finish date): pick the date, or leave
+ * it empty if you don't remember. Counts toward that year's books, and no reading time.
+ */
+function FinishedEarlierForm({
+  shelfId,
+  bookId,
+  label,
+  current,
+}: {
+  shelfId: string;
+  bookId: string;
+  label: string;
+  current: string | null;
+}) {
+  return (
+    <details className="group rounded-xl">
+      <summary className="flex h-9 cursor-pointer list-none items-center rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-sunken">
+        {label}
+      </summary>
+      <form action={updateShelfAction} className="mt-2 flex flex-col gap-2 px-3 pb-2">
+        <input type="hidden" name="shelfId" value={shelfId} />
+        <input type="hidden" name="bookId" value={bookId} />
+        <input type="hidden" name="status" value="finished" />
+        <input type="hidden" name="finishedWhen" value="earlier" />
+        <label className="flex flex-col gap-1 text-sm text-ink-muted">
+          Finished on
+          <Input type="date" name="finishedOn" defaultValue={current ?? ""} max={todayIso()} className="h-10" />
+        </label>
+        <p className="text-xs text-ink-faint">
+          Leave it empty if you don&apos;t remember. Books read before you shelved them don&apos;t add to your time read.
+        </p>
+        <Button type="submit" size="sm" variant="secondary">
+          Save
+        </Button>
+      </form>
+    </details>
+  );
+}
+
+/** Tomorrow in UTC, so a reader ahead of UTC can still pick their today. */
+function todayIso() {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
 }
