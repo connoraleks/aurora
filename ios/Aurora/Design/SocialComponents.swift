@@ -134,6 +134,7 @@ enum ClubRoute: Hashable {
     case meeting(clubId: UUID, meetingId: UUID)
     case vote(UUID)
     case polls(UUID)
+    case wishlists(UUID)
     case reports(UUID)
 }
 
