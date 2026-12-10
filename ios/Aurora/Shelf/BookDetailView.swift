@@ -230,6 +230,7 @@ struct BookDetailView: View {
                 Text(entry.book.authors.joined(separator: ", "))
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
+                SeriesLineView(api: api, bookId: entry.bookId)
                 if let rating = entry.rating {
                     Stars(rating: rating, size: 15)
                 }

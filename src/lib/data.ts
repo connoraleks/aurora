@@ -267,6 +267,16 @@ export interface BookPage {
   nextMeeting: { id: string; title: string; starts_at: string; club_id: string } | null;
   /** Friends' and clubmates' ratings and reviews (RLS decides who), newest first. */
   reviews: BookReview[];
+  /** Series info (from a Hardcover import), with other books of the series already in the catalog. */
+  series: BookSeries | null;
+}
+
+export interface BookSeries {
+  series_name: string;
+  series_slug: string | null;
+  series_position: number | null;
+  series_count: number | null;
+  siblings: { id: string; title: string; cover_url: string | null; series_position: number | null }[];
 }
 
 export interface BookReview {
@@ -288,11 +298,42 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const { data: book } = await supabase.from("books").select(BOOK_COLUMNS).eq("id", bookId).maybeSingle();
   if (!book) return null;
 
-  const [shelf, clubReads] = await Promise.all([
+  const [shelf, clubReads, seriesRow] = await Promise.all([
     supabase.from("user_books").select(SHELF_COLUMNS).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle(),
     // RLS limits club_books to clubs the viewer belongs to.
     supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
+    supabase
+      .from("books")
+      .select("series_name, series_slug, series_position, series_count, hardcover_series_id")
+      .eq("id", bookId)
+      .maybeSingle(),
   ]);
+
+  let series: BookSeries | null = null;
+  const sr = seriesRow.data as
+    | { series_name: string | null; series_slug: string | null; series_position: number | string | null; series_count: number | null; hardcover_series_id: number | null }
+    | null;
+  if (sr?.series_name) {
+    const { data: siblings } = sr.hardcover_series_id
+      ? await supabase
+          .from("books")
+          .select("id, title, cover_url, series_position")
+          .eq("hardcover_series_id", sr.hardcover_series_id)
+          .neq("id", bookId)
+          .order("series_position", { ascending: true, nullsFirst: false })
+          .limit(12)
+      : { data: [] };
+    series = {
+      series_name: sr.series_name,
+      series_slug: sr.series_slug,
+      series_position: sr.series_position == null ? null : Number(sr.series_position),
+      series_count: sr.series_count,
+      siblings: ((siblings ?? []) as BookSeries["siblings"]).map((b) => ({
+        ...b,
+        series_position: b.series_position == null ? null : Number(b.series_position),
+      })),
+    };
+  }
 
   const clubBookIds = ((clubReads.data ?? []) as { id: string }[]).map((cr) => cr.id);
   const { data: nextMeeting } = clubBookIds.length
@@ -333,6 +374,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
     nextMeeting: (nextMeeting as BookPage["nextMeeting"]) ?? null,
     reviews: (reviews ?? []) as unknown as BookReview[],
+    series,
   };
 }
 

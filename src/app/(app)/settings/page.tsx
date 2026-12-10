@@ -8,6 +8,7 @@ import { hasPassword } from "@/domain/auth";
 import { getMyProfile, getMySettings } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { DeleteAccount } from "./delete-account";
+import { HardcoverImport } from "./hardcover-import";
 import { AppearanceSettings, PrivacySettings, ReadingSettings } from "./preferences";
 import { ProfileForm } from "./profile-form";
 
@@ -18,6 +19,7 @@ const SECTIONS = [
   ["appearance", "Appearance"],
   ["reading", "Reading"],
   ["privacy", "Privacy"],
+  ["import", "Import"],
   ["account", "Account"],
 ] as const;
 
@@ -92,6 +94,15 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardBody>
           <PrivacySettings initial={settings} />
+        </CardBody>
+      </Card>
+
+      <Card id="import" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Import</CardTitle>
+        </CardHeader>
+        <CardBody>
+          <HardcoverImport />
         </CardBody>
       </Card>
 
