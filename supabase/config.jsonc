@@ -527,7 +527,15 @@
           "https://bookworms.connoraleks.com/auth/callback",
           "http://localhost:3000/auth/callback",
           "aurora://auth-callback"
-        ]
+        ],
+        // Sign in with Apple from the iPhone app (native, so no secret is needed). For Apple on the
+        // website, list a Services ID before this and add the secret in the dashboard (docs/sign-in.md).
+        "external": {
+          "apple": {
+            "enabled": true,
+            "client_id": "com.connoraleks.aurora"
+          }
+        }
       }
     }
   }
