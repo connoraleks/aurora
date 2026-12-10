@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { toneFor } from "@/components/ui/book-cover";
 import { cn } from "@/lib/cn";
+import { SOFT_GLOW } from "@/components/soft-glow";
 
 type BackdropBook = { title: string; cover_url: string | null };
 
@@ -42,7 +43,7 @@ const DUST = [
 export function CoverBackdrop({ book, shelf = [] }: { book: BackdropBook; shelf?: BackdropBook[] }) {
   const glow = shelf.slice(0, 6);
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-bg">
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]">
       <div className="relative h-full">
         <div
           className="absolute -top-[max(12rem,12vw)] left-1/2 h-[max(52rem,62vw)] w-[max(84rem,100vw)] -translate-x-[58%]"
@@ -56,24 +57,30 @@ export function CoverBackdrop({ book, shelf = [] }: { book: BackdropBook; shelf?
         </div>
 
         <div
-          className="absolute top-[15vh] -right-[10vw] size-[max(34rem,45vw)] rounded-full blur-[140px]"
-          style={{ background: "var(--glow-2)", opacity: "calc(var(--glow-opacity) * var(--backdrop-scale, 1))" }}
+          className="absolute top-[15vh] -right-[10vw] size-[max(34rem,45vw)] scale-[1.8]"
+          style={{ background: SOFT_GLOW("var(--glow-2)"), opacity: "calc(var(--glow-opacity) * var(--backdrop-scale, 1))" }}
         />
 
-        {glow.map((b, i) => (
-          <div
-            key={`${b.title}-${i}`}
-            className="backdrop-extra absolute -bottom-[18vh] size-[max(28rem,30vw)] overflow-hidden rounded-full blur-[max(100px,6vw)] saturate-150"
-            style={{ left: `${-6 + i * (100 / Math.max(glow.length, 1))}%`, opacity: "calc(var(--shelf-glow-opacity) * var(--backdrop-scale, 1))" }}
-          >
-            <CoverWash book={b} className="size-full" />
-          </div>
-        ))}
+        {/* Phones show the first three (see .backdrop-shelf in globals.css), spread across the width. */}
+        <div className="backdrop-extra backdrop-shelves absolute inset-0" style={{ "--glow-count": glow.length, "--glow-count-sm": Math.min(glow.length, 3) } as CSSProperties}>
+          {glow.map((b, i) => (
+            <div
+              key={`${b.title}-${i}`}
+              className="backdrop-shelf absolute -bottom-[18vh] size-[max(28rem,30vw)] overflow-hidden rounded-full blur-[max(100px,6vw)] saturate-150"
+              style={{
+                left: `calc(-6% + ${i} * 100% / var(--glow-n))`,
+                opacity: "calc(var(--shelf-glow-opacity) * var(--backdrop-scale, 1))",
+              }}
+            >
+              <CoverWash book={b} className="size-full" />
+            </div>
+          ))}
+        </div>
 
         {DUST.map(([x, y, size, delay]) => (
           <span
             key={`${x}-${y}`}
-            className="backdrop-extra absolute animate-dust rounded-full bg-[var(--dust)] motion-reduce:animate-none"
+            className="backdrop-extra backdrop-dust absolute animate-dust rounded-full bg-[var(--dust)] motion-reduce:animate-none"
             style={{
               left: `${x}%`,
               top: `${y}%`,

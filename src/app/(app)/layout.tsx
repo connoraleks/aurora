@@ -11,10 +11,10 @@ import { getMyProfile, getMySettings } from "@/lib/data";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const profile = await getMyProfile();
+  // In parallel: these were two back-to-back trips to the database on every page.
+  const [profile, settings] = await Promise.all([getMyProfile(), getMySettings()]);
   if (!profile) redirect("/sign-in");
   if (!profile.onboarded_at) redirect("/welcome");
-  const settings = await getMySettings();
 
   return (
     <div

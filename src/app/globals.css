@@ -216,6 +216,15 @@
     font-feature-settings: "cv11", "ss01";
   }
 
+  /* No double-tap-to-zoom delay on links and buttons; pinch zoom still works. */
+  a,
+  button,
+  label,
+  summary,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
@@ -258,6 +267,10 @@
   display: none;
 }
 
+.backdrop-shelves {
+  --glow-n: max(var(--glow-count), 1);
+}
+
 /* Dust specks drifting slowly through the light */
 @keyframes dust {
   0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.5; }
@@ -274,4 +287,38 @@
   border: 1px solid var(--line);
   -webkit-backdrop-filter: blur(24px) saturate(1.4);
   backdrop-filter: blur(24px) saturate(1.4);
+}
+
+/*
+ * Phones: iOS browsers (Safari, Vivaldi, Chrome — all WebKit) zoom the page in whenever a field
+ * under 16px gets focus, and stay zoomed after you navigate. Several screens autofocus a field,
+ * so every visit zoomed in. Unlayered so it beats the text-[15px]/text-sm utilities.
+ */
+@media (hover: none) and (pointer: coarse), (max-width: 639px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+/*
+ * Phones: keep the backdrop to one paint. The drifting dust kept the page repainting every frame,
+ * and every frosted card under it re-blurred with it. Cards keep their translucent surface; the
+ * nav and header (outside <main>) stay frosted because text scrolls under them.
+ */
+@media (max-width: 639px) {
+  .backdrop-dust {
+    display: none;
+  }
+  .backdrop-shelves {
+    --glow-n: max(var(--glow-count-sm), 1);
+  }
+  .backdrop-shelf:nth-of-type(n + 4) {
+    display: none;
+  }
+  main .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
