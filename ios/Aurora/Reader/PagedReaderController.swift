@@ -429,7 +429,6 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private func sheet(chapter: Int, firstPage: Int, layout: ChapterLayout) -> [UIViewController] {
         guard let mode else { return [] }
         let first = pageController(chapter: chapter, page: firstPage, layout: layout)
-        if mode.backed { return [first, back(of: first)] }
         guard mode.spread else { return [first] }
         let second = pageController(chapter: chapter, page: firstPage + 1, layout: layout)
         switch mode.turn {
@@ -478,8 +477,15 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// The pages after (or before) what's showing, in the shape the pager expects.
     private func neighbours(of shown: [UIViewController], forward: Bool) -> [UIViewController]? {
         guard let pager, let mode else { return nil }
-        // A curl always shows two controllers: a spread's two pages, or a page and its back.
-        if mode.turn == .curl {
+        // A double-sided single page: the pager shows the front alone, but an animated turn
+        // takes the page that lands and the back of the sheet that curls. Forward, the current
+        // page curls away; backward, the previous page curls back down over it.
+        if mode.backed {
+            guard let current = shown.first as? PageViewController,
+                  let next = step(fromFront: current, by: forward ? 1 : -1) else { return nil }
+            return [next, back(of: forward ? current : next)]
+        }
+        if mode.turn == .curl, mode.spread {
             if forward {
                 guard let last = shown.last, let a = pageViewController(pager, viewControllerAfter: last),
                       let b = pageViewController(pager, viewControllerAfter: a) else { return nil }
