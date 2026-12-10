@@ -12,7 +12,7 @@ enum AppConfig {
     static var supabaseKey: String? { string("AuroraSupabaseKey") }
 
     /// Where the web app lives, for links out (e.g. a book's discussion).
-    static let webURL = URL(string: "https://bookworms.connoraleks.com")!
+    static let webURL = URL(string: "https://bookworms.live")!
 
     private static func string(_ key: String) -> String? {
         guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String else { return nil }

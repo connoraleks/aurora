@@ -10,7 +10,7 @@
 	<!-- Shares saved passwords with the website (needs /.well-known/apple-app-site-association there). -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
-		<string>webcredentials:bookworms.connoraleks.com</string>
+		<string>webcredentials:bookworms.live</string>
 	</array>
 	<!-- Shares the widget snapshot with the widget extension (docs/widgets.md). -->
 	<key>com.apple.security.application-groups</key>
