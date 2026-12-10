@@ -522,8 +522,10 @@
       "project_id": "amgprbtvwavtianzmgpy",
       // The live web app on Vercel. Auth redirects are only allowed back to these URLs.
       "auth": {
-        "site_url": "https://bookworms.connoraleks.com",
+        "site_url": "https://bookworms.live",
         "additional_redirect_urls": [
+          "https://bookworms.live/auth/callback",
+          // Old address, kept while it redirects to bookworms.live.
           "https://bookworms.connoraleks.com/auth/callback",
           "http://localhost:3000/auth/callback",
           "aurora://auth-callback"

@@ -32,11 +32,11 @@ caches that answer for five minutes, the app asks at launch.
 
 1. [Google Cloud console](https://console.cloud.google.com/) → pick or create a project → **Google Auth
    Platform** (APIs & Services → OAuth consent screen). App name *Book Worms*, your support email,
-   audience **External**. Under **Branding → Authorized domains** add `connoraleks.com`.
+   audience **External**. Under **Branding → Authorized domains** add `bookworms.live`.
 2. **Audience**: click **Publish app** (otherwise only listed test users can sign in). Basic
    email/profile scopes need no Google review.
 3. **Clients → Create client** → *Web application*.
-   - Authorized JavaScript origins: `https://bookworms.connoraleks.com`
+   - Authorized JavaScript origins: `https://bookworms.live`
    - Authorized redirect URIs: `https://amgprbtvwavtianzmgpy.supabase.co/auth/v1/callback`
 4. Supabase dashboard → **Authentication → Sign In / Providers → Google**: turn on, paste the client
    ID and secret, save.
