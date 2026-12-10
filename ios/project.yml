@@ -70,6 +70,8 @@ targets:
           - OpenDyslexic-Bold.otf
           - OpenDyslexic-Italic.otf
           - OpenDyslexic-BoldItalic.otf
+        # Only Apple's standard HTTPS encryption, so TestFlight/App Store skip the export compliance question.
+        ITSAppUsesNonExemptEncryption: false
         AuroraSupabaseHost: $(AURORA_SUPABASE_HOST)
         AuroraSupabaseKey: $(AURORA_SUPABASE_PUBLISHABLE_KEY)
         AuroraAppGroup: $(AURORA_APP_GROUP)
