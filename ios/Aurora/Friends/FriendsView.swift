@@ -237,6 +237,7 @@ extension View {
             case .meeting(let clubId, let meetingId): MeetingDetailView(api: api, clubId: clubId, meetingId: meetingId)
             case .vote(let id): VoteView(api: api, clubId: id)
             case .polls(let id): PollsView(api: api, clubId: id)
+            case .wishlists(let id): WishlistOverlapView(api: api, clubId: id)
             case .reports(let id): ClubReportsView(api: api, clubId: id)
             }
         }

@@ -13,7 +13,7 @@ import { formatMeetingTime } from "@/domain/meetings";
 import { describeProgress } from "@/domain/progress";
 import { PollCard, isPollOpen } from "@/components/poll-card";
 import { describeInMyFormat } from "@/domain/chapters";
-import { countOpenReports, getBookChapters, getClub, getMembersProgress, getPolls, getRounds } from "@/lib/data";
+import { countOpenReports, getBookChapters, getClub, getClubWishlists, getMembersProgress, getPolls, getRounds, getWishlistOverlap } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
@@ -48,7 +48,13 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           viewerSeconds: myProgress.total_seconds,
         })
       : null;
-  const [polls, rounds] = await Promise.all([getPolls(club.id, 5), getRounds(club.id)]);
+  const [polls, rounds, overlaps, wishlists] = await Promise.all([
+    getPolls(club.id, 5),
+    getRounds(club.id),
+    getWishlistOverlap(club.id),
+    getClubWishlists(club.id),
+  ]);
+  const bringingWishlist = wishlists.some((w) => w.user_id === viewer?.id);
   const openPolls = polls.filter((p) => isPollOpen(p)).slice(0, 2);
   const openRound = rounds.find((r) => r.status !== "closed");
   const openReports = isAdmin ? await countOpenReports(club.id) : 0;
@@ -235,6 +241,19 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                 </div>
                 <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant={openRound ? "primary" : "secondary"}>
                   {openRound ? (openRound.status === "voting" ? "Vote" : "Nominate") : "View"}
+                </ButtonLink>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium">Wishlist overlap</span>
+                  <span className="text-xs text-ink-muted">
+                    {overlaps.length
+                      ? `${overlaps.length} ${overlaps.length === 1 ? "book" : "books"} on 2+ lists${overlaps[0] ? `, top: ${overlaps[0].title}` : ""}`
+                      : `${wishlists.length} ${wishlists.length === 1 ? "list" : "lists"} brought`}
+                  </span>
+                </div>
+                <ButtonLink href={`/clubs/${club.id}/wishlists`} size="sm" variant="secondary">
+                  {bringingWishlist ? "See overlap" : "Bring yours"}
                 </ButtonLink>
               </div>
               {viewer &&

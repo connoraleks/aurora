@@ -11,6 +11,8 @@ struct ClubView: View {
     @State private var progress: [MemberProgress] = []
     @State private var polls: [Poll] = []
     @State private var openRound: BookRound?
+    @State private var overlaps: [WishlistOverlap] = []
+    @State private var wishlists: [ClubWishlistShare] = []
     @State private var openReports = 0
     @State private var me: UUID?
     @State private var loaded = false
@@ -267,6 +269,24 @@ struct ClubView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                NavigationLink(value: ClubRoute.wishlists(club.id)) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Wishlist overlap").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                            Text(overlapStatus).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        }
+                        Spacer()
+                        Text(wishlists.contains { $0.userId == me } ? "See overlap" : "Bring yours")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .foregroundStyle(Theme.ink)
+                            .background(Capsule().fill(Theme.surface))
+                            .overlay { Capsule().stroke(Theme.line) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 ForEach(Array(open)) { poll in
                     RowDivider()
                     PollCard(poll: poll, me: me, canManage: false) { option, on in
@@ -283,6 +303,13 @@ struct ClubView: View {
     private var roundStatus: String {
         guard let r = openRound else { return "No round open" }
         return r.status == "nominating" ? "\(r.title): nominations open" : "\(r.title): voting open"
+    }
+
+    private var overlapStatus: String {
+        if let top = overlaps.first {
+            return "\(overlaps.count) \(overlaps.count == 1 ? "book" : "books") on 2+ lists, top: \(top.title)"
+        }
+        return "\(wishlists.count) \(wishlists.count == 1 ? "list" : "lists") brought"
     }
 
     // MARK: Members
@@ -317,6 +344,8 @@ struct ClubView: View {
             club = detail
             async let pollsTask: [Poll] = api.polls(clubId: clubId, limit: 5)
             async let roundsTask: [BookRound] = api.rounds(clubId: clubId)
+            async let overlapTask: [WishlistOverlap] = api.wishlistOverlap(clubId: clubId)
+            async let wishlistsTask: [ClubWishlistShare] = api.clubWishlists(clubId: clubId)
             if let current = detail.current {
                 progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
             } else {
@@ -324,6 +353,8 @@ struct ClubView: View {
             }
             polls = (try? await pollsTask) ?? []
             openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }
+            overlaps = (try? await overlapTask) ?? []
+            wishlists = (try? await wishlistsTask) ?? []
             if detail.myRole.isAdmin { openReports = await api.openReportCount(clubId: clubId) }
             if let url = detail.current?.book.coverURL, backdrop == nil {
                 backdrop = await CoverLoader.image(for: url)

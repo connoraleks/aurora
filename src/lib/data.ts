@@ -847,3 +847,42 @@ export async function countOpenReports(clubId: string): Promise<number> {
     .eq("status", "open");
   return count ?? 0;
 }
+
+// ---------------------------------------------------------------------------
+// Wishlist overlap
+// ---------------------------------------------------------------------------
+
+export interface ClubWishlistShare {
+  user_id: string;
+  /** null = their "Want to read" list; otherwise a custom shelf. */
+  collection_id: string | null;
+}
+
+export interface WishlistOverlap {
+  match_key: string;
+  book_id: string;
+  title: string;
+  authors: string[];
+  cover_url: string | null;
+  wanted_by: string[];
+  wanted_count: number;
+  in_club: boolean;
+  nominated: boolean;
+}
+
+/** Who has brought a wishlist to the club (not what's on it). */
+export async function getClubWishlists(clubId: string): Promise<ClubWishlistShare[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("club_wishlists").select("user_id, collection_id").eq("club_id", clubId);
+  // Before the migration is deployed the table doesn't exist.
+  if (error) return [];
+  return (data ?? []) as ClubWishlistShare[];
+}
+
+/** Books at least two members brought, most wanted first. Editions are matched in the database. */
+export async function getWishlistOverlap(clubId: string, limit = 50): Promise<WishlistOverlap[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("club_wishlist_overlap", { p_club: clubId, p_limit: limit });
+  if (error) return [];
+  return ((data ?? []) as WishlistOverlap[]).map((r) => ({ ...r, wanted_count: Number(r.wanted_count) }));
+}
