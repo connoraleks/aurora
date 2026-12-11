@@ -185,6 +185,10 @@ struct ReaderView: View {
                 }
             }
         }
+        // On a wide screen (unfolded, landscape) the controls stay a comfortable width,
+        // centred, rather than stretching edge to edge.
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
         .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
