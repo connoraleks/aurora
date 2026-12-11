@@ -18,6 +18,8 @@ struct DiscussionView: View {
     @State private var editing: DiscussionComment?
     @State private var reporting: DiscussionComment?
     @State private var backdrop: UIImage?
+    @State private var choosingCover = false
+    @State private var clubName = ""
 
     struct ComposeTarget: Identifiable {
         let parent: DiscussionComment?
@@ -68,6 +70,19 @@ struct DiscussionView: View {
                 ) { await load() }
             }
         }
+        .sheet(isPresented: $choosingCover) {
+            if let discussion {
+                CoverPickerSheet(
+                    api: api,
+                    bookId: discussion.clubBook.bookId,
+                    title: discussion.clubBook.book.title,
+                    club: (clubBookId, clubName, discussion.clubBook.book.coverUrl)
+                ) {
+                    await load()
+                    if let url = self.discussion?.clubBook.book.coverURL { backdrop = await CoverLoader.image(for: url) }
+                }
+            }
+        }
         .sheet(item: $editing) { comment in
             EditCommentSheet(api: api, comment: comment) { await load() }
         }
@@ -82,7 +97,14 @@ struct DiscussionView: View {
         let locked = DiscussionCopy.locked(count: Int(d.summary.lockedCount), next: d.summary.nextLockedPercent)
         return VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .top, spacing: 16) {
-                BookCoverView(title: d.clubBook.book.title, author: d.clubBook.book.authors.first, url: d.clubBook.book.coverURL, width: 72)
+                VStack(spacing: 6) {
+                    BookCoverView(title: d.clubBook.book.title, author: d.clubBook.book.authors.first, url: d.clubBook.book.coverURL, width: 72)
+                    if isAdmin {
+                        Button("Club cover art") { choosingCover = true }
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(Theme.inkMuted)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 6) {
                     Overline("Discussion")
                     Text(d.clubBook.book.title).font(Theme.display(26)).foregroundStyle(Theme.ink).lineLimit(3)
@@ -183,7 +205,10 @@ struct DiscussionView: View {
         do {
             me = try? await api.currentUserId()
             discussion = try await api.discussion(clubBookId: clubBookId)
-            if let club = try? await api.club(clubId) { isAdmin = club.myRole.isAdmin }
+            if let club = try? await api.club(clubId) {
+                isAdmin = club.myRole.isAdmin
+                clubName = club.name
+            }
             if let profile = try? await api.editableProfile() { filterProfanity = profile.filterProfanity }
             if backdrop == nil, let url = discussion?.clubBook.book.coverURL { backdrop = await CoverLoader.image(for: url) }
         } catch {

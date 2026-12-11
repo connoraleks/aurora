@@ -1,3 +1,5 @@
+import { searchResultEdition } from "./covers";
+
 /**
  * Book metadata lookup: turns Open Library and Google Books search responses into one
  * shape. Pure functions, so they are unit-tested without the network.
@@ -67,7 +69,9 @@ const httpsUrl = (url: unknown): string | null =>
   typeof url === "string" && /^https?:\/\//.test(url) ? url.replace(/^http:\/\//, "https://") : null;
 
 // https://openlibrary.org/dev/docs/api/search
-export function parseOpenLibrary(json: unknown): BookCandidate[] {
+// With `lang` and the editions.* fields, each work comes with its best edition in the
+// reader's language; its cover and ISBN beat the work's, which can be a translation's.
+export function parseOpenLibrary(json: unknown, lang = "eng"): BookCandidate[] {
   const docs = (json as { docs?: unknown[] } | null)?.docs;
   if (!Array.isArray(docs)) return [];
   return docs.flatMap((doc) => {
@@ -78,15 +82,16 @@ export function parseOpenLibrary(json: unknown): BookCandidate[] {
     const authors = Array.isArray(d.author_name)
       ? d.author_name.map((a) => clean(a, 200)).filter((a): a is string => !!a).slice(0, 10)
       : [];
+    const edition = searchResultEdition(d, lang);
     return [
       {
         title,
         subtitle: clean(d.subtitle, 500),
         authors,
-        coverUrl: typeof d.cover_i === "number" ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null,
+        coverUrl: edition.coverId ? `https://covers.openlibrary.org/b/id/${edition.coverId}-L.jpg` : null,
         publishedYear: positiveInt(d.first_publish_year),
         pageCount: positiveInt(d.number_of_pages_median),
-        isbn13: firstIsbn13(d.isbn),
+        isbn13: edition.isbn13 ?? firstIsbn13(d.isbn),
         openLibraryId: key,
         googleBooksId: null,
       },

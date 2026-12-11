@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import {
+  coverIdFromUrl,
+  coverOptions,
+  editionTime,
+  parseEditions,
+  pickCover,
+  preferredLanguage,
+  searchResultEdition,
+  type Edition,
+} from "./covers";
+
+// Trimmed from openlibrary.org/works/…/editions.json for the Dungeon Crawler Carl books
+// (December 2026), the series whose covers came out Spanish, German and large print.
+const ed = (title: string, coverId: number, lang: string, publisher: string, date: string, format = ""): Edition => ({
+  key: `OL${coverId}M`,
+  title,
+  coverId,
+  languages: lang ? [lang] : [],
+  publisher,
+  publishDate: date,
+  format: format || null,
+  isbn13: null,
+});
+
+const feralGods = [
+  ed("El portal de los dioses ferales", 15268853, "spa", "Nova", "2026"),
+  ed("The Gate of the Feral Gods", 15258911, "eng", "Penguin Publishing Group", "03/11/2025", "Hardcover"),
+  ed("The Gate of the Feral Gods", 15232581, "eng", "Dandy House", "2021-07-01", "eBook (Kindle)"),
+  ed("Le Portail des dieux infernaux", 15224540, "", "Lorestone", "04/12/2025", "Broché"),
+  ed("The Gate of the Feral Gods", 15133063, "eng", "Audible Studios", "2021-09-16", "Audible eAudiobook"),
+  ed("The Gate of the Feral Gods", 11703128, "", "Independently published", "2021-06-14", "Paperback"),
+];
+
+const dcc = [
+  ed("Dungeon Crawler Carl", 15258908, "", "Penguin Publishing Group", "08/27/2024", "Hardcover"),
+  ed("Dungeon Crawler Carl", 15255497, "eng", "Ace", "2020", "Paperback"),
+  ed("Dungeon Crawler Carl", 15224537, "", "Lorestone", "7/11/2024", "Broché"),
+  ed("Dungeon Crawler Carl", 15184598, "ger", "TOR", "February 25, 2026", "Taschenbuch"),
+  ed("Dungeon Crawler Carl", 15143022, "eng", "Random House Large Print", "2025-07-15", "Paperback"),
+  ed("Dungeon Crawler Carl", 15132767, "eng", "Audible Studios", "2021-01-28", "Audible eAudiobook"),
+  ed("Dungeon Crawler Carl", 15142916, "eng", "Dandy House", "2020-10-02", "eBook"),
+];
+
+const doomsday = [
+  ed("Carl’s Doomsday Scenario", 15258909, "", "Penguin Publishing Group", "09/24/2024", "Hardcover"),
+  ed("Carl e o Cenário Apocalíptico", 15237931, "por", "HarperCollins Brasil", "2025-11-24"),
+  ed("Carl’s Doomsday Scenario", 15233678, "eng", "Dandy House", "2021-01-06", "eBook (Kindle)"),
+  ed("Carl’s Doomsday Scenario", 11702962, "", "Independently published", "2021-01-06", "Paperback"),
+];
+
+describe("covers", () => {
+  it("skips translations, audiobook tiles and the work's Spanish cover", () => {
+    // Open Library's work cover for this book is the Spanish edition.
+    expect(pickCover(feralGods, "The Gate of the Feral Gods", "eng", 15268853)).toBe(
+      "https://covers.openlibrary.org/b/id/15232581-L.jpg",
+    );
+  });
+
+  it("rejects a large-print work cover and prefers the original art", () => {
+    expect(pickCover(dcc, "Dungeon Crawler Carl", "eng", 15143022)).toBe(
+      "https://covers.openlibrary.org/b/id/15142916-L.jpg",
+    );
+  });
+
+  it("keeps the work's own cover when it passes the checks", () => {
+    expect(pickCover(doomsday, "Carl's Doomsday Scenario", "eng", 11702962)).toBe(
+      "https://covers.openlibrary.org/b/id/11702962-L.jpg",
+    );
+  });
+
+  it("picks the reader's language when they read in another one", () => {
+    expect(pickCover(feralGods, "The Gate of the Feral Gods", "spa", 15268853)).toBe(
+      "https://covers.openlibrary.org/b/id/15268853-L.jpg",
+    );
+    // Nothing in Japanese: fall back to English, not to a random translation.
+    expect(pickCover(feralGods, "The Gate of the Feral Gods", "jpn", null)).toBe(
+      "https://covers.openlibrary.org/b/id/15232581-L.jpg",
+    );
+    expect(pickCover([feralGods[0]], "The Gate of the Feral Gods", "eng", null)).toBeNull();
+  });
+
+  it("lists every edition to choose from, recommended first", () => {
+    const options = coverOptions(feralGods, "The Gate of the Feral Gods", "eng", 15268853);
+    expect(options).toHaveLength(6);
+    expect(options[0]).toMatchObject({ recommended: true, label: "Dandy House · 2021 · eBook (Kindle)" });
+    expect(options.filter((o) => o.recommended)).toHaveLength(1);
+    // Other languages are still there, after the good ones.
+    expect(options.at(-1)?.recommended).toBe(false);
+  });
+
+  it("parses editions.json", () => {
+    const [first, ...rest] = parseEditions({
+      entries: [
+        {
+          key: "/books/OL62599817M",
+          title: "The Gate of the Feral Gods",
+          covers: [-1, 15258911],
+          languages: [{ key: "/languages/eng" }],
+          publishers: ["Penguin Publishing Group"],
+          publish_date: "03/11/2025",
+          physical_format: "Hardcover",
+          isbn_13: ["978-0593955970"],
+        },
+        { key: "/books/OL1M", title: "No cover" },
+      ],
+    });
+    expect(first).toEqual({
+      key: "OL62599817M",
+      title: "The Gate of the Feral Gods",
+      coverId: 15258911,
+      languages: ["eng"],
+      publisher: "Penguin Publishing Group",
+      publishDate: "03/11/2025",
+      format: "Hardcover",
+      isbn13: "9780593955970",
+    });
+    expect(rest).toEqual([]);
+    expect(parseEditions(null)).toEqual([]);
+  });
+
+  it("reads the reader's language and cover ids", () => {
+    expect(preferredLanguage("es-MX,es;q=0.9,en;q=0.8")).toBe("spa");
+    expect(preferredLanguage("xx, en-US")).toBe("eng");
+    expect(preferredLanguage(null)).toBe("eng");
+    expect(coverIdFromUrl("https://covers.openlibrary.org/b/id/123-L.jpg")).toBe(123);
+    expect(coverIdFromUrl("https://evil.test/b/id/123-L.jpg")).toBeNull();
+    expect(editionTime("2020")).toBeGreaterThan(editionTime("2020-10-02"));
+    expect(editionTime(null)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("uses the best edition from search when it's in the reader's language", () => {
+    const doc = {
+      cover_i: 15268853,
+      editions: { docs: [{ cover_i: 15258911, language: ["eng"], publisher: ["Penguin"], isbn: ["0593955978", "9780593955970"] }] },
+    };
+    expect(searchResultEdition(doc, "eng")).toEqual({ coverId: 15258911, isbn13: "9780593955970" });
+    const audio = { cover_i: 1, editions: { docs: [{ cover_i: 2, language: ["eng"], publisher: ["Audible Studios"] }] } };
+    expect(searchResultEdition(audio, "eng").coverId).toBe(1);
+    expect(searchResultEdition({ cover_i: 5 }, "eng")).toEqual({ coverId: 5, isbn13: null });
+  });
+});

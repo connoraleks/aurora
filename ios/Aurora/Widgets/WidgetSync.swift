@@ -47,7 +47,7 @@ enum WidgetSync {
         let url = dir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) { return name }
         var image = local.flatMap { library.coverImage(for: $0) }
-        if image == nil, let remote = entry.book.coverUrl.flatMap(URL.init) {
+        if image == nil, let remote = entry.coverUrl.flatMap(URL.init) {
             image = await CoverLoader.image(for: remote)
         }
         guard let image, let data = downsized(image).jpegData(compressionQuality: 0.82) else { return nil }

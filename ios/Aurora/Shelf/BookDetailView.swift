@@ -12,6 +12,7 @@ struct BookDetailView: View {
     @State private var showsReview = false
     @State private var showsLog = false
     @State private var showsFinishDate = false
+    @State private var showsCoverPicker = false
     @State private var openBook: LocalBook?
     @State private var backdrop: UIImage?
     @State private var events: [ProgressEvent] = []
@@ -60,9 +61,9 @@ struct BookDetailView: View {
         .task {
             guard let entry else { return }
             reviews = (try? await api.friendsReviews(bookId: entry.bookId)) ?? []
-            if let local, let image = library.coverImage(for: local) {
+            if entry.ownCoverUrl == nil, let local, let image = library.coverImage(for: local) {
                 backdrop = image
-            } else if let url = entry.book.coverUrl.flatMap(URL.init) {
+            } else if let url = entry.coverUrl.flatMap(URL.init) {
                 backdrop = await CoverLoader.image(for: url)
             }
         }
@@ -74,6 +75,16 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $showsFinishDate) {
             if let entry { FinishDateSheet(api: api, entry: entry) { await shelf.refresh() } }
+        }
+        .sheet(isPresented: $showsCoverPicker) {
+            if let entry {
+                CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title) {
+                    await shelf.refresh()
+                    if let url = shelf.entry(id: entry.id)?.coverUrl.flatMap(URL.init) {
+                        backdrop = await CoverLoader.image(for: url)
+                    }
+                }
+            }
         }
         .fullScreenCover(item: $openBook) { book in
             ReaderView(book: book, library: library, sessions: sessions, api: api)
@@ -218,10 +229,14 @@ struct BookDetailView: View {
             BookCoverView(
                 title: entry.book.title,
                 author: entry.book.authors.first,
-                image: local.flatMap(library.coverImage),
-                url: entry.book.coverUrl.flatMap(URL.init),
+                // Cover art the reader chose beats the EPUB's own cover.
+                image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
+                url: entry.coverUrl.flatMap(URL.init),
                 width: 150
             )
+            Button("Choose cover art") { showsCoverPicker = true }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Theme.inkMuted)
             VStack(spacing: 6) {
                 Text(entry.book.title)
                     .font(Theme.display(26))

@@ -135,7 +135,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
       .limit(3),
     supabase
       .from("club_books")
-      .select("id, status, book_id, finish_by, book:books(id, title, authors, cover_url)")
+      .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
       .eq("club_id", clubId)
       .in("status", ["current", "upcoming"])
       .order("created_at", { ascending: false }),
@@ -152,7 +152,9 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
     // RLS returns invites only to admins; members get an empty list.
     invites: (invites.data ?? []) as ClubDetail["invites"],
     meetings: (meetings.data ?? []) as ClubDetail["meetings"],
-    currentBooks: (books.data ?? []) as unknown as ClubDetail["currentBooks"],
+    currentBooks: ((books.data ?? []) as unknown as (ClubDetail["currentBooks"][number] & { cover_url: string | null })[]).map(
+      withClubCover,
+    ),
   };
 }
 
@@ -191,6 +193,43 @@ export interface ShelfEntry {
   review_has_spoilers: boolean;
   moods: string[];
   pace: "slow" | "medium" | "fast" | null;
+  /** The reader's own cover art for their copy, or null for the book's cover. */
+  cover_url: string | null;
+}
+
+/** Shows a club's cover art (club_books.cover_url) in place of the book's. */
+function withClubCover<T extends { cover_url: string | null; book: { cover_url: string | null } | null }>(cb: T): T {
+  return cb.cover_url && cb.book ? { ...cb, book: { ...cb.book, cover_url: cb.cover_url } } : cb;
+}
+
+/** Shows the reader's chosen cover art in place of the book's. */
+function withOwnCover<T extends { cover_url: string | null; book: BookRow }>(entry: T): T {
+  return entry.cover_url ? { ...entry, book: { ...entry.book, cover_url: entry.cover_url } } : entry;
+}
+
+/**
+ * Overlay each person's own cover art on rows that show what they read (activity, reading
+ * now). One extra query; RLS only returns shelves the viewer may see.
+ */
+async function withPeoplesCovers<T extends { user: { id: string } | null; book: { id: string; cover_url: string | null } | null }>(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  rows: T[],
+): Promise<T[]> {
+  const users = [...new Set(rows.flatMap((r) => (r.user ? [r.user.id] : [])))];
+  const books = [...new Set(rows.flatMap((r) => (r.book ? [r.book.id] : [])))];
+  if (!users.length || !books.length) return rows;
+  const { data } = await supabase
+    .from("user_books")
+    .select("user_id, book_id, cover_url")
+    .in("user_id", users)
+    .in("book_id", books)
+    .not("cover_url", "is", null);
+  const own = new Map((data ?? []).map((r) => [`${r.user_id}:${r.book_id}`, r.cover_url as string]));
+  if (!own.size) return rows;
+  return rows.map((r) => {
+    const url = r.user && r.book ? own.get(`${r.user.id}:${r.book.id}`) : undefined;
+    return url && r.book ? { ...r, book: { ...r.book, cover_url: url } } : r;
+  });
 }
 
 export interface ProgressEventRow {
@@ -207,7 +246,7 @@ export interface ProgressEventRow {
 
 const BOOK_COLUMNS = "id, title, subtitle, authors, cover_url, published_year, page_count";
 const SHELF_COLUMNS =
-  "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace";
+  "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
 
 export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> {
   const viewer = await getViewer();
@@ -219,9 +258,9 @@ export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> 
     .eq("user_id", viewer.id)
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []).map((row) => ({ ...row, progress_percent: Number(row.progress_percent) })) as unknown as (ShelfEntry & {
-    book: BookRow;
-  })[];
+  return ((data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((row) =>
+    withOwnCover({ ...row, progress_percent: Number(row.progress_percent) }),
+  );
 }
 
 /** A reader's own named shelf ("Favorites", "Cozy fantasy"). entryIds are user_books ids. */
@@ -367,8 +406,10 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     events = (data ?? []).map((e) => ({ ...e, percent: Number(e.percent) })) as ProgressEventRow[];
   }
 
+  const myCover = (shelf.data as { cover_url?: string | null } | null)?.cover_url;
   return {
-    book: book as BookRow,
+    // Your own cover art for your copy, when you've chosen some.
+    book: (myCover ? { ...book, cover_url: myCover } : book) as BookRow,
     shelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
     events,
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
@@ -541,11 +582,12 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
   const supabase = await createClient();
   const { data: clubBook } = await supabase
     .from("club_books")
-    .select(`id, club_id, status, book:books!inner(${BOOK_COLUMNS})`)
+    .select(`id, club_id, status, cover_url, book:books!inner(${BOOK_COLUMNS})`)
     .eq("id", clubBookId)
     .maybeSingle();
   if (!clubBook) return null;
-  const book = clubBook.book as unknown as BookRow;
+  // The club's cover art (owner's pick by default, or one an admin chose).
+  const book = { ...(clubBook.book as unknown as BookRow), ...(clubBook.cover_url ? { cover_url: clubBook.cover_url as string } : {}) };
 
   const [comments, summary, shelf] = await Promise.all([
     supabase
@@ -781,7 +823,8 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
     .limit(limit);
-  return ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
+  const rows = ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
+  return withPeoplesCovers(supabase, rows);
 }
 
 export interface ReadingNowRow {
@@ -809,7 +852,8 @@ export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]
     .limit(30);
   if (userIds) query = query.in("user_id", userIds);
   const { data } = await query;
-  return ((data ?? []) as unknown as ReadingNowRow[]).filter((r) => r.user && r.book && isReadingNow(r.updated_at));
+  const rows = ((data ?? []) as unknown as ReadingNowRow[]).filter((r) => r.user && r.book && isReadingNow(r.updated_at));
+  return withPeoplesCovers(supabase, rows);
 }
 
 export interface CheerReceived {
@@ -909,10 +953,9 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .map((r) => r.club)
       .filter((c): c is { id: string; name: string } => !!c && mine.has(c.id)),
     collections,
-    shelf: ((shelf.data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((e) => ({
-      ...e,
-      progress_percent: Number(e.progress_percent),
-    })),
+    shelf: ((shelf.data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((e) =>
+      withOwnCover({ ...e, progress_percent: Number(e.progress_percent) }),
+    ),
     goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
   };
 }

@@ -23,6 +23,11 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
     /// When the entry last changed, for "recently updated" sorting.
     let updatedAt: String
     let book: Book
+    /// The reader's own cover art for this copy (nil: the book's cover).
+    let ownCoverUrl: String?
+
+    /// The cover to show for this copy: the reader's pick, else the book's.
+    var coverUrl: String? { ownCoverUrl ?? book.coverUrl }
 
     struct Book: Decodable, Hashable {
         let id: UUID
@@ -52,6 +57,7 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
         case spoilerShield = "spoiler_shield"
         case updatedAt = "updated_at"
         case book
+        case ownCoverUrl = "cover_url"
     }
 }
 
@@ -112,7 +118,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, spoiler_shield, updated_at, book:books(id, title, authors, cover_url, isbn13)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, spoiler_shield, updated_at, cover_url, book:books(id, title, authors, cover_url, isbn13)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id

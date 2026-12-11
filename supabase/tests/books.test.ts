@@ -99,3 +99,94 @@ describe("undoing progress", () => {
     expect(shelf).toEqual({ status: "reading", p: 30, finished_on: null });
   });
 });
+
+describe("book covers", () => {
+  const ol = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+
+  it("refreshes the shared cover for readers only", async () => {
+    const bookId = await upsert(reader, ["Cover Test", [], null, ol(1), null, null, null, null, null]);
+    await db.as(reader, (q) => q("insert into public.user_books (book_id) values ($1)", [bookId]));
+    const refresh = (user: string, url: string | null, olid: string | null = null) =>
+      db.as(user, async (q) => {
+        const [row] = await q<{ changed: boolean }>("select public.refresh_book_cover($1, $2, $3) as changed", [bookId, url, olid]);
+        return row.changed;
+      });
+
+    // Not on their shelf or in a club with it.
+    await expect(refresh(other, ol(2))).rejects.toThrow(/shelf/);
+    await expect(refresh(reader, "https://evil.test/x.jpg")).rejects.toThrow(/Open Library/);
+
+    expect(await refresh(reader, ol(2), "OL99W")).toBe(true);
+    expect(await refresh(reader, ol(2))).toBe(false);
+    const [book] = await db.admin("select cover_url, open_library_id, cover_checked_at is not null as checked from public.books where id = $1", [bookId]);
+    expect(book).toEqual({ cover_url: ol(2), open_library_id: "OL99W", checked: true });
+
+    // A null pick keeps the cover and only marks it checked.
+    expect(await refresh(reader, null)).toBe(false);
+    // Readers can't edit book rows directly.
+    await expect(db.as(reader, (q) => q("update public.books set cover_url = $2 where id = $1", [bookId, ol(6)]))).rejects.toThrow();
+  });
+
+  it("lets readers choose cover art for their own copy only", async () => {
+    const bookId = await upsert(reader, ["Own Cover Test", [], null, ol(10), null, null, null, null, null]);
+    await db.as(reader, (q) => q("insert into public.user_books (book_id) values ($1)", [bookId]));
+    const choose = (user: string, url: string | null) =>
+      db.as(user, (q) => q("select public.set_my_book_cover($1, $2)", [bookId, url]));
+
+    await choose(reader, ol(11));
+    let [row] = await db.admin("select cover_url from public.user_books where user_id = $1 and book_id = $2", [reader, bookId]);
+    expect(row.cover_url).toBe(ol(11));
+    // The shared cover is untouched.
+    const [book] = await db.admin("select cover_url from public.books where id = $1", [bookId]);
+    expect(book.cover_url).toBe(ol(10));
+
+    await expect(choose(other, ol(12))).rejects.toThrow(/shelf/);
+    await expect(choose(reader, "https://x.test/c.jpg")).rejects.toThrow(/Open Library/);
+    // Nor straight into the table.
+    await expect(
+      db.as(reader, (q) => q("update public.user_books set cover_url = 'https://x.test/c.jpg' where book_id = $1", [bookId])),
+    ).rejects.toThrow();
+
+    await choose(reader, null);
+    [row] = await db.admin("select cover_url from public.user_books where user_id = $1 and book_id = $2", [reader, bookId]);
+    expect(row.cover_url).toBeNull();
+  });
+});
+
+describe("club cover art", () => {
+  const ol = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+
+  it("follows the owner's art until an admin picks one", async () => {
+    const owner = await db.createUser("cover-owner@example.com");
+    const member = await db.createUser("cover-member@example.com");
+    const clubId = await db.as(owner, async (q) => {
+      const [row] = await q<{ id: string }>("select public.create_club('Cover Club') as id");
+      return row.id;
+    });
+    await db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member')", [clubId, member]);
+    const bookId = await upsert(owner, ["Club Cover Book", [], null, ol(20), null, null, null, null, null]);
+    await db.as(owner, (q) => q("insert into public.user_books (book_id) values ($1)", [bookId]));
+    await db.as(owner, (q) => q("select public.set_my_book_cover($1, $2)", [bookId, ol(21)]));
+
+    const clubBookId = await db.as(owner, async (q) => {
+      const [row] = await q<{ id: string }>("insert into public.club_books (club_id, book_id) values ($1, $2) returning id", [clubId, bookId]);
+      return row.id;
+    });
+    const cover = async () => (await db.admin("select cover_url, cover_chosen from public.club_books where id = $1", [clubBookId]))[0];
+    expect(await cover()).toEqual({ cover_url: ol(21), cover_chosen: false });
+
+    // The owner changes their art: the club follows.
+    await db.as(owner, (q) => q("select public.set_my_book_cover($1, $2)", [bookId, ol(22)]));
+    expect((await cover()).cover_url).toBe(ol(22));
+
+    // Members can't choose; admins can, and it sticks.
+    await expect(db.as(member, (q) => q("select public.set_club_book_cover($1, $2)", [clubBookId, ol(23)]))).rejects.toThrow(/admins/);
+    await db.as(owner, (q) => q("select public.set_club_book_cover($1, $2)", [clubBookId, ol(23)]));
+    await db.as(owner, (q) => q("select public.set_my_book_cover($1, $2)", [bookId, ol(24)]));
+    expect(await cover()).toEqual({ cover_url: ol(23), cover_chosen: true });
+
+    // Reset: back to the owner's art.
+    await db.as(owner, (q) => q("select public.set_club_book_cover($1, null)", [clubBookId]));
+    expect(await cover()).toEqual({ cover_url: ol(24), cover_chosen: false });
+  });
+});

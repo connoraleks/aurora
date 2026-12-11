@@ -68,17 +68,20 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     let finishedOn: String?
     let updatedAt: String
     let book: BookSummary
+    /// Their own cover art for this copy, shown off on their bookcase.
+    let ownCoverUrl: String?
 
     enum CodingKeys: String, CodingKey {
         case id, status, rating, book
         case progressPercent = "progress_percent"
         case finishedOn = "finished_on"
         case updatedAt = "updated_at"
+        case ownCoverUrl = "cover_url"
     }
 
     var bookcaseTitle: String { book.title }
     var bookcaseAuthors: [String] { book.authors }
-    var bookcaseCoverURL: URL? { book.coverURL }
+    var bookcaseCoverURL: URL? { ownCoverUrl.flatMap(URL.init(string:)) ?? book.coverURL }
     var bookcaseBookId: UUID { book.id }
 }
 
@@ -170,7 +173,7 @@ extension AuroraAPI {
     func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {
         try await client
             .from("user_books")
-            .select("id, status, progress_percent, rating, finished_on, updated_at, book:books!inner(id, title, authors, cover_url)")
+            .select("id, status, progress_percent, rating, finished_on, updated_at, cover_url, book:books!inner(id, title, authors, cover_url)")
             .eq("user_id", value: userId.uuidString)
             .order("updated_at", ascending: false)
             .limit(2000)
