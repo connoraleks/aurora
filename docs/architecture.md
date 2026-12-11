@@ -64,10 +64,11 @@ language (Accept-Language), no audiobook tiles, large print or study guides, the
 cover when it passes, else the earliest edition (the original art). Books start with
 `cover_checked_at` null; after the home or shelf page renders (and when the iPhone app calls
 `POST /api/v1/books/refresh-covers`), a few unchecked books on the reader's shelf get their
-cover re-picked through `refresh_book_cover()`. Readers can pick another edition's cover
-(`/books/:id/cover`, `GET/POST /api/v1/books/:id/covers` → `set_book_cover()`); a chosen
-cover (`cover_source = 'chosen'`) is never replaced automatically. Both RPCs accept only
-`covers.openlibrary.org` images and only from readers of the book.
+cover re-picked through `refresh_book_cover()`. On top of that, readers choose cover art
+for their own copy (`/books/:id/cover`, `GET/POST /api/v1/books/:id/covers` →
+`set_my_book_cover()`, stored in `user_books.cover_url`). It shows wherever their copy does:
+their shelf, bookcase, book page, activity and "reading now". Clubs keep the shared cover.
+Only `covers.openlibrary.org` images are accepted.
 
 Imports (Goodreads/StoryGraph CSV, Hardcover) write `user_books` + `progress_events` with
 `source` set accordingly; `external_id` de-duplicates re-imports.

@@ -6,10 +6,10 @@ import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { preferredLanguage, type CoverOption } from "@/domain/covers";
 import { listCoverOptions, type CoverBook } from "@/lib/covers";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { chooseCoverAction } from "../../cover-actions";
 
-export const metadata: Metadata = { title: "Choose a cover" };
+export const metadata: Metadata = { title: "Choose cover art" };
 
 const LANGUAGE_NAMES: Record<string, string> = {
   eng: "English", spa: "Spanish", fre: "French", ger: "German", ita: "Italian", por: "Portuguese",
@@ -20,17 +20,21 @@ export default async function ChooseCoverPage({ params, searchParams }: PageProp
   const { bookId } = await params;
   const failed = (await searchParams).error === "1";
   const supabase = await createClient();
-  const { data: book } = await supabase
-    .from("books")
-    .select("id, title, authors, isbn13, open_library_id, cover_url")
-    .eq("id", bookId)
-    .maybeSingle<CoverBook>();
+  const viewer = await getViewer();
+  const [{ data: book }, { data: mine }] = await Promise.all([
+    supabase.from("books").select("id, title, authors, isbn13, open_library_id, cover_url").eq("id", bookId).maybeSingle<CoverBook>(),
+    supabase.from("user_books").select("cover_url").eq("user_id", viewer?.id ?? "").eq("book_id", bookId).maybeSingle<{ cover_url: string | null }>(),
+  ]);
   if (!book) notFound();
+  const onShelf = !!mine;
 
   let options: CoverOption[] = [];
   let unavailable = false;
   try {
-    options = await listCoverOptions(book, preferredLanguage((await headers()).get("accept-language")));
+    options = await listCoverOptions(
+      { ...book, cover_url: mine?.cover_url ?? book.cover_url },
+      preferredLanguage((await headers()).get("accept-language")),
+    );
   } catch {
     unavailable = true;
   }
@@ -41,11 +45,21 @@ export default async function ChooseCoverPage({ params, searchParams }: PageProp
         <Link href={`/books/${book.id}`} className="text-sm text-ink-muted hover:text-ink">
           ← {book.title}
         </Link>
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Choose a cover</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">Choose cover art</h1>
         <p className="text-ink-muted">
-          Pick the edition you know. Everyone in your clubs sees the cover you choose.
+          Show off the edition you own. Your pick appears on your shelf, your bookcase and in what friends see you reading.
         </p>
-        {failed && <p className="text-danger text-sm">That didn&apos;t save. Add the book to your shelf first, then try again.</p>}
+        {!onShelf && <p className="text-sm text-ink-muted">Add the book to your shelf to choose its cover art.</p>}
+        {failed && <p className="text-danger text-sm">That didn&apos;t save. Try again.</p>}
+        {mine?.cover_url && (
+          <form action={chooseCoverAction}>
+            <input type="hidden" name="bookId" value={book.id} />
+            <input type="hidden" name="coverUrl" value="" />
+            <button type="submit" className="text-sm font-semibold text-accent hover:underline">
+              Go back to the standard cover
+            </button>
+          </form>
+        )}
       </div>
 
       {options.length === 0 ? (
@@ -65,7 +79,7 @@ export default async function ChooseCoverPage({ params, searchParams }: PageProp
                 <input type="hidden" name="coverUrl" value={o.coverUrl} />
                 <button
                   type="submit"
-                  disabled={o.current}
+                  disabled={o.current || !onShelf}
                   aria-label={`Use the ${o.label} cover`}
                   className={`overflow-hidden rounded-md border transition hover:-translate-y-0.5 disabled:hover:translate-y-0 ${o.current ? "border-accent ring-2 ring-accent" : "border-line hover:border-line-strong"}`}
                 >

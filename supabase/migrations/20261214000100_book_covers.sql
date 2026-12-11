@@ -1,19 +1,22 @@
--- Book covers: pick the right edition's cover, and let readers choose one.
+-- Book covers: pick the right edition's cover, and let readers choose their own.
 --
 -- Covers came from whichever edition Open Library had scanned first, so some books showed
 -- a Spanish translation, a German paperback or a large-print reissue. The website now
--- scores a work's editions (src/domain/covers.ts) and sets the cover through
--- refresh_book_cover; readers can pick another edition's cover with set_book_cover.
--- Both accept only Open Library cover images, so nobody can put an arbitrary picture on
--- a book everyone shares.
+-- scores a work's editions (src/domain/covers.ts) and fixes the shared cover through
+-- refresh_book_cover. On top of that, each reader can choose cover art for their own copy
+-- (set_my_book_cover): it shows on their shelf, bookcase and book page, while clubs keep
+-- the shared cover. Both accept only Open Library cover images.
 
 alter table public.books
-  -- 'chosen' once a reader picks a cover; automatic refreshes never override it.
-  add column cover_source text not null default 'auto',
-  add column cover_chosen_by uuid references public.profiles (id) on delete set null,
   -- When the automatic pick last ran. Null means "not checked yet" (every existing book).
-  add column cover_checked_at timestamptz,
-  add constraint books_cover_source check (cover_source in ('auto', 'chosen'));
+  add column cover_checked_at timestamptz;
+
+alter table public.user_books
+  -- The reader's own cover art for this book, or null for the book's cover.
+  add column cover_url text,
+  add constraint user_books_cover_url check (
+    cover_url is null or cover_url ~ '^https://covers\.openlibrary\.org/b/id/[0-9]{1,12}-[SML]\.jpg$'
+  );
 
 create index books_cover_unchecked_idx on public.books (id) where cover_checked_at is null;
 
@@ -26,8 +29,8 @@ as $$
   select p_url ~ '^https://covers\.openlibrary\.org/b/id/[0-9]{1,12}-[SML]\.jpg$';
 $$;
 
--- The automatic pick. Only for readers of the book, never over a reader's choice. A null
--- cover just records that the book was checked (nothing safe to pick).
+-- The automatic pick for the shared cover. Only for readers of the book. A null cover just
+-- records that the book was checked (nothing safe to pick).
 create function public.refresh_book_cover(
   p_book uuid,
   p_cover_url text default null,
@@ -54,10 +57,7 @@ begin
     raise exception 'bad Open Library id' using errcode = '22023';
   end if;
 
-  select cover_url into v_old from public.books where id = p_book and cover_source = 'auto' for update;
-  if not found then
-    return false; -- a reader chose this cover; leave it
-  end if;
+  select cover_url into v_old from public.books where id = p_book for update;
 
   update public.books b
   set cover_url = coalesce(p_cover_url, b.cover_url),
@@ -71,9 +71,9 @@ begin
 end;
 $$;
 
--- A reader's own pick, from the editions the website lists. Any reader of the book can
--- change it (clubs are small groups of friends); the last pick wins and is remembered.
-create function public.set_book_cover(p_book uuid, p_cover_url text)
+-- A reader's own cover art for their copy (null goes back to the book's cover). Only on
+-- their own shelf entry, so it never changes what anyone else sees for the book.
+create function public.set_my_book_cover(p_book uuid, p_cover_url text)
 returns void
 language plpgsql
 security definer
@@ -83,20 +83,20 @@ begin
   if auth.uid() is null then
     raise exception 'sign in first' using errcode = '42501';
   end if;
-  if not app.reads_book(p_book) then
-    raise exception 'add the book to your shelf first' using errcode = '42501';
-  end if;
-  if p_cover_url is null or not app.is_open_library_cover(p_cover_url) then
+  if p_cover_url is not null and not app.is_open_library_cover(p_cover_url) then
     raise exception 'covers must come from Open Library' using errcode = '22023';
   end if;
 
-  update public.books
-  set cover_url = p_cover_url, cover_source = 'chosen', cover_chosen_by = auth.uid(), cover_checked_at = now()
-  where id = p_book;
+  update public.user_books
+  set cover_url = p_cover_url
+  where user_id = auth.uid() and book_id = p_book;
+  if not found then
+    raise exception 'add the book to your shelf first' using errcode = '42501';
+  end if;
 end;
 $$;
 
 revoke execute on function public.refresh_book_cover(uuid, text, text) from public, anon;
-revoke execute on function public.set_book_cover(uuid, text) from public, anon;
+revoke execute on function public.set_my_book_cover(uuid, text) from public, anon;
 grant execute on function public.refresh_book_cover(uuid, text, text) to authenticated;
-grant execute on function public.set_book_cover(uuid, text) to authenticated;
+grant execute on function public.set_my_book_cover(uuid, text) to authenticated;

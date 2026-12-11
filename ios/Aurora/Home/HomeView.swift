@@ -181,7 +181,7 @@ struct HomeView: View {
                                     title: entry.book.title,
                                     author: entry.book.authors.first,
                                     image: localBook(for: entry).flatMap(library.coverImage),
-                                    url: entry.book.coverUrl.flatMap(URL.init),
+                                    url: entry.coverUrl.flatMap(URL.init),
                                     width: 110
                                 )
                                 Text(entry.book.title)
@@ -228,7 +228,7 @@ struct HomeView: View {
         }
         if let local = localBook(for: current), let image = library.coverImage(for: local) {
             withAnimation { backdrop = image }
-        } else if let url = current.book.coverUrl.flatMap(URL.init) {
+        } else if let url = current.coverUrl.flatMap(URL.init) {
             let image = await CoverLoader.image(for: url)
             withAnimation { backdrop = image }
         } else {
@@ -253,7 +253,7 @@ struct ContinueReadingCard: View {
                     title: entry.book.title,
                     author: entry.book.authors.first,
                     image: local.flatMap(library.coverImage),
-                    url: entry.book.coverUrl.flatMap(URL.init),
+                    url: entry.coverUrl.flatMap(URL.init),
                     width: 96
                 )
                 VStack(alignment: .leading, spacing: 6) {
@@ -314,7 +314,7 @@ struct ShelfRow: View {
                 title: entry.book.title,
                 author: entry.book.authors.first,
                 image: local.flatMap(library.coverImage),
-                url: entry.book.coverUrl.flatMap(URL.init),
+                url: entry.coverUrl.flatMap(URL.init),
                 width: 44
             )
             VStack(alignment: .leading, spacing: 5) {

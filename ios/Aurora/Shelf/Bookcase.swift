@@ -18,7 +18,7 @@ protocol BookcaseItem: Identifiable, Hashable where ID == UUID {
 extension ShelfEntry: BookcaseItem {
     var bookcaseTitle: String { book.title }
     var bookcaseAuthors: [String] { book.authors }
-    var bookcaseCoverURL: URL? { book.coverUrl.flatMap(URL.init(string:)) }
+    var bookcaseCoverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
     var bookcaseBookId: UUID { bookId }
 }
 

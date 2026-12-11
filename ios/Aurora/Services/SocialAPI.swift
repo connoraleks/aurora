@@ -44,7 +44,7 @@ struct FriendActivity: Decodable, Identifiable {
     let percent: Double
     let createdAt: String
     let user: Person?
-    let book: BookSummary?
+    var book: BookSummary?
     var cheers: [CheerRow]
 
     enum CodingKeys: String, CodingKey {
@@ -111,7 +111,7 @@ struct ReadingNow: Decodable, Identifiable {
     let startedAt: String
     let updatedAt: String
     let user: Person
-    let book: BookSummary
+    var book: BookSummary
     var id: UUID { user.id }
 
     enum CodingKeys: String, CodingKey {
@@ -180,6 +180,12 @@ struct BookSummary: Decodable, Hashable, Identifiable {
     }
 
     var coverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
+
+    /// The same book showing someone's own cover art.
+    func withCover(_ url: String?) -> BookSummary {
+        guard let url else { return self }
+        return BookSummary(id: id, title: title, authors: authors, coverUrl: url)
+    }
 }
 
 /// A person's profile page.
@@ -845,9 +851,30 @@ extension AuroraAPI {
             .value
     }
 
+    /// Each person's own cover art for these books, keyed "user:book" (RLS: shelves you can see).
+    func ownCovers(users: [UUID], books: [UUID]) async -> [String: String] {
+        guard !users.isEmpty, !books.isEmpty else { return [:] }
+        struct Row: Decodable {
+            let user_id: UUID
+            let book_id: UUID
+            let cover_url: String?
+        }
+        let rows: [Row] = (try? await client
+            .from("user_books")
+            .select("user_id, book_id, cover_url")
+            .in("user_id", values: Set(users).map(\.uuidString))
+            .in("book_id", values: Set(books).map(\.uuidString))
+            .not("cover_url", operator: .is, value: "null")
+            .execute()
+            .value) ?? []
+        var map: [String: String] = [:]
+        for row in rows { if let url = row.cover_url { map["\(row.user_id):\(row.book_id)"] = url } }
+        return map
+    }
+
     func friendActivity(friendIds: [UUID], limit: Int = 20) async throws -> [FriendActivity] {
         guard !friendIds.isEmpty else { return [] }
-        return try await client
+        var rows: [FriendActivity] = try await client
             .from("progress_events")
             .select("id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(\(Self.person)), book:books(id, title, authors, cover_url), cheers(emoji, from_user)")
             .in("user_id", values: friendIds.map(\.uuidString))
@@ -855,6 +882,16 @@ extension AuroraAPI {
             .limit(limit)
             .execute()
             .value
+        // Show each friend's own cover art for their copy.
+        let covers = await ownCovers(users: rows.compactMap { $0.user?.id }, books: rows.compactMap { $0.book?.id })
+        if !covers.isEmpty {
+            for i in rows.indices {
+                if let user = rows[i].user, let book = rows[i].book {
+                    rows[i].book = book.withCover(covers["\(user.id):\(book.id)"])
+                }
+            }
+        }
+        return rows
     }
 
     // MARK: Reading now and cheers
@@ -871,12 +908,17 @@ extension AuroraAPI {
             .neq("user_id", value: me.uuidString)
             .gte("updated_at", value: since)
         if let userIds { query = query.in("user_id", values: userIds.map(\.uuidString)) }
-        let rows: [ReadingNow] = try await query
+        var rows: [ReadingNow] = try await query
             .order("started_at", ascending: false)
             .limit(30)
             .execute()
             .value
-        return rows.filter(\.isFresh)
+        rows = rows.filter(\.isFresh)
+        let covers = await ownCovers(users: rows.map(\.user.id), books: rows.map(\.book.id))
+        for i in rows.indices {
+            rows[i].book = rows[i].book.withCover(covers["\(rows[i].user.id):\(rows[i].book.id)"])
+        }
+        return rows
     }
 
     /// The reader's heartbeat while a book is open; nil when it closes. The server ignores

@@ -15,18 +15,25 @@ struct CoverOption: Decodable, Identifiable, Hashable {
     var thumbnailURL: URL? { URL(string: coverUrl.replacingOccurrences(of: "-L.jpg", with: "-M.jpg")) }
 }
 
-/// Book covers: choosing another edition's cover, and fixing wrong-edition covers.
+/// Book covers: cover art for the reader's own copy, and fixing wrong-edition covers.
 extension AuroraAPI {
-    /// Every edition's cover for a book, best first, in the phone's language.
-    func coverOptions(bookId: UUID) async throws -> [CoverOption] {
-        struct Response: Decodable { let options: [CoverOption] }
+    /// Every edition's cover for a book, best first, in the phone's language. `custom` is
+    /// true when the reader already chose cover art for their copy.
+    func coverOptions(bookId: UUID) async throws -> (options: [CoverOption], custom: Bool) {
+        struct Response: Decodable {
+            let options: [CoverOption]
+            let custom: Bool?
+        }
         let data = try await webRequest("api/v1/books/\(bookId.uuidString.lowercased())/covers")
-        return try JSONDecoder().decode(Response.self, from: data).options
+        let response = try JSONDecoder().decode(Response.self, from: data)
+        return (response.options, response.custom ?? false)
     }
 
-    /// Uses that cover for the book (everyone sees it).
-    func chooseCover(bookId: UUID, coverUrl: String) async throws {
-        let body = try JSONEncoder().encode(["coverUrl": coverUrl])
+    /// Cover art for the reader's copy, shown on their shelf, bookcase and in what friends
+    /// see them reading. Nil goes back to the book's cover.
+    func chooseCover(bookId: UUID, coverUrl: String?) async throws {
+        // [String: String?] encodes a nil as null, which clears the pick.
+        let body = try JSONEncoder().encode(["coverUrl": coverUrl] as [String: String?])
         _ = try await webRequest("api/v1/books/\(bookId.uuidString.lowercased())/covers", method: "POST", body: body)
     }
 

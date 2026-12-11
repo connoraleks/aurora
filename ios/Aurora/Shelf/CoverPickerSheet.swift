@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Pick the edition's cover you know, when the automatic one is a translation, a
-/// large-print reissue or just not your copy. Mirrors the website's /books/:id/cover.
+/// Choose cover art for your copy: the edition you own, shown off on your shelf, your
+/// bookcase and in what friends see you reading. Mirrors the website's /books/:id/cover.
 struct CoverPickerSheet: View {
     let api: AuroraAPI
     let bookId: UUID
@@ -10,6 +10,7 @@ struct CoverPickerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var options: [CoverOption]?
+    @State private var custom = false
     @State private var saving: String?
     @State private var error: String?
 
@@ -19,9 +20,15 @@ struct CoverPickerSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Pick the edition you know. Everyone in your clubs sees the cover you choose.")
+                    Text("Show off the edition you own. Your pick appears on your shelf, your bookcase and in what friends see you reading.")
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
+                    if custom {
+                        Button("Go back to the standard cover") { save(nil) }
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                            .disabled(saving != nil)
+                    }
                     if let options {
                         if options.isEmpty {
                             Text("Open Library doesn't list other editions of this book with covers.")
@@ -44,7 +51,7 @@ struct CoverPickerSheet: View {
                 .padding()
             }
             .background(Theme.bg.ignoresSafeArea())
-            .navigationTitle("Choose a cover")
+            .navigationTitle("Choose cover art")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -56,7 +63,7 @@ struct CoverPickerSheet: View {
     private func tile(_ option: CoverOption) -> some View {
         let isCurrent = option.current == true
         return Button {
-            choose(option)
+            save(option.coverUrl)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 AsyncImage(url: option.thumbnailURL) { image in
@@ -98,22 +105,22 @@ struct CoverPickerSheet: View {
 
     private func load() async {
         do {
-            options = try await api.coverOptions(bookId: bookId)
+            (options, custom) = try await api.coverOptions(bookId: bookId)
         } catch {
             self.error = "Open Library didn't answer. Try again in a minute."
         }
     }
 
-    private func choose(_ option: CoverOption) {
-        saving = option.coverUrl
+    private func save(_ coverUrl: String?) {
+        saving = coverUrl ?? "standard"
         error = nil
         Task {
             do {
-                try await api.chooseCover(bookId: bookId, coverUrl: option.coverUrl)
+                try await api.chooseCover(bookId: bookId, coverUrl: coverUrl)
                 await onChosen()
                 dismiss()
             } catch {
-                self.error = "Couldn't change the cover. Try again."
+                self.error = "Couldn't save your cover art. Try again."
             }
             saving = nil
         }

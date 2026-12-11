@@ -87,7 +87,7 @@ export async function autoCover(book: CoverBook, lang: string): Promise<{ coverU
   return { coverUrl: pickCover(work.editions, work.title || book.title, lang, work.workCover), workId };
 }
 
-/** Every edition cover a reader can pick from, best first. */
+/** Every edition cover a reader can pick from, best first. `current` marks the one showing. */
 export async function listCoverOptions(book: CoverBook, lang: string): Promise<CoverOption[]> {
   const workId = await findWork(book, lang);
   if (!workId) return [];
@@ -108,10 +108,9 @@ const KEEP = /^https:\/\/assets\.hardcover\.app\//;
 export async function refreshShelfCovers(supabase: SupabaseClient, userId: string, lang: string, limit = 6): Promise<{ checked: number; updated: number }> {
   const { data } = await supabase
     .from("user_books")
-    .select("book:books!inner(id, title, authors, isbn13, open_library_id, cover_url, cover_source, cover_checked_at)")
+    .select("book:books!inner(id, title, authors, isbn13, open_library_id, cover_url, cover_checked_at)")
     .eq("user_id", userId)
     .is("book.cover_checked_at", null)
-    .eq("book.cover_source", "auto")
     .order("updated_at", { ascending: false })
     .limit(limit);
   const books = (data ?? []).map((row) => row.book as unknown as CoverBook);
