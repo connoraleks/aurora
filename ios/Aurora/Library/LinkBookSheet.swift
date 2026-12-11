@@ -29,7 +29,7 @@ struct LinkBookSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Reading here will update your progress on Aurora, so your club discussions unlock as you go. Only your position is shared, never the book file.")
+                    Text("Reading here will update your progress on Book Worms, so your club discussions unlock as you go. Only your position is shared, never the book file.")
                         .font(.callout)
                         .foregroundStyle(Theme.inkMuted)
                 }
@@ -63,7 +63,7 @@ struct LinkBookSheet: View {
                     Section { Text(error).foregroundStyle(Theme.danger) }
                 }
             }
-            .navigationTitle("Link to Aurora")
+            .navigationTitle("Link to Book Worms")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

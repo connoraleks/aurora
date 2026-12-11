@@ -203,7 +203,7 @@ struct ReaderView: View {
                         }
                         Spacer(minLength: 4)
                         Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
-                            .accessibilityLabel(model.isLinked ? "Syncing to Aurora" : "Not linked to Aurora")
+                            .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
