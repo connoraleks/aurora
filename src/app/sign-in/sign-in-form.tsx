@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { AppleLogo, GoogleLogo } from "@/components/provider-logos";
 import { MIN_PASSWORD_LENGTH } from "@/domain/auth";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -148,11 +149,13 @@ export function SignInForm({
             <div className="flex flex-col gap-3">
               {appleEnabled && (
                 <Button variant="secondary" size="lg" disabled={pending} onClick={() => oauth("apple")}>
+                  <AppleLogo />
                   Continue with Apple
                 </Button>
               )}
               {googleEnabled && (
                 <Button variant="secondary" size="lg" disabled={pending} onClick={() => oauth("google")}>
+                  <GoogleLogo />
                   Continue with Google
                 </Button>
               )}
