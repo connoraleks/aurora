@@ -1,4 +1,4 @@
-import { searchResultEdition } from "./covers";
+import { localTitle, searchResultEdition } from "./covers";
 
 /**
  * Book metadata lookup: turns Open Library and Google Books search responses into one
@@ -76,13 +76,14 @@ export function parseOpenLibrary(json: unknown, lang = "eng"): BookCandidate[] {
   if (!Array.isArray(docs)) return [];
   return docs.flatMap((doc) => {
     const d = doc as Record<string, unknown>;
-    const title = clean(d.title, 500);
-    if (!title) return [];
+    const workTitle = clean(d.title, 500);
+    if (!workTitle) return [];
     const key = typeof d.key === "string" ? d.key.replace(/^\/works\//, "") : null;
     const authors = Array.isArray(d.author_name)
       ? d.author_name.map((a) => clean(a, 200)).filter((a): a is string => !!a).slice(0, 10)
       : [];
     const edition = searchResultEdition(d, lang);
+    const title = localTitle(workTitle, clean(edition.title, 500));
     return [
       {
         title,

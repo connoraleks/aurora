@@ -5,6 +5,9 @@ import {
   editionTime,
   parseEditions,
   pickCover,
+  pickEdition,
+  titleInLanguage,
+  localTitle,
   preferredLanguage,
   searchResultEdition,
   type Edition,
@@ -134,9 +137,31 @@ describe("covers", () => {
       cover_i: 15268853,
       editions: { docs: [{ cover_i: 15258911, language: ["eng"], publisher: ["Penguin"], isbn: ["0593955978", "9780593955970"] }] },
     };
-    expect(searchResultEdition(doc, "eng")).toEqual({ coverId: 15258911, isbn13: "9780593955970" });
+    expect(searchResultEdition(doc, "eng")).toEqual({ coverId: 15258911, isbn13: "9780593955970", title: null });
     const audio = { cover_i: 1, editions: { docs: [{ cover_i: 2, language: ["eng"], publisher: ["Audible Studios"] }] } };
     expect(searchResultEdition(audio, "eng").coverId).toBe(1);
-    expect(searchResultEdition({ cover_i: 5 }, "eng")).toEqual({ coverId: 5, isbn13: null });
+    expect(searchResultEdition({ cover_i: 5 }, "eng")).toEqual({ coverId: 5, isbn13: null, title: null });
+  });
+
+  it("finds the English title of a translated work", () => {
+    // Open Library files Roadside Picnic under its Russian title.
+    const picnic = [
+      ed("Пикник на обочине", 1, "rus", "Molodaya Gvardiya", "1972"),
+      ed("Roadside Picnic", 2, "eng", "Macmillan", "1977", "Hardcover"),
+      ed("Roadside Picnic", 3, "eng", "Chicago Review Press", "2012", "Paperback"),
+      ed("Roadside Picnic & Tale of the Troika", 4, "eng", "Macmillan", "1977"),
+      ed("Picknick am Wegesrand", 5, "ger", "Suhrkamp", "1981"),
+    ];
+    expect(titleInLanguage(picnic, "Пикник на обочине", "eng")).toBe("Roadside Picnic");
+    expect(titleInLanguage(picnic, "Пикник на обочине", "rus")).toBeNull();
+    expect(titleInLanguage(dcc, "Dungeon Crawler Carl", "eng")).toBeNull();
+    expect(pickEdition(picnic, "Roadside Picnic", "eng", 1)?.coverId).toBe(2);
+    expect(localTitle("Пикник на обочине", "Roadside Picnic")).toBe("Roadside Picnic");
+    expect(localTitle("Piranesi", "PIRANESI")).toBe("Piranesi");
+  });
+
+  it("shows the English edition's title in search results", () => {
+    const doc = { title: "Пикник на обочине", cover_i: 1, editions: { docs: [{ title: "Roadside Picnic", cover_i: 2, language: ["eng"] }] } };
+    expect(searchResultEdition(doc, "eng")).toMatchObject({ coverId: 2, title: "Roadside Picnic" });
   });
 });
