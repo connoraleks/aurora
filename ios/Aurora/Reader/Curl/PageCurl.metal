@@ -1,0 +1,162 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// Draws a page turn: the page underneath (with the turning page's shadow on it), the facing
+// page of a spread that stays put, and the turning sheet itself, bent around a cylinder.
+// The lighting is ours, so dark pages get a dark turn: no white sheen.
+//
+// The sheet has its own space (see CurlGeometry.swift): spine at x = 0, free edge at
+// x = sheetSize.x, y down, z towards the reader. On screen, x = spineX + direction * x, so
+// a backward turn on a spread (the left page going over to the right) is the same turn
+// mirrored.
+
+// Matches `CurlUniforms` in PageCurlView.swift, field for field.
+struct CurlUniforms {
+    float4 background;   // the theme's page colour
+    float4 sheen;        // rgb: highlight colour; a: its strength
+    float2 viewSize;     // points
+    float2 sheetSize;    // points
+    float2 axisPoint;    // sheet space
+    float2 normal;       // sheet space, unit, towards the free edge
+    float radius;
+    float spineX;        // screen x of the spine, points
+    float direction;     // +1, or -1 when mirrored
+    float seeThrough;    // > 0: the back is blank paper showing the front through it this much
+    float shade;         // how much the bend darkens as it turns from the light
+    float backLift;      // added to the back of the sheet (lifts it off a black page)
+    float shadow;        // the shadow the turning page casts on the page beneath
+    float shadowWidth;   // points
+};
+
+// Matches `QuadParams` in PageCurlView.swift.
+struct QuadParams {
+    float4 rect;         // screen points: x, y, width, height
+    float4 options;      // x = 1: this is the page beneath the turn, with its shadow
+};
+
+struct SheetOut {
+    float4 position [[position]];
+    float2 uv;
+    float3 normal;       // screen space (y down, z towards the reader)
+    float facing;        // > 0 front, < 0 back
+};
+
+struct QuadOut {
+    float4 position [[position]];
+    float2 uv;
+    float2 sheet;        // the point in sheet space, for the shadow
+    float shadowed;
+};
+
+static float4 toClip(float2 screen, float depth, float2 viewSize) {
+    return float4(screen.x / viewSize.x * 2.0 - 1.0, 1.0 - screen.y / viewSize.y * 2.0, depth, 1.0);
+}
+
+vertex SheetOut sheetVertex(uint vid [[vertex_id]],
+                            const device float2 *grid [[buffer(0)]],
+                            constant CurlUniforms &u [[buffer(1)]]) {
+    float2 uv = grid[vid];
+    float2 p = uv * u.sheetSize;
+    float2 n = u.normal;
+    float r = max(u.radius, 0.001);
+    float s = dot(p - u.axisPoint, n);
+    float3 position;
+    float3 normal;
+    float lift = 0.0;
+    if (s <= 0.0) {
+        position = float3(p, 0.0);
+        normal = float3(0.0, 0.0, 1.0);
+    } else if (s < M_PI_F * r) {
+        float a = s / r;
+        float2 base = p - s * n;
+        position = float3(base + n * (r * sin(a)), r * (1.0 - cos(a)));
+        normal = float3(-n * sin(a), cos(a));
+    } else {
+        float2 base = p - s * n;
+        position = float3(base - n * (s - M_PI_F * r), 2.0 * r);
+        normal = float3(0.0, 0.0, -1.0);
+        // Keeps the turned-over part in front of the flat part as the bend flattens out.
+        lift = 0.5;
+    }
+    float2 screen = float2(u.spineX + u.direction * position.x, position.y);
+    float depth = clamp(0.5 - (position.z + lift) * 0.001, 0.05, 0.5);
+
+    SheetOut out;
+    out.position = toClip(screen, depth, u.viewSize);
+    out.uv = uv;
+    out.normal = float3(normal.x * u.direction, normal.y, normal.z);
+    out.facing = normal.z;
+    return out;
+}
+
+fragment float4 sheetFragment(SheetOut in [[stage_in]],
+                              constant CurlUniforms &u [[buffer(0)]],
+                              texture2d<float> front [[texture(0)]],
+                              texture2d<float> back [[texture(1)]]) {
+    constexpr sampler pages(filter::linear, address::clamp_to_edge);
+    bool mirrored = u.direction < 0.0;
+    // The front's own left-to-right, and the back's: seen from behind, a page is reversed.
+    float2 frontUV = float2(mirrored ? 1.0 - in.uv.x : in.uv.x, in.uv.y);
+    float2 backUV = float2(mirrored ? in.uv.x : 1.0 - in.uv.x, in.uv.y);
+
+    bool isFront = in.facing >= 0.0;
+    float3 n = normalize(in.normal);
+    if (!isFront) n = -n;
+
+    float4 color;
+    if (isFront) {
+        color = front.sample(pages, frontUV);
+    } else if (u.seeThrough > 0.0) {
+        // One page on its own: its back is blank paper with the print showing through.
+        float4 print = front.sample(pages, frontUV);
+        color = mix(u.background, print, u.seeThrough);
+    } else {
+        color = back.sample(pages, backUV);
+    }
+
+    // Light from the top left, in front of the page. A flat page is exactly as drawn; the
+    // bend darkens as it turns away from the light. Multiplying keeps a black page black.
+    float3 light = normalize(float3(-0.35, -0.45, 1.0));
+    float lit = clamp(max(dot(n, light), 0.0) / light.z, 0.0, 1.0);
+    float3 rgb = color.rgb * mix(1.0, lit, u.shade);
+    if (!isFront) rgb += u.backLift;
+
+    // A soft sheen along the bend, strongest where the page leans 45° towards the light,
+    // none where it lies flat.
+    float tilt = clamp(1.0 - n.z, 0.0, 1.0);
+    float highlight = max(dot(n, light), 0.0) * sin(M_PI_F * tilt);
+    rgb += u.sheen.rgb * u.sheen.a * highlight;
+
+    return float4(clamp(rgb, 0.0, 1.0), 1.0);
+}
+
+vertex QuadOut quadVertex(uint vid [[vertex_id]],
+                          constant QuadParams &q [[buffer(0)]],
+                          constant CurlUniforms &u [[buffer(1)]]) {
+    float2 corner = float2(vid & 1, vid >> 1);
+    float2 screen = q.rect.xy + corner * q.rect.zw;
+    QuadOut out;
+    out.position = toClip(screen, 0.9, u.viewSize);
+    out.uv = corner;
+    out.sheet = float2((screen.x - u.spineX) * u.direction, screen.y);
+    out.shadowed = q.options.x;
+    return out;
+}
+
+fragment float4 quadFragment(QuadOut in [[stage_in]],
+                             constant CurlUniforms &u [[buffer(0)]],
+                             texture2d<float> page [[texture(0)]]) {
+    constexpr sampler pages(filter::linear, address::clamp_to_edge);
+    float4 color = page.sample(pages, in.uv);
+    if (in.shadowed > 0.5) {
+        // The turning page's shadow, falling off from the bend.
+        float s = dot(in.sheet - u.axisPoint, u.normal) - u.radius;
+        if (s > 0.0) {
+            float strength = u.shadow * exp(-s / max(u.shadowWidth, 1.0));
+            // Fades in as the page lifts, so a page at rest casts none.
+            strength *= clamp(u.radius / 12.0, 0.0, 1.0);
+            color.rgb *= 1.0 - strength;
+        }
+    }
+    return float4(color.rgb, 1.0);
+}
