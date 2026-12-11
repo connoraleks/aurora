@@ -33,6 +33,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private struct Mode: Equatable {
         var turn: PageTurn
         var spread: Bool
+        /// A single-page curl with UIKit's animation: each page has a back (`BackPageViewController`), so the curling
+        /// page shows paper instead of UIKit's see-through, whitish copy of its front.
+        var backed: Bool { turn == .curl && !spread }
     }
 
     private struct PageKey: Hashable {
@@ -57,6 +60,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// Page controllers by layout and page, so a text container only ever has one text view.
     private var pages: [PageKey: PageViewController] = [:]
     private var spreads: [PageKey: SpreadViewController] = [:]
+    /// The backs of single pages in a curl, by their front's key.
+    private var backs: [PageKey: BackPageViewController] = [:]
     private var generation = 0
     private var isTransitioning = false
     /// A jump or re-layout that finished while a page turn was animating.
@@ -213,6 +218,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         spreads.removeAll()
         curlTextures.removeAll()
         cancelCurl()
+        backs.removeAll()
         isTransitioning = false
 
         let pager: UIPageViewController
@@ -224,7 +230,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                 navigationOrientation: .horizontal,
                 options: [.spineLocation: NSNumber(value: spine.rawValue)]
             )
-            pager.isDoubleSided = mode.spread
+            // Double-sided both ways: a spread's pages back onto each other, and a single
+            // page gets a back of its own. One-sided, UIKit draws the back of a curling page
+            // as a translucent copy of its front, which glows on a dark page.
+            // With our own curl the pager never animates, so single pages need no back.
+            pager.isDoubleSided = curlView == nil || mode.spread
             // Edge taps are ours (they also follow links and toggle the controls); the
             // pager's own tap recognizers would turn the page a second time. With our own
             // curl, drags are ours too: the pager only holds the pages.
@@ -276,6 +286,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         pages.removeAll()
         spreads.removeAll()
         curlTextures.removeAll()
+        backs.removeAll()
         relayoutIfNeeded(force: true)
     }
 
@@ -420,6 +431,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                     if let page = controller as? PageViewController {
                         page.prepare(size: pageSize)
                         upcoming.append(page)
+                    } else if let back = controller as? BackPageViewController {
+                        back.prepare(size: pageSize)
                     } else if let spread = controller as? SpreadViewController {
                         spread.prepare(size: bounds)
                     }
@@ -544,7 +557,16 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }
     }
 
-    /// The first and last page controllers on screen.
+    /// The back of a single page in a curl.
+    private func back(of front: PageViewController) -> BackPageViewController {
+        let key = PageKey(layout: ObjectIdentifier(front.layout), page: front.ref.page)
+        if let cached = backs[key], cached.front === front { return cached }
+        let back = BackPageViewController(front: front, theme: theme)
+        backs[key] = back
+        return back
+    }
+
+    /// The first and last page controllers on screen (never a page's back).
     private func visiblePages() -> (first: PageViewController, last: PageViewController)? {
         guard let shown = pager?.viewControllers, let head = shown.first else { return nil }
         if let spread = head as? SpreadViewController { return (spread.left, spread.right) }
@@ -564,11 +586,20 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         pages = pages.filter { keep($0.value) }
         spreads = spreads.filter { keep($0.value.left) }
         curlTextures = curlTextures.filter { keep($0.value.page) }
+        backs = backs.filter { keep($0.value.front) }
     }
 
     /// The pages after (or before) what's showing, in the shape the pager expects.
     private func neighbours(of shown: [UIViewController], forward: Bool) -> [UIViewController]? {
         guard let pager, let mode else { return nil }
+        // A double-sided single page: the pager shows the front alone, but an animated turn
+        // takes the page that lands and the back of the sheet that curls. Forward, the current
+        // page curls away; backward, the previous page curls back down over it.
+        if mode.backed, curlView == nil {
+            guard let current = shown.first as? PageViewController,
+                  let next = step(fromFront: current, by: forward ? 1 : -1) else { return nil }
+            return [next, back(of: forward ? current : next)]
+        }
         if mode.turn == .curl, mode.spread {
             if forward {
                 guard let last = shown.last, let a = pageViewController(pager, viewControllerAfter: last),
@@ -633,6 +664,14 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     private func step(from controller: UIViewController, by direction: Int) -> UIViewController? {
+        // Single-page curl: front, back, next front. Backwards: front, the previous page's back.
+        if let back = controller as? BackPageViewController {
+            return direction > 0 ? step(fromFront: back.front, by: 1) : back.front
+        }
+        if mode?.backed == true, curlView == nil, let front = controller as? PageViewController {
+            if direction > 0 { return back(of: front) }
+            return step(fromFront: front, by: -1).map { back(of: $0) }
+        }
         if let spread = controller as? SpreadViewController {
             // Slide between spreads: two pages at a time, always a left page first.
             let start = direction > 0 ? spread.right : spread.left
@@ -640,25 +679,29 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             let first = next.page - next.page % 2
             return sheet(chapter: next.chapter, firstPage: first, layout: next.layout).first
         }
-        guard let current = controller as? PageViewController,
-              let next = page(from: current.ref.chapter, page: current.ref.page, layout: current.layout, step: direction)
-        else { return nil }
+        guard let current = controller as? PageViewController else { return nil }
+        return step(fromFront: current, by: direction)
+    }
+
+    /// The page `direction` pages from a page, across chapter edges once they're laid out.
+    private func step(fromFront current: PageViewController, by direction: Int) -> PageViewController? {
+        guard let next = page(from: current.ref.chapter, page: current.ref.page, layout: current.layout, step: direction) else { return nil }
         return pageController(chapter: next.chapter, page: next.page, layout: next.layout)
     }
 
     // MARK: - UIPageViewControllerDelegate
 
     /// Asked on every rotation, including the pretend ones iOS makes for app switcher snapshots.
-    /// Without an answer the curl pager falls back to a single-page spine, finds two pages
-    /// showing and throws, crashing the app. Keep the spine that matches what's showing; the
+    /// Without an answer the curl pager falls back to a one-sided single-page spine, finds two
+    /// controllers showing and throws, crashing the app. Keep the spine of the current mode; the
     /// choice between one page and a spread follows the size, in `relayoutIfNeeded`.
     func pageViewController(_ pageViewController: UIPageViewController, spineLocationFor orientation: UIInterfaceOrientation) -> UIPageViewController.SpineLocation {
-        let shown = pageViewController.viewControllers?.count ?? 0
-        // Nothing to match yet: keep the spine unchanged.
-        guard shown > 0 else { return pageViewController.spineLocation }
-        let twoPages = shown == 2
-        pageViewController.isDoubleSided = twoPages
-        return twoPages ? .mid : .min
+        // Nothing showing yet: keep the spine unchanged.
+        guard let mode, pageViewController === pager, pageViewController.viewControllers?.isEmpty == false else {
+            return pageViewController.spineLocation
+        }
+        pageViewController.isDoubleSided = mode.turn == .curl && (curlView == nil || mode.spread)
+        return mode.spread ? .mid : .min
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
