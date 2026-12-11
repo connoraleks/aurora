@@ -6,6 +6,8 @@ struct FriendsView: View {
     let api: AuroraAPI
     @State private var overview = FriendsOverview()
     @State private var activity: [FriendActivity] = []
+    @State private var readingNow: [ReadingNow] = []
+    @State private var me: UUID?
     @State private var loaded = false
     @State private var query = ""
     @State private var results: [Person] = []
@@ -19,6 +21,7 @@ struct FriendsView: View {
                     Text("Friends see your shelf and progress, even outside a club.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
+                    ReadingNowStrip(rows: readingNow)
                     findPeople
                     if !overview.incoming.isEmpty { requests }
                     activityCard
@@ -105,7 +108,11 @@ struct FriendsView: View {
                 VStack(spacing: 0) {
                     ForEach(activity) { a in
                         if let user = a.user, let book = a.book {
-                            ActivityRow(user: user, book: book, percent: a.percent, createdAt: a.createdAt)
+                            ActivityRow(user: user, book: book, percent: a.percent, createdAt: a.createdAt) {
+                                CheerBar(counts: CheerCount.tally(a.cheers, viewer: me)) { cheer, give in
+                                    toggleCheer(cheer, on: a.id, give: give)
+                                }
+                            }
                             if a.id != activity.last?.id { RowDivider() }
                         }
                     }
@@ -122,7 +129,7 @@ struct FriendsView: View {
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
                 ForEach(overview.friends) { link in
-                    PersonRowView(person: link.person)
+                    PersonRowView(person: link.person, reading: readingIds.contains(link.person.id))
                     if link.id != overview.friends.last?.id { RowDivider() }
                 }
                 if !overview.outgoing.isEmpty {
@@ -160,11 +167,18 @@ struct FriendsView: View {
 
     // MARK: Loading
 
+    private var readingIds: Set<UUID> { Set(readingNow.map(\.user.id)) }
+
     private func load() async {
         do {
             let o = try await api.friendsOverview()
             overview = o
-            activity = (try? await api.friendActivity(friendIds: o.friends.map(\.person.id))) ?? []
+            me = try? await api.currentUserId()
+            let ids = o.friends.map(\.person.id)
+            async let a = api.friendActivity(friendIds: ids)
+            async let r = api.readingNow(userIds: ids)
+            activity = (try? await a) ?? []
+            readingNow = (try? await r) ?? []
         } catch {
             if !loaded { self.error = "Couldn't load your friends. Pull to try again." }
         }
@@ -187,6 +201,24 @@ struct FriendsView: View {
         searching = false
     }
 
+    /// Updates the row right away, then saves; reloads only if saving fails.
+    private func toggleCheer(_ cheer: Cheer, on eventId: Int, give: Bool) {
+        guard let me, let index = activity.firstIndex(where: { $0.id == eventId }) else { return }
+        if give {
+            activity[index].cheers.append(CheerRow(emoji: cheer.rawValue, fromUser: me))
+        } else {
+            activity[index].cheers.removeAll { $0.emoji == cheer.rawValue && $0.fromUser == me }
+        }
+        Task {
+            do {
+                try await api.setCheer(cheer, on: eventId, given: give)
+            } catch {
+                self.error = "Couldn't send that cheer."
+                await load()
+            }
+        }
+    }
+
     private func act(_ work: @escaping () async throws -> Void) {
         Task {
             await perform($error, work)
@@ -195,28 +227,39 @@ struct FriendsView: View {
     }
 }
 
-/// "Sam is 40% through Piranesi" with the cover and when.
-struct ActivityRow: View {
+/// "Sam is 40% through Piranesi" with the cover and when, and cheers underneath.
+struct ActivityRow<Below: View>: View {
     let user: Person
     let book: BookSummary
     let percent: Double
     let createdAt: String
+    @ViewBuilder var below: () -> Below
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 34)
-            NavigationLink(value: PersonRoute(username: user.username)) {
-                (Text(user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
-                    + Text(percent >= 100 ? " finished " : " is \(Int(percent.rounded(.down)))% through ").foregroundColor(Theme.inkMuted)
-                    + Text(book.title).fontWeight(.semibold).foregroundColor(Theme.ink))
-                    .font(.subheadline)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 8) {
+                NavigationLink(value: PersonRoute(username: user.username)) {
+                    (Text(user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
+                        + Text(percent >= 100 ? " finished " : " is \(Int(percent.rounded(.down)))% through ").foregroundColor(Theme.inkMuted)
+                        + Text(book.title).fontWeight(.semibold).foregroundColor(Theme.ink)
+                        + Text(percent >= 100 ? " 🎉" : ""))
+                        .font(.subheadline)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                below()
             }
-            .buttonStyle(.plain)
             Text(Timestamp.short(createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
         }
         .padding(.vertical, 8)
+    }
+}
+
+extension ActivityRow where Below == EmptyView {
+    init(user: Person, book: BookSummary, percent: Double, createdAt: String) {
+        self.init(user: user, book: book, percent: percent, createdAt: createdAt, below: { EmptyView() })
     }
 }
 

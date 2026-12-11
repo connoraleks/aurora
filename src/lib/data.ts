@@ -3,6 +3,8 @@ import "server-only";
 import { cache } from "react";
 import { mergeChapters, type Chapter, type ChapterLists } from "@/domain/chapters";
 import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_COLUMNS, type UserSettings } from "@/domain/settings";
+import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
+import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 // Hand-written row shapes for what the UI reads today. Once a Supabase project exists,
@@ -265,6 +267,16 @@ export interface BookPage {
   nextMeeting: { id: string; title: string; starts_at: string; club_id: string } | null;
   /** Friends' and clubmates' ratings and reviews (RLS decides who), newest first. */
   reviews: BookReview[];
+  /** Series info (from a Hardcover import), with other books of the series already in the catalog. */
+  series: BookSeries | null;
+}
+
+export interface BookSeries {
+  series_name: string;
+  series_slug: string | null;
+  series_position: number | null;
+  series_count: number | null;
+  siblings: { id: string; title: string; cover_url: string | null; series_position: number | null }[];
 }
 
 export interface BookReview {
@@ -286,11 +298,42 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const { data: book } = await supabase.from("books").select(BOOK_COLUMNS).eq("id", bookId).maybeSingle();
   if (!book) return null;
 
-  const [shelf, clubReads] = await Promise.all([
+  const [shelf, clubReads, seriesRow] = await Promise.all([
     supabase.from("user_books").select(SHELF_COLUMNS).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle(),
     // RLS limits club_books to clubs the viewer belongs to.
     supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
+    supabase
+      .from("books")
+      .select("series_name, series_slug, series_position, series_count, hardcover_series_id")
+      .eq("id", bookId)
+      .maybeSingle(),
   ]);
+
+  let series: BookSeries | null = null;
+  const sr = seriesRow.data as
+    | { series_name: string | null; series_slug: string | null; series_position: number | string | null; series_count: number | null; hardcover_series_id: number | null }
+    | null;
+  if (sr?.series_name) {
+    const { data: siblings } = sr.hardcover_series_id
+      ? await supabase
+          .from("books")
+          .select("id, title, cover_url, series_position")
+          .eq("hardcover_series_id", sr.hardcover_series_id)
+          .neq("id", bookId)
+          .order("series_position", { ascending: true, nullsFirst: false })
+          .limit(12)
+      : { data: [] };
+    series = {
+      series_name: sr.series_name,
+      series_slug: sr.series_slug,
+      series_position: sr.series_position == null ? null : Number(sr.series_position),
+      series_count: sr.series_count,
+      siblings: ((siblings ?? []) as BookSeries["siblings"]).map((b) => ({
+        ...b,
+        series_position: b.series_position == null ? null : Number(b.series_position),
+      })),
+    };
+  }
 
   const clubBookIds = ((clubReads.data ?? []) as { id: string }[]).map((cr) => cr.id);
   const { data: nextMeeting } = clubBookIds.length
@@ -331,6 +374,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
     nextMeeting: (nextMeeting as BookPage["nextMeeting"]) ?? null,
     reviews: (reviews ?? []) as unknown as BookReview[],
+    series,
   };
 }
 
@@ -384,6 +428,26 @@ export async function getMembersProgress(bookId: string, userIds: string[]): Pro
     .eq("book_id", bookId)
     .in("user_id", userIds);
   return (data ?? []).map((r) => ({ ...r, progress_percent: Number(r.progress_percent) })) as MemberProgress[];
+}
+
+/** Everyone's place in a club read, with where they were a week ago (RLS leaves out private readers). */
+export async function getClubRace(clubBookId: string): Promise<RaceRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("club_race", { p_club_book: clubBookId });
+  type Row = { user_id: string; progress_percent: number | string; status: ShelfStatus; week_ago_percent: number | string };
+  return ((data ?? []) as Row[]).map((r) => ({
+    user_id: r.user_id,
+    percent: Number(r.progress_percent),
+    week_ago_percent: Number(r.week_ago_percent),
+    finished: r.status === "finished",
+  }));
+}
+
+/** Days read this week, books this year and streak for each clubmate whose reading you can see. */
+export async function getClubLeaderboard(clubId: string, timeZone: string): Promise<BoardRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("club_leaderboard", { p_club: clubId, p_tz: timeZone });
+  return rankBoard((data ?? []) as BoardRow[]);
 }
 
 // ---------------------------------------------------------------------------
@@ -701,6 +765,8 @@ export interface FriendActivity {
   created_at: string;
   user: PersonSummary | null;
   book: Pick<BookRow, "id" | "title" | "authors" | "cover_url"> | null;
+  /** Cheers on this entry (RLS hides any from people across a block). */
+  cheers: CheerRow[];
 }
 
 /** Recent progress from friends (RLS: shelves are visible to friends and clubmates). */
@@ -709,11 +775,65 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   const supabase = await createClient();
   const { data } = await supabase
     .from("progress_events")
-    .select(`id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url)`)
+    .select(
+      `id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(${PERSON}), book:books(id, title, authors, cover_url), cheers(emoji, from_user)`,
+    )
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
     .limit(limit);
-  return ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent) }));
+  return ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
+}
+
+export interface ReadingNowRow {
+  user: PersonSummary;
+  book: Pick<BookRow, "id" | "title" | "authors" | "cover_url">;
+  started_at: string;
+  updated_at: string;
+}
+
+/**
+ * Who has a book open in the app right now. RLS shows only people whose shelf you can see
+ * and who left "Show when I'm reading" on; stale heartbeats are dropped here.
+ */
+export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]> {
+  const viewer = await getViewer();
+  if (!viewer || userIds?.length === 0) return [];
+  const supabase = await createClient();
+  const since = new Date(Date.now() - PRESENCE_FRESH_SECONDS * 1000).toISOString();
+  let query = supabase
+    .from("reading_presence")
+    .select(`started_at, updated_at, user:profiles(${PERSON}), book:books(id, title, authors, cover_url)`)
+    .neq("user_id", viewer.id)
+    .gte("updated_at", since)
+    .order("started_at", { ascending: false })
+    .limit(30);
+  if (userIds) query = query.in("user_id", userIds);
+  const { data } = await query;
+  return ((data ?? []) as unknown as ReadingNowRow[]).filter((r) => r.user && r.book && isReadingNow(r.updated_at));
+}
+
+export interface CheerReceived {
+  id: string;
+  emoji: Cheer;
+  created_at: string;
+  from: PersonSummary | null;
+  event: { percent: number; book: Pick<BookRow, "id" | "title"> | null } | null;
+}
+
+/** Cheers other people gave your progress lately, newest first. */
+export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceived[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const supabase = await createClient();
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const { data } = await supabase
+    .from("cheers")
+    .select(`id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(percent, book:books(id, title))`)
+    .eq("to_user", viewer.id)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return ((data ?? []) as unknown as CheerReceived[]).filter((c) => c.from && isCheer(c.emoji));
 }
 
 export interface PersonPage {

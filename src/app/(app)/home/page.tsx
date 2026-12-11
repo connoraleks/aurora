@@ -5,13 +5,16 @@ import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
 import { WeekBars, describeAmount, streakText } from "@/components/stats";
+import { RingStack } from "@/components/daily-rings";
 import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { describeGoalPace } from "@/domain/stats";
-import { getMyClubs, getMyProfile, getMyShelf } from "@/lib/data";
+import { ReadingNowStrip } from "@/components/reading-now";
+import { CHEER_EMOJI } from "@/domain/social";
+import { getCheersForMe, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -37,13 +40,15 @@ function Chip({ children, href }: { children: React.ReactNode; href?: string }) 
 }
 
 export default async function HomePage() {
-  const [profile, clubs, shelf, viewer, supabase, timeZone] = await Promise.all([
+  const [profile, clubs, shelf, viewer, supabase, timeZone, readingNow, cheers] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
     getMyShelf(),
     getViewer(),
     createClient(),
     getViewerTimeZone(),
+    getReadingNow(),
+    getCheersForMe(),
   ]);
   const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
   const reading = shelf.filter((e) => e.status === "reading");
@@ -65,6 +70,10 @@ export default async function HomePage() {
         {stats && (
           <div className="flex flex-wrap gap-2">
             <Chip href="/stats">
+              <RingStack rings={stats.rings} size={20} stroke={3} />
+              {stats.rings[0].caption} today
+            </Chip>
+            <Chip href="/stats">
               {stats.streaks.current > 0 ? `🔥 ${stats.streaks.current}-day streak` : "Start a streak today"}
             </Chip>
             {stats.goal && (
@@ -76,7 +85,32 @@ export default async function HomePage() {
             {stats.thisWeek.activeDays > 0 && <Chip>{describeAmount(stats.thisWeek)} this week</Chip>}
           </div>
         )}
+        {cheers.length > 0 && (
+          <ul aria-label="Cheers for you" className="flex flex-col gap-1 text-sm text-ink-muted">
+            {cheers.slice(0, 3).map((c) => (
+              <li key={c.id}>
+                <span aria-hidden>{CHEER_EMOJI[c.emoji]}</span>{" "}
+                <Link href={`/people/${c.from!.username}`} className="font-semibold text-ink hover:text-accent">
+                  {c.from!.display_name.split(" ")[0]}
+                </Link>{" "}
+                cheered{" "}
+                {c.event?.book ? (
+                  <>
+                    your {c.event.percent >= 100 ? "finish of" : "progress in"}{" "}
+                    <Link href={`/books/${c.event.book.id}`} className="font-medium text-ink hover:text-accent">
+                      {c.event.book.title}
+                    </Link>
+                  </>
+                ) : (
+                  "your reading"
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </header>
+
+      <ReadingNowStrip rows={readingNow} />
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         {current ? (

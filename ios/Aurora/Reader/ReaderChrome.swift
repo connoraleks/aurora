@@ -102,6 +102,7 @@ struct ReaderContentsSheet: View {
     enum Tab: String, CaseIterable, Identifiable {
         case contents = "Contents"
         case bookmarks = "Bookmarks"
+        case words = "Words"
         var id: String { rawValue }
     }
 
@@ -115,6 +116,7 @@ struct ReaderContentsSheet: View {
                 switch tab {
                 case .contents: contents
                 case .bookmarks: bookmarks
+                case .words: words
                 }
             }
             .navigationTitle(model.title)
@@ -224,6 +226,35 @@ struct ReaderContentsSheet: View {
                 }
                 .onDelete { offsets in
                     model.remove(offsets.map { marks[$0] })
+                }
+            }
+            .listStyle(.plain)
+        }
+    }
+}
+
+extension ReaderContentsSheet {
+    @ViewBuilder
+    var words: some View {
+        let saved = model.savedWords
+        if saved.isEmpty {
+            ContentUnavailableView(
+                "No saved words yet",
+                systemImage: "character.book.closed",
+                description: Text("Press and hold a word on the page to look it up and save it.")
+            )
+        } else {
+            List {
+                ForEach(saved) { word in
+                    Button {
+                        isPresented = false
+                        model.go(to: word)
+                    } label: {
+                        SavedWordRow(word: word)
+                    }
+                }
+                .onDelete { offsets in
+                    model.remove(offsets.map { saved[$0] })
                 }
             }
             .listStyle(.plain)

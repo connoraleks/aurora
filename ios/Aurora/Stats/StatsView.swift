@@ -38,6 +38,24 @@ struct StatsView: View {
         VStack(alignment: .leading, spacing: 20) {
             Text(StatsCopy.streak(stats.streaks)).font(.subheadline).foregroundStyle(Theme.inkMuted)
 
+            if let rings = stats.rings, !rings.isEmpty {
+                DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20) { await shelf.refresh() }
+            }
+
+            NavigationLink {
+                SavedWordsView()
+            } label: {
+                HStack {
+                    Label("Saved words", systemImage: "character.book.closed")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.inkFaint)
+                }
+                .glassPanel()
+            }
+            .buttonStyle(.plain)
+
             HStack(spacing: 12) {
                 StatTile(label: "Streak", value: "\(stats.streaks.current)", hint: "Longest \(stats.streaks.longest)")
                 StatTile(label: "This week", value: stats.thisWeek.pages > 0 ? stats.thisWeek.pages.formatted() : DateFormatting.hours(stats.thisWeek.seconds),

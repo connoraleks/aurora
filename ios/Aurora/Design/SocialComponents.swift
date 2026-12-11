@@ -91,15 +91,15 @@ struct TagBadge: View {
 /// A person with photo, name and @handle; taps open their profile.
 struct PersonRowView<Actions: View>: View {
     let person: Person
+    /// Shows the green "reading now" ring.
+    var reading: Bool = false
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
         HStack(spacing: 12) {
             NavigationLink(value: PersonRoute(username: person.username)) {
                 HStack(spacing: 12) {
-                    AvatarImage(url: person.avatarUrl, name: person.displayName)
-                        .frame(width: 38, height: 38)
-                        .font(.system(size: 15))
+                    PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                         Text("@\(person.username)").font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
@@ -116,8 +116,8 @@ struct PersonRowView<Actions: View>: View {
 }
 
 extension PersonRowView where Actions == EmptyView {
-    init(person: Person) {
-        self.init(person: person, actions: { EmptyView() })
+    init(person: Person, reading: Bool = false) {
+        self.init(person: person, reading: reading, actions: { EmptyView() })
     }
 }
 
@@ -259,6 +259,99 @@ extension View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(message.wrappedValue ?? "")
+        }
+    }
+}
+
+// MARK: - Reading now and cheers
+
+/// A photo with the green "reading now" ring around it.
+struct PresenceAvatar: View {
+    let person: Person
+    var reading: Bool
+    var size: CGFloat = 38
+
+    var body: some View {
+        AvatarImage(url: person.avatarUrl, name: person.displayName)
+            .frame(width: size, height: size)
+            .font(.system(size: size * 0.4))
+            .padding(reading ? 3 : 0)
+            .overlay {
+                if reading {
+                    Circle().strokeBorder(Theme.success, lineWidth: 2.5)
+                }
+            }
+            .accessibilityLabel(reading ? "\(person.displayName), reading now" : person.displayName)
+    }
+}
+
+/// "Reading now": friends with a book open, as a horizontal row of ringed photos.
+struct ReadingNowStrip: View {
+    let rows: [ReadingNow]
+
+    var body: some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Circle().fill(Theme.success).frame(width: 7, height: 7)
+                    Text("READING NOW").font(.caption2.weight(.semibold)).tracking(2).foregroundStyle(Theme.inkFaint)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(rows) { row in
+                            NavigationLink(value: PersonRoute(username: row.user.username)) {
+                                HStack(spacing: 10) {
+                                    PresenceAvatar(person: row.user, reading: true, size: 34)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(row.user.displayName.split(separator: " ").first.map(String.init) ?? row.user.displayName)
+                                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                        Text(row.book.title).font(.caption).foregroundStyle(Theme.inkMuted)
+                                        Text(row.readingFor).font(.caption2).foregroundStyle(Theme.inkFaint)
+                                    }
+                                    .lineLimit(1)
+                                    .frame(width: 140, alignment: .leading)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 9)
+                                .glassPanel(padding: 0)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+    }
+}
+
+/// 👏 🔥 🎉 under a friend's progress. Tap to give, tap again to take back.
+struct CheerBar: View {
+    let counts: [CheerCount]
+    var onToggle: (Cheer, Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(counts) { c in
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    onToggle(c.cheer, !c.mine)
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(c.cheer.emoji)
+                        if c.count > 0 { Text("\(c.count)").font(.caption.monospacedDigit()) }
+                    }
+                    .font(.subheadline)
+                    .padding(.horizontal, 9)
+                    .frame(height: 28)
+                    .foregroundStyle(c.mine ? Theme.ink : Theme.inkMuted)
+                    .background(Capsule().fill(c.mine ? Theme.accentSoft : Color.clear))
+                    .overlay(Capsule().strokeBorder(c.mine ? Theme.accent : Theme.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(c.count > 0 ? "\(c.cheer.label), \(c.count)" : c.cheer.label)
+                .accessibilityAddTraits(c.mine ? .isSelected : [])
+            }
         }
     }
 }

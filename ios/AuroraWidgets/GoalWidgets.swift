@@ -66,7 +66,7 @@ struct ReadingGoalView: View {
                 .frame(width: 86, height: 86)
                 footer(goal)
             } else if entry.isSetUp {
-                SetupNote(text: "Set a yearly goal in Aurora's Stats tab.")
+                SetupNote(text: "Set a yearly goal in Book Worms' Stats tab.")
             } else {
                 SetupNote()
             }

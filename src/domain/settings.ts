@@ -24,6 +24,8 @@ export interface UserSettings {
   default_spoiler_shield: boolean;
   shelf_visibility: (typeof SHELF_VISIBILITY)[number];
   friend_requests_from: (typeof FRIEND_REQUESTS)[number];
+  /** Friends see a green ring on your photo while your book is open in the app. */
+  show_reading_now: boolean;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -35,10 +37,11 @@ export const DEFAULT_SETTINGS: UserSettings = {
   default_spoiler_shield: true,
   shelf_visibility: "friends_and_clubs",
   friend_requests_from: "everyone",
+  show_reading_now: true,
 };
 
 export const SETTINGS_COLUMNS =
-  "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from";
+  "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now";
 
 export const LABELS = {
   theme: { night: "Night", paper: "Paper", system: "Match device" },
@@ -75,6 +78,7 @@ export const settingsSchema = z.object({
   default_spoiler_shield: z.boolean(),
   shelf_visibility: z.enum(SHELF_VISIBILITY),
   friend_requests_from: z.enum(FRIEND_REQUESTS),
+  show_reading_now: z.boolean(),
 });
 
 export const MAX_GENRES = 12;

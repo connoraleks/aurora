@@ -23,6 +23,7 @@ import {
   type Streaks,
   type YearSummary,
 } from "@/domain/stats";
+import { DEFAULT_DAILY_GOAL, dailyRings, type Ring } from "@/domain/rings";
 
 export interface ReadingStats {
   timeZone: string;
@@ -40,6 +41,10 @@ export interface ReadingStats {
   goal: GoalPace | null;
   /** Time left and finish estimate for each book being read, by shelf entry id. */
   estimates: Record<string, FinishEstimate>;
+  /** Daily target in pages (listening minutes count as pages). */
+  dailyGoal: number;
+  /** Today, this week and streak rings. */
+  rings: Ring[];
 }
 
 // Plenty for years of daily logging; the query is the reader's own rows only.
@@ -78,7 +83,7 @@ export async function loadReadingStats(
   now: Date = new Date(),
 ): Promise<ReadingStats> {
   const year = Number(dayKey(now, timeZone).slice(0, 4));
-  const [shelfRes, eventsRes, goalRes] = await Promise.all([
+  const [shelfRes, eventsRes, goalRes, settingsRes] = await Promise.all([
     supabase
       .from("user_books")
       .select(
@@ -87,7 +92,9 @@ export async function loadReadingStats(
       .eq("user_id", userId),
     loadEvents(supabase, userId),
     supabase.from("reading_goals").select("books").eq("user_id", userId).eq("year", year).maybeSingle(),
+    supabase.from("user_settings").select("daily_goal_pages").eq("user_id", userId).maybeSingle(),
   ]);
+  const dailyGoal = (settingsRes.data as { daily_goal_pages: number } | null)?.daily_goal_pages ?? DEFAULT_DAILY_GOAL;
   if (shelfRes.error) throw shelfRes.error;
 
   type ShelfRow = {
@@ -131,15 +138,20 @@ export async function loadReadingStats(
   const yearStats = yearSummary(shelfStats, days, year);
   const target = (goalRes.data as { books: number } | null)?.books;
 
+  const streakInfo = streaks(days.keys(), today);
+  const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(today, i - 6);
+    return days.get(date) ?? { date, pages: 0, seconds: 0, percent: 0 };
+  });
+
   return {
     timeZone,
     today,
-    streaks: streaks(days.keys(), today),
+    streaks: streakInfo,
     thisWeek: totalsBetween(days, monday, today),
-    lastSevenDays: Array.from({ length: 7 }, (_, i) => {
-      const date = addDays(today, i - 6);
-      return days.get(date) ?? { date, pages: 0, seconds: 0, percent: 0 };
-    }),
+    lastSevenDays,
+    dailyGoal,
+    rings: dailyRings(lastSevenDays, today, streakInfo, dailyGoal),
     year: yearStats,
     heatmap: heatmap(days, today),
     allTime: {

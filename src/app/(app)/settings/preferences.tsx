@@ -227,6 +227,12 @@ export function PrivacySettings({ initial }: { initial: UserSettings }) {
         labels={LABELS.friend_requests_from}
         onChange={(friend_requests_from) => update({ friend_requests_from })}
       />
+      <Toggle
+        label="Show when I'm reading"
+        hint="People who can see your reading get a green ring on your photo while a book is open in the iPhone app."
+        checked={values.show_reading_now}
+        onChange={(show_reading_now) => update({ show_reading_now })}
+      />
       <p className="text-sm text-ink-muted">Your name, username, photo and bio are visible to people signed in to Book Worms.</p>
       {indicator}
     </div>

@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CheerButtons } from "@/components/cheer-buttons";
 import { PersonRow } from "@/components/person-row";
+import { ReadingNowStrip } from "@/components/reading-now";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { getFriendActivity, getFriendsOverview, searchPeople } from "@/lib/data";
+import { getFriendActivity, getFriendsOverview, getReadingNow, searchPeople } from "@/lib/data";
+import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "./actions";
 
 export const metadata: Metadata = { title: "Friends" };
@@ -29,8 +32,10 @@ function FriendshipButton({ id, op, label, variant = "ghost" }: { id: string; op
 export default async function FriendsPage({ searchParams }: PageProps<"/friends">) {
   const { q } = await searchParams;
   const query = typeof q === "string" ? q : "";
-  const [overview, results] = await Promise.all([getFriendsOverview(), searchPeople(query)]);
-  const activity = await getFriendActivity(overview.friends.map((f) => f.id));
+  const [overview, results, viewer] = await Promise.all([getFriendsOverview(), searchPeople(query), getViewer()]);
+  const friendIds = overview.friends.map((f) => f.id);
+  const [activity, readingNow] = await Promise.all([getFriendActivity(friendIds), getReadingNow(friendIds)]);
+  const readingIds = new Set(readingNow.map((r) => r.user.id));
   const known = new Set([...overview.friends, ...overview.incoming, ...overview.outgoing].map((p) => p.id));
 
   return (
@@ -38,6 +43,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
       <PageHeader eyebrow="Friends" title="Your reading friends" description="Friends see your shelf and progress, even outside a club." />
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-6">
+          <ReadingNowStrip rows={readingNow} />
           {overview.incoming.length > 0 && (
             <Card>
               <CardHeader>
@@ -67,16 +73,20 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                 <ul className="flex flex-col divide-y divide-line">
                   {activity.map((a) =>
                     a.user && a.book ? (
-                      <li key={a.id} className="flex items-center gap-3 py-3 text-sm">
+                      <li key={a.id} className="flex items-start gap-3 py-3 text-sm">
                         <BookCover title={a.book.title} authors={a.book.authors} src={a.book.cover_url} className="w-8" />
-                        <span className="min-w-0 flex-1">
-                          <Link href={`/people/${a.user.username}`} className="font-medium hover:text-accent">
-                            {a.user.display_name}
-                          </Link>{" "}
-                          {a.percent >= 100 ? "finished" : `is ${Math.floor(a.percent)}% through`}{" "}
-                          <Link href={`/books/${a.book.id}`} className="font-medium hover:text-accent">
-                            {a.book.title}
-                          </Link>
+                        <span className="flex min-w-0 flex-1 flex-col gap-2">
+                          <span>
+                            <Link href={`/people/${a.user.username}`} className="font-medium hover:text-accent">
+                              {a.user.display_name}
+                            </Link>{" "}
+                            {a.percent >= 100 ? "finished" : `is ${Math.floor(a.percent)}% through`}{" "}
+                            <Link href={`/books/${a.book.id}`} className="font-medium hover:text-accent">
+                              {a.book.title}
+                            </Link>
+                            {a.percent >= 100 && " 🎉"}
+                          </span>
+                          <CheerButtons eventId={a.id} cheers={a.cheers} viewerId={viewer?.id ?? null} />
                         </span>
                         <time dateTime={a.created_at} className="shrink-0 text-xs text-ink-faint">
                           {when.format(new Date(a.created_at))}
@@ -133,7 +143,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
               ) : (
                 <ul className="flex flex-col divide-y divide-line">
                   {overview.friends.map((p) => (
-                    <PersonRow key={p.id} person={p} />
+                    <PersonRow key={p.id} person={p} reading={readingIds.has(p.id)} />
                   ))}
                 </ul>
               )}

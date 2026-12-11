@@ -37,7 +37,7 @@ targets:
     info:
       path: Aurora/Info.plist
       properties:
-        CFBundleDisplayName: Aurora
+        CFBundleDisplayName: Book Worms
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -103,7 +103,7 @@ targets:
     info:
       path: AuroraWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Aurora
+        CFBundleDisplayName: Book Worms
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

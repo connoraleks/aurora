@@ -22,6 +22,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private(set) var allowsSpreads: Bool
     var onPositionChange: ((Position, PageInfo) -> Void)?
     var onTapCenter: (() -> Void)?
+    /// A long press on a word: Look Up and save it.
+    var onPickWord: ((PickedWord) -> Void)?
     /// Called just before a jump, while the reader is still at the place they're leaving.
     var onWillJump: (() -> Void)?
     /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
@@ -84,6 +86,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.delegate = self
         view.addGestureRecognizer(tap)
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+        press.minimumPressDuration = 0.45
+        view.addGestureRecognizer(press)
+        tap.require(toFail: press)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.willEnterForegroundNotification, object: nil)
     }
@@ -626,6 +632,18 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             goForward()
         } else {
             onTapCenter?()
+        }
+    }
+
+    @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        for page in shownPages where page.isViewLoaded && page.view.window != nil {
+            if var picked = page.word(at: gesture.location(in: page.view)) {
+                picked.rectInView = page.view.convert(picked.rectInView, to: view)
+                UISelectionFeedbackGenerator().selectionChanged()
+                onPickWord?(picked)
+                return
+            }
         }
     }
 

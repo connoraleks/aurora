@@ -31,6 +31,8 @@ struct AccountSettings: Codable, Equatable {
     var defaultSpoilerShield: Bool = true
     var shelfVisibility: String = "friends_and_clubs"
     var friendRequestsFrom: String = "everyone"
+    /// Friends see a green ring on your photo while a book is open in the reader.
+    var showReadingNow: Bool = true
 
     static let defaults = AccountSettings()
 
@@ -43,6 +45,22 @@ struct AccountSettings: Codable, Equatable {
         case defaultSpoilerShield = "default_spoiler_shield"
         case shelfVisibility = "shelf_visibility"
         case friendRequestsFrom = "friend_requests_from"
+        case showReadingNow = "show_reading_now"
+    }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? "night"
+        backdropStyle = try c.decodeIfPresent(String.self, forKey: .backdropStyle) ?? "cover"
+        backdropIntensity = try c.decodeIfPresent(Int.self, forKey: .backdropIntensity) ?? 100
+        defaultFormat = try c.decodeIfPresent(String.self, forKey: .defaultFormat)
+        progressUnit = try c.decodeIfPresent(String.self, forKey: .progressUnit) ?? "page"
+        defaultSpoilerShield = try c.decodeIfPresent(Bool.self, forKey: .defaultSpoilerShield) ?? true
+        shelfVisibility = try c.decodeIfPresent(String.self, forKey: .shelfVisibility) ?? "friends_and_clubs"
+        friendRequestsFrom = try c.decodeIfPresent(String.self, forKey: .friendRequestsFrom) ?? "everyone"
+        showReadingNow = try c.decodeIfPresent(Bool.self, forKey: .showReadingNow) ?? true
     }
 
     // Encode default_format even when nil, so "A mix" clears it.
@@ -56,13 +74,14 @@ struct AccountSettings: Codable, Equatable {
         try c.encode(defaultSpoilerShield, forKey: .defaultSpoilerShield)
         try c.encode(shelfVisibility, forKey: .shelfVisibility)
         try c.encode(friendRequestsFrom, forKey: .friendRequestsFrom)
+        try c.encode(showReadingNow, forKey: .showReadingNow)
     }
 }
 
 extension AuroraAPI {
     private static let profileColumns = "username, display_name, bio, avatar_url, favorite_genres, filter_profanity"
     private static let settingsColumns =
-        "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from"
+        "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now"
 
     func editableProfile() async throws -> EditableProfile {
         let userId = try await currentUserId()

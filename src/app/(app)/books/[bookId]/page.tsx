@@ -17,7 +17,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { displayText } from "@/domain/moderation";
 import { averageStars, formatStars, topMoods } from "@/domain/reviews";
 import { NewShelfForm } from "@/components/shelf-forms";
-import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookReview, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
+import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
+import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookReview, type BookSeries, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { deleteProgressEventAction, removeFromShelfAction, shelveBookAction, updateShelfAction } from "../actions";
 import { toggleShelfBookAction } from "../../shelf/actions";
@@ -114,7 +115,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
     getMyCollections(),
   ]);
   if (!page) notFound();
-  const { book, shelf, events, clubReads, nextMeeting, reviews } = page;
+  const { book, shelf, events, clubReads, nextMeeting, reviews, series } = page;
   const filterProfanity = me?.filter_profanity ?? true;
 
   const today = dayKey(new Date(), timeZone);
@@ -153,6 +154,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {series && <SeriesLine series={series} />}
           {clubReads.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {clubReads.map((cr) => (
@@ -467,4 +469,36 @@ function todayIso() {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
+}
+
+function SeriesLine({ series }: { series: BookSeries }) {
+  const label = describeSeries(series);
+  const url = hardcoverSeriesUrl(series.series_slug);
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-ink-muted">
+        {label}
+        {url && (
+          <>
+            {" · "}
+            <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink">
+              Series on Hardcover
+            </a>
+          </>
+        )}
+      </p>
+      {series.siblings.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {series.siblings.map((b) => (
+            <Link key={b.id} href={`/books/${b.id}`} title={b.title}>
+              <Badge>
+                {b.series_position != null ? `#${b.series_position} ` : ""}
+                {b.title}
+              </Badge>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

@@ -1,0 +1,124 @@
+import SwiftUI
+
+/// One of the three daily rings, computed by the server (src/domain/rings.ts).
+struct DailyRing: Decodable, Identifiable, Equatable {
+    let key: String
+    let label: String
+    let value: Int
+    let target: Int
+    let fraction: Double
+    let closed: Bool
+    let caption: String
+    var id: String { key }
+
+    var color: Color {
+        switch key {
+        case "today": return Theme.accent
+        case "week": return Color(red: 0.36, green: 0.69, blue: 0.45)
+        default: return Color(red: 0.91, green: 0.64, blue: 0.29)
+        }
+    }
+}
+
+extension AuroraAPI {
+    /// The daily target the Today ring fills toward, in pages.
+    func setDailyGoal(pages: Int) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable { let user_id: UUID; let daily_goal_pages: Int }
+        try await client
+            .from("user_settings")
+            .upsert(Row(user_id: userId, daily_goal_pages: min(500, max(1, pages))), onConflict: "user_id")
+            .execute()
+    }
+}
+
+/// Concentric rings, outermost first.
+struct RingStackView: View {
+    let rings: [DailyRing]
+    var size: CGFloat = 112
+    var lineWidth: CGFloat?
+
+    var body: some View {
+        let width = lineWidth ?? max(6, (size / 9).rounded())
+        let gap = max(2, (width / 4).rounded())
+        ZStack {
+            ForEach(Array(rings.enumerated()), id: \.element.id) { index, ring in
+                let inset = CGFloat(index) * (width + gap) + width / 2
+                if size / 2 - inset > width / 2 {
+                    Circle()
+                        .stroke(ring.color.opacity(0.18), lineWidth: width)
+                        .padding(inset)
+                    Circle()
+                        .trim(from: 0, to: max(0, min(1, ring.fraction)))
+                        .stroke(ring.color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .padding(inset)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityLabel(rings.map { "\($0.label): \($0.caption)" }.joined(separator: ". "))
+    }
+}
+
+/// The rings with a legend, and a way to change the daily goal.
+struct DailyRingsPanel: View {
+    let api: AuroraAPI
+    let rings: [DailyRing]
+    let dailyGoal: Int
+    let onChange: () async -> Void
+    @State private var editing = false
+    @State private var draft = 20
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Daily rings").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                Spacer()
+                Button("Daily goal") { draft = dailyGoal; editing = true }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            HStack(spacing: 18) {
+                RingStackView(rings: rings, size: 104)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(rings) { ring in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Circle().fill(ring.color).frame(width: 9, height: 9)
+                            Text(ring.label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                            Text(ring.caption + (ring.closed ? " ✓" : ""))
+                                .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                        }
+                    }
+                }
+            }
+        }
+        .glassPanel()
+        .sheet(isPresented: $editing) {
+            NavigationStack {
+                Form {
+                    Stepper(value: $draft, in: 1...500, step: 5) {
+                        Text("\(draft) pages a day")
+                    }
+                    Text("A minute of listening counts as a page.").font(.footnote).foregroundStyle(.secondary)
+                }
+                .navigationTitle("Daily goal")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editing = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            Task {
+                                try? await api.setDailyGoal(pages: draft)
+                                editing = false
+                                await onChange()
+                            }
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.height(240)])
+        }
+    }
+}

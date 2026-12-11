@@ -81,6 +81,22 @@ final class PageViewController: UIViewController {
         return pageView.link(at: view.convert(pointInView, to: pageView))
     }
 
+    /// The word under a point in this page's view, for Look Up and saved words.
+    func word(at pointInView: CGPoint) -> PickedWord? {
+        guard let pageView, let hit = pageView.word(at: view.convert(pointInView, to: pageView)) else { return nil }
+        let map = layout.text.offsetMap
+        let start = map.canonical(fromRendered: hit.range.location)
+        let end = map.canonical(fromRendered: NSMaxRange(hit.range))
+        return PickedWord(
+            word: hit.word,
+            sentence: hit.sentence,
+            chapter: ref.chapter,
+            offset: start,
+            length: max(hit.word.utf16.count, end - start),
+            rectInView: pageView.convert(hit.rect, to: view)
+        )
+    }
+
     // Selection comes in phase C (for example a UITextView swapped in on long press); until
     // then pages have none, and taps always turn pages or follow links.
     var hasSelection: Bool { false }
@@ -125,6 +141,24 @@ final class PageTextView: UIView {
             return storage.attributedSubstring(from: characters).string
         }
         set {}
+    }
+
+    /// The word under a point (in storage offsets), with its sentence and box, if any.
+    func word(at point: CGPoint) -> (word: String, range: NSRange, sentence: String, rect: CGRect)? {
+        guard bounds.contains(point), let storage = manager.textStorage, storage.length > 0 else { return nil }
+        let range = glyphRange
+        guard range.length > 0 else { return nil }
+        let glyph = manager.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: nil)
+        guard NSLocationInRange(glyph, range) else { return nil }
+        let box = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
+        guard box.insetBy(dx: -6, dy: -6).contains(point) else { return nil }
+        let index = manager.characterIndexForGlyph(at: glyph)
+        let text = storage.string as NSString
+        guard index < text.length else { return nil }
+        guard let found = PickedWord.find(in: text, at: index) else { return nil }
+        let wordGlyphs = manager.glyphRange(forCharacterRange: found.range, actualCharacterRange: nil)
+        let rect = manager.boundingRect(forGlyphRange: NSIntersectionRange(wordGlyphs, range), in: container)
+        return (found.word, found.range, found.sentence, rect)
     }
 
     /// The link under a point in this view, if any.
@@ -246,5 +280,42 @@ final class SpreadViewController: UIViewController {
         let half = (view.bounds.width / 2).rounded(.down)
         left.view.frame = CGRect(x: 0, y: 0, width: half, height: view.bounds.height)
         right.view.frame = CGRect(x: half, y: 0, width: view.bounds.width - half, height: view.bounds.height)
+    }
+}
+
+/// A word the reader long-pressed: what it says, the sentence around it, and where it is.
+struct PickedWord: Equatable {
+    var word: String
+    var sentence: String
+    var chapter: Int
+    /// Canonical offset and length, like bookmark positions.
+    var offset: Int
+    var length: Int
+    var rectInView: CGRect
+
+    /// The word containing `index` in `text`, with its sentence. Nil on spaces and punctuation.
+    static func find(in text: NSString, at index: Int) -> (word: String, range: NSRange, sentence: String)? {
+        guard index >= 0, index < text.length else { return nil }
+        let paragraph = text.paragraphRange(for: NSRange(location: index, length: 0))
+        var hit: (String, NSRange)?
+        text.enumerateSubstrings(in: paragraph, options: .byWords) { word, range, _, stop in
+            if NSLocationInRange(index, range), let word {
+                hit = (word, range)
+                stop.pointee = true
+            } else if range.location > index {
+                stop.pointee = true
+            }
+        }
+        guard let (word, range) = hit, word.contains(where: \.isLetter) else { return nil }
+        var sentence = ""
+        text.enumerateSubstrings(in: paragraph, options: .bySentences) { piece, sentenceRange, _, stop in
+            if NSLocationInRange(index, sentenceRange), let piece {
+                sentence = piece
+                stop.pointee = true
+            }
+        }
+        sentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        if sentence.count > 400 { sentence = String(sentence.prefix(400)) + "…" }
+        return (word, range, sentence)
     }
 }
