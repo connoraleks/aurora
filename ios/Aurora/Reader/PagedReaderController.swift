@@ -301,6 +301,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     func goBackward() { turn(forward: false) }
 
     private func turn(forward: Bool, retried: Bool = false) {
+        // Tapping again mid-turn lands that turn at once and starts the next, so pages can
+        // be flipped through as fast as the reader taps.
+        finishAnimatedCurl()
         guard !isTransitioning, let pager, let mode, let shown = pager.viewControllers, !shown.isEmpty else { return }
         guard let next = neighbours(of: shown, forward: forward) else {
             // The next chapter isn't laid out yet: wait for it once, then turn.
@@ -319,10 +322,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             turn.grabY = height * 0.82
             if turn.startsTurned {
                 turn.finger = CGPoint(x: -width, y: turn.grabY)
-                animate(&turn, to: CGPoint(x: width, y: turn.grabY), duration: 0.5, arc: height * 0.05, easeIn: true, turnsOver: false)
+                animate(&turn, to: CGPoint(x: width, y: turn.grabY), duration: 0.34, arc: height * 0.05, easeIn: true, turnsOver: false)
             } else {
                 turn.finger = CGPoint(x: width, y: turn.grabY)
-                animate(&turn, to: CGPoint(x: -width, y: turn.grabY), duration: 0.5, arc: height * 0.05, easeIn: true, turnsOver: true)
+                animate(&turn, to: CGPoint(x: -width, y: turn.grabY), duration: 0.34, arc: height * 0.05, easeIn: true, turnsOver: true)
             }
             activeTurn = turn
             startCurl()
@@ -852,6 +855,12 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         runDeferredShow()
     }
 
+    /// Lands a turn that's animating on its own (after a tap or a release) where it was heading.
+    private func finishAnimatedCurl() {
+        guard let animation = activeTurn?.animation else { return }
+        endCurl(turnedOver: animation.turnsOver)
+    }
+
     /// Puts a turn in progress back where it started (rotating, leaving the app, new layout).
     private func cancelCurl() {
         guard let turn = activeTurn else { return }
@@ -861,6 +870,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
         switch gesture.state {
         case .began:
+            finishAnimatedCurl()
             guard activeTurn == nil, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
             let velocity = gesture.velocity(in: view)
             let translation = gesture.translation(in: view)
@@ -889,7 +899,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             let target = CGPoint(x: over ? -width : width, y: turn.grabY)
             // Quick when flicked, never sluggish.
             let distance = abs(target.x - turn.finger.x)
-            let duration = min(0.42, max(0.16, Double(distance / max(abs(velocity), 1400))))
+            let duration = min(0.32, max(0.14, Double(distance / max(abs(velocity), 1400))))
             animate(&turn, to: target, duration: duration, arc: 0, easeIn: false, turnsOver: over)
             activeTurn = turn
         default:
@@ -969,7 +979,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === curlPan {
             // Sideways drags turn pages, in curl mode.
-            guard mode?.turn == .curl, !isTransitioning else { return false }
+            // A turn that's only animating now (not being dragged) can be cut short by a new drag.
+            let animating = activeTurn?.animation != nil
+            guard mode?.turn == .curl, !isTransitioning || animating else { return false }
             let velocity = curlPan.velocity(in: view)
             return abs(velocity.x) > abs(velocity.y)
         }
