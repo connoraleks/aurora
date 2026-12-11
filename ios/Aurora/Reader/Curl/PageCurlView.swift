@@ -27,7 +27,7 @@ private struct QuadParams {
 }
 
 /// How a turn looks on one theme. Light pages get a soft shadow and sheen, like paper; dark
-/// pages get almost none, and a back that's lifted just off black so the turning page reads.
+/// pages get no added light at all.
 struct CurlLighting: Equatable {
     var sheen: Float
     var shade: Float
@@ -37,9 +37,11 @@ struct CurlLighting: Equatable {
 
     init(theme: ReaderTheme) {
         if theme.isDark {
-            sheen = 0.07
+            // No light added at all: any sheen or lifted grey reads as a glow on black. The
+            // turning page shows by its print showing through and the bend's shading.
+            sheen = 0
             shade = 0.5
-            backLift = 0.06
+            backLift = 0
             shadow = 0.6
             seeThrough = 0.16
         } else {

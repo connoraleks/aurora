@@ -71,11 +71,13 @@ final class PageCurlTests: XCTestCase {
         XCTAssertTrue(CurlGeometry.shouldTurnOver(fingerX: -100, velocityX: 50, width: 466))
     }
 
-    func testDarkPagesGetAFaintSheen() {
+    func testDarkPagesGetNoAddedLight() {
         let night = CurlLighting(theme: .night)
         let paper = CurlLighting(theme: .paper)
-        XCTAssertLessThan(night.sheen, paper.sheen)
-        XCTAssertLessThanOrEqual(night.sheen, 0.1)
+        // Nothing added to a black page: no sheen and no lifted back.
+        XCTAssertEqual(night.sheen, 0)
+        XCTAssertEqual(night.backLift, 0)
+        XCTAssertGreaterThan(paper.sheen, 0)
         XCTAssertEqual(paper.backLift, 0)
     }
 
