@@ -1,3 +1,4 @@
+import Metal
 import ReaderKit
 import UIKit
 
@@ -32,7 +33,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private struct Mode: Equatable {
         var turn: PageTurn
         var spread: Bool
-        /// A single-page curl: each page has a back (`BackPageViewController`), so the curling
+        /// A single-page curl with UIKit's animation: each page has a back (`BackPageViewController`), so the curling
         /// page shows paper instead of UIKit's see-through, whitish copy of its front.
         var backed: Bool { turn == .curl && !spread }
     }
@@ -68,6 +69,54 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// Chapters being laid out because the reader reached their edge.
     private var awaitedChapters: Set<Int> = []
 
+    /// Draws curl turns (nil where Metal isn't available: UIKit's curl is used instead).
+    private var curlView: PageCurlView?
+    private let curlPan = UIPanGestureRecognizer()
+    /// The page turn being dragged or animated.
+    private var activeTurn: CurlTurn?
+    private var displayLink: CADisplayLink?
+    /// Pictures of the pages on screen and either side, ready to turn.
+    private var curlTextures: [ObjectIdentifier: CurlTexture] = [:]
+
+    private struct CurlTexture {
+        let page: PageViewController
+        let size: CGSize
+        let insets: UIEdgeInsets
+        let texture: MTLTexture
+    }
+
+    /// One turn of a page, in the turning sheet's space (see `CurlState`).
+    private struct CurlTurn {
+        let forward: Bool
+        /// What the pager shows once the turn completes.
+        let next: [UIViewController]
+        let sheetSize: CGSize
+        let spineX: CGFloat
+        let direction: CGFloat
+        /// A single page going back: the previous page starts turned over and comes down flat.
+        let startsTurned: Bool
+        var grabY: CGFloat
+        /// Where the grabbed point of the free edge is.
+        var finger: CGPoint
+        var animation: CurlAnimation?
+
+        /// Screen points to the sheet's space.
+        func sheetVector(_ vector: CGPoint) -> CGPoint { CGPoint(x: vector.x * direction, y: vector.y) }
+        func sheetPoint(_ point: CGPoint) -> CGPoint { CGPoint(x: (point.x - spineX) * direction, y: point.y) }
+    }
+
+    private struct CurlAnimation {
+        let from: CGPoint
+        let to: CGPoint
+        let start: CFTimeInterval
+        let duration: CFTimeInterval
+        /// How far the grabbed point rises mid-way (a tap's turn leans a little, like a hand's).
+        let arc: CGFloat
+        let easeIn: Bool
+        /// Whether the sheet ends turned over.
+        let turnsOver: Bool
+    }
+
     init(session: BookSession, style: TextStyle, theme: ReaderTheme, pageTurn: PageTurn = .curl, allowsSpreads: Bool = true) {
         self.session = session
         self.style = style
@@ -90,17 +139,34 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         press.minimumPressDuration = 0.45
         view.addGestureRecognizer(press)
         tap.require(toFail: press)
+        if let curl = PageCurlView(frame: view.bounds, theme: theme) {
+            curl.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            curl.isHidden = true
+            view.addSubview(curl)
+            curlView = curl
+            curlPan.addTarget(self, action: #selector(handlePan(_:)))
+            curlPan.delegate = self
+            curlPan.maximumNumberOfTouches = 1
+            view.addGestureRecognizer(curlPan)
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(willResignActive), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.willEnterForegroundNotification, object: nil)
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
+        cancelCurl()
         // Rotating, folding and unfolding: check again once the new size has settled, in case a
         // layout pass during the animation saw the old bounds.
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.relayoutIfNeeded(force: false)
         }
+    }
+
+    /// Leaving the app mid-turn puts the page back.
+    @objc private func willResignActive() {
+        cancelCurl()
     }
 
     /// Catches up on a size change that happened while the app was in the background.
@@ -150,6 +216,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }
         pages.removeAll()
         spreads.removeAll()
+        curlTextures.removeAll()
+        cancelCurl()
         backs.removeAll()
         isTransitioning = false
 
@@ -165,11 +233,13 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             // Double-sided both ways: a spread's pages back onto each other, and a single
             // page gets a back of its own. One-sided, UIKit draws the back of a curling page
             // as a translucent copy of its front, which glows on a dark page.
-            pager.isDoubleSided = true
+            // With our own curl the pager never animates, so single pages need no back.
+            pager.isDoubleSided = curlView == nil || mode.spread
             // Edge taps are ours (they also follow links and toggle the controls); the
-            // pager's own tap recognizers would turn the page a second time.
-            for recognizer in pager.gestureRecognizers where recognizer is UITapGestureRecognizer {
-                recognizer.isEnabled = false
+            // pager's own tap recognizers would turn the page a second time. With our own
+            // curl, drags are ours too: the pager only holds the pages.
+            for recognizer in pager.gestureRecognizers {
+                recognizer.isEnabled = curlView == nil && !(recognizer is UITapGestureRecognizer)
             }
         case .slide:
             pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 0])
@@ -210,9 +280,12 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         guard isViewLoaded else { return }
         view.backgroundColor = theme.background.platformColor
         pager?.view.backgroundColor = theme.background.platformColor
+        cancelCurl()
+        curlView?.theme = theme
         session.invalidateLayouts()
         pages.removeAll()
         spreads.removeAll()
+        curlTextures.removeAll()
         backs.removeAll()
         relayoutIfNeeded(force: true)
     }
@@ -228,6 +301,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     func goBackward() { turn(forward: false) }
 
     private func turn(forward: Bool, retried: Bool = false) {
+        // Tapping again mid-turn lands that turn at once and starts the next, so pages can
+        // be flipped through as fast as the reader taps.
+        finishAnimatedCurl()
         guard !isTransitioning, let pager, let mode, let shown = pager.viewControllers, !shown.isEmpty else { return }
         guard let next = neighbours(of: shown, forward: forward) else {
             // The next chapter isn't laid out yet: wait for it once, then turn.
@@ -236,6 +312,23 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                 _ = await session.layout(at: edge, style: style, theme: theme, pageSize: pageSize)
                 turn(forward: forward, retried: true)
             }
+            return
+        }
+        if mode.turn == .curl, curlView != nil {
+            guard var turn = beginCurl(forward: forward, next: next) else { return }
+            let width = turn.sheetSize.width
+            let height = turn.sheetSize.height
+            // As if turned by a hand near the bottom of the page.
+            turn.grabY = height * 0.82
+            if turn.startsTurned {
+                turn.finger = CGPoint(x: -width, y: turn.grabY)
+                animate(&turn, to: CGPoint(x: width, y: turn.grabY), duration: 0.34, arc: height * 0.05, easeIn: true, turnsOver: false)
+            } else {
+                turn.finger = CGPoint(x: width, y: turn.grabY)
+                animate(&turn, to: CGPoint(x: -width, y: turn.grabY), duration: 0.34, arc: height * 0.05, easeIn: true, turnsOver: true)
+            }
+            activeTurn = turn
+            startCurl()
             return
         }
         isTransitioning = true
@@ -335,10 +428,12 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             let pageSize = mode.spread && mode.turn == .curl
                 ? CGSize(width: (bounds.width / 2).rounded(.down), height: bounds.height)
                 : bounds
+            var upcoming: [PageViewController] = []
             for forward in [true, false] {
                 for controller in neighbours(of: shown, forward: forward) ?? [] {
                     if let page = controller as? PageViewController {
                         page.prepare(size: pageSize)
+                        upcoming.append(page)
                     } else if let back = controller as? BackPageViewController {
                         back.prepare(size: pageSize)
                     } else if let spread = controller as? SpreadViewController {
@@ -346,6 +441,22 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
                     }
                 }
             }
+            guard mode.turn == .curl, curlView != nil else { return }
+            // Pictures of these pages and the ones showing, ready for a turn either way.
+            let wanted = shownPages + upcoming
+            let keep = Set(wanted.map(ObjectIdentifier.init))
+            curlTextures = curlTextures.filter { keep.contains($0.key) }
+            warmCurlTextures(wanted, size: pageSize, token: token)
+        }
+    }
+
+    /// Makes the pictures one page per run loop pass, so no single frame pays for them all.
+    private func warmCurlTextures(_ queue: [PageViewController], size: CGSize, token: Int) {
+        guard let page = queue.first else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, token == generation, !isTransitioning, mode?.turn == .curl else { return }
+            _ = curlTexture(page, size: size)
+            warmCurlTextures(Array(queue.dropFirst()), size: size, token: token)
         }
     }
 
@@ -477,6 +588,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }
         pages = pages.filter { keep($0.value) }
         spreads = spreads.filter { keep($0.value.left) }
+        curlTextures = curlTextures.filter { keep($0.value.page) }
         backs = backs.filter { keep($0.value.front) }
     }
 
@@ -486,7 +598,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // A double-sided single page: the pager shows the front alone, but an animated turn
         // takes the page that lands and the back of the sheet that curls. Forward, the current
         // page curls away; backward, the previous page curls back down over it.
-        if mode.backed {
+        if mode.backed, curlView == nil {
             guard let current = shown.first as? PageViewController,
                   let next = step(fromFront: current, by: forward ? 1 : -1) else { return nil }
             return [next, back(of: forward ? current : next)]
@@ -559,7 +671,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         if let back = controller as? BackPageViewController {
             return direction > 0 ? step(fromFront: back.front, by: 1) : back.front
         }
-        if mode?.backed == true, let front = controller as? PageViewController {
+        if mode?.backed == true, curlView == nil, let front = controller as? PageViewController {
             if direction > 0 { return back(of: front) }
             return step(fromFront: front, by: -1).map { back(of: $0) }
         }
@@ -591,7 +703,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         guard let mode, pageViewController === pager, pageViewController.viewControllers?.isEmpty == false else {
             return pageViewController.spineLocation
         }
-        pageViewController.isDoubleSided = mode.turn == .curl
+        pageViewController.isDoubleSided = mode.turn == .curl && (curlView == nil || mode.spread)
         return mode.spread ? .mid : .min
     }
 
@@ -603,6 +715,208 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         isTransitioning = false
         if completed { didLand() }
         runDeferredShow()
+    }
+
+    // MARK: - Curl
+
+    /// A picture of a page to turn, made once and kept while the page stays near.
+    private func curlTexture(_ page: PageViewController, size: CGSize) -> MTLTexture? {
+        guard let curlView else { return nil }
+        // A page on screen is pictured at the size it's shown at.
+        let size = page.isViewLoaded && page.view.window != nil ? page.view.bounds.size : size
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        let key = ObjectIdentifier(page)
+        if let cached = curlTextures[key], cached.page === page, cached.size == size, cached.insets == page.insets {
+            return cached.texture
+        }
+        guard let texture = curlView.texture(of: page, size: size) else { return nil }
+        curlTextures[key] = CurlTexture(page: page, size: size, insets: page.insets, texture: texture)
+        return texture
+    }
+
+    /// Sets up the curl view for a turn to `next` and covers the pages with it.
+    private func beginCurl(forward: Bool, next: [UIViewController]) -> CurlTurn? {
+        guard let curlView, let pager, let mode, mode.turn == .curl, !isTransitioning,
+              let shown = pager.viewControllers else { return nil }
+        let current = shown.compactMap { $0 as? PageViewController }
+        let incoming = next.compactMap { $0 as? PageViewController }
+        let bounds = view.bounds
+        let scene: CurlScene
+        let turn: CurlTurn
+        if mode.spread {
+            guard current.count == 2, incoming.count == 2 else { return nil }
+            let half = (bounds.width / 2).rounded(.down)
+            let left = CGRect(x: 0, y: 0, width: half, height: bounds.height)
+            let right = CGRect(x: half, y: 0, width: bounds.width - half, height: bounds.height)
+            let pageSize = left.size
+            // Forward, the right page turns over onto the left, showing the next spread's left
+            // page on its back; backward, the left page turns onto the right, mirrored.
+            let sheet = forward ? current[1] : current[0]
+            let back = forward ? incoming[0] : incoming[1]
+            let under = forward ? incoming[1] : incoming[0]
+            let still = forward ? current[0] : current[1]
+            guard let sheetTexture = curlTexture(sheet, size: pageSize),
+                  let backTexture = curlTexture(back, size: pageSize),
+                  let underTexture = curlTexture(under, size: pageSize),
+                  let stillTexture = curlTexture(still, size: pageSize) else { return nil }
+            let sheetRect = forward ? right : left
+            scene = CurlScene(
+                spineX: half,
+                direction: forward ? 1 : -1,
+                sheetSize: sheetRect.size,
+                front: sheetTexture,
+                back: backTexture,
+                under: (underTexture, sheetRect),
+                still: (stillTexture, forward ? left : right)
+            )
+            turn = CurlTurn(forward: forward, next: next, sheetSize: sheetRect.size, spineX: half, direction: forward ? 1 : -1,
+                            startsTurned: false, grabY: 0, finger: CGPoint(x: sheetRect.width, y: 0), animation: nil)
+        } else {
+            guard let page = current.first, let other = incoming.first,
+                  let pageTexture = curlTexture(page, size: bounds.size),
+                  let otherTexture = curlTexture(other, size: bounds.size) else { return nil }
+            // Forward, this page turns over, uncovering the next. Backward, the previous page
+            // comes back down over this one.
+            scene = CurlScene(
+                spineX: 0,
+                direction: 1,
+                sheetSize: bounds.size,
+                front: forward ? pageTexture : otherTexture,
+                back: nil,
+                under: (forward ? otherTexture : pageTexture, bounds),
+                still: nil
+            )
+            turn = CurlTurn(forward: forward, next: next, sheetSize: bounds.size, spineX: 0, direction: 1,
+                            startsTurned: !forward, grabY: 0, finger: CGPoint(x: forward ? bounds.width : -bounds.width, y: 0), animation: nil)
+        }
+        curlView.frame = bounds
+        curlView.scene = scene
+        isTransitioning = true
+        return turn
+    }
+
+    /// Shows the first frame of the turn and starts drawing every frame.
+    private func startCurl() {
+        guard let curlView, let turn = activeTurn else { return }
+        curlView.state = CurlGeometry.state(finger: turn.finger, grabY: turn.grabY, size: turn.sheetSize)
+        // The first frame lands together with the curl view appearing: no blank frame.
+        curlView.presentsWithTransaction = true
+        curlView.render()
+        curlView.presentsWithTransaction = false
+        curlView.isHidden = false
+        displayLink?.invalidate()
+        let link = CADisplayLink(target: self, selector: #selector(curlFrame(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func animate(_ turn: inout CurlTurn, to target: CGPoint, duration: CFTimeInterval, arc: CGFloat, easeIn: Bool, turnsOver: Bool) {
+        turn.animation = CurlAnimation(from: turn.finger, to: target, start: CACurrentMediaTime(), duration: duration, arc: arc, easeIn: easeIn, turnsOver: turnsOver)
+    }
+
+    @objc private func curlFrame(_ link: CADisplayLink) {
+        guard var turn = activeTurn, let curlView else {
+            link.invalidate()
+            return
+        }
+        var finished: Bool?
+        if let animation = turn.animation {
+            let t = min(1, max(0, (CACurrentMediaTime() - animation.start) / max(animation.duration, 0.001)))
+            let eased = animation.easeIn ? t * t * (3 - 2 * t) : 1 - pow(1 - t, 3)
+            let e = CGFloat(eased)
+            turn.finger = CGPoint(
+                x: animation.from.x + (animation.to.x - animation.from.x) * e,
+                y: animation.from.y + (animation.to.y - animation.from.y) * e - animation.arc * sin(.pi * e)
+            )
+            if t >= 1 { finished = animation.turnsOver }
+        }
+        activeTurn = turn
+        curlView.state = CurlGeometry.state(finger: turn.finger, grabY: turn.grabY, size: turn.sheetSize)
+        curlView.render()
+        if let finished { endCurl(turnedOver: finished) }
+    }
+
+    /// Ends the turn: lands on the new pages if it completed, and hands back to the real pages.
+    private func endCurl(turnedOver: Bool) {
+        guard let turn = activeTurn else { return }
+        displayLink?.invalidate()
+        displayLink = nil
+        activeTurn = nil
+        // A page going forward completes by turning over; a single page coming back, by lying flat.
+        let completed = turn.startsTurned ? !turnedOver : turnedOver
+        if completed, let pager {
+            pager.setViewControllers(turn.next, direction: turn.forward ? .forward : .reverse, animated: false)
+        }
+        curlView?.isHidden = true
+        curlView?.scene = nil
+        isTransitioning = false
+        if completed { didLand() }
+        runDeferredShow()
+    }
+
+    /// Lands a turn that's animating on its own (after a tap or a release) where it was heading.
+    private func finishAnimatedCurl() {
+        guard let animation = activeTurn?.animation else { return }
+        endCurl(turnedOver: animation.turnsOver)
+    }
+
+    /// Puts a turn in progress back where it started (rotating, leaving the app, new layout).
+    private func cancelCurl() {
+        guard let turn = activeTurn else { return }
+        endCurl(turnedOver: turn.startsTurned)
+    }
+
+    @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            finishAnimatedCurl()
+            guard activeTurn == nil, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
+            let velocity = gesture.velocity(in: view)
+            let translation = gesture.translation(in: view)
+            let forward = (abs(velocity.x) > 1 ? velocity.x : translation.x) < 0
+            guard let next = neighbours(of: shown, forward: forward) else {
+                // The next chapter is still being laid out; it's offered once it's ready.
+                if let edge = edgeChapter(of: shown, forward: forward) { awaitLayout(of: edge) }
+                return
+            }
+            guard var turn = beginCurl(forward: forward, next: next) else { return }
+            let down = CGPoint(x: gesture.location(in: view).x - translation.x, y: gesture.location(in: view).y - translation.y)
+            turn.grabY = min(max(down.y, 0), turn.sheetSize.height)
+            activeTurn = turn
+            followFinger(translation)
+            startCurl()
+        case .changed:
+            guard activeTurn?.animation == nil else { return }
+            followFinger(gesture.translation(in: view))
+        case .ended, .cancelled, .failed:
+            guard var turn = activeTurn, turn.animation == nil else { return }
+            let width = turn.sheetSize.width
+            let velocity = turn.sheetVector(gesture.velocity(in: view)).x
+            let over = gesture.state == .ended
+                ? CurlGeometry.shouldTurnOver(fingerX: turn.finger.x, velocityX: velocity, width: width)
+                : turn.startsTurned
+            let target = CGPoint(x: over ? -width : width, y: turn.grabY)
+            // Quick when flicked, never sluggish.
+            let distance = abs(target.x - turn.finger.x)
+            let duration = min(0.32, max(0.14, Double(distance / max(abs(velocity), 1400))))
+            animate(&turn, to: target, duration: duration, arc: 0, easeIn: false, turnsOver: over)
+            activeTurn = turn
+        default:
+            break
+        }
+    }
+
+    /// While dragging: going forward, the page's edge follows the finger; coming back, the
+    /// fold does (the previous page unrolls from the spine as the finger moves).
+    private func followFinger(_ translation: CGPoint) {
+        guard var turn = activeTurn else { return }
+        let move = turn.sheetVector(translation)
+        let width = turn.sheetSize.width
+        turn.finger = turn.startsTurned
+            ? CGPoint(x: -width + 2 * move.x, y: turn.grabY + move.y)
+            : CGPoint(x: width + move.x, y: turn.grabY + move.y)
+        activeTurn = turn
     }
 
     // MARK: - Taps
@@ -663,7 +977,15 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === curlPan {
+            // Sideways drags turn pages, in curl mode.
+            // A turn that's only animating now (not being dragged) can be cut short by a new drag.
+            let animating = activeTurn?.animation != nil
+            guard mode?.turn == .curl, !isTransitioning || animating else { return false }
+            let velocity = curlPan.velocity(in: view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
         // A tap while text is selected just clears the selection.
-        !shownPages.contains { $0.hasSelection }
+        return !shownPages.contains { $0.hasSelection }
     }
 }
