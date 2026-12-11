@@ -76,7 +76,7 @@ struct BookScrubber: View {
     }
 }
 
-/// A round, glassy button for the reader's top bar.
+/// A round glass button floating over the page, like Apple Books' reading controls.
 struct ReaderBarButton: View {
     let systemImage: String
     let label: String
@@ -86,14 +86,28 @@ struct ReaderBarButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(isOn ? Theme.accent : Color.primary)
-                .frame(width: 38, height: 38)
-                .background(.thinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 0.5))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+                .readerGlass(in: Circle(), interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+extension View {
+    /// Liquid Glass on iOS 26 and later; a frosted material with a hairline before that.
+    @ViewBuilder
+    func readerGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        } else {
+            background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(Theme.line, lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+        }
     }
 }
 

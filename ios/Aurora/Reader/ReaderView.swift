@@ -11,6 +11,9 @@ struct ReaderView: View {
     @State private var showsStory = false
     /// Where the scrubber is being dragged, 0...100, for the preview label.
     @State private var scrubPercent: Double?
+    /// The screen's safe-area insets. Read from the reader itself: a view that ignores the
+    /// safe area (like the controls' overlay) is told the insets are zero.
+    @State private var safeInsets = EdgeInsets()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -73,9 +76,25 @@ struct ReaderView: View {
                     .transition(.opacity)
             }
         }
+        .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
         // Until the book is open (or if it can't be), keep the close button reachable.
-        .overlay(alignment: .top) { if showsChrome || !isReady { topBar } }
-        .overlay(alignment: .bottom) { if showsChrome { bottomBar } }
+        .overlay {
+            // Full screen; the safe area's real insets choose the layout.
+            GeometryReader { _ in
+                let insets = safeInsets
+                if usesSideRail(insets) {
+                    if showsChrome || !isReady { sideRail(insets) }
+                } else {
+                    VStack(spacing: 0) {
+                        if showsChrome || !isReady { topBar }
+                        Spacer(minLength: 0)
+                        if showsChrome { bottomBar }
+                    }
+                    .safeAreaPadding(insets)
+                }
+            }
+            .ignoresSafeArea()
+        }
         .statusBarHidden(!showsChrome)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
@@ -94,142 +113,327 @@ struct ReaderView: View {
         }
     }
 
-    /// Apple Books-style: close on the left, the book and chapter in the middle, and the
-    /// contents, bookmark and appearance buttons on the right.
+    /// Floating glass controls, laid out like Apple Books': close top left, the book and
+    /// chapter in the middle, the bookmark top right.
     private var topBar: some View {
-        ZStack {
-            VStack(spacing: 1) {
-                Text(model.title).font(Theme.display(15)).lineLimit(1)
-                if let chapter = model.chapter {
-                    Text(chapter).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            .padding(.horizontal, StorySoFar.isSupportedDevice ? 184 : 140)
-            HStack(spacing: 8) {
-                ReaderBarButton(systemImage: "xmark", label: "Close book") {
-                    model.flush()
-                    dismiss()
-                }
-                Spacer()
-                if isReady {
-                    if StorySoFar.isSupportedDevice {
-                        ReaderBarButton(systemImage: "sparkles", label: "The Story So Far") {
-                            showsStory = true
-                        }
-                    }
-                    ReaderBarButton(systemImage: "list.bullet", label: "Contents and bookmarks") {
-                        showsContents = true
-                    }
-                    ReaderBarButton(
-                        systemImage: model.isBookmarked ? "bookmark.fill" : "bookmark",
-                        label: model.isBookmarked ? "Remove bookmark" : "Bookmark this page",
-                        isOn: model.isBookmarked
-                    ) {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        model.toggleBookmark()
-                    }
-                    ReaderBarButton(systemImage: "textformat.size", label: "Appearance") {
-                        showsSettings = true
+        HStack(alignment: .center, spacing: 10) {
+            closeButton
+            Spacer(minLength: 0)
+            if isReady {
+                VStack(spacing: 1) {
+                    Text(model.title)
+                        .font(Theme.display(14))
+                        .lineLimit(1)
+                    if let chapter = model.chapter {
+                        Text(chapter)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                 }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .readerGlass(in: Capsule())
+                .frame(maxWidth: 320)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                bookmarkButton
             }
         }
         .foregroundStyle(.primary)
-        .padding(.horizontal, 12)
-        .padding(.top, 4)
-        .padding(.bottom, 8)
-        .background(.regularMaterial)
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
-    /// The scrubber over the whole book, where the reader is, and time left. After a jump a
-    /// "Back to page 212" pill floats above it.
+    /// The bottom: after a jump, a "Back to page 212" pill on the left; then a glass card
+    /// with the scrubber, where the reader is and time left, beside the light/dark switch
+    /// and the menu (contents, themes and settings, the story so far).
     private var bottomBar: some View {
-        VStack(spacing: 10) {
-            if let back = model.jumpBack.title {
-                HStack(spacing: 0) {
-                    Button {
-                        model.goBack()
-                    } label: {
-                        Label(back, systemImage: "arrow.uturn.backward")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.leading, 14)
-                            .padding(.trailing, 6)
-                            .padding(.vertical, 8)
-                    }
-                    Button {
-                        withAnimation { model.dismissJumpBack() }
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.caption.weight(.bold))
-                            .padding(.trailing, 12)
-                            .padding(.leading, 4)
-                            .padding(.vertical, 8)
-                    }
-                    .accessibilityLabel("Dismiss")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.primaryInk)
-                .background(Theme.primary, in: Capsule())
-                .transition(.scale.combined(with: .opacity))
-            }
-            VStack(spacing: 6) {
-                if model.position(atPercent: 0) != nil {
-                    BookScrubber(
-                        percent: model.percent,
-                        ticks: model.chapterTicks,
-                        onChanged: { scrubPercent = $0 },
-                        onCommit: { model.scrub(toPercent: $0) }
-                    )
-                } else {
-                    AuroraProgressBar(fraction: model.percent / 100)
-                        .padding(.vertical, 13)
-                }
-                if let scrubPercent {
-                    let preview = model.scrubPreview(atPercent: scrubPercent)
-                    HStack {
-                        Text(preview.chapter ?? "").lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(preview.page ?? "\(Int(scrubPercent.rounded()))%").monospacedDigit()
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.primary)
-                } else {
-                    HStack(spacing: 12) {
-                        Text(pageText).monospacedDigit().lineLimit(1)
-                        if let text = timeLeftText {
-                            Text("·").foregroundStyle(.tertiary)
-                            Text(text).lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        Spacer(minLength: 4)
-                        Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
-                            .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
-                        // Quick light/dark pages, like Apple Books' theme switch.
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
-                        } label: {
-                            Image(systemName: isDarkPage ? "sun.max.fill" : "moon.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 34, height: 34)
-                                .background(.thinMaterial, in: Circle())
-                                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 0.5))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(isDarkPage ? "Light pages" : "Dark pages")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            if model.jumpBack.title != nil { jumpBackPill }
+            HStack(alignment: .center, spacing: 10) {
+                progressCard
+                VStack(spacing: 10) {
+                    darkPagesButton
+                    readerMenu
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity)
-            .background(.regularMaterial)
         }
+        // On a wide screen (unfolded, landscape) the controls stay a comfortable width,
+        // centred, rather than stretching edge to edge.
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
         .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// The scrubber over the whole book, and where the reader is in it.
+    private var progressCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let scrubPercent {
+                let preview = model.scrubPreview(atPercent: scrubPercent)
+                HStack {
+                    Text(preview.chapter ?? "").lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(preview.page ?? "\(Int(scrubPercent.rounded()))%").monospacedDigit()
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.primary)
+            } else {
+                HStack(spacing: 6) {
+                    Text(pageText)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
+                }
+            }
+            scrubber
+            Text(timeLeftText ?? " ")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .opacity(scrubPercent == nil && timeLeftText != nil ? 1 : 0)
+                .accessibilityHidden(timeLeftText == nil)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .readerGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    /// Everything else, in one menu like Apple Books' "⋯" button.
+    private var readerMenu: some View {
+        Menu {
+            Button {
+                showsContents = true
+            } label: {
+                Label("Contents & Bookmarks", systemImage: "list.bullet")
+            }
+            Button {
+                showsSettings = true
+            } label: {
+                Label("Themes & Settings", systemImage: "textformat.size")
+            }
+            if StorySoFar.isSupportedDevice {
+                Button {
+                    showsStory = true
+                } label: {
+                    Label("The Story So Far", systemImage: "sparkles")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+                .readerGlass(in: Circle(), interactive: true)
+        }
+        .menuOrder(.fixed)
+        .accessibilityLabel("Reading options")
+    }
+
+    // MARK: - Shared controls
+
+    private var closeButton: some View {
+        ReaderBarButton(systemImage: "xmark", label: "Close book") {
+            model.flush()
+            dismiss()
+        }
+    }
+
+    private var bookmarkButton: some View {
+        ReaderBarButton(
+            systemImage: model.isBookmarked ? "bookmark.fill" : "bookmark",
+            label: model.isBookmarked ? "Remove bookmark" : "Bookmark this page",
+            isOn: model.isBookmarked
+        ) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            model.toggleBookmark()
+        }
+    }
+
+    /// Quick light/dark pages, like Apple Books' theme switch.
+    private var darkPagesButton: some View {
+        ReaderBarButton(
+            systemImage: isDarkPage ? "sun.max.fill" : "moon.fill",
+            label: isDarkPage ? "Light pages" : "Dark pages"
+        ) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
+        }
+    }
+
+    /// "Back to page 212", after a jump.
+    @ViewBuilder
+    private var jumpBackPill: some View {
+        if let back = model.jumpBack.title {
+            HStack(spacing: 0) {
+                Button {
+                    model.goBack()
+                } label: {
+                    Label(back, systemImage: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.leading, 16)
+                        .padding(.trailing, 6)
+                        .padding(.vertical, 11)
+                }
+                Button {
+                    withAnimation { model.dismissJumpBack() }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.bold))
+                        .padding(.trailing, 14)
+                        .padding(.leading, 4)
+                        .padding(.vertical, 11)
+                }
+                .accessibilityLabel("Dismiss")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.primaryInk)
+            .background(Theme.primary, in: Capsule())
+            .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
+            .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+        }
+    }
+
+    /// The slider over the whole book, or a plain bar until positions can be mapped.
+    @ViewBuilder
+    private var scrubber: some View {
+        if model.position(atPercent: 0) != nil {
+            BookScrubber(
+                percent: model.percent,
+                ticks: model.chapterTicks,
+                onChanged: { scrubPercent = $0 },
+                onCommit: { model.scrub(toPercent: $0) }
+            )
+        } else {
+            AuroraProgressBar(fraction: model.percent / 100)
+                .padding(.vertical, 13)
+        }
+    }
+
+    // MARK: - Side rail (folded iPhone Duo)
+
+    /// The folded Duo, upright, keeps its status bar in a column down the right edge. Apple
+    /// Books puts its reading controls in that column too, under the thumb; so do we.
+    private func usesSideRail(_ insets: EdgeInsets) -> Bool {
+        insets.trailing >= 50 && insets.leading < 20
+    }
+
+    /// Bookmark and title along the top; close and the reading tools down the side column;
+    /// where the reader is along the bottom.
+    private func sideRail(_ insets: EdgeInsets) -> some View {
+        let railWidth = insets.trailing
+        return ZStack {
+            // Top: bookmark and the book's title.
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    if isReady {
+                        bookmarkButton
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(model.title)
+                                .font(Theme.display(15))
+                                .lineLimit(1)
+                            if let chapter = model.chapter {
+                                Text(chapter)
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, insets.top + 8)
+                .padding(.leading, insets.leading + 14)
+                .padding(.trailing, railWidth + 4)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                Spacer(minLength: 0)
+            }
+
+            // The side column: close below the status bar, then the reading tools, with the
+            // light/dark switch at the bottom, nearest the thumb.
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                VStack(spacing: 14) {
+                    closeButton
+                    Spacer(minLength: 0)
+                    if isReady {
+                        VStack(spacing: 2) {
+                            if StorySoFar.isSupportedDevice {
+                                railTool("sparkles", label: "The Story So Far") { showsStory = true }
+                            }
+                            railTool("list.bullet", label: "Contents and bookmarks") { showsContents = true }
+                            railTool("textformat.size", label: "Themes and settings") { showsSettings = true }
+                        }
+                        .padding(.vertical, 6)
+                        .readerGlass(in: Capsule())
+                        darkPagesButton
+                    }
+                }
+                .frame(width: 52)
+                .padding(.top, insets.top + 168)
+                .padding(.bottom, insets.bottom + 6)
+                .padding(.trailing, max(4, (railWidth - 52) / 2))
+            }
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+
+            // Bottom: where the reader is, centred under the text.
+            if isReady {
+                VStack(alignment: .leading, spacing: 10) {
+                    Spacer(minLength: 0)
+                    if model.jumpBack.title != nil { jumpBackPill }
+                    VStack(spacing: 4) {
+                        scrubber
+                        Text(scrubLabel ?? pageText)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: 280)
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(.horizontal, 70)
+                .padding(.bottom, insets.bottom + 2)
+                .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .foregroundStyle(.primary)
+        .ignoresSafeArea()
+    }
+
+    /// One tool in the side column's glass capsule.
+    private func railTool(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 48, height: 46)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    /// While scrubbing: where letting go would land.
+    private var scrubLabel: String? {
+        guard let scrubPercent else { return nil }
+        let preview = model.scrubPreview(atPercent: scrubPercent)
+        return preview.page ?? "\(Int(scrubPercent.rounded()))%"
     }
 
     /// "Page 212 of 540", else the percent until page numbers can be estimated.
