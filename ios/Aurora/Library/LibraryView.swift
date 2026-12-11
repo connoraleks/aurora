@@ -51,7 +51,7 @@ struct PhoneBookMenu: View {
     @Environment(LibraryStore.self) private var library
 
     var body: some View {
-        Button(book.isLinked ? "Change Aurora link" : "Link to Aurora", systemImage: "link") {
+        Button(book.isLinked ? "Change Book Worms link" : "Link to Book Worms", systemImage: "link") {
             linkingBook = book
         }
         Button("Remove from this device", systemImage: "trash", role: .destructive) {
@@ -86,7 +86,7 @@ private struct BookRow: View {
                         Image(systemName: "icloud.slash")
                             .font(.caption)
                             .foregroundStyle(Theme.inkFaint)
-                            .accessibilityLabel("Not linked to Aurora")
+                            .accessibilityLabel("Not linked to Book Worms")
                     }
                 }
             }

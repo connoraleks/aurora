@@ -89,7 +89,7 @@ struct RootView: View {
 private struct MissingConfigView: View {
     var body: some View {
         ContentUnavailableView(
-            "Aurora isn't configured",
+            "Book Worms isn't configured",
             systemImage: "gearshape",
             description: Text("Copy ios/Config/Secrets.example.xcconfig to Secrets.xcconfig, add the Supabase publishable key, then rebuild.")
         )

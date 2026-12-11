@@ -125,7 +125,7 @@ struct NightBackground: View {
 
 /// Shown before the app has written a snapshot (signed out, first launch, or no App Group).
 struct SetupNote: View {
-    var text = "Open Aurora to see your reading here."
+    var text = "Open Book Worms to see your reading here."
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

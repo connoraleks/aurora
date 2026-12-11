@@ -158,12 +158,12 @@ struct ContinueReadingView: View {
             Label("Nothing on the go", systemImage: "book")
         case .accessoryRectangular:
             VStack(alignment: .leading) {
-                Text("Aurora").font(.headline)
-                Text(entry.isSetUp ? "Start a book to see it here" : "Open Aurora to set up").font(.caption)
+                Text("Book Worms").font(.headline)
+                Text(entry.isSetUp ? "Start a book to see it here" : "Open Book Worms to set up").font(.caption)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            SetupNote(text: entry.isSetUp ? "Nothing on the go. Start a book in Aurora." : "Open Aurora to see your reading here.")
+            SetupNote(text: entry.isSetUp ? "Nothing on the go. Start a book in Book Worms." : "Open Book Worms to see your reading here.")
         }
     }
 }
