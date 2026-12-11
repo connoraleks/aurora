@@ -54,6 +54,8 @@ final class ReaderModel {
     }
 
     private(set) var systemIsDark = false
+    /// The light appearance to come back to from the quick dark-pages switch.
+    @ObservationIgnored private var lastLightAppearance: ReaderPreferences.Appearance = .paper
     var textStyle: TextStyle { preferences.textStyle() }
     var theme: ReaderTheme { preferences.theme(systemIsDark: systemIsDark) }
 
@@ -430,6 +432,18 @@ final class ReaderModel {
             if let position = await session.position(forLink: item.link) {
                 controller?.go(to: position, animated: false)
             }
+        }
+    }
+
+    /// The reader's quick light/dark switch: dark pages go to Night; light pages go back to the
+    /// light look the reader had before (Paper, Sepia or Auto), or Paper.
+    func toggleDarkPages() {
+        if theme.isDark {
+            let back = lastLightAppearance
+            preferences.appearance = back == .system && systemIsDark ? .paper : back
+        } else {
+            lastLightAppearance = preferences.appearance
+            preferences.appearance = .night
         }
     }
 

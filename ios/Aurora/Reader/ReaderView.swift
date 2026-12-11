@@ -204,6 +204,20 @@ struct ReaderView: View {
                         Spacer(minLength: 4)
                         Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
                             .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
+                        // Quick light/dark pages, like Apple Books' theme switch.
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
+                        } label: {
+                            Image(systemName: isDarkPage ? "sun.max.fill" : "moon.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 34, height: 34)
+                                .background(.thinMaterial, in: Circle())
+                                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 0.5))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isDarkPage ? "Light pages" : "Dark pages")
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)

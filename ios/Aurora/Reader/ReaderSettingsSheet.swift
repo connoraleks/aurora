@@ -11,6 +11,9 @@ struct ReaderSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Page colour") {
+                    AppearanceSwatches(selection: $model.preferences.appearance, systemIsDark: model.systemIsDark)
+                }
                 Section {
                     Picker("Layout", selection: $model.preferences.layoutMode) {
                         Text("Publisher").tag(LayoutMode.publisher)
@@ -34,12 +37,6 @@ struct ReaderSettingsSheet: View {
                     Text("Pages")
                 } footer: {
                     Text("Two pages show side by side when the screen is wider than it is tall, like the Duo unfolded and turned sideways.")
-                }
-                Section("Appearance") {
-                    Picker("Appearance", selection: $model.preferences.appearance) {
-                        ForEach(ReaderPreferences.Appearance.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
                 }
                 Section("Text") {
                     Picker("Typeface", selection: $model.preferences.typeface) {
@@ -74,6 +71,61 @@ struct ReaderSettingsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// The page colours as round "Aa" swatches, like Apple Books' themes.
+private struct AppearanceSwatches: View {
+    @Binding var selection: ReaderPreferences.Appearance
+    let systemIsDark: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(ReaderPreferences.Appearance.allCases) { option in
+                let theme = Self.theme(option, systemIsDark: systemIsDark)
+                let selected = option == selection
+                Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    selection = option
+                } label: {
+                    VStack(spacing: 6) {
+                        ZStack {
+                            if option == .system {
+                                // Half Paper, half Night: follows the phone's own setting.
+                                HStack(spacing: 0) {
+                                    Color(uiColor: ReaderTheme.paper.background.platformColor)
+                                    Color(uiColor: ReaderTheme.night.background.platformColor)
+                                }
+                                .clipShape(Circle())
+                            } else {
+                                Circle().fill(Color(uiColor: theme.background.platformColor))
+                            }
+                            Text("Aa")
+                                .font(.system(size: 17, weight: .semibold, design: .serif))
+                                .foregroundStyle(Color(uiColor: theme.text.platformColor))
+                        }
+                        .frame(width: 52, height: 52)
+                        .overlay(Circle().strokeBorder(Theme.lineStrong, lineWidth: 0.5))
+                        .overlay(Circle().strokeBorder(Theme.accent, lineWidth: selected ? 2.5 : 0).padding(-4))
+                        Text(option.label)
+                            .font(.caption.weight(selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? .primary : .secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.label)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private static func theme(_ appearance: ReaderPreferences.Appearance, systemIsDark: Bool) -> ReaderTheme {
+        var preferences = ReaderPreferences()
+        preferences.appearance = appearance
+        return preferences.theme(systemIsDark: systemIsDark)
     }
 }
 
