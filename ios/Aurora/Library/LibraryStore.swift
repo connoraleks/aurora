@@ -9,7 +9,7 @@ import UIKit
 final class LibraryStore {
     private(set) var books: [LocalBook] = []
 
-    static let rootDirectory: URL = {
+    nonisolated static let rootDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("Library", isDirectory: true)
     }()
