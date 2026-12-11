@@ -100,7 +100,8 @@ export function titleKey(title: string): string {
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    // Any script's letters and digits, so "Пикник на обочине" keeps a key of its own.
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
@@ -129,7 +130,9 @@ export function scoreEdition(e: Edition, workTitle: string, lang: string, workCo
   const label = [e.title, e.publisher, e.format].filter(Boolean).join(" ");
   if (AUDIO.test(label) || LARGE_PRINT.test(label) || STUDY.test(e.title)) return -1;
 
-  const sameTitle = titleKey(e.title).startsWith(titleKey(workTitle)) || titleKey(workTitle).startsWith(titleKey(e.title));
+  const a = titleKey(e.title);
+  const b = titleKey(workTitle);
+  const sameTitle = !!a && !!b && (a.startsWith(b) || b.startsWith(a));
   let score: number;
   if (e.languages.length) {
     if (!e.languages.includes(lang)) return -1;
@@ -176,8 +179,9 @@ export function pickCover(editions: Edition[], workTitle: string, lang: string, 
  */
 export function titleInLanguage(editions: Edition[], workTitle: string, lang: string): string | null {
   const inLang = editions.filter((e) => e.languages.includes(lang));
-  if (!inLang.length || inLang.some((e) => titleKey(e.title) === titleKey(workTitle))) return null;
-  // The most common title among those editions ("Roadside Picnic" over a one-off variant).
+  if (!inLang.length) return null;
+  // The most common title among those editions ("Roadside Picnic" over a one-off variant,
+  // or over one English-labelled edition that kept the Russian title).
   const counts = new Map<string, { title: string; n: number }>();
   for (const e of inLang) {
     const key = titleKey(e.title);
@@ -185,7 +189,9 @@ export function titleInLanguage(editions: Edition[], workTitle: string, lang: st
     entry.n += 1;
     counts.set(key, entry);
   }
-  return [...counts.values()].sort((a, b) => b.n - a.n)[0].title;
+  const top = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  if (!titleKey(top.title) || titleKey(top.title) === titleKey(workTitle)) return null;
+  return top.title;
 }
 
 /**
