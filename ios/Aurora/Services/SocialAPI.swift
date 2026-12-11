@@ -324,6 +324,21 @@ struct ClubBook: Decodable, Identifiable, Hashable {
         case id, status, book
         case bookId = "book_id"
         case finishBy = "finish_by"
+        case coverUrl = "cover_url"
+    }
+}
+
+// In an extension so the memberwise init stays available.
+extension ClubBook {
+    /// Shows the club's cover art (the owner's pick, or one an admin chose) when it has one.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        status = try c.decode(String.self, forKey: .status)
+        bookId = try c.decode(UUID.self, forKey: .bookId)
+        finishBy = try c.decodeIfPresent(String.self, forKey: .finishBy)
+        book = try c.decode(BookSummary.self, forKey: .book)
+            .withCover(try c.decodeIfPresent(String.self, forKey: .coverUrl))
     }
 }
 
@@ -1227,7 +1242,7 @@ extension AuroraAPI {
             .value
         async let books: [ClubBook] = client
             .from("club_books")
-            .select("id, status, book_id, finish_by, book:books(id, title, authors, cover_url)")
+            .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
             .eq("club_id", value: cid)
             .in("status", values: ["current", "upcoming"])
             .order("created_at", ascending: false)
@@ -1408,16 +1423,18 @@ extension AuroraAPI {
             let bookId: UUID
             let finishBy: String?
             let book: BookSummary
+            let coverUrl: String?
             enum CodingKeys: String, CodingKey {
                 case id, status, book
                 case clubId = "club_id"
                 case bookId = "book_id"
                 case finishBy = "finish_by"
+                case coverUrl = "cover_url"
             }
         }
         let rows: [Row] = try await client
             .from("club_books")
-            .select("id, club_id, status, book_id, finish_by, book:books!inner(id, title, authors, cover_url)")
+            .select("id, club_id, status, book_id, finish_by, cover_url, book:books!inner(id, title, authors, cover_url)")
             .eq("id", value: clubBookId.uuidString)
             .limit(1)
             .execute()
@@ -1443,7 +1460,7 @@ extension AuroraAPI {
             .execute()
             .value
         return Discussion(
-            clubBook: ClubBook(id: row.id, status: row.status, bookId: row.bookId, finishBy: row.finishBy, book: row.book),
+            clubBook: ClubBook(id: row.id, status: row.status, bookId: row.bookId, finishBy: row.finishBy, book: row.book.withCover(row.coverUrl)),
             clubId: row.clubId,
             comments: try await comments,
             summary: (try? await summary)?.first ?? .empty,

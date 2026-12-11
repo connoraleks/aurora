@@ -152,3 +152,41 @@ describe("book covers", () => {
     expect(row.cover_url).toBeNull();
   });
 });
+
+describe("club cover art", () => {
+  const ol = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+
+  it("follows the owner's art until an admin picks one", async () => {
+    const owner = await db.createUser("cover-owner@example.com");
+    const member = await db.createUser("cover-member@example.com");
+    const clubId = await db.as(owner, async (q) => {
+      const [row] = await q<{ id: string }>("select public.create_club('Cover Club') as id");
+      return row.id;
+    });
+    await db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member')", [clubId, member]);
+    const bookId = await upsert(owner, ["Club Cover Book", [], null, ol(20), null, null, null, null, null]);
+    await db.as(owner, (q) => q("insert into public.user_books (book_id) values ($1)", [bookId]));
+    await db.as(owner, (q) => q("select public.set_my_book_cover($1, $2)", [bookId, ol(21)]));
+
+    const clubBookId = await db.as(owner, async (q) => {
+      const [row] = await q<{ id: string }>("insert into public.club_books (club_id, book_id) values ($1, $2) returning id", [clubId, bookId]);
+      return row.id;
+    });
+    const cover = async () => (await db.admin("select cover_url, cover_chosen from public.club_books where id = $1", [clubBookId]))[0];
+    expect(await cover()).toEqual({ cover_url: ol(21), cover_chosen: false });
+
+    // The owner changes their art: the club follows.
+    await db.as(owner, (q) => q("select public.set_my_book_cover($1, $2)", [bookId, ol(22)]));
+    expect((await cover()).cover_url).toBe(ol(22));
+
+    // Members can't choose; admins can, and it sticks.
+    await expect(db.as(member, (q) => q("select public.set_club_book_cover($1, $2)", [clubBookId, ol(23)]))).rejects.toThrow(/admins/);
+    await db.as(owner, (q) => q("select public.set_club_book_cover($1, $2)", [clubBookId, ol(23)]));
+    await db.as(owner, (q) => q("select public.set_my_book_cover($1, $2)", [bookId, ol(24)]));
+    expect(await cover()).toEqual({ cover_url: ol(23), cover_chosen: true });
+
+    // Reset: back to the owner's art.
+    await db.as(owner, (q) => q("select public.set_club_book_cover($1, null)", [clubBookId]));
+    expect(await cover()).toEqual({ cover_url: ol(24), cover_chosen: false });
+  });
+});

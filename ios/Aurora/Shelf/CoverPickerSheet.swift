@@ -6,6 +6,8 @@ struct CoverPickerSheet: View {
     let api: AuroraAPI
     let bookId: UUID
     let title: String
+    /// Set to choose a club's cover art (owner and admins) instead of the reader's own.
+    var club: (clubBookId: UUID, name: String, currentUrl: String?)? = nil
     let onChosen: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -20,11 +22,12 @@ struct CoverPickerSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Show off the edition you own. Your pick appears on your shelf, your bookcase and in what friends see you reading.")
+                    Text(club.map { "What \($0.name) shows for \(title). It follows the owner's cover art until you pick one." }
+                        ?? "Show off the edition you own. Your pick appears on your shelf, your bookcase and in what friends see you reading.")
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
-                    if custom {
-                        Button("Go back to the standard cover") { save(nil) }
+                    if custom || club != nil {
+                        Button(club == nil ? "Go back to the standard cover" : "Follow the owner's cover art") { save(nil) }
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.accent)
                             .disabled(saving != nil)
@@ -51,7 +54,7 @@ struct CoverPickerSheet: View {
                 .padding()
             }
             .background(Theme.bg.ignoresSafeArea())
-            .navigationTitle("Choose cover art")
+            .navigationTitle(club == nil ? "Choose cover art" : "Club cover art")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -61,7 +64,7 @@ struct CoverPickerSheet: View {
     }
 
     private func tile(_ option: CoverOption) -> some View {
-        let isCurrent = option.current == true
+        let isCurrent = club.map { $0.currentUrl == option.coverUrl } ?? (option.current == true)
         return Button {
             save(option.coverUrl)
         } label: {
@@ -116,7 +119,11 @@ struct CoverPickerSheet: View {
         error = nil
         Task {
             do {
-                try await api.chooseCover(bookId: bookId, coverUrl: coverUrl)
+                if let club {
+                    try await api.chooseClubCover(clubBookId: club.clubBookId, coverUrl: coverUrl)
+                } else {
+                    try await api.chooseCover(bookId: bookId, coverUrl: coverUrl)
+                }
                 await onChosen()
                 dismiss()
             } catch {

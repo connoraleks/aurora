@@ -37,6 +37,22 @@ extension AuroraAPI {
         _ = try await webRequest("api/v1/books/\(bookId.uuidString.lowercased())/covers", method: "POST", body: body)
     }
 
+    /// A club's cover art for its book (owner and admins; the server checks). Nil follows
+    /// the owner's cover art again.
+    func chooseClubCover(clubBookId: UUID, coverUrl: String?) async throws {
+        struct Params: Encodable {
+            let p_club_book: UUID
+            let p_cover_url: String?
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(p_club_book, forKey: .p_club_book)
+                try c.encode(p_cover_url, forKey: .p_cover_url) // null, not missing
+            }
+            enum CodingKeys: String, CodingKey { case p_club_book, p_cover_url }
+        }
+        try await client.rpc("set_club_book_cover", params: Params(p_club_book: clubBookId, p_cover_url: coverUrl)).execute()
+    }
+
     /// Fixes covers on the shelf that haven't been checked yet (a translation's or a
     /// large-print edition's), a batch at a time. Returns how many changed.
     func refreshCovers() async throws -> Int {

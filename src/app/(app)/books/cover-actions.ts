@@ -23,3 +23,26 @@ export async function chooseCoverAction(formData: FormData) {
   revalidatePath("/", "layout");
   redirect(`/books/${bookId}`);
 }
+
+const clubSchema = z.object({
+  bookId: z.uuid(),
+  clubBookId: z.uuid(),
+  coverUrl: z.union([z.literal(""), z.string().regex(OPEN_LIBRARY_COVER)]),
+});
+
+/** A club's cover art for its book (owner and admins; empty follows the owner's art again). */
+export async function chooseClubCoverAction(formData: FormData) {
+  const parsed = clubSchema.safeParse({
+    bookId: formData.get("bookId"),
+    clubBookId: formData.get("clubBookId"),
+    coverUrl: formData.get("coverUrl") ?? "",
+  });
+  if (!parsed.success) redirect("/clubs");
+  const { bookId, clubBookId, coverUrl } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_club_book_cover", { p_club_book: clubBookId, p_cover_url: coverUrl || null });
+  if (error) redirect(`/books/${bookId}/cover?clubBook=${clubBookId}&error=1`);
+  const { data } = await supabase.from("club_books").select("club_id").eq("id", clubBookId).maybeSingle();
+  revalidatePath("/", "layout");
+  redirect(data ? `/clubs/${data.club_id}/books/${clubBookId}` : `/books/${bookId}`);
+}

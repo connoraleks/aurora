@@ -67,8 +67,10 @@ cover when it passes, else the earliest edition (the original art). Books start 
 cover re-picked through `refresh_book_cover()`. On top of that, readers choose cover art
 for their own copy (`/books/:id/cover`, `GET/POST /api/v1/books/:id/covers` →
 `set_my_book_cover()`, stored in `user_books.cover_url`). It shows wherever their copy does:
-their shelf, bookcase, book page, activity and "reading now". Clubs keep the shared cover.
-Only `covers.openlibrary.org` images are accepted.
+their shelf, bookcase, book page, activity and "reading now". A club shows
+`club_books.cover_url`: the club owner's cover art by default (kept in step by triggers), or
+one the owner or an admin picked (`set_club_book_cover()`, `cover_chosen`); else the shared
+cover. Only `covers.openlibrary.org` images are accepted.
 
 Imports (Goodreads/StoryGraph CSV, Hardcover) write `user_books` + `progress_events` with
 `source` set accordingly; `external_id` de-duplicates re-imports.

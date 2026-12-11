@@ -135,7 +135,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
       .limit(3),
     supabase
       .from("club_books")
-      .select("id, status, book_id, finish_by, book:books(id, title, authors, cover_url)")
+      .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
       .eq("club_id", clubId)
       .in("status", ["current", "upcoming"])
       .order("created_at", { ascending: false }),
@@ -152,7 +152,9 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
     // RLS returns invites only to admins; members get an empty list.
     invites: (invites.data ?? []) as ClubDetail["invites"],
     meetings: (meetings.data ?? []) as ClubDetail["meetings"],
-    currentBooks: (books.data ?? []) as unknown as ClubDetail["currentBooks"],
+    currentBooks: ((books.data ?? []) as unknown as (ClubDetail["currentBooks"][number] & { cover_url: string | null })[]).map(
+      withClubCover,
+    ),
   };
 }
 
@@ -193,6 +195,11 @@ export interface ShelfEntry {
   pace: "slow" | "medium" | "fast" | null;
   /** The reader's own cover art for their copy, or null for the book's cover. */
   cover_url: string | null;
+}
+
+/** Shows a club's cover art (club_books.cover_url) in place of the book's. */
+function withClubCover<T extends { cover_url: string | null; book: { cover_url: string | null } | null }>(cb: T): T {
+  return cb.cover_url && cb.book ? { ...cb, book: { ...cb.book, cover_url: cb.cover_url } } : cb;
 }
 
 /** Shows the reader's chosen cover art in place of the book's. */
@@ -575,11 +582,12 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
   const supabase = await createClient();
   const { data: clubBook } = await supabase
     .from("club_books")
-    .select(`id, club_id, status, book:books!inner(${BOOK_COLUMNS})`)
+    .select(`id, club_id, status, cover_url, book:books!inner(${BOOK_COLUMNS})`)
     .eq("id", clubBookId)
     .maybeSingle();
   if (!clubBook) return null;
-  const book = clubBook.book as unknown as BookRow;
+  // The club's cover art (owner's pick by default, or one an admin chose).
+  const book = { ...(clubBook.book as unknown as BookRow), ...(clubBook.cover_url ? { cover_url: clubBook.cover_url as string } : {}) };
 
   const [comments, summary, shelf] = await Promise.all([
     supabase
