@@ -1,0 +1,205 @@
+/**
+ * Choosing a book's cover from its editions.
+ *
+ * Open Library gives every "work" (the book in the abstract) one cover, but that cover is
+ * often whichever edition was scanned first: a Spanish translation, a large-print reissue,
+ * or a square audiobook tile. Here we score the work's editions and pick a cover in the
+ * reader's language, from a normal print or ebook edition, preferring the original
+ * publication's art. Pure functions, so they're tested without the network.
+ */
+
+export const OPEN_LIBRARY_COVER = /^https:\/\/covers\.openlibrary\.org\/b\/id\/(\d{1,12})-[SML]\.jpg$/;
+
+export const coverUrlForId = (id: number, size: "M" | "L" = "L") =>
+  `https://covers.openlibrary.org/b/id/${id}-${size}.jpg`;
+
+/** Open Library cover id from one of our cover URLs, or null. */
+export function coverIdFromUrl(url: string | null | undefined): number | null {
+  const m = url ? OPEN_LIBRARY_COVER.exec(url) : null;
+  return m ? Number(m[1]) : null;
+}
+
+/** ISO 639-1 codes (as browsers and iPhones send them) to Open Library's MARC codes. */
+const MARC: Record<string, string> = {
+  en: "eng", es: "spa", fr: "fre", de: "ger", it: "ita", pt: "por", nl: "dut", sv: "swe",
+  da: "dan", no: "nor", nb: "nor", fi: "fin", pl: "pol", ru: "rus", ja: "jpn", zh: "chi",
+  ko: "kor", cs: "cze", tr: "tur", el: "gre", he: "heb", ar: "ara", hu: "hun", ro: "rum",
+};
+
+/** The reader's preferred language from an Accept-Language header, as a MARC code. */
+export function preferredLanguage(acceptLanguage: string | null | undefined): string {
+  for (const part of (acceptLanguage ?? "").split(",")) {
+    const code = part.split(";")[0].trim().slice(0, 2).toLowerCase();
+    if (MARC[code]) return MARC[code];
+  }
+  return "eng";
+}
+
+/** MARC code back to the ISO code Open Library search's `lang` parameter takes. */
+export function isoLanguage(marc: string): string {
+  return Object.entries(MARC).find(([, m]) => m === marc)?.[0] ?? "en";
+}
+
+export interface Edition {
+  key: string;
+  title: string;
+  coverId: number;
+  languages: string[];
+  publisher: string | null;
+  publishDate: string | null;
+  format: string | null;
+  isbn13: string | null;
+}
+
+export interface CoverOption {
+  coverUrl: string;
+  /** Edition label, e.g. "Penguin · 2024 · Hardcover". */
+  label: string;
+  language: string | null;
+  recommended: boolean;
+  /** The book's cover right now (set by the server when listing). */
+  current?: boolean;
+}
+
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, 300) : null);
+
+// https://openlibrary.org/works/OL…W/editions.json
+export function parseEditions(json: unknown): Edition[] {
+  const entries = (json as { entries?: unknown[] } | null)?.entries;
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((raw) => {
+    const e = raw as Record<string, unknown>;
+    const coverId = Array.isArray(e.covers) ? e.covers.find((c) => typeof c === "number" && c > 0) : undefined;
+    const title = str(e.title);
+    if (typeof coverId !== "number" || !title || typeof e.key !== "string") return [];
+    const languages = Array.isArray(e.languages)
+      ? e.languages.flatMap((l) => {
+          const key = (l as { key?: unknown })?.key;
+          return typeof key === "string" ? [key.replace("/languages/", "")] : [];
+        })
+      : [];
+    const isbn = Array.isArray(e.isbn_13) ? str(e.isbn_13[0])?.replace(/[^0-9]/g, "") : null;
+    return [
+      {
+        key: e.key.replace("/books/", ""),
+        title,
+        coverId,
+        languages,
+        publisher: Array.isArray(e.publishers) ? str(e.publishers[0]) : null,
+        publishDate: str(e.publish_date),
+        format: str(e.physical_format),
+        isbn13: isbn && /^\d{13}$/.test(isbn) ? isbn : null,
+      },
+    ];
+  });
+}
+
+/** Lowercase, accents and punctuation stripped, so "Carl’s" matches "Carl's". */
+export function titleKey(title: string): string {
+  return title
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+const AUDIO = /audio|audible|\bmp3\b|\bcd\b|cassette|tantor|recorded books|brilliance|blackstone|podium audio/i;
+const LARGE_PRINT = /large print|large type|thorndike|wheeler publishing|center point/i;
+const STUDY = /study guide|summary of|sparknotes|cliffsnotes|workbook/i;
+// Words a non-English listing uses for its binding, so an unlabelled translation that
+// kept the original title still loses to the English edition.
+const FOREIGN_FORMAT = /broch|taschenbuch|gebunden|tapa|r[uú]stica|brossura|copertina|kartoniert|pocket \(fr\)|poche/i;
+
+/** Best-guess date for ordering; a bare year sorts at the end of that year. */
+export function editionTime(date: string | null): number {
+  if (!date) return Number.POSITIVE_INFINITY;
+  const year = /\b(1[5-9]\d\d|20\d\d)\b/.exec(date)?.[1];
+  if (!year) return Number.POSITIVE_INFINITY;
+  const parsed = Date.parse(date);
+  if (!Number.isNaN(parsed) && /\d{1,2}\D\d{1,2}\D\d{2,4}|[a-z]{3,}\s+\d|\d{4}-\d{2}/i.test(date)) return parsed;
+  return Date.UTC(Number(year), 11, 31);
+}
+
+/**
+ * How good an edition's cover is for this reader. Below zero means "never pick it
+ * automatically" (wrong language, audiobook tile, large print, study guide).
+ */
+export function scoreEdition(e: Edition, workTitle: string, lang: string, workCoverId: number | null): number {
+  const label = [e.title, e.publisher, e.format].filter(Boolean).join(" ");
+  if (AUDIO.test(label) || LARGE_PRINT.test(label) || STUDY.test(e.title)) return -1;
+
+  const sameTitle = titleKey(e.title).startsWith(titleKey(workTitle)) || titleKey(workTitle).startsWith(titleKey(e.title));
+  let score: number;
+  if (e.languages.length) {
+    if (!e.languages.includes(lang)) return -1;
+    score = 100;
+  } else {
+    // Unlabelled: trust it only when the title matches (in an English-language catalog,
+    // a translation usually shows its own title) and the binding isn't described in
+    // another language.
+    // Other readers fall back to English (see pickCover) rather than guess.
+    if (lang !== "eng" || !sameTitle || (e.format && FOREIGN_FORMAT.test(e.format))) return -1;
+    score = 60;
+  }
+  // The cover Open Library's librarians set for the work, when it passes the checks above.
+  if (workCoverId !== null && e.coverId === workCoverId) score += 50;
+  return score;
+}
+
+/** Editions with a usable cover, best first: score, then the earliest (original art). */
+export function rankEditions(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null) {
+  const seen = new Set<number>();
+  return editions
+    .map((e) => ({ e, score: scoreEdition(e, workTitle, lang, workCoverId), time: editionTime(e.publishDate) }))
+    .filter(({ e }) => (seen.has(e.coverId) ? false : (seen.add(e.coverId), true)))
+    .sort((a, b) => b.score - a.score || a.time - b.time);
+}
+
+/** The cover to use automatically, or null when no edition is safe to pick. */
+export function pickCover(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null): string | null {
+  const best = rankEditions(editions, workTitle, lang, workCoverId)[0];
+  if (best && best.score >= 0) return coverUrlForId(best.e.coverId);
+  // No edition in the reader's language: the English one beats a random translation.
+  return lang === "eng" ? null : pickCover(editions, workTitle, "eng", workCoverId);
+}
+
+/**
+ * Every cover a reader can choose from: their language first (recommended pick on top),
+ * then other languages and formats, so they can still pick anything that's theirs.
+ */
+export function coverOptions(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null): CoverOption[] {
+  const ranked = rankEditions(editions, workTitle, lang, workCoverId);
+  const good = ranked.filter((r) => r.score >= 0);
+  const rest = ranked.filter((r) => r.score < 0);
+  return [...good, ...rest].slice(0, 60).map(({ e }, i) => ({
+    coverUrl: coverUrlForId(e.coverId),
+    label: [e.publisher, e.publishDate && /\d{4}/.exec(e.publishDate)?.[0], e.format].filter(Boolean).join(" · ") || e.title,
+    language: e.languages[0] ?? null,
+    recommended: i === 0 && good.length > 0,
+  }));
+}
+
+/**
+ * Pick the cover and ISBN for one Open Library search result from the edition search
+ * returned with it (`lang` makes that the best edition in the reader's language). Falls
+ * back to the work's cover when the edition is an audiobook or in another language.
+ */
+export function searchResultEdition(
+  doc: Record<string, unknown>,
+  lang: string,
+): { coverId: number | null; isbn13: string | null } {
+  const workCover = typeof doc.cover_i === "number" ? doc.cover_i : null;
+  const ed = ((doc.editions as { docs?: unknown[] } | undefined)?.docs?.[0] ?? null) as Record<string, unknown> | null;
+  if (!ed) return { coverId: workCover, isbn13: null };
+  const languages = Array.isArray(ed.language) ? ed.language.filter((l): l is string => typeof l === "string") : [];
+  const publisher = Array.isArray(ed.publisher) ? str(ed.publisher[0]) : null;
+  const usable = (!languages.length || languages.includes(lang)) && !AUDIO.test(publisher ?? "") && !LARGE_PRINT.test(publisher ?? "");
+  const isbn = Array.isArray(ed.isbn)
+    ? ed.isbn.find((i): i is string => typeof i === "string" && /^97[89]\d{10}$/.test(i)) ?? null
+    : null;
+  return {
+    coverId: usable && typeof ed.cover_i === "number" ? ed.cover_i : workCover,
+    isbn13: languages.includes(lang) ? isbn : null,
+  };
+}

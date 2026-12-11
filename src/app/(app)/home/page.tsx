@@ -15,6 +15,7 @@ import { describeGoalPace } from "@/domain/stats";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
 import { getCheersForMe, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
+import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -51,6 +52,7 @@ export default async function HomePage() {
     getCheersForMe(),
   ]);
   const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
+  await scheduleCoverRefresh(supabase, viewer?.id);
   const reading = shelf.filter((e) => e.status === "reading");
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
   const [current, ...otherReading] = reading;

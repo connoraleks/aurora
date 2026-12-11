@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { preferredLanguage } from "@/domain/covers";
 import { searchBooks } from "@/lib/book-search";
 import { authenticateRequest } from "@/lib/supabase/request";
 
@@ -13,6 +14,7 @@ export async function GET(request: Request) {
   const q = new URL(request.url).searchParams.get("q") ?? "";
   if (q.trim().length < 2) return NextResponse.json({ results: [] });
 
-  const results = await searchBooks(q);
+  // Covers and ISBNs come from an edition in the reader's language (browser or iPhone setting).
+  const results = await searchBooks(q, 12, preferredLanguage(request.headers.get("accept-language")));
   return NextResponse.json({ results }, { headers: { "Cache-Control": "private, max-age=300" } });
 }

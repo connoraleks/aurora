@@ -99,3 +99,39 @@ describe("undoing progress", () => {
     expect(shelf).toEqual({ status: "reading", p: 30, finished_on: null });
   });
 });
+
+describe("book covers", () => {
+  const ol = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+
+  it("refreshes the automatic cover for readers only, and never over a reader's pick", async () => {
+    const bookId = await upsert(reader, ["Cover Test", [], null, ol(1), null, null, null, null, null]);
+    await db.as(reader, (q) => q("insert into public.user_books (book_id) values ($1)", [bookId]));
+    const refresh = (user: string, url: string | null, olid: string | null = null) =>
+      db.as(user, async (q) => {
+        const [row] = await q<{ changed: boolean }>("select public.refresh_book_cover($1, $2, $3) as changed", [bookId, url, olid]);
+        return row.changed;
+      });
+
+    // Not on their shelf or in a club with it.
+    await expect(refresh(other, ol(2))).rejects.toThrow(/shelf/);
+    await expect(refresh(reader, "https://evil.test/x.jpg")).rejects.toThrow(/Open Library/);
+
+    expect(await refresh(reader, ol(2), "OL99W")).toBe(true);
+    expect(await refresh(reader, ol(2))).toBe(false);
+    let [book] = await db.admin("select cover_url, cover_source, open_library_id, cover_checked_at is not null as checked from public.books where id = $1", [bookId]);
+    expect(book).toEqual({ cover_url: ol(2), cover_source: "auto", open_library_id: "OL99W", checked: true });
+
+    // A null pick keeps the cover and only marks it checked.
+    expect(await refresh(reader, null)).toBe(false);
+
+    await db.as(reader, (q) => q("select public.set_book_cover($1, $2)", [bookId, ol(3)]));
+    expect(await refresh(reader, ol(4))).toBe(false);
+    [book] = await db.admin("select cover_url, cover_source, cover_chosen_by from public.books where id = $1", [bookId]);
+    expect(book).toEqual({ cover_url: ol(3), cover_source: "chosen", cover_chosen_by: reader });
+
+    await expect(db.as(other, (q) => q("select public.set_book_cover($1, $2)", [bookId, ol(5)]))).rejects.toThrow(/shelf/);
+    await expect(db.as(reader, (q) => q("select public.set_book_cover($1, $2)", [bookId, "https://x.test/c.jpg"]))).rejects.toThrow();
+    // Readers can't edit book rows directly.
+    await expect(db.as(reader, (q) => q("update public.books set cover_url = $2 where id = $1", [bookId, ol(6)]))).rejects.toThrow();
+  });
+});

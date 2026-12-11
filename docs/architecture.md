@@ -59,6 +59,16 @@ before inserting, so the same book added twice (or from two sources) stays one r
 through `/api/v1/books/search` (Open Library first, Google Books as fallback; optional
 `GOOGLE_BOOKS_API_KEY`). Deleting a progress event rolls the shelf back to the latest remaining one.
 
+Covers come from an Open Library edition, chosen in `src/domain/covers.ts`: the reader's
+language (Accept-Language), no audiobook tiles, large print or study guides, the work's own
+cover when it passes, else the earliest edition (the original art). Books start with
+`cover_checked_at` null; after the home or shelf page renders (and when the iPhone app calls
+`POST /api/v1/books/refresh-covers`), a few unchecked books on the reader's shelf get their
+cover re-picked through `refresh_book_cover()`. Readers can pick another edition's cover
+(`/books/:id/cover`, `GET/POST /api/v1/books/:id/covers` → `set_book_cover()`); a chosen
+cover (`cover_source = 'chosen'`) is never replaced automatically. Both RPCs accept only
+`covers.openlibrary.org` images and only from readers of the book.
+
 Imports (Goodreads/StoryGraph CSV, Hardcover) write `user_books` + `progress_events` with
 `source` set accordingly; `external_id` de-duplicates re-imports.
 

@@ -12,6 +12,7 @@ struct BookDetailView: View {
     @State private var showsReview = false
     @State private var showsLog = false
     @State private var showsFinishDate = false
+    @State private var showsCoverPicker = false
     @State private var openBook: LocalBook?
     @State private var backdrop: UIImage?
     @State private var events: [ProgressEvent] = []
@@ -74,6 +75,16 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $showsFinishDate) {
             if let entry { FinishDateSheet(api: api, entry: entry) { await shelf.refresh() } }
+        }
+        .sheet(isPresented: $showsCoverPicker) {
+            if let entry {
+                CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title) {
+                    await shelf.refresh()
+                    if let url = shelf.entry(id: entry.id)?.book.coverUrl.flatMap(URL.init) {
+                        backdrop = await CoverLoader.image(for: url)
+                    }
+                }
+            }
         }
         .fullScreenCover(item: $openBook) { book in
             ReaderView(book: book, library: library, sessions: sessions, api: api)
@@ -222,6 +233,12 @@ struct BookDetailView: View {
                 url: entry.book.coverUrl.flatMap(URL.init),
                 width: 150
             )
+            // A book on this phone shows the EPUB's own cover; otherwise it's the edition's.
+            if local.flatMap(library.coverImage) == nil {
+                Button("Wrong cover? Change it") { showsCoverPicker = true }
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkMuted)
+            }
             VStack(spacing: 6) {
                 Text(entry.book.title)
                     .font(Theme.display(26))

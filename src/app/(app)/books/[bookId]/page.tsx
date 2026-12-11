@@ -145,7 +145,14 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
     <>
       <CoverBackdrop book={book} />
       <div className="flex flex-col gap-6 pb-8 sm:flex-row sm:items-end">
-        <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-32" />
+        <div className="flex w-32 flex-col items-center gap-1.5">
+          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-32" />
+          {(shelf || clubReads.length > 0) && (
+            <Link href={`/books/${book.id}/cover`} className="text-xs text-ink-muted hover:text-ink">
+              Wrong cover? Change it
+            </Link>
+          )}
+        </div>
         <div className="flex flex-col gap-2">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{book.title}</h1>
           {book.subtitle && <p className="text-ink-muted">{book.subtitle}</p>}

@@ -19,6 +19,8 @@ final class ShelfModel {
     private(set) var version = 0
 
     @ObservationIgnored private let api: AuroraAPI
+    /// When the shelf's covers were last checked for wrong editions (once per launch is plenty).
+    @ObservationIgnored private var coversCheckedAt: Date?
 
     init(api: AuroraAPI) {
         self.api = api
@@ -46,6 +48,7 @@ final class ShelfModel {
             if let name = me?.displayName.split(separator: " ").first { firstName = String(name) }
             username = me?.username
             loadedAt = Date()
+            refreshCoversIfNeeded()
         } catch {
             self.error = "Couldn't load your shelf. \(error.localizedDescription)"
         }
@@ -54,6 +57,18 @@ final class ShelfModel {
         self.stats = try? await stats
         isLoading = false
         version += 1
+    }
+
+    /// Fixes wrong-edition covers (a translation's, large print) in the background, then
+    /// reloads the shelf if any changed.
+    private func refreshCoversIfNeeded() {
+        if let coversCheckedAt, Date().timeIntervalSince(coversCheckedAt) < 30 * 60 { return }
+        coversCheckedAt = Date()
+        Task {
+            if let changed = try? await api.refreshCovers(), changed > 0 {
+                await load(force: true)
+            }
+        }
     }
 
     func refresh() async { await load(force: true) }
