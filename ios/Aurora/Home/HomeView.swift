@@ -122,6 +122,12 @@ struct HomeView: View {
             if let stats = shelf.stats {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
+                        if let rings = stats.rings, let today = rings.first {
+                            HStack(spacing: 6) {
+                                RingStackView(rings: rings, size: 22, lineWidth: 3)
+                                Chip(text: "\(today.caption) today")
+                            }
+                        }
                         Chip(text: stats.streaks.current > 0 ? "🔥 \(stats.streaks.current)-day streak" : "Start a streak today")
                         if let goal = stats.goal {
                             Chip(text: "\(goal.finished) of \(goal.target) books in \(stats.year.year) · \(goal.description.split(separator: ".").first.map(String.init) ?? "")")

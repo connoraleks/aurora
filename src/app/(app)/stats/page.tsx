@@ -5,6 +5,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ActivityHeatmap, MonthBars, StatTile, WeekBars, describeAmount, streakText } from "@/components/stats";
 import { ReadingGoal } from "@/components/reading-goal";
+import { DailyRings } from "@/components/daily-rings";
+import { DailyGoalForm } from "@/components/daily-goal-form";
 import { formatCount, formatHours } from "@/domain/stats";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -57,6 +59,16 @@ export default async function StatsPage() {
       <PageHeader eyebrow="Stats" title="Your reading" description={streakText(streaks.current, streaks.atRisk)} />
 
       <div className="flex flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Daily rings</CardTitle>
+          </CardHeader>
+          <CardBody className="flex flex-col gap-4">
+            <DailyRings rings={stats.rings} />
+            <DailyGoalForm current={stats.dailyGoal} />
+          </CardBody>
+        </Card>
+
         <section aria-label="Highlights" className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatTile
             label="Streak"

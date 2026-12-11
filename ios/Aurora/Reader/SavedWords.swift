@@ -1,0 +1,165 @@
+import SwiftUI
+import UIKit
+
+/// The system dictionary for a word (Apple's Look Up).
+struct DictionaryView: UIViewControllerRepresentable {
+    let term: String
+
+    func makeUIViewController(context: Context) -> UIReferenceLibraryViewController {
+        UIReferenceLibraryViewController(term: term)
+    }
+
+    func updateUIViewController(_ controller: UIReferenceLibraryViewController, context: Context) {}
+}
+
+/// The sentence with the word in bold.
+func sentenceText(_ sentence: String, word: String) -> Text {
+    guard let range = sentence.range(of: word, options: [.caseInsensitive]) else { return Text(sentence) }
+    return Text(sentence[..<range.lowerBound])
+        + Text(sentence[range]).bold().foregroundStyle(Theme.ink)
+        + Text(sentence[range.upperBound...])
+}
+
+/// What a long press on a word opens: the word in its sentence, Look Up, and Save.
+struct WordSheet: View {
+    let model: ReaderModel
+    let picked: PickedWord
+    @State private var showsDictionary = false
+    @Environment(\.dismiss) private var dismiss
+
+    private var saved: Annotation? { model.savedEntry(for: picked.word) }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(picked.word)
+                    .font(Theme.display(30))
+                    .foregroundStyle(Theme.ink)
+                if !picked.sentence.isEmpty {
+                    sentenceText(picked.sentence, word: picked.word)
+                        .font(.callout)
+                        .foregroundStyle(Theme.inkMuted)
+                        .lineLimit(6)
+                }
+                HStack(spacing: 10) {
+                    Button {
+                        showsDictionary = true
+                    } label: {
+                        Label("Look Up", systemImage: "character.book.closed")
+                    }
+                    .buttonStyle(.pillSecondary)
+                    if let saved {
+                        Button {
+                            model.remove([saved])
+                        } label: {
+                            Label("Saved", systemImage: "checkmark")
+                        }
+                        .buttonStyle(.pillSecondary)
+                        .accessibilityHint("Removes it from your saved words")
+                    } else {
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            model.saveWord(picked)
+                        } label: {
+                            Label("Save word", systemImage: "plus")
+                        }
+                        .buttonStyle(.pill)
+                    }
+                }
+                Text("Saved words stay on this iPhone. Find them under Contents, or in Stats for every book.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkFaint)
+                Spacer(minLength: 0)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .sheet(isPresented: $showsDictionary) {
+                DictionaryView(term: picked.word).ignoresSafeArea()
+            }
+        }
+        .presentationDetents([.height(300), .medium])
+    }
+}
+
+/// One saved word in a list.
+struct SavedWordRow: View {
+    let word: Annotation
+    var showsBook = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(word.excerpt).font(.headline).foregroundStyle(.primary)
+                Spacer()
+                Text(word.createdAt, format: .dateTime.month(.abbreviated).day())
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let context = word.context, !context.isEmpty {
+                sentenceText(context, word: word.excerpt)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+            let source = [showsBook ? word.bookTitle : nil, word.chapterTitle].compactMap { $0 }.joined(separator: " · ")
+            if !source.isEmpty {
+                Text(source).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// Every saved word from every book on this iPhone, newest first.
+struct SavedWordsView: View {
+    @State private var words: [Annotation] = []
+    @State private var lookingUp: String?
+    @State private var query = ""
+
+    private var shown: [Annotation] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return words }
+        return words.filter { $0.excerpt.lowercased().contains(q) || ($0.bookTitle ?? "").lowercased().contains(q) }
+    }
+
+    var body: some View {
+        Group {
+            if words.isEmpty {
+                ContentUnavailableView(
+                    "No saved words yet",
+                    systemImage: "character.book.closed",
+                    description: Text("While reading, press and hold a word to look it up and save it.")
+                )
+            } else {
+                List {
+                    ForEach(shown) { word in
+                        Button { lookingUp = word.excerpt } label: { SavedWordRow(word: word, showsBook: true) }
+                    }
+                    .onDelete { offsets in
+                        let gone = offsets.map { shown[$0] }
+                        for word in gone { AnnotationStore.removeWord(id: word.id) }
+                        words.removeAll { w in gone.contains { $0.id == w.id } }
+                    }
+                }
+                .listStyle(.plain)
+                .searchable(text: $query, prompt: "Search words")
+            }
+        }
+        .navigationTitle("Saved words")
+        .onAppear { words = AnnotationStore.allWords() }
+        .sheet(item: Binding(get: { lookingUp.map(LookupTerm.init) }, set: { lookingUp = $0?.term })) { item in
+            DictionaryView(term: item.term).ignoresSafeArea()
+        }
+    }
+
+    private struct LookupTerm: Identifiable {
+        let term: String
+        var id: String { term }
+    }
+}
+
+extension PickedWord: Identifiable {
+    var id: String { "\(chapter):\(offset)" }
+}

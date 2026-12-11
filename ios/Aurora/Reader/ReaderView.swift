@@ -89,6 +89,9 @@ struct ReaderView: View {
         .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
         .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
         .sheet(isPresented: $showsStory) { StorySoFarSheet(source: { await model.storySource() }) }
+        .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
+            WordSheet(model: model, picked: picked)
+        }
     }
 
     /// Apple Books-style: close on the left, the book and chapter in the middle, and the
@@ -255,6 +258,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         }
         controller.onTapCenter = onTapCenter
         controller.onWillJump = { [weak model] in model?.willJump() }
+        controller.onPickWord = { [weak model] picked in model?.pickedWord = picked }
         model.controller = controller
         controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))
         return controller

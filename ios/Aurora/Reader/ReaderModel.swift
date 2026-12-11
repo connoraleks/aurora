@@ -384,6 +384,28 @@ final class ReaderModel {
         ))
     }
 
+    // MARK: - Saved words
+
+    /// The word the reader long-pressed, for the word sheet.
+    var pickedWord: PickedWord?
+
+    var savedWords: [Annotation] { annotations?.words ?? [] }
+
+    func savedEntry(for word: String) -> Annotation? { annotations?.savedWord(word) }
+
+    func saveWord(_ picked: PickedWord) {
+        guard let annotations, annotations.savedWord(picked.word) == nil else { return }
+        let order = session?.document.readingOrder ?? []
+        let href = order.indices.contains(picked.chapter) ? order[picked.chapter].href : nil
+        let position = Position(index: picked.chapter, offset: picked.offset, href: href)
+        let now = Date()
+        annotations.add(Annotation(
+            id: UUID(), kind: .word, position: position, length: picked.length, colour: nil,
+            excerpt: picked.word, note: nil, chapterTitle: chapterTitle(for: position),
+            createdAt: now, updatedAt: now, context: picked.sentence, bookTitle: title
+        ))
+    }
+
     func go(to bookmark: Annotation) {
         controller?.go(to: bookmark.position, animated: false)
     }

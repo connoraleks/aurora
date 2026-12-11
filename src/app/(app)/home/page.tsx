@@ -5,6 +5,7 @@ import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
 import { WeekBars, describeAmount, streakText } from "@/components/stats";
+import { RingStack } from "@/components/daily-rings";
 import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
@@ -68,6 +69,10 @@ export default async function HomePage() {
         </h1>
         {stats && (
           <div className="flex flex-wrap gap-2">
+            <Chip href="/stats">
+              <RingStack rings={stats.rings} size={20} stroke={3} />
+              {stats.rings[0].caption} today
+            </Chip>
             <Chip href="/stats">
               {stats.streaks.current > 0 ? `🔥 ${stats.streaks.current}-day streak` : "Start a streak today"}
             </Chip>
