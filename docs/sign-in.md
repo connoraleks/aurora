@@ -52,9 +52,17 @@ caches that answer for five minutes, the app asks at launch.
    secret in `supabase/config.jsonc` (`remotes.production.auth.external.apple`), so the GitHub
    integration applies it on merge. That is all native iOS sign-in needs. Check it under
    **Authentication → Sign In / Providers → Apple** if the button doesn't appear.
-3. Optional, Apple on the website: create a Services ID and a Sign in with Apple key, generate the
-   secret (Supabase's Apple guide has a generator), list the Services ID *first* in Client IDs, and
-   set `AUTH_APPLE_ON_WEB=true` in Vercel. Apple expires that secret every 6 months.
+3. Apple on the website (set up 2026-12-11):
+   - Apple Developer → Identifiers → **Services IDs** `com.connoraleks.aurora.web`, Sign in with
+     Apple configured with primary App ID `com.connoraleks.aurora`, domain
+     `amgprbtvwavtianzmgpy.supabase.co`, return URL
+     `https://amgprbtvwavtianzmgpy.supabase.co/auth/v1/callback`.
+   - A Sign in with Apple **key** (.p8) signs the client secret. Keep the .p8 somewhere safe.
+   - Supabase Apple provider: Client IDs `com.connoraleks.aurora.web,com.connoraleks.aurora`
+     (mirrored in `config.jsonc`), secret pasted in the dashboard only.
+   - Vercel: `AUTH_APPLE_ON_WEB=true`.
+   - **Every 6 months** generate a new secret from the .p8 and paste it into Supabase, or Apple
+     sign-in on the website stops working. The app isn't affected.
 
 ## Password AutoFill between the app and the website
 

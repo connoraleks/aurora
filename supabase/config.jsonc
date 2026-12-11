@@ -530,12 +530,13 @@
           "http://localhost:3000/auth/callback",
           "aurora://auth-callback"
         ],
-        // Sign in with Apple from the iPhone app (native, so no secret is needed). For Apple on the
-        // website, list a Services ID before this and add the secret in the dashboard (docs/sign-in.md).
+        // Sign in with Apple on the website (Services ID + secret, kept only in the dashboard) and in the
+        // iPhone app (native, bundle ID). Apple's web secret expires every 6 months (docs/sign-in.md).
         "external": {
           "apple": {
             "enabled": true,
-            "client_id": "com.connoraleks.aurora"
+            // Services ID (website) first, then the app's bundle ID (native iPhone sign-in).
+            "client_id": "com.connoraleks.aurora.web,com.connoraleks.aurora"
           },
           // Google on the website and in the app (the app uses the same web flow). The client ID is
           // public; the secret lives only in the Supabase dashboard.

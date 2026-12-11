@@ -138,7 +138,10 @@ struct SignInView: View {
                 Button {
                     run { try await auth.signInWithGoogle() }
                 } label: {
-                    Label("Continue with Google", systemImage: "globe")
+                    HStack(spacing: 10) {
+                        Image("GoogleLogo").resizable().scaledToFit().frame(width: 20, height: 20)
+                        Text("Continue with Google")
+                    }
                 }
                 .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: true))
                 .disabled(isWorking)
