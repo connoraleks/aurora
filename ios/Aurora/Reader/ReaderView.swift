@@ -8,6 +8,7 @@ struct ReaderView: View {
     @State private var showsChrome = false
     @State private var showsContents = false
     @State private var showsSettings = false
+    @State private var showsStory = false
     /// Where the scrubber is being dragged, 0...100, for the preview label.
     @State private var scrubPercent: Double?
     @Environment(\.dismiss) private var dismiss
@@ -78,6 +79,7 @@ struct ReaderView: View {
         .statusBarHidden(!showsChrome)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
+        .task { await model.keepPresence() }
         .onAppear { model.setSystemAppearance(isDark: colorScheme == .dark) }
         .onChange(of: colorScheme) { _, scheme in model.setSystemAppearance(isDark: scheme == .dark) }
         .onChange(of: scenePhase) { _, phase in
@@ -86,6 +88,10 @@ struct ReaderView: View {
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
         .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
+        .sheet(isPresented: $showsStory) { StorySoFarSheet(source: { await model.storySource() }) }
+        .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
+            WordSheet(model: model, picked: picked)
+        }
     }
 
     /// Apple Books-style: close on the left, the book and chapter in the middle, and the
@@ -98,7 +104,7 @@ struct ReaderView: View {
                     Text(chapter).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            .padding(.horizontal, 140)
+            .padding(.horizontal, StorySoFar.isSupportedDevice ? 184 : 140)
             HStack(spacing: 8) {
                 ReaderBarButton(systemImage: "xmark", label: "Close book") {
                     model.flush()
@@ -106,6 +112,11 @@ struct ReaderView: View {
                 }
                 Spacer()
                 if isReady {
+                    if StorySoFar.isSupportedDevice {
+                        ReaderBarButton(systemImage: "sparkles", label: "The Story So Far") {
+                            showsStory = true
+                        }
+                    }
                     ReaderBarButton(systemImage: "list.bullet", label: "Contents and bookmarks") {
                         showsContents = true
                     }
@@ -247,6 +258,7 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         }
         controller.onTapCenter = onTapCenter
         controller.onWillJump = { [weak model] in model?.willJump() }
+        controller.onPickWord = { [weak model] picked in model?.pickedWord = picked }
         model.controller = controller
         controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))
         return controller

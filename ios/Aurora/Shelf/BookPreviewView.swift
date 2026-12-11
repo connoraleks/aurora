@@ -37,6 +37,7 @@ struct BookPreviewView: View {
                         VStack(spacing: 6) {
                             Text(book.title).font(Theme.display(26)).multilineTextAlignment(.center).foregroundStyle(Theme.ink)
                             Text(book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            SeriesLineView(api: api, bookId: bookId)
                         }
                         HStack(spacing: 10) {
                             Button("Want to read") { add("want_to_read") }.buttonStyle(.pill)

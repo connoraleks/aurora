@@ -45,11 +45,126 @@ struct FriendActivity: Decodable, Identifiable {
     let createdAt: String
     let user: Person?
     let book: BookSummary?
+    var cheers: [CheerRow]
 
     enum CodingKeys: String, CodingKey {
-        case id, percent, user, book
+        case id, percent, user, book, cheers
         case createdAt = "created_at"
     }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        percent = try c.decode(Double.self, forKey: .percent)
+        createdAt = try c.decode(String.self, forKey: .createdAt)
+        user = try c.decodeIfPresent(Person.self, forKey: .user)
+        book = try c.decodeIfPresent(BookSummary.self, forKey: .book)
+        cheers = try c.decodeIfPresent([CheerRow].self, forKey: .cheers) ?? []
+    }
+}
+
+/// One-tap reactions on a friend's progress. Mirrors src/domain/social.ts.
+enum Cheer: String, CaseIterable, Codable, Identifiable {
+    case clap, fire, party
+    var id: String { rawValue }
+    var emoji: String {
+        switch self {
+        case .clap: "👏"
+        case .fire: "🔥"
+        case .party: "🎉"
+        }
+    }
+    var label: String {
+        switch self {
+        case .clap: "Applause"
+        case .fire: "On fire"
+        case .party: "Celebrate"
+        }
+    }
+}
+
+struct CheerRow: Decodable, Hashable {
+    let emoji: String
+    let fromUser: UUID
+    enum CodingKeys: String, CodingKey {
+        case emoji
+        case fromUser = "from_user"
+    }
+}
+
+struct CheerCount: Identifiable {
+    let cheer: Cheer
+    let count: Int
+    let mine: Bool
+    var id: Cheer { cheer }
+
+    static func tally(_ rows: [CheerRow], viewer: UUID?) -> [CheerCount] {
+        Cheer.allCases.map { cheer in
+            let these = rows.filter { $0.emoji == cheer.rawValue }
+            return CheerCount(cheer: cheer, count: these.count, mine: viewer != nil && these.contains { $0.fromUser == viewer })
+        }
+    }
+}
+
+/// Someone with a book open in the app right now ("reading now").
+struct ReadingNow: Decodable, Identifiable {
+    let startedAt: String
+    let updatedAt: String
+    let user: Person
+    let book: BookSummary
+    var id: UUID { user.id }
+
+    enum CodingKeys: String, CodingKey {
+        case user, book
+        case startedAt = "started_at"
+        case updatedAt = "updated_at"
+    }
+
+    /// A heartbeat comes every two minutes while the reader is open; five minutes of
+    /// silence means they put the book down. Mirrors src/domain/social.ts.
+    static let freshSeconds: TimeInterval = 5 * 60
+    static let heartbeatSeconds: TimeInterval = 120
+
+    var isFresh: Bool {
+        guard let date = Timestamp.date(updatedAt) else { return false }
+        let age = Date().timeIntervalSince(date)
+        return age >= -60 && age <= Self.freshSeconds
+    }
+
+    /// "for 12 min"
+    var readingFor: String {
+        guard let date = Timestamp.date(startedAt) else { return "" }
+        let minutes = max(0, Int((Date().timeIntervalSince(date) / 60).rounded()))
+        if minutes < 1 { return "just started" }
+        if minutes < 60 { return "for \(minutes) min" }
+        let h = minutes / 60, m = minutes % 60
+        return m == 0 ? "for \(h) h" : "for \(h) h \(m) min"
+    }
+}
+
+/// A cheer someone gave the reader's progress.
+struct CheerReceived: Decodable, Identifiable {
+    let id: UUID
+    let emoji: String
+    let createdAt: String
+    let from: Person?
+    let event: Event?
+
+    struct Event: Decodable {
+        let percent: Double
+        let book: Book?
+        struct Book: Decodable {
+            let id: UUID
+            let title: String
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, emoji, from, event
+        case createdAt = "created_at"
+    }
+
+    var cheer: Cheer? { Cheer(rawValue: emoji) }
 }
 
 /// A catalog book, as embedded in club rows, nominations and activity.
@@ -734,12 +849,78 @@ extension AuroraAPI {
         guard !friendIds.isEmpty else { return [] }
         return try await client
             .from("progress_events")
-            .select("id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(\(Self.person)), book:books(id, title, authors, cover_url)")
+            .select("id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(\(Self.person)), book:books(id, title, authors, cover_url), cheers(emoji, from_user)")
             .in("user_id", values: friendIds.map(\.uuidString))
             .order("created_at", ascending: false)
             .limit(limit)
             .execute()
             .value
+    }
+
+    // MARK: Reading now and cheers
+
+    /// Who has a book open in the app right now: friends and clubmates whose shelf you can
+    /// see and who left "Show when I'm reading" on (RLS). Pass ids to narrow it to friends.
+    func readingNow(userIds: [UUID]? = nil) async throws -> [ReadingNow] {
+        let me = try await currentUserId()
+        if let userIds, userIds.isEmpty { return [] }
+        let since = Timestamp.string(Date().addingTimeInterval(-ReadingNow.freshSeconds))
+        var query = client
+            .from("reading_presence")
+            .select("started_at, updated_at, user:profiles(\(Self.person)), book:books(id, title, authors, cover_url)")
+            .neq("user_id", value: me.uuidString)
+            .gte("updated_at", value: since)
+        if let userIds { query = query.in("user_id", values: userIds.map(\.uuidString)) }
+        let rows: [ReadingNow] = try await query
+            .order("started_at", ascending: false)
+            .limit(30)
+            .execute()
+            .value
+        return rows.filter(\.isFresh)
+    }
+
+    /// The reader's heartbeat while a book is open; nil when it closes. The server ignores
+    /// it when "Show when I'm reading" is off.
+    func setReadingNow(bookId: UUID?) async throws {
+        struct Params: Encodable { let p_book: UUID? }
+        try await client.rpc("set_reading_now", params: Params(p_book: bookId)).execute()
+    }
+
+    /// Gives (or takes back) a cheer on someone's progress. RLS decides whose you can cheer.
+    func setCheer(_ cheer: Cheer, on eventId: Int, given: Bool) async throws {
+        if given {
+            struct New: Encodable { let progress_event_id: Int; let emoji: String }
+            do {
+                try await client.from("cheers").insert(New(progress_event_id: eventId, emoji: cheer.rawValue)).execute()
+            } catch let error as PostgrestError where error.code == "23505" {
+                // Already cheered (double tap).
+            }
+        } else {
+            let me = try await currentUserId()
+            try await client
+                .from("cheers")
+                .delete()
+                .eq("progress_event_id", value: eventId)
+                .eq("emoji", value: cheer.rawValue)
+                .eq("from_user", value: me.uuidString)
+                .execute()
+        }
+    }
+
+    /// Cheers other people gave the reader's progress in the last two weeks.
+    func cheersForMe(days: Int = 14, limit: Int = 12) async throws -> [CheerReceived] {
+        let me = try await currentUserId()
+        let since = Timestamp.string(Date().addingTimeInterval(-Double(days) * 86_400))
+        let rows: [CheerReceived] = try await client
+            .from("cheers")
+            .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(percent, book:books(id, title))")
+            .eq("to_user", value: me.uuidString)
+            .gte("created_at", value: since)
+            .order("created_at", ascending: false)
+            .limit(limit)
+            .execute()
+            .value
+        return rows.filter { $0.from != nil && $0.cheer != nil }
     }
 
     /// Sends a request, or accepts theirs if they already asked.

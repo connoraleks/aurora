@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { toImportArgs } from "@/domain/hardcover";
 import { parseGenres, settingsSchema, type UserSettings } from "@/domain/settings";
 import { displayNameSchema, usernameSchema } from "@/domain/usernames";
 import { publicEnv } from "@/lib/env";
+import { fetchHardcoverLibrary, HardcoverError } from "@/lib/hardcover";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface FormState {
@@ -136,4 +138,41 @@ export async function deleteAccountAction(_prev: FormState, form: FormData): Pro
 
   await supabase.auth.signOut({ scope: "local" });
   redirect("/?account=deleted");
+}
+
+// ---------------------------------------------------------------------------
+// Import from Hardcover (the key is used once and never stored)
+// ---------------------------------------------------------------------------
+
+export type ImportResult = { ok: true; added: number; skipped: number; failed: number; username: string | null } | { ok: false; error: string };
+
+export async function importHardcoverAction(token: string): Promise<ImportResult> {
+  const viewer = await getViewer();
+  if (!viewer) return { ok: false, error: "Sign in again." };
+  const key = token.trim();
+  if (key.length < 20 || key.length > 4000) return { ok: false, error: "Paste the whole API key from Hardcover." };
+
+  let library: Awaited<ReturnType<typeof fetchHardcoverLibrary>>;
+  try {
+    library = await fetchHardcoverLibrary(key);
+  } catch (error) {
+    return { ok: false, error: error instanceof HardcoverError ? error.message : "Couldn't read your Hardcover library." };
+  }
+
+  const supabase = await createClient();
+  const rows = library.books.map(toImportArgs);
+  const usable = rows.filter((r): r is NonNullable<typeof r> => r !== null);
+  let added = 0;
+  let failed = 0;
+  // A few at a time, so a big library finishes quickly without flooding the database.
+  for (let i = 0; i < usable.length; i += 8) {
+    const batch = usable.slice(i, i + 8);
+    const results = await Promise.all(batch.map((args) => supabase.rpc("import_hardcover_book", args)));
+    for (const r of results) {
+      if (r.error) failed += 1;
+      else added += 1;
+    }
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, added, skipped: rows.length - usable.length, failed, username: library.username };
 }

@@ -3,11 +3,11 @@ import Foundation
 import Observation
 import ReaderKit
 
-/// A mark the reader leaves in a book. Bookmarks for now; highlights and notes come later
-/// and share the same file.
+/// A mark the reader leaves in a book: bookmarks and saved words for now; highlights and
+/// notes come later and share the same file.
 struct Annotation: Codable, Identifiable, Hashable {
     enum Kind: String, Codable {
-        case bookmark, highlight, note
+        case bookmark, highlight, note, word
     }
 
     var id: UUID
@@ -22,6 +22,10 @@ struct Annotation: Codable, Identifiable, Hashable {
     var chapterTitle: String?
     var createdAt: Date
     var updatedAt: Date
+    /// For a saved word: the sentence it was in.
+    var context: String? = nil
+    /// For a saved word: the book it came from, for the list across all books.
+    var bookTitle: String? = nil
 }
 
 /// One book's annotations, kept on the device in `Annotations/<hash of the book key>.json`
@@ -51,6 +55,41 @@ final class AnnotationStore {
         annotations
             .filter { $0.kind == .bookmark }
             .sorted { ($0.position.index, $0.position.offset) < ($1.position.index, $1.position.offset) }
+    }
+
+    /// Saved words, newest first.
+    var words: [Annotation] {
+        annotations.filter { $0.kind == .word }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// The saved entry for a word, ignoring case.
+    func savedWord(_ word: String) -> Annotation? {
+        let key = word.lowercased()
+        return annotations.first { $0.kind == .word && $0.excerpt.lowercased() == key }
+    }
+
+    /// Saved words from every book on this device, newest first.
+    static func allWords(directory: URL? = nil) -> [Annotation] {
+        let directory = directory ?? Self.directory
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return files
+            .filter { $0.pathExtension == "json" }
+            .compactMap { try? decoder.decode(File.self, from: Data(contentsOf: $0)) }
+            .flatMap { $0.annotations.filter { $0.kind == .word } }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// Takes a saved word out of whichever book's file holds it.
+    static func removeWord(id: UUID, directory: URL? = nil) {
+        let directory = directory ?? Self.directory
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for url in files where url.pathExtension == "json" {
+            guard var file = try? decoder.decode(File.self, from: Data(contentsOf: url)),
+                  file.annotations.contains(where: { $0.id == id }) else { continue }
+            file.annotations.removeAll { $0.id == id }
+            if let data = try? encoder.encode(file) { try? data.write(to: url, options: .atomic) }
+            return
+        }
     }
 
     /// Bookmarks that fall on the text shown (a chapter and a canonical range, end exclusive).

@@ -118,6 +118,9 @@ struct ReadingStats: Decodable {
     let goal: GoalPace?
     /// By shelf entry id.
     let estimates: [String: FinishEstimate]
+    /// Today, this week and streak rings (older servers send none).
+    let rings: [DailyRing]?
+    let dailyGoal: Int?
 
     func estimate(for shelfEntryId: UUID) -> FinishEstimate? {
         estimates[shelfEntryId.uuidString.lowercased()]

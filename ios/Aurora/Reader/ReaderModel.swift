@@ -212,12 +212,81 @@ final class ReaderModel {
     func flush() {
         syncer?.positionChanged(force: true)
         endSession()
+        endPresence()
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
     /// Resumes keep-awake when the app comes back to the foreground.
     func resume() {
         if case .ready = loadState { UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake }
+        pingPresence()
+    }
+
+    // MARK: - The Story So Far
+
+    /// The book's text up to the saved reading position, for on-device recaps. Uses where
+    /// the reader settled (not a page they're only peeking at after a jump), so it can't
+    /// include anything ahead of them.
+    func storySource() async -> StorySource? {
+        guard let session else { return nil }
+        await session.prepare()
+        guard let progress = session.progress else { return nil }
+        let readPercent = min(library.book(id: bookId)?.percent ?? percent, 100)
+        let limit = readPercent >= 100
+            ? Position(index: max(0, session.chapterCount - 1), offset: Int.max)
+            : progress.position(atPercent: readPercent)
+        var chapters: [StorySource.Chapter] = []
+        for index in 0 ... min(limit.index, session.chapterCount - 1) {
+            let content = await session.content(at: index)
+            var text = content.canonicalText
+            let complete = index < limit.index || readPercent >= 100
+            if !complete {
+                let utf16 = text.utf16
+                let end = utf16.index(utf16.startIndex, offsetBy: min(max(0, limit.offset), utf16.count))
+                text = String(text[..<end])
+            }
+            let title = chapterTitle(for: Position(index: index, offset: 0)) ?? content.title ?? "Chapter \(index + 1)"
+            chapters.append(.init(index: index, title: title, text: text, complete: complete))
+        }
+        let label: String
+        if let bookPageCount, bookPageCount > 0 {
+            let pages = max(1, Int((Double(bookPageCount) * readPercent / 100).rounded()))
+            label = "Only from the \(pages) page\(pages == 1 ? "" : "s") you've read"
+        } else {
+            label = "Only from the \(Int(readPercent.rounded(.down)))% you've read"
+        }
+        return StorySource(
+            bookKey: library.book(id: bookId)?.bookKey ?? session.document.bookKey,
+            bookTitle: title,
+            chapters: chapters,
+            readPercent: readPercent,
+            limitLabel: label
+        )
+    }
+
+    // MARK: - Reading now
+
+    /// The Aurora book this file is linked to; presence is only shared for linked books.
+    private var presenceBookId: UUID? { library.book(id: bookId)?.auroraBookId }
+
+    /// While the reader is on screen, tells friends "reading now" every couple of minutes
+    /// (they see a green ring on your photo). Ends when the view goes away.
+    func keepPresence() async {
+        guard api != nil, presenceBookId != nil else { return }
+        while !Task.isCancelled {
+            if UIApplication.shared.applicationState == .active { pingPresence() }
+            try? await Task.sleep(for: .seconds(ReadingNow.heartbeatSeconds))
+        }
+    }
+
+    private func pingPresence() {
+        guard let api, let id = presenceBookId else { return }
+        Task { try? await api.setReadingNow(bookId: id) }
+    }
+
+    private func endPresence() {
+        guard let api, presenceBookId != nil else { return }
+        Task { try? await api.setReadingNow(bookId: nil) }
     }
 
     // MARK: - Jumps, scrubbing and bookmarks
@@ -312,6 +381,28 @@ final class ReaderModel {
         annotations.add(Annotation(
             id: UUID(), kind: .bookmark, position: position, length: 0, colour: nil,
             excerpt: excerpt(at: position), note: nil, chapterTitle: chapter, createdAt: now, updatedAt: now
+        ))
+    }
+
+    // MARK: - Saved words
+
+    /// The word the reader long-pressed, for the word sheet.
+    var pickedWord: PickedWord?
+
+    var savedWords: [Annotation] { annotations?.words ?? [] }
+
+    func savedEntry(for word: String) -> Annotation? { annotations?.savedWord(word) }
+
+    func saveWord(_ picked: PickedWord) {
+        guard let annotations, annotations.savedWord(picked.word) == nil else { return }
+        let order = session?.document.readingOrder ?? []
+        let href = order.indices.contains(picked.chapter) ? order[picked.chapter].href : nil
+        let position = Position(index: picked.chapter, offset: picked.offset, href: href)
+        let now = Date()
+        annotations.add(Annotation(
+            id: UUID(), kind: .word, position: position, length: picked.length, colour: nil,
+            excerpt: picked.word, note: nil, chapterTitle: chapterTitle(for: position),
+            createdAt: now, updatedAt: now, context: picked.sentence, bookTitle: title
         ))
     }
 

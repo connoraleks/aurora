@@ -10,6 +10,8 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
+import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
+import { PresenceAvatar } from "@/components/reading-now";
 import { lockedMessage } from "@/domain/spoilers";
 
 export const metadata: Metadata = { title: "Design system" };
@@ -19,6 +21,28 @@ const swatches = [
   ["ink", "bg-ink"], ["ink-muted", "bg-ink-muted"], ["accent", "bg-accent"], ["accent-soft", "bg-accent-soft"],
   ["success", "bg-success"], ["warning", "bg-warning"], ["danger", "bg-danger"], ["aurora", "bg-aurora"],
 ] as const;
+
+const SAMPLE_PEOPLE = new Map<string, RacePerson>(
+  [
+    ["me", "You Reader"],
+    ["sam", "Sam Reader"],
+    ["kit", "Kit Listener"],
+    ["olive", "Olive Owner"],
+    ["lee", "Lee Paper"],
+  ].map(([id, name]) => [id, { id, username: id, display_name: name, avatar_url: null }]),
+);
+const SAMPLE_RACE = [
+  { user_id: "me", percent: 44, week_ago_percent: 30, finished: false },
+  { user_id: "sam", percent: 58, week_ago_percent: 35, finished: false },
+  { user_id: "kit", percent: 61, week_ago_percent: 50, finished: false },
+  { user_id: "olive", percent: 100, week_ago_percent: 80, finished: true },
+  { user_id: "lee", percent: 12, week_ago_percent: 0, finished: false },
+];
+const SAMPLE_BOARD = [
+  { user_id: "kit", days_this_week: 6, streak: 12, books_this_year: 31 },
+  { user_id: "me", days_this_week: 5, streak: 5, books_this_year: 18 },
+  { user_id: "sam", days_this_week: 3, streak: 0, books_this_year: 22 },
+];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -101,6 +125,21 @@ export default function DesignPage() {
               <span className="text-sm text-ink-muted">61% · page 166 of 272</span>
               <p className="text-xs text-ink-faint">{lockedMessage(3, 72)}</p>
             </div>
+          </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="Club race">
+        <Card className="max-w-xl">
+          <CardHeader>
+            <CardTitle>Where everyone is</CardTitle>
+            <span className="flex items-center gap-2 text-xs text-ink-faint">
+              <PresenceAvatar name="Kit Listener" size="sm" reading /> reading now
+            </span>
+          </CardHeader>
+          <CardBody className="flex flex-col gap-6">
+            <RaceLine rows={SAMPLE_RACE} people={SAMPLE_PEOPLE} viewerId="me" readingIds={new Set(["kit"])} />
+            <Leaderboard rows={SAMPLE_BOARD} people={SAMPLE_PEOPLE} viewerId="me" />
           </CardBody>
         </Card>
       </Section>

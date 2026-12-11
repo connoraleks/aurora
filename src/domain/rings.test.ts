@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { dailyRings, nextMilestone } from "./rings";
+
+const day = (date: string, pages = 0, seconds = 0) => ({ date, pages, seconds, percent: 0 });
+
+describe("nextMilestone", () => {
+  it("steps through milestones, then repeats the last one", () => {
+    expect(nextMilestone(0)).toBe(3);
+    expect(nextMilestone(3)).toBe(7);
+    expect(nextMilestone(29)).toBe(30);
+    expect(nextMilestone(999)).toBe(1000);
+    expect(nextMilestone(1000)).toBe(2000);
+  });
+});
+
+describe("dailyRings", () => {
+  const today = "2026-12-10";
+  const week = [
+    day("2026-12-04", 10),
+    day("2026-12-05"),
+    day("2026-12-06", 0, 600),
+    day("2026-12-07"),
+    day("2026-12-08", 5),
+    day("2026-12-09", 30),
+    day(today, 12, 120),
+  ];
+
+  it("counts today's pages with listening minutes as pages", () => {
+    const [todayRing] = dailyRings(week, today, { current: 3, longest: 5, atRisk: false });
+    expect(todayRing).toMatchObject({ key: "today", value: 14, target: 20, closed: false, caption: "14 of 20 pages" });
+    expect(todayRing.fraction).toBeCloseTo(0.7);
+  });
+
+  it("closes the week ring at five reading days and fills the streak toward its milestone", () => {
+    const rings = dailyRings(week, today, { current: 3, longest: 5, atRisk: false }, 10);
+    expect(rings[0].closed).toBe(true);
+    expect(rings[0].fraction).toBe(1);
+    expect(rings[1]).toMatchObject({ value: 5, target: 5, closed: true });
+    expect(rings[2]).toMatchObject({ value: 3, target: 7, caption: "3 of 7 days" });
+  });
+
+  it("clamps silly goals", () => {
+    expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, 0)[0].target).toBe(20);
+    expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, -5)[0].target).toBe(1);
+    expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, 9000)[0].target).toBe(500);
+  });
+});

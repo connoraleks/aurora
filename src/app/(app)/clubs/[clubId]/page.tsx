@@ -13,7 +13,9 @@ import { formatMeetingTime } from "@/domain/meetings";
 import { describeProgress } from "@/domain/progress";
 import { PollCard, isPollOpen } from "@/components/poll-card";
 import { describeInMyFormat } from "@/domain/chapters";
-import { countOpenReports, getBookChapters, getClub, getClubWishlists, getMembersProgress, getPolls, getRounds, getWishlistOverlap } from "@/lib/data";
+import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
+import { countOpenReports, getBookChapters, getClub, getClubLeaderboard, getClubRace, getClubWishlists, getMembersProgress, getPolls, getReadingNow, getRounds, getWishlistOverlap } from "@/lib/data";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
@@ -48,12 +50,22 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           viewerSeconds: myProgress.total_seconds,
         })
       : null;
-  const [polls, rounds, overlaps, wishlists] = await Promise.all([
+  const memberIds = club.members.map((m) => m.user_id);
+  const [polls, rounds, overlaps, wishlists, race, board, readingNow] = await Promise.all([
     getPolls(club.id, 5),
     getRounds(club.id),
     getWishlistOverlap(club.id),
     getClubWishlists(club.id),
+    current ? getClubRace(current.id) : Promise.resolve([]),
+    getViewerTimeZone().then((tz) => getClubLeaderboard(club.id, tz)),
+    getReadingNow(memberIds),
   ]);
+  const people = new Map<string, RacePerson>(
+    club.members
+      .filter((m) => m.profile)
+      .map((m) => [m.user_id, { id: m.user_id, username: m.profile!.username, display_name: m.profile!.display_name, avatar_url: m.profile!.avatar_url }]),
+  );
+  const readingIds = new Set(readingNow.map((r) => r.user.id));
   const bringingWishlist = wishlists.some((w) => w.user_id === viewer?.id);
   const openPolls = polls.filter((p) => isPollOpen(p)).slice(0, 2);
   const openRound = rounds.find((r) => r.status !== "closed");
@@ -117,6 +129,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
 
                   <div className="flex flex-col gap-3">
                     <h3 className="text-sm font-semibold text-ink-muted">Where everyone is</h3>
+                    <RaceLine rows={race} people={people} viewerId={viewer?.id ?? null} readingIds={readingIds} />
                     {progress.length === 0 ? (
                       <p className="text-sm text-ink-muted">Nobody has logged progress yet.</p>
                     ) : (
@@ -223,6 +236,16 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         </div>
 
         <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Leaderboard</CardTitle>
+              <span className="text-xs text-ink-faint">This week</span>
+            </CardHeader>
+            <CardBody className="pt-1">
+              <Leaderboard rows={board} people={people} viewerId={viewer?.id ?? null} />
+            </CardBody>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>Club activity</CardTitle>

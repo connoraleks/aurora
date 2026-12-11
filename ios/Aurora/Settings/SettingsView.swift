@@ -212,11 +212,13 @@ struct SettingsView: View {
                 Text("People in my clubs").tag("clubmates")
                 Text("Nobody").tag("nobody")
             }
+            Toggle("Show when I'm reading", isOn: setting(\.showReadingNow))
         } header: {
             Text("Privacy")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(privacyHint)
+                Text("While a book is open here, people who can see your reading get a green ring on your photo.")
                 if let settingsStatus { Text(settingsStatus).foregroundStyle(Theme.danger) }
             }
         }
