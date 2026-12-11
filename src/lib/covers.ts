@@ -10,8 +10,10 @@ import {
   coverOptions,
   isoLanguage,
   parseEditions,
-  pickCover,
+  coverUrlForId,
+  pickEdition,
   preferredLanguage,
+  titleInLanguage,
   titleKey,
   type CoverOption,
 } from "@/domain/covers";
@@ -51,13 +53,18 @@ async function findWork(book: CoverBook, lang: string): Promise<string | null> {
   const params = new URLSearchParams({
     title: book.title,
     limit: "5",
-    fields: "key,title",
+    fields: "key,title,editions,editions.title",
     lang: isoLanguage(lang),
   });
   if (book.authors[0]) params.set("author", book.authors[0]);
-  const json = (await getJson(`https://openlibrary.org/search.json?${params}`)) as { docs?: { key?: string; title?: string }[] };
+  const json = (await getJson(`https://openlibrary.org/search.json?${params}`)) as {
+    docs?: { key?: string; title?: string; editions?: { docs?: { title?: string }[] } }[];
+  };
   const want = titleKey(book.title);
-  const doc = json.docs?.find((d) => typeof d.title === "string" && titleKey(d.title) === want);
+  // Match the work's own title or its best edition's (a translation's English title).
+  const doc = json.docs?.find((d) =>
+    [d.title, d.editions?.docs?.[0]?.title].some((t) => typeof t === "string" && titleKey(t) === want),
+  );
   const key = doc?.key?.replace("/works/", "");
   return key && /^OL\d+W$/.test(key) ? key : null;
 }
@@ -76,23 +83,50 @@ async function loadWork(workId: string) {
   if (workCover && title && typeof total === "number" && total > EDITIONS_PAGE && !list.some((e) => e.coverId === workCover)) {
     list.push({ key: workId, title, coverId: workCover, languages: [], publisher: null, publishDate: null, format: null, isbn13: null });
   }
+  // Works are filed under their original title; use the reader's-language title to judge
+  // editions and to show ("Roadside Picnic", not "Пикник на обочине").
   return { title, workCover, editions: list };
 }
 
-/** The automatic cover for one book (null when nothing is safe) and its work id. */
-export async function autoCover(book: CoverBook, lang: string): Promise<{ coverUrl: string | null; workId: string | null }> {
-  const workId = await findWork(book, lang);
-  if (!workId) return { coverUrl: null, workId: null };
+/** The work's title, cover and ISBN as a reader of `lang` should see them. */
+export async function workForReader(workId: string, lang: string, fallbackTitle: string) {
   const work = await loadWork(workId);
-  return { coverUrl: pickCover(work.editions, work.title || book.title, lang, work.workCover), workId };
+  const localTitle = titleInLanguage(work.editions, work.title || fallbackTitle, lang);
+  const title = localTitle ?? (work.title || fallbackTitle);
+  const edition = pickEdition(work.editions, title, lang, work.workCover);
+  return {
+    work,
+    title,
+    /** Set only when the reader's title differs from the work's original title. */
+    localTitle,
+    coverUrl: edition ? coverUrlForId(edition.coverId) : null,
+    isbn13: edition?.isbn13 ?? null,
+  };
+}
+
+interface AutoPick {
+  coverUrl: string | null;
+  workId: string | null;
+  /** The reader's-language title, when the book was saved under the original one. */
+  title: string | null;
+}
+
+/** The automatic cover (null when nothing is safe), work id and local title for one book. */
+export async function autoCover(book: CoverBook, lang: string): Promise<AutoPick> {
+  const workId = await findWork(book, lang);
+  if (!workId) return { coverUrl: null, workId: null, title: null };
+  const r = await workForReader(workId, lang, book.title);
+  // Only rename a book still saved under the work's original title.
+  const rename = r.localTitle && titleKey(book.title) === titleKey(r.work.title) ? r.localTitle : null;
+  return { coverUrl: r.coverUrl, workId, title: rename };
 }
 
 /** Every edition cover a reader can pick from, best first. `current` marks the one showing. */
 export async function listCoverOptions(book: CoverBook, lang: string): Promise<CoverOption[]> {
   const workId = await findWork(book, lang);
   if (!workId) return [];
-  const work = await loadWork(workId);
-  const options = coverOptions(work.editions, work.title || book.title, lang, work.workCover);
+  const { work, title } = await workForReader(workId, lang, book.title);
+  const options = coverOptions(work.editions, title, lang, work.workCover);
   const current = coverIdFromUrl(book.cover_url);
   return options.map((o) => ({ ...o, current: current !== null && coverIdFromUrl(o.coverUrl) === current }));
 }
@@ -118,11 +152,11 @@ export async function refreshShelfCovers(supabase: SupabaseClient, userId: strin
   const results = await Promise.all(
     books.map(async (book) => {
       try {
-        let pick: { coverUrl: string | null; workId: string | null } = { coverUrl: null, workId: null };
+        let pick: AutoPick = { coverUrl: null, workId: null, title: null };
         if (!KEEP.test(book.cover_url ?? "")) {
           // A 404 means Open Library has nothing for it: record the check rather than retry forever.
           pick = await autoCover(book, lang).catch((error: Error) => {
-            if (/responded 404/.test(error.message)) return { coverUrl: null, workId: null };
+            if (/responded 404/.test(error.message)) return { coverUrl: null, workId: null, title: null };
             throw error;
           });
         }
@@ -130,6 +164,7 @@ export async function refreshShelfCovers(supabase: SupabaseClient, userId: strin
           p_book: book.id,
           p_cover_url: pick.coverUrl,
           p_open_library_id: pick.workId,
+          p_title: pick.title,
         });
         return changed === true;
       } catch (error) {

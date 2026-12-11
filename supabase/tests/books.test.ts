@@ -153,6 +153,19 @@ describe("book covers", () => {
   });
 });
 
+describe("titles in the reader's language", () => {
+  it("renames a book once, on its first check only", async () => {
+    const bookId = await upsert(reader, ["Пикник на обочине", ["Arkady Strugatsky"], null, null, null, null, null, null, null]);
+    await db.as(reader, (q) => q("insert into public.user_books (book_id) values ($1)", [bookId]));
+    const refresh = (title: string) =>
+      db.as(reader, (q) => q("select public.refresh_book_cover($1, null, null, $2)", [bookId, title]));
+    await refresh("Roadside Picnic");
+    await refresh("Something Else");
+    const [book] = await db.admin("select title from public.books where id = $1", [bookId]);
+    expect(book.title).toBe("Roadside Picnic");
+  });
+});
+
 describe("club cover art", () => {
   const ol = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
 

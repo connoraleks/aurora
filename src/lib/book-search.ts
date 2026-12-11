@@ -1,12 +1,13 @@
 import "server-only";
 
 import { isoLanguage } from "@/domain/covers";
+import { workForReader } from "@/lib/covers";
 import { dedupeCandidates, parseGoogleBooks, parseOpenLibrary, type BookCandidate } from "@/domain/book-search";
 
 const TIMEOUT_MS = 6000;
 const OPEN_LIBRARY_FIELDS =
   "key,title,subtitle,author_name,first_publish_year,isbn,cover_i,number_of_pages_median," +
-  "editions,editions.key,editions.cover_i,editions.language,editions.isbn,editions.publisher";
+  "editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn,editions.publisher";
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
@@ -52,5 +53,28 @@ export async function searchBooks(query: string, limit = 12, lang = "eng"): Prom
     }
   }
 
-  return dedupeCandidates(results).slice(0, limit);
+  const list = dedupeCandidates(results).slice(0, limit);
+  await Promise.all(list.slice(0, ENRICH).map((c) => enrich(c, lang)));
+  return list;
+}
+
+// Search results get the same edition pick as books already on shelves, so the cover and
+// title you add are the ones you keep. Only the top few, and never slower than this.
+const ENRICH = 6;
+const ENRICH_MS = 3500;
+
+async function enrich(c: BookCandidate, lang: string) {
+  if (!c.openLibraryId) return;
+  try {
+    const r = await Promise.race([
+      workForReader(c.openLibraryId, lang, c.title),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), ENRICH_MS)),
+    ]);
+    if (!r) return;
+    if (r.localTitle) c.title = r.localTitle.slice(0, 500);
+    if (r.coverUrl) c.coverUrl = r.coverUrl;
+    if (r.isbn13 && !c.isbn13) c.isbn13 = r.isbn13;
+  } catch {
+    // Keep what search returned.
+  }
 }

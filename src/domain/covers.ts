@@ -156,12 +156,36 @@ export function rankEditions(editions: Edition[], workTitle: string, lang: strin
     .sort((a, b) => b.score - a.score || a.time - b.time);
 }
 
+/** The edition whose cover to use automatically, or null when none is safe to pick. */
+export function pickEdition(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null): Edition | null {
+  const best = rankEditions(editions, workTitle, lang, workCoverId)[0];
+  if (best && best.score >= 0) return best.e;
+  // No edition in the reader's language: the English one beats a random translation.
+  return lang === "eng" ? null : pickEdition(editions, workTitle, "eng", workCoverId);
+}
+
 /** The cover to use automatically, or null when no edition is safe to pick. */
 export function pickCover(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null): string | null {
-  const best = rankEditions(editions, workTitle, lang, workCoverId)[0];
-  if (best && best.score >= 0) return coverUrlForId(best.e.coverId);
-  // No edition in the reader's language: the English one beats a random translation.
-  return lang === "eng" ? null : pickCover(editions, workTitle, "eng", workCoverId);
+  const e = pickEdition(editions, workTitle, lang, workCoverId);
+  return e ? coverUrlForId(e.coverId) : null;
+}
+
+/**
+ * The title a reader should see: works are filed under their original title, so when the
+ * work's title isn't in the reader's language, use the title of an edition that is.
+ */
+export function titleInLanguage(editions: Edition[], workTitle: string, lang: string): string | null {
+  const inLang = editions.filter((e) => e.languages.includes(lang));
+  if (!inLang.length || inLang.some((e) => titleKey(e.title) === titleKey(workTitle))) return null;
+  // The most common title among those editions ("Roadside Picnic" over a one-off variant).
+  const counts = new Map<string, { title: string; n: number }>();
+  for (const e of inLang) {
+    const key = titleKey(e.title);
+    const entry = counts.get(key) ?? { title: e.title, n: 0 };
+    entry.n += 1;
+    counts.set(key, entry);
+  }
+  return [...counts.values()].sort((a, b) => b.n - a.n)[0].title;
 }
 
 /**
@@ -181,6 +205,15 @@ export function coverOptions(editions: Edition[], workTitle: string, lang: strin
 }
 
 /**
+ * The title to show for a work in the reader's language: the best edition's title when that
+ * edition is in their language and the work's own title is in another script or language.
+ */
+export function localTitle(workTitle: string, editionTitle: string | null): string {
+  if (!editionTitle) return workTitle;
+  return titleKey(editionTitle) === titleKey(workTitle) ? workTitle : editionTitle;
+}
+
+/**
  * Pick the cover and ISBN for one Open Library search result from the edition search
  * returned with it (`lang` makes that the best edition in the reader's language). Falls
  * back to the work's cover when the edition is an audiobook or in another language.
@@ -188,10 +221,10 @@ export function coverOptions(editions: Edition[], workTitle: string, lang: strin
 export function searchResultEdition(
   doc: Record<string, unknown>,
   lang: string,
-): { coverId: number | null; isbn13: string | null } {
+): { coverId: number | null; isbn13: string | null; title: string | null } {
   const workCover = typeof doc.cover_i === "number" ? doc.cover_i : null;
   const ed = ((doc.editions as { docs?: unknown[] } | undefined)?.docs?.[0] ?? null) as Record<string, unknown> | null;
-  if (!ed) return { coverId: workCover, isbn13: null };
+  if (!ed) return { coverId: workCover, isbn13: null, title: null };
   const languages = Array.isArray(ed.language) ? ed.language.filter((l): l is string => typeof l === "string") : [];
   const publisher = Array.isArray(ed.publisher) ? str(ed.publisher[0]) : null;
   const usable = (!languages.length || languages.includes(lang)) && !AUDIO.test(publisher ?? "") && !LARGE_PRINT.test(publisher ?? "");
@@ -201,5 +234,8 @@ export function searchResultEdition(
   return {
     coverId: usable && typeof ed.cover_i === "number" ? ed.cover_i : workCover,
     isbn13: languages.includes(lang) ? isbn : null,
+    // Works are filed under their original title ("Пикник на обочине"); a reader of the
+    // English edition should see "Roadside Picnic".
+    title: languages.includes(lang) ? str(ed.title) : null,
   };
 }
