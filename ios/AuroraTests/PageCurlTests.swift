@@ -7,7 +7,7 @@ final class PageCurlTests: XCTestCase {
 
     func testPageAtRestIsFlat() {
         let state = CurlGeometry.state(finger: CGPoint(x: 466, y: 480), grabY: 480, size: size)
-        for x in stride(from: 0, through: 460, by: 20) {
+        for x in stride(from: 0.0, through: 460.0, by: 20.0) {
             for y in [0.0, 300.0, 600.0] {
                 XCTAssertEqual(state.deform(CGPoint(x: x, y: y)).z, 0, "(\(x), \(y)) should lie flat")
             }
