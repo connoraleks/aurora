@@ -11,6 +11,9 @@ struct ReaderView: View {
     @State private var showsStory = false
     /// Where the scrubber is being dragged, 0...100, for the preview label.
     @State private var scrubPercent: Double?
+    /// The screen's safe-area insets. Read from the reader itself: a view that ignores the
+    /// safe area (like the controls' overlay) is told the insets are zero.
+    @State private var safeInsets = EdgeInsets()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -73,11 +76,12 @@ struct ReaderView: View {
                     .transition(.opacity)
             }
         }
+        .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
         // Until the book is open (or if it can't be), keep the close button reachable.
         .overlay {
-            // Full screen, so the safe area's real insets can choose the layout.
-            GeometryReader { geo in
-                let insets = geo.safeAreaInsets
+            // Full screen; the safe area's real insets choose the layout.
+            GeometryReader { _ in
+                let insets = safeInsets
                 if usesSideRail(insets) {
                     if showsChrome || !isReady { sideRail(insets) }
                 } else {
