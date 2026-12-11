@@ -74,8 +74,23 @@ struct ReaderView: View {
             }
         }
         // Until the book is open (or if it can't be), keep the close button reachable.
-        .overlay(alignment: .top) { if showsChrome || !isReady { topBar } }
-        .overlay(alignment: .bottom) { if showsChrome { bottomBar } }
+        .overlay {
+            // Full screen, so the safe area's real insets can choose the layout.
+            GeometryReader { geo in
+                let insets = geo.safeAreaInsets
+                if usesSideRail(insets) {
+                    if showsChrome || !isReady { sideRail(insets) }
+                } else {
+                    VStack(spacing: 0) {
+                        if showsChrome || !isReady { topBar }
+                        Spacer(minLength: 0)
+                        if showsChrome { bottomBar }
+                    }
+                    .safeAreaPadding(insets)
+                }
+            }
+            .ignoresSafeArea()
+        }
         .statusBarHidden(!showsChrome)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
@@ -98,10 +113,7 @@ struct ReaderView: View {
     /// chapter in the middle, the bookmark top right.
     private var topBar: some View {
         HStack(alignment: .center, spacing: 10) {
-            ReaderBarButton(systemImage: "xmark", label: "Close book") {
-                model.flush()
-                dismiss()
-            }
+            closeButton
             Spacer(minLength: 0)
             if isReady {
                 VStack(spacing: 1) {
@@ -121,14 +133,7 @@ struct ReaderView: View {
                 .frame(maxWidth: 320)
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                ReaderBarButton(
-                    systemImage: model.isBookmarked ? "bookmark.fill" : "bookmark",
-                    label: model.isBookmarked ? "Remove bookmark" : "Bookmark this page",
-                    isOn: model.isBookmarked
-                ) {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    model.toggleBookmark()
-                }
+                bookmarkButton
             }
         }
         .foregroundStyle(.primary)
@@ -142,45 +147,11 @@ struct ReaderView: View {
     /// and the menu (contents, themes and settings, the story so far).
     private var bottomBar: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let back = model.jumpBack.title {
-                HStack(spacing: 0) {
-                    Button {
-                        model.goBack()
-                    } label: {
-                        Label(back, systemImage: "arrow.uturn.backward")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.leading, 16)
-                            .padding(.trailing, 6)
-                            .padding(.vertical, 11)
-                    }
-                    Button {
-                        withAnimation { model.dismissJumpBack() }
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.caption.weight(.bold))
-                            .padding(.trailing, 14)
-                            .padding(.leading, 4)
-                            .padding(.vertical, 11)
-                    }
-                    .accessibilityLabel("Dismiss")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.primaryInk)
-                .background(Theme.primary, in: Capsule())
-                .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
-                .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
-            }
+            if model.jumpBack.title != nil { jumpBackPill }
             HStack(alignment: .center, spacing: 10) {
                 progressCard
                 VStack(spacing: 10) {
-                    // Quick light/dark pages, like Apple Books' theme switch.
-                    ReaderBarButton(
-                        systemImage: isDarkPage ? "sun.max.fill" : "moon.fill",
-                        label: isDarkPage ? "Light pages" : "Dark pages"
-                    ) {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
-                    }
+                    darkPagesButton
                     readerMenu
                 }
             }
@@ -221,17 +192,7 @@ struct ReaderView: View {
                         .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
                 }
             }
-            if model.position(atPercent: 0) != nil {
-                BookScrubber(
-                    percent: model.percent,
-                    ticks: model.chapterTicks,
-                    onChanged: { scrubPercent = $0 },
-                    onCommit: { model.scrub(toPercent: $0) }
-                )
-            } else {
-                AuroraProgressBar(fraction: model.percent / 100)
-                    .padding(.vertical, 13)
-            }
+            scrubber
             Text(timeLeftText ?? " ")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -276,6 +237,199 @@ struct ReaderView: View {
         }
         .menuOrder(.fixed)
         .accessibilityLabel("Reading options")
+    }
+
+    // MARK: - Shared controls
+
+    private var closeButton: some View {
+        ReaderBarButton(systemImage: "xmark", label: "Close book") {
+            model.flush()
+            dismiss()
+        }
+    }
+
+    private var bookmarkButton: some View {
+        ReaderBarButton(
+            systemImage: model.isBookmarked ? "bookmark.fill" : "bookmark",
+            label: model.isBookmarked ? "Remove bookmark" : "Bookmark this page",
+            isOn: model.isBookmarked
+        ) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            model.toggleBookmark()
+        }
+    }
+
+    /// Quick light/dark pages, like Apple Books' theme switch.
+    private var darkPagesButton: some View {
+        ReaderBarButton(
+            systemImage: isDarkPage ? "sun.max.fill" : "moon.fill",
+            label: isDarkPage ? "Light pages" : "Dark pages"
+        ) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
+        }
+    }
+
+    /// "Back to page 212", after a jump.
+    @ViewBuilder
+    private var jumpBackPill: some View {
+        if let back = model.jumpBack.title {
+            HStack(spacing: 0) {
+                Button {
+                    model.goBack()
+                } label: {
+                    Label(back, systemImage: "arrow.uturn.backward")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.leading, 16)
+                        .padding(.trailing, 6)
+                        .padding(.vertical, 11)
+                }
+                Button {
+                    withAnimation { model.dismissJumpBack() }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.bold))
+                        .padding(.trailing, 14)
+                        .padding(.leading, 4)
+                        .padding(.vertical, 11)
+                }
+                .accessibilityLabel("Dismiss")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.primaryInk)
+            .background(Theme.primary, in: Capsule())
+            .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
+            .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+        }
+    }
+
+    /// The slider over the whole book, or a plain bar until positions can be mapped.
+    @ViewBuilder
+    private var scrubber: some View {
+        if model.position(atPercent: 0) != nil {
+            BookScrubber(
+                percent: model.percent,
+                ticks: model.chapterTicks,
+                onChanged: { scrubPercent = $0 },
+                onCommit: { model.scrub(toPercent: $0) }
+            )
+        } else {
+            AuroraProgressBar(fraction: model.percent / 100)
+                .padding(.vertical, 13)
+        }
+    }
+
+    // MARK: - Side rail (folded iPhone Duo)
+
+    /// The folded Duo, upright, keeps its status bar in a column down the right edge. Apple
+    /// Books puts its reading controls in that column too, under the thumb; so do we.
+    private func usesSideRail(_ insets: EdgeInsets) -> Bool {
+        insets.trailing >= 50 && insets.leading < 20
+    }
+
+    /// Bookmark and title along the top; close and the reading tools down the side column;
+    /// where the reader is along the bottom.
+    private func sideRail(_ insets: EdgeInsets) -> some View {
+        let railWidth = insets.trailing
+        return ZStack {
+            // Top: bookmark and the book's title.
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    if isReady {
+                        bookmarkButton
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(model.title)
+                                .font(Theme.display(15))
+                                .lineLimit(1)
+                            if let chapter = model.chapter {
+                                Text(chapter)
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, insets.top + 8)
+                .padding(.leading, insets.leading + 14)
+                .padding(.trailing, railWidth + 4)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                Spacer(minLength: 0)
+            }
+
+            // The side column: close below the status bar, then the reading tools, with the
+            // light/dark switch at the bottom, nearest the thumb.
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                VStack(spacing: 14) {
+                    closeButton
+                    Spacer(minLength: 0)
+                    if isReady {
+                        VStack(spacing: 2) {
+                            if StorySoFar.isSupportedDevice {
+                                railTool("sparkles", label: "The Story So Far") { showsStory = true }
+                            }
+                            railTool("list.bullet", label: "Contents and bookmarks") { showsContents = true }
+                            railTool("textformat.size", label: "Themes and settings") { showsSettings = true }
+                        }
+                        .padding(.vertical, 6)
+                        .readerGlass(in: Capsule())
+                        darkPagesButton
+                    }
+                }
+                .frame(width: 52)
+                .padding(.top, insets.top + 168)
+                .padding(.bottom, insets.bottom + 6)
+                .padding(.trailing, max(4, (railWidth - 52) / 2))
+            }
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+
+            // Bottom: where the reader is, centred under the text.
+            if isReady {
+                VStack(alignment: .leading, spacing: 10) {
+                    Spacer(minLength: 0)
+                    if model.jumpBack.title != nil { jumpBackPill }
+                    VStack(spacing: 4) {
+                        scrubber
+                        Text(scrubLabel ?? pageText)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: 280)
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(.horizontal, 70)
+                .padding(.bottom, insets.bottom + 2)
+                .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .foregroundStyle(.primary)
+        .ignoresSafeArea()
+    }
+
+    /// One tool in the side column's glass capsule.
+    private func railTool(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 48, height: 46)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    /// While scrubbing: where letting go would land.
+    private var scrubLabel: String? {
+        guard let scrubPercent else { return nil }
+        let preview = model.scrubPreview(atPercent: scrubPercent)
+        return preview.page ?? "\(Int(scrubPercent.rounded()))%"
     }
 
     /// "Page 212 of 540", else the percent until page numbers can be estimated.
