@@ -7,6 +7,7 @@ import {
   pickCover,
   pickEdition,
   titleInLanguage,
+  titleKey,
   localTitle,
   preferredLanguage,
   searchResultEdition,
@@ -158,6 +159,22 @@ describe("covers", () => {
     expect(pickEdition(picnic, "Roadside Picnic", "eng", 1)?.coverId).toBe(2);
     expect(localTitle("Пикник на обочине", "Roadside Picnic")).toBe("Roadside Picnic");
     expect(localTitle("Piranesi", "PIRANESI")).toBe("Piranesi");
+  });
+
+  it("compares titles in any script", () => {
+    expect(titleKey("Пикник на обочине")).toBe("пикник на обочине");
+    expect(titleKey("Пикник на обочине")).not.toBe(titleKey("Солярис"));
+    expect(titleKey("Café, Société!")).toBe("cafe societe");
+    // One English-labelled listing that kept the Russian title doesn't block the rename.
+    const picnic = [
+      ed("Пикник на обочине", 1, "rus", "Molodaya Gvardiya", "1972"),
+      ed("Пикник на обочине", 6, "eng", "Unknown", "1980"),
+      ed("Roadside Picnic", 2, "eng", "Macmillan", "1977"),
+      ed("Roadside Picnic", 3, "eng", "Gollancz", "2007"),
+    ];
+    expect(titleInLanguage(picnic, "Пикник на обочине", "eng")).toBe("Roadside Picnic");
+    // An unlabelled edition with an unrelated non-Latin title isn't taken for the same book.
+    expect(pickEdition([ed("Солярис", 7, "", "Unknown", "1970")], "Пикник на обочине", "eng", null)).toBeNull();
   });
 
   it("shows the English edition's title in search results", () => {

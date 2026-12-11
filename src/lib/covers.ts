@@ -131,7 +131,7 @@ export async function listCoverOptions(book: CoverBook, lang: string): Promise<C
   return options.map((o) => ({ ...o, current: current !== null && coverIdFromUrl(o.coverUrl) === current }));
 }
 
-// Covers that came from Hardcover are its default (usually the original) cover; leave them.
+// Covers that came from Hardcover are its default (usually the original) cover; keep them.
 const KEEP = /^https:\/\/assets\.hardcover\.app\//;
 
 /**
@@ -153,13 +153,13 @@ export async function refreshShelfCovers(supabase: SupabaseClient, userId: strin
     books.map(async (book) => {
       try {
         let pick: AutoPick = { coverUrl: null, workId: null, title: null };
-        if (!KEEP.test(book.cover_url ?? "")) {
-          // A 404 means Open Library has nothing for it: record the check rather than retry forever.
-          pick = await autoCover(book, lang).catch((error: Error) => {
-            if (/responded 404/.test(error.message)) return { coverUrl: null, workId: null, title: null };
-            throw error;
-          });
-        }
+        // A 404 means Open Library has nothing for it: record the check rather than retry forever.
+        pick = await autoCover(book, lang).catch((error: Error) => {
+          if (/responded 404/.test(error.message)) return { coverUrl: null, workId: null, title: null };
+          throw error;
+        });
+        // Hardcover covers stay, but their titles still get the reader's-language fix.
+        if (KEEP.test(book.cover_url ?? "")) pick = { ...pick, coverUrl: null };
         const { data: changed } = await supabase.rpc("refresh_book_cover", {
           p_book: book.id,
           p_cover_url: pick.coverUrl,
