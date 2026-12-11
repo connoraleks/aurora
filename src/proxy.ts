@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
 // Reachable without signing in. API routes authenticate themselves (cookie or bearer token).
-const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/join/", "/design", "/api/", "/.well-known/"];
+const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/join/", "/design", "/api/", "/.well-known/", "/privacy"];
 
 function isPublic(pathname: string) {
   return pathname === "/" || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Wordmark } from "@/components/brand";
 import { ButtonLink } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
@@ -52,7 +53,12 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         </section>
       </main>
 
-      <footer className="py-8 text-sm text-ink-faint">Book Worms never stores or shares book files.</footer>
+      <footer className="flex flex-wrap justify-between gap-3 py-8 text-sm text-ink-faint">
+        <span>Book Worms never stores or shares book files.</span>
+        <Link href="/privacy" className="underline-offset-4 hover:underline">
+          Privacy
+        </Link>
+      </footer>
     </div>
   );
 }

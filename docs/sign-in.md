@@ -39,7 +39,8 @@ caches that answer for five minutes, the app asks at launch.
    - Authorized JavaScript origins: `https://bookworms.live`
    - Authorized redirect URIs: `https://amgprbtvwavtianzmgpy.supabase.co/auth/v1/callback`
 4. Supabase dashboard → **Authentication → Sign In / Providers → Google**: turn on, paste the client
-   ID and secret, save.
+   ID and secret, save. The client ID is also in `remotes.production.auth.external.google` in
+   `supabase/config.jsonc`, so merges keep Google on; the secret stays in the dashboard only.
 
 ## Apple (needs the paid Apple Developer Program)
 
