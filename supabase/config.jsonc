@@ -536,6 +536,12 @@
           "apple": {
             "enabled": true,
             "client_id": "com.connoraleks.aurora"
+          },
+          // Google on the website and in the app (the app uses the same web flow). The client ID is
+          // public; the secret lives only in the Supabase dashboard.
+          "google": {
+            "enabled": true,
+            "client_id": "259198936041-o2hdi00unaeltsm7gld7s8ttoll7g5ms.apps.googleusercontent.com"
           }
         }
       }
