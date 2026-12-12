@@ -35,8 +35,9 @@ struct PersonView: View {
         .background(AmbientBackground())
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
-        // Keep the system bar background: with it hidden, the header scrolled up under Done
-        // and the toolbar buttons with nothing behind them (folded Duo, profile sheet).
+        // Content scrolling up under Done and the toolbar buttons gets a solid edge, so the
+        // avatar and name never show through them (folded Duo, profile sheet).
+        .modifier(SolidTopEdge())
         .toolbar {
             if let page, page.canSeeShelf, !page.shelf.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) { BookcaseOptionsMenu(sort: $sort, layout: $layout) }
@@ -264,6 +265,19 @@ struct PersonView: View {
             await perform($error) { try await api.block(id) }
             // Their profile is now hidden from the reader too.
             if error == nil { dismiss() }
+        }
+    }
+}
+
+/// A solid bar edge over scrolled content: the hard scroll edge effect on iOS 26 and later,
+/// the classic opaque bar background before that. The default soft edge still let the
+/// profile's avatar show through the floating Done button on dark backgrounds.
+private struct SolidTopEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            content.toolbarBackground(.visible, for: .navigationBar)
         }
     }
 }
