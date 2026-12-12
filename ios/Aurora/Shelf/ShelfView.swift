@@ -29,12 +29,19 @@ struct ShelfView: View {
     @State private var confirmDelete = false
     @State private var error: String?
     @State private var mode: LibraryMode = .books
+    @State private var bookActions: BookActions
     @State private var discoverID = UUID()
     @Environment(DeepLinks.self) private var links
 
     enum LibraryMode: String, CaseIterable {
         case books = "My books"
         case discover = "Discover"
+    }
+
+    init(api: AuroraAPI, incomingFile: Binding<URL?>) {
+        self.api = api
+        _incomingFile = incomingFile
+        _bookActions = State(initialValue: BookActions(api: api))
     }
 
     private var selectedShelf: ShelfCollection? { selected.flatMap { id in shelf.collections.first { $0.id == id } } }
@@ -83,7 +90,7 @@ struct ShelfView: View {
                         }
                         // Laid out up front (exact height) unless the library is very large.
                         BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
-                                             eager: shelf.entries.count <= 200)
+                                             eager: shelf.entries.count <= 200, ownEntry: { $0 })
                     }
                 }
                 .padding(.horizontal, 20)
@@ -114,6 +121,7 @@ struct ShelfView: View {
             .socialDestinations(api: api)
             .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
         }
+        .bookActions(bookActions)
         .sheet(isPresented: $searchingBooks) {
             BookSearchSheet(api: api, purpose: .shelf) { await shelf.refresh() }
         }

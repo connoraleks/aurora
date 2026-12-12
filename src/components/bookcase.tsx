@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BookMenu } from "@/components/book-menu";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
@@ -39,6 +40,7 @@ export function Bookcase({
   estimates,
   today,
   toolbarExtra,
+  menus = false,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -52,11 +54,28 @@ export function Bookcase({
   today?: string;
   /** Extra controls at the end of the shelf filters (the owner's "New shelf"). */
   toolbarExtra?: React.ReactNode;
+  /** The reader's own Library: each book gets the right-click / ⋯ book menu. */
+  menus?: boolean;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }) =>
     bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, ...o });
+
+  const withMenu = (entry: Entry, child: React.ReactNode) =>
+    menus ? (
+      <BookMenu
+        entryId={entry.id}
+        bookId={entry.book.id}
+        title={entry.book.title}
+        status={entry.status}
+        shelves={collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) }))}
+      >
+        {child}
+      </BookMenu>
+    ) : (
+      child
+    );
 
   const sections = selected
     ? [
@@ -129,16 +148,14 @@ export function Bookcase({
               <ul className="flex flex-col divide-y divide-line">
                 {section.entries.map((entry) => (
                   <li key={entry.id}>
-                    <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />
+                    {withMenu(entry, <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />)}
                   </li>
                 ))}
               </ul>
             ) : (
               <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
                 {section.entries.map((entry) => (
-                  <li key={entry.id}>
-                    <CoverTile entry={entry} />
-                  </li>
+                  <li key={entry.id}>{withMenu(entry, <CoverTile entry={entry} />)}</li>
                 ))}
               </ul>
             )}

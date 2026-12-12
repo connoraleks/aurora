@@ -15,6 +15,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// estimates, and when the real covers are taller the whole page is drawn shifted up
     /// (on the iPhone Duo the profile's photo and name slid under the back button).
     var eager = false
+    /// The reader's own shelf entry behind an item, for the long-press book menu (nil on
+    /// someone else's bookcase: no menu).
+    var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
 
     var body: some View {
         if eager {
@@ -46,6 +49,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         ForEach(section.entries) { item in
                             NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
                                 .buttonStyle(.plain)
+                                .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
                             if item.id != section.entries.last?.id { RowDivider() }
                         }
                     }
@@ -60,6 +64,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         let tiles = ForEach(entries) { item in
             NavigationLink(value: route(item)) { CoverTile(item: item, image: localCover(item), inApp: inApp(item)) }
                 .buttonStyle(.plain)
+                .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
         }
         if eager {
             CoverGridLayout(minimum: 92, maximum: 150, spacing: 14, rowSpacing: 22) { tiles }

@@ -115,6 +115,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             estimates={stats?.estimates}
             today={stats?.today}
             toolbarExtra={<NewShelfForm />}
+            menus
           />
           {selected && (
             <Card>

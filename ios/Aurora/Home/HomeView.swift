@@ -15,6 +15,12 @@ struct HomeView: View {
     @State private var friendCount: Int?
     @State private var importingBooks = false
     @Environment(DeepLinks.self) private var links
+    @State private var bookActions: BookActions
+
+    init(api: AuroraAPI) {
+        self.api = api
+        _bookActions = State(initialValue: BookActions(api: api))
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -99,6 +105,7 @@ struct HomeView: View {
                     .onDisappear { Task { await shelf.refresh() } }
             }
         }
+        .bookActions(bookActions)
     }
 
     /// Friends reading right now, and cheers on your progress.
@@ -232,6 +239,7 @@ struct HomeView: View {
                         ShelfRow(entry: entry, local: localBook(for: entry), estimate: shelf.stats?.estimate(for: entry.id), today: shelf.stats?.today)
                     }
                     .buttonStyle(.plain)
+                    .bookMenu(entry, image: localBook(for: entry).flatMap(library.coverImage))
                     Divider().overlay(Theme.line)
                 }
             }
@@ -262,6 +270,7 @@ struct HomeView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .bookMenu(entry, image: localBook(for: entry).flatMap(library.coverImage))
                     }
                 }
                 .padding(.vertical, 12)
