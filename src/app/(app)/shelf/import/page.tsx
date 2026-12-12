@@ -6,6 +6,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { SOURCE_LABEL } from "@/domain/imports";
+import { importOverview } from "@/lib/imports";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { HardcoverImport } from "../../settings/hardcover-import";
 import { confirmMatchAction, undoImportAction, useOriginalAction } from "./actions";
@@ -13,40 +14,12 @@ import { GoodreadsImport } from "./import-flow";
 
 export const metadata: Metadata = { title: "Import your books" };
 
-interface ImportRecord {
-  id: string;
-  source: keyof typeof SOURCE_LABEL;
-  file_name: string | null;
-  added: number;
-  merged: number;
-  created_at: string;
-  undone_at: string | null;
-}
-
-interface CheckRow {
-  id: string;
-  import_original: { title?: string; authors?: string[] } | null;
-  book: { id: string; title: string; authors: string[]; cover_url: string | null; published_year: number | null };
-}
-
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export default async function ImportPage() {
   const viewer = await getViewer();
   if (!viewer) notFound();
-  const supabase = await createClient();
-  const [{ data: imports }, { data: checks }] = await Promise.all([
-    supabase.from("imports").select("id, source, file_name, added, merged, created_at, undone_at").order("created_at", { ascending: false }).limit(10),
-    supabase
-      .from("user_books")
-      .select("id, import_original, book:books!inner(id, title, authors, cover_url, published_year)")
-      .eq("user_id", viewer.id)
-      .eq("needs_check", true)
-      .order("created_at", { ascending: true })
-      .limit(100),
-  ]);
-  const history = (imports ?? []) as ImportRecord[];
-  const toCheck = (checks ?? []) as unknown as CheckRow[];
+  const { imports: history, checks: toCheck } = await importOverview(await createClient(), viewer.id);
 
   return (
     <>

@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var logging: ShelfEntry?
     @State private var clubs: [ClubSummary]?
     @State private var friendCount: Int?
+    @State private var importingBooks = false
     @Environment(DeepLinks.self) private var links
 
     var body: some View {
@@ -23,7 +24,7 @@ struct HomeView: View {
                     header
                     ReadingNowStrip(rows: readingNow)
                     if let clubs, let friendCount, !shelf.isLoading {
-                        GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0)
+                        GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
                     }
                     if let current = shelf.reading.first {
                         ContinueReadingCard(
@@ -86,6 +87,9 @@ struct HomeView: View {
                 }
             }
             .onChange(of: shelf.version) { openLinkedBook() }
+            .sheet(isPresented: $importingBooks) {
+                ImportBooksView(api: api) { await shelf.refresh() }
+            }
             .sheet(item: $logging) { entry in
                 LogProgressSheet(api: api, entry: entry) { await shelf.refresh() }
             }
@@ -311,6 +315,8 @@ struct GettingStartedCard: View {
     let hasBook: Bool
     let hasClub: Bool
     let hasFriend: Bool
+    /// Opens the Goodreads/Hardcover import.
+    var onImport: (() -> Void)?
     @Environment(DeepLinks.self) private var links
     @AppStorage("home.gettingStarted.dismissed") private var dismissed = false
 
@@ -326,6 +332,14 @@ struct GettingStartedCard: View {
                     .accessibilityLabel("Hide getting started")
                 }
                 step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .shelf }
+                if !hasBook, let onImport {
+                    Button(action: onImport) {
+                        Label("Or bring your library from Goodreads", systemImage: "square.and.arrow.down")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .padding(.leading, 36)
+                }
                 step("Join or start a club", detail: "Got an invite code? Use Join with a code.", done: hasClub, action: "Clubs") { links.pending = .clubs }
                 step("Add a friend", detail: "Friends see what you're reading and can cheer you on.", done: hasFriend, action: "Find") { links.pending = .friends }
             }

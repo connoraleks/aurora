@@ -16,6 +16,9 @@ struct ShelfView: View {
     @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
     @State private var selected: UUID?
     @State private var searchingBooks = false
+    @State private var importingBooks = false
+    /// Imported books matched by title, waiting for a check.
+    @State private var checkCount = 0
     @State private var showsImporter = false
     @State private var isImporting = false
     @State private var importError: String?
@@ -45,6 +48,7 @@ struct ShelfView: View {
                         emptyState
                     } else {
                         header
+                        if checkCount > 0 { checkBanner }
                         ShelfChips(
                             total: shelf.entries.count,
                             collections: shelf.collections,
@@ -78,7 +82,10 @@ struct ShelfView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { toolbar }
             .refreshable { await shelf.refresh() }
-            .task { await shelf.load() }
+            .task {
+                await shelf.load()
+                await loadCheckCount()
+            }
             .navigationDestination(for: ShelfEntry.self) { entry in BookDetailView(api: api, entryId: entry.id) }
             .navigationDestination(for: PhoneBooksRoute.self) { _ in PhoneBooksView(api: api) }
             .socialDestinations(api: api)
@@ -86,6 +93,9 @@ struct ShelfView: View {
         }
         .sheet(isPresented: $searchingBooks) {
             BookSearchSheet(api: api, purpose: .shelf) { await shelf.refresh() }
+        }
+        .sheet(isPresented: $importingBooks, onDismiss: { Task { await loadCheckCount() } }) {
+            ImportBooksView(api: api) { await shelf.refresh() }
         }
         .sheet(isPresented: $newShelf) {
             ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
@@ -206,6 +216,8 @@ struct ShelfView: View {
                 .foregroundStyle(Theme.inkMuted)
             Button("Find a book") { searchingBooks = true }
                 .buttonStyle(.pill)
+            Button("Import from Goodreads") { importingBooks = true }
+                .buttonStyle(.pillSecondary)
             Button("Import an EPUB") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
         }
@@ -231,6 +243,7 @@ struct ShelfView: View {
             Menu {
                 // Paper, Kindle or Audible books: put them on the shelf to log progress.
                 Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
+                Button("Import from Goodreads or Hardcover", systemImage: "square.and.arrow.down") { importingBooks = true }
                 Button("Import an EPUB", systemImage: "doc.badge.plus") { showsImporter = true }
                 Divider()
                 Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
@@ -240,6 +253,25 @@ struct ShelfView: View {
             .accessibilityLabel("Add")
             .disabled(isImporting)
         }
+    }
+
+    private var checkBanner: some View {
+        Button { importingBooks = true } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "questionmark.circle").foregroundStyle(Theme.accent)
+                Text(checkCount == 1 ? "1 imported book to check" : "\(checkCount) imported books to check")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.inkFaint)
+            }
+            .glassPanel(cornerRadius: 18, padding: 14)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func loadCheckCount() async {
+        if let overview = try? await api.importsOverview() { checkCount = overview.checks.count }
     }
 
     // MARK: Actions
