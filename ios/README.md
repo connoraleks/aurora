@@ -74,6 +74,10 @@ moved or deleted files are picked up automatically, so after a `git pull` you ju
 Targets, packages and build settings are changed in Xcode (or in `project.pbxproj`) and
 committed; Info.plist keys live in `Aurora/Info.plist` and `AuroraWidgets/Info.plist`.
 
+The committed project is in the exact format Xcode saves, so opening it leaves `git status`
+clean. If you change a project setting in Xcode, commit the `project.pbxproj` it saves along
+with your change; don't hand-edit it into another format, or Xcode will rewrite it on the next open.
+
 ## Ship a TestFlight build
 
 On the Mac, `ios/scripts/release-testflight.sh` does the whole release from a clean checkout of
