@@ -624,15 +624,9 @@ struct AccountSheet: View {
         .sheet(isPresented: $showsProfile) {
             if let api, let username = shelf?.username {
                 NavigationStack {
-                    PersonView(api: api, username: username)
+                    // Done lives in the profile's own top row (see PersonView.onDone).
+                    PersonView(api: api, username: username) { showsProfile = false }
                         .socialDestinations(api: api)
-                        // A title gives the sheet a real top bar, so the scroll view starts below
-                        // Done and the buttons. Without one, the folded Duo laid the header out
-                        // underneath them even before scrolling.
-                        .navigationTitle("Profile")
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) { Button("Done") { showsProfile = false } }
-                        }
                 }
             }
         }
