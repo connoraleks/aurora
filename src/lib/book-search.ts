@@ -47,7 +47,7 @@ export async function searchBooks(query: string, limit = 12, lang = "eng"): Prom
       });
       const key = process.env.GOOGLE_BOOKS_API_KEY;
       if (key) params.set("key", key);
-      results.push(...parseGoogleBooks(await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`)));
+      results.push(...parseGoogleBooks(await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`), lang));
     } catch (error) {
       console.warn("Google Books search failed", error);
     }
