@@ -25,15 +25,21 @@ extension BookActions {
         return nil
     }
 
+    /// The drag preview was built. iOS builds it when a long-press lifts the cover, before
+    /// anyone knows whether this is a drag or the menu, so only remember the book here; the
+    /// tray comes up once the finger actually moves it over the screen (keepDragging).
     func beginDrag(_ entry: ShelfEntry) {
+        pendingDrag = entry
+    }
+
+    /// The drag is moving over something that takes drops: bring up the tray if it isn't,
+    /// and keep it up.
+    func keepDragging() {
         endTask?.cancel()
-        guard dragging?.id != entry.id else { return }
+        guard dragging == nil, let entry = pendingDrag else { return }
         Haptics.pickUp()
         withAnimation(.snappy) { dragging = entry }
     }
-
-    /// The finger is over something that takes the drop: keep the tray up.
-    func keepDragging() { endTask?.cancel() }
 
     /// The finger left the screen's drop areas, or the drag ended without a drop.
     func endDragSoon() {
@@ -41,12 +47,14 @@ extension BookActions {
         endTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
+            self?.pendingDrag = nil
             withAnimation(.snappy) { self?.dragging = nil }
         }
     }
 
     func endDrag() {
         endTask?.cancel()
+        pendingDrag = nil
         withAnimation(.snappy) { dragging = nil }
     }
 
