@@ -1,3 +1,4 @@
+import { cleanAuthors } from "./authors";
 import { localTitle, searchResultEdition } from "./covers";
 
 /**
@@ -80,7 +81,7 @@ export function parseOpenLibrary(json: unknown, lang = "eng"): BookCandidate[] {
     if (!workTitle) return [];
     const key = typeof d.key === "string" ? d.key.replace(/^\/works\//, "") : null;
     const authors = Array.isArray(d.author_name)
-      ? d.author_name.map((a) => clean(a, 200)).filter((a): a is string => !!a).slice(0, 10)
+      ? cleanAuthors(d.author_name.map((a) => clean(a, 200)).filter((a): a is string => !!a), lang)
       : [];
     const edition = searchResultEdition(d, lang);
     const title = localTitle(workTitle, clean(edition.title, 500));
@@ -101,7 +102,7 @@ export function parseOpenLibrary(json: unknown, lang = "eng"): BookCandidate[] {
 }
 
 // https://developers.google.com/books/docs/v1/reference/volumes
-export function parseGoogleBooks(json: unknown): BookCandidate[] {
+export function parseGoogleBooks(json: unknown, lang = "eng"): BookCandidate[] {
   const items = (json as { items?: unknown[] } | null)?.items;
   if (!Array.isArray(items)) return [];
   return items.flatMap((item) => {
@@ -121,7 +122,7 @@ export function parseGoogleBooks(json: unknown): BookCandidate[] {
         title,
         subtitle: clean(v.subtitle, 500),
         authors: Array.isArray(v.authors)
-          ? v.authors.map((a) => clean(a, 200)).filter((a): a is string => !!a).slice(0, 10)
+          ? cleanAuthors(v.authors.map((a) => clean(a, 200)).filter((a): a is string => !!a), lang)
           : [],
         coverUrl: httpsUrl(images.thumbnail ?? images.smallThumbnail),
         publishedYear: positiveInt(year),

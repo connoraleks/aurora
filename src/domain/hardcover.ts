@@ -1,6 +1,8 @@
 // Turning a Hardcover library into Book Worms shelf entries. Pure, so it's tested without
 // the network; src/lib/hardcover.ts does the fetching.
 
+import { cleanAuthors } from "./authors";
+
 export const HARDCOVER_API = "https://api.hardcover.app/v1/graphql";
 export const HARDCOVER_KEYS_URL = "https://hardcover.app/account/api";
 
@@ -85,7 +87,7 @@ export function toImportArgs(ub: HardcoverUserBook): ImportArgs | null {
   return {
     p_hardcover_id: String(book.id),
     p_title: book.title.trim().slice(0, 500),
-    p_authors: [...new Set((book.contributions ?? []).map((c) => c.author?.name?.trim()).filter((n): n is string => !!n))].slice(0, 10),
+    p_authors: cleanAuthors((book.contributions ?? []).map((c) => c.author?.name?.trim()).filter((n): n is string => !!n)),
     p_cover_url: cover && cover.startsWith("https://") ? cover : null,
     p_page_count: ub.edition?.pages || book.pages || null,
     p_isbn13: isbn.length === 13 ? isbn : null,
