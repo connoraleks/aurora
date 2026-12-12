@@ -34,6 +34,8 @@ struct SettingsView: View {
     @State private var showsGoalEditor = false
     @State private var exportURL: URL?
     @State private var isExporting = false
+    @State private var goodreadsURL: URL?
+    @State private var isExportingGoodreads = false
     @State private var showsDelete = false
     @State private var showsPassword = false
     @State private var saveTask: Task<Void, Never>?
@@ -253,12 +255,18 @@ struct SettingsView: View {
                 Button(isExporting ? "Preparing…" : "Download my data") { export() }
                     .disabled(isExporting)
             }
+            if let goodreadsURL {
+                ShareLink("Share library for Goodreads", item: goodreadsURL)
+            } else {
+                Button(isExportingGoodreads ? "Preparing…" : "Library for Goodreads (CSV)") { exportGoodreads() }
+                    .disabled(isExportingGoodreads)
+            }
             Button("Sign out") { Task { await auth.signOut() } }
             Button("Delete account…", role: .destructive) { showsDelete = true }
         } header: {
             Text("Account")
         } footer: {
-            Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
+            Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it."))
         }
     }
 
@@ -411,6 +419,15 @@ struct SettingsView: View {
             defer { isExporting = false }
             exportURL = try? await api.exportData()
             if exportURL == nil { settingsStatus = "Couldn't prepare your data. Try again." }
+        }
+    }
+
+    private func exportGoodreads() {
+        isExportingGoodreads = true
+        Task {
+            defer { isExportingGoodreads = false }
+            goodreadsURL = try? await api.exportGoodreads()
+            if goodreadsURL == nil { settingsStatus = "Couldn't prepare your library. Try again." }
         }
     }
 }
