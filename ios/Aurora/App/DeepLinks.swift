@@ -14,6 +14,8 @@ final class DeepLinks {
         case book(UUID)
         /// In-app only (Home's getting-started steps): switch to that tab.
         case shelf, clubs, friends
+        /// Library → Discover (Home's "Find your next read" card).
+        case discover
         /// A club invite (bookworms.live/join/CODE): Clubs opens the join sheet with the code.
         case join(String)
     }

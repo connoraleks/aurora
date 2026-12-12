@@ -33,6 +33,7 @@ struct BookDetailView: View {
                     yourReview(entry)
                     shelves(entry)
                     friendsReviews
+                    WhatReadersSayView(api: api, bookId: entry.bookId)
                     history(entry)
                     spoilerShield(entry)
                 }
