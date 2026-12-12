@@ -86,17 +86,43 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         )}
       </header>
 
-      {page.goal && (
-        <Card className="mb-6">
-          <CardBody className="flex items-center gap-4">
-            <GoalRing percent={Math.min(100, Math.round((page.goal.finished / page.goal.books) * 100))} size={56}>
-              <span className="text-sm font-semibold text-ink tabular-nums">{page.goal.finished}</span>
-            </GoalRing>
-            <p className="text-ink">
-              {page.goal.finished} of {page.goal.books} books toward {isMe ? "your" : "their"} {page.goal.year} goal
-            </p>
-          </CardBody>
-        </Card>
+      {(page.summary || page.goal) && (
+        <section aria-labelledby="reading-title">
+          <Card>
+            <CardBody className="flex flex-col gap-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="reading-title" className="font-display text-xl font-semibold tracking-tight">
+                  Reading
+                </h2>
+                {isMe && (
+                  <Link href="/stats" className="text-sm font-medium text-ink underline-offset-2 hover:underline">
+                    See all stats
+                  </Link>
+                )}
+              </div>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                {page.goal && (
+                  <div className="flex items-center gap-3 sm:min-w-64">
+                    <GoalRing percent={Math.min(100, Math.round((page.goal.finished / page.goal.books) * 100))} size={56}>
+                      <span className="text-sm font-semibold text-ink tabular-nums">{page.goal.finished}</span>
+                    </GoalRing>
+                    <p className="text-sm text-ink">
+                      {page.goal.finished} of {page.goal.books} books toward {isMe ? "your" : "their"} {page.goal.year} goal
+                    </p>
+                  </div>
+                )}
+                {page.summary && (
+                  <dl className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+                    <StatFact label={`Read in ${new Date().getFullYear()}`} value={page.summary.books_this_year} />
+                    <StatFact label="Day streak" value={page.summary.streak} />
+                    <StatFact label="Days this week" value={page.summary.days_this_week} />
+                    <StatFact label="All time" value={page.summary.books_all_time} />
+                  </dl>
+                )}
+              </div>
+            </CardBody>
+          </Card>
+        </section>
       )}
 
       <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">
@@ -154,6 +180,15 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           <ReportButton subjectType="user" subjectId={person.id} label="Report" />
         </div>
       )}
+    </div>
+  );
+}
+
+function StatFact({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex flex-col">
+      <dd className="font-display text-2xl font-semibold text-ink tabular-nums">{value}</dd>
+      <dt className="order-first text-xs text-ink-muted">{label}</dt>
     </div>
   );
 }

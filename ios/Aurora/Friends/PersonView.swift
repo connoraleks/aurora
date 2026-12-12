@@ -99,6 +99,33 @@ struct PersonView: View {
             }
             if !page.isMe { friendActions(page) }
 
+            if page.summary != nil || page.goal != nil { readingPanel(page) }
+            // Achievements (trophy case) will sit here, between Reading and the bookcase.
+
+            bookcase(page)
+        }
+    }
+
+    /// Goal ring plus this year, streak, this week and all time. Friends see it when they can
+    /// see the library; your own adds a link to the full stats page.
+    private func readingPanel(_ page: PersonPage) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                Spacer()
+                if page.isMe {
+                    NavigationLink {
+                        StatsView(api: api)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("See all stats")
+                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                    }
+                }
+            }
             if let goal = page.goal {
                 HStack(spacing: 14) {
                     ZStack {
@@ -111,14 +138,30 @@ struct PersonView: View {
                     }
                     .frame(width: 52, height: 52)
                     Text("\(goal.finished) of \(goal.books) books toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
+                        .font(.subheadline)
                         .foregroundStyle(Theme.ink)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassPanel()
             }
-
-            bookcase(page)
+            if let s = page.summary {
+                HStack(alignment: .top) {
+                    fact("\(s.booksThisYear)", "read in \(String(Calendar.current.component(.year, from: Date())))")
+                    fact("\(s.streak)", "day streak")
+                    fact("\(s.daysThisWeek)", "days this week")
+                    fact("\(s.booksAllTime)", "all time")
+                }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+    }
+
+    private func fact(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(Theme.display(22)).monospacedDigit().foregroundStyle(Theme.ink)
+            Text(label).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder

@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_COLUMNS, type UserSetting
 import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 
 // Hand-written row shapes for what the UI reads today. Once a Supabase project exists,
 // replace with generated types: `npm run db:types`.
@@ -894,6 +895,15 @@ export interface PersonPage {
   collections: ShelfCollection[];
   /** This calendar year's goal and finishes, when the viewer can see their shelf and they set one. */
   goal: { year: number; books: number; finished: number } | null;
+  /** Books this year and all time, current streak, days read this week (null when hidden from the viewer). */
+  summary: ReaderSummary | null;
+}
+
+export interface ReaderSummary {
+  books_this_year: number;
+  books_all_time: number;
+  streak: number;
+  days_this_week: number;
 }
 
 export async function getPerson(username: string): Promise<PersonPage | null> {
@@ -908,7 +918,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   if (!person) return null;
 
   const year = new Date().getUTCFullYear();
-  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections] = await Promise.all([
+  const timeZone = await getViewerTimeZone();
+  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections, summary] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -934,6 +945,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .lte("finished_on", `${year}-12-31`),
     supabase.rpc("profile_access", { p_user: person.id }).maybeSingle<{ can_see_shelf: boolean; accepts_friend_requests: boolean }>(),
     loadCollections(supabase, person.id),
+    // Returns no row when their privacy settings hide their reading from the viewer.
+    supabase.rpc("reader_summary", { p_user: person.id, p_tz: timeZone }).maybeSingle<ReaderSummary>(),
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
@@ -957,6 +970,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       withOwnCover({ ...e, progress_percent: Number(e.progress_percent) }),
     ),
     goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
+    summary: summary.data ?? null,
   };
 }
 

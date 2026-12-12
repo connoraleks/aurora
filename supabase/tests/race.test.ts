@@ -114,3 +114,29 @@ describe("club leaderboard", () => {
     expect(board.find((r) => r.user_id === user)).toMatchObject({ days_this_week: 2, streak: 0 });
   });
 });
+
+interface SummaryRow {
+  books_this_year: number;
+  books_all_time: number;
+  streak: number;
+  days_this_week: number;
+}
+
+describe("reader summary", () => {
+  it("shows a reader's year, streak and week to people who can see their library", async () => {
+    // Ben read yesterday and the day before: a live two-day streak.
+    const [ben2] = await db.as(owner, (q) => q<SummaryRow>("select * from public.reader_summary($1, 'UTC')", [ben]));
+    expect(ben2).toMatchObject({ books_this_year: 0, streak: 2, days_this_week: 2 });
+    // Ana finished the club book today.
+    const [mine] = await db.as(ana, (q) => q<SummaryRow>("select * from public.reader_summary($1, 'UTC')", [ana]));
+    expect(mine).toMatchObject({ books_this_year: 1, books_all_time: 1, streak: 1 });
+  });
+
+  it("returns nothing for strangers or private readers", async () => {
+    expect(await db.as(outsider, (q) => q("select * from public.reader_summary($1)", [ana]))).toHaveLength(0);
+    await db.as(ben, (q) => q("update public.user_settings set shelf_visibility = 'only_me'"));
+    expect(await db.as(owner, (q) => q("select * from public.reader_summary($1)", [ben]))).toHaveLength(0);
+    expect(await db.as(ben, (q) => q("select * from public.reader_summary($1)", [ben]))).toHaveLength(1);
+    await db.as(ben, (q) => q("update public.user_settings set shelf_visibility = 'friends_and_clubs'"));
+  });
+});
