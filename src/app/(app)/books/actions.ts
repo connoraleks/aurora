@@ -382,7 +382,10 @@ export async function setSeriesAction(formData: FormData) {
   });
   if ("error" in fix) return;
   const supabase = await createClient();
-  await supabase.from("user_books").update(fix).eq("id", shelfId);
+  await supabase
+    .from("user_books")
+    .update({ own_series_name: fix.series_name, own_series_position: fix.series_position })
+    .eq("id", shelfId);
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
 }

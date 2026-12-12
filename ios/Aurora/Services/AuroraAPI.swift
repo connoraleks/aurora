@@ -71,8 +71,8 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         case updatedAt = "updated_at"
         case book
         case ownCoverUrl = "cover_url"
-        case seriesName = "series_name"
-        case seriesPosition = "series_position"
+        case seriesName = "own_series_name"
+        case seriesPosition = "own_series_position"
     }
 }
 
@@ -135,7 +135,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, spoiler_shield, updated_at, cover_url, series_name, series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, spoiler_shield, updated_at, cover_url, own_series_name, own_series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id

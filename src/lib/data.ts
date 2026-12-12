@@ -261,7 +261,7 @@ const BOOK_COLUMNS =
   "id, title, subtitle, authors, cover_url, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
 
 /**
- * Overlay readers' own series fixes (user_books.series_name/position) on shelf rows. A
+ * Overlay readers' own series fixes (user_books.own_series_name/position) on shelf rows. A
  * separate query, so shelves still load if the column isn't deployed yet.
  */
 async function withSeriesFixes<T extends { id: string }>(
@@ -272,15 +272,19 @@ async function withSeriesFixes<T extends { id: string }>(
   if (!rows.length) return rows;
   const { data, error } = await supabase
     .from("user_books")
-    .select("id, series_name, series_position")
+    .select("id, own_series_name, own_series_position")
     .eq("user_id", userId)
-    .not("series_name", "is", null);
+    .not("own_series_name", "is", null);
   if (error || !data?.length) return rows;
   const fixes = new Map(data.map((r) => [r.id as string, r]));
   return rows.map((r) => {
     const fix = fixes.get(r.id);
     return fix
-      ? { ...r, series_name: fix.series_name as string, series_position: fix.series_position == null ? null : Number(fix.series_position) }
+      ? {
+          ...r,
+          series_name: fix.own_series_name as string,
+          series_position: fix.own_series_position == null ? null : Number(fix.own_series_position),
+        }
       : r;
   });
 }

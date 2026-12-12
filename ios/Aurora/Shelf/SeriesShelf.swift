@@ -266,11 +266,11 @@ extension AuroraAPI {
         struct Update: Encodable {
             let name: String?
             let position: Double?
-            enum CodingKeys: String, CodingKey { case series_name, series_position }
+            enum CodingKeys: String, CodingKey { case own_series_name, own_series_position }
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
-                try c.encode(name, forKey: .series_name)
-                try c.encode(position, forKey: .series_position)
+                try c.encode(name, forKey: .own_series_name)
+                try c.encode(position, forKey: .own_series_position)
             }
         }
         try await client
