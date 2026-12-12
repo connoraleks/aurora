@@ -97,6 +97,43 @@ final class ChaptersTests: XCTestCase {
         XCTAssertEqual(r.speed, 1)
     }
 
+    func testSpotsGarbledTimes() {
+        XCTAssertTrue(PlayerScreenshot.needsCloserLook("- 22:0ął"))
+        XCTAssertTrue(PlayerScreenshot.needsCloserLook("02:0"))
+        XCTAssertFalse(PlayerScreenshot.needsCloserLook("- 22:09"))
+        XCTAssertFalse(PlayerScreenshot.needsCloserLook("02:06"))
+        XCTAssertFalse(PlayerScreenshot.needsCloserLook("1:02:41"))
+        XCTAssertFalse(PlayerScreenshot.needsCloserLook("8h 7m left"))
+        XCTAssertFalse(PlayerScreenshot.needsCloserLook("Chapter 52"))
+    }
+
+    func testRereadsTheTimeRowOnTheUnfoldedDuo() {
+        // Vision's first pass on the unfolded Duo: "- 22:10" came back as "OLZZ-".
+        func box(_ t: String, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> (box: CGRect, text: String) {
+            (CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), t)
+        }
+        let boxes = [
+            box("02:04", 0.032, 0.362, 0.064, 0.380), box("Chapter 52", 0.604, 0.645, 0.708, 0.680),
+            box("8h 7m left", 0.432, 0.363, 0.487, 0.380), box("3:37", 0.930, 0.927, 0.970, 0.951),
+            box("OLZZ-", 0.847, 0.364, 0.887, 0.382), box("1.0×", 0.097, 0.112, 0.134, 0.138),
+        ]
+        XCTAssertEqual(PlayerScreenshot.boxesToReread(boxes), [4])
+    }
+
+    func testReadsTheDuosUnfoldedLayouts() {
+        let numbered = Chapters.merge(.init(text: (0 ..< 60).map { .init(title: String($0 + 1), startPercent: Double($0) * 100 / 60) }))
+        let landscape = "3:37\nWRITTEN BY The Butcher's\nJEFF HAYS NARRATED BY Masquerade\nChapter 52\nMASQUERI BUTCHER'S Clips & notes Title details Listen log\n02:04 8h 7m left - 22:10\n30\n1.0×\nSpeed Car Mode Timer + Clip"
+        let portrait = "3:38\nWRITTEN BY\nJEFF HAYS\nChapter 52\nClips & notes Title details Listen log\n02:04 8h 7m left - 22:10\n30 30\n1.0×\nSpeed"
+        for text in [landscape, portrait] {
+            let r = PlayerScreenshot.read(text, chapters: numbered)
+            XCTAssertEqual(r.chapterIndex, 51)
+            XCTAssertEqual(r.chapterElapsed, 124)
+            XCTAssertEqual(r.chapterLeft, 22 * 60 + 10)
+            XCTAssertEqual(r.bookLeft, 8 * 3600 + 7 * 60)
+            XCTAssertEqual(r.speed, 1)
+        }
+    }
+
     func testDurations() {
         XCTAssertEqual(LogProgressSheet.duration("6:12"), 6 * 3600 + 12 * 60)
         XCTAssertEqual(LogProgressSheet.duration("6h 12m"), 6 * 3600 + 12 * 60)

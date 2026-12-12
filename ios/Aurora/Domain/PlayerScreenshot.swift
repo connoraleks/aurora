@@ -38,6 +38,37 @@ enum PlayerScreenshot {
     /// OCR can garble the last digit of "-22:09" ("22:0ął"): the tens give it to within 5s.
     private static let garbledClock = try! NSRegularExpression(pattern: #"^(\d{1,2}):([0-5])\D{1,3}$"#)
 
+    private static let cleanClockLine = try! NSRegularExpression(pattern: #"^[-−–—]?\s*\d{1,2}:\d{2}(?::\d{2})?$"#)
+    private static let clockish = try! NSRegularExpression(pattern: #"\d\s*:"#)
+
+    /// A box that looks like a time ("22:0ął") but isn't a clean one is worth reading again up close.
+    static func needsCloserLook(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        let range = NSRange(t.startIndex..., in: t)
+        return clockish.firstMatch(in: t, range: range) != nil && cleanClockLine.firstMatch(in: t, range: range) == nil
+    }
+
+    /// Boxes worth a second, close-up read: ones that look like a time but don't parse, and
+    /// anything else on the row with the book's time left (on the unfolded Duo Vision read
+    /// Audible's "- 22:10" as "OLZZ-", with no colon at all).
+    static func boxesToReread(_ boxes: [(box: CGRect, text: String)]) -> [Int] {
+        let leftRows = boxes.filter { $0.text.range(of: #"\d\s*[hm]\b.*left"#, options: [.regularExpression, .caseInsensitive]) != nil }
+            .map(\.box)
+        func onLeftRow(_ b: CGRect) -> Bool {
+            leftRows.contains { r in
+                let overlap = min(b.maxY, r.maxY) - max(b.minY, r.minY)
+                return overlap >= 0.5 * min(b.height, r.height)
+            }
+        }
+        return boxes.indices.filter { i in
+            let (b, t) = boxes[i]
+            if needsCloserLook(t) { return true }
+            guard onLeftRow(b), !leftRows.contains(b) else { return false }
+            let clean = t.trimmingCharacters(in: .whitespaces)
+            return cleanClockLine.firstMatch(in: clean, range: NSRange(clean.startIndex..., in: clean)) == nil
+        }
+    }
+
     /// Text boxes (Vision's bottom-left coordinates) as lines: boxes that share a row are joined
     /// left to right, rows run top to bottom. Audible puts elapsed, book left and chapter left
     /// on one row, and Vision's per-box order within a row is arbitrary.
