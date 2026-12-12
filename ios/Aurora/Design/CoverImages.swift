@@ -1,0 +1,79 @@
+import ImageIO
+import UIKit
+
+/// Remote book covers, downloaded once and decoded at the size they're drawn.
+///
+/// SwiftUI's AsyncImage keeps nothing in memory and decodes the full image on the main
+/// thread, so every scroll or tab switch re-downloaded each cover, flashed the placeholder
+/// and decoded 500-1000px JPEGs for 40pt thumbnails. Here covers come from a disk-backed
+/// URL cache, are decoded to a thumbnail off the main thread, and stay in a bounded
+/// memory cache so a cover seen once draws instantly the next time.
+enum CoverImages {
+    private static let memory: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 64 * 1024 * 1024
+        return cache
+    }()
+
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("CoverImages", isDirectory: true)
+        config.urlCache = URLCache(memoryCapacity: 4 * 1024 * 1024, diskCapacity: 200 * 1024 * 1024, directory: directory)
+        // Cover URLs never change content (a new cover gets a new URL), so a cached copy is
+        // always good.
+        config.requestCachePolicy = .returnCacheDataElseLoad
+        return URLSession(configuration: config)
+    }()
+
+    /// Longest side in pixels for a cover drawn `width` points wide (covers are 2:3).
+    static func maxPixels(forWidth width: CGFloat?) -> Int {
+        guard let width else { return 900 }
+        return Int((width * 1.5 * 3).rounded(.up))
+    }
+
+    /// Open Library covers are stored at -L (often 1000px+). -M is about 180x270, plenty
+    /// for small thumbnails.
+    static func sourceURL(_ url: URL, maxPixels: Int) -> URL {
+        guard maxPixels <= 280, url.host == "covers.openlibrary.org", url.path.hasSuffix("-L.jpg") else { return url }
+        let path = String(url.path.dropLast("-L.jpg".count)) + "-M.jpg"
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.path = path
+        return components?.url ?? url
+    }
+
+    private static func key(_ url: URL, _ maxPixels: Int) -> NSString {
+        "\(url.absoluteString)#\(maxPixels)" as NSString
+    }
+
+    /// A cover already in memory, for drawing it on the first frame.
+    static func cached(_ url: URL, maxPixels: Int) -> UIImage? {
+        memory.object(forKey: key(url, maxPixels))
+    }
+
+    static func image(for url: URL, maxPixels: Int) async -> UIImage? {
+        if let hit = cached(url, maxPixels: maxPixels) { return hit }
+        guard let (data, _) = try? await session.data(from: sourceURL(url, maxPixels: maxPixels)) else { return nil }
+        let image = await Task.detached(priority: .userInitiated) { downsample(data, maxPixels: maxPixels) }.value
+        if let image {
+            let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+            memory.setObject(image, forKey: key(url, maxPixels), cost: cost)
+        }
+        return image
+    }
+
+    /// Decodes straight to a thumbnail, never holding the full-size bitmap.
+    static func downsample(_ data: Data, maxPixels: Int) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+            return nil
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+}

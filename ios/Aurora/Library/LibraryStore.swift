@@ -37,9 +37,21 @@ final class LibraryStore {
         Self.booksDirectory.appendingPathComponent(book.fileName)
     }
 
+    /// Covers are read from disk once, then kept: views call this from `body`, which runs
+    /// on every redraw (scrolling the shelf used to re-read and re-decode each cover).
+    @ObservationIgnored private let coverCache = NSCache<NSString, UIImage>()
+
     func coverImage(for book: LocalBook) -> UIImage? {
         guard let name = book.coverFileName else { return nil }
-        return UIImage(contentsOfFile: Self.coversDirectory.appendingPathComponent(name).path)
+        if let hit = coverCache.object(forKey: name as NSString) { return hit }
+        // EPUB covers can be several thousand pixels tall; decode at a size a cover is drawn.
+        guard let data = try? Data(contentsOf: Self.coversDirectory.appendingPathComponent(name)),
+              let image = CoverImages.downsample(data, maxPixels: 900) ?? UIImage(data: data)
+        else {
+            return nil
+        }
+        coverCache.setObject(image, forKey: name as NSString)
+        return image
     }
 
     func add(_ book: LocalBook) {

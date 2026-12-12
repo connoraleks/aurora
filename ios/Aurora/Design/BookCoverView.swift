@@ -15,13 +15,7 @@ struct BookCoverView: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if let url {
-                AsyncImage(url: url) { phase in
-                    if case .success(let img) = phase {
-                        img.resizable().scaledToFill()
-                    } else {
-                        placeholder
-                    }
-                }
+                RemoteCover(url: url, maxPixels: CoverImages.maxPixels(forWidth: width)) { placeholder }
             } else {
                 placeholder
             }
@@ -61,17 +55,40 @@ struct BookCoverView: View {
     }
 }
 
-/// Loads a remote cover into a UIImage, for the blurred backdrop.
+/// A remote cover, drawn from memory on the first frame when it has been seen before.
+private struct RemoteCover<Placeholder: View>: View {
+    let url: URL
+    let maxPixels: Int
+    @ViewBuilder var placeholder: () -> Placeholder
+    @State private var image: UIImage?
+
+    init(url: URL, maxPixels: Int, @ViewBuilder placeholder: @escaping () -> Placeholder) {
+        self.url = url
+        self.maxPixels = maxPixels
+        self.placeholder = placeholder
+        _image = State(initialValue: CoverImages.cached(url, maxPixels: maxPixels))
+    }
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                placeholder()
+            }
+        }
+        .task(id: url) {
+            if image == nil || CoverImages.cached(url, maxPixels: maxPixels) == nil {
+                image = await CoverImages.image(for: url, maxPixels: maxPixels)
+            }
+        }
+    }
+}
+
+/// Loads a remote cover into a UIImage, for the blurred backdrop (and widgets).
 @MainActor
 enum CoverLoader {
-    private static var cache: [URL: UIImage] = [:]
-
     static func image(for url: URL) async -> UIImage? {
-        if let cached = cache[url] { return cached }
-        guard let (data, _) = try? await URLSession.shared.data(from: url), let image = UIImage(data: data) else {
-            return nil
-        }
-        cache[url] = image
-        return image
+        await CoverImages.image(for: url, maxPixels: 900)
     }
 }
