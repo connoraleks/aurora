@@ -164,6 +164,21 @@ describe("readPlayerText", () => {
     const reading = readPlayerText(screenshot, chapters);
     expect(audioPositionFromReading(reading, chapters, null)).toBe(14000 + 843);
   });
+  it("reads Audible's current player (status bar battery, icon before the chapter, spaced minus)", () => {
+    const numbered = mergeChapters({
+      text: Array.from({ length: 60 }, (_, i) => ({ title: String(i + 1), startPercent: (i * 100) / 60 })),
+      audio: [],
+      audioSeconds: null,
+    });
+    const text = ["3:12", "50", "WRITTEN BY MATT DINNIMAN", "≡: Chapter 52", "Clips & notes", "Title details", "Listen log", "02:06", "8h 7m left", "- 22:09", "1.0x", "Speed"].join("\n");
+    expect(readPlayerText(text, numbered)).toMatchObject({
+      chapterIndex: 51,
+      chapterElapsed: 126,
+      chapterLeft: 22 * 60 + 9,
+      bookLeft: 8 * 3600 + 7 * 60,
+      speed: 1,
+    });
+  });
   it("copes with nothing useful", () => {
     const reading = readPlayerText("Library\nHome", chapters);
     expect(reading).toMatchObject({ chapterTitle: null, chapterIndex: null, bookLeft: null });

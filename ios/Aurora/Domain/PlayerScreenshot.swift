@@ -30,7 +30,7 @@ enum PlayerScreenshot {
     )
     private static let speedPattern = try! NSRegularExpression(pattern: #"(?:^|\s|\()(\d(?:[.,]\d{1,2})?)\s*[x×]\b"#, options: [.caseInsensitive])
     private static let chapterish = try! NSRegularExpression(
-        pattern: #"^(?:chapter|ch\.?|part|book|prologue|epilogue|introduction|preface|interlude|afterword|opening credits|end credits)\b"#,
+        pattern: #"^(?:\S{1,2}\s+)?[^\p{L}\p{N}]*((?:chapter|ch\.?|part|book|prologue|epilogue|introduction|preface|interlude|afterword|opening credits|end credits)\b.*)$"#,
         options: [.caseInsensitive]
     )
 
@@ -40,14 +40,19 @@ enum PlayerScreenshot {
         return String(s[range])
     }
 
-    private static func looksLikeChapter(_ line: String) -> Bool {
-        chapterish.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
+    /// The chapter part of a line, without the list icon OCR may read in front of it ("≡: Chapter 52").
+    private static func chapterText(_ line: String) -> String? {
+        guard let m = chapterish.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) else { return nil }
+        return group(m, 1, in: line)
     }
 
     static func read(_ text: String, chapters: [Chapters.Chapter] = []) -> Reading {
         let lines = text.components(separatedBy: .newlines)
             .map { $0.replacingOccurrences(of: "—", with: "-").replacingOccurrences(of: "–", with: "-")
-                .split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+                .replacingOccurrences(of: "−", with: "-")
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                // Audible draws the chapter's time left as "- 22:09".
+                .replacingOccurrences(of: #"(^|\s)-\s+(?=\d)"#, with: "$1-", options: .regularExpression) }
             .filter { !$0.isEmpty }
 
         var reading = Reading()
@@ -86,10 +91,10 @@ enum PlayerScreenshot {
         if !chapters.isEmpty {
             var byKey: [String: Chapters.Chapter] = [:]
             for c in chapters where byKey[Chapters.key(c.title)] == nil { byKey[Chapters.key(c.title)] = c }
-            for line in lines {
+            // A bare number ("50") is usually the status bar's battery or a time, never trusted.
+            for line in lines where !line.allSatisfy({ $0.isNumber || $0 == ":" || $0 == "%" }) {
                 let exact = chapters.first { $0.title.lowercased() == line.lowercased() }
-                let plausible = looksLikeChapter(line) || (line.count <= 3 && line.allSatisfy(\.isNumber))
-                if let hit = exact ?? (plausible ? byKey[Chapters.key(line)] : nil) {
+                if let hit = exact ?? chapterText(line).flatMap({ byKey[Chapters.key($0)] }) {
                     reading.chapterIndex = hit.index
                     reading.chapterTitle = hit.title
                     break
@@ -97,7 +102,7 @@ enum PlayerScreenshot {
             }
         }
         if reading.chapterTitle == nil {
-            reading.chapterTitle = lines.first(where: looksLikeChapter).map { String($0.prefix(200)) }
+            reading.chapterTitle = lines.lazy.compactMap(chapterText).first.map { String($0.prefix(200)) }
         }
         return reading
     }

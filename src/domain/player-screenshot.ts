@@ -33,12 +33,24 @@ function clockSeconds(text: string): number | null {
 const BOOK_LEFT =
   /(?:(\d+)\s*(?:h|hr|hrs|hours?)\b\.?\s*)?(?:(\d+)\s*(?:m|min|mins|minutes?)\b\.?\s*)?left/gi;
 
-const CHAPTERISH = /^(?:chapter|ch\.?|part|book|prologue|epilogue|introduction|preface|interlude|afterword|opening credits|end credits)\b/i;
+const CHAPTERISH = /^(?:\S{1,2}\s+)?[^\p{L}\p{N}]*((?:chapter|ch\.?|part|book|prologue|epilogue|introduction|preface|interlude|afterword|opening credits|end credits)\b.*)$/iu;
+
+/** The chapter part of a line, without the list icon OCR may read in front of it ("≡: Chapter 52"). */
+function chapterText(line: string): string | null {
+  return CHAPTERISH.exec(line)?.[1] ?? null;
+}
 
 export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerReading {
   const lines = text
     .split(/\r?\n/)
-    .map((l) => l.replace(/[—–]/g, "-").replace(/\s+/g, " ").trim())
+    .map((l) =>
+      l
+        .replace(/[—–−]/g, "-")
+        .replace(/\s+/g, " ")
+        .trim()
+        // Audible draws the chapter's time left as "- 22:09".
+        .replace(/(^|\s)-\s+(?=\d)/g, "$1-"),
+    )
     .filter(Boolean);
 
   let bookLeft: number | null = null;
@@ -80,9 +92,11 @@ export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerRe
   if (chapters.length) {
     const byKey = new Map<string, Chapter>();
     for (const c of chapters) if (!byKey.has(chapterKey(c.title))) byKey.set(chapterKey(c.title), c);
-    for (const line of lines) {
+    // A bare number ("50") is usually the status bar's battery or a time, never trusted.
+    for (const line of lines.filter((l) => !/^[\d:%]+$/.test(l))) {
       const exact = chapters.find((c) => c.title.toLowerCase() === line.toLowerCase());
-      const hit = exact ?? (CHAPTERISH.test(line) || /^\d{1,3}$/.test(line) ? byKey.get(chapterKey(line)) : undefined);
+      const text = chapterText(line);
+      const hit = exact ?? (text ? byKey.get(chapterKey(text)) : undefined);
       if (hit) {
         chapterIndex = hit.index;
         chapterTitle = hit.title;
@@ -90,7 +104,15 @@ export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerRe
       }
     }
   }
-  if (chapterTitle == null) chapterTitle = lines.find((l) => CHAPTERISH.test(l))?.slice(0, 200) ?? null;
+  if (chapterTitle == null) {
+    for (const l of lines) {
+      const text = chapterText(l);
+      if (text) {
+        chapterTitle = text.slice(0, 200);
+        break;
+      }
+    }
+  }
 
   return { chapterTitle, chapterIndex, chapterElapsed, chapterLeft, bookLeft, speed };
 }
