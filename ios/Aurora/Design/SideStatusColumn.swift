@@ -5,18 +5,20 @@ import UIKit
 /// instead of across the top, folded and unfolded (there is then no top safe area). Home's top
 /// row lines up with that clock. The system only reports a 2pt status bar frame there, so the
 /// clock's height comes from Connor's screenshots (2026-12-12): its centre sits about 39pt
-/// down unfolded. Folded it is ~104pt down under the camera, and the row stays at the top.
+/// down unfolded. Folded it is ~104pt down under the camera; there the row centres on the
+/// camera (~48pt down) like the App Store's Today title.
 enum SideStatusColumn {
-    /// Where the clock's centre sits, or nil when the status bar runs across the top as usual.
+    /// Where the top row's centre should sit, or nil when the status bar runs across the top as usual.
     @MainActor
     static func clockCenterY() -> CGFloat? {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
               let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return nil }
         let insets = window.safeAreaInsets
         guard insets.top < 20, max(insets.left, insets.right) >= 50 else { return nil }
-        // Folded, the clock sits under the camera, far down the column; lining up with it
-        // put the row too low (Connor, 2026-12-12), so folded keeps the row at the top.
-        return window.bounds.width < 600 ? nil : 39
+        // Folded, the clock sits under the camera, far down the column, and lining up with it
+        // put the row too low. Like the App Store's Today title, the row centres on the
+        // camera instead (~48pt down, measured from Connor's screenshot).
+        return window.bounds.width < 600 ? 48 : 39
     }
 }
 
