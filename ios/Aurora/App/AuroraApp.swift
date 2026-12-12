@@ -7,10 +7,20 @@ struct AuroraApp: App {
     @State private var links = DeepLinks()
     @AppStorage(AppearancePrefs.themeKey) private var theme = "system"
 
+    #if DEBUG
+    private static let harnessMode = LayoutHarness.mode
+    #else
+    private static let harnessMode: String? = nil
+    #endif
+
     var body: some Scene {
         WindowGroup {
             Group {
-                if let services {
+                if let mode = Self.harnessMode {
+                    #if DEBUG
+                    LayoutHarnessView(mode: mode)
+                    #endif
+                } else if let services {
                     RootView(api: services.api)
                         .environment(services.auth)
                         .environment(services.library)

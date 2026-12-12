@@ -5,6 +5,8 @@ import SwiftUI
 struct PersonView: View {
     let api: AuroraAPI
     let username: String
+    /// Debug layout harness only: show this page instead of loading one.
+    var preview: PersonPage? = nil
     /// Set when shown as its own sheet (the account menu's profile). The sheet then has no
     /// floating top bar: Done and the actions sit in a row above the header, because on the
     /// folded iPhone Duo the bar covered the photo and name instead of pushing them down.
@@ -269,6 +271,12 @@ struct PersonView: View {
     }
 
     private func load() async {
+        if let preview {
+            try? await Task.sleep(for: .milliseconds(400))
+            page = preview
+            loaded = true
+            return
+        }
         page = try? await api.person(username: username)
         loaded = true
         if let id = page?.person.id { await loadAchievements(id) }
