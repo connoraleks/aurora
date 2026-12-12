@@ -64,8 +64,9 @@ struct RootView: View {
                 }
             case .signedOut:
                 SignInView()
-            case .signedIn:
-                MainTabView(api: api, incomingFile: $incomingFile)
+            case .signedIn(let userId, _):
+                SignedInRoot(api: api, userId: userId, incomingFile: $incomingFile)
+                    .id(userId)
             }
         }
         .task { await auth.observe() }
@@ -81,6 +82,51 @@ struct RootView: View {
                 if links.handle(url) { return }
                 // Sign in with Google returns here (the web sheet usually catches it first).
                 auth.client.auth.handle(url)
+            }
+        }
+    }
+}
+
+/// Sends readers who haven't picked a name and username yet (accounts made in the app)
+/// to "Make it yours" before the tabs. Once done it's remembered on this device, so later
+/// launches go straight to Home, even offline.
+private struct SignedInRoot: View {
+    let api: AuroraAPI
+    let userId: UUID
+    @Binding var incomingFile: URL?
+    @State private var needsWelcome: Bool?
+
+    private var doneKey: String { "onboarded.\(userId.uuidString)" }
+
+    var body: some View {
+        Group {
+            switch needsWelcome {
+            case false?:
+                MainTabView(api: api, incomingFile: $incomingFile)
+            case true?:
+                WelcomeView(api: api) {
+                    UserDefaults.standard.set(true, forKey: doneKey)
+                    needsWelcome = false
+                }
+            case nil:
+                ZStack {
+                    Theme.bg.ignoresSafeArea()
+                    ProgressView()
+                }
+            }
+        }
+        .task {
+            if UserDefaults.standard.bool(forKey: doneKey) {
+                needsWelcome = false
+                return
+            }
+            do {
+                let done = try await api.isOnboarded()
+                if done { UserDefaults.standard.set(true, forKey: doneKey) }
+                needsWelcome = !done
+            } catch {
+                // Can't tell (offline): don't hold the app hostage; ask next launch.
+                needsWelcome = false
             }
         }
     }

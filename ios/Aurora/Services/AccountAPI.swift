@@ -122,6 +122,45 @@ extension AuroraAPI {
         }
     }
 
+    /// Whether the reader has picked their name and username ("Make it yours"). Find people
+    /// only lists readers who have, so the app asks new readers right after sign-up.
+    func isOnboarded() async throws -> Bool {
+        struct Row: Decodable { let onboarded_at: String? }
+        let userId = try await currentUserId()
+        let row: Row = try await client
+            .from("profiles")
+            .select("onboarded_at")
+            .eq("id", value: userId.uuidString)
+            .single()
+            .execute()
+            .value
+        return row.onboarded_at != nil
+    }
+
+    /// Saves the name and username picked on "Make it yours" and marks setup done, like the
+    /// website's Welcome page. Throws `usernameTaken`.
+    func completeProfile(username: String, displayName: String) async throws {
+        let userId = try await currentUserId()
+        struct Update: Encodable {
+            let username: String
+            let display_name: String
+            let onboarded_at: String
+        }
+        do {
+            try await client
+                .from("profiles")
+                .update(Update(
+                    username: username,
+                    display_name: displayName,
+                    onboarded_at: ISO8601DateFormatter().string(from: Date())
+                ))
+                .eq("id", value: userId.uuidString)
+                .execute()
+        } catch let error as PostgrestError where error.code == "23505" {
+            throw AccountError.usernameTaken
+        }
+    }
+
     func setFavoriteGenres(_ genres: [String]) async throws {
         let userId = try await currentUserId()
         try await client
