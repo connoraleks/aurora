@@ -176,15 +176,61 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
   redirect(`/books/${bookId}`);
 }
 
-/** Put a club's book on your own shelf so you can log progress against it. */
+/** Put a book you found (a club's, a friend's) on your own shelf: reading now, or want to read. */
 export async function shelveBookAction(formData: FormData) {
   const bookId = z.uuid().parse(formData.get("bookId"));
+  const status = z.enum(["reading", "want_to_read"]).default("reading").parse(formData.get("status") || undefined);
   const supabase = await createClient();
   const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
   await supabase
     .from("user_books")
-    .upsert({ book_id: bookId, status: "reading", total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true });
+    .upsert({ book_id: bookId, status, total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true });
   revalidatePath(`/books/${bookId}`);
+  revalidatePath("/shelf");
+  revalidatePath("/home");
+  redirect(`/books/${bookId}`);
+}
+
+const alreadyReadSchema = z.object({
+  bookId: z.uuid(),
+  finishedOn: z.union([z.literal(""), z.iso.date()]).default(""),
+  rating: z.union([z.literal(""), z.coerce.number().int().min(1).max(10)]).default(""),
+});
+
+/**
+ * "Already read": shelve a book read before it was added, finished on a date or on one the
+ * reader doesn't remember, with an optional rating. Like any past read, it adds no reading
+ * time or streak days (no progress event is logged); a dated one counts toward that year.
+ */
+export async function shelveAsReadAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = alreadyReadSchema.safeParse({
+    bookId: formData.get("bookId"),
+    finishedOn: formData.get("finishedOn") || undefined,
+    rating: formData.get("rating") || undefined,
+  });
+  if (!parsed.success) return { error: "Check the date and try again." };
+  const { bookId, finishedOn, rating } = parsed.data;
+  const supabase = await createClient();
+  const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
+  // Shelved as want-to-read first, so the finish goes through finish_book_earlier like every
+  // other past read (which also stops the finished trigger from stamping today's date).
+  const { error: shelveError } = await supabase
+    .from("user_books")
+    .upsert({ book_id: bookId, status: "want_to_read", total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true });
+  if (shelveError) return { error: "Couldn't add it to your library." };
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return { error: "Sign in again to add books." };
+  const { data: shelf } = await supabase.from("user_books").select("id").eq("user_id", userId).eq("book_id", bookId).maybeSingle();
+  if (!shelf) return { error: "Couldn't add it to your library." };
+  const { error: finishError } = await supabase.rpc("finish_book_earlier", { p_user_book: shelf.id, p_finished_on: finishedOn || null });
+  if (finishError) return { error: "Added, but couldn't mark it read. Try again from the book page." };
+  if (rating !== "") {
+    await supabase.from("user_books").update({ rating }).eq("id", shelf.id);
+  }
+  revalidatePath(`/books/${bookId}`);
+  revalidatePath("/shelf");
+  revalidatePath("/home");
   redirect(`/books/${bookId}`);
 }
 

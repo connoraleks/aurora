@@ -19,7 +19,7 @@ export interface ReviewValues {
 const chip = "rounded-full border px-3 py-1 text-sm font-medium capitalize transition-colors";
 
 /** Half-star picker: each star has a left (half) and right (full) target. */
-function RatingInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+export function RatingInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   const [hover, setHover] = useState<number | null>(null);
   const shown = hover ?? value ?? 0;
   return (

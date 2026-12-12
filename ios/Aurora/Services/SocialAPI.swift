@@ -1407,6 +1407,34 @@ extension AuroraAPI {
         return try await shelve(bookId: bookId, status: status, pages: candidate.pageCount)
     }
 
+    /// "Already read": shelves a book read before it was added, finished on `day` (YYYY-MM-DD)
+    /// or on a date the reader doesn't remember (nil), with an optional rating (1–10). Like
+    /// every past read it logs no progress, so it adds no reading time or streak days.
+    func shelveAsRead(bookId: UUID, finishedOn day: String?, rating: Int?) async throws {
+        // Want-to-read first, so the finish goes through finish_book_earlier like the web
+        // (straight to "finished" would stamp today's date).
+        try await shelve(bookId: bookId, status: "want_to_read")
+        struct Row: Decodable { let id: UUID }
+        let userId = try await currentUserId()
+        let row: Row = try await client
+            .from("user_books")
+            .select("id")
+            .eq("user_id", value: userId.uuidString)
+            .eq("book_id", value: bookId.uuidString)
+            .single()
+            .execute()
+            .value
+        try await finishEarlier(shelfEntryId: row.id, day: day)
+        if let rating {
+            struct Rating: Encodable { let rating: Int }
+            try await client
+                .from("user_books")
+                .update(Rating(rating: rating))
+                .eq("id", value: row.id.uuidString)
+                .execute()
+        }
+    }
+
     /// Puts a catalog book on the reader's shelf if it isn't there yet. Returns the book id.
     @discardableResult
     func shelve(bookId: UUID, status: String = "reading", pages: Int? = nil) async throws -> UUID {

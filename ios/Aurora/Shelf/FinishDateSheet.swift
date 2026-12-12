@@ -65,7 +65,7 @@ struct FinishDateSheet: View {
     }
 
     /// YYYY-MM-DD in the reader's own zone, matching what the date picker shows.
-    private static let localDay: DateFormatter = {
+    static let localDay: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.calendar = Calendar(identifier: .gregorian)
