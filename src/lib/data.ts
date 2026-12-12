@@ -2,7 +2,8 @@ import "server-only";
 
 import { cache } from "react";
 import { mergeChapters, type Chapter, type ChapterLists } from "@/domain/chapters";
-import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_COLUMNS, type UserSettings } from "@/domain/settings";
+import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type UserSettings } from "@/domain/settings";
+import { normalizeSettings } from "@/domain/settings-schema";
 import type { BoardEntry } from "@/domain/achievements";
 import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
@@ -112,10 +113,9 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
   if (!viewer) return null;
   const supabase = await createClient();
 
-  const { data: club } = await supabase.from("clubs").select("id, name, description").eq("id", clubId).maybeSingle();
-  if (!club) return null;
-
-  const [members, invites, meetings, books] = await Promise.all([
+  // All at once: RLS returns nothing to non-members, so there is no need to check first.
+  const [{ data: club }, members, invites, meetings, books] = await Promise.all([
+    supabase.from("clubs").select("id, name, description").eq("id", clubId).maybeSingle(),
     supabase
       .from("club_memberships")
       .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
@@ -143,6 +143,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
       .order("created_at", { ascending: false }),
   ]);
 
+  if (!club) return null;
   const memberRows = (members.data ?? []) as unknown as ClubDetail["members"];
   const myRole = memberRows.find((m) => m.user_id === viewer.id)?.role;
   if (!myRole) return null;

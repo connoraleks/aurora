@@ -2,7 +2,7 @@
  * A small, fixed genre list. Open Library's subjects are free text ("Fiction, fantasy,
  * epic", "nyt:hardcover-fiction=2019-05-12", "Large type books"), so we map them onto these
  * slugs before saving them on a book. The same slugs are allowed by the database
- * (app.genre_slugs in 20261217000100_discovery.sql): keep the two lists in step.
+ * (app.genre_slugs in 20261218000100_discovery.sql): keep the two lists in step.
  */
 
 export interface Genre {

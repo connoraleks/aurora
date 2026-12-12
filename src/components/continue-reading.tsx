@@ -30,6 +30,7 @@ export function ContinueReading({
             authors={entry.book.authors}
             src={entry.book.cover_url}
             className="w-24 sm:w-40"
+            priority
           />
         </Link>
         <div className="flex min-w-0 flex-1 flex-col">

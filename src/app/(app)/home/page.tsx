@@ -43,17 +43,16 @@ function Chip({ children, href }: { children: React.ReactNode; href?: string }) 
 }
 
 export default async function HomePage() {
-  const [profile, clubs, shelf, viewer, supabase, timeZone, readingNow, cheers] = await Promise.all([
+  const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
+  // Stats are the slowest part, so they load alongside everything else, not after it.
+  const [profile, clubs, shelf, readingNow, cheers, stats] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
     getMyShelf(),
-    getViewer(),
-    createClient(),
-    getViewerTimeZone(),
     getReadingNow(),
     getCheersForMe(),
+    viewer ? loadReadingStats(supabase, viewer.id, timeZone) : null,
   ]);
-  const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
   await scheduleCoverRefresh(supabase, viewer?.id);
   const reading = shelf.filter((e) => e.status === "reading");
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);

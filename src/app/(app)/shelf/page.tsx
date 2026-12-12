@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Bookcase } from "@/components/bookcase";
 import { LibraryTabs } from "@/components/library-tabs";
+import { Alert } from "@/components/ui/alert";
 import { NewShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +45,14 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const read = shelf.filter((e) => e.status === "finished").length;
   const addButton = <ButtonLink href="/books/add">Add a book</ButtonLink>;
+  const importButton = (
+    <ButtonLink href="/shelf/import" variant="secondary">
+      Import from Goodreads
+    </ButtonLink>
+  );
+  const { count: toCheck } = viewer
+    ? await supabase.from("user_books").select("id", { count: "exact", head: true }).eq("user_id", viewer.id).eq("needs_check", true)
+    : { count: 0 };
 
   return (
     <>
@@ -62,13 +72,36 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
                 See it as friends do
               </ButtonLink>
             )}
+            {shelf.length > 0 && (
+              <ButtonLink href="/shelf/import" variant="secondary">
+                Import
+              </ButtonLink>
+            )}
             {addButton}
           </>
         }
       />
+      {!!toCheck && (
+        <Alert tone="info" className="mb-6">
+          {toCheck === 1 ? "One imported book needs" : `${toCheck} imported books need`} a quick check: we matched{" "}
+          {toCheck === 1 ? "it" : "them"} by title.{" "}
+          <Link href="/shelf/import#check" className="font-medium underline">
+            Check now
+          </Link>
+        </Alert>
+      )}
       {shelf.length === 0 ? (
-        <EmptyState title="Your library is empty" action={addButton}>
-          Add what you&apos;re reading now. Kindle, Audible and library books all count; you just log progress by hand.
+        <EmptyState
+          title="Your library is empty"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              {addButton}
+              {importButton}
+            </div>
+          }
+        >
+          Add what you&apos;re reading now, or bring everything you&apos;ve read from Goodreads or Hardcover. Kindle, Audible and library books
+          all count; you just log progress by hand.
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-8">

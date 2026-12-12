@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PasswordForm } from "@/components/password-form";
 import { GoalForm } from "@/components/reading-goal";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPassword } from "@/domain/auth";
 import { getMyProfile, getMySettings } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { DeleteAccount } from "./delete-account";
-import { HardcoverImport } from "./hardcover-import";
 import { AppearanceSettings, PrivacySettings, ReadingSettings } from "./preferences";
 import { ProfileForm } from "./profile-form";
 
@@ -101,8 +101,15 @@ export default async function SettingsPage() {
         <CardHeader>
           <CardTitle>Import</CardTitle>
         </CardHeader>
-        <CardBody>
-          <HardcoverImport />
+        <CardBody className="flex flex-col gap-3">
+          <p className="text-sm text-ink-muted">
+            Bring your reading history from Goodreads or Hardcover, or take your library to Goodreads.
+          </p>
+          <div>
+            <ButtonLink href="/shelf/import" variant="secondary">
+              Import your books
+            </ButtonLink>
+          </div>
         </CardBody>
       </Card>
 
@@ -128,6 +135,13 @@ export default async function SettingsPage() {
               className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken"
             >
               Download my data
+            </a>
+            <a
+              href="/api/v1/me/export/goodreads"
+              download
+              className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken"
+            >
+              Library for Goodreads (CSV)
             </a>
             <form action="/auth/sign-out" method="post">
               <button type="submit" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">

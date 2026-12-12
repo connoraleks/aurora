@@ -167,7 +167,7 @@ begin
         and ub.rating >= 8
         -- Your people: friends and clubmates, and only if their shelf is visible to you.
         and (app.are_friends(auth.uid(), ub.user_id) or app.shares_club(auth.uid(), ub.user_id))
-        and app.can_see_reader(ub.user_id)
+        and ub.user_id in (select app.visible_readers())
     ),
     -- Skip what the reader has or turned down; an edition without a work id still
     -- matches their copy by title.

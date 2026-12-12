@@ -1,4 +1,3 @@
-import { z } from "zod";
 
 // Account settings: the values the website and the iPhone app both read from `user_settings`.
 // A reader with no row gets DEFAULT_SETTINGS. Keep in step with the CHECKs in
@@ -61,25 +60,6 @@ export const LABELS = {
   },
   friend_requests_from: { everyone: "Anyone", clubmates: "People in my clubs", nobody: "Nobody" },
 } as const;
-
-/** Whatever a client sent, as a complete settings object (unknown or bad values fall back). */
-export function normalizeSettings(row: Partial<Record<keyof UserSettings, unknown>> | null | undefined): UserSettings {
-  const parsed = settingsSchema.partial().safeParse(row ?? {});
-  const data = parsed.success ? parsed.data : {};
-  return { ...DEFAULT_SETTINGS, ...Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)) };
-}
-
-export const settingsSchema = z.object({
-  theme: z.enum(THEMES),
-  backdrop_style: z.enum(BACKDROP_STYLES),
-  backdrop_intensity: z.coerce.number().int().min(0).max(150),
-  default_format: z.enum(FORMATS).nullable(),
-  progress_unit: z.enum(PROGRESS_UNITS),
-  default_spoiler_shield: z.boolean(),
-  shelf_visibility: z.enum(SHELF_VISIBILITY),
-  friend_requests_from: z.enum(FRIEND_REQUESTS),
-  show_reading_now: z.boolean(),
-});
 
 export const MAX_GENRES = 12;
 

@@ -1,0 +1,125 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createTestDb, type TestDb } from "./harness";
+
+let db: TestDb;
+let ana: string;
+let ben: string;
+
+const start = (user: string, source = "goodreads") =>
+  db.as(user, async (q) => (await q<{ id: string }>("select public.start_import($1::public.reading_source, 'goodreads_library_export.csv', 3) as id", [source]))[0].id);
+
+const save = (user: string, importId: string, row: Record<string, unknown>) =>
+  db.as(user, async (q) => (await q<{ r: { book_id: string; user_book_id: string; result: string } }>("select public.import_book($1, $2::jsonb) as r", [importId, JSON.stringify(row)]))[0].r);
+
+const shelf = (user: string, bookId: string) =>
+  db.as(user, async (q) => (await q<Record<string, unknown>>("select * from public.user_books where book_id = $1 and user_id = $2", [bookId, user]))[0]);
+
+beforeAll(async () => {
+  db = await createTestDb();
+  ana = await db.createUser("imp-ana@example.com");
+  ben = await db.createUser("imp-ben@example.com");
+});
+
+afterAll(async () => {
+  await db?.close();
+});
+
+describe("reading history imports", () => {
+  it("adds a finished book with its real date, rating, review, read count and shelves", async () => {
+    const imp = await start(ana);
+    const r = await save(ana, imp, {
+      title: "Leviathan Wakes",
+      authors: ["James S.A. Corey"],
+      isbn13: "9780316129084",
+      goodreads_id: "8855321",
+      series_name: "The Expanse",
+      series_position: 1,
+      external_id: "8855321",
+      status: "finished",
+      rating: 10,
+      finished_on: "2021-03-14",
+      read_count: 2,
+      format: "physical",
+      total_pages: 561,
+      review: "Loved it.",
+      review_has_spoilers: true,
+      shelves: ["sci-fi", "Favourites"],
+    });
+    expect(r.result).toBe("added");
+    const entry = await shelf(ana, r.book_id);
+    expect(entry).toMatchObject({ status: "finished", rating: 10, source: "goodreads", read_count: 2, format: "physical", total_pages: 561, review: "Loved it.", review_has_spoilers: true, import_id: imp, needs_check: false });
+    expect(Number(entry.progress_percent)).toBe(100);
+    expect(new Date(entry.finished_on as string).toISOString().slice(0, 10)).toBe("2021-03-14");
+    const names = await db.as(ana, (q) => q<{ name: string }>("select c.name from public.collections c join public.collection_books cb on cb.collection_id = c.id where cb.user_book_id = $1 order by 1", [entry.id]));
+    expect(names.map((n) => n.name)).toEqual(["Favourites", "sci-fi"]);
+    const [book] = await db.admin<{ goodreads_id: string; series_name: string }>("select goodreads_id, series_name from public.books where id = $1", [r.book_id]);
+    expect(book).toMatchObject({ goodreads_id: "8855321", series_name: "The Expanse" });
+    // No progress events: nothing lands on today, streaks or reading time.
+    expect(await db.admin("select 1 from public.progress_events where user_book_id = $1", [entry.id])).toHaveLength(0);
+  });
+
+  it("is a no-op the second time and keeps the reader's own status and progress", async () => {
+    const imp = await start(ana);
+    const again = await save(ana, imp, { title: "Leviathan Wakes", isbn13: "9780316129084", goodreads_id: "8855321", status: "want_to_read", rating: 2, review: "changed" });
+    expect(again.result).toBe("merged");
+    const entry = await shelf(ana, again.book_id);
+    expect(entry).toMatchObject({ status: "finished", rating: 10, review: "Loved it." });
+
+    // A book the reader is mid-way through: only blanks get filled.
+    const bookId = await db.as(ben, async (q) => (await q<{ id: string }>("select public.upsert_book('Piranesi', '{Susanna Clarke}', p_isbn13 => '9781635575637') as id"))[0].id);
+    await db.as(ben, (q) => q("insert into public.user_books (book_id, status, progress_percent) values ($1, 'reading', 40)", [bookId]));
+    const benImport = await start(ben);
+    const merged = await save(ben, benImport, { title: "Piranesi", isbn13: "9781635575637", status: "finished", finished_on: "2020-01-01", rating: 9, read_count: 1 });
+    expect(merged).toMatchObject({ book_id: bookId, result: "merged" });
+    const benEntry = await shelf(ben, bookId);
+    expect(benEntry).toMatchObject({ status: "reading", rating: 9, read_count: 1, finished_on: null, import_id: null });
+    expect(Number(benEntry.progress_percent)).toBe(40);
+  });
+
+  it("keeps an unsure match for checking and cleans up loose values", async () => {
+    const imp = await start(ben);
+    const r = await save(ben, imp, {
+      title: "The Fifth Season",
+      authors: ["N. K. Jemisin"],
+      open_library_id: "OL17807424W",
+      status: "reading",
+      rating: 42,
+      started_on: "nonsense",
+      finished_on: "2020-01-01",
+      needs_check: true,
+      original: { title: "Fifth Season", authors: ["N.K. Jemisin"], pages: 468 },
+    });
+    const entry = await shelf(ben, r.book_id);
+    expect(entry).toMatchObject({ status: "reading", rating: null, started_on: null, finished_on: null, needs_check: true });
+    expect(entry.import_original).toEqual({ title: "Fifth Season", authors: ["N.K. Jemisin"], pages: 468 });
+  });
+
+  it("undoes what an import added, but not entries logged since or books that were already there", async () => {
+    const imp = await start(ben);
+    const a = await save(ben, imp, { title: "Undo Me", authors: ["A"], status: "finished", shelves: ["Imported shelf"] });
+    const b = await save(ben, imp, { title: "Keep Me", authors: ["B"], status: "reading" });
+    await save(ben, imp, { title: "Piranesi", isbn13: "9781635575637", status: "finished" });
+    const kept = await shelf(ben, b.book_id);
+    await db.as(ben, (q) => q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'physical', 20)", [kept.id]));
+
+    const removed = await db.as(ben, async (q) => (await q<{ n: number }>("select public.undo_import($1) as n", [imp]))[0].n);
+    expect(removed).toBe(1);
+    expect(await shelf(ben, a.book_id)).toBeUndefined();
+    expect(await shelf(ben, b.book_id)).toMatchObject({ import_id: null });
+    expect(await db.as(ben, (q) => q("select 1 from public.user_books ub join public.books bk on bk.id = ub.book_id where bk.title = 'Piranesi' and ub.user_id = $1", [ben]))).toHaveLength(1);
+    expect(await db.as(ben, (q) => q("select 1 from public.collections where name = 'Imported shelf'"))).toHaveLength(0);
+    // An undone import takes no more rows.
+    await expect(save(ben, imp, { title: "Late", status: "reading" })).rejects.toThrow(/not your import/);
+  });
+
+  it("keeps imports private to their owner", async () => {
+    const imp = await start(ana);
+    expect(await db.as(ben, (q) => q("select * from public.imports where id = $1", [imp]))).toHaveLength(0);
+    expect(await db.as(ana, (q) => q("select * from public.imports where id = $1", [imp]))).toHaveLength(1);
+    await expect(save(ben, imp, { title: "Sneaky", status: "reading" })).rejects.toThrow(/not your import/);
+    await expect(db.as(ben, (q) => q("select public.undo_import($1)", [imp]))).rejects.toThrow(/not your import/);
+    await expect(db.as(ben, (q) => q("update public.imports set added = 99 where id = $1", [imp]))).rejects.toThrow();
+    await expect(db.as(null, (q) => q("select public.start_import('goodreads')"))).rejects.toThrow();
+    await expect(start(ana, "manual")).rejects.toThrow(/unknown import source/);
+  });
+});
