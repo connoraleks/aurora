@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
 import {
   addBooksToShelfAction,
@@ -14,8 +13,8 @@ import { cn } from "@/lib/cn";
 
 /**
  * Drag and drop and select mode for your own Library on the website, matching the iPhone
- * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a status in the
- * tray that slides up or onto a shelf pill; on a custom shelf in Custom order, drop a cover
+ * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf pill
+ * (status changes live in the book menu's Move to); on a custom shelf in Custom order, drop a cover
  * on another to move it there; drag shelf pills to arrange them; Select to act on several.
  */
 
@@ -134,56 +133,9 @@ export function LibraryProvider({
             {message}
           </p>
         )}
-        {dragging && <DropTray book={dragging} />}
         {selecting && <SelectionBar shelves={shelves} />}
       </div>
     </Ctx.Provider>
-  );
-}
-
-function DropTray({ book }: { book: DragBook }) {
-  const lib = useLibrary()!;
-  const router = useRouter();
-  const [over, setOver] = useState<string | null>(null);
-  const [, start] = useTransition();
-
-  return (
-    <div className="glass pointer-events-auto grid w-full max-w-xl grid-cols-4 gap-2 rounded-3xl p-2.5 shadow-xl">
-      {STATUSES.map(([status, label]) => (
-        <div
-          key={status}
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            setOver(status);
-          }}
-          onDragLeave={() => setOver((o) => (o === status ? null : o))}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(null);
-            const dropped = readDrag(e) ?? book;
-            lib.setDragging(null);
-            if (dropped.status === status) return lib.toast(`Already in ${label}`);
-            if (status === "finished") {
-              // Read asks when, as on the iPhone: the book's page has Finished today and Read it before.
-              router.push(`/books/${dropped.bookId}#log`);
-              return;
-            }
-            start(async () => {
-              const { ok } = await moveBooksAction(form({ entryIds: JSON.stringify([dropped.entryId]), status }));
-              lib.toast(ok ? `Moved to ${label}` : "Couldn't move that. Try again.");
-            });
-          }}
-          className={cn(
-            "grid min-h-16 place-items-center rounded-2xl px-2 text-center text-sm font-medium transition",
-            over === status ? "scale-105 bg-primary text-primary-ink" : "bg-surface-sunken text-ink",
-            book.status === status && over !== status && "text-ink-faint",
-          )}
-        >
-          {label}
-        </div>
-      ))}
-    </div>
   );
 }
 

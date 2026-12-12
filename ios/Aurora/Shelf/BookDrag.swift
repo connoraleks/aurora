@@ -1,13 +1,13 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Dragging books in the Library: hold a cover and move it onto a status in the tray that
-/// slides up ("Reading now", "Want to read", "Read", "Didn't finish") or onto a shelf pill.
-/// The thing dragged is the book's web link, so dropping it in Messages or Notes shares it.
+/// Dragging books in the Library: hold a cover and move it onto a shelf pill to put it on that
+/// shelf, or (custom order) onto another cover to move it there. Status changes live in the
+/// long-press menu's Move to (Connor dropped a status tray: two menus at once). The thing
+/// dragged is the book's web link, so dropping it in Messages or Notes shares it.
 ///
 /// SwiftUI says when a drag starts (its preview is drawn) but not when it ends, so the screen
-/// watches the drag over itself: once the finger has been off every drop target for a moment,
-/// or the drag was dropped or cancelled, the tray goes away.
+/// watches the drag over itself to light the shelf pills up only while a book is moving.
 extension BookActions {
     static func dragURL(_ entry: ShelfEntry) -> URL {
         AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")
@@ -56,18 +56,6 @@ extension BookActions {
         endTask?.cancel()
         pendingDrag = nil
         withAnimation(.snappy) { dragging = nil }
-    }
-
-    /// A book dropped on a status: move it there (Read asks when you finished).
-    func drop(_ urls: [URL], onStatus status: String) -> Bool {
-        endDrag()
-        guard let entry = entry(dropped: urls) else { return false }
-        if entry.status == status {
-            show("Already in \(Self.statusLabel(status))")
-        } else {
-            move(entry, to: status)
-        }
-        return true
     }
 
     /// A book dropped on a custom shelf pill: put it on that shelf.
@@ -129,74 +117,6 @@ private struct BookDragWatcher: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         actions.endDrag()
         return false
-    }
-}
-
-/// The four statuses, slid up from the bottom while a book is being dragged.
-struct BookDropTray: View {
-    @Environment(BookActions.self) private var actions
-
-    var body: some View {
-        if let book = actions.dragging {
-            HStack(spacing: 8) {
-                ForEach(BookActions.statusOrder, id: \.self) { status in
-                    StatusDropTarget(status: status, current: book.status == status)
-                }
-            }
-            .padding(10)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .shadow(color: .black.opacity(0.3), radius: 20, y: 8)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
-            .frame(maxWidth: 560)
-            .watchesBookDrags(actions)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-            .accessibilityHidden(true)
-        }
-    }
-}
-
-private struct StatusDropTarget: View {
-    let status: String
-    let current: Bool
-    @Environment(BookActions.self) private var actions
-    @State private var targeted = false
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon).font(.body.weight(.semibold))
-            Text(BookActions.statusLabel(status))
-                .font(.caption.weight(.medium))
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-        }
-        .foregroundStyle(targeted ? Theme.primaryInk : current ? Theme.inkFaint : Theme.ink)
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .padding(.horizontal, 4)
-        .background(targeted ? Theme.primary : Theme.surfaceSunken, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .scaleEffect(targeted ? 1.06 : 1)
-        .animation(.snappy(duration: 0.18), value: targeted)
-        .dropDestination(for: URL.self) { urls, _ in
-            actions.drop(urls, onStatus: status)
-        } isTargeted: { on in
-            targeted = on
-            if on {
-                actions.keepDragging()
-                UISelectionFeedbackGenerator().selectionChanged()
-            } else {
-                actions.endDragSoon()
-            }
-        }
-    }
-
-    private var icon: String {
-        switch status {
-        case "reading": return "book"
-        case "want_to_read": return "bookmark"
-        case "finished": return "checkmark.circle"
-        default: return "xmark.circle"
-        }
     }
 }
 

@@ -112,8 +112,6 @@ struct ShelfView: View {
                 if let picked = selecting {
                     SelectionBar(selected: shelf.entries.filter { picked.contains($0.id) }) { selecting = nil }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else {
-                    BookDropTray()
                 }
             }
             .animation(.snappy, value: selecting == nil)
