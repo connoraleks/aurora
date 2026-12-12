@@ -170,3 +170,55 @@ describe("matching", () => {
     expect(own).toMatchObject({ title: "The Fifth Season", isbn13: null, open_library_id: null, needs_check: false });
   });
 });
+
+describe("Goodreads export from Book Worms", () => {
+  it("writes a file our own (and Goodreads') import reads back the same", async () => {
+    const { toGoodreadsCsv } = await import("./goodreads-export");
+    const csv = toGoodreadsCsv([
+      {
+        status: "finished",
+        format: "audiobook",
+        rating: 7,
+        review: 'Great, "really"\nloved it',
+        review_has_spoilers: true,
+        finished_on: "2024-05-06",
+        created_at: "2024-01-01T10:00:00Z",
+        read_count: 2,
+        total_pages: null,
+        book: { title: "Mort", authors: ["Terry Pratchett"], isbn13: "9780062225719", goodreads_id: "386372", page_count: 315, published_year: 1987, series_name: "Discworld", series_position: "4.00" },
+        shelves: ["Cozy Fantasy"],
+      },
+      {
+        status: "want_to_read",
+        format: null,
+        rating: null,
+        review: null,
+        review_has_spoilers: false,
+        finished_on: null,
+        created_at: "2024-02-01T10:00:00Z",
+        read_count: null,
+        total_pages: null,
+        book: { title: "Piranesi", authors: [], isbn13: null, goodreads_id: null, page_count: null, published_year: null, series_name: null, series_position: null },
+        shelves: [],
+      },
+    ]);
+    const { rows } = parseExport(csv);
+    expect(rows[0]).toMatchObject({
+      sourceId: "386372",
+      title: "Mort",
+      seriesName: "Discworld",
+      seriesPosition: 4,
+      authors: ["Terry Pratchett"],
+      isbn13: "9780062225719",
+      status: "finished",
+      rating: 8,
+      finishedOn: "2024-05-06",
+      readCount: 2,
+      format: "audiobook",
+      review: 'Great, "really"\nloved it',
+      reviewHasSpoilers: true,
+      shelves: ["cozy-fantasy"],
+    });
+    expect(rows[1]).toMatchObject({ title: "Piranesi", status: "want_to_read", isbn13: null, rating: null, shelves: [] });
+  });
+});

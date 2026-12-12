@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { BookCover } from "@/components/ui/book-cover";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -134,6 +134,33 @@ export default async function ImportPage() {
               Coming next, with your moods, pace and every date you read. Until then, you can import your StoryGraph export into
               Hardcover and bring it from there.
             </p>
+          </CardBody>
+        </Card>
+
+        <Card id="export" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>Take your library elsewhere</CardTitle>
+          </CardHeader>
+          <CardBody className="flex flex-col gap-4">
+            <p className="text-sm text-ink-muted">
+              Download your library as a Goodreads-format file: your shelves, ratings, finish dates, reviews and custom shelves. Goodreads,
+              StoryGraph and Hardcover all accept it.
+            </p>
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-muted">
+              <li>Download the file below.</li>
+              <li>
+                On Goodreads, open{" "}
+                <a href="https://www.goodreads.com/review/import" target="_blank" rel="noreferrer" className="underline hover:text-ink">
+                  Import and export
+                </a>{" "}
+                and choose the file under <span className="text-ink">Import books from a CSV file</span>.
+              </li>
+            </ol>
+            <div>
+              <a href="/api/v1/me/export/goodreads" download className={buttonClasses({ variant: "secondary" })}>
+                Download your library (Goodreads format)
+              </a>
+            </div>
           </CardBody>
         </Card>
 

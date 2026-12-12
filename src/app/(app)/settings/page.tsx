@@ -103,7 +103,7 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardBody className="flex flex-col gap-3">
           <p className="text-sm text-ink-muted">
-            Bring your reading history from Goodreads or Hardcover: what you&apos;ve read, ratings, finish dates, reviews and shelves.
+            Bring your reading history from Goodreads or Hardcover, or take your library to Goodreads.
           </p>
           <div>
             <ButtonLink href="/shelf/import" variant="secondary">
@@ -135,6 +135,13 @@ export default async function SettingsPage() {
               className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken"
             >
               Download my data
+            </a>
+            <a
+              href="/api/v1/me/export/goodreads"
+              download
+              className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken"
+            >
+              Library for Goodreads (CSV)
             </a>
             <form action="/auth/sign-out" method="post">
               <button type="submit" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">
