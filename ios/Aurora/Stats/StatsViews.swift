@@ -76,7 +76,7 @@ struct WeekBars: View {
                 .padding(.bottom, 6)
                 .frame(maxWidth: .infinity)
                 .background {
-                    if isToday { RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceSunken.opacity(0.6)) }
+                    if isToday { RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceSunken.opacity(0.6)).frame(maxWidth: 52) }
                 }
                 .accessibilityElement()
                 .accessibilityLabel("\(DateFormatting.weekdayName(day.date)): \(DateFormatting.amount(pages: day.pages, seconds: day.seconds))")

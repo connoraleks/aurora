@@ -105,7 +105,10 @@ export function WeekBars({ days, today }: { days: DayActivity[]; today: string }
         return (
           <li
             key={d.date}
-            className={cn("flex h-full flex-col items-center gap-2 rounded-xl pt-1 pb-1.5", isToday && "bg-surface-sunken/60")}
+            className={cn(
+              "flex h-full w-full max-w-13 flex-col items-center gap-2 justify-self-center rounded-xl pt-1 pb-1.5",
+              isToday && "bg-surface-sunken/60",
+            )}
             title={`${dateLabel(d.date, { weekday: "long" })}: ${describeAmount(d)}`}
           >
             <div className="flex w-full flex-1 flex-col items-center justify-end pt-5">
