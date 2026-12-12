@@ -37,6 +37,7 @@ struct SettingsView: View {
     @State private var showsDelete = false
     @State private var showsPassword = false
     @State private var saveTask: Task<Void, Never>?
+    @State private var genreSaveTask: Task<Void, Never>?
 
     private let year = Calendar.current.component(.year, from: Date())
 
@@ -57,7 +58,13 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                // Done keeps unsaved profile edits instead of dropping them.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") {
+                        if profile != nil, profile != savedProfile { saveProfile(thenDismiss: true) } else { dismiss() }
+                    }
+                    .disabled(isSavingProfile)
+                }
                 if profile != savedProfile {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(isSavingProfile ? "Saving…" : "Save") { saveProfile() }
@@ -112,7 +119,7 @@ struct SettingsView: View {
             ), axis: .vertical)
                 .lineLimit(2 ... 6)
             NavigationLink {
-                GenrePicker(genres: binding(\.favoriteGenres))
+                GenrePicker(genres: genresBinding)
             } label: {
                 LabeledContent("Favorite genres") {
                     Text(profile?.favoriteGenres.isEmpty == false ? profile!.favoriteGenres.joined(separator: ", ") : "None")
@@ -264,6 +271,32 @@ struct SettingsView: View {
         )
     }
 
+    /// Genres are picked on their own screen with no Save button there, so they save as you
+    /// tap them (like the language filter) instead of waiting for the profile's Save.
+    private var genresBinding: Binding<[String]> {
+        Binding(
+            get: { profile?.favoriteGenres ?? [] },
+            set: { genres in
+                let previous = savedProfile?.favoriteGenres ?? []
+                profile?.favoriteGenres = genres
+                savedProfile?.favoriteGenres = genres
+                genreSaveTask?.cancel()
+                genreSaveTask = Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard !Task.isCancelled else { return }
+                    do {
+                        try await api.setFavoriteGenres(genres)
+                        profileError = nil
+                    } catch {
+                        // Leave the change unsaved so the Save button offers another try.
+                        if savedProfile?.favoriteGenres == genres { savedProfile?.favoriteGenres = previous }
+                        profileError = "Couldn't save your genres. Tap Save to try again."
+                    }
+                }
+            }
+        )
+    }
+
     /// A settings field that saves itself (and updates the local appearance cache).
     private func setting<T>(_ keyPath: WritableKeyPath<AccountSettings, T>) -> Binding<T> {
         Binding(
@@ -314,7 +347,7 @@ struct SettingsView: View {
         }
     }
 
-    private func saveProfile() {
+    private func saveProfile(thenDismiss: Bool = false) {
         guard let profile else { return }
         let username = profile.username.trimmingCharacters(in: .whitespaces).lowercased()
         guard username.range(of: "^[a-z0-9_]{3,24}$", options: .regularExpression) != nil else {
@@ -332,6 +365,7 @@ struct SettingsView: View {
                 self.profile?.username = username
                 savedProfile = self.profile
                 profileError = nil
+                if thenDismiss { dismiss() }
             } catch {
                 profileError = error.localizedDescription
             }

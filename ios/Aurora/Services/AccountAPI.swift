@@ -122,6 +122,15 @@ extension AuroraAPI {
         }
     }
 
+    func setFavoriteGenres(_ genres: [String]) async throws {
+        let userId = try await currentUserId()
+        try await client
+            .from("profiles")
+            .update(["favorite_genres": genres])
+            .eq("id", value: userId.uuidString)
+            .execute()
+    }
+
     func setProfanityFilter(_ on: Bool) async throws {
         let userId = try await currentUserId()
         try await client
