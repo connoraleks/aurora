@@ -1,0 +1,44 @@
+[SheetProbe:account] variant=plain,notrophies
+  window=(0.0,0.0 669.0x951.0) wsafe=[t82.0 l0.0 b34.0 r0.0] hsc=1 vsc=2 orient=1 statusBar=(0.0,0.0 669.0x2.0)
+  probe=(44.0,611.7 581.0x89.3) psafe=[t0.0 l0.0 b0.0 r0.0]
+  scroll UpdateCoalescingCollectionView inWin=(8.0,487.7 653.0x455.7) off=-74.0 inset=[t0.0 l0.0 b0.0 r0.0] adj=[t74.0 l0.0 b34.0 r0.0] ssafe=[t74.0 l0.0 b34.0 r0.0] behavior=0 refresh=false contentH=458.3
+  vc NavigationStackHostingController<AnyView> inWin=(8.0,487.7 653.0x455.7) vsafe=[t74.0 l0.0 b34.0 r0.0] extra=[t0.0 l0.0 b0.0 r0.0] edges=15
+  nav inWin=(8.0,487.7 653.0x455.7) navsafe=[t0.0 l0.0 b34.0 r0.0] bar=(8.0,503.7 653.0x58.0) barHidden=false barAlpha=1.0 extra=[t0.0 l0.0 b0.0 r0.0] depth=1
+  presented PresentationHostingController<AnyView> style=2 inWin=(8.0,487.7 653.0x455.7) tsafe=[t0.0 l0.0 b34.0 r0.0] detent=com.apple.UIKit.medium container=(0.0,0.0 669.0x951.0) csafe=[t82.0 l0.0 b34.0 r0.0] presentedView=(8.0,487.7 653.0x455.7)
+  chain: UIKitPlatformViewHost<PlatformViewRepres y611.7 h89.3 st0.0 | CellHostingView<ModifiedContent<_ViewLis y596.7 h119.3 st0.0 | UpdateCoalescingCollectionView y487.7 h455.7 st74.0 | UIViewControllerWrapperView y487.7 h455.7 st0.0 | UITransitionView y0.0 h951.0 st82.0
+[SheetProbe:account] variant=plain,notrophies
+  window=(0.0,0.0 669.0x951.0) wsafe=[t82.0 l0.0 b34.0 r0.0] hsc=1 vsc=2 orient=1 statusBar=(0.0,0.0 669.0x2.0)
+  probe=(-152.0,206.0 581.0x89.3) psafe=[t0.0 l0.0 b0.0 r0.0]
+  scroll UpdateCoalescingCollectionView inWin=(-188.0,82.0 653.0x455.7) off=-74.0 inset=[t0.0 l0.0 b0.0 r0.0] adj=[t74.0 l0.0 b34.0 r0.0] ssafe=[t74.0 l0.0 b34.0 r0.0] behavior=0 refresh=false contentH=458.3
+  vc NavigationStackHostingController<AnyView> inWin=(-188.0,82.0 653.0x455.7) vsafe=[t74.0 l0.0 b34.0 r0.0] extra=[t0.0 l0.0 b0.0 r0.0] edges=15
+  nav inWin=(8.0,82.0 653.0x869.0) navsafe=[t8.0 l0.0 b34.0 r0.0] bar=(8.0,98.0 653.0x58.0) barHidden=false barAlpha=1.0 extra=[t0.0 l0.0 b0.0 r0.0] depth=2
+  presented PresentationHostingController<AnyView> style=2 inWin=(8.0,82.0 653.0x869.0) tsafe=[t8.0 l0.0 b34.0 r0.0] detent=com.apple.UIKit.large container=(0.0,0.0 669.0x951.0) csafe=[t82.0 l0.0 b34.0 r0.0] presentedView=(8.0,82.0 653.0x869.0)
+  chain: UIKitPlatformViewHost<PlatformViewRepres y206.0 h89.3 st0.0 | CellHostingView<ModifiedContent<_ViewLis y191.0 h119.3 st0.0 | UpdateCoalescingCollectionView y82.0 h455.7 st74.0 | UIView y82.0 h455.7 st8.0 | UINavigationTransitionView y82.0 h869.0 st8.0 | _UIDropShadowClippingView y82.0 h869.0 st0.0 | UITransitionView y0.0 h951.0 st82.0
+[SheetProbe:person] variant=plain,notrophies
+  window=(0.0,0.0 669.0x951.0) wsafe=[t82.0 l0.0 b34.0 r0.0] hsc=1 vsc=2 orient=1 statusBar=(0.0,0.0 669.0x2.0)
+  probe=(324.7,156.0 20.0x100.0) psafe=[t0.0 l0.0 b0.0 r0.0]
+  scroll HostingScrollView inWin=(324.7,82.0 20.0x455.7) off=-74.0 inset=[t0.0 l0.0 b0.0 r0.0] adj=[t74.0 l0.0 b34.0 r0.0] ssafe=[t74.0 l0.0 b34.0 r0.0] behavior=0 refresh=true contentH=100.0
+  vc NavigationStackHostingController<AnyView> inWin=(8.0,82.0 653.0x455.7) vsafe=[t74.0 l0.0 b34.0 r0.0] extra=[t0.0 l0.0 b0.0 r0.0] edges=15
+  nav inWin=(8.0,82.0 653.0x869.0) navsafe=[t8.0 l0.0 b34.0 r0.0] bar=(8.0,98.0 653.0x58.0) barHidden=false barAlpha=1.0 extra=[t0.0 l0.0 b0.0 r0.0] depth=2
+  presented PresentationHostingController<AnyView> style=2 inWin=(8.0,82.0 653.0x869.0) tsafe=[t8.0 l0.0 b34.0 r0.0] detent=com.apple.UIKit.large container=(0.0,0.0 669.0x951.0) csafe=[t82.0 l0.0 b34.0 r0.0] presentedView=(8.0,82.0 653.0x869.0)
+  chain: UIKitPlatformViewHost<PlatformViewRepres y156.0 h100.0 st0.0 | HostingScrollView y82.0 h455.7 st74.0 | _UIParallaxDimmingView y82.0 h455.7 st8.0 | UINavigationTransitionView y82.0 h869.0 st8.0 | _UIDropShadowClippingView y82.0 h869.0 st0.0 | UITransitionView y0.0 h951.0 st82.0
+[SheetProbe:person] variant=plain,notrophies
+  window=(0.0,0.0 669.0x951.0) wsafe=[t82.0 l0.0 b34.0 r0.0] hsc=1 vsc=2 orient=1 statusBar=(0.0,0.0 669.0x2.0)
+  probe=(8.0,156.0 653.0x1211.3) psafe=[t0.0 l0.0 b0.0 r0.0]
+  scroll HostingScrollView inWin=(8.0,82.0 653.0x455.7) off=-74.0 inset=[t0.0 l0.0 b0.0 r0.0] adj=[t74.0 l0.0 b34.0 r0.0] ssafe=[t74.0 l0.0 b34.0 r0.0] behavior=0 refresh=true contentH=1211.3
+  vc NavigationStackHostingController<AnyView> inWin=(8.0,82.0 653.0x455.7) vsafe=[t74.0 l0.0 b34.0 r0.0] extra=[t0.0 l0.0 b0.0 r0.0] edges=15
+  nav inWin=(8.0,82.0 653.0x869.0) navsafe=[t8.0 l0.0 b34.0 r0.0] bar=(8.0,98.0 653.0x58.0) barHidden=false barAlpha=1.0 extra=[t0.0 l0.0 b0.0 r0.0] depth=2
+  presented PresentationHostingController<AnyView> style=2 inWin=(8.0,82.0 653.0x869.0) tsafe=[t8.0 l0.0 b34.0 r0.0] detent=com.apple.UIKit.large container=(0.0,0.0 669.0x951.0) csafe=[t82.0 l0.0 b34.0 r0.0] presentedView=(8.0,82.0 653.0x869.0)
+  chain: UIKitPlatformViewHost<PlatformViewRepres y156.0 h1211.3 st0.0 | HostingScrollView y82.0 h455.7 st74.0 | _UIParallaxDimmingView y82.0 h455.7 st8.0 | UINavigationTransitionView y82.0 h869.0 st8.0 | _UIDropShadowClippingView y82.0 h869.0 st0.0 | UITransitionView y0.0 h951.0 st82.0
+[SheetProbe:person] variant=plain,notrophies
+  window=(0.0,0.0 669.0x951.0) wsafe=[t82.0 l0.0 b34.0 r0.0] hsc=1 vsc=2 orient=1 statusBar=(0.0,0.0 669.0x2.0)
+  probe=(8.0,156.0 653.0x1237.3) psafe=[t0.0 l0.0 b0.0 r0.0]
+  scroll HostingScrollView inWin=(8.0,82.0 653.0x869.0) off=-74.0 inset=[t0.0 l0.0 b0.0 r0.0] adj=[t74.0 l0.0 b34.0 r0.0] ssafe=[t74.0 l0.0 b34.0 r0.0] behavior=0 refresh=true contentH=1237.3
+  vc NavigationStackHostingController<AnyView> inWin=(8.0,82.0 653.0x869.0) vsafe=[t74.0 l0.0 b34.0 r0.0] extra=[t0.0 l0.0 b0.0 r0.0] edges=15
+  nav inWin=(8.0,82.0 653.0x869.0) navsafe=[t8.0 l0.0 b34.0 r0.0] bar=(8.0,98.0 653.0x58.0) barHidden=false barAlpha=1.0 extra=[t0.0 l0.0 b0.0 r0.0] depth=2
+  presented PresentationHostingController<AnyView> style=2 inWin=(8.0,82.0 653.0x869.0) tsafe=[t8.0 l0.0 b34.0 r0.0] detent=com.apple.UIKit.large container=(0.0,0.0 669.0x951.0) csafe=[t82.0 l0.0 b34.0 r0.0] presentedView=(8.0,82.0 653.0x869.0)
+  chain: UIKitPlatformViewHost<PlatformViewRepres y156.0 h1237.3 st0.0 | HostingScrollView y82.0 h869.0 st74.0 | UIViewControllerWrapperView y82.0 h869.0 st8.0 | _UIDropShadowClippingView y82.0 h869.0 st0.0 | UITransitionView y0.0 h951.0 st82.0
+[SheetProbe] snapshot saved real-plain+notrophies.png (669.0, 951.0)
+Launched application with com.connoraleks.aurora bundle identifier.
+Waiting for the application to terminate...
+App terminated due to signal 2.
