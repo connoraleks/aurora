@@ -142,14 +142,14 @@ struct HomeView: View {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20)).lineLimit(1)
             Spacer()
-            AccountMenu().font(.title3)
+            AccountMenu(size: 42)
         }
-        .frame(height: 32)
+        .frame(height: 42)
         .foregroundStyle(Theme.ink)
         .padding(.top, 4)
         // On the iPhone Duo the row sits level with the clock in the side status column.
         // Content starts 8pt down (the stack's top padding) plus the 4pt above.
-        .alignsWithSideClock(naturalTop: 12, height: 32)
+        .alignsWithSideClock(naturalTop: 12, height: 42)
     }
 
     private var header: some View {
@@ -528,12 +528,14 @@ struct ThisWeekCard: View {
 /// with account actions, like most apps' profile button: your profile, settings, password
 /// and sign out. Your bookcase still has its own Shelf tab.
 struct AccountMenu: View {
+    /// 42pt on Home, the App Store's account button size; 30pt in toolbars.
+    var size: CGFloat = 30
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @State private var showsSheet = false
 
     var body: some View {
         Button { showsSheet = true } label: {
-            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: 30)
+            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: size)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Account")

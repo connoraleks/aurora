@@ -6,8 +6,9 @@ import UIKit
 ///   area). Folded, the row centres on the camera at the top of the column (~48pt down), like
 ///   the App Store's Today title; unfolded sideways it sits level with the clock (~39pt).
 /// - Unfolded upright, the status icons sit in the top-right corner, but the top safe area is a
-///   tall 82pt, which left an empty band above the row. The row moves up level with the clock
-///   (~52pt down) and stops short of the icons (they start ~561pt across a 669pt screen).
+///   tall 82pt, which left an empty band above the row. Like the App Store there, the row moves
+///   up level with the clock (~48pt down) and the photo ends ~28pt before the clock (~552pt
+///   across a 669pt screen).
 /// The system only reports a 2pt status bar frame on the Duo, so these come from Connor's
 /// screenshots (2026-12-12).
 enum SideStatusColumn {
@@ -30,7 +31,7 @@ enum SideStatusColumn {
         }
         // Unfolded upright: much taller top inset than any iPhone (59-62pt) on a wide screen.
         if insets.top >= 70, width >= 600 {
-            return (Placement(centerY: 52, trailing: max(0, width - 561 + 12 - 20)), insets.top)
+            return (Placement(centerY: 48, trailing: max(0, width - 145)), insets.top)
         }
         return nil
     }
