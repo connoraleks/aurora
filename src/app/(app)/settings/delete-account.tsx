@@ -30,6 +30,14 @@ export function DeleteAccount({ username }: { username: string }) {
         <li>Clubs you own pass to the longest-standing admin (or member). Clubs with nobody else in them are deleted.</li>
         <li>Your discussion comments stay in their clubs, shown as from a deleted account.</li>
         <li>Book files on your devices aren&apos;t touched. Download your data first if you want a copy.</li>
+        <li>
+          Signed in with Apple? Deleting from the iPhone app also removes Book Worms from your Apple Account. From here, remove it
+          yourself under{" "}
+          <a className="underline" href="https://account.apple.com/account/manage" target="_blank" rel="noreferrer">
+            Apple Account → Sign in with Apple
+          </a>
+          .
+        </li>
       </ul>
       {state.error && <Alert tone="danger">{state.error}</Alert>}
       <Field label={`Type ${username} to confirm`} error={state.fieldErrors?.confirm}>
