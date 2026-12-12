@@ -116,7 +116,7 @@ export default async function SettingsPage() {
             <p className="text-ink-muted">{viewer.email ?? "No email on file"}</p>
           </div>
 
-          <div className="flex flex-col gap-2 border-t border-line pt-5">
+          <div id="password" className="flex scroll-mt-24 flex-col gap-2 border-t border-line pt-5">
             <p className="text-sm font-medium text-ink">Password</p>
             <PasswordForm email={auth.user?.email ?? viewer.email} hasPassword={hasPassword(auth.user?.user_metadata)} />
           </div>

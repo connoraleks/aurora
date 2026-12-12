@@ -363,28 +363,146 @@ struct ThisWeekCard: View {
     }
 }
 
+/// The account button (your photo, top of Home and Shelf). Tapping it opens a small sheet
+/// with account actions, like most apps' profile button: your profile, settings, password
+/// and sign out. Your bookcase still has its own Shelf tab.
 struct AccountMenu: View {
-    @Environment(AuthModel.self) private var auth
-    @Environment(\.auroraAPI) private var api
-    @State private var showsSettings = false
-    @State private var showsPassword = false
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
+    @State private var showsSheet = false
 
     var body: some View {
-        Menu {
-            if case .signedIn(_, let email) = auth.state, let email { Text(email) }
-            if api != nil {
-                Button { showsSettings = true } label: { Label("Settings", systemImage: "gearshape") }
-            }
-            Button(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
-            Link("Open Book Worms on the web", destination: AppConfig.webURL)
-            Button("Sign out", role: .destructive) { Task { await auth.signOut() } }
-        } label: {
-            Image(systemName: "person.crop.circle").foregroundStyle(Theme.ink)
+        Button { showsSheet = true } label: {
+            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: 30)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Account")
-        .sheet(isPresented: $showsSettings) {
+        .sheet(isPresented: $showsSheet) { AccountSheet() }
+    }
+}
+
+/// Small round photo, or the first letter of your name, for the account button.
+struct AccountAvatar: View {
+    let url: String?
+    let name: String
+    var size: CGFloat = 30
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.accentSoft)
+            if let initial = name.first {
+                Text(String(initial).uppercased())
+                    .font(Theme.display(size * 0.48))
+                    .foregroundStyle(Theme.accent)
+            } else {
+                Image(systemName: "person.fill")
+                    .font(.system(size: size * 0.45))
+                    .foregroundStyle(Theme.accent)
+            }
+            if let url, let parsed = URL(string: url) {
+                AsyncImage(url: parsed) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.clear
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Theme.line, lineWidth: 1))
+    }
+}
+
+/// Account actions in a half-height sheet: profile, settings, password, web, sign out.
+struct AccountSheet: View {
+    @Environment(AuthModel.self) private var auth
+    @Environment(\.auroraAPI) private var api
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
+    @Environment(\.dismiss) private var dismiss
+    @State private var showsProfile = false
+    @State private var showsSettings = false
+    @State private var showsPassword = false
+    @State private var confirmSignOut = false
+
+    private var email: String? {
+        if case .signedIn(_, let email) = auth.state { return email }
+        return nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 14) {
+                        AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: 52)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(shelf?.displayName ?? "Your account")
+                                .font(Theme.display(20))
+                                .foregroundStyle(Theme.ink)
+                            if let username = shelf?.username {
+                                Text("@\(username)").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            }
+                            if let email {
+                                Text(email).font(.footnote).foregroundStyle(Theme.inkFaint)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                Section {
+                    if api != nil, shelf?.username != nil {
+                        row("View profile", systemImage: "person.crop.circle") { showsProfile = true }
+                    }
+                    if api != nil {
+                        row("Settings", systemImage: "gearshape") { showsSettings = true }
+                    }
+                    row(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
+                    Link(destination: AppConfig.webURL) {
+                        Label("Open Book Worms on the web", systemImage: "safari").foregroundStyle(Theme.ink)
+                    }
+                }
+                Section {
+                    Button(role: .destructive) { confirmSignOut = true } label: {
+                        Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                }
+            }
+            .navigationTitle("Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) {
+                    dismiss()
+                    Task { await auth.signOut() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .sheet(isPresented: $showsProfile) {
+            if let api, let username = shelf?.username {
+                NavigationStack {
+                    PersonView(api: api, username: username)
+                        .socialDestinations(api: api)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) { Button("Done") { showsProfile = false } }
+                        }
+                }
+            }
+        }
+        .sheet(isPresented: $showsSettings, onDismiss: {
+            // A new photo or name shows on the account button straight away.
+            Task { await shelf?.load(force: true) }
+        }) {
             if let api { SettingsView(api: api) }
         }
         .sheet(isPresented: $showsPassword) { SetPasswordView() }
+    }
+
+    private func row(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage).foregroundStyle(Theme.ink)
+        }
     }
 }

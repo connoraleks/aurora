@@ -10,6 +10,9 @@ final class ShelfModel {
     private(set) var firstName = "reader"
     /// For "See it as friends do" and sharing the profile link.
     private(set) var username: String?
+    /// Full name and photo for the account button and sheet.
+    private(set) var displayName: String?
+    private(set) var avatarUrl: String?
     /// The reader's custom shelves ("Favorites", "Cozy fantasy").
     private(set) var collections: [ShelfCollection] = []
     private(set) var isLoading = false
@@ -47,6 +50,8 @@ final class ShelfModel {
             let me = try await profile
             if let name = me?.displayName.split(separator: " ").first { firstName = String(name) }
             username = me?.username
+            displayName = me?.displayName
+            avatarUrl = me?.avatarUrl
             loadedAt = Date()
             refreshCoversIfNeeded()
         } catch {

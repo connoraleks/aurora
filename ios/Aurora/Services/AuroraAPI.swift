@@ -103,9 +103,11 @@ struct ReviewInput: Encodable {
 struct ProfileSummary: Decodable {
     let displayName: String
     let username: String
+    var avatarUrl: String?
     enum CodingKeys: String, CodingKey {
         case displayName = "display_name"
         case username
+        case avatarUrl = "avatar_url"
     }
 }
 
@@ -128,7 +130,7 @@ struct AuroraAPI {
         let userId = try await currentUserId()
         let rows: [ProfileSummary] = try await client
             .from("profiles")
-            .select("display_name, username")
+            .select("display_name, username, avatar_url")
             .eq("id", value: userId.uuidString)
             .limit(1)
             .execute()
