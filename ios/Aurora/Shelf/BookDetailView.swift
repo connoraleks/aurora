@@ -256,8 +256,12 @@ struct BookDetailView: View {
                         Label(entry.progressPercent > 0 ? "Continue · \(Int(entry.progressPercent.rounded()))%" : "Start reading", systemImage: "play.fill")
                     }
                     .buttonStyle(.pill)
-                } else if entry.status != "finished" {
-                    Button("Log progress") { showsLog = true }.buttonStyle(.pill)
+                }
+                // Every book gets the same logging, however it's read: in the app, an
+                // audiobook, or a paper copy. Reading in the app only adds Continue.
+                if entry.status != "finished" {
+                    Button("Log progress") { showsLog = true }
+                        .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary))
                 }
                 Chip(text: statusLabel(entry.status))
             }
@@ -286,10 +290,10 @@ struct BookDetailView: View {
                 }
             }
             AuroraProgressBar(fraction: entry.progressPercent / 100, height: 6)
-            if local == nil {
-                Text("Reading this somewhere else? Log pages, percent, audiobook time or a chapter.")
-                    .font(.caption).foregroundStyle(Theme.inkFaint)
-            }
+            Text(local == nil
+                ? "Log pages, percent, audiobook time or a chapter."
+                : "Reading in the app logs itself. Listening or reading a paper copy too? Log it here, and the book opens at the furthest spot.")
+                .font(.caption).foregroundStyle(Theme.inkFaint)
         }
         .glassPanel()
     }
