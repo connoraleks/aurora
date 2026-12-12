@@ -22,9 +22,9 @@ import { NewShelfForm } from "@/components/shelf-forms";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookReview, type BookSeries, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { deleteProgressEventAction, removeFromShelfAction, shelveBookAction, updateShelfAction } from "../actions";
-import { wantToReadAction } from "../../shelf/discover/actions";
+import { deleteProgressEventAction, removeFromShelfAction, updateShelfAction } from "../actions";
 import { toggleShelfBookAction } from "../../shelf/actions";
+import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
 import { ProgressLogger } from "./progress-logger";
 import { ReviewForm } from "./review-form";
@@ -182,22 +182,9 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
           <CardBody>
             <EmptyState
               title="Not in your library"
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <form action={shelveBookAction}>
-                    <input type="hidden" name="bookId" value={book.id} />
-                    <Button type="submit">Start reading</Button>
-                  </form>
-                  <form action={wantToReadAction}>
-                    <input type="hidden" name="bookId" value={book.id} />
-                    <Button type="submit" variant="secondary">
-                      Want to read
-                    </Button>
-                  </form>
-                </div>
-              }
+              action={<AddToLibrary bookId={book.id} />}
             >
-              Add it to log your progress, however you&apos;re reading it.
+              Add it to log your progress, however you&apos;re reading it, or to your history if you&apos;ve already read it.
             </EmptyState>
           </CardBody>
         </Card>

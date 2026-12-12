@@ -153,6 +153,7 @@ extension ButtonStyle where Self == PillButtonStyle {
     static var pill: PillButtonStyle { PillButtonStyle() }
     static var pillSecondary: PillButtonStyle { PillButtonStyle(kind: .secondary) }
     static var pillWide: PillButtonStyle { PillButtonStyle(fullWidth: true) }
+    static var pillSecondaryWide: PillButtonStyle { PillButtonStyle(kind: .secondary, fullWidth: true) }
 }
 
 /// A small glass chip, e.g. "🔥 5-day streak".
