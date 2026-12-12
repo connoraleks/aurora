@@ -178,7 +178,7 @@ struct LogProgressSheet: View {
         case .chapter:
             Section {
                 Picker("Chapter", selection: $chapterIndex) {
-                    ForEach(chapters) { c in Text("\(c.index + 1). \(c.title)").tag(c.index) }
+                    ForEach(chapters) { c in Text(c.title).tag(c.index) }
                 }
                 if format == .audiobook {
                     HStack {
@@ -278,10 +278,10 @@ struct LogProgressSheet: View {
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = false
             try? VNImageRequestHandler(cgImage: image).perform([request])
-            return (request.results ?? [])
-                .sorted { $0.boundingBox.midY > $1.boundingBox.midY }
-                .compactMap { $0.topCandidates(1).first?.string }
-                .joined(separator: "\n")
+            let boxes = (request.results ?? []).compactMap { o in
+                o.topCandidates(1).first.map { (box: o.boundingBox, text: $0.string) }
+            }
+            return PlayerScreenshot.lines(from: boxes)
         }.value
     }
 

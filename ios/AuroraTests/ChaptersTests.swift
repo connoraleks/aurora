@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 @testable import Aurora
 
@@ -69,6 +70,31 @@ final class ChaptersTests: XCTestCase {
         XCTAssertEqual(r.chapterElapsed, 126)
         XCTAssertEqual(r.chapterLeft, 22 * 60 + 9)
         XCTAssertEqual(r.bookLeft, 8 * 3600 + 7 * 60)
+    }
+
+    func testReadsWhatVisionReturnedForThatScreen() {
+        // Vision's real boxes for Connor's screenshot: the time left came back as "- 22:0ął".
+        let numbered = Chapters.merge(.init(text: (0 ..< 60).map { .init(title: String($0 + 1), startPercent: Double($0) * 100 / 60) }))
+        func box(_ t: String, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> (box: CGRect, text: String) {
+            (CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), t)
+        }
+        let boxes = [
+            box("WRITTEN BY", 0.526, 0.841, 0.574, 0.852), box("3:12", 0.858, 0.836, 0.932, 0.856),
+            box("MATT DINNIMAN", 0.457, 0.825, 0.575, 0.842), box("50", 0.877, 0.811, 0.911, 0.826),
+            box("MASOUERDAÇE", 0.261, 0.612, 0.573, 0.683), box("DUNGEON CRAWLER CARL", 0.310, 0.620, 0.457, 0.636),
+            box("=: Chapter 52", 0.082, 0.523, 0.332, 0.552), box("Listen log", 0.555, 0.457, 0.690, 0.478),
+            box("- 22:0ął", 0.670, 0.334, 0.753, 0.352), box("02:06", 0.068, 0.334, 0.131, 0.352),
+            box("8h 7m left", 0.353, 0.334, 0.467, 0.352), box("1.0×", 0.068, 0.108, 0.137, 0.132),
+            box("Speed", 0.067, 0.078, 0.136, 0.095),
+        ]
+        let text = PlayerScreenshot.lines(from: boxes)
+        XCTAssertTrue(text.contains("02:06 8h 7m left - 22:0ął"), text)
+        let r = PlayerScreenshot.read(text, chapters: numbered)
+        XCTAssertEqual(r.chapterIndex, 51)
+        XCTAssertEqual(r.chapterElapsed, 126)
+        XCTAssertEqual(r.chapterLeft, 22 * 60 + 5)
+        XCTAssertEqual(r.bookLeft, 8 * 3600 + 7 * 60)
+        XCTAssertEqual(r.speed, 1)
     }
 
     func testDurations() {
