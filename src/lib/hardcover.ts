@@ -1,6 +1,7 @@
 import "server-only";
 
-import { HARDCOVER_API, type HardcoverUserBook } from "@/domain/hardcover";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { HARDCOVER_API, toImportArgs, type HardcoverUserBook } from "@/domain/hardcover";
 
 // Hardcover's GraphQL API, server-side only (their rules: keys must never reach a browser).
 // The reader's key is used for one import and never stored.
@@ -71,4 +72,34 @@ export async function fetchHardcoverLibrary(token: string): Promise<{ username: 
     if (page.user_books.length < PAGE) break;
   }
   return { username: user.username, books };
+}
+
+export type ImportResult = { ok: true; added: number; skipped: number; failed: number; username: string | null } | { ok: false; error: string };
+
+/** Read the key owner's Hardcover library and shelve it as the signed-in reader. */
+export async function importFromHardcover(supabase: SupabaseClient, token: string): Promise<ImportResult> {
+  const key = token.trim();
+  if (key.length < 20 || key.length > 4000) return { ok: false, error: "Paste the whole API key from Hardcover." };
+
+  let library: Awaited<ReturnType<typeof fetchHardcoverLibrary>>;
+  try {
+    library = await fetchHardcoverLibrary(key);
+  } catch (error) {
+    return { ok: false, error: error instanceof HardcoverError ? error.message : "Couldn't read your Hardcover library." };
+  }
+
+  const rows = library.books.map(toImportArgs);
+  const usable = rows.filter((r): r is NonNullable<typeof r> => r !== null);
+  let added = 0;
+  let failed = 0;
+  // A few at a time, so a big library finishes quickly without flooding the database.
+  for (let i = 0; i < usable.length; i += 8) {
+    const batch = usable.slice(i, i + 8);
+    const results = await Promise.all(batch.map((args) => supabase.rpc("import_hardcover_book", args)));
+    for (const r of results) {
+      if (r.error) failed += 1;
+      else added += 1;
+    }
+  }
+  return { ok: true, added, skipped: rows.length - usable.length, failed, username: library.username };
 }
