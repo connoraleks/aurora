@@ -357,6 +357,8 @@ struct ImportBooksView: View {
             stage = .done(result)
             await loadOverview()
             await onChange()
+            // Covers for the new books, a batch at a time; reload once some arrive.
+            if let changed = try? await api.refreshCovers(), changed > 0 { await onChange() }
         }
     }
 
