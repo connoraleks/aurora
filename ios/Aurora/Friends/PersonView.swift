@@ -24,10 +24,18 @@ struct PersonView: View {
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
 
+    #if DEBUG
+    private var clearance: CGFloat? { SheetProbe.variant == "pr86" ? sheetTopClearance : nil }
+    private var allowsRefresh: Bool { SheetProbe.variant != "norefresh" }
+    #else
+    private var clearance: CGFloat? { sheetTopClearance }
+    private var allowsRefresh: Bool { true }
+    #endif
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if let sheetTopClearance { Color.clear.frame(height: sheetTopClearance) }
+                if let clearance { Color.clear.frame(height: clearance) }
                 if let page {
                     content(page)
                         .padding(.horizontal, 20)
@@ -42,8 +50,11 @@ struct PersonView: View {
                     ProgressView().padding(.top, 80)
                 }
             }
+            #if DEBUG
+            .background(SheetProbe(tag: "person"))
+            #endif
         }
-        .ignoresSafeArea(.container, edges: sheetTopClearance == nil ? [] : .top)
+        .ignoresSafeArea(.container, edges: clearance == nil ? [] : .top)
         .background(AmbientBackground())
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
@@ -55,7 +66,7 @@ struct PersonView: View {
             }
         }
         .task { await load() }
-        .refreshable { await load() }
+        .modifier(PullToRefresh(enabled: allowsRefresh) { await load() })
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
@@ -286,5 +297,14 @@ struct PersonView: View {
             // Their profile is now hidden from the reader too.
             if error == nil { dismiss() }
         }
+    }
+}
+
+/// Pull to refresh that can be switched off (DEBUG sheet-layout variants).
+private struct PullToRefresh: ViewModifier {
+    let enabled: Bool
+    let action: @Sendable () async -> Void
+    func body(content: Content) -> some View {
+        if enabled { content.refreshable { await action() } } else { content }
     }
 }

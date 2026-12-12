@@ -606,6 +606,9 @@ struct AccountSheet: View {
                         }
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
+                        #if DEBUG
+                        .background(SheetProbe(tag: "account"))
+                        #endif
                     }
                     .buttonStyle(.plain)
                     .disabled(!canOpenProfile)

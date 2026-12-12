@@ -49,6 +49,7 @@ private struct HarnessAccountSheet: View {
         NavigationStack {
             List {
                 Button("Connor Aleks · View profile") { showsProfile = true }
+                    .background(SheetProbe(tag: "harness-account"))
                 Text("Settings")
                 Text("Sign out")
             }
@@ -64,7 +65,10 @@ private struct HarnessAccountSheet: View {
         .onChange(of: showsProfile) { _, open in if open { detent = .large } }
         .task {
             try? await Task.sleep(for: .milliseconds(1200))
+            WindowSnapshot.save("\(mode)-\(SheetProbe.variant)-account")
             showsProfile = true
+            try? await Task.sleep(for: .milliseconds(3500))
+            WindowSnapshot.save("\(mode)-\(SheetProbe.variant)-profile")
         }
         .sheet(isPresented: mode == "current" ? $showsProfile : .constant(false)) {
             NavigationStack {

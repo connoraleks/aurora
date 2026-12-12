@@ -141,6 +141,9 @@ struct SettingsView: View {
                 Text("Paper").tag("paper")
                 Text("Match device").tag("system")
             }
+            #if DEBUG
+            .background(SheetProbe(tag: "settings"))
+            #endif
             Picker("Background", selection: setting(\.backdropStyle)) {
                 Text("Cover glow").tag("cover")
                 Text("Calm").tag("calm")
