@@ -48,6 +48,7 @@ struct LogProgressSheet: View {
     @State private var chapterTimeText = ""
     @State private var chapterTimeIsLeft = false
     @State private var chapterLengthText = ""
+    @State private var noteText = ""
 
     @State private var lists = Chapters.Lists()
     @State private var photo: PhotosPickerItem?
@@ -109,6 +110,15 @@ struct LogProgressSheet: View {
                 if format == .audiobook { screenshotSection }
 
                 inputs
+
+                Section {
+                    TextField("A thought for your reading log", text: $noteText, axis: .vertical)
+                        .lineLimit(2 ... 6)
+                } header: {
+                    Text("Note (optional)")
+                } footer: {
+                    Text("Friends and clubmates can see it.")
+                }
 
                 Section {
                     if case .success(let result) = compute() {
@@ -374,7 +384,8 @@ struct LogProgressSheet: View {
                 do {
                     try await api.logManualProgress(
                         entry: entry, format: format.rawValue, percent: r.percent, page: r.page,
-                        positionSeconds: r.positionSeconds, totalPages: r.totalPages, totalSeconds: r.totalSeconds, chapter: r.chapter
+                        positionSeconds: r.positionSeconds, totalPages: r.totalPages, totalSeconds: r.totalSeconds, chapter: r.chapter,
+                        note: noteText
                     )
                     await onSaved()
                     dismiss()

@@ -14,7 +14,7 @@ struct AudibleEdition: Decodable, Identifiable, Hashable {
 /// The book's chapter lists, and logging progress in any format.
 extension AuroraAPI {
     /// A book's text and audio chapter lists (shared metadata; anyone signed in can read them).
-    func chapterLists(bookId: UUID) async throws -> (lists: Chapters.Lists, textSource: String?) {
+    func chapterLists(bookId: UUID) async throws -> (lists: Chapters.Lists, textSource: String?, audioSource: String?, audibleAsin: String?) {
         struct Row: Decodable {
             let kind: String
             let title: String
@@ -24,6 +24,8 @@ extension AuroraAPI {
         struct BookInfo: Decodable {
             let audio_seconds: Int?
             let text_chapters_source: String?
+            let audio_chapters_source: String?
+            let audible_asin: String?
         }
         async let rowsTask: [Row] = client
             .from("book_chapters")
@@ -34,7 +36,7 @@ extension AuroraAPI {
             .value
         async let infoTask: [BookInfo] = client
             .from("books")
-            .select("audio_seconds, text_chapters_source")
+            .select("audio_seconds, text_chapters_source, audio_chapters_source, audible_asin")
             .eq("id", value: bookId.uuidString)
             .limit(1)
             .execute()
@@ -45,7 +47,7 @@ extension AuroraAPI {
             audio: rows.filter { $0.kind == "audio" }.map { .init(title: $0.title, startSeconds: $0.start_seconds ?? 0) },
             audioSeconds: info.first?.audio_seconds
         )
-        return (lists, info.first?.text_chapters_source)
+        return (lists, info.first?.text_chapters_source, info.first?.audio_chapters_source, info.first?.audible_asin)
     }
 
     /// Replaces the book's text chapter list with where each chapter starts in this EPUB.
@@ -97,6 +99,33 @@ extension AuroraAPI {
         _ = try await webRequest("api/v1/books/\(bookId.uuidString.lowercased())/audible", method: "POST", body: body)
     }
 
+    /// Saves a typed-in chapter list, one per line ("Chapter 3 | p. 40", "Chapter 3 | 1:02:03"),
+    /// with the website's parser. An empty list clears it. Throws the website's message.
+    func saveChapterList(bookId: UUID, kind: String, lines: String, totalPages: Int?, audioLength: String?) async throws -> Int {
+        struct Body: Encodable {
+            let kind: String
+            let lines: String
+            let totalPages: Int?
+            let audioLength: String?
+        }
+        struct Reply: Decodable {
+            let saved: Int?
+            let error: String?
+        }
+        let token = try await client.auth.session.accessToken
+        var request = URLRequest(url: AppConfig.webURL.appending(path: "api/v1/books/\(bookId.uuidString.lowercased())/chapters"))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONEncoder().encode(Body(kind: kind, lines: lines, totalPages: totalPages, audioLength: audioLength))
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let reply = try? JSONDecoder().decode(Reply.self, from: data)
+        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
+            throw SocialError.message(reply?.error ?? "Couldn't save the chapters. Try again.")
+        }
+        return reply?.saved ?? 0
+    }
+
     /// Logs progress read or listened to outside the app, remembering the copy's size.
     func logManualProgress(
         entry: ShelfEntry,
@@ -106,7 +135,8 @@ extension AuroraAPI {
         positionSeconds: Int? = nil,
         totalPages: Int? = nil,
         totalSeconds: Int? = nil,
-        chapter: String? = nil
+        chapter: String? = nil,
+        note: String? = nil
     ) async throws {
         struct ShelfUpdate: Encodable {
             let format: String
@@ -129,6 +159,7 @@ extension AuroraAPI {
             let page: Int?
             let position_seconds: Int?
             let chapter_label: String?
+            let note: String?
             let source: String
         }
         try await client
@@ -140,7 +171,9 @@ extension AuroraAPI {
             .from("progress_events")
             .insert(Event(
                 user_book_id: entry.id, format: format, percent: Chapters.clamp(percent), page: page,
-                position_seconds: positionSeconds, chapter_label: chapter.map { String($0.prefix(200)) }, source: "manual"
+                position_seconds: positionSeconds, chapter_label: chapter.map { String($0.prefix(200)) },
+                note: note.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)) }.flatMap { $0.isEmpty ? nil : $0 },
+                source: "manual"
             ))
             .execute()
     }
