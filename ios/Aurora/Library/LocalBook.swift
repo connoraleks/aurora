@@ -29,6 +29,11 @@ struct LocalBook: Codable, Identifiable, Hashable {
     var auroraBookId: UUID?
     var lastSyncedPercent: Double?
     var lastSyncedAt: Date?
+    /// Aurora progress logged another way (an audiobook, say) that is ahead of this file.
+    /// The reader jumps there once on the next open, then clears it.
+    var syncedAheadPercent: Double?
+    /// The shelf percent last compared with this file, so each new value counts once.
+    var lastNotedShelfPercent: Double?
 
     var authorLine: String {
         authors.isEmpty ? "Unknown author" : authors.joined(separator: ", ")

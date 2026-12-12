@@ -117,9 +117,21 @@ final class ReaderModel {
         }
     }
 
+    /// Where the book opens. When progress logged another way (an audiobook, say) is ahead of
+    /// this file, it opens there and the "Back to" pill offers the last page read in the app.
+    private func resolveInitialPosition(book: LocalBook, session: BookSession) async -> Position {
+        let saved = await savedPosition(book: book, session: session)
+        guard let ahead = book.syncedAheadPercent else { return saved }
+        library.update(bookId) { $0.syncedAheadPercent = nil }
+        await session.prepare()
+        guard let progress = session.progress, ahead > progress.percent(at: saved) + 1 else { return saved }
+        jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page"))
+        return progress.position(atPercent: ahead)
+    }
+
     /// Saved ReaderKit position → migrated Readium locator → the furthest synced or local
     /// percent → the start of the book.
-    private func resolveInitialPosition(book: LocalBook, session: BookSession) async -> Position {
+    private func savedPosition(book: LocalBook, session: BookSession) async -> Position {
         let document = session.document
         if let json = book.lastLocatorJSON {
             if let position = PositionCodec.decode(json, in: document) { return position }

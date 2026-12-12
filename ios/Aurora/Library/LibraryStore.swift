@@ -53,6 +53,22 @@ final class LibraryStore {
         save()
     }
 
+    /// Progress logged another way (an audiobook, a paper copy, another phone) that is ahead
+    /// of a linked file: the reader opens there next time and offers the way back. Each new
+    /// shelf value counts once, so rereading an earlier part doesn't keep jumping forward.
+    func noteShelfProgress(_ entries: [ShelfEntry]) {
+        for book in books {
+            guard let entryId = book.shelfEntryId, let entry = entries.first(where: { $0.id == entryId }) else { continue }
+            let shelfPercent = entry.progressPercent
+            guard shelfPercent != book.lastNotedShelfPercent else { continue }
+            let ahead = shelfPercent > max(book.percent, book.lastSyncedPercent ?? 0) + 1
+            update(book.id) {
+                $0.lastNotedShelfPercent = shelfPercent
+                if ahead { $0.syncedAheadPercent = shelfPercent }
+            }
+        }
+    }
+
     func remove(_ book: LocalBook) {
         try? FileManager.default.removeItem(at: fileURL(for: book))
         if let cover = book.coverFileName {
