@@ -139,8 +139,12 @@ struct HomeView: View {
             Spacer()
             AccountMenu().font(.title3)
         }
+        .frame(height: 32)
         .foregroundStyle(Theme.ink)
         .padding(.top, 4)
+        // On the iPhone Duo the row sits level with the clock in the side status column.
+        // Content starts 8pt down (the stack's top padding) plus the 4pt above.
+        .alignsWithSideClock(naturalTop: 12, height: 32)
     }
 
     private var header: some View {

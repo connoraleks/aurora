@@ -33,9 +33,6 @@ struct MainTabView: View {
                 .tabItem { Label("Friends", systemImage: "person.2") }
                 .tag(Tab.friends)
         }
-        #if DEBUG
-        .modifier(StatusBarProbe())
-        #endif
         .environment(shelf)
         .environment(\.auroraAPI, api)
         // New achievements are stamped on screen when the app opens or comes back.
