@@ -2,14 +2,22 @@ import { describe, expect, it } from "vitest";
 import {
   bayesianScore,
   bookTitleKey,
+  capPerAuthor,
+  dailyMix,
   filterSuggestions,
   friendsReason,
   keysFor,
+  matchesFilters,
   matchKey,
   mutedAuthors,
   parseGoogleRating,
   parseOpenLibraryWorks,
+  seriesHint,
+  seriesKey,
+  skipsAhead,
+  socialLine,
   stars,
+  withinTaste,
   type Suggestion,
 } from "./discovery";
 import { genresFromSubjects } from "./genres";
@@ -140,6 +148,8 @@ describe("filterSuggestions", () => {
     rating: null,
     pages: null,
     moods: [],
+    genres: [],
+    social: null,
   });
 
   it("drops books I have (any edition), repeats, and muted authors", () => {
@@ -169,5 +179,113 @@ describe("bayesianScore", () => {
     const few = bayesianScore({ average: 5, count: 11, source: "Open Library" });
     const many = bayesianScore({ average: 4.4, count: 2000, source: "Open Library" });
     expect(many).toBeGreaterThan(few);
+  });
+});
+
+const card = (title: string, author: string, extra: Partial<Suggestion> = {}): Suggestion => ({
+  key: matchKey(null, title, [author]),
+  bookId: null,
+  candidate: {
+    title,
+    subtitle: null,
+    authors: [author],
+    coverUrl: null,
+    publishedYear: null,
+    pageCount: null,
+    isbn13: null,
+    openLibraryId: null,
+    googleBooksId: null,
+  },
+  reason: "",
+  people: [],
+  rating: null,
+  pages: null,
+  moods: [],
+  genres: [],
+  social: null,
+  ...extra,
+});
+
+describe("seriesHint", () => {
+  it("reads the common ways titles name a series", () => {
+    expect(seriesHint("Words of Radiance (The Stormlight Archive, #2)")).toEqual({
+      name: "The Stormlight Archive",
+      position: 2,
+    });
+    expect(seriesHint("The Shadow Rising", "The Wheel of Time, Book 4")).toEqual({
+      name: "The Wheel of Time",
+      position: 4,
+    });
+    expect(seriesHint("The Great Hunt: Book Two of the Wheel of Time")).toEqual({ name: "Wheel of Time", position: 2 });
+    expect(seriesHint("Mistborn #3")).toEqual({ name: "Mistborn", position: 3 });
+    expect(seriesHint("The Hobbit")).toBeNull();
+  });
+
+  it("matches series names loosely", () => {
+    expect(seriesKey("The Stormlight Archive")).toBe(seriesKey("Stormlight Archive Series"));
+  });
+});
+
+describe("skipsAhead", () => {
+  const progress = new Map([[seriesKey("Wheel of Time"), 2]]);
+  it("allows first books and the next one, blocks later ones", () => {
+    expect(skipsAhead({ name: "Mistborn", position: 1 }, progress)).toBe(false);
+    expect(skipsAhead({ name: "The Wheel of Time", position: 3 }, progress)).toBe(false);
+    expect(skipsAhead({ name: "The Wheel of Time", position: 5 }, progress)).toBe(true);
+    expect(skipsAhead({ name: "Mistborn", position: 2 }, progress)).toBe(true);
+    expect(skipsAhead(null, progress)).toBe(false);
+  });
+});
+
+describe("variety", () => {
+  it("keeps at most two books per author", () => {
+    const row = [card("A", "X"), card("B", "X"), card("C", "Y"), card("D", "x")];
+    expect(capPerAuthor(row).map((s) => s.candidate.title)).toEqual(["A", "B", "C"]);
+  });
+
+  it("mixes the same way for the same seed and keeps the best near the front", () => {
+    const list = Array.from({ length: 20 }, (_, i) => i);
+    const a = dailyMix(list, "me:2026-12-12");
+    expect(dailyMix(list, "me:2026-12-12")).toEqual(a);
+    expect([...a].sort((x, y) => x - y)).toEqual(list);
+    a.forEach((v, i) => expect(Math.abs(v - i)).toBeLessThanOrEqual(6));
+  });
+});
+
+describe("filters and taste", () => {
+  const short = card("Short", "A", { genres: ["fantasy"], pages: 200 });
+  const long = card("Long", "B", {
+    genres: ["romance"],
+    candidate: { ...card("Long", "B").candidate, pageCount: 600 },
+  });
+  const unknown = card("Unknown", "C");
+
+  it("filters by genre and length", () => {
+    expect(matchesFilters(short, { genre: "fantasy" })).toBe(true);
+    expect(matchesFilters(long, { genre: "fantasy" })).toBe(false);
+    expect(matchesFilters(long, { length: "long" })).toBe(true);
+    expect(matchesFilters(unknown, { length: "short" })).toBe(false);
+    expect(matchesFilters(unknown, {})).toBe(true);
+  });
+
+  it("drops avoided genres and books over the length cap", () => {
+    expect(withinTaste(long, ["romance"], null)).toBe(false);
+    expect(withinTaste(long, [], 500)).toBe(false);
+    expect(withinTaste(short, [], 500)).toBe(true);
+    expect(withinTaste(unknown, ["romance"], 300)).toBe(true);
+  });
+});
+
+describe("socialLine", () => {
+  it("names friends who want or loved a book", () => {
+    expect(socialLine([{ display_name: "Sam Lee" }], [])).toBe("Sam wants to read it");
+    expect(socialLine([], [{ display_name: "Maya", rating: 8 }])).toBe("Maya rated it 4★");
+    expect(
+      socialLine(
+        [{ display_name: "Sam" }, { display_name: "Ava" }, { display_name: "Kim" }],
+        [{ display_name: "Maya" }, { display_name: "Jo" }],
+      ),
+    ).toBe("Maya and Jo loved it · Sam, Ava and 1 more want to read it");
+    expect(socialLine([], [])).toBeNull();
   });
 });

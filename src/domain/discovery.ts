@@ -1,4 +1,5 @@
 import { parseOpenLibrary, type BookCandidate } from "./book-search";
+import { genresFromSubjects } from "./genres";
 
 /**
  * Discover: suggestion rows for the Library tab. Pure helpers (keys, parsing, ranking), so
@@ -6,7 +7,7 @@ import { parseOpenLibrary, type BookCandidate } from "./book-search";
  * src/lib/discovery.ts.
  */
 
-export type RowId = "friends" | "loved" | "clubs" | "trending";
+export type RowId = "series" | "together" | "friends" | "loved" | "genre" | "clubs" | "trending" | "more";
 
 export interface OutsideRating {
   average: number;
@@ -35,6 +36,12 @@ export interface Suggestion {
   rating: OutsideRating | null;
   pages: number | null;
   moods: string[];
+  /** Genre slugs, when known (src/domain/genres.ts). */
+  genres: string[];
+  /** Friends and clubmates who want or loved it: "Sam wants to read this too". */
+  social: string | null;
+  /** Already on the reader's shelf (want to read): the card offers Start reading. */
+  onShelf?: boolean;
 }
 
 export interface SuggestionRow {
@@ -83,12 +90,13 @@ export function keysFor(openLibraryId: string | null | undefined, title: string,
 /** Search fields for suggestion lists: the book search's, plus ratings and reading-log counts. */
 export const OPEN_LIBRARY_DISCOVER_FIELDS =
   "key,title,subtitle,author_name,first_publish_year,isbn,cover_i,number_of_pages_median," +
-  "ratings_average,ratings_count,want_to_read_count,already_read_count";
+  "ratings_average,ratings_count,want_to_read_count,already_read_count,subject";
 
 export interface OpenLibraryWork {
   candidate: BookCandidate;
   rating: OutsideRating | null;
   wantToRead: number | null;
+  genres: string[];
 }
 
 const count = (v: unknown): number | null =>
@@ -115,7 +123,14 @@ export function parseOpenLibraryWorks(json: unknown): OpenLibraryWork[] {
     const doc = raw as Record<string, unknown>;
     const [candidate] = parseOpenLibrary({ docs: [doc] });
     if (!candidate?.openLibraryId || !WORK_ID.test(candidate.openLibraryId)) return [];
-    return [{ candidate, rating: openLibraryRating(doc), wantToRead: count(doc.want_to_read_count) }];
+    return [
+      {
+        candidate,
+        rating: openLibraryRating(doc),
+        wantToRead: count(doc.want_to_read_count),
+        genres: genresFromSubjects(doc.subject),
+      },
+    ];
   });
 }
 
@@ -196,4 +211,178 @@ export function bayesianScore(r: OutsideRating | null, wantToRead: number | null
   const weight = 50;
   const base = r ? (r.average * r.count + prior * weight) / (r.count + weight) : prior - 0.3;
   return base + Math.log10(1 + (wantToRead ?? 0)) * 0.05;
+}
+
+// ---------------------------------------------------------------------------
+// Series
+// ---------------------------------------------------------------------------
+
+const WORD_NUMBERS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  sixth: 6,
+  seventh: 7,
+  eighth: 8,
+  ninth: 9,
+  tenth: 10,
+};
+
+export interface SeriesHint {
+  name: string | null;
+  position: number;
+}
+
+/**
+ * Series and number from a title or subtitle, when they say so:
+ * "Words of Radiance (The Stormlight Archive, #2)", "The Stormlight Archive, Book 2",
+ * "Book Two of the Wheel of Time", "Mistborn #3", "Volume 4".
+ */
+export function seriesHint(title: string, subtitle: string | null = null): SeriesHint | null {
+  for (const text of [title, subtitle ?? ""]) {
+    if (!text) continue;
+    let m = /\(([^()]+?),?\s*#\s*(\d{1,3})(?:\.\d+)?\)/.exec(text);
+    if (m) return { name: m[1].trim(), position: Number(m[2]) };
+    m = /(?:^|[,:(]\s*)([^,:()]+?),?\s+(?:book|volume|vol\.?|part)\s+(\d{1,3}|[a-z]+)\b/i.exec(text);
+    if (m) {
+      const n = /^\d+$/.test(m[2]) ? Number(m[2]) : WORD_NUMBERS[m[2].toLowerCase()];
+      if (n) return { name: m[1].trim() || null, position: n };
+    }
+    m = /\b(?:book|volume|vol\.?|part)\s+(\d{1,3}|[a-z]+)\s+(?:of|in)\s+(?:the\s+)?([^,:()]+)/i.exec(text);
+    if (m) {
+      const n = /^\d+$/.test(m[1]) ? Number(m[1]) : WORD_NUMBERS[m[1].toLowerCase()];
+      if (n) return { name: m[2].trim() || null, position: n };
+    }
+    m = /^([^#]+?)\s+#\s*(\d{1,3})\b/.exec(text);
+    if (m) return { name: m[1].trim(), position: Number(m[2]) };
+  }
+  return null;
+}
+
+/** "The Stormlight Archive Series" -> "stormlightarchive", for matching series names. */
+export function seriesKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/^(the|a|an)\s+/, "")
+    .replace(/\b(series|saga|trilogy|cycle|chronicles?|sequence|duology|quartet)\b/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/**
+ * True for a later book in a series the reader hasn't reached: book 3 when they haven't
+ * read book 2. `progress` maps seriesKey -> the highest position they've finished or started.
+ */
+export function skipsAhead(hint: SeriesHint | null, progress: Map<string, number>): boolean {
+  if (!hint || hint.position <= 1) return false;
+  const reached = hint.name ? progress.get(seriesKey(hint.name)) : undefined;
+  return reached === undefined || reached < hint.position - 1;
+}
+
+// ---------------------------------------------------------------------------
+// Variety, filters and friends
+// ---------------------------------------------------------------------------
+
+/** At most `max` books by one author in a row, keeping order. */
+export function capPerAuthor(items: Suggestion[], max = 2): Suggestion[] {
+  const counts = new Map<string, number>();
+  return items.filter((s) => {
+    const a = (s.candidate.authors[0] ?? "").toLowerCase();
+    if (!a) return true;
+    const n = (counts.get(a) ?? 0) + 1;
+    counts.set(a, n);
+    return n <= max;
+  });
+}
+
+/** A repeatable random number source from a string (the reader and the day). */
+export function seededRandom(seed: string): () => number {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Mixes a best-first list a little, differently each day: an item moves at most a few
+ * places, so the best stay near the front but the row doesn't look the same every visit.
+ */
+export function dailyMix<T>(items: T[], seed: string, spread = 6): T[] {
+  const rnd = seededRandom(seed);
+  return items
+    .map((item, i) => ({ item, at: i + rnd() * spread }))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.item);
+}
+
+export const LENGTHS = {
+  short: { label: "Short", note: "under 250 pages", test: (p: number) => p < 250 },
+  medium: { label: "Medium", note: "250 to 450 pages", test: (p: number) => p >= 250 && p < 450 },
+  long: { label: "Long", note: "450+ pages", test: (p: number) => p >= 450 },
+} as const;
+export type LengthFilter = keyof typeof LENGTHS;
+
+export interface DiscoverFilters {
+  genre?: string | null;
+  length?: LengthFilter | null;
+}
+
+/** Keeps books that match the chosen genre and length. Unknown genre or length doesn't match. */
+export function matchesFilters(s: Suggestion, f: DiscoverFilters): boolean {
+  if (f.genre && !s.genres.includes(f.genre)) return false;
+  if (f.length) {
+    const pages = s.pages ?? s.candidate.pageCount;
+    if (!pages || !LENGTHS[f.length].test(pages)) return false;
+  }
+  return true;
+}
+
+/** The reader's "Tune your picks" limits: genres to avoid and a length cap. */
+export function withinTaste(s: Suggestion, avoid: string[], maxPages: number | null): boolean {
+  if (s.genres.some((g) => avoid.includes(g))) return false;
+  const pages = s.pages ?? s.candidate.pageCount;
+  return !(maxPages && pages && pages > maxPages);
+}
+
+const firstName = (name: string) => name.split(/\s+/)[0];
+
+function names(list: { display_name: string }[]): string {
+  const n = list.map((p) => firstName(p.display_name));
+  if (n.length === 1) return n[0];
+  if (n.length === 2) return `${n[0]} and ${n[1]}`;
+  return `${n[0]}, ${n[1]} and ${n.length - 2} more`;
+}
+
+/** "Sam wants to read this too", "Maya loved it", or both. */
+export function socialLine(
+  wants: { display_name: string }[],
+  loved: { display_name: string; rating?: number }[],
+): string | null {
+  const parts: string[] = [];
+  if (loved.length)
+    parts.push(
+      loved.length === 1 && loved[0].rating
+        ? `${firstName(loved[0].display_name)} rated it ${stars(loved[0].rating)}`
+        : `${names(loved)} loved it`,
+    );
+  if (wants.length) parts.push(`${names(wants)} ${wants.length === 1 ? "wants" : "want"} to read it`);
+  return parts.length ? parts.join(" · ") : null;
 }

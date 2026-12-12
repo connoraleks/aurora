@@ -1,9 +1,11 @@
-import { dismissSuggestionAction, openSuggestionAction, wantToReadAction } from "@/app/(app)/shelf/discover/actions";
+import { openSuggestionAction, startReadingAction, wantToReadAction } from "@/app/(app)/shelf/discover/actions";
+import { NewDot, SuggestionMenu } from "@/components/suggestion-menu";
 import { BookCover } from "@/components/ui/book-cover";
 import { PendingButton } from "@/components/ui/pending-button";
 import { buttonClasses } from "@/components/ui/button";
 import type { OutsideRating, Suggestion, SuggestionRow } from "@/domain/discovery";
 import { cn } from "@/lib/cn";
+import type { OpenRound } from "@/lib/discovery";
 
 /** "4.2★ · 1,203 ratings on Open Library" */
 export function RatingChip({ rating, className }: { rating: OutsideRating; className?: string }) {
@@ -30,20 +32,29 @@ function BookFields({ item }: { item: Suggestion }) {
   );
 }
 
-/** One suggestion: cover, why it's here, its rating, and Want to read / Not for me. */
-export function SuggestionCard({ item, className }: { item: Suggestion; className?: string }) {
+/** One suggestion: cover, why it's here, friends who want or loved it, its rating, and what to do. */
+export function SuggestionCard({
+  item,
+  rounds = [],
+  className,
+}: {
+  item: Suggestion;
+  rounds?: OpenRound[];
+  className?: string;
+}) {
   const c = item.candidate;
   return (
     <article className={cn("flex w-40 shrink-0 snap-start flex-col gap-2 sm:w-44", className)}>
       <form action={openSuggestionAction}>
         <BookFields item={item} />
-        <button type="submit" className="group block w-full text-left" aria-label={`Open ${c.title}`}>
+        <button type="submit" className="group relative block w-full text-left" aria-label={`Open ${c.title}`}>
           <BookCover
             title={c.title}
             authors={c.authors}
             src={c.coverUrl}
             className="w-full transition-transform group-hover:-translate-y-1"
           />
+          <NewDot itemKey={item.key} />
         </button>
       </form>
       <div className="flex flex-col gap-0.5">
@@ -51,6 +62,7 @@ export function SuggestionCard({ item, className }: { item: Suggestion; classNam
         {c.authors.length > 0 && <p className="truncate text-sm text-ink-muted">{c.authors.join(", ")}</p>}
       </div>
       <p className="text-xs font-medium text-accent">{item.reason}</p>
+      {item.social && <p className="text-xs text-ink-muted">{item.social}</p>}
       {item.rating && <RatingChip rating={item.rating} />}
       {(item.pages || item.moods.length > 0) && (
         <p className="text-xs text-ink-faint">
@@ -58,31 +70,28 @@ export function SuggestionCard({ item, className }: { item: Suggestion; classNam
         </p>
       )}
       <div className="mt-auto flex flex-col items-stretch gap-1 pt-1">
-        <form action={wantToReadAction} className="flex">
-          <BookFields item={item} />
-          <PendingButton type="submit" className={buttonClasses({ size: "sm", className: "w-full" })}>
-            Want to read
-          </PendingButton>
-        </form>
-        <form action={dismissSuggestionAction} className="flex">
-          <input type="hidden" name="key" value={item.key} />
-          <input type="hidden" name="title" value={c.title} />
-          <input type="hidden" name="authors" value={JSON.stringify(c.authors)} />
-          <PendingButton
-            type="submit"
-            className={buttonClasses({ size: "sm", variant: "ghost", className: "w-full text-ink-muted" })}
-            aria-label={`Not for me: ${c.title}`}
-            title="Not for me"
-          >
-            Not for me
-          </PendingButton>
-        </form>
+        {item.onShelf && item.bookId ? (
+          <form action={startReadingAction} className="flex">
+            <input type="hidden" name="bookId" value={item.bookId} />
+            <PendingButton type="submit" className={buttonClasses({ size: "sm", className: "w-full" })}>
+              Start reading
+            </PendingButton>
+          </form>
+        ) : (
+          <form action={wantToReadAction} className="flex">
+            <BookFields item={item} />
+            <PendingButton type="submit" className={buttonClasses({ size: "sm", className: "w-full" })}>
+              Want to read
+            </PendingButton>
+          </form>
+        )}
+        <SuggestionMenu item={item} rounds={rounds} />
       </div>
     </article>
   );
 }
 
-export function SuggestionRowView({ row }: { row: SuggestionRow }) {
+export function SuggestionRowView({ row, rounds = [] }: { row: SuggestionRow; rounds?: OpenRound[] }) {
   const id = `row-${row.id}-${row.title.length}`;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
@@ -94,7 +103,7 @@ export function SuggestionRowView({ row }: { row: SuggestionRow }) {
       </div>
       <div className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
         {row.items.map((item) => (
-          <SuggestionCard key={item.key} item={item} />
+          <SuggestionCard key={item.key} item={item} rounds={rounds} />
         ))}
       </div>
     </section>
