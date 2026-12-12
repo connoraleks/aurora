@@ -18,23 +18,33 @@ struct PersonView: View {
     @State private var layout: BookcaseLayout = .covers
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
+    /// Height of the top bar (and status bar) over the page; see body.
+    @State private var topInset: CGFloat = 0
 
     var body: some View {
         ScrollView {
-            if let page {
-                content(page)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 32)
-                    .frame(maxWidth: 900)
-                    .frame(maxWidth: .infinity)
-            } else if loaded {
-                ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
-                    .padding(.top, 60)
-            } else {
-                ProgressView().padding(.top, 80)
+            VStack(spacing: 0) {
+                Color.clear.frame(height: topInset)
+                if let page {
+                    content(page)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .padding(.bottom, 32)
+                        .frame(maxWidth: 900)
+                        .frame(maxWidth: .infinity)
+                } else if loaded {
+                    ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
+                        .padding(.top, 60)
+                } else {
+                    ProgressView().padding(.top, 80)
+                }
             }
         }
+        // The page makes its own room under the top bar instead of relying on the scroll
+        // view's automatic inset. Inside a sheet on the unfolded iPhone Duo, the scroll view
+        // opened at offset 0 with a top inset, so the bar sat on the photo and name.
+        .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
+        .ignoresSafeArea(.container, edges: .top)
         .background(AmbientBackground())
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
