@@ -236,15 +236,19 @@ struct LogProgressSheet: View {
         if let e = r.chapterElapsed { parts.append("\(Self.mss(e)) in") }
         if let left = r.bookLeft {
             let speed = (r.speed ?? 1) != 1 ? " at \(r.speed!.formatted())×" : ""
-            parts.append("\(Self.hm(left)) left\(speed)")
+            parts.append("\(Self.hmWords(left)) left\(speed)")
         }
+        let read = "Read \(parts.joined(separator: " · ")). Check it, then save."
+        let knownTotal = Self.duration(totalTimeText) ?? lists.audioSeconds
 
-        if let left = r.bookLeft {
+        if let left = r.bookLeft, let total = knownTotal {
+            // The book's time left is exact when its length is known.
             mode = .timeLeft
             timeText = Self.hm(Int((Double(left) * (r.speed ?? 1)).rounded()))
-            if totalTimeText.isEmpty, let s = lists.audioSeconds { totalTimeText = Self.hm(s) }
-            photoNote = "Read \(parts.joined(separator: " · ")). Check it, then save." + (totalTimeText.isEmpty ? " Add the audiobook's length to finish." : "")
+            if totalTimeText.isEmpty { totalTimeText = Self.hm(total) }
+            photoNote = read
         } else if let index = r.chapterIndex {
+            // No length yet: the chapter, and how far into it, place it just as well.
             mode = .chapter
             chapterIndex = index
             if let e = r.chapterElapsed {
@@ -254,7 +258,12 @@ struct LogProgressSheet: View {
                 chapterTimeText = Self.mss(l)
                 chapterTimeIsLeft = true
             }
-            photoNote = "Read \(parts.joined(separator: " · ")). Check it, then save."
+            if let e = r.chapterElapsed, let l = r.chapterLeft { chapterLengthText = Self.mss(e + l) }
+            photoNote = read
+        } else if let left = r.bookLeft {
+            mode = .timeLeft
+            timeText = Self.hm(Int((Double(left) * (r.speed ?? 1)).rounded()))
+            photoNote = read + " Add the audiobook's length to finish (it's on the book's page in Audible)."
         } else if let title = r.chapterTitle {
             photoNote = "Found \"\(title)\" but not the book's time left. Show the whole title's time left in Audible's player settings, or add this book's chapters on the website."
         } else {
@@ -392,6 +401,12 @@ struct LogProgressSheet: View {
     static func hm(_ seconds: Int) -> String {
         let s = max(0, seconds)
         return "\(s / 3600):" + String(format: "%02d", (s % 3600) / 60)
+    }
+
+    /// "8h 7m".
+    static func hmWords(_ seconds: Int) -> String {
+        let s = max(0, seconds)
+        return s >= 3600 ? "\(s / 3600)h \((s % 3600) / 60)m" : "\(s / 60)m"
     }
 
     static func mss(_ seconds: Int) -> String {

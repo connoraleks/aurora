@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
-import { audioPositionFromReading, readPlayerText } from "@/domain/player-screenshot";
+import { readPlayerText } from "@/domain/player-screenshot";
 import { formatDuration, toClock, type ProgressMode, type ReadingFormat } from "@/domain/progress";
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
@@ -133,28 +133,33 @@ export function ProgressLogger({
         r.chapterElapsed != null ? `${mss(r.chapterElapsed)} in` : null,
         r.bookLeft != null ? `${formatDuration(r.bookLeft)} left${r.speed && r.speed !== 1 ? ` at ${r.speed}×` : ""}` : null,
       ].filter(Boolean);
-      if (r.bookLeft != null) {
-        // The whole book's time left is the most reliable reading. Audible scales it by speed.
-        const left = Math.round(r.bookLeft * (r.speed ?? 1));
-        const pos = audioPositionFromReading(r, chapters, totalSeconds);
+      const summary = `Read ${parts.join(" · ")}.`;
+      const leftAt1x = r.bookLeft != null ? Math.round(r.bookLeft * (r.speed ?? 1)) : null;
+      if (leftAt1x != null && totalSeconds) {
+        // The whole book's time left is exact when its length is known. Audible scales it by speed.
         setMode("left");
-        setPrefill({
-          position: toClock(left),
-          total: totalSeconds ? toClock(totalSeconds) : "",
-          chapterIndex: r.chapterIndex,
-          chapterTimeKind: "in",
-          summary: `Read ${parts.join(" · ")}.${pos == null && !totalSeconds ? " Add the audiobook's length to finish." : ""}`,
-        });
+        setPrefill({ position: toClock(leftAt1x), total: toClock(totalSeconds), chapterIndex: r.chapterIndex, chapterTimeKind: "in", summary });
       } else if (r.chapterIndex != null) {
+        // No length yet: the chapter, and how far into it, place it just as well.
+        const kind = r.chapterElapsed == null && r.chapterLeft != null ? "left" : "in";
         setMode("chapter");
         setChapterIndex(r.chapterIndex);
-        setChapterTimeKind(r.chapterElapsed == null && r.chapterLeft != null ? "left" : "in");
+        setChapterTimeKind(kind);
         setPrefill({
           position: r.chapterElapsed != null ? mss(r.chapterElapsed) : r.chapterLeft != null ? mss(r.chapterLeft) : "",
-          total: "",
+          total: r.chapterElapsed != null && r.chapterLeft != null ? mss(r.chapterElapsed + r.chapterLeft) : "",
           chapterIndex: r.chapterIndex,
-          chapterTimeKind: r.chapterElapsed == null && r.chapterLeft != null ? "left" : "in",
-          summary: `Read ${parts.join(" · ")}.`,
+          chapterTimeKind: kind,
+          summary,
+        });
+      } else if (leftAt1x != null) {
+        setMode("left");
+        setPrefill({
+          position: toClock(leftAt1x),
+          total: "",
+          chapterIndex: null,
+          chapterTimeKind: "in",
+          summary: `${summary} Add the audiobook's length to finish (it's on the book's page in Audible).`,
         });
       } else {
         setReading(
@@ -338,7 +343,14 @@ export function ProgressLogger({
               {!chapterHasAudio && (
                 <>
                   <span>of a</span>
-                  <Input name="total" placeholder="42:10" className="w-24" aria-label="Chapter length" />
+                  <Input
+                    name="total"
+                    placeholder="42:10"
+                    className="w-24"
+                    aria-label="Chapter length"
+                    key={`chlen-${prefillKey}`}
+                    defaultValue={prefill?.total ?? ""}
+                  />
                   <span>chapter</span>
                 </>
               )}

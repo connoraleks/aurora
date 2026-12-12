@@ -60,6 +60,17 @@ final class ChaptersTests: XCTestCase {
         XCTAssertEqual(PlayerScreenshot.audioPosition(reading, chapters: chapters, totalSeconds: nil), 14843)
     }
 
+    func testReadsAudiblesCurrentPlayer() {
+        // Status bar battery "50" above, a list icon before the chapter, "- 22:09" with a space.
+        let numbered = Chapters.merge(.init(text: (0 ..< 60).map { .init(title: String($0 + 1), startPercent: Double($0) * 100 / 60) }))
+        let text = ["3:12", "50", "≡: Chapter 52", "Listen log", "02:06", "8h 7m left", "- 22:09", "1.0x"].joined(separator: "\n")
+        let r = PlayerScreenshot.read(text, chapters: numbered)
+        XCTAssertEqual(r.chapterIndex, 51)
+        XCTAssertEqual(r.chapterElapsed, 126)
+        XCTAssertEqual(r.chapterLeft, 22 * 60 + 9)
+        XCTAssertEqual(r.bookLeft, 8 * 3600 + 7 * 60)
+    }
+
     func testDurations() {
         XCTAssertEqual(LogProgressSheet.duration("6:12"), 6 * 3600 + 12 * 60)
         XCTAssertEqual(LogProgressSheet.duration("6h 12m"), 6 * 3600 + 12 * 60)
