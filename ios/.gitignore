@@ -1,9 +1,7 @@
-Aurora.xcodeproj/
+# Aurora.xcodeproj and the Info.plist files are committed; only per-user Xcode state is ignored.
 Config/Secrets.xcconfig
 DerivedData/
 build/
 *.xcuserstate
 xcuserdata/
 .swiftpm/
-Aurora/Info.plist
-AuroraWidgets/Info.plist

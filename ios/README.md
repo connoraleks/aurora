@@ -47,13 +47,11 @@ DRM-locked books (Kindle, Apple Books, Audible) can't be opened; log those on th
 
 ## Run it
 
-Needs a Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Needs a Mac with Xcode 26 or later.
 
 ```sh
-brew install xcodegen
 cd ios
 cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig   # then fill in the key and your team id
-xcodegen generate
 open Aurora.xcodeproj
 ```
 
@@ -70,9 +68,11 @@ simulator needed:
 cd ios/Packages/ReaderKit && swift test
 ```
 
-`project.yml` is the source of truth for the Xcode project; `Aurora.xcodeproj` and
-`Aurora/Info.plist` are generated and git-ignored. Re-run `xcodegen generate` after pulling
-changes that add files.
+`Aurora.xcodeproj` is committed and is the project's only definition (no XcodeGen). Its source
+folders (`Aurora`, `Shared`, `AuroraWidgets`, `AuroraTests`) are Xcode synchronized folders: new,
+moved or deleted files are picked up automatically, so after a `git pull` you just build.
+Targets, packages and build settings are changed in Xcode (or in `project.pbxproj`) and
+committed; Info.plist keys live in `Aurora/Info.plist` and `AuroraWidgets/Info.plist`.
 
 ## Layout
 

@@ -36,7 +36,7 @@ AURORA_APP_GROUP = group.com.connoraleks.aurora
 AURORA_WIDGET_ENTITLEMENTS = AuroraWidgets/AuroraWidgets.entitlements
 ```
 
-then `xcodegen generate` and build. Automatic signing registers the group and the
+then build (Secrets.xcconfig is read at build time, no project regeneration needed). Automatic signing registers the group and the
 `com.connoraleks.aurora.widgets` App ID. Open the app once (signed in) so it writes the first
 snapshot, then add the widgets from the Home Screen.
 
