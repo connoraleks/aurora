@@ -17,6 +17,8 @@ struct ShelfView: View {
     /// Custom shelves have their own sort, Custom order by default (drag covers to arrange).
     @AppStorage("shelf.collectionSort") private var shelfSort: BookcaseSort = .custom
     @State private var arrangingShelves = false
+    /// Select mode: books picked to move, shelve or remove together.
+    @State private var selecting: Set<UUID>?
     @State private var selected: UUID?
     @State private var searchingBooks = false
     @State private var importingBooks = false
@@ -95,7 +97,8 @@ struct ShelfView: View {
                         // Laid out up front (exact height) unless the library is very large.
                         BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
                                              eager: shelf.entries.count <= 200, ownEntry: { $0 },
-                                             reorder: selectedShelf != nil && shelfSort == .custom ? reorder(onto:_:) : nil)
+                                             reorder: selectedShelf != nil && shelfSort == .custom ? reorder(onto:_:) : nil,
+                                             selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -105,9 +108,17 @@ struct ShelfView: View {
             }
             .scrollContentBackground(.hidden)
             .watchesBookDrags(bookActions)
-            .overlay(alignment: .bottom) { BookDropTray() }
+            .overlay(alignment: .bottom) {
+                if let picked = selecting {
+                    SelectionBar(selected: shelf.entries.filter { picked.contains($0.id) }) { selecting = nil }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else {
+                    BookDropTray()
+                }
+            }
+            .animation(.snappy, value: selecting == nil)
             .background(AmbientBackground())
-            .navigationTitle(mode == .discover ? "Discover" : selectedShelf?.name ?? "Library")
+            .navigationTitle(mode == .discover ? "Discover" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? selectedShelf?.name ?? "Library")
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { toolbar }
             .refreshable {
@@ -117,6 +128,7 @@ struct ShelfView: View {
                 await shelf.load()
                 await loadCheckCount()
             }
+            .onChange(of: mode) { selecting = nil }
             .onChange(of: links.pending, initial: true) {
                 if links.pending == .discover {
                     mode = .discover
@@ -272,6 +284,23 @@ struct ShelfView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if selecting != nil {
+            ToolbarItem(placement: .topBarLeading) {
+                let visible = sections.flatMap(\.entries).map(\.id)
+                Button(selecting?.count == visible.count ? "Select none" : "Select all") {
+                    selecting = selecting?.count == visible.count ? [] : Set(visible)
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Done") { selecting = nil }.fontWeight(.semibold)
+            }
+        } else {
+            libraryToolbar
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var libraryToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { AccountMenu() }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if mode == .books {
@@ -299,6 +328,9 @@ struct ShelfView: View {
                 Button("Import from Goodreads or Hardcover", systemImage: "square.and.arrow.down") { importingBooks = true }
                 Button("Import an EPUB", systemImage: "doc.badge.plus") { showsImporter = true }
                 Divider()
+                if !shelf.entries.isEmpty {
+                    Button("Select books", systemImage: "checkmark.circle") { selecting = [] }
+                }
                 Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
                 if shelf.collections.count > 1 {
                     Button("Arrange shelves", systemImage: "arrow.up.arrow.down") { arrangingShelves = true }

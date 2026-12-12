@@ -307,3 +307,254 @@ struct UndoToast: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+// MARK: - Several books at once (Select in the Library)
+
+extension BookActions {
+    func move(_ entries: [ShelfEntry], to status: String) async {
+        let changing = entries.filter { $0.status != status }
+        await perform(binding(\.error)) {
+            for entry in changing {
+                if status == "finished" {
+                    // Several at once: read before, date unknown (as after an import). Each
+                    // book's page can set the real date.
+                    try await self.api.finishEarlier(shelfEntryId: entry.id, day: nil)
+                } else {
+                    try await self.api.setStatus(shelfEntryId: entry.id, status: status)
+                }
+            }
+        }
+        await shelf?.refresh()
+        guard error == nil else { return }
+        Haptics.success()
+        let label = status == "finished" ? "Read" : Self.statusLabel(status)
+        let previous = Dictionary(uniqueKeysWithValues: changing.map { ($0.id, $0.status) })
+        // Undo only between plain statuses; un-finishing would lose finish dates.
+        var undo: (@MainActor () async -> Void)?
+        if status != "finished" && !previous.values.contains("finished") {
+            undo = {
+                for (id, old) in previous { try? await self.api.setStatus(shelfEntryId: id, status: old) }
+                await self.shelf?.refresh()
+            }
+        }
+        show("Moved \(Bookcase.countLabel(changing.count)) to \(label)", undo: undo)
+    }
+
+    func addToShelf(_ entries: [ShelfEntry], _ collection: ShelfCollection) async {
+        let adding = entries.filter { !collection.entryIds.contains($0.id) }
+        await perform(binding(\.error)) {
+            for entry in adding { try await self.api.setOnCollection(collection.id, entryId: entry.id, on: true) }
+        }
+        await shelf?.reloadCollections()
+        guard error == nil else { return }
+        Haptics.success()
+        show("Added \(Bookcase.countLabel(adding.count)) to \(collection.name)", undo: {
+            for entry in adding { try? await self.api.setOnCollection(collection.id, entryId: entry.id, on: false) }
+            await self.shelf?.reloadCollections()
+        })
+    }
+
+    func remove(_ entries: [ShelfEntry]) async {
+        await perform(binding(\.error)) {
+            for entry in entries { try await self.api.removeFromShelf(entry.id) }
+        }
+        if let library {
+            let ids = Set(entries.map(\.id))
+            for local in library.books where local.shelfEntryId.map(ids.contains) == true {
+                library.update(local.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil }
+            }
+        }
+        await shelf?.refresh()
+        if error == nil { show("Removed \(Bookcase.countLabel(entries.count))") }
+    }
+}
+
+/// The bar along the bottom while books are selected: move, shelve or remove them together.
+struct SelectionBar: View {
+    let selected: [ShelfEntry]
+    let done: () -> Void
+    @Environment(BookActions.self) private var actions
+    @Environment(ShelfModel.self) private var shelf
+    @State private var confirmRemove = false
+    @State private var working = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Menu {
+                Button(BookActions.statusLabel("reading")) { run { await actions.move(selected, to: "reading") } }
+                Button(BookActions.statusLabel("want_to_read")) { run { await actions.move(selected, to: "want_to_read") } }
+                Button("Read, date unknown") { run { await actions.move(selected, to: "finished") } }
+                Button(BookActions.statusLabel("did_not_finish")) { run { await actions.move(selected, to: "did_not_finish") } }
+            } label: {
+                Text("Move to…").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.pill)
+            Menu {
+                ForEach(shelf.collections) { c in
+                    Button(c.name) { run { await actions.addToShelf(selected, c) } }
+                }
+                if shelf.collections.isEmpty { Text("Make a shelf first with + › New shelf") }
+            } label: {
+                Text("Add to shelf…").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.pillSecondary)
+            Button(role: .destructive) { confirmRemove = true } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.pillSecondary)
+            .accessibilityLabel("Remove from library")
+        }
+        .disabled(selected.isEmpty || working)
+        .opacity(working ? 0.6 : 1)
+        .padding(10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 560)
+        .confirmationDialog("Remove \(Bookcase.countLabel(selected.count)) from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { run { await actions.remove(selected) } }
+        } message: {
+            Text("Their progress history, ratings and reviews go too.")
+        }
+    }
+
+    private func run(_ work: @escaping () async -> Void) {
+        working = true
+        Task {
+            await work()
+            working = false
+            done()
+        }
+    }
+}
+
+// MARK: - Swipe actions (Library list view)
+
+extension View {
+    /// Swipe a row right to log (or start) it, left for Move to and Remove. Like Mail's rows.
+    @ViewBuilder
+    func bookSwipeActions(ifOwn entry: ShelfEntry?) -> some View {
+        if let entry { modifier(BookSwipeActions(entry: entry)) } else { self }
+    }
+}
+
+private struct BookSwipeActions: ViewModifier {
+    let entry: ShelfEntry
+    @Environment(BookActions.self) private var actions
+    @State private var offset: CGFloat = 0
+    @State private var base: CGFloat = 0
+    @State private var horizontal: Bool?
+
+    private let leadingWidth: CGFloat = 84
+    private let trailingWidth: CGFloat = 156
+    private let fullSwipe: CGFloat = 170
+
+    /// Right swipe: Log progress while reading, Start for books not begun; nothing once read.
+    private var leading: (title: String, icon: String, run: () -> Void)? {
+        switch entry.status {
+        case "reading": return ("Log", "plus.circle.fill", { actions.sheet = .log(entry) })
+        case "want_to_read", "did_not_finish": return ("Start", "book.fill", { actions.move(entry, to: "reading") })
+        default: return nil
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background(Color.clear)
+            .offset(x: offset)
+            .overlay {
+                // While open, a tap anywhere on the row just closes it.
+                if offset != 0 {
+                    Color.clear.contentShape(Rectangle()).onTapGesture { settle(0) }
+                }
+            }
+            .background(alignment: .leading) {
+                if let leading, offset > 0 {
+                    Button {
+                        settle(0)
+                        leading.run()
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: leading.icon)
+                            Text(leading.title).font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(Theme.accentInk)
+                        .frame(width: max(leadingWidth, offset))
+                        .frame(maxHeight: .infinity)
+                        .background(Theme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .background(alignment: .trailing) {
+                if offset < 0 {
+                    HStack(spacing: 6) {
+                        Menu {
+                            ForEach(BookActions.statusOrder, id: \.self) { status in
+                                if status != entry.status {
+                                    Button(status == "finished" ? "Read…" : BookActions.statusLabel(status)) {
+                                        settle(0)
+                                        actions.move(entry, to: status)
+                                    }
+                                }
+                            }
+                        } label: {
+                            swipeButton("Move", icon: "arrow.right.circle.fill", tint: Theme.surfaceRaised, ink: Theme.ink)
+                        }
+                        Button {
+                            settle(0)
+                            actions.removing = entry
+                        } label: {
+                            swipeButton("Remove", icon: "trash.fill", tint: Theme.danger, ink: .white)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .frame(width: trailingWidth)
+                }
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 18)
+                    .onChanged { value in
+                        if horizontal == nil {
+                            horizontal = abs(value.translation.width) > abs(value.translation.height) * 1.4
+                        }
+                        guard horizontal == true else { return }
+                        let x = base + value.translation.width
+                        let maxRight: CGFloat = leading == nil ? 0 : fullSwipe + 30
+                        offset = min(max(x, -trailingWidth - 30), maxRight)
+                    }
+                    .onEnded { value in
+                        defer { horizontal = nil }
+                        guard horizontal == true else { return }
+                        if offset > fullSwipe, let leading {
+                            settle(0)
+                            Haptics.success()
+                            leading.run()
+                        } else if offset > leadingWidth * 0.6, leading != nil {
+                            settle(leadingWidth)
+                        } else if offset < -trailingWidth * 0.4 {
+                            settle(-trailingWidth)
+                        } else {
+                            settle(0)
+                        }
+                    }
+            )
+            .clipped()
+    }
+
+    private func settle(_ x: CGFloat) {
+        withAnimation(.snappy(duration: 0.25)) { offset = x }
+        base = x
+    }
+
+    private func swipeButton(_ title: String, icon: String, tint: Color, ink: Color) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon)
+            Text(title).font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}

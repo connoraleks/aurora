@@ -20,6 +20,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
     /// On a custom shelf in Custom order: a book dropped on another takes its place.
     var reorder: ((Item, [URL]) -> Bool)?
+    /// Select mode: taps pick books (by id) instead of opening them.
+    var selection: Binding<Set<UUID>>?
 
     var body: some View {
         if eager {
@@ -49,14 +51,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(section.entries) { item in
-                            NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
-                                .buttonStyle(.plain)
-                                .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
-                .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
-                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
-                                .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
-                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
-                                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
+                            bookLink(item) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
+                                .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
                             if item.id != section.entries.last?.id { RowDivider() }
                         }
                     }
@@ -66,20 +62,54 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         }
     }
 
+    /// A book that opens its page; on your own Library it also has the long-press menu, can
+    /// be dragged, and (custom order) takes drops. While selecting, a tap picks it instead.
     @ViewBuilder
-    private func coverGrid(_ entries: [Item]) -> some View {
-        let tiles = ForEach(entries) { item in
-            NavigationLink(value: route(item)) { CoverTile(item: item, image: localCover(item), inApp: inApp(item)) }
+    private func bookLink<Content: View>(_ item: Item, @ViewBuilder label: () -> Content) -> some View {
+        if let selection {
+            let on = selection.wrappedValue.contains(item.id)
+            Button {
+                if on { selection.wrappedValue.remove(item.id) } else { selection.wrappedValue.insert(item.id) }
+                UISelectionFeedbackGenerator().selectionChanged()
+            } label: {
+                label()
+                    .opacity(on ? 1 : 0.6)
+                    .overlay(alignment: .topTrailing) { SelectionMark(on: on).padding(6) }
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+        } else {
+            NavigationLink(value: route(item)) { label() }
                 .buttonStyle(.plain)
                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
                 .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
+        }
+    }
+
+    @ViewBuilder
+    private func coverGrid(_ entries: [Item]) -> some View {
+        let tiles = ForEach(entries) { item in
+            bookLink(item) { CoverTile(item: item, image: localCover(item), inApp: inApp(item)) }
         }
         if eager {
             CoverGridLayout(minimum: 92, maximum: 150, spacing: 14, rowSpacing: 22) { tiles }
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 150), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
         }
+    }
+}
+
+private struct SelectionMark: View {
+    let on: Bool
+    var body: some View {
+        ZStack {
+            Circle().fill(on ? Theme.primary : Color.black.opacity(0.35))
+            Circle().strokeBorder(.white.opacity(on ? 0 : 0.85), lineWidth: 1.5)
+            if on { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.primaryInk) }
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
     }
 }
 
