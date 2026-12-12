@@ -3,8 +3,8 @@ import SwiftUI
 /// Opens the list of EPUBs on this phone.
 struct PhoneBooksRoute: Hashable {}
 
-/// The EPUBs imported on this phone, pushed from the Shelf tab. Importing lives on the
-/// Shelf tab itself (its + menu, and files shared to the app).
+/// The EPUBs imported on this phone, pushed from the Library tab. Importing lives on the
+/// Library tab itself (its + menu, and files shared to the app).
 struct PhoneBooksView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
@@ -33,7 +33,7 @@ struct PhoneBooksView: View {
         }
         .scrollContentBackground(.hidden)
         .background(AmbientBackground())
-        .navigationTitle("On this phone")
+        .navigationTitle("EPUBs on this phone")
         .toolbarBackground(.hidden, for: .navigationBar)
         .fullScreenCover(item: $openBook) { book in
             ReaderView(book: book, library: library, sessions: sessions, api: api)

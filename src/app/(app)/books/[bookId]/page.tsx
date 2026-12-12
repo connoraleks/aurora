@@ -178,7 +178,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
         <Card>
           <CardBody>
             <EmptyState
-              title="Not on your shelf"
+              title="Not in your library"
               action={
                 <form action={shelveBookAction}>
                   <input type="hidden" name="bookId" value={book.id} />
@@ -385,7 +385,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
 
             <Card>
               <CardHeader>
-                <CardTitle>Shelf</CardTitle>
+                <CardTitle>Library</CardTitle>
               </CardHeader>
               <CardBody className="flex flex-col gap-2">
                 {shelf.status === "finished" ? (

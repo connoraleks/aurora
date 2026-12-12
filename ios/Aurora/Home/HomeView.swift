@@ -249,8 +249,11 @@ struct HomeView: View {
     private func openLinkedBook() {
         guard case .book(let bookId) = links.pending else { return }
         guard let entry = shelf.entry(bookId: bookId) else {
-            // Loaded and not on the shelf any more: drop the link.
-            if shelf.loadedAt != nil { links.pending = nil }
+            // Not in your library (a shared book link): show the book's page.
+            if shelf.loadedAt != nil {
+                links.pending = nil
+                path = NavigationPath([BookRoute(bookId: bookId)])
+            }
             return
         }
         links.pending = nil

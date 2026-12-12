@@ -203,7 +203,7 @@ struct SettingsView: View {
         } header: {
             Text("Reading")
         } footer: {
-            Text("New books on your shelf start with this format and spoiler shield. The shield hides club discussion past where you are.")
+            Text("New books in your library start with this format and spoiler shield. The shield hides club discussion past where you are.")
         }
     }
 
@@ -234,10 +234,10 @@ struct SettingsView: View {
 
     private var privacyHint: String {
         switch settings.shelfVisibility {
-        case "everyone": "Anyone signed in can see your shelf, progress, goal and reviews."
-        case "friends": "Only friends see your shelf. Clubmates won't see your progress."
-        case "only_me": "Your shelf and progress stay private, even from your clubs."
-        default: "Friends and people in your clubs can see your shelf, progress, goal and reviews."
+        case "everyone": "Anyone signed in can see your library, progress, goal and reviews."
+        case "friends": "Only friends see your library. Clubmates won't see your progress."
+        case "only_me": "Your library and progress stay private, even from your clubs."
+        default: "Friends and people in your clubs can see your library, progress, goal and reviews."
         }
     }
 
@@ -541,7 +541,7 @@ struct DeleteAccountSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Label("Your profile, shelf, progress, reviews, goals and settings are erased. This can't be undone.", systemImage: "trash")
+                    Label("Your profile, library, progress, reviews, goals and settings are erased. This can't be undone.", systemImage: "trash")
                     Label("Clubs you own pass to the longest-standing admin or member. Clubs with nobody else are deleted.", systemImage: "person.3")
                     Label("Your discussion comments stay in their clubs, shown as from a deleted account.", systemImage: "text.bubble")
                     Label("Books on this iPhone stay on this iPhone.", systemImage: "iphone")

@@ -47,7 +47,7 @@ export const LABELS = {
   theme: { night: "Night", paper: "Paper", system: "Match device" },
   backdrop_style: { cover: "Cover glow", calm: "Calm", plain: "Plain" },
   backdrop_style_hint: {
-    cover: "Your current book's cover, blurred behind the page, with your shelf glowing along the bottom.",
+    cover: "Your current book's cover, blurred behind the page, with your books glowing along the bottom.",
     calm: "Just the soft cover wash. No shelf glow or drifting dust.",
     plain: "A flat background.",
   },

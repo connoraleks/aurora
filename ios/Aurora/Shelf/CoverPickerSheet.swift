@@ -23,7 +23,7 @@ struct CoverPickerSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(club.map { "What \($0.name) shows for \(title). It follows the owner's cover art until you pick one." }
-                        ?? "Show off the edition you own. Your pick appears on your shelf, your bookcase and in what friends see you reading.")
+                        ?? "Show off the edition you own. Your pick appears in your library, on your profile and in what friends see you reading.")
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
                     if custom || club != nil {

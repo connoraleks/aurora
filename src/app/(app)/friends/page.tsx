@@ -40,7 +40,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
 
   return (
     <>
-      <PageHeader eyebrow="Friends" title="Your reading friends" description="Friends see your shelf and progress, even outside a club." />
+      <PageHeader eyebrow="Friends" title="Your reading friends" description="Friends see your library and progress, even outside a club." />
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-6">
           <ReadingNowStrip rows={readingNow} />

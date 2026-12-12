@@ -1,9 +1,23 @@
 /**
- * Lets the iPhone app share saved passwords with this site (iCloud Keychain AutoFill).
+ * Lets the iPhone app share saved passwords with this site (iCloud Keychain AutoFill) and
+ * open club invites and book pages in the app (universal links) when it's installed.
  * APPLE_APP_ID is "<team id>.com.connoraleks.aurora"; without it there is nothing to serve.
  */
 export function GET() {
   const appId = process.env.APPLE_APP_ID?.trim();
   if (!appId) return new Response("Not found", { status: 404 });
-  return Response.json({ webcredentials: { apps: [appId] } });
+  return Response.json({
+    webcredentials: { apps: [appId] },
+    applinks: {
+      details: [
+        {
+          appIDs: [appId],
+          components: [
+            { "/": "/join/*", comment: "Club invites" },
+            { "/": "/books/*", comment: "Book pages" },
+          ],
+        },
+      ],
+    },
+  });
 }

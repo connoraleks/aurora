@@ -44,7 +44,7 @@ struct BookPreviewView: View {
                             Button("Reading now") { add("reading") }.buttonStyle(.pillSecondary)
                         }
                         .disabled(adding)
-                        Text("Not on your shelf yet.").font(.caption).foregroundStyle(Theme.inkFaint)
+                        Text("Not in your library yet.").font(.caption).foregroundStyle(Theme.inkFaint)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 12)

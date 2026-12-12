@@ -1,9 +1,10 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Shelf tab: every book the reader tracks, however they read it, as a bookcase of
-/// covers or a list, with their custom shelves, plus the EPUBs on this phone. Matches the
-/// website's Shelf page.
+/// The Library tab: every book the reader tracks, however they read it, as a bookcase of
+/// covers or a list, with their custom shelves. Books you can read in the app carry a badge;
+/// EPUBs on this phone that aren't tracked yet sit in a row above. Matches the website's
+/// Library page (/shelf).
 struct ShelfView: View {
     let api: AuroraAPI
     @Binding var incomingFile: URL?
@@ -58,10 +59,10 @@ struct ShelfView: View {
                             if sections.isEmpty {
                                 EmptyNote("No books on this shelf yet.", detail: "Open a book and use Shelves to add it here.")
                             }
-                        } else if !library.books.isEmpty {
-                            onThisPhone
+                        } else if !untracked.isEmpty {
+                            notTracked
                         }
-                        BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover)
+                        BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -71,7 +72,7 @@ struct ShelfView: View {
             }
             .scrollContentBackground(.hidden)
             .background(AmbientBackground())
-            .navigationTitle(selectedShelf?.name ?? "Shelf")
+            .navigationTitle(selectedShelf?.name ?? "Library")
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { toolbar }
             .refreshable { await shelf.refresh() }
@@ -106,7 +107,7 @@ struct ShelfView: View {
         .confirmationDialog("Delete “\(selectedShelf?.name ?? "")”?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete shelf", role: .destructive) { deleteSelected() }
         } message: {
-            Text("Its books stay on your shelf.")
+            Text("Its books stay in your library.")
         }
         .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.epub], allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first { importBook(url) }
@@ -149,31 +150,40 @@ struct ShelfView: View {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .buttonStyle(.smallPill)
-                .accessibilityLabel("Share my shelf")
+                .accessibilityLabel("Share my profile")
             }
         }
     }
 
-    private var onThisPhone: some View {
+    /// EPUBs on this phone not linked to a book in the library: one tap to track them.
+    private var untracked: [LocalBook] { library.sortedBooks.filter { !$0.isLinked } }
+
+    private var notTracked: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("On this phone").font(Theme.display(22)).foregroundStyle(Theme.ink)
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Not tracked yet").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    Text("EPUBs on this phone. Track one to log progress and share it with friends.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
                 Spacer()
-                NavigationLink("See all", value: PhoneBooksRoute())
+                NavigationLink("All EPUBs", value: PhoneBooksRoute())
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
-                    ForEach(library.sortedBooks.prefix(12)) { book in
-                        Button { openBook = book } label: {
-                            VStack(alignment: .leading, spacing: 8) {
+                    ForEach(untracked.prefix(12)) { book in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Button { openBook = book } label: {
                                 BookCoverView(title: book.title, author: book.authors.first, image: library.coverImage(for: book), width: 84)
-                                AuroraProgressBar(fraction: book.percent / 100, height: 3).frame(width: 84)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(book.title), open in the reader")
+                            Button("Track") { linkingBook = book }
+                                .buttonStyle(.smallPill)
+                                .accessibilityLabel("Track \(book.title)")
                         }
-                        .buttonStyle(.plain)
                         .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook) }
-                        .accessibilityLabel("\(book.title), \(Int(book.percent.rounded()))% read, open in the reader")
                     }
                 }
                 .padding(.vertical, 4)
@@ -186,7 +196,7 @@ struct ShelfView: View {
             Image(systemName: "books.vertical")
                 .font(.system(size: 44))
                 .foregroundStyle(Theme.aurora)
-            (Text("Your shelf is ") + Text("empty.").italic().fontWeight(.regular))
+            (Text("Your library is ") + Text("empty.").italic().fontWeight(.regular))
                 .font(Theme.display(30))
                 .foregroundStyle(Theme.ink)
             Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs can be read right here.")
@@ -231,6 +241,10 @@ struct ShelfView: View {
     }
 
     // MARK: Actions
+
+    private func isInApp(_ entry: ShelfEntry) -> Bool {
+        library.books.contains { $0.shelfEntryId == entry.id }
+    }
 
     private func localCover(_ entry: ShelfEntry) -> UIImage? {
         library.books.first { $0.shelfEntryId == entry.id }.flatMap(library.coverImage)

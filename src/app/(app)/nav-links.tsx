@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 // Phase 1 IA.
 const links = [
   { href: "/home", label: "Home" },
-  { href: "/shelf", label: "Shelf" },
+  { href: "/shelf", label: "Library" },
   { href: "/stats", label: "Stats" },
   { href: "/clubs", label: "Clubs" },
   { href: "/friends", label: "Friends" },

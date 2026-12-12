@@ -49,7 +49,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         </div>
         {isMe && (
           <div className="flex flex-wrap items-center gap-2 self-start">
-            <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my shelf" />
+            <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my profile" />
             <Link href="/settings#profile">
               <Badge>Edit profile</Badge>
             </Link>

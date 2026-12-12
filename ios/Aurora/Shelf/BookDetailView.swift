@@ -51,7 +51,7 @@ struct BookDetailView: View {
                         statusButtons(entry)
                         Divider()
                         Link("Open on the web", destination: AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())"))
-                        Button("Remove from shelf", systemImage: "trash", role: .destructive) { confirmRemove = true }
+                        Button("Remove from library", systemImage: "trash", role: .destructive) { confirmRemove = true }
                     } label: {
                         Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
                     }
@@ -100,7 +100,7 @@ struct BookDetailView: View {
                 await shelf.reloadCollections()
             }
         }
-        .confirmationDialog("Remove this book from your shelf?", isPresented: $confirmRemove, titleVisibility: .visible) {
+        .confirmationDialog("Remove this book from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { remove() }
         } message: {
             Text("Its progress history, rating and review go too. Books on this phone stay in the reader.")

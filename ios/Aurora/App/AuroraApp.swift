@@ -77,6 +77,9 @@ struct RootView: View {
             if url.isFileURL {
                 // "Open in Aurora" from Files or another app.
                 incomingFile = url
+            } else if url.scheme == "https" {
+                // Universal links (club invites, book pages). Anything else opens in Safari.
+                if !links.handle(url) { UIApplication.shared.open(url) }
             } else if url.scheme == "aurora" {
                 // Widgets link to aurora://book/<id>, aurora://stats and aurora://home.
                 if links.handle(url) { return }

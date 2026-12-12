@@ -33,7 +33,7 @@ struct FinishDateSheet: View {
                 } footer: {
                     Text(remembers
                         ? "Counts toward that year's books. Books read before you shelved them don't add to your time read."
-                        : "It stays on your shelf as read, without counting toward any year or your time read.")
+                        : "It stays in your library as read, without counting toward any year or your time read.")
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }

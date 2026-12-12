@@ -8,7 +8,9 @@ struct ClubsView: View {
     @State private var path = NavigationPath()
     @State private var creating = false
     @State private var joining = false
+    @State private var inviteCode = ""
     @State private var error: String?
+    @Environment(DeepLinks.self) private var links
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -56,12 +58,20 @@ struct ClubsView: View {
                 }
             }
             .sheet(isPresented: $joining) {
-                JoinClubSheet(api: api) { id in
+                JoinClubSheet(api: api, initialInput: inviteCode) { id in
                     await load()
                     path.append(ClubRoute.club(id))
                 }
             }
             .errorAlert($error)
+            // An invite link opened the app: show that club's invite.
+            .onChange(of: links.pending, initial: true) { _, route in
+                guard case .join(let code) = route else { return }
+                links.pending = nil
+                inviteCode = code
+                joining = true
+            }
+            .onChange(of: joining) { _, open in if !open { inviteCode = "" } }
         }
     }
 
@@ -157,6 +167,8 @@ struct NewClubSheet: View {
 /// Paste an invite link or type its code; shows the club before joining.
 struct JoinClubSheet: View {
     let api: AuroraAPI
+    /// A code from an invite link that opened the app.
+    var initialInput = ""
     var onJoined: (UUID) async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
@@ -202,6 +214,7 @@ struct JoinClubSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .task(id: code) { await check() }
+            .onAppear { if input.isEmpty { input = initialInput } }
         }
     }
 

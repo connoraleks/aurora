@@ -140,7 +140,7 @@ struct BookSearchSheet: View {
         switch purpose {
         case .club: "Choose for the club"
         case .nominate: "Nominate"
-        case .shelf: "Add to my shelf"
+        case .shelf: "Add to my library"
         }
     }
 

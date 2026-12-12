@@ -13,13 +13,13 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { deleteShelfAction } from "./actions";
 
-export const metadata: Metadata = { title: "Shelf" };
+export const metadata: Metadata = { title: "Library" };
 
 const VISIBILITY_NOTE: Record<string, string> = {
-  everyone: "Anyone on Book Worms can see your shelf.",
-  friends_and_clubs: "Your friends and clubmates can see your shelf.",
-  friends: "Your friends can see your shelf.",
-  only_me: "Only you can see your shelf.",
+  everyone: "Anyone on Book Worms can see your library.",
+  friends_and_clubs: "Your friends and clubmates can see your library.",
+  friends: "Your friends can see your library.",
+  only_me: "Only you can see your library.",
 };
 
 export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
@@ -46,7 +46,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   return (
     <>
       <PageHeader
-        eyebrow="Shelf"
+        eyebrow="Library"
         title="Your books"
         description={
           shelf.length === 0
@@ -65,7 +65,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
         }
       />
       {shelf.length === 0 ? (
-        <EmptyState title="Your shelf is empty" action={addButton}>
+        <EmptyState title="Your library is empty" action={addButton}>
           Add what you&apos;re reading now. Kindle, Audible and library books all count; you just log progress by hand.
         </EmptyState>
       ) : (
@@ -90,7 +90,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
                 <RenameShelfForm key={selected.id} shelfId={selected.id} name={selected.name} description={selected.description} />
                 <form action={deleteShelfAction} className="border-t border-line pt-4">
                   <input type="hidden" name="shelfId" value={selected.id} />
-                  <p className="mb-2 text-sm text-ink-muted">Deleting a shelf keeps its books on your shelf.</p>
+                  <p className="mb-2 text-sm text-ink-muted">Deleting a shelf keeps its books in your library.</p>
                   <Button type="submit" size="sm" variant="ghost" className="text-danger">
                     Delete this shelf
                   </Button>
