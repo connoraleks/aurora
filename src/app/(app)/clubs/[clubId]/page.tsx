@@ -28,17 +28,26 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const club = await getClub(clubId);
   if (!club) notFound();
   const isAdmin = club.myRole !== "member";
-  const viewer = await getViewer();
   const current = club.currentBooks.find((cb) => cb.status === "current");
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
-  const progress = current
-    ? await getMembersProgress(
-        current.book_id,
-        club.members.map((m) => m.user_id),
-      )
-    : [];
+  const memberIds = club.members.map((m) => m.user_id);
+  // One round of queries once the club is known (these used to run in four steps).
+  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports] =
+    await Promise.all([
+      getViewer(),
+      current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
+      current ? getBookChapters(current.book_id) : Promise.resolve(null),
+      getPolls(club.id, 5),
+      getRounds(club.id),
+      getWishlistOverlap(club.id),
+      getClubWishlists(club.id),
+      current ? getClubRace(current.id) : Promise.resolve([]),
+      getViewerTimeZone().then((tz) => getClubLeaderboard(club.id, tz)),
+      getReadingNow(memberIds),
+      isAdmin ? countOpenReports(club.id) : Promise.resolve(0),
+    ]);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
-  const chapters = current ? (await getBookChapters(current.book_id)).chapters : [];
+  const chapters = chapterData?.chapters ?? [];
   // Where others are, in the viewer's own format ("Ch. 12 · about p. 210 in yours").
   const inMyFormat = (percent: number) =>
     myProgress
@@ -50,16 +59,6 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           viewerSeconds: myProgress.total_seconds,
         })
       : null;
-  const memberIds = club.members.map((m) => m.user_id);
-  const [polls, rounds, overlaps, wishlists, race, board, readingNow] = await Promise.all([
-    getPolls(club.id, 5),
-    getRounds(club.id),
-    getWishlistOverlap(club.id),
-    getClubWishlists(club.id),
-    current ? getClubRace(current.id) : Promise.resolve([]),
-    getViewerTimeZone().then((tz) => getClubLeaderboard(club.id, tz)),
-    getReadingNow(memberIds),
-  ]);
   const people = new Map<string, RacePerson>(
     club.members
       .filter((m) => m.profile)
@@ -69,7 +68,6 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const bringingWishlist = wishlists.some((w) => w.user_id === viewer?.id);
   const openPolls = polls.filter((p) => isPollOpen(p)).slice(0, 2);
   const openRound = rounds.find((r) => r.status !== "closed");
-  const openReports = isAdmin ? await countOpenReports(club.id) : 0;
   const memberName = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
 
   return (

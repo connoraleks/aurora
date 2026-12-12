@@ -12,6 +12,17 @@ const PLACEHOLDER_TONES = [
   ["#2f4f6b", "#0d1620"],
 ] as const;
 
+/**
+ * A smaller copy of an Open Library cover (they're stored as -L, often 500-1000px tall).
+ * Thumbnails and blurred backdrops don't need the full size. Other hosts pass through.
+ */
+export function smallerCover(url: string): string {
+  return url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/[a-z]+\/[^/]+)-L\.jpg$/, "$1-M.jpg");
+}
+
+// Width classes small enough that the -M cover (180px wide) is sharp even at 3x.
+const SMALL_WIDTH = /^w-(?:6|8|10|12|14)$/;
+
 export function toneFor(title: string) {
   let h = 0;
   for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -27,19 +38,32 @@ export function BookCover({
   authors,
   src,
   className,
+  priority = false,
 }: {
   title: string;
   authors?: string[];
   src?: string | null;
   className?: string;
+  /** The page's main cover: load it straight away instead of lazily. */
+  priority?: boolean;
 }) {
   const alt = `Cover of ${title}${authors?.length ? ` by ${authors.join(", ")}` : ""}`;
   // Callers size covers with a width class; only fall back to w-24 when they don't.
   const sized = className?.split(/\s+/).some((c) => /^(?:[a-z]+:)?w-/.test(c));
   const frame = cn("aspect-[2/3] shrink-0 overflow-hidden rounded-[6px] shadow-md ring-1 ring-white/10", !sized && "w-24", className);
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element -- covers come from Google Books / Open Library
-    return <img src={src} alt={alt} className={cn(frame, "object-cover")} />;
+    const small = className?.split(/\s+/).some((c) => SMALL_WIDTH.test(c));
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- covers come from Google Books / Open Library
+      <img
+        src={small ? smallerCover(src) : src}
+        alt={alt}
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : undefined}
+        className={cn(frame, "object-cover")}
+      />
+    );
   }
   const [from, to] = toneFor(title);
   return (
