@@ -84,8 +84,6 @@ struct PersonView: View {
                     Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
                 }
             }
-            // Room below the bar's Done and toolbar buttons, which float over the content.
-            .padding(.top, 16)
             if let bio = page.person.bio, !bio.isEmpty {
                 Text(bio).foregroundStyle(Theme.inkMuted)
             }
