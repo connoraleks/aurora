@@ -110,7 +110,7 @@ func betaGroups() async throws -> [JSON] {
 
 func recentBuilds(limit: Int = 50) async throws -> [JSON] {
     items(try await request("GET", "/v1/builds?filter[app]=\(appID)&sort=-uploadedDate&limit=\(limit)"
-        + "&fields[builds]=version,processingState,uploadedDate,usesNonExemptEncryption,expired"
+        + "&fields[builds]=version,processingState,uploadedDate,usesNonExemptEncryption,expired,preReleaseVersion"
         + "&include=preReleaseVersion&fields[preReleaseVersions]=version"))
 }
 
@@ -133,7 +133,7 @@ func info() async throws {
         print("  - \(a["name"] ?? "?") (\(kind)\(all)\(link))")
     }
     let json = try await request("GET", "/v1/builds?filter[app]=\(appID)&sort=-uploadedDate&limit=5"
-        + "&fields[builds]=version,processingState,uploadedDate&include=preReleaseVersion")
+        + "&fields[builds]=version,processingState,uploadedDate,preReleaseVersion&include=preReleaseVersion")
     var versions: [String: String] = [:]
     for inc in json["included"] as? [JSON] ?? [] { versions[id(inc)] = attrs(inc)["version"] as? String }
     print("Latest builds:")
