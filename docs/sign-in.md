@@ -64,6 +64,16 @@ caches that answer for five minutes, the app asks at launch.
    - **Every 6 months** generate a new secret from the .p8 and paste it into Supabase, or Apple
      sign-in on the website stops working. The app isn't affected.
 
+### Deleting an Apple account
+
+Apple asks apps to revoke their Sign in with Apple tokens when someone deletes their account.
+The iPhone app's Settings → Delete account asks Apple for a fresh authorization code and sends it
+to `POST /api/v1/me/apple-revoke`, which swaps it for a token and revokes it
+(`src/lib/apple-revoke.ts`). That needs one Vercel environment variable:
+`APPLE_SIGN_IN_PRIVATE_KEY`, the full text of the Sign in with Apple `.p8` key (BEGIN/END lines
+included). Without it the account is still deleted; only the revoke is skipped. If the key is
+rotated, set `APPLE_SIGN_IN_KEY_ID` to the new key id.
+
 ## Password AutoFill between the app and the website
 
 Set `APPLE_APP_ID` in Vercel to `<team id>.com.connoraleks.aurora` (the team id is

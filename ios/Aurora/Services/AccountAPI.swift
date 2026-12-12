@@ -227,6 +227,23 @@ extension AuroraAPI {
         try? await removeAvatars(except: nil)
         try await client.rpc("delete_my_account").execute()
     }
+
+    /// Whether the account signs in with Apple, so deleting it should revoke Apple's tokens too.
+    func usesSignInWithApple() async -> Bool {
+        guard let user = try? await client.auth.session.user else { return false }
+        if user.identities?.contains(where: { $0.provider == "apple" }) == true { return true }
+        if case .array(let providers)? = user.appMetadata["providers"] {
+            return providers.contains(.string("apple"))
+        }
+        return user.appMetadata["provider"] == .string("apple")
+    }
+
+    /// Best effort: asks the website to revoke Book Worms' Sign in with Apple tokens
+    /// (Apple's rule for account deletion). Deletion goes ahead whatever happens here.
+    func revokeSignInWithApple(authorizationCode: String) async {
+        guard let body = try? JSONEncoder().encode(["authorization_code": authorizationCode]) else { return }
+        _ = try? await webRequest("api/v1/me/apple-revoke", method: "POST", body: body)
+    }
 }
 
 enum AccountError: LocalizedError {

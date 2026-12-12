@@ -196,6 +196,19 @@ describe("delete_my_account", () => {
     const comments = await db.admin<{ author_id: string | null }>("select author_id from public.comments where club_id = $1", [clubId]);
     expect(comments).toEqual([{ author_id: null }]);
   });
+  it("isn't blocked by any table that points at a person", async () => {
+    // Every foreign key to auth.users or profiles must cascade or clear, or deleting
+    // an account fails for anyone who has a row in that table. New tables must follow suit.
+    const blocking = await db.admin<{ name: string }>(
+      `select c.conrelid::regclass::text || '.' || c.conname as name
+       from pg_constraint c
+       where c.contype = 'f'
+         and c.confrelid in ('auth.users'::regclass, 'public.profiles'::regclass)
+         and c.confdeltype not in ('c', 'n', 'd')
+       order by 1`,
+    );
+    expect(blocking).toEqual([]);
+  });
 });
 
 describe("profile_access", () => {

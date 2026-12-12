@@ -1,3 +1,4 @@
+import AuthenticationServices
 import PhotosUI
 import SwiftUI
 
@@ -510,6 +511,7 @@ struct DeleteAccountSheet: View {
                     Label("Clubs you own pass to the longest-standing admin or member. Clubs with nobody else are deleted.", systemImage: "person.3")
                     Label("Your discussion comments stay in their clubs, shown as from a deleted account.", systemImage: "text.bubble")
                     Label("Books on this iPhone stay on this iPhone.", systemImage: "iphone")
+                    Label("If you signed in with Apple, Apple asks you to confirm, and Book Worms is removed from your Apple Account.", systemImage: "apple.logo")
                 }
                 .font(.callout)
                 .foregroundStyle(Theme.inkMuted)
@@ -536,7 +538,22 @@ struct DeleteAccountSheet: View {
 
     private func delete() {
         isDeleting = true
+        error = nil
         Task {
+            // Sign in with Apple accounts confirm with Apple once more, so we can revoke
+            // Book Worms' access to the Apple ID as Apple asks.
+            if await api.usesSignInWithApple() {
+                do {
+                    let code = try await AppleReauthorizer().authorizationCode()
+                    await api.revokeSignInWithApple(authorizationCode: code)
+                } catch let failure as ASAuthorizationError where failure.code == .canceled {
+                    isDeleting = false
+                    return
+                } catch {
+                    // Apple couldn't be reached; still delete. The reader can remove the app
+                    // under Settings → Apple Account → Sign in with Apple.
+                }
+            }
             do {
                 try await api.deleteAccount()
                 await auth.signOut()
