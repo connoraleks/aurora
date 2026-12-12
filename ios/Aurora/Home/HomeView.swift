@@ -551,6 +551,8 @@ struct AccountSheet: View {
     @State private var showsPassword = false
     @State private var confirmSignOut = false
 
+    private var canOpenProfile: Bool { api != nil && shelf?.username != nil }
+
     private var email: String? {
         if case .signedIn(_, let email) = auth.state { return email }
         return nil
@@ -560,26 +562,37 @@ struct AccountSheet: View {
         NavigationStack {
             List {
                 Section {
-                    HStack(spacing: 14) {
-                        AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: 52)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(shelf?.displayName ?? "Your account")
-                                .font(Theme.display(20))
-                                .foregroundStyle(Theme.ink)
-                            if let username = shelf?.username {
-                                Text("@\(username)").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    // Your name and photo open your profile (like Settings' Apple Account row).
+                    Button { if canOpenProfile { showsProfile = true } } label: {
+                        HStack(spacing: 14) {
+                            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: 52)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(shelf?.displayName ?? "Your account")
+                                    .font(Theme.display(20))
+                                    .foregroundStyle(Theme.ink)
+                                if let username = shelf?.username {
+                                    Text("@\(username)").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                                }
+                                if let email {
+                                    Text(email).font(.footnote).foregroundStyle(Theme.inkFaint)
+                                }
+                                if canOpenProfile {
+                                    Text("View profile").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).padding(.top, 2)
+                                }
                             }
-                            if let email {
-                                Text(email).font(.footnote).foregroundStyle(Theme.inkFaint)
+                            Spacer(minLength: 0)
+                            if canOpenProfile {
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
                             }
                         }
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.vertical, 4)
+                    .buttonStyle(.plain)
+                    .disabled(!canOpenProfile)
+                    .accessibilityHint(canOpenProfile ? "Opens your profile" : "")
                 }
                 Section {
-                    if api != nil, shelf?.username != nil {
-                        row("View profile", systemImage: "person.crop.circle") { showsProfile = true }
-                    }
                     if api != nil {
                         row("Settings", systemImage: "gearshape") { showsSettings = true }
                     }
