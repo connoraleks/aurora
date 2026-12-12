@@ -5,10 +5,8 @@ import SwiftUI
 struct PersonView: View {
     let api: AuroraAPI
     let username: String
-    /// Set when shown as its own sheet (the account menu's profile). The sheet then has no
-    /// floating top bar: Done and the actions sit in a row above the header, because on the
-    /// folded iPhone Duo the bar covered the photo and name instead of pushing them down.
-    var onDone: (() -> Void)? = nil
+    /// Debug layout harness only: show this page instead of loading one.
+    var preview: PersonPage? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var page: PersonPage?
     @State private var loaded = false
@@ -23,10 +21,10 @@ struct PersonView: View {
 
     var body: some View {
         ScrollView {
-            if let onDone { sheetBar(onDone) }
             if let page {
                 content(page)
                     .padding(.horizontal, 20)
+                    .padding(.top, 8)
                     .padding(.bottom, 32)
                     .frame(maxWidth: 900)
                     .frame(maxWidth: .infinity)
@@ -40,13 +38,11 @@ struct PersonView: View {
         .background(AmbientBackground())
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
-        // Content scrolling up under Done and the toolbar buttons gets a solid edge, so the
-        // avatar and name never show through them (folded Duo, profile sheet).
-        .modifier(SolidTopEdge())
-        .toolbar(onDone == nil ? .automatic : .hidden, for: .navigationBar)
         .toolbar {
-            if onDone == nil, let page {
-                ToolbarItemGroup(placement: .topBarTrailing) { actions(page) }
+            // The group is always there and fills in once the page loads: a group added
+            // after the push never showed up inside the account sheet on iPad-size screens.
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let page { actions(page) }
             }
         }
         .task { await load() }
@@ -82,23 +78,6 @@ struct PersonView: View {
             }
             .accessibilityLabel("More")
         }
-    }
-
-    /// The sheet's own top row: Done on the left, the actions on the right. It scrolls with
-    /// the page, so nothing ever sits on top of the header.
-    private func sheetBar(_ onDone: @escaping () -> Void) -> some View {
-        HStack(spacing: 18) {
-            Button("Done", action: onDone)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-            Spacer()
-            if let page { actions(page).font(.title3) }
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 8)
-        .frame(maxWidth: 900)
-        .frame(maxWidth: .infinity)
     }
 
     private func content(_ page: PersonPage) -> some View {
@@ -269,6 +248,12 @@ struct PersonView: View {
     }
 
     private func load() async {
+        if let preview {
+            try? await Task.sleep(for: .milliseconds(400))
+            page = preview
+            loaded = true
+            return
+        }
         page = try? await api.person(username: username)
         loaded = true
         if let id = page?.person.id { await loadAchievements(id) }
@@ -291,19 +276,6 @@ struct PersonView: View {
             await perform($error) { try await api.block(id) }
             // Their profile is now hidden from the reader too.
             if error == nil { dismiss() }
-        }
-    }
-}
-
-/// A solid bar edge over scrolled content: the hard scroll edge effect on iOS 26 and later,
-/// the classic opaque bar background before that. The default soft edge still let the
-/// profile's avatar show through the floating Done button on dark backgrounds.
-private struct SolidTopEdge: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.scrollEdgeEffectStyle(.hard, for: .top)
-        } else {
-            content.toolbarBackground(.visible, for: .navigationBar)
         }
     }
 }
