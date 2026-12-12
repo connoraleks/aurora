@@ -626,6 +626,10 @@ struct AccountSheet: View {
                 NavigationStack {
                     PersonView(api: api, username: username)
                         .socialDestinations(api: api)
+                        // A title gives the sheet a real top bar, so the scroll view starts below
+                        // Done and the buttons. Without one, the folded Duo laid the header out
+                        // underneath them even before scrolling.
+                        .navigationTitle("Profile")
                         .toolbar {
                             ToolbarItem(placement: .topBarLeading) { Button("Done") { showsProfile = false } }
                         }
