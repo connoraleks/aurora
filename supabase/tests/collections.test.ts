@@ -72,3 +72,45 @@ describe("custom shelves", () => {
     expect(await db.admin("select * from public.collection_books where collection_id = $1", [shelf])).toHaveLength(0);
   });
 });
+
+describe("custom order", () => {
+  it("lets the owner reorder their shelves and the books on a shelf, and nobody else", async () => {
+    const [b1] = await db.admin<{ id: string }>("insert into public.books (title) values ('First') returning id");
+    const [b2] = await db.admin<{ id: string }>("insert into public.books (title) values ('Second') returning id");
+    const [{ id: entry }] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [b1.id]),
+    );
+    const [{ id: entry2 }] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [b2.id]),
+    );
+    const [{ id: a }] = await db.as(reader, (q) => q<{ id: string }>("insert into public.collections (name) values ('Order A') returning id"));
+    const [{ id: b }] = await db.as(reader, (q) => q<{ id: string }>("insert into public.collections (name) values ('Order B') returning id"));
+    await db.as(reader, (q) =>
+      q("insert into public.collection_books (collection_id, user_book_id) values ($1, $2), ($1, $3)", [a, entry, entry2]),
+    );
+
+    await db.as(reader, (q) => q("select public.reorder_collection_books($1, $2)", [a, [entry2, entry]]));
+    const books = await db.as(reader, (q) =>
+      q<{ user_book_id: string }>("select user_book_id from public.collection_books where collection_id = $1 order by position", [a]),
+    );
+    expect(books.map((r) => r.user_book_id)).toEqual([entry2, entry]);
+
+    await db.as(reader, (q) => q("select public.reorder_collections($1)", [[b, a]]));
+    const shelves = await db.as(reader, (q) =>
+      q<{ id: string }>("select id from public.collections where id = any($1) order by position", [[a, b]]),
+    );
+    expect(shelves.map((r) => r.id)).toEqual([b, a]);
+
+    // A friend can see the shelf but their reorder changes nothing.
+    await db.as(friend, (q) => q("select public.reorder_collection_books($1, $2)", [a, [entry, entry2]]));
+    await db.as(friend, (q) => q("select public.reorder_collections($1)", [[a, b]]));
+    const after = await db.as(reader, (q) =>
+      q<{ user_book_id: string }>("select user_book_id from public.collection_books where collection_id = $1 order by position", [a]),
+    );
+    expect(after.map((r) => r.user_book_id)).toEqual([entry2, entry]);
+    const shelvesAfter = await db.as(reader, (q) =>
+      q<{ id: string }>("select id from public.collections where id = any($1) order by position", [[a, b]]),
+    );
+    expect(shelvesAfter.map((r) => r.id)).toEqual([b, a]);
+  });
+});

@@ -76,7 +76,8 @@ struct ShelfView: View {
                             collections: shelf.collections,
                             present: Set(shelf.entries.map(\.id)),
                             selected: $selected,
-                            onNew: { newShelf = true }
+                            onNew: { newShelf = true },
+                            acceptsDrops: true
                         )
                         if let c = selectedShelf {
                             if let d = c.description, !d.isEmpty {
@@ -99,6 +100,8 @@ struct ShelfView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollContentBackground(.hidden)
+            .watchesBookDrags(bookActions)
+            .overlay(alignment: .bottom) { BookDropTray() }
             .background(AmbientBackground())
             .navigationTitle(mode == .discover ? "Discover" : selectedShelf?.name ?? "Library")
             .toolbarBackground(.hidden, for: .navigationBar)

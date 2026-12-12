@@ -30,6 +30,9 @@ final class BookActions {
     var removing: ShelfEntry?
     var toast: Toast?
     var error: String?
+    /// The book being dragged around the Library, while the status tray is up (BookDrag.swift).
+    var dragging: ShelfEntry?
+    @ObservationIgnored var endTask: Task<Void, Never>?
 
     @ObservationIgnored let api: AuroraAPI
     @ObservationIgnored weak var shelf: ShelfModel?
@@ -57,8 +60,7 @@ final class BookActions {
             await shelf?.refresh()
             guard error == nil else { return }
             Haptics.success()
-            show("Moved to \(Self.statusLabel(status))") { [weak self] in
-                guard let self else { return }
+            show("Moved to \(Self.statusLabel(status))") {
                 if previous == "finished" {
                     // Back to Read: the date sheet keeps the finish date honest.
                     if let fresh = self.shelf?.entry(id: entry.id) { self.sheet = .finishDate(fresh) }
@@ -87,8 +89,7 @@ final class BookActions {
             await shelf?.reloadCollections()
             guard error == nil else { return }
             Haptics.success()
-            show(on ? "Added to \(collection.name)" : "Taken off \(collection.name)") { [weak self] in
-                guard let self else { return }
+            show(on ? "Added to \(collection.name)" : "Taken off \(collection.name)") {
                 try? await self.api.setOnCollection(collection.id, entryId: entry.id, on: !on)
                 await self.shelf?.reloadCollections()
             }

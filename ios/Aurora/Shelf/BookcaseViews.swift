@@ -50,6 +50,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                             NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
                                 .buttonStyle(.plain)
                                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
+                .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
+                                .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
                             if item.id != section.entries.last?.id { RowDivider() }
                         }
                     }
@@ -65,6 +67,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
             NavigationLink(value: route(item)) { CoverTile(item: item, image: localCover(item), inApp: inApp(item)) }
                 .buttonStyle(.plain)
                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
+                .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
         }
         if eager {
             CoverGridLayout(minimum: 92, maximum: 150, spacing: 14, rowSpacing: 22) { tiles }
@@ -194,13 +197,20 @@ struct ShelfChips: View {
     let present: Set<UUID>
     @Binding var selected: UUID?
     var onNew: (() -> Void)?
+    /// Your own Library: shelf pills take dragged books.
+    var acceptsDrops = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("All books", count: total, on: selected == nil) { selected = nil }
                 ForEach(collections) { c in
-                    chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
+                    if acceptsDrops {
+                        chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
+                            .modifier(ShelfDropTarget(collection: c))
+                    } else {
+                        chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
+                    }
                 }
                 if let onNew {
                     Button(action: onNew) { Label("New shelf", systemImage: "plus") }
