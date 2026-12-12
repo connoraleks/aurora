@@ -226,6 +226,23 @@ struct PersonPage {
     /// Their custom shelves, visible to the same people as the shelf.
     let collections: [ShelfCollection]
     let goal: (year: Int, books: Int, finished: Int)?
+    /// Books this year and all time, streak and days read this week; nil when their privacy hides it.
+    let summary: ReaderSummary?
+}
+
+/// public.reader_summary(): the "Reading" panel on a profile.
+struct ReaderSummary: Decodable, Equatable {
+    let booksThisYear: Int
+    let booksAllTime: Int
+    let streak: Int
+    let daysThisWeek: Int
+
+    enum CodingKeys: String, CodingKey {
+        case booksThisYear = "books_this_year"
+        case booksAllTime = "books_all_time"
+        case streak
+        case daysThisWeek = "days_this_week"
+    }
 }
 
 struct ClubRef: Decodable, Identifiable, Hashable {
@@ -1097,6 +1114,12 @@ extension AuroraAPI {
             .execute()
             .count
         async let access: [Access] = client.rpc("profile_access", params: Params(p_user: person.id)).execute().value
+        struct SummaryParams: Encodable { let p_user: UUID; let p_tz: String }
+        // No row when their privacy settings hide their reading from this viewer.
+        async let summary: [ReaderSummary] = client
+            .rpc("reader_summary", params: SummaryParams(p_user: person.id, p_tz: TimeZone.current.identifier))
+            .execute()
+            .value
 
         let mine = Set(((try? await myClubs) ?? []).map(\.clubId))
         let f = (try? await friendship)?.first
@@ -1113,7 +1136,8 @@ extension AuroraAPI {
             sharedClubs: ((try? await theirClubs) ?? []).compactMap(\.club).filter { mine.contains($0.id) },
             shelf: (try? await shelf) ?? [],
             collections: (try? await collections) ?? [],
-            goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) }
+            goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) },
+            summary: (try? await summary)?.first
         )
     }
 

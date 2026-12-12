@@ -39,7 +39,10 @@ struct HomeView: View {
                     } else if !shelf.isLoading {
                         emptyHero
                     }
-                    if let stats = shelf.stats { ThisWeekCard(stats: stats) }
+                    if let stats = shelf.stats {
+                        NavigationLink(value: HomeRoute.stats) { ThisWeekCard(stats: stats, showsLink: true) }
+                            .buttonStyle(.plain)
+                    }
                     if shelf.reading.count > 1 { alsoReading }
                     if let clubs, !clubs.isEmpty { yourClubs(clubs) }
                     if !shelf.upNext.isEmpty { upNext }
@@ -59,6 +62,11 @@ struct HomeView: View {
             .navigationDestination(for: ShelfEntry.self) { entry in
                 BookDetailView(api: api, entryId: entry.id)
             }
+            .navigationDestination(for: HomeRoute.self) { route in
+                switch route {
+                case .stats: StatsView(api: api)
+                }
+            }
             .socialDestinations(api: api)
             .refreshable {
                 await shelf.refresh()
@@ -68,7 +76,15 @@ struct HomeView: View {
             .task { await loadSocial() }
             .task(id: shelf.reading.first?.id) { await loadBackdrop() }
             // A widget tap (aurora://book/<id>) lands here, possibly before the shelf has loaded.
-            .onChange(of: links.pending, initial: true) { openLinkedBook() }
+            .onChange(of: links.pending, initial: true) {
+                if links.pending == .stats {
+                    // A Stats widget tap (aurora://stats): stats is a page on Home now.
+                    path = NavigationPath([HomeRoute.stats])
+                    links.pending = nil
+                } else {
+                    openLinkedBook()
+                }
+            }
             .onChange(of: shelf.version) { openLinkedBook() }
             .sheet(item: $logging) { entry in
                 LogProgressSheet(api: api, entry: entry) { await shelf.refresh() }
@@ -439,9 +455,14 @@ struct ShelfRow: View {
     }
 }
 
-/// This week's bars plus the yearly goal, like the website's Home card.
+/// Pages Home pushes onto its own stack.
+enum HomeRoute: Hashable { case stats }
+
+/// This week's bars plus the yearly goal, like the website's Home card. On Home the whole
+/// card opens the full stats page.
 struct ThisWeekCard: View {
     let stats: ReadingStats
+    var showsLink = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -450,6 +471,14 @@ struct ThisWeekCard: View {
                 Spacer()
                 Text(DateFormatting.amount(pages: stats.thisWeek.pages, seconds: stats.thisWeek.seconds))
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+            if showsLink {
+                HStack(spacing: 4) {
+                    Text("See all stats")
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.accent)
             }
             Text(StatsCopy.streak(stats.streaks)).font(.footnote).foregroundStyle(Theme.inkMuted)
             WeekBars(days: stats.lastSevenDays, today: stats.today)

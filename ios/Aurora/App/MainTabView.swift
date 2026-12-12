@@ -9,7 +9,8 @@ struct MainTabView: View {
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
 
-    enum Tab: Hashable { case home, shelf, clubs, friends, stats }
+    /// Four tabs. Stats is a page behind Home's "This week" card and your own profile.
+    enum Tab: Hashable { case home, shelf, clubs, friends }
 
     init(api: AuroraAPI, incomingFile: Binding<URL?>) {
         self.api = api
@@ -31,9 +32,6 @@ struct MainTabView: View {
             FriendsView(api: api)
                 .tabItem { Label("Friends", systemImage: "person.2") }
                 .tag(Tab.friends)
-            StatsView(api: api)
-                .tabItem { Label("Stats", systemImage: "flame") }
-                .tag(Tab.stats)
         }
         .environment(shelf)
         .environment(\.auroraAPI, api)
@@ -55,8 +53,8 @@ struct MainTabView: View {
         .onChange(of: links.pending, initial: true) { _, route in
             switch route {
             case .stats:
-                selection = .stats
-                links.pending = nil
+                // HomeView pushes the stats page and clears the link.
+                selection = .home
             case .home:
                 selection = .home
                 links.pending = nil

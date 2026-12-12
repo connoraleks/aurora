@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A club's page, matching the website's /clubs/[id]: what the club is reading and where
-/// everyone is, up next, meetings with RSVPs, the book vote and polls, members, and for
-/// admins invites and reports.
+/// A club's page, matching the website's /clubs/[id], in four numbered sections that follow
+/// how a club runs: 1 this book (where everyone is), 2 the next meeting, 3 choosing the next
+/// book (vote, wishlists, polls, up next), 4 people (leaderboard, members, invites, reports).
 struct ClubView: View {
     let api: AuroraAPI
     let clubId: UUID
@@ -88,7 +88,7 @@ struct ClubView: View {
     private func content(_ club: AuroraAPI.ClubDetail) -> some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
-                Overline("Club")
+                Overline("Club · \(club.members.count) \(club.members.count == 1 ? "member" : "members")")
                 Text(club.name).font(Theme.display(34)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
                 if let d = club.description, !d.isEmpty {
                     Text(d).foregroundStyle(Theme.inkMuted)
@@ -97,30 +97,16 @@ struct ClubView: View {
             .padding(.top, 4)
 
             readingNow(club)
-            if !board.isEmpty {
-                SectionCard(title: "Leaderboard", subtitle: "This week") {
-                    LeaderboardView(rows: board, club: club, me: me)
-                }
-            }
             meetings(club)
             activity(club)
-            members(club)
-            if club.myRole.isAdmin {
-                HStack(spacing: 10) {
-                    Button("Invite people") { showsInvites = true }.buttonStyle(.pillSecondary)
-                    NavigationLink(value: ClubRoute.reports(club.id)) {
-                        Text(openReports > 0 ? "Reports (\(openReports))" : "Reports")
-                    }
-                    .buttonStyle(.pillSecondary)
-                }
-            }
+            people(club)
         }
     }
 
     // MARK: Reading now
 
     private func readingNow(_ club: AuroraAPI.ClubDetail) -> some View {
-        SectionCard(title: "Reading now") {
+        SectionCard(title: "1 · This book") {
             if club.myRole.isAdmin { CardAction("Choose a book") { choosingBook = true } }
         } content: {
             VStack(alignment: .leading, spacing: 20) {
@@ -130,7 +116,6 @@ struct ClubView: View {
                 } else {
                     EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
                 }
-                if !club.upNext.isEmpty { upNext(club) }
             }
         }
     }
@@ -227,7 +212,7 @@ struct ClubView: View {
     // MARK: Meetings
 
     private func meetings(_ club: AuroraAPI.ClubDetail) -> some View {
-        SectionCard(title: "Upcoming meetings") {
+        SectionCard(title: "2 · Next meeting") {
             HStack(spacing: 14) {
                 NavigationLink(value: ClubRoute.meetings(club.id)) { Text("All") }
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
@@ -260,8 +245,12 @@ struct ClubView: View {
 
     private func activity(_ club: AuroraAPI.ClubDetail) -> some View {
         let open = polls.filter(\.isOpen).prefix(2)
-        return SectionCard(title: "Club activity") {
+        return SectionCard(title: "3 · Choosing the next book") {
             VStack(alignment: .leading, spacing: 16) {
+                if !club.upNext.isEmpty {
+                    upNext(club)
+                    RowDivider()
+                }
                 NavigationLink(value: ClubRoute.vote(club.id)) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -323,21 +312,44 @@ struct ClubView: View {
         return "\(wishlists.count) \(wishlists.count == 1 ? "list" : "lists") brought"
     }
 
-    // MARK: Members
+    // MARK: People
+
+    private func people(_ club: AuroraAPI.ClubDetail) -> some View {
+        SectionCard(title: "4 · People") {
+            if club.myRole.isAdmin { CardAction("Invite") { showsInvites = true } }
+        } content: {
+            VStack(alignment: .leading, spacing: 16) {
+                if !board.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Leaderboard · this week").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                        LeaderboardView(rows: board, club: club, me: me)
+                    }
+                    RowDivider()
+                }
+                Text("Members · \(club.members.count)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                members(club)
+                if club.myRole.isAdmin {
+                    NavigationLink(value: ClubRoute.reports(club.id)) {
+                        Text(openReports > 0 ? "Reports (\(openReports))" : "Reports")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                }
+            }
+        }
+    }
 
     private func members(_ club: AuroraAPI.ClubDetail) -> some View {
-        SectionCard(title: "Members", subtitle: "\(club.members.count)") {
-            VStack(spacing: 0) {
-                ForEach(club.members) { m in
-                    if let profile = m.profile {
-                        PersonRowView(person: Person(id: m.userId, username: profile.username, displayName: profile.displayName, avatarUrl: profile.avatarUrl)) {
-                            if m.role != .member { TagBadge(text: m.role.rawValue, accent: m.role == .owner) }
-                        }
-                    } else {
-                        Text("Former member").font(.subheadline).foregroundStyle(Theme.inkFaint).padding(.vertical, 8)
+        VStack(spacing: 0) {
+            ForEach(club.members) { m in
+                if let profile = m.profile {
+                    PersonRowView(person: Person(id: m.userId, username: profile.username, displayName: profile.displayName, avatarUrl: profile.avatarUrl)) {
+                        if m.role != .member { TagBadge(text: m.role.rawValue, accent: m.role == .owner) }
                     }
-                    if m.id != club.members.last?.id { RowDivider() }
+                } else {
+                    Text("Former member").font(.subheadline).foregroundStyle(Theme.inkFaint).padding(.vertical, 8)
                 }
+                if m.id != club.members.last?.id { RowDivider() }
             }
         }
     }

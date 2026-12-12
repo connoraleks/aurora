@@ -6,29 +6,28 @@ struct StatsView: View {
     @Environment(SessionLog.self) private var sessions
     @State private var showsGoalEditor = false
 
+    /// Pushed from Home's "This week" card and from your own profile, so it has no stack of its own.
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                if let stats = shelf.stats {
-                    content(stats)
-                } else if shelf.isLoading || shelf.loadedAt == nil {
-                    ProgressView().padding(.top, 80)
-                } else {
-                    ContentUnavailableView("No stats yet", systemImage: "flame", description: Text("Log some reading and your streaks will show up here."))
-                        .padding(.top, 60)
-                }
+        ScrollView {
+            if let stats = shelf.stats {
+                content(stats)
+            } else if shelf.isLoading || shelf.loadedAt == nil {
+                ProgressView().padding(.top, 80)
+            } else {
+                ContentUnavailableView("No stats yet", systemImage: "flame", description: Text("Log some reading and your streaks will show up here."))
+                    .padding(.top, 60)
             }
-            .background(AmbientBackground())
-            .scrollContentBackground(.hidden)
-            .navigationTitle("Stats")
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .refreshable { await shelf.refresh() }
-            .task { await shelf.load() }
-            .sheet(isPresented: $showsGoalEditor) {
-                if let stats = shelf.stats {
-                    GoalEditor(api: api, year: stats.year.year, current: stats.goal?.target) {
-                        await shelf.refresh()
-                    }
+        }
+        .background(AmbientBackground())
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Stats")
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .refreshable { await shelf.refresh() }
+        .task { await shelf.load() }
+        .sheet(isPresented: $showsGoalEditor) {
+            if let stats = shelf.stats {
+                GoalEditor(api: api, year: stats.year.year, current: stats.goal?.target) {
+                    await shelf.refresh()
                 }
             }
         }
