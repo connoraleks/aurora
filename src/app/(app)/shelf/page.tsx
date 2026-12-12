@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bookcase } from "@/components/bookcase";
+import { LibraryTabs } from "@/components/library-tabs";
 import { Alert } from "@/components/ui/alert";
 import { NewShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -55,6 +56,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
 
   return (
     <>
+      <LibraryTabs active="books" />
       <PageHeader
         eyebrow="Library"
         title="Your books"
