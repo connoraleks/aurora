@@ -266,7 +266,7 @@ struct SettingsView: View {
         } header: {
             Text("Account")
         } footer: {
-            Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it."))
+            Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
         }
     }
 
