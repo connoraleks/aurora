@@ -143,6 +143,7 @@ final class AuthModel {
 
     func signOut() async {
         try? await client.auth.signOut()
+        ShelfModel.clearSnapshots()
         state = .signedOut
         hasPassword = false
     }

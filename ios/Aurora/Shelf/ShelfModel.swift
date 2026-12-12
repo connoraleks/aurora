@@ -27,6 +27,7 @@ final class ShelfModel {
 
     init(api: AuroraAPI) {
         self.api = api
+        restoreSnapshot()
     }
 
     var reading: [ShelfEntry] { entries.filter { $0.status == "reading" } }
@@ -40,6 +41,7 @@ final class ShelfModel {
     func load(force: Bool = false) async {
         if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < 60 { return }
         isLoading = entries.isEmpty
+        var didLoadShelf = false
         error = nil
         async let shelf = api.shelf()
         async let profile = api.myProfile()
@@ -54,14 +56,66 @@ final class ShelfModel {
             avatarUrl = me?.avatarUrl
             loadedAt = Date()
             refreshCoversIfNeeded()
+            didLoadShelf = true
         } catch {
             self.error = "Couldn't load your library. \(error.localizedDescription)"
         }
         // Before the custom shelves migration is deployed this fails; carry on without them.
         self.collections = (try? await collections) ?? self.collections
-        self.stats = try? await stats
+        // Keep the last stats on a failed refresh (offline) rather than blanking them.
+        if let fresh = try? await stats { self.stats = fresh }
         isLoading = false
         version += 1
+        if didLoadShelf { saveSnapshot() }
+    }
+
+    // MARK: - Last-seen copy, for an instant launch
+
+    /// What Home and Library showed last time, saved after each load so the next launch
+    /// draws it straight away and refreshes in the background, instead of a spinner.
+    private struct Snapshot: Codable {
+        var entries: [ShelfEntry]
+        var stats: ReadingStats?
+        var firstName: String
+        var username: String?
+        var displayName: String?
+        var avatarUrl: String?
+    }
+
+    nonisolated private static let snapshotDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("ShelfSnapshots", isDirectory: true)
+
+    /// One file per account, so a different sign-in never sees someone else's shelf.
+    private var snapshotURL: URL? {
+        guard let id = api.client.auth.currentUser?.id else { return nil }
+        return Self.snapshotDirectory.appendingPathComponent("\(id.uuidString.lowercased()).json")
+    }
+
+    private func restoreSnapshot() {
+        guard let url = snapshotURL, let data = try? Data(contentsOf: url),
+              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data)
+        else { return }
+        entries = snapshot.entries
+        stats = snapshot.stats
+        firstName = snapshot.firstName
+        username = snapshot.username
+        displayName = snapshot.displayName
+        avatarUrl = snapshot.avatarUrl
+    }
+
+    private func saveSnapshot() {
+        guard let url = snapshotURL else { return }
+        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl)
+        Task.detached(priority: .utility) {
+            guard let data = try? JSONEncoder().encode(snapshot) else { return }
+            try? FileManager.default.createDirectory(at: Self.snapshotDirectory, withIntermediateDirectories: true)
+            try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+    }
+
+    /// Forgets every saved shelf (sign-out, account deletion).
+    nonisolated static func clearSnapshots() {
+        try? FileManager.default.removeItem(at: snapshotDirectory)
     }
 
     /// Fixes wrong-edition covers (a translation's, large print) in the background, then
