@@ -60,6 +60,15 @@ struct MainTabView: View {
             case .home:
                 selection = .home
                 links.pending = nil
+            case .shelf:
+                selection = .shelf
+                links.pending = nil
+            case .clubs:
+                selection = .clubs
+                links.pending = nil
+            case .friends:
+                selection = .friends
+                links.pending = nil
             case .book:
                 // HomeView opens the book and clears the link.
                 selection = .home

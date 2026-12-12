@@ -11,6 +11,8 @@ final class DeepLinks {
         case stats
         /// An Aurora book id: Home opens it (the reader if the file is on this device).
         case book(UUID)
+        /// In-app only (Home's getting-started steps): switch to that tab.
+        case shelf, clubs, friends
     }
 
     var pending: Route?

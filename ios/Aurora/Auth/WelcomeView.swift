@@ -1,0 +1,140 @@
+import SwiftUI
+
+/// "Make it yours": the first screen after signing up, like the website's Welcome page.
+/// New accounts start with a name and username taken from the email address; this asks for
+/// real ones and marks setup done, which also lets friends find you in Find people.
+struct WelcomeView: View {
+    let api: AuroraAPI
+    let onDone: () -> Void
+    @Environment(AuthModel.self) private var auth
+
+    @State private var displayName = ""
+    @State private var username = ""
+    @State private var loaded = false
+    @State private var isSaving = false
+    @State private var error: String?
+    @FocusState private var focus: Field?
+
+    private enum Field { case name, username }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 8) {
+                    Circle().fill(Theme.aurora).frame(width: 18, height: 18)
+                    Text("Book Worms").font(Theme.display(20))
+                }
+                .foregroundStyle(Theme.ink)
+                .padding(.bottom, 12)
+
+                Text("Make it yours").font(Theme.display(34)).foregroundStyle(Theme.ink)
+                Text("This is how your friends and clubs will see you, and how they find you.")
+                    .foregroundStyle(Theme.inkMuted)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Your name").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                    TextField("First and last name", text: $displayName)
+                        .textContentType(.name)
+                        .focused($focus, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .username }
+                        .glassField()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Username").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                    HStack(spacing: 2) {
+                        Text("@").foregroundStyle(Theme.inkFaint)
+                        TextField("username", text: $username)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .textContentType(.username)
+                            .focused($focus, equals: .username)
+                            .submitLabel(.done)
+                            .onSubmit(save)
+                    }
+                    .glassField()
+                    Text(WelcomeRules.usernameHint).font(.caption).foregroundStyle(Theme.inkFaint)
+                }
+
+                if let error {
+                    Text(error).font(.callout).foregroundStyle(Theme.danger)
+                }
+
+                Button(action: save) {
+                    if isSaving { ProgressView().tint(Theme.primaryInk) } else { Text("Continue") }
+                }
+                .buttonStyle(.pillWide)
+                .disabled(isSaving || !loaded)
+                .padding(.top, 6)
+
+                Button("Sign out") { Task { await auth.signOut() } }
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(24)
+            .padding(.top, 24)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+        }
+        .background(AmbientBackground())
+        .scrollDismissesKeyboard(.interactively)
+        .task { await load() }
+    }
+
+    private func load() async {
+        if let me = try? await api.myProfile() {
+            username = me.username
+            // A name copied from the email address ("jane.doe92") isn't one; leave the box empty.
+            displayName = WelcomeRules.looksLikeEmailName(me.displayName, email: email) ? "" : me.displayName
+        }
+        loaded = true
+        focus = displayName.isEmpty ? .name : .username
+    }
+
+    private var email: String? {
+        if case .signedIn(_, let email) = auth.state { return email }
+        return nil
+    }
+
+    private func save() {
+        guard !isSaving else { return }
+        error = nil
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let handle = username.trimmingCharacters(in: .whitespaces).lowercased()
+        if let problem = WelcomeRules.problem(name: name, username: handle) {
+            error = problem
+            return
+        }
+        isSaving = true
+        Task {
+            do {
+                try await api.completeProfile(username: handle, displayName: name)
+                onDone()
+            } catch {
+                self.error = error is AccountError ? error.localizedDescription : "Couldn't save your profile. Try again."
+            }
+            isSaving = false
+        }
+    }
+}
+
+/// The website's rules for names and usernames (src/domain/usernames.ts).
+enum WelcomeRules {
+    static let usernameHint = "3 to 24 lowercase letters, numbers or underscores."
+
+    static func problem(name: String, username: String) -> String? {
+        if name.isEmpty { return "Add a name." }
+        if name.count > 60 { return "Keep your name under 60 characters." }
+        if username.range(of: "^[a-z0-9_]{3,24}$", options: .regularExpression) == nil {
+            return "Use 3 to 24 lowercase letters, numbers or underscores for your username."
+        }
+        return nil
+    }
+
+    /// New accounts get the part of the email before the @ as their name.
+    static func looksLikeEmailName(_ name: String, email: String?) -> Bool {
+        guard let local = email?.split(separator: "@").first else { return false }
+        return name.caseInsensitiveCompare(String(local)) == .orderedSame
+    }
+}

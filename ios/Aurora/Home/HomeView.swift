@@ -10,6 +10,9 @@ struct HomeView: View {
     @State private var path = NavigationPath()
     @State private var readingNow: [ReadingNow] = []
     @State private var cheers: [CheerReceived] = []
+    @State private var logging: ShelfEntry?
+    @State private var clubs: [ClubSummary]?
+    @State private var friendCount: Int?
     @Environment(DeepLinks.self) private var links
 
     var body: some View {
@@ -19,6 +22,9 @@ struct HomeView: View {
                     brandBar
                     header
                     ReadingNowStrip(rows: readingNow)
+                    if let clubs, let friendCount, !shelf.isLoading {
+                        GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0)
+                    }
                     if let current = shelf.reading.first {
                         ContinueReadingCard(
                             entry: current,
@@ -27,12 +33,15 @@ struct HomeView: View {
                             today: shelf.stats?.today
                         ) { local in
                             openBook = local
+                        } onLog: {
+                            logging = current
                         }
                     } else if !shelf.isLoading {
                         emptyHero
                     }
                     if let stats = shelf.stats { ThisWeekCard(stats: stats) }
                     if shelf.reading.count > 1 { alsoReading }
+                    if let clubs, !clubs.isEmpty { yourClubs(clubs) }
                     if !shelf.upNext.isEmpty { upNext }
                     if let error = shelf.error {
                         Text(error).font(.callout).foregroundStyle(Theme.danger)
@@ -61,6 +70,9 @@ struct HomeView: View {
             // A widget tap (aurora://book/<id>) lands here, possibly before the shelf has loaded.
             .onChange(of: links.pending, initial: true) { openLinkedBook() }
             .onChange(of: shelf.version) { openLinkedBook() }
+            .sheet(item: $logging) { entry in
+                LogProgressSheet(api: api, entry: entry) { await shelf.refresh() }
+            }
             .fullScreenCover(item: $openBook) { book in
                 ReaderView(book: book, library: library, sessions: sessions, api: api)
                     .onDisappear { Task { await shelf.refresh() } }
@@ -72,8 +84,13 @@ struct HomeView: View {
     private func loadSocial() async {
         async let r = api.readingNow()
         async let c = api.cheersForMe()
+        async let cl = api.myClubs()
+        async let f = api.friendsOverview()
         readingNow = (try? await r) ?? []
         cheers = (try? await c) ?? []
+        // Left nil on failure, so the getting-started card doesn't nag about steps already done.
+        if let list = try? await cl { clubs = list }
+        if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
     }
 
     private var cheersList: some View {
@@ -146,10 +163,38 @@ struct HomeView: View {
     private var emptyHero: some View {
         VStack(alignment: .leading, spacing: 12) {
             Overline("Nothing on the go")
-            Text("Add a book from the Shelf tab to start tracking it.")
+            Text("Add what you're reading now. Paper, Kindle and audiobooks all count; you log progress as you go.")
                 .foregroundStyle(Theme.inkMuted)
+            Button("Add a book") { links.pending = .shelf }
+                .buttonStyle(.pill)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+    }
+
+    private func yourClubs(_ clubs: [ClubSummary]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Your clubs").font(Theme.display(22)).foregroundStyle(Theme.ink)
+            VStack(spacing: 0) {
+                ForEach(clubs) { club in
+                    NavigationLink(value: ClubRoute.club(club.id)) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(club.name).font(.body.weight(.medium)).foregroundStyle(Theme.ink)
+                                Text("\(club.memberCount) \(club.memberCount == 1 ? "member" : "members")")
+                                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.inkFaint)
+                        }
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if club.id != clubs.last?.id { Divider().overlay(Theme.line) }
+                }
+            }
+        }
         .glassPanel()
     }
 
@@ -237,6 +282,52 @@ struct HomeView: View {
     }
 }
 
+/// First-day steps on Home: add a book, join a club, add a friend. Each step's button
+/// jumps to its tab; the card goes away once all three are done, or when dismissed.
+struct GettingStartedCard: View {
+    let hasBook: Bool
+    let hasClub: Bool
+    let hasFriend: Bool
+    @Environment(DeepLinks.self) private var links
+    @AppStorage("home.gettingStarted.dismissed") private var dismissed = false
+
+    var body: some View {
+        if !dismissed, !(hasBook && hasClub && hasFriend) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Getting started").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Button { dismissed = true } label: {
+                        Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                    }
+                    .accessibilityLabel("Hide getting started")
+                }
+                step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .shelf }
+                step("Join or start a club", detail: "Got an invite code? Use Join with a code.", done: hasClub, action: "Clubs") { links.pending = .clubs }
+                step("Add a friend", detail: "Friends see what you're reading and can cheer you on.", done: hasFriend, action: "Find") { links.pending = .friends }
+            }
+            .glassPanel()
+        }
+    }
+
+    private func step(_ title: String, detail: String, done: Bool, action: String, go: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundStyle(done ? Theme.accent : Theme.inkFaint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium)).foregroundStyle(done ? Theme.inkMuted : Theme.ink)
+                    .strikethrough(done, color: Theme.inkFaint)
+                if !done { Text(detail).font(.footnote).foregroundStyle(Theme.inkMuted) }
+            }
+            Spacer()
+            if !done {
+                Button(action, action: go).buttonStyle(.smallPill)
+            }
+        }
+    }
+}
+
 /// Home's hero: the current book, big, with a way back in.
 struct ContinueReadingCard: View {
     let entry: ShelfEntry
@@ -244,6 +335,8 @@ struct ContinueReadingCard: View {
     let estimate: ReadingStats.FinishEstimate?
     let today: String?
     var onRead: (LocalBook) -> Void
+    /// Opens the log sheet right here (the most common thing people do on Home).
+    var onLog: () -> Void = {}
     @Environment(LibraryStore.self) private var library
 
     var body: some View {
@@ -290,10 +383,13 @@ struct ContinueReadingCard: View {
                     }
                     .buttonStyle(.pill)
                 }
+                Button("Log progress", action: onLog)
+                    .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary))
+                Spacer(minLength: 0)
                 NavigationLink(value: entry) {
-                    Text(local == nil ? "Log progress" : "Details")
+                    Image(systemName: "info.circle").font(.title3).foregroundStyle(Theme.inkMuted)
                 }
-                .buttonStyle(.pillSecondary)
+                .accessibilityLabel("Book details")
             }
         }
         .glassPanel(padding: 22)
