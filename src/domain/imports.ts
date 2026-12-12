@@ -297,9 +297,11 @@ export function pickMatch(row: ImportRow, candidates: readonly BookCandidate[]):
 /** import_book()'s row: the export's reading details with the matched book's catalog details. */
 export function toImportPayload(row: ImportRow, match: { kind: MatchKind; candidate: BookCandidate | null }, source: ImportSource) {
   const c = match.candidate;
+  // A title match lends its ids, cover and year, but the name stays the reader's own: catalogs
+  // can hold an edition in another script or casing ("Death's end" by 刘慈欣 for Death's End by Cixin Liu).
   return {
-    title: c?.title ?? row.title,
-    authors: c && c.authors.length ? c.authors : row.authors,
+    title: row.title,
+    authors: row.authors.length ? row.authors : (c?.authors ?? []),
     isbn13: c ? (c.isbn13 ?? null) : row.isbn13,
     goodreads_id: source === "goodreads" ? row.sourceId : null,
     open_library_id: c?.openLibraryId ?? null,
