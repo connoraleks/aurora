@@ -5,6 +5,10 @@ import SwiftUI
 struct PersonView: View {
     let api: AuroraAPI
     let username: String
+    /// Set when shown as its own sheet (the account menu's profile). The sheet then has no
+    /// floating top bar: Done and the actions sit in a row above the header, because on the
+    /// folded iPhone Duo the bar covered the photo and name instead of pushing them down.
+    var onDone: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var page: PersonPage?
     @State private var loaded = false
@@ -19,6 +23,7 @@ struct PersonView: View {
 
     var body: some View {
         ScrollView {
+            if let onDone { sheetBar(onDone) }
             if let page {
                 content(page)
                     .padding(.horizontal, 20)
@@ -38,28 +43,10 @@ struct PersonView: View {
         // Content scrolling up under Done and the toolbar buttons gets a solid edge, so the
         // avatar and name never show through them (folded Duo, profile sheet).
         .modifier(SolidTopEdge())
+        .toolbar(onDone == nil ? .automatic : .hidden, for: .navigationBar)
         .toolbar {
-            if let page, page.canSeeShelf, !page.shelf.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) { BookcaseOptionsMenu(sort: $sort, layout: $layout) }
-            }
-            if let page, page.isMe {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                        Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
-                    }
-                    .accessibilityLabel("Share my profile")
-                }
-            }
-            if let page, !page.isMe {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Report", systemImage: "flag") { reporting = true }
-                        Button("Block", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
-                    } label: {
-                        Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
-                    }
-                    .accessibilityLabel("More")
-                }
+            if onDone == nil, let page {
+                ToolbarItemGroup(placement: .topBarTrailing) { actions(page) }
             }
         }
         .task { await load() }
@@ -73,6 +60,45 @@ struct PersonView: View {
             Text("You won't see each other anywhere in Book Worms, and any friendship ends. They aren't told.")
         }
         .errorAlert($error)
+    }
+
+    /// Bookcase sort/layout, share (your own) or report/block (someone else's).
+    @ViewBuilder
+    private func actions(_ page: PersonPage) -> some View {
+        if page.canSeeShelf, !page.shelf.isEmpty {
+            BookcaseOptionsMenu(sort: $sort, layout: $layout)
+        }
+        if page.isMe {
+            ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
+                Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
+            }
+            .accessibilityLabel("Share my profile")
+        } else {
+            Menu {
+                Button("Report", systemImage: "flag") { reporting = true }
+                Button("Block", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
+            } label: {
+                Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
+            }
+            .accessibilityLabel("More")
+        }
+    }
+
+    /// The sheet's own top row: Done on the left, the actions on the right. It scrolls with
+    /// the page, so nothing ever sits on top of the header.
+    private func sheetBar(_ onDone: @escaping () -> Void) -> some View {
+        HStack(spacing: 18) {
+            Button("Done", action: onDone)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+            Spacer()
+            if let page { actions(page).font(.title3) }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 900)
+        .frame(maxWidth: .infinity)
     }
 
     private func content(_ page: PersonPage) -> some View {
