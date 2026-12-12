@@ -20,6 +20,7 @@ struct SettingsView: View {
     let api: AuroraAPI
     @Environment(AuthModel.self) private var auth
     @Environment(\.dismiss) private var dismiss
+    @Environment(DeepLinks.self) private var links
 
     @State private var profile: EditableProfile?
     @State private var savedProfile: EditableProfile?
@@ -75,6 +76,8 @@ struct SettingsView: View {
                 }
             }
             .task { await load() }
+            // A "What's new" button was tapped: close Settings so the app can go there.
+            .onChange(of: links.pending) { _, route in if route != nil { dismiss() } }
             .onChange(of: photoItem) { _, item in if let item { upload(item) } }
             .sheet(isPresented: $showsGoalEditor) {
                 GoalEditor(api: api, year: year, current: goal) {
@@ -249,6 +252,7 @@ struct SettingsView: View {
                 LabeledContent("Signed in as", value: email)
             }
             Button(auth.hasPassword ? "Change password" : "Set a password") { showsPassword = true }
+            NavigationLink("What's new") { WhatsNewListView().environment(\.auroraAPI, api) }
             if let exportURL {
                 ShareLink("Share my data", item: exportURL)
             } else {

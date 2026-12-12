@@ -1,0 +1,129 @@
+/**
+ * "What's new": the big features of each update, with a one-line how-to and a button that
+ * goes straight to the feature. One list for the website and the iPhone app: the app reads it
+ * from GET /api/v1/whats-new, so changing the words here never needs an App Store update.
+ *
+ * Adding an update: put a new release at the TOP of `WHATS_NEW`. Keep it to 3-6 highlights
+ * that people will notice (fixes belong in the TestFlight notes). `liveAt` is when the last of
+ * its features merged to main: the website shows it from the next deploy, and the iPhone app
+ * only once the person runs a build made after that time (so nobody is told about something
+ * their app doesn't have yet). `ios/scripts/release-testflight.sh --whats-new` drafts one from
+ * the merged pull requests.
+ */
+
+/** Where an entry's button goes. Each platform maps these to its own screens. */
+export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "clubs", "stats", "settings"] as const;
+export type WhatsNewTarget = (typeof WHATS_NEW_TARGETS)[number];
+
+/** Icons both platforms can draw (SF Symbols on iPhone, line icons on the web). */
+export const WHATS_NEW_ICONS = ["sparkles", "download", "check", "people", "list", "bolt", "book", "star", "chart"] as const;
+export type WhatsNewIcon = (typeof WHATS_NEW_ICONS)[number];
+
+export type WhatsNewPlatform = "web" | "ios";
+
+export type WhatsNewItem = {
+  title: string;
+  /** One short sentence on how to use it. */
+  how: string;
+  icon: WhatsNewIcon;
+  action?: { label: string; to: WhatsNewTarget };
+  /** Leave out when it's on both (the usual case: web and iPhone stay at parity). */
+  platforms?: WhatsNewPlatform[];
+};
+
+export type WhatsNewRelease = {
+  /** Unique and increasing: the date, plus a letter for a second release that day. */
+  id: string;
+  /** ISO time the last of its features merged to main. */
+  liveAt: string;
+  items: WhatsNewItem[];
+};
+
+export const WHATS_NEW: WhatsNewRelease[] = [
+  {
+    id: "2026-12-12",
+    liveAt: "2026-12-12T23:40:00Z",
+    items: [
+      {
+        title: "Discover, with smarter picks",
+        how: "Tune your picks once, then tap More like this on any book you love.",
+        icon: "sparkles",
+        action: { label: "Open Discover", to: "discover" },
+      },
+      {
+        title: "Bring your Goodreads shelf",
+        how: "Export your library from Goodreads as a CSV, then pick the file here.",
+        icon: "download",
+        action: { label: "Import books", to: "import" },
+      },
+      {
+        title: "Already read",
+        how: "Find a book you finished before Book Worms and tap Already read. No progress needed.",
+        icon: "check",
+        action: { label: "Find a book", to: "find-book" },
+      },
+      {
+        title: "Run your club",
+        how: "Club settings now let you edit the club, add co-admins, hand it over or leave.",
+        icon: "people",
+        action: { label: "Your clubs", to: "clubs" },
+      },
+      {
+        title: "Chapters and notes",
+        how: "Log an audiobook by chapter, and add a note with any update.",
+        icon: "list",
+        action: { label: "Your library", to: "library" },
+      },
+      {
+        title: "Picks up where you left off",
+        how: "The app opens straight to the shelf you were last on.",
+        icon: "bolt",
+        platforms: ["ios"],
+      },
+    ],
+  },
+];
+
+/** "December 12, 2026": the same on the server and in every browser. */
+export function releaseLabel(release: Pick<WhatsNewRelease, "liveAt">): string {
+  return new Date(release.liveAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+/** How long after going live an update is still worth popping up (Settings always has it). */
+export const WHATS_NEW_SHOW_DAYS = 45;
+
+/** The releases this platform has, newest first, with only its items. */
+export function releasesFor(platform: WhatsNewPlatform, releases: WhatsNewRelease[] = WHATS_NEW): WhatsNewRelease[] {
+  return releases
+    .map((r) => ({ ...r, items: r.items.filter((i) => !i.platforms || i.platforms.includes(platform)) }))
+    .filter((r) => r.items.length > 0)
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+}
+
+/**
+ * The release to pop up, if any: the newest one that is live (for this app build), newer than
+ * the last one this device has seen, went live after the person joined (new members get
+ * Getting started instead) and isn't stale.
+ */
+export function releaseToShow(
+  releases: WhatsNewRelease[],
+  {
+    seenId,
+    joinedAt,
+    builtAt,
+    now = new Date(),
+  }: { seenId: string | null; joinedAt: string | null; builtAt?: Date | null; now?: Date },
+): WhatsNewRelease | null {
+  const cutoff = now.getTime() - WHATS_NEW_SHOW_DAYS * 86_400_000;
+  const joined = joinedAt ? Date.parse(joinedAt) : null;
+  const limit = Math.min(now.getTime(), builtAt ? builtAt.getTime() : Infinity);
+  for (const release of releases) {
+    const live = Date.parse(release.liveAt);
+    if (live > limit) continue; // not in this build (or not deployed yet)
+    if (seenId && release.id <= seenId) return null; // newest available is already seen
+    if (live < cutoff) return null;
+    if (joined !== null && live <= joined) return null;
+    return release;
+  }
+  return null;
+}
