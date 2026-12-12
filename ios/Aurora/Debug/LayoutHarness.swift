@@ -56,7 +56,7 @@ private struct HarnessAccountSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") {} } }
             .navigationDestination(isPresented: mode == "push" ? $showsProfile : .constant(false)) {
-                PersonView(api: LayoutHarness.api, username: "connoraleks", sheetTopClearance: 60, preview: LayoutHarness.page)
+                PersonView(api: LayoutHarness.api, username: "connoraleks", preview: LayoutHarness.page)
             }
         }
         .presentationDetents([.medium, .large], selection: $detent)

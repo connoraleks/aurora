@@ -5,11 +5,6 @@ import SwiftUI
 struct PersonView: View {
     let api: AuroraAPI
     let username: String
-    /// Set inside the account sheet: the page ignores the top safe area and keeps this much
-    /// room for the sheet's back and share buttons itself. On the iPhone Duo (status bar in
-    /// a side column) the sheet's top inset comes out about a status bar short, so the bar
-    /// covered the photo and name, or a hidden bar's content was shifted up and clipped.
-    var sheetTopClearance: CGFloat? = nil
     /// Debug layout harness only: show this page instead of loading one.
     var preview: PersonPage? = nil
     @Environment(\.dismiss) private var dismiss
@@ -26,24 +21,20 @@ struct PersonView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                if let sheetTopClearance { Color.clear.frame(height: sheetTopClearance) }
-                if let page {
-                    content(page)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
-                        .padding(.bottom, 32)
-                        .frame(maxWidth: 900)
-                        .frame(maxWidth: .infinity)
-                } else if loaded {
-                    ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
-                        .padding(.top, 60)
-                } else {
-                    ProgressView().padding(.top, 80)
-                }
+            if let page {
+                content(page)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: 900)
+                    .frame(maxWidth: .infinity)
+            } else if loaded {
+                ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
+                    .padding(.top, 60)
+            } else {
+                ProgressView().padding(.top, 80)
             }
         }
-        .ignoresSafeArea(.container, edges: sheetTopClearance == nil ? [] : .top)
         .background(AmbientBackground())
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
@@ -225,7 +216,7 @@ struct PersonView: View {
                 if let d = chosen?.description, !d.isEmpty {
                     Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 }
-                BookcaseSectionsView(sections: sections(page, shelf: chosen), layout: layout, route: { BookRoute(bookId: $0.book.id) })
+                BookcaseSectionsView(sections: sections(page, shelf: chosen), layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true)
             }
         }
     }
