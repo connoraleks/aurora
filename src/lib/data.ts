@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { mergeChapters, type Chapter, type ChapterLists } from "@/domain/chapters";
 import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_COLUMNS, type UserSettings } from "@/domain/settings";
+import type { BoardEntry } from "@/domain/achievements";
 import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -897,6 +898,8 @@ export interface PersonPage {
   goal: { year: number; books: number; finished: number } | null;
   /** Books this year and all time, current streak, days read this week (null when hidden from the viewer). */
   summary: ReaderSummary | null;
+  /** Trophy case from achievement_board(): empty when their reading is hidden from the viewer. */
+  achievements: BoardEntry[];
 }
 
 export interface ReaderSummary {
@@ -919,7 +922,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
-  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections, summary] = await Promise.all([
+  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections, summary, achievements] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -947,6 +950,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     loadCollections(supabase, person.id),
     // Returns no row when their privacy settings hide their reading from the viewer.
     supabase.rpc("reader_summary", { p_user: person.id, p_tz: timeZone }).maybeSingle<ReaderSummary>(),
+    // Same rule: nothing for someone whose reading the viewer can't see.
+    supabase.rpc("achievement_board", { p_user: person.id, p_tz: timeZone }),
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
@@ -971,6 +976,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     ),
     goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
     summary: summary.data ?? null,
+    achievements: ((achievements.data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) })),
   };
 }
 

@@ -23,6 +23,8 @@ export const tokens = {
       glow: ["#7a3b2a", "#3b3a6b", "#6b4a1f"],
     },
     aurora: ["#e8a44a", "#d9645a", "#7b5ea7"],
+    /** Achievement stamp metals, the same in both themes. */
+    stamp: { bronze: "#c98a5a", silver: "#c9c4bb", gold: "#e8c26a" },
   },
   radius: { sm: 6, md: 10, lg: 16, xl: 24, "2xl": 28, pill: 999 },
   font: { display: "Fraunces", sans: "Inter" },

@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { ReportButton } from "@/components/report-button";
 import { Bookcase } from "@/components/bookcase";
 import { ShareLinkButton } from "@/components/share-link-button";
+import { TrophyCase } from "@/components/trophy-case";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
+import { describe, showcase } from "@/domain/achievements";
 import { countLabel, parseSort, parseView } from "@/domain/bookcase";
 import { getPerson } from "@/lib/data";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
@@ -25,6 +27,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   if (!page) notFound();
   const { person, isMe, friendship, sharedClubs, shelf, collections, canSeeShelf, acceptsFriendRequests } = page;
   const read = shelf.filter((e) => e.status === "finished").length;
+  const achievements = page.achievements.map(describe);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -123,6 +126,15 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             </CardBody>
           </Card>
         </section>
+      )}
+
+      {achievements.length > 0 && (
+        <TrophyCase
+          views={achievements}
+          front={showcase(achievements)}
+          isMe={isMe}
+          firstName={person.display_name.split(" ")[0]}
+        />
       )}
 
       <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">

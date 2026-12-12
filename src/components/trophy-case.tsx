@@ -1,0 +1,175 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { pinAchievementAction } from "@/app/(app)/achievement-actions";
+import { CATEGORY_TITLES, type AchievementCategory, type AchievementView } from "@/domain/achievements";
+import { AchievementStamp } from "./achievement-stamp";
+import { Button } from "./ui/button";
+import { Card, CardBody } from "./ui/card";
+import { ProgressBar } from "./ui/progress";
+
+const ORDER: AchievementCategory[] = ["milestones", "range", "hidden"];
+
+/**
+ * A reader's achievements on their profile: three to show off up front, then every
+ * achievement as a stamp with progress toward its next level. Tap one for details; on your
+ * own profile you can pin it to the front.
+ */
+export function TrophyCase({
+  views,
+  front,
+  isMe,
+  firstName,
+}: {
+  views: AchievementView[];
+  /** The three shown up front (pinned first, then newest). */
+  front: AchievementView[];
+  isMe: boolean;
+  firstName: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const earned = views.filter((v) => v.earned).length;
+  const listed = isMe ? views : views.filter((v) => v.earned);
+  const detail = views.find((v) => v.key === selected) ?? null;
+
+  return (
+    <section aria-labelledby="achievements-title">
+      <Card>
+        <CardBody className="flex flex-col gap-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="achievements-title" className="font-display text-xl font-semibold tracking-tight">
+              Achievements
+            </h2>
+            <span className="text-sm text-ink-faint">
+              {earned} earned
+            </span>
+          </div>
+
+          {front.length === 0 ? (
+            <p className="text-sm text-ink-muted">
+              {isMe ? "Log some reading to earn your first stamp." : `${firstName} hasn't earned any yet.`}
+            </p>
+          ) : (
+            <ul className="grid grid-cols-3 gap-3">
+              {front.map((v) => (
+                <li key={v.key}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(v.key)}
+                    className="flex w-full flex-col items-center gap-2 rounded-xl p-2 text-center transition-colors hover:bg-surface-sunken"
+                  >
+                    <AchievementStamp glyph={v.glyph} tone={v.tone} size={72} />
+                    <span className="text-sm font-semibold text-ink">{v.name}</span>
+                    {v.levelCount > 1 && <span className="text-xs text-ink-faint">Level {v.level} of {v.levelCount}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {detail && <Detail view={detail} isMe={isMe} onClose={() => setSelected(null)} />}
+
+          {listed.length > front.length && (
+            <div className="flex flex-col gap-4">
+              <Button variant="ghost" size="sm" className="self-start" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+                {open ? "Hide" : isMe ? "See all achievements" : "See all"}
+              </Button>
+              {open &&
+                ORDER.map((category) => {
+                  const items = listed.filter((v) => v.category === category);
+                  if (items.length === 0) return null;
+                  return (
+                    <div key={category} className="flex flex-col gap-2">
+                      <h3 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">{CATEGORY_TITLES[category]}</h3>
+                      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {items.map((v) => (
+                          <li key={v.key}>
+                            <button
+                              type="button"
+                              onClick={() => setSelected(v.key)}
+                              className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-surface-sunken"
+                            >
+                              <AchievementStamp glyph={v.glyph} tone={v.tone} size={44} />
+                              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                                <span className="text-sm font-semibold text-ink">
+                                  {v.name}
+                                  {v.levelCount > 1 && v.level > 0 && (
+                                    <span className="font-normal text-ink-faint"> · level {v.level}</span>
+                                  )}
+                                </span>
+                                {v.next && isMe ? (
+                                  <>
+                                    <span className="truncate text-xs text-ink-muted">{v.next.goal}</span>
+                                    <ProgressBar value={v.next.fraction * 100} label={`${v.name} progress`} className="h-1" />
+                                  </>
+                                ) : (
+                                  <span className="truncate text-xs text-ink-muted">{v.earnedText ?? v.next?.goal}</span>
+                                )}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+    </section>
+  );
+}
+
+function Detail({ view, isMe, onClose }: { view: AchievementView; isMe: boolean; onClose: () => void }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div role="dialog" aria-label={view.name} className="flex items-start gap-4 rounded-xl border border-line bg-surface-sunken p-4">
+      <AchievementStamp glyph={view.glyph} tone={view.tone} size={64} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <p className="font-display text-lg font-semibold text-ink">{view.name}</p>
+        {view.earnedText && <p className="text-sm text-ink">{view.earnedText}</p>}
+        {view.earnedAt && (
+          <p className="text-xs text-ink-faint">
+            Earned {new Date(view.earnedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
+          </p>
+        )}
+        {view.next && (
+          <div className="flex flex-col gap-1 pt-1">
+            <p className="text-sm text-ink-muted">
+              {view.earned ? "Next: " : ""}
+              {view.next.goal}
+            </p>
+            <ProgressBar value={view.next.fraction * 100} label={`${view.name} progress`} />
+            <p className="text-xs text-ink-faint tabular-nums">
+              {Math.floor(view.next.value).toLocaleString()} of {view.next.target.toLocaleString()}
+            </p>
+          </div>
+        )}
+        {error && <p className="text-sm text-danger">{error}</p>}
+        <div className="flex gap-2 pt-1">
+          {isMe && view.earned && (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-busy={pending}
+              onClick={() =>
+                start(async () => {
+                  const result = await pinAchievementAction(view.key, !view.pinned);
+                  setError(result.error ?? null);
+                })
+              }
+            >
+              {view.pinned ? "Unpin" : "Pin to front"}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

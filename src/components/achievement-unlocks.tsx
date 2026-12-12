@@ -1,0 +1,109 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { markAchievementsSeenAction, syncAchievementsAction, type Unlock } from "@/app/(app)/achievement-actions";
+import { ACHIEVEMENTS, tone, unlockTitle } from "@/domain/achievements";
+import { AchievementStamp } from "./achievement-stamp";
+import { Button } from "./ui/button";
+
+// Checking runs a few queries, so not more than this often while moving between pages.
+const MIN_GAP_MS = 20_000;
+
+/**
+ * Awards achievements as the reader moves around the app and stamps each new one on screen.
+ * Everything earned before achievements existed arrives at once on the first check and is
+ * shown as one summary instead of a stamp each.
+ */
+export function AchievementUnlocks() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const last = useRef(0);
+  const [queue, setQueue] = useState<Unlock[]>([]);
+  const [summary, setSummary] = useState<Unlock[] | null>(null);
+
+  useEffect(() => {
+    if (queue.length > 0 || summary) return;
+    if (Date.now() - last.current < MIN_GAP_MS) return;
+    last.current = Date.now();
+    let cancelled = false;
+    syncAchievementsAction()
+      .then((unseen) => {
+        if (cancelled || unseen.length === 0) return;
+        const fresh = unseen.filter((u) => !u.backfilled);
+        const backfill = unseen.filter((u) => u.backfilled);
+        if (backfill.length > 0) setSummary(backfill);
+        setQueue(fresh);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // Re-check on navigation (pathname), e.g. after logging progress and going back Home.
+  }, [pathname, queue.length, summary]);
+
+  const finish = () => {
+    void markAchievementsSeenAction().then(() => router.refresh());
+  };
+
+  const current = summary ? null : queue[0];
+  if (!summary && !current) return null;
+
+  const dismiss = () => {
+    if (summary) {
+      setSummary(null);
+      if (queue.length === 0) finish();
+      return;
+    }
+    const rest = queue.slice(1);
+    setQueue(rest);
+    if (rest.length === 0) finish();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="unlock-title">
+      <div className="glass flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl px-6 py-8 text-center shadow-[var(--shadow-md)]">
+        {summary ? (
+          <>
+            <div className="flex -space-x-4">
+              {summary.slice(0, 3).map((u) => (
+                <AchievementStamp
+                  key={`${u.key}-${u.level}`}
+                  glyph={ACHIEVEMENTS[u.key]?.glyph ?? "✦"}
+                  tone={u.yearly ? "gold" : tone(u.level, u.levelCount)}
+                  size={72}
+                  className="animate-stamp-in"
+                />
+              ))}
+            </div>
+            <h2 id="unlock-title" className="font-display text-2xl font-semibold text-ink">
+              You&apos;ve earned {new Set(summary.map((u) => u.key)).size} achievements
+            </h2>
+            <p className="text-sm text-ink-muted">
+              Book Worms now has achievements, and your reading so far already counts. Find them on your profile.
+            </p>
+          </>
+        ) : (
+          current && (
+            <>
+              <AchievementStamp
+                glyph={ACHIEVEMENTS[current.key]?.glyph ?? "✦"}
+                tone={current.yearly ? "gold" : tone(current.level, current.levelCount)}
+                size={128}
+                className="animate-stamp-in"
+              />
+              <p className="text-xs font-semibold tracking-wide text-ink-muted uppercase">Achievement unlocked</p>
+              <h2 id="unlock-title" className="font-display text-2xl font-semibold text-ink">
+                {unlockTitle(current.key, current.level, current.levelCount, current.yearly)}
+              </h2>
+              <p className="text-sm text-ink-muted">{current.text}</p>
+            </>
+          )
+        )}
+        <Button onClick={dismiss} autoFocus>
+          {summary || queue.length <= 1 ? "Nice" : "Next"}
+        </Button>
+      </div>
+    </div>
+  );
+}

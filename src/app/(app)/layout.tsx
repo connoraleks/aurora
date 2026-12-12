@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
 import { AccountMenu } from "@/components/account-menu";
+import { AchievementUnlocks } from "@/components/achievement-unlocks";
 import { AccountThemeButton } from "@/components/account-theme";
 import { AccountThemeSync } from "@/components/theme-toggle";
 import { TimeZoneSync } from "@/components/time-zone-sync";
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       style={{ "--backdrop-scale": backdropScale(settings) } as CSSProperties}
     >
       <TimeZoneSync />
+      <AchievementUnlocks />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
       <header className="sticky top-0 z-10 bg-bg/60 backdrop-blur-xl sm:bg-transparent sm:backdrop-blur-none">
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
