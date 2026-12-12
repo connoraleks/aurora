@@ -6,7 +6,7 @@ struct BookSeriesInfo: Decodable, Equatable {
     let seriesSlug: String?
     let seriesPosition: Double?
     let seriesCount: Int?
-    let hardcoverSeriesId: Int?
+    let hardcoverSeriesId: LooseID?
 
     enum CodingKeys: String, CodingKey {
         case seriesName = "series_name", seriesSlug = "series_slug", seriesPosition = "series_position"
@@ -53,7 +53,7 @@ extension AuroraAPI {
         let siblings: [SeriesSibling] = try await client
             .from("books")
             .select("id, title, series_position")
-            .eq("hardcover_series_id", value: seriesId)
+            .eq("hardcover_series_id", value: seriesId.value)
             .neq("id", value: bookId.uuidString)
             .order("series_position", ascending: true, nullsFirst: false)
             .limit(12)

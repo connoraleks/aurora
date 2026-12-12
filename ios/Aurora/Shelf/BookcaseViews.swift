@@ -30,12 +30,17 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(section.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
                     Spacer()
-                    Text(Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
+                    if section.summary == nil {
+                        Text(Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
+                if let summary = section.summary {
+                    Text(summary).font(.footnote).foregroundStyle(Theme.inkMuted).padding(.top, -8)
+                }
                 if layout == .covers {
-                    coverGrid(section.entries)
+                    coverGrid(section.entries, missing: section.missing, numbered: section.summary != nil)
                         // The shelf the covers stand on.
                         .padding(.bottom, 6)
                         .overlay(alignment: .bottom) {
@@ -46,7 +51,21 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         ForEach(section.entries) { item in
                             NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
                                 .buttonStyle(.plain)
-                            if item.id != section.entries.last?.id { RowDivider() }
+                            if item.id != section.entries.last?.id || !section.missing.isEmpty { RowDivider() }
+                        }
+                        ForEach(section.missing) { book in
+                            NavigationLink(value: BookRoute(bookId: book.id)) {
+                                HStack {
+                                    Text("\(book.position.map { "#\(seriesNumber($0)) " } ?? "")\(book.title)")
+                                        .font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                                    Spacer()
+                                    Text("+ Add").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                }
+                                .padding(.vertical, 10)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if book.id != section.missing.last?.id { RowDivider() }
                         }
                     }
                     .glassPanel(padding: 14)
@@ -56,10 +75,19 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     }
 
     @ViewBuilder
-    private func coverGrid(_ entries: [Item]) -> some View {
-        let tiles = ForEach(entries) { item in
-            NavigationLink(value: route(item)) { CoverTile(item: item, image: localCover(item), inApp: inApp(item)) }
+    private func coverGrid(_ entries: [Item], missing: [MissingSeriesBook] = [], numbered: Bool = false) -> some View {
+        let tiles = Group {
+            ForEach(entries) { item in
+                NavigationLink(value: route(item)) {
+                    CoverTile(item: item, image: localCover(item), inApp: inApp(item),
+                              number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil)
+                }
                 .buttonStyle(.plain)
+            }
+            ForEach(missing) { book in
+                NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
+                    .buttonStyle(.plain)
+            }
         }
         if eager {
             CoverGridLayout(minimum: 92, maximum: 150, spacing: 14, rowSpacing: 22) { tiles }
@@ -120,11 +148,16 @@ private struct CoverTile<Item: BookcaseItem>: View {
     let item: Item
     let image: UIImage?
     var inApp = false
+    /// The book's number in its series, when sorting by series.
+    var number: Double? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL)
                 .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
+            if let number {
+                Text("#\(seriesNumber(number))").font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
+            }
             if item.status == "reading" {
                 AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
             } else if let rating = item.rating {
@@ -139,6 +172,7 @@ private struct CoverTile<Item: BookcaseItem>: View {
 
     private var accessibility: String {
         var parts = [item.bookcaseTitle]
+        if let number { parts.append("book \(seriesNumber(number))") }
         if let author = item.bookcaseAuthors.first { parts.append("by \(author)") }
         if item.status == "reading" { parts.append("\(Int(item.progressPercent.rounded()))% read") }
         if let rating = item.rating { parts.append(Review.formatStars(rating)) }

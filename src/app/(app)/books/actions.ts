@@ -6,6 +6,7 @@ import { z } from "zod";
 import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, sameAudioEdition } from "@/domain/chapters";
 import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode } from "@/domain/progress";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
+import { parseSeriesFix } from "@/domain/series-shelf";
 import { getBookChapters } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -368,6 +369,22 @@ export async function updateShelfAction(formData: FormData) {
   revalidatePath(`/books/${parsed.bookId}`);
   revalidatePath("/shelf");
   revalidatePath("/home");
+}
+
+/** The reader's series fix for their copy: a series and number, "not in a series", or back to the book's. */
+export async function setSeriesAction(formData: FormData) {
+  const shelfId = z.uuid().parse(formData.get("shelfId"));
+  const bookId = z.uuid().parse(formData.get("bookId"));
+  const fix = parseSeriesFix({
+    mode: String(formData.get("mode") ?? "set"),
+    name: formData.get("seriesName")?.toString() ?? null,
+    position: formData.get("seriesPosition")?.toString() ?? null,
+  });
+  if ("error" in fix) return;
+  const supabase = await createClient();
+  await supabase.from("user_books").update(fix).eq("id", shelfId);
+  revalidatePath(`/books/${bookId}`);
+  revalidatePath("/shelf");
 }
 
 export async function removeFromShelfAction(formData: FormData) {

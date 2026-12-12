@@ -25,6 +25,9 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
     let book: Book
     /// The reader's own cover art for this copy (nil: the book's cover).
     let ownCoverUrl: String?
+    /// The reader's series fix for this copy: nil = the book's, "" = not in a series.
+    var seriesName: String?
+    var seriesPosition: Double?
 
     /// The cover to show for this copy: the reader's pick, else the book's.
     var coverUrl: String? { ownCoverUrl ?? book.coverUrl }
@@ -35,11 +38,21 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         let authors: [String]
         let coverUrl: String?
         let isbn13: String?
+        var subtitle: String?
+        /// Series from the catalog (a Hardcover import).
+        var seriesName: String?
+        var seriesPosition: Double?
+        var seriesCount: Int?
+        var hardcoverSeriesId: LooseID?
 
         enum CodingKeys: String, CodingKey {
             case id, title, authors
             case coverUrl = "cover_url"
-            case isbn13
+            case isbn13, subtitle
+            case seriesName = "series_name"
+            case seriesPosition = "series_position"
+            case seriesCount = "series_count"
+            case hardcoverSeriesId = "hardcover_series_id"
         }
     }
 
@@ -58,6 +71,8 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         case updatedAt = "updated_at"
         case book
         case ownCoverUrl = "cover_url"
+        case seriesName = "series_name"
+        case seriesPosition = "series_position"
     }
 }
 
@@ -120,7 +135,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, spoiler_shield, updated_at, cover_url, book:books(id, title, authors, cover_url, isbn13)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, spoiler_shield, updated_at, cover_url, series_name, series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id

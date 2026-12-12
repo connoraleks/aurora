@@ -30,6 +30,8 @@ struct ShelfView: View {
     @State private var error: String?
     @State private var mode: LibraryMode = .books
     @State private var discoverID = UUID()
+    /// Books of your series that you don't have yet, for "+ Add" slots when sorting by series.
+    @State private var seriesGaps: [String: [MissingSeriesBook]] = [:]
     @Environment(DeepLinks.self) private var links
 
     enum LibraryMode: String, CaseIterable {
@@ -45,7 +47,7 @@ struct ShelfView: View {
             let entries = Bookcase.sort(c.entryIds.compactMap { byId[$0] }, by: sort)
             return entries.isEmpty ? [] : [Bookcase.Section(id: c.id.uuidString, title: c.name, entries: entries)]
         }
-        return Bookcase.sections(shelf.entries, sort: sort)
+        return Bookcase.sections(shelf.entries, sort: sort, missing: seriesGaps)
     }
 
     var body: some View {
@@ -102,6 +104,10 @@ struct ShelfView: View {
             .task {
                 await shelf.load()
                 await loadCheckCount()
+            }
+            .task(id: sort == .series ? shelf.version : -1) {
+                guard sort == .series, !shelf.entries.isEmpty else { return }
+                if let gaps = try? await api.seriesGaps(for: shelf.entries) { seriesGaps = gaps }
             }
             .onChange(of: links.pending, initial: true) {
                 if links.pending == .discover {
