@@ -1,12 +1,18 @@
-# XcodeGen spec for the Aurora iOS app. Generate the Xcode project with:
-#   brew install xcodegen && xcodegen generate
-# The generated Aurora.xcodeproj is not committed; this file is the source of truth.
+# XcodeGen spec for the Aurora iOS app.
+#
+# Aurora.xcodeproj is generated from this file AND committed, so a fresh clone or a `git pull`
+# opens in Xcode with no extra step. Source folders are Xcode "synchronized folders": a Swift
+# file added to Aurora/, Shared/, AuroraWidgets/ or AuroraTests/ is built automatically, with
+# no project change. Only re-run `xcodegen generate` (and commit the result) after editing
+# this file, e.g. a new target, package, build setting or Info.plist key.
 name: Aurora
 options:
   bundleIdPrefix: com.connoraleks
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
+  # Folders are synchronized with disk, so new files need no regeneration.
+  defaultSourceDirectoryType: syncedFolder
   developmentLanguage: en
   # Stamps the generated project as checked by this Xcode, so it stops offering
   # "Update to recommended settings" (changes made that way are lost on the next generate).
