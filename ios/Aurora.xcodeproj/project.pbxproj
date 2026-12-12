@@ -44,26 +44,24 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		3CD536539F251B391C82D31E /* AuroraWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AuroraWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		3CD536539F251B391C82D31E /* AuroraWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AuroraWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		76C4B6A90235C4898C67A921 /* Aurora.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Aurora.xcconfig; sourceTree = "<group>"; };
-		A078D712EDB91254FB4C65EB /* Aurora.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Aurora.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A078D712EDB91254FB4C65EB /* Aurora.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aurora.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E86023BEDFE6123A758422C1 /* AuroraTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AuroraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		EE97E396F92F2E4CB31CB3FF /* ReaderKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ReaderKit; path = Packages/ReaderKit; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		BFFFAC0B0378A185D0009B2F /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		BFFFAC0B0378A185D0009B2F /* Exceptions for "AuroraWidgets" folder in "AuroraWidgets" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				AuroraWidgets.entitlements,
 				Info.plist,
 			);
 			target = D96C476148C6407E6FDCCA54 /* AuroraWidgets */;
 		};
-		FD0FEE5BFF90C807D3F06B4A /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		FD0FEE5BFF90C807D3F06B4A /* Exceptions for "Aurora" folder in "Aurora" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Aurora.entitlements,
 				Info.plist,
 			);
 			target = 42A5C0E29A2F7401AE1DAAA6 /* Aurora */;
@@ -73,21 +71,13 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		23904D244856ECC368BC430A /* AuroraTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = AuroraTests;
 			sourceTree = "<group>";
 		};
 		29C0AB56D7DF64055C2AB04B /* AuroraWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				BFFFAC0B0378A185D0009B2F /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
+				BFFFAC0B0378A185D0009B2F /* Exceptions for "AuroraWidgets" folder in "AuroraWidgets" target */,
 			);
 			path = AuroraWidgets;
 			sourceTree = "<group>";
@@ -95,21 +85,13 @@
 		4B822B94940C18E48E66234C /* Aurora */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				FD0FEE5BFF90C807D3F06B4A /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
+				FD0FEE5BFF90C807D3F06B4A /* Exceptions for "Aurora" folder in "Aurora" target */,
 			);
 			path = Aurora;
 			sourceTree = "<group>";
 		};
 		6993585D3C739AD3F96FA71B /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = Shared;
 			sourceTree = "<group>";
 		};
