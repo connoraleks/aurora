@@ -1,0 +1,205 @@
+import SwiftUI
+
+/// Who can do what to whom in a club. Mirrors src/domain/club-roles.ts and the database rules.
+enum ClubPermissions {
+    static func canLeave(_ me: ClubRole) -> Bool { me != .owner }
+    static func canRemove(_ me: ClubRole, _ them: ClubRole) -> Bool {
+        guard them != .owner else { return false }
+        return me == .owner || (me == .admin && them == .member)
+    }
+    static func canChangeRole(_ me: ClubRole, _ them: ClubRole) -> Bool { me == .owner && them != .owner }
+    static func canEditClub(_ me: ClubRole) -> Bool { me != .member }
+}
+
+/// Club settings, matching the website's /clubs/[id]/settings: name and description,
+/// members and roles, handing the club over, leaving or deleting it.
+struct ClubSettingsView: View {
+    let api: AuroraAPI
+    let club: AuroraAPI.ClubDetail
+    let me: UUID?
+    let onChanged: () async -> Void
+    /// Called after leaving or deleting: the club page closes too.
+    let onGone: () -> Void
+    @State private var name: String
+    @State private var details: String
+    @State private var savedNote: String?
+    @State private var working = false
+    @State private var error: String?
+    @State private var confirmRemove: ClubMember?
+    @State private var newOwner: ClubMember?
+    @State private var confirmLeave = false
+    @State private var showsDelete = false
+    @State private var deleteText = ""
+    @State private var members: [ClubMember]
+    @Environment(\.dismiss) private var dismiss
+
+    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
+        self.api = api
+        self.club = club
+        self.me = me
+        self.onChanged = onChanged
+        self.onGone = onGone
+        _name = State(initialValue: club.name)
+        _details = State(initialValue: club.description ?? "")
+        _members = State(initialValue: club.members)
+    }
+
+    private var myRole: ClubRole { club.myRole }
+    private var others: [ClubMember] { members.filter { $0.userId != me && $0.profile != nil } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if ClubPermissions.canEditClub(myRole) {
+                    Section {
+                        TextField("Club name", text: $name)
+                        TextField("Description (optional)", text: $details, axis: .vertical).lineLimit(2 ... 6)
+                        Button(working ? "Saving…" : "Save") { saveDetails() }.disabled(working)
+                    } header: {
+                        Text("Name and description")
+                    } footer: {
+                        if let savedNote { Text(savedNote) }
+                    }
+                }
+
+                Section {
+                    ForEach(members) { m in memberRow(m) }
+                } header: {
+                    Text("Members · \(members.count)")
+                } footer: {
+                    Text("Admins invite people, schedule meetings, choose books and look after discussion. \(myRole == .owner ? "Only you can make admins." : "The owner makes admins.")")
+                }
+
+                if myRole == .owner, !others.isEmpty {
+                    Section {
+                        Menu {
+                            ForEach(others) { m in
+                                Button(m.profile?.displayName ?? "Member") { newOwner = m }
+                            }
+                        } label: {
+                            Label("Make someone else the owner", systemImage: "crown")
+                        }
+                    } header: {
+                        Text("Hand over the club")
+                    } footer: {
+                        Text("The new owner can do everything you can. You stay on as an admin.")
+                    }
+                }
+
+                Section {
+                    if ClubPermissions.canLeave(myRole) {
+                        Button("Leave \(club.name)…", role: .destructive) { confirmLeave = true }
+                    } else {
+                        Button("Delete \(club.name)…", role: .destructive) { showsDelete = true }
+                    }
+                } footer: {
+                    Text(ClubPermissions.canLeave(myRole)
+                        ? "You can join again with a new invite. Your comments stay in the discussion."
+                        : "As the owner you can't leave; hand the club to someone else first. Or delete it for everyone.")
+                }
+            }
+            .navigationTitle("Club settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Remove \(confirmRemove?.profile?.displayName ?? "them") from the club?", isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
+                Button("Remove", role: .destructive) {
+                    if let m = confirmRemove { run { try await api.removeMember(clubId: club.id, userId: m.userId) } after: { members.removeAll { $0.userId == m.userId } } }
+                }
+            } message: {
+                Text("They'll need a new invite to come back.")
+            }
+            .confirmationDialog("Make \(newOwner?.profile?.displayName ?? "them") the owner?", isPresented: Binding(get: { newOwner != nil }, set: { if !$0 { newOwner = nil } }), titleVisibility: .visible) {
+                Button("Make owner") {
+                    if let m = newOwner { run { try await api.transferClub(club.id, to: m.userId) } after: { dismiss() } }
+                }
+            } message: {
+                Text("You'll be an admin.")
+            }
+            .confirmationDialog("Leave \(club.name)?", isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button("Leave the club", role: .destructive) {
+                    guard let me else { return }
+                    run({ try await api.removeMember(clubId: club.id, userId: me) }, reload: false) { gone() }
+                }
+            } message: {
+                Text("You'll need a new invite to come back.")
+            }
+            .alert("Delete \(club.name) for everyone?", isPresented: $showsDelete) {
+                TextField(club.name, text: $deleteText)
+                Button("Delete", role: .destructive) {
+                    guard deleteText.trimmingCharacters(in: .whitespaces) == club.name.trimmingCharacters(in: .whitespaces) else {
+                        error = "Type the club's name exactly to delete it."
+                        deleteText = ""
+                        return
+                    }
+                    run({ try await api.deleteClub(club.id) }, reload: false) { gone() }
+                }
+                Button("Cancel", role: .cancel) { deleteText = "" }
+            } message: {
+                Text("Its discussion, meetings, votes, polls and invites are erased. Members keep their own books and progress. Type the club's name to confirm.")
+            }
+            .errorAlert($error)
+        }
+    }
+
+    @ViewBuilder
+    private func memberRow(_ m: ClubMember) -> some View {
+        let isMe = m.userId == me
+        HStack(spacing: 12) {
+            if let p = m.profile {
+                PresenceAvatar(person: Person(id: m.userId, username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl), reading: false, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p.displayName + (isMe ? " (you)" : "")).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text("@\(p.username)").font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                }
+            } else {
+                Text("Former member").font(.subheadline).foregroundStyle(Theme.inkFaint)
+            }
+            Spacer(minLength: 4)
+            if m.role != .member { TagBadge(text: m.role.rawValue, accent: m.role == .owner) }
+            if !isMe, ClubPermissions.canChangeRole(myRole, m.role) || ClubPermissions.canRemove(myRole, m.role) {
+                Menu {
+                    if ClubPermissions.canChangeRole(myRole, m.role) {
+                        let next: ClubRole = m.role == .admin ? .member : .admin
+                        Button(m.role == .admin ? "Make member" : "Make admin", systemImage: m.role == .admin ? "person" : "star") {
+                            run { try await api.setMemberRole(clubId: club.id, userId: m.userId, role: next) } after: {
+                                if let i = members.firstIndex(where: { $0.userId == m.userId }) {
+                                    members[i] = ClubMember(userId: m.userId, role: next, profile: m.profile)
+                                }
+                            }
+                        }
+                    }
+                    if ClubPermissions.canRemove(myRole, m.role) {
+                        Button("Remove from club", systemImage: "person.badge.minus", role: .destructive) { confirmRemove = m }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").foregroundStyle(Theme.inkMuted)
+                }
+                .accessibilityLabel("Manage \(m.profile?.displayName ?? "member")")
+            }
+        }
+    }
+
+    private func saveDetails() {
+        savedNote = nil
+        run { try await api.updateClub(club.id, name: name, description: details) } after: { savedNote = "Saved." }
+    }
+
+    private func gone() {
+        onGone()
+        dismiss()
+    }
+
+    private func run(_ work: @escaping () async throws -> Void, reload: Bool = true, after: @escaping () -> Void) {
+        working = true
+        Task {
+            do {
+                try await work()
+                after()
+                if reload { await onChanged() }
+            } catch {
+                self.error = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."
+            }
+            working = false
+        }
+    }
+}

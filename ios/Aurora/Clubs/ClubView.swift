@@ -24,6 +24,10 @@ struct ClubView: View {
     @State private var showsInvites = false
     @State private var reporting = false
     @State private var scheduling = false
+    @State private var showsSettings = false
+    /// Set when you leave or delete the club from settings: the page closes once the sheet has.
+    @State private var leftClub = false
+    @Environment(\.dismiss) private var dismiss
     @State private var backdrop: UIImage?
 
     var body: some View {
@@ -55,6 +59,7 @@ struct ClubView: View {
                             Button("Schedule a meeting", systemImage: "calendar.badge.plus") { scheduling = true }
                             Divider()
                         }
+                        Button("Club settings", systemImage: "gearshape") { showsSettings = true }
                         Link(destination: AppConfig.webURL.appending(path: "clubs/\(club.id.uuidString.lowercased())")) {
                             Label("Open on the web", systemImage: "safari")
                         }
@@ -78,6 +83,11 @@ struct ClubView: View {
         }
         .sheet(isPresented: $scheduling) {
             if let club { MeetingFormSheet(api: api, clubId: club.id, books: club.books, meeting: nil) { _ in await load() } }
+        }
+        .sheet(isPresented: $showsSettings, onDismiss: { if leftClub { dismiss() } }) {
+            if let club {
+                ClubSettingsView(api: api, club: club, me: me) { await load() } onGone: { leftClub = true }
+            }
         }
         .sheet(isPresented: $reporting) {
             ReportSheet(api: api, subject: .club, subjectId: clubId, title: "Report club")
@@ -326,7 +336,13 @@ struct ClubView: View {
                     }
                     RowDivider()
                 }
-                Text("Members · \(club.members.count)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                HStack {
+                    Text("Members · \(club.members.count)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                    Spacer()
+                    Button(club.myRole.isAdmin ? "Manage" : "Settings") { showsSettings = true }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                }
                 members(club)
                 if club.myRole.isAdmin {
                     NavigationLink(value: ClubRoute.reports(club.id)) {
