@@ -14,7 +14,7 @@ export function DeleteAccount({ username }: { username: string }) {
     return (
       <div className="flex flex-col gap-1.5 border-t border-line pt-5">
         <p className="text-sm font-medium text-ink">Delete account</p>
-        <p className="text-sm text-ink-muted">Permanently removes your profile, shelf, progress, goals and settings.</p>
+        <p className="text-sm text-ink-muted">Permanently removes your profile, library, progress, goals and settings.</p>
         <Button type="button" variant="ghost" size="sm" className="self-start text-danger" onClick={() => setOpen(true)}>
           Delete my account…
         </Button>
@@ -26,7 +26,7 @@ export function DeleteAccount({ username }: { username: string }) {
     <form action={action} className="flex flex-col gap-4 rounded-2xl border border-danger/40 bg-danger-soft p-5">
       <p className="font-medium text-ink">Delete your account for good?</p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
-        <li>Your profile, shelf, progress, reviews, goals and settings are erased. This can&apos;t be undone.</li>
+        <li>Your profile, library, progress, reviews, goals and settings are erased. This can&apos;t be undone.</li>
         <li>Clubs you own pass to the longest-standing admin (or member). Clubs with nobody else in them are deleted.</li>
         <li>Your discussion comments stay in their clubs, shown as from a deleted account.</li>
         <li>Book files on your devices aren&apos;t touched. Download your data first if you want a copy.</li>

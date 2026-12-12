@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// Books as a bookcase: sections of covers standing on shelves, or a list. Used for the
-/// reader's own Shelf tab and for profiles (what friends see). `route` says where a tap goes.
+/// reader's own Library tab and for profiles (what friends see). `route` says where a tap goes.
 struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     let sections: [Bookcase.Section<Item>]
     let layout: BookcaseLayout
     let route: (Item) -> Route
     /// Covers stored on this phone, for EPUBs the reader imported.
     var localCover: (Item) -> UIImage? = { _ in nil }
+    /// Books you can read in the app (an EPUB on this phone is linked to them).
+    var inApp: (Item) -> Bool = { _ in false }
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 26) {
@@ -23,7 +25,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     if layout == .covers {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 150), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) {
                             ForEach(section.entries) { item in
-                                NavigationLink(value: route(item)) { CoverTile(item: item, image: localCover(item)) }
+                                NavigationLink(value: route(item)) { CoverTile(item: item, image: localCover(item), inApp: inApp(item)) }
                                     .buttonStyle(.plain)
                             }
                         }
@@ -35,7 +37,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     } else {
                         VStack(spacing: 0) {
                             ForEach(section.entries) { item in
-                                NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item)) }
+                                NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
                                     .buttonStyle(.plain)
                                 if item.id != section.entries.last?.id { RowDivider() }
                             }
@@ -51,10 +53,12 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
 private struct CoverTile<Item: BookcaseItem>: View {
     let item: Item
     let image: UIImage?
+    var inApp = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL)
+                .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
             if item.status == "reading" {
                 AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
             } else if let rating = item.rating {
@@ -72,6 +76,7 @@ private struct CoverTile<Item: BookcaseItem>: View {
         if let author = item.bookcaseAuthors.first { parts.append("by \(author)") }
         if item.status == "reading" { parts.append("\(Int(item.progressPercent.rounded()))% read") }
         if let rating = item.rating { parts.append(Review.formatStars(rating)) }
+        if inApp { parts.append("readable in the app") }
         return parts.joined(separator: ", ")
     }
 }
@@ -79,6 +84,7 @@ private struct CoverTile<Item: BookcaseItem>: View {
 private struct BookcaseRow<Item: BookcaseItem>: View {
     let item: Item
     let image: UIImage?
+    var inApp = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -86,6 +92,9 @@ private struct BookcaseRow<Item: BookcaseItem>: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(item.bookcaseTitle).font(Theme.display(17)).foregroundStyle(Theme.ink).lineLimit(2)
                 Text(item.bookcaseAuthors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                if inApp {
+                    Label("Read in app", systemImage: "book.fill").font(.caption2.weight(.semibold)).foregroundStyle(Theme.accent)
+                }
                 if item.status == "reading" {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: item.progressPercent / 100)
@@ -187,7 +196,7 @@ struct ShelfNameSheet: View {
                         .submitLabel(.done)
                         .onSubmit(submit)
                 } footer: {
-                    Text("Friends who can see your shelf see your shelves too.")
+                    Text("Friends who can see your library see your shelves too.")
                 }
                 if showsDescription {
                     Section("Description") {
@@ -227,5 +236,17 @@ struct ShelfNameSheet: View {
                 saving = false
             }
         }
+    }
+}
+
+/// Marks a cover you can open in the app's reader.
+private struct InAppBadge: View {
+    var body: some View {
+        Image(systemName: "book.fill")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(Theme.primaryInk)
+            .padding(5)
+            .background(Theme.accent, in: Circle())
+            .accessibilityHidden(true)
     }
 }

@@ -23,7 +23,7 @@ struct MainTabView: View {
                 .tabItem { Label("Home", systemImage: "house") }
                 .tag(Tab.home)
             ShelfView(api: api, incomingFile: $incomingFile)
-                .tabItem { Label("Shelf", systemImage: "books.vertical") }
+                .tabItem { Label("Library", systemImage: "books.vertical") }
                 .tag(Tab.shelf)
             ClubsView(api: api)
                 .tabItem { Label("Clubs", systemImage: "person.3") }
@@ -69,6 +69,9 @@ struct MainTabView: View {
             case .friends:
                 selection = .friends
                 links.pending = nil
+            case .join:
+                // ClubsView opens the join sheet and clears the link.
+                selection = .clubs
             case .book:
                 // HomeView opens the book and clears the link.
                 selection = .home

@@ -49,7 +49,7 @@ export async function saveChapterListAction(_prev: ChapterFormState, formData: F
     p_source: "manual",
     p_audio_seconds: seconds,
   });
-  if (error) return { error: error.message.includes("shelf") ? "Add the book to your shelf first." : error.message };
+  if (error) return { error: error.message.includes("shelf") ? "Add the book to your library first." : error.message };
   revalidatePath(`/books/${bookId}`);
   return { ok: result.chapters.length ? `Saved ${result.chapters.length} chapters.` : "Cleared." };
 }
@@ -81,7 +81,7 @@ export async function fetchAudibleChaptersAction(bookId: string, asinInput: stri
     p_audio_seconds: found.runtimeSeconds,
     p_audible_asin: asin,
   });
-  if (error) return { error: error.message.includes("shelf") ? "Add the book to your shelf first." : "Couldn't save the chapters." };
+  if (error) return { error: error.message.includes("shelf") ? "Add the book to your library first." : "Couldn't save the chapters." };
   revalidatePath(`/books/${bookId}`);
   return { ok: `Added ${found.chapters.length} audiobook chapters.` };
 }

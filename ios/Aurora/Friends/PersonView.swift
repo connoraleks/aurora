@@ -43,7 +43,7 @@ struct PersonView: View {
                     ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
                         Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
                     }
-                    .accessibilityLabel("Share my shelf")
+                    .accessibilityLabel("Share my profile")
                 }
             }
             if let page, !page.isMe {
@@ -134,11 +134,11 @@ struct PersonView: View {
                 }
             }
             if page.isMe {
-                Text("This is what people who can see your shelf see. Change who that is in Settings.")
+                Text("This is what people who can see your library see. Change who that is in Settings.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             if !page.canSeeShelf {
-                Text("\(page.person.displayName)'s shelf isn't shared with you.")
+                Text("\(page.person.displayName)'s library isn't shared with you.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassPanel()

@@ -18,7 +18,7 @@ struct FriendsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Friends see your shelf and progress, even outside a club.")
+                    Text("Friends see your library and progress, even outside a club.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
                     ReadingNowStrip(rows: readingNow)

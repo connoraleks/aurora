@@ -161,7 +161,7 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
       { onConflict: "user_id,book_id", ignoreDuplicates: true },
     )
     .select("id");
-  if (error) return { error: "Couldn't add it to your shelf." };
+  if (error) return { error: "Couldn't add it to your library." };
   // Read before it was shelved: give it the real finish date (or none), not today.
   const newShelfId = added?.[0]?.id as string | undefined;
   if (newShelfId && place.data.status === "finished" && !finishedToday) {
@@ -253,7 +253,7 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
   if (entry.totalPages) shelfUpdate.total_pages = entry.totalPages;
   if (entry.totalSeconds) shelfUpdate.total_seconds = entry.totalSeconds;
   const { error: shelfError } = await supabase.from("user_books").update(shelfUpdate).eq("id", shelfId);
-  if (shelfError) return { error: "Couldn't update your shelf." };
+  if (shelfError) return { error: "Couldn't update your library." };
 
   const { error } = await supabase.from("progress_events").insert({
     user_book_id: shelfId,

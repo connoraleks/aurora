@@ -75,9 +75,9 @@ export default async function ChooseCoverPage({ params, searchParams }: PageProp
         <p className="text-ink-muted">
           {forClub
             ? `What ${forClub.club.name} shows for ${book.title}. It follows the owner's cover art until you pick one.`
-            : "Show off the edition you own. Your pick appears on your shelf, your bookcase and in what friends see you reading."}
+            : "Show off the edition you own. Your pick appears in your library, on your profile and in what friends see you reading."}
         </p>
-        {!canSave && <p className="text-sm text-ink-muted">Add the book to your shelf to choose its cover art.</p>}
+        {!canSave && <p className="text-sm text-ink-muted">Add the book to your library to choose its cover art.</p>}
         {failed && (
           <p className="text-danger text-sm">
             {forClub ? "That didn't save. Only the club's owner and admins can choose its cover." : "That didn't save. Try again."}

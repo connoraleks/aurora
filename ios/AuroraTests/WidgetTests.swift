@@ -58,6 +58,14 @@ final class DeepLinkTests: XCTestCase {
         XCTAssertEqual(DeepLinks.route(for: AuroraLink.home), .home)
     }
 
+    func testWebLinksOpenInTheApp() {
+        let id = UUID()
+        XCTAssertEqual(DeepLinks.route(for: URL(string: "https://bookworms.live/join/abcde-12345")!), .join("ABCDE12345"))
+        XCTAssertEqual(DeepLinks.route(for: URL(string: "https://bookworms.live/books/\(id.uuidString)")!), .book(id))
+        XCTAssertNil(DeepLinks.route(for: URL(string: "https://bookworms.live/settings")!))
+        XCTAssertNil(DeepLinks.route(for: URL(string: "https://example.com/join/ABCDE12345")!))
+    }
+
     func testLeavesSignInCallbacksAlone() {
         XCTAssertNil(DeepLinks.route(for: URL(string: "aurora://auth-callback#access_token=x")!))
         XCTAssertNil(DeepLinks.route(for: URL(string: "aurora://book/not-a-uuid")!))

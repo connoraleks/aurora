@@ -167,7 +167,7 @@ export function ReadingSettings({ initial, filterProfanity }: { initial: UserSet
         options={["any", ...FORMATS] as const}
         labels={{ any: "A mix", ...LABELS.format }}
         onChange={(f) => update({ default_format: f === "any" ? null : f })}
-        hint="New books on your shelf start in this format."
+        hint="New books in your library start in this format."
       />
       <Choice
         label="Log progress in"
@@ -203,12 +203,12 @@ export function PrivacySettings({ initial }: { initial: UserSettings }) {
   const { values, update, indicator } = useAutoSave(initial);
   const hint =
     values.shelf_visibility === "everyone"
-      ? "Anyone signed in to Book Worms can see your shelf, progress, goal and reviews."
+      ? "Anyone signed in to Book Worms can see your library, progress, goal and reviews."
       : values.shelf_visibility === "friends_and_clubs"
-        ? "Friends and people in your clubs can see your shelf, progress, goal and reviews."
+        ? "Friends and people in your clubs can see your library, progress, goal and reviews."
         : values.shelf_visibility === "friends"
-          ? "Only friends see your shelf. Clubmates won't see your progress in club races."
-          : "Your shelf and progress stay private, including from your clubs. Spoiler-safe discussion still works.";
+          ? "Only friends see your library. Clubmates won't see your progress in club races."
+          : "Your library and progress stay private, including from your clubs. Spoiler-safe discussion still works.";
 
   return (
     <div className="flex flex-col gap-6">

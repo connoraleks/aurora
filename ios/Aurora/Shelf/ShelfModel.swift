@@ -55,7 +55,7 @@ final class ShelfModel {
             loadedAt = Date()
             refreshCoversIfNeeded()
         } catch {
-            self.error = "Couldn't load your shelf. \(error.localizedDescription)"
+            self.error = "Couldn't load your library. \(error.localizedDescription)"
         }
         // Before the custom shelves migration is deployed this fails; carry on without them.
         self.collections = (try? await collections) ?? self.collections

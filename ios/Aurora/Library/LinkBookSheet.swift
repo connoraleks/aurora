@@ -46,14 +46,14 @@ struct LinkBookSheet: View {
                         Button {
                             addAsNew()
                         } label: {
-                            Label("Add \u{201C}\(book.title)\u{201D} to my shelf", systemImage: "plus.circle")
+                            Label("Add \u{201C}\(book.title)\u{201D} to my library", systemImage: "plus.circle")
                         }
                         .disabled(isWorking)
                     } footer: {
                         Text("Uses the title, authors and ISBN from the file. If someone already added this book, it links to theirs.")
                     }
                     if !others.isEmpty {
-                        Section("Or pick from your shelf") {
+                        Section("Or pick from your library") {
                             ForEach(others) { row($0) }
                         }
                     }
@@ -92,7 +92,7 @@ struct LinkBookSheet: View {
         do {
             shelf = try await api.shelf()
         } catch {
-            self.error = "Couldn't load your shelf. \(error.localizedDescription)"
+            self.error = "Couldn't load your library. \(error.localizedDescription)"
         }
         isLoading = false
     }

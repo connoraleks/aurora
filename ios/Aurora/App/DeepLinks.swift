@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// Where an `aurora://` link (from a widget) asked to go. `MainTabView` and `HomeView`
-/// pick it up and clear it once handled.
+/// Where a link asked to go: `aurora://` from widgets, or a bookworms.live link (universal
+/// links: club invites and book pages). `MainTabView`, `HomeView` and `ClubsView` pick it up
+/// and clear it once handled.
 @MainActor
 @Observable
 final class DeepLinks {
@@ -13,6 +14,8 @@ final class DeepLinks {
         case book(UUID)
         /// In-app only (Home's getting-started steps): switch to that tab.
         case shelf, clubs, friends
+        /// A club invite (bookworms.live/join/CODE): Clubs opens the join sheet with the code.
+        case join(String)
     }
 
     var pending: Route?
@@ -20,12 +23,20 @@ final class DeepLinks {
     /// Returns true if the link was one of ours.
     @discardableResult
     func handle(_ url: URL) -> Bool {
-        guard url.scheme == "aurora", let route = Self.route(for: url) else { return false }
+        guard let route = Self.route(for: url) else { return false }
         pending = route
         return true
     }
 
+    /// Hosts whose links open in the app (see the applinks entry in Aurora.entitlements and
+    /// the website's apple-app-site-association).
+    nonisolated static let webHosts: Set<String> = ["bookworms.live", "www.bookworms.live"]
+
     nonisolated static func route(for url: URL) -> Route? {
+        if url.scheme == "https", let host = url.host?.lowercased(), webHosts.contains(host) {
+            return webRoute(for: url)
+        }
+        guard url.scheme == "aurora" else { return nil }
         switch url.host {
         case "home": return .home
         case "stats": return .stats
@@ -33,6 +44,22 @@ final class DeepLinks {
             guard let id = url.pathComponents.dropFirst().first.flatMap(UUID.init(uuidString:)) else { return nil }
             return .book(id)
         default: return nil
+        }
+    }
+
+    /// bookworms.live/join/CODE and bookworms.live/books/<id>.
+    nonisolated static func webRoute(for url: URL) -> Route? {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard parts.count >= 2 else { return nil }
+        switch parts[0] {
+        case "join":
+            // Same clean-up as InviteCode.normalize: letters and digits, upper case.
+            let code = String(parts[1].uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) })
+            return code.isEmpty ? nil : .join(code)
+        case "books":
+            return UUID(uuidString: parts[1]).map(Route.book)
+        default:
+            return nil
         }
     }
 }
