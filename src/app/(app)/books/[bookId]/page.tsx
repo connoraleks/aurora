@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CoverBackdrop } from "@/components/cover-backdrop";
+import { Suspense } from "react";
+import { WhatReadersSay } from "@/components/what-readers-say";
 import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
@@ -188,8 +190,11 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
         </Card>
       ) : null}
       {!shelf ? (
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-6">
           <FriendsReviews reviews={reviews} filterProfanity={filterProfanity} />
+          <Suspense fallback={null}>
+            <WhatReadersSay bookId={book.id} />
+          </Suspense>
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
@@ -261,6 +266,10 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
             </Card>
 
             <FriendsReviews reviews={reviews} filterProfanity={filterProfanity} />
+
+            <Suspense fallback={null}>
+              <WhatReadersSay bookId={book.id} />
+            </Suspense>
 
             <Card>
               <CardHeader>

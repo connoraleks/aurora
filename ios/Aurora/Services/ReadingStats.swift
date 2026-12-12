@@ -3,20 +3,20 @@ import Foundation
 /// What `GET /api/v1/stats` returns: the reader's streaks, weekly and yearly totals,
 /// heatmap, goal pace and time-left estimates. Computed on the server so the website
 /// and the app agree to the day.
-struct ReadingStats: Decodable {
-    struct Streaks: Decodable {
+struct ReadingStats: Codable {
+    struct Streaks: Codable {
         let current: Int
         let longest: Int
         let atRisk: Bool
     }
 
-    struct PeriodTotals: Decodable {
+    struct PeriodTotals: Codable {
         let pages: Int
         let seconds: Int
         let activeDays: Int
     }
 
-    struct DayActivity: Decodable, Identifiable {
+    struct DayActivity: Codable, Identifiable {
         let date: String
         let pages: Int
         let seconds: Int
@@ -30,7 +30,7 @@ struct ReadingStats: Decodable {
         }
     }
 
-    struct YearSummary: Decodable {
+    struct YearSummary: Codable {
         let year: Int
         let pages: Int
         let seconds: Int
@@ -42,7 +42,7 @@ struct ReadingStats: Decodable {
         let didNotFinish: Int
     }
 
-    struct HeatmapCell: Decodable, Identifiable {
+    struct HeatmapCell: Codable, Identifiable {
         let date: String
         let level: Int
         let day: DayActivity?
@@ -50,14 +50,14 @@ struct ReadingStats: Decodable {
         var id: String { date }
     }
 
-    struct AllTime: Decodable {
+    struct AllTime: Codable {
         let pages: Int
         let seconds: Int
         let activeDays: Int
         let booksFinished: Int
     }
 
-    struct GoalPace: Decodable {
+    struct GoalPace: Codable {
         let target: Int
         let finished: Int
         let percent: Int
@@ -86,7 +86,7 @@ struct ReadingStats: Decodable {
         }
     }
 
-    struct FinishEstimate: Decodable {
+    struct FinishEstimate: Codable {
         let remaining: String
         let percentPerDay: Double?
         let daysLeft: Int?

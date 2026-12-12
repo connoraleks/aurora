@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
@@ -122,16 +124,9 @@ export default async function HomePage() {
             today={stats?.today}
           />
         ) : (
-          <EmptyState
-            title="Nothing on the go"
-            action={
-              <ButtonLink href="/books/add" size="sm">
-                Add a book
-              </ButtonLink>
-            }
-          >
-            Log pages, percent or audiobook time, whatever you&apos;re reading on.
-          </EmptyState>
+          <Suspense fallback={<Card className="min-h-48 animate-pulse" aria-busy="true" />}>
+            <NextReadCard />
+          </Suspense>
         )}
 
         {stats && (

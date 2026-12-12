@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 
 /// A book on the reader's Aurora shelf (`user_books` joined with `books`).
-struct ShelfEntry: Decodable, Identifiable, Hashable {
+struct ShelfEntry: Codable, Identifiable, Hashable {
     let id: UUID
     let bookId: UUID
     let status: String
@@ -29,7 +29,7 @@ struct ShelfEntry: Decodable, Identifiable, Hashable {
     /// The cover to show for this copy: the reader's pick, else the book's.
     var coverUrl: String? { ownCoverUrl ?? book.coverUrl }
 
-    struct Book: Decodable, Hashable {
+    struct Book: Codable, Hashable {
         let id: UUID
         let title: String
         let authors: [String]

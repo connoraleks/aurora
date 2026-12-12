@@ -63,6 +63,9 @@ struct MainTabView: View {
             case .shelf:
                 selection = .shelf
                 links.pending = nil
+            case .discover:
+                // ShelfView switches to Discover and clears the link.
+                selection = .shelf
             case .clubs:
                 selection = .clubs
                 links.pending = nil

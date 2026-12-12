@@ -256,15 +256,25 @@ extension AuroraAPI {
 
     /// Everything the server stores about the reader, as the website's JSON export.
     func exportData() async throws -> URL {
+        try await download("api/v1/me/export", name: "book-worms", ext: "json")
+    }
+
+    /// The reader's library as a Goodreads-format CSV, for Goodreads' "Import books"
+    /// (StoryGraph and Hardcover take it too).
+    func exportGoodreads() async throws -> URL {
+        try await download("api/v1/me/export/goodreads", name: "book-worms-library", ext: "csv")
+    }
+
+    private func download(_ path: String, name: String, ext: String) async throws -> URL {
         let token = try await client.auth.session.accessToken
-        var request = URLRequest(url: AppConfig.webURL.appending(path: "api/v1/me/export"))
+        var request = URLRequest(url: AppConfig.webURL.appending(path: path))
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
         let day = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
-        let file = FileManager.default.temporaryDirectory.appending(path: "book-worms-\(day).json")
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(name)-\(day).\(ext)")
         try data.write(to: file, options: .atomic)
         return file
     }
