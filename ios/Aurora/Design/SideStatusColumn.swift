@@ -4,8 +4,8 @@ import UIKit
 /// The iPhone Duo puts the status bar (clock, Wi-Fi, battery) in an 84pt column on the right
 /// instead of across the top, folded and unfolded (there is then no top safe area). Home's top
 /// row lines up with that clock. The system only reports a 2pt status bar frame there, so the
-/// clock's height comes from Connor's screenshots (2026-12-12): its centre sits about 104pt
-/// down when folded (the camera fills the column above it) and about 39pt down unfolded.
+/// clock's height comes from Connor's screenshots (2026-12-12): its centre sits about 39pt
+/// down unfolded. Folded it is ~104pt down under the camera, and the row stays at the top.
 enum SideStatusColumn {
     /// Where the clock's centre sits, or nil when the status bar runs across the top as usual.
     @MainActor
@@ -14,7 +14,9 @@ enum SideStatusColumn {
               let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return nil }
         let insets = window.safeAreaInsets
         guard insets.top < 20, max(insets.left, insets.right) >= 50 else { return nil }
-        return window.bounds.width < 600 ? 104 : 39
+        // Folded, the clock sits under the camera, far down the column; lining up with it
+        // put the row too low (Connor, 2026-12-12), so folded keeps the row at the top.
+        return window.bounds.width < 600 ? nil : 39
     }
 }
 
