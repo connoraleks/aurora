@@ -315,7 +315,7 @@ export function ProgressLogger({
             >
               {chapters.map((c) => (
                 <option key={c.index} value={c.index}>
-                  {c.index + 1}. {c.title}
+                  {c.title}
                 </option>
               ))}
             </select>

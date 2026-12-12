@@ -179,6 +179,28 @@ describe("readPlayerText", () => {
       speed: 1,
     });
   });
+  it("reads what the iPhone's OCR really returned for that screen (garbled last digit)", () => {
+    const numbered = mergeChapters({
+      text: Array.from({ length: 60 }, (_, i) => ({ title: String(i + 1), startPercent: (i * 100) / 60 })),
+      audio: [],
+      audioSeconds: null,
+    });
+    // One observation per line, same-row times in any order.
+    const perBox = ["•••", "WRITTEN BY", "3:12", "MATT DINNIMAN", "50", "=: Chapter 52", "Clips & notes", "02:06", "- 22:0ął", "8h 7m left", "1.0×", "Speed"].join("\n");
+    // Grouped into rows left to right.
+    const byRow = ["••• WRITTEN BY 3:12", "MATT DINNIMAN 50", "=: Chapter 52", "Clips & notes Title details Listen log", "02:06 8h 7m left - 22:0ął", "1.0×", "Speed"].join("\n");
+    for (const text of [perBox, byRow]) {
+      expect(readPlayerText(text, numbered)).toMatchObject({
+        chapterIndex: 51,
+        chapterElapsed: 126,
+        chapterLeft: 22 * 60 + 5,
+        bookLeft: 8 * 3600 + 7 * 60,
+        speed: 1,
+      });
+    }
+    // Minus sign lost entirely: the row still gives elapsed first, left last.
+    expect(readPlayerText("02:06 8h 7m left 22:09", numbered)).toMatchObject({ chapterElapsed: 126, chapterLeft: 1329 });
+  });
   it("copes with nothing useful", () => {
     const reading = readPlayerText("Library\nHome", chapters);
     expect(reading).toMatchObject({ chapterTitle: null, chapterIndex: null, bookLeft: null });

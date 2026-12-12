@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// Reading an audiobook player screenshot (Audible and players laid out like it) from OCR
 /// lines, top to bottom. Mirrors src/domain/player-screenshot.ts. Every value is a guess the
@@ -28,11 +29,36 @@ enum PlayerScreenshot {
         pattern: #"(?:(\d+)\s*(?:h|hr|hrs|hours?)\b\.?\s*)?(?:(\d+)\s*(?:m|min|mins|minutes?)\b\.?\s*)?left"#,
         options: [.caseInsensitive]
     )
-    private static let speedPattern = try! NSRegularExpression(pattern: #"(?:^|\s|\()(\d(?:[.,]\d{1,2})?)\s*[x×]\b"#, options: [.caseInsensitive])
+    private static let speedPattern = try! NSRegularExpression(pattern: #"(?:^|\s|\()(\d(?:[.,]\d{1,2})?)\s*[x×](?![a-z0-9])"#, options: [.caseInsensitive])
     private static let chapterish = try! NSRegularExpression(
         pattern: #"^(?:\S{1,2}\s+)?[^\p{L}\p{N}]*((?:chapter|ch\.?|part|book|prologue|epilogue|introduction|preface|interlude|afterword|opening credits|end credits)\b.*)$"#,
         options: [.caseInsensitive]
     )
+
+    /// OCR can garble the last digit of "-22:09" ("22:0ął"): the tens give it to within 5s.
+    private static let garbledClock = try! NSRegularExpression(pattern: #"^(\d{1,2}):([0-5])\D{1,3}$"#)
+
+    /// Text boxes (Vision's bottom-left coordinates) as lines: boxes that share a row are joined
+    /// left to right, rows run top to bottom. Audible puts elapsed, book left and chapter left
+    /// on one row, and Vision's per-box order within a row is arbitrary.
+    static func lines(from boxes: [(box: CGRect, text: String)]) -> String {
+        var rows: [(band: ClosedRange<CGFloat>, items: [(box: CGRect, text: String)])] = []
+        for item in boxes.sorted(by: { $0.box.midY > $1.box.midY }) {
+            let lo = item.box.minY, hi = item.box.maxY
+            if let i = rows.indices.last {
+                let band = rows[i].band
+                let overlap = min(hi, band.upperBound) - max(lo, band.lowerBound)
+                if overlap >= 0.5 * min(hi - lo, band.upperBound - band.lowerBound) {
+                    rows[i].band = min(lo, band.lowerBound)...max(hi, band.upperBound)
+                    rows[i].items.append(item)
+                    continue
+                }
+            }
+            rows.append((lo...hi, [item]))
+        }
+        return rows.map { $0.items.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: " ") }
+            .joined(separator: "\n")
+    }
 
     private static func group(_ match: NSTextCheckingResult, _ i: Int, in s: String) -> String? {
         let r = match.range(at: i)
@@ -57,6 +83,7 @@ enum PlayerScreenshot {
 
         var reading = Reading()
         var clocks: [(seconds: Int, negative: Bool, line: Int)] = []
+        var bookLeftLine: Int?
 
         for (i, line) in lines.enumerated() {
             let ns = NSRange(line.startIndex..., in: line)
@@ -66,6 +93,7 @@ enum PlayerScreenshot {
                     let min = group(m, 2, in: line).flatMap(Int.init)
                     if h != nil || min != nil {
                         reading.bookLeft = (h ?? 0) * 3600 + (min ?? 0) * 60
+                        bookLeftLine = i
                         break
                     }
                 }
@@ -78,7 +106,13 @@ enum PlayerScreenshot {
             for token in line.split(separator: " ").map(String.init) {
                 let negative = token.hasPrefix("-") || token.hasPrefix("−")
                 let bare = negative ? String(token.dropFirst()) : token
-                if let s = clockSeconds(bare) { clocks.append((s, negative, i)) }
+                if let s = clockSeconds(bare) {
+                    clocks.append((s, negative, i))
+                } else if negative, let m = garbledClock.firstMatch(in: bare, range: NSRange(bare.startIndex..., in: bare)),
+                          let mm = group(m, 1, in: bare).flatMap(Int.init), let tens = group(m, 2, in: bare).flatMap(Int.init)
+                {
+                    clocks.append((mm * 60 + tens * 10 + 5, true, i))
+                }
             }
         }
 
@@ -86,6 +120,12 @@ enum PlayerScreenshot {
             reading.chapterLeft = neg.seconds
             let nearest = clocks.filter { !$0.negative }.min { abs($0.line - neg.line) < abs($1.line - neg.line) }
             if let nearest, abs(nearest.line - neg.line) <= 2 { reading.chapterElapsed = nearest.seconds }
+        }
+        // No readable minus sign: the times share a row with the book's time left, elapsed first.
+        if reading.chapterElapsed == nil, let row = bookLeftLine {
+            let plain = clocks.filter { $0.line == row && !$0.negative }
+            if let first = plain.first { reading.chapterElapsed = first.seconds }
+            if reading.chapterLeft == nil, plain.count >= 2 { reading.chapterLeft = plain.last!.seconds }
         }
 
         if !chapters.isEmpty {

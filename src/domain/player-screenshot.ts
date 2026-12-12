@@ -55,21 +55,29 @@ export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerRe
 
   let bookLeft: number | null = null;
   let speed: number | null = null;
+  let bookLeftLine = -1;
   // Clock tokens in order: {seconds, negative, line}.
   const clocks: { seconds: number; negative: boolean; line: number }[] = [];
 
   lines.forEach((line, i) => {
     for (const left of line.matchAll(BOOK_LEFT)) {
-      if ((left[1] || left[2]) && bookLeft == null) bookLeft = Number(left[1] ?? 0) * 3600 + Number(left[2] ?? 0) * 60;
+      if ((left[1] || left[2]) && bookLeft == null) {
+        bookLeft = Number(left[1] ?? 0) * 3600 + Number(left[2] ?? 0) * 60;
+        bookLeftLine = i;
+      }
     }
-    const sp = /(?:^|\s|\()(\d(?:[.,]\d{1,2})?)\s*[x×]\b/i.exec(line);
+    const sp = /(?:^|\s|\()(\d(?:[.,]\d{1,2})?)\s*[x×](?![a-z0-9])/i.exec(line);
     if (sp && speed == null) {
       const v = Number(sp[1].replace(",", "."));
       if (v >= 0.5 && v <= 3.5) speed = v;
     }
     for (const token of line.split(" ")) {
       const neg = /^[-−]/.test(token);
-      const secs = clockSeconds(token.replace(/^[-−]/, ""));
+      const bare = token.replace(/^[-−]/, "");
+      let secs = clockSeconds(bare);
+      // OCR can garble the last digit of "-22:09" ("-22:0ął"): the tens are enough to within 5s.
+      const garbled = neg && secs == null ? /^(\d{1,2}):([0-5])\D{1,3}$/.exec(bare) : null;
+      if (garbled) secs = Number(garbled[1]) * 60 + Number(garbled[2]) * 10 + 5;
       if (secs != null) clocks.push({ seconds: secs, negative: neg, line: i });
     }
   });
@@ -84,6 +92,12 @@ export function readPlayerText(text: string, chapters: Chapter[] = []): PlayerRe
     const neg = clocks[negIdx];
     const plain = clocks.filter((c) => !c.negative).sort((a, b) => Math.abs(a.line - neg.line) - Math.abs(b.line - neg.line));
     if (plain.length && Math.abs(plain[0].line - neg.line) <= 2) chapterElapsed = plain[0].seconds;
+  }
+  // No readable minus sign: the times share a row with the book's time left, elapsed first.
+  if (chapterElapsed == null && bookLeftLine >= 0) {
+    const row = clocks.filter((c) => c.line === bookLeftLine && !c.negative);
+    if (row.length) chapterElapsed = row[0].seconds;
+    if (chapterLeft == null && row.length >= 2) chapterLeft = row[row.length - 1].seconds;
   }
 
   // Chapter: a line matching a known chapter title beats a line that merely looks like one.
