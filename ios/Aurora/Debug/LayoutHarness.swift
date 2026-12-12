@@ -7,7 +7,6 @@ import SwiftUI
 /// by itself, so `xcrun simctl io booted screenshot` can capture the result.
 ///   current: the profile as its own sheet over the account sheet (PRs 80-82)
 ///   push:    the profile pushed inside the account sheet (the fix)
-///   tab:     the profile pushed in a plain navigation stack (Friends tab baseline)
 enum LayoutHarness {
     static var mode: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -32,18 +31,12 @@ struct LayoutHarnessView: View {
     @State private var showsAccount = false
 
     var body: some View {
-        if mode == "tab" {
-            NavigationStack {
-                List { NavigationLink("Profile") { PersonView(api: LayoutHarness.api, username: "connoraleks", preview: LayoutHarness.page) } }
+        Color.black.ignoresSafeArea()
+            .task {
+                try? await Task.sleep(for: .milliseconds(600))
+                showsAccount = true
             }
-        } else {
-            Color.black.ignoresSafeArea()
-                .task {
-                    try? await Task.sleep(for: .milliseconds(600))
-                    showsAccount = true
-                }
-                .sheet(isPresented: $showsAccount) { HarnessAccountSheet(mode: mode) }
-        }
+            .sheet(isPresented: $showsAccount) { HarnessAccountSheet(mode: mode) }
     }
 }
 

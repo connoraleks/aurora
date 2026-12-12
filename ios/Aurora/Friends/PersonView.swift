@@ -24,6 +24,7 @@ struct PersonView: View {
             if let page {
                 content(page)
                     .padding(.horizontal, 20)
+                    .padding(.top, 8)
                     .padding(.bottom, 32)
                     .frame(maxWidth: 900)
                     .frame(maxWidth: .infinity)
@@ -38,8 +39,10 @@ struct PersonView: View {
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let page {
-                ToolbarItemGroup(placement: .topBarTrailing) { actions(page) }
+            // The group is always there and fills in once the page loads: a group added
+            // after the push never showed up inside the account sheet on iPad-size screens.
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let page { actions(page) }
             }
         }
         .task { await load() }
