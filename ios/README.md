@@ -68,14 +68,11 @@ simulator needed:
 cd ios/Packages/ReaderKit && swift test
 ```
 
-`Aurora.xcodeproj` is committed, and its source folders (`Aurora`, `Shared`, `AuroraWidgets`,
-`AuroraTests`) are Xcode synchronized folders: new, moved or deleted files are picked up
-automatically, so after a `git pull` you just build. The project is generated from
-`project.yml` by [XcodeGen](https://github.com/yonaskolb/XcodeGen) (2.48 or later). Only when you
-change `project.yml` (a target, package, build setting or Info.plist key), run
-`brew upgrade xcodegen && xcodegen generate` in `ios/` and commit the regenerated
-`Aurora.xcodeproj` and Info.plist files with it. Don't change project settings in Xcode's
-editor; they'd be lost on the next generate.
+`Aurora.xcodeproj` is committed and is the project's only definition (no XcodeGen). Its source
+folders (`Aurora`, `Shared`, `AuroraWidgets`, `AuroraTests`) are Xcode synchronized folders: new,
+moved or deleted files are picked up automatically, so after a `git pull` you just build.
+Targets, packages and build settings are changed in Xcode (or in `project.pbxproj`) and
+committed; Info.plist keys live in `Aurora/Info.plist` and `AuroraWidgets/Info.plist`.
 
 ## Layout
 
