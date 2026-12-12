@@ -18,6 +18,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// The reader's own shelf entry behind an item, for the long-press book menu (nil on
     /// someone else's bookcase: no menu).
     var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
+    /// On a custom shelf in Custom order: a book dropped on another takes its place.
+    var reorder: ((Item, [URL]) -> Bool)?
 
     var body: some View {
         if eager {
@@ -51,7 +53,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                                 .buttonStyle(.plain)
                                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
+                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
                                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
+                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
+                                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
                             if item.id != section.entries.last?.id { RowDivider() }
                         }
                     }
@@ -68,11 +73,40 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 .buttonStyle(.plain)
                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
+                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
         }
         if eager {
             CoverGridLayout(minimum: 92, maximum: 150, spacing: 14, rowSpacing: 22) { tiles }
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 150), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
+        }
+    }
+}
+
+/// A cover (or row) that takes another book dropped on it, to arrange a custom shelf. Shows
+/// a bar on its leading edge while a book hovers over it.
+private struct ReorderDropTarget: ViewModifier {
+    let enabled: Bool
+    let drop: ([URL]) -> Bool
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .overlay(alignment: .leading) {
+                    if targeted {
+                        Capsule().fill(Theme.accent).frame(width: 4).offset(x: -9).padding(.vertical, 4)
+                            .transition(.opacity)
+                    }
+                }
+                .scaleEffect(targeted ? 0.96 : 1)
+                .animation(.snappy(duration: 0.18), value: targeted)
+                .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { on in
+                    targeted = on
+                    if on { UISelectionFeedbackGenerator().selectionChanged() }
+                }
+        } else {
+            content
         }
     }
 }
@@ -233,10 +267,57 @@ struct ShelfChips: View {
     }
 }
 
+/// Drag the reader's shelves into the order their pills show in (Library and profile).
+struct ArrangeShelvesSheet: View {
+    let collections: [ShelfCollection]
+    let save: ([UUID]) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var order: [ShelfCollection] = []
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(order) { c in
+                        Text(c.name).foregroundStyle(Theme.ink)
+                    }
+                    .onMove { order.move(fromOffsets: $0, toOffset: $1) }
+                } footer: {
+                    Text("Drag the handles. Friends see your shelves in this order too.")
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Arrange shelves")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        saving = true
+                        Task {
+                            await perform($error) { try await save(order.map(\.id)) }
+                            saving = false
+                            if error == nil { dismiss() }
+                        }
+                    }
+                    .disabled(saving)
+                }
+            }
+            .onAppear { if order.isEmpty { order = collections } }
+            .errorAlert($error)
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 /// Sort and covers/list, as one toolbar menu.
 struct BookcaseOptionsMenu: View {
     @Binding var sort: BookcaseSort
     @Binding var layout: BookcaseLayout
+    /// On a custom shelf: offer "Custom order" (drag covers to arrange them).
+    var allowsCustom = false
 
     var body: some View {
         Menu {
@@ -245,7 +326,8 @@ struct BookcaseOptionsMenu: View {
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
             }
             Picker("Sort by", selection: $sort) {
-                ForEach(BookcaseSort.allCases) { Text($0.label).tag($0) }
+                if allowsCustom { Text(BookcaseSort.custom.label).tag(BookcaseSort.custom) }
+                ForEach(BookcaseSort.general) { Text($0.label).tag($0) }
             }
         } label: {
             Image(systemName: "line.3.horizontal.decrease.circle").foregroundStyle(Theme.ink)

@@ -9,6 +9,7 @@ import {
   bookcaseSections,
   countLabel,
   SORT_LABELS,
+  GENERAL_SORTS,
   SORTS,
   sortEntries,
   type BookcaseSort,
@@ -110,7 +111,7 @@ export function Bookcase({
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <div className="flex items-center gap-2">
           <span className="text-ink-faint">Sort</span>
-          <SortLinks current={sort} hrefFor={(s) => href({ sort: s })} />
+          <SortLinks current={sort} sorts={selected ? SORTS : GENERAL_SORTS} hrefFor={(s) => href({ sort: s })} />
         </div>
         <div role="group" aria-label="View" className="glass inline-flex rounded-full border border-line p-0.5">
           {(["covers", "list"] as const).map((v) => (
@@ -166,10 +167,18 @@ export function Bookcase({
   );
 }
 
-function SortLinks({ current, hrefFor }: { current: BookcaseSort; hrefFor: (s: BookcaseSort) => string }) {
+function SortLinks({
+  current,
+  sorts,
+  hrefFor,
+}: {
+  current: BookcaseSort;
+  sorts: readonly BookcaseSort[];
+  hrefFor: (s: BookcaseSort) => string;
+}) {
   return (
     <span role="group" aria-label="Sort" className="flex flex-wrap gap-1">
-      {SORTS.map((s) => (
+      {sorts.map((s) => (
         <Link
           key={s}
           href={hrefFor(s)}

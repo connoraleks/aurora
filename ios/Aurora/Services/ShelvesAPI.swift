@@ -2,7 +2,8 @@ import Foundation
 import Supabase
 
 /// A reader's own named shelf ("Favorites", "Cozy fantasy"). `entryIds` are shelf entry
-/// (user_books) ids, most recently added first.
+/// (user_books) ids in the reader's custom order: books they've arranged by position, books
+/// added since (position 0) first, newest first. Mirrors loadCollections on the web.
 struct ShelfCollection: Decodable, Identifiable, Hashable {
     let id: UUID
     let name: String
@@ -12,9 +13,11 @@ struct ShelfCollection: Decodable, Identifiable, Hashable {
     private struct Link: Decodable {
         let userBookId: UUID
         let addedAt: String
+        let position: Int?
         enum CodingKeys: String, CodingKey {
             case userBookId = "user_book_id"
             case addedAt = "added_at"
+            case position
         }
     }
 
@@ -26,7 +29,17 @@ struct ShelfCollection: Decodable, Identifiable, Hashable {
         name = try c.decode(String.self, forKey: .name)
         description = try c.decodeIfPresent(String.self, forKey: .description)
         let links = (try? c.decode([Link].self, forKey: .books)) ?? []
-        entryIds = links.sorted { $0.addedAt > $1.addedAt }.map(\.userBookId)
+        entryIds = links.sorted { a, b in
+            let pa = a.position ?? 0, pb = b.position ?? 0
+            return pa != pb ? pa < pb : a.addedAt > b.addedAt
+        }.map(\.userBookId)
+    }
+
+    init(id: UUID, name: String, description: String?, entryIds: [UUID]) {
+        self.id = id
+        self.name = name
+        self.description = description
+        self.entryIds = entryIds
     }
 }
 
@@ -92,7 +105,7 @@ struct BookRoute: Hashable {
 }
 
 extension AuroraAPI {
-    private static let collectionColumns = "id, name, description, books:collection_books(user_book_id, added_at)"
+    private static let collectionColumns = "id, name, description, books:collection_books(user_book_id, added_at, position)"
 
     /// Someone's custom shelves. RLS returns none when their shelf is hidden from the reader.
     func collections(userId: UUID) async throws -> [ShelfCollection] {
@@ -142,6 +155,18 @@ extension AuroraAPI {
             .update(Update(name: name, description: description), returning: .minimal)
             .eq("id", value: id.uuidString)
             .execute()
+    }
+
+    /// Saves the order of the books on a shelf (drag to reorder, "Custom order").
+    func reorderCollectionBooks(_ collectionId: UUID, entryIds: [UUID]) async throws {
+        struct Params: Encodable { let p_collection: UUID; let p_entries: [UUID] }
+        try await client.rpc("reorder_collection_books", params: Params(p_collection: collectionId, p_entries: entryIds)).execute()
+    }
+
+    /// Saves the order of the reader's shelves (the pills on Library and their profile).
+    func reorderCollections(_ ids: [UUID]) async throws {
+        struct Params: Encodable { let p_ids: [UUID] }
+        try await client.rpc("reorder_collections", params: Params(p_ids: ids)).execute()
     }
 
     /// Deletes the shelf only; its books stay on the reader's shelf.

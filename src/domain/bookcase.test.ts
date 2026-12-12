@@ -97,3 +97,33 @@ describe("bookcaseHref", () => {
     expect(bookcaseHref("/shelf", { view: "list", sort: "title", shelf: "x" })).toBe("/shelf?shelf=x&sort=title&view=list");
   });
 });
+
+describe("custom order", () => {
+  const e = (id: string, title: string, updated: string): BookcaseEntry => ({
+    id,
+    status: "want_to_read",
+    rating: null,
+    finished_on: null,
+    updated_at: updated,
+    book: { title, authors: [] },
+  });
+
+  it("keeps a custom shelf in the reader's order", () => {
+    const list = [e("b", "Zed", "2026-01-01"), e("a", "Alpha", "2026-02-01")];
+    expect(sortEntries(list, "custom").map((x) => x.id)).toEqual(["b", "a"]);
+  });
+
+  it("is the default only on a custom shelf", () => {
+    expect(parseSort(undefined, true)).toBe("custom");
+    expect(parseSort(undefined, false)).toBe("recent");
+    expect(parseSort("custom", false)).toBe("recent");
+    expect(bookcaseHref("/shelf", { shelf: "s1", sort: "custom" })).toBe("/shelf?shelf=s1");
+    expect(bookcaseHref("/shelf", { shelf: "s1", sort: "recent" })).toBe("/shelf?shelf=s1&sort=recent");
+    expect(bookcaseHref("/shelf", { sort: "custom" })).toBe("/shelf");
+  });
+
+  it("falls back to recent for a whole bookcase", () => {
+    const list = [e("b", "Zed", "2026-01-01"), e("a", "Alpha", "2026-02-01")];
+    expect(bookcaseSections(list, "custom")[0].entries.map((x) => x.id)).toEqual(["a", "b"]);
+  });
+});
