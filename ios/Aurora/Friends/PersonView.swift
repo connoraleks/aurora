@@ -35,7 +35,8 @@ struct PersonView: View {
         .background(AmbientBackground())
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        // Keep the system bar background: with it hidden, the header scrolled up under Done
+        // and the toolbar buttons with nothing behind them (folded Duo, profile sheet).
         .toolbar {
             if let page, page.canSeeShelf, !page.shelf.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) { BookcaseOptionsMenu(sort: $sort, layout: $layout) }
