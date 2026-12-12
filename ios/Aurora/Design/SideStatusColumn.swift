@@ -31,7 +31,7 @@ enum SideStatusColumn {
         }
         // Unfolded upright: much taller top inset than any iPhone (59-62pt) on a wide screen.
         if insets.top >= 70, width >= 600 {
-            return (Placement(centerY: 48, trailing: max(0, width - 145)), insets.top)
+            return (Placement(centerY: 48, trailing: max(0, width - 544)), insets.top)
         }
         return nil
     }
