@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { GENRES } from "@/domain/genres";
 import { createClient, getViewer } from "@/lib/supabase/server";
+
+const GENRE_SLUGS = GENRES.map((g) => g.slug) as [string, ...string[]];
 
 const httpsOrNull = z
   .string()
@@ -78,9 +81,15 @@ const dismissSchema = z.object({
     .max(300),
   title: z.string().max(500),
   authors: z.array(z.string().max(200)).max(10),
+  mode: z.enum(["never", "later"]).default("never"),
 });
 
-/** "Not for me": this suggestion never comes back, and two from one author mute them. */
+const MONTH_MS = 30 * 86_400_000;
+
+/**
+ * "Not for me". Not interested: the suggestion never comes back, and two from one author
+ * mute them. Not now: it's hidden for a month, and doesn't count against the author.
+ */
 export async function dismissSuggestionAction(formData: FormData) {
   let authors: unknown = [];
   try {
@@ -88,17 +97,169 @@ export async function dismissSuggestionAction(formData: FormData) {
   } catch {
     authors = [];
   }
-  const parsed = dismissSchema.safeParse({ key: formData.get("key"), title: formData.get("title") ?? "", authors });
+  const parsed = dismissSchema.safeParse({
+    key: formData.get("key"),
+    title: formData.get("title") ?? "",
+    authors,
+    mode: formData.get("mode") || undefined,
+  });
   if (!parsed.success) return;
   const supabase = await createClient();
-  await supabase
-    .from("discovery_dismissals")
-    .upsert(
-      { item_key: parsed.data.key, title: parsed.data.title || null, authors: parsed.data.authors },
-      { onConflict: "user_id,item_key", ignoreDuplicates: true },
-    );
+  await supabase.from("discovery_dismissals").upsert(
+    {
+      item_key: parsed.data.key,
+      title: parsed.data.title || null,
+      authors: parsed.data.authors,
+      until: parsed.data.mode === "later" ? new Date(Date.now() + MONTH_MS).toISOString() : null,
+    },
+    { onConflict: "user_id,item_key" },
+  );
   revalidatePath("/shelf/discover");
   revalidatePath("/home");
+}
+
+/** "Already read it": logs it as read a while ago (no date, no reading time), then asks for a rating. */
+export async function alreadyReadAction(formData: FormData) {
+  const viewer = await getViewer();
+  if (!viewer) return;
+  const bookId = await bookIdFor(formData);
+  if (!bookId) return;
+  const supabase = await createClient();
+  const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
+  // Shelved first, then finished through finish_book_earlier like every other past read.
+  await supabase
+    .from("user_books")
+    .upsert(
+      { book_id: bookId, status: "want_to_read", total_pages: book?.page_count ?? null },
+      { onConflict: "user_id,book_id", ignoreDuplicates: true },
+    );
+  const { data: shelf } = await supabase
+    .from("user_books")
+    .select("id, status")
+    .eq("user_id", viewer.id)
+    .eq("book_id", bookId)
+    .maybeSingle();
+  if (shelf && shelf.status !== "finished") {
+    await supabase.rpc("finish_book_earlier", { p_user_book: shelf.id, p_finished_on: null });
+  }
+  revalidatePath("/shelf/discover");
+  revalidatePath("/shelf");
+  revalidatePath("/home");
+  redirect(`/books/${bookId}?rate=1#review`);
+}
+
+/** "Start reading" for a book already on the reader's want-to-read list. */
+export async function startReadingAction(formData: FormData) {
+  const viewer = await getViewer();
+  if (!viewer) return;
+  const bookId = z.uuid().safeParse(formData.get("bookId"));
+  if (!bookId.success) return;
+  const supabase = await createClient();
+  await supabase
+    .from("user_books")
+    .update({ status: "reading" })
+    .eq("user_id", viewer.id)
+    .eq("book_id", bookId.data)
+    .eq("status", "want_to_read");
+  revalidatePath("/shelf/discover");
+  revalidatePath("/shelf");
+  revalidatePath("/home");
+  redirect(`/books/${bookId.data}`);
+}
+
+export interface SuggestState {
+  ok?: string;
+  error?: string;
+}
+
+/** "Suggest to a club": nominates the book in that club's open round. */
+export async function suggestToClubAction(_prev: SuggestState, formData: FormData): Promise<SuggestState> {
+  const roundId = z.uuid().safeParse(formData.get("roundId"));
+  if (!roundId.success) return { error: "Pick a club." };
+  const bookId = await bookIdFor(formData);
+  if (!bookId) return { error: "Couldn't add that book." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("round_nominations")
+    .insert({ round_id: roundId.data, book_id: bookId, pitch: "Found in Discover" });
+  if (error) {
+    return {
+      error:
+        error.code === "23505"
+          ? "Already nominated."
+          : error.message.includes("all your nominations")
+            ? "You've used all your nominations."
+            : "Nominations are closed.",
+    };
+  }
+  const club = String(formData.get("clubName") ?? "").slice(0, 120);
+  return { ok: club ? `Nominated in ${club}.` : "Nominated." };
+}
+
+const tasteSchema = z.object({
+  genres: z.array(z.enum(GENRE_SLUGS)).max(12),
+  avoidGenres: z.array(z.enum(GENRE_SLUGS)).max(12),
+  maxPages: z.union([z.literal(""), z.coerce.number().int().min(100).max(3000)]),
+  loved: z
+    .array(
+      candidateSchema
+        .partial()
+        .required({ title: true, authors: true })
+        .transform((c) => ({
+          title: c.title,
+          subtitle: c.subtitle ?? null,
+          authors: c.authors,
+          coverUrl: c.coverUrl ?? null,
+          publishedYear: c.publishedYear ?? null,
+          pageCount: c.pageCount ?? null,
+          isbn13: c.isbn13 ?? null,
+          openLibraryId: c.openLibraryId ?? null,
+          googleBooksId: c.googleBooksId ?? null,
+        })),
+    )
+    .max(12),
+});
+
+export interface TasteState {
+  error?: string;
+}
+
+/** "Tune your picks": saves favourite genres, genres to skip, a length limit and loved books. */
+export async function saveTasteAction(_prev: TasteState, formData: FormData): Promise<TasteState> {
+  let loved: unknown = [];
+  try {
+    loved = JSON.parse(String(formData.get("loved") ?? "[]"));
+  } catch {
+    loved = [];
+  }
+  const genres = formData.getAll("genres").map(String);
+  const parsed = tasteSchema.safeParse({
+    genres,
+    avoidGenres: formData
+      .getAll("avoidGenres")
+      .map(String)
+      .filter((g) => !genres.includes(g)),
+    maxPages: formData.get("maxPages") ?? "",
+    loved,
+  });
+  if (!parsed.success) return { error: "Check your picks and try again." };
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again to save." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("reader_tastes").upsert(
+    {
+      user_id: viewer.id,
+      genres: parsed.data.genres,
+      avoid_genres: parsed.data.avoidGenres,
+      max_pages: parsed.data.maxPages === "" ? null : parsed.data.maxPages,
+      loved: parsed.data.loved,
+    },
+    { onConflict: "user_id" },
+  );
+  if (error) return { error: "Couldn't save your picks." };
+  revalidatePath("/shelf/discover");
+  revalidatePath("/home");
+  redirect("/shelf/discover");
 }
 
 /** Opens a suggestion's book page, adding it to the catalog first if it's new to Book Worms. */

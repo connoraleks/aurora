@@ -168,3 +168,64 @@ describe("club_wants", () => {
     expect(rows).toEqual([expect.objectContaining({ title: "Circe", club_name: "Discoverers", wanted_count: 2 })]);
   });
 });
+
+describe("reader_tastes", () => {
+  it("saves my answers, keeps them private and checks genres", async () => {
+    await db.as(me, (q) =>
+      q(
+        `insert into public.reader_tastes (genres, avoid_genres, max_pages, loved)
+         values ('{fantasy,mystery}', '{horror}', 500, '[{"title":"Piranesi","authors":["Susanna Clarke"]}]')`,
+      ),
+    );
+    const [mine] = await db.as(me, (q) =>
+      q<{ genres: string[]; max_pages: number }>("select * from public.reader_tastes"),
+    );
+    expect(mine.genres).toEqual(["fantasy", "mystery"]);
+    expect(mine.max_pages).toBe(500);
+    expect(await db.as(friend, (q) => q("select * from public.reader_tastes"))).toEqual([]);
+    await expect(
+      db.as(friend, (q) => q("insert into public.reader_tastes (user_id, genres) values ($1, '{}')", [me])),
+    ).rejects.toThrow();
+    await expect(
+      db.as(friend, (q) => q("insert into public.reader_tastes (genres) values ('{not-a-genre}')")),
+    ).rejects.toThrow();
+  });
+});
+
+describe("Not now", () => {
+  it("hides a suggestion only until the date passes", async () => {
+    const b = await book("Later Book", ["F Writer"], "OL1000001W");
+    await rate(friend, b, 9);
+    await db.as(me, (q) =>
+      q(
+        "insert into public.discovery_dismissals (item_key, title, until) values ('ol:OL1000001W', 'Later Book', now() + interval '30 days')",
+      ),
+    );
+    expect((await loved(me)).map((r) => r.title)).not.toContain("Later Book");
+    await db.as(me, (q) =>
+      q("update public.discovery_dismissals set until = now() - interval '1 day' where item_key = 'ol:OL1000001W'"),
+    );
+    expect((await loved(me)).map((r) => r.title)).toContain("Later Book");
+  });
+});
+
+describe("people_signals", () => {
+  it("shows which friends want or loved a book, never private shelves or strangers", async () => {
+    const b = await book("Shared Want", ["G Writer"], "OL1000002W");
+    await rate(friend, b, null, [], "want_to_read");
+    await rate(privateFriend, b, null, [], "want_to_read");
+    await rate(stranger, b, null, [], "want_to_read");
+    const rows = await db.as(me, (q) =>
+      q<{ match_key: string; wants: { username: string }[]; loved: unknown[] }>(
+        "select * from public.people_signals() where match_key = 'ol:OL1000002W'",
+      ),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].wants).toHaveLength(1);
+    expect(rows[0].loved).toEqual([]);
+    const loves = await db.as(me, (q) =>
+      q<{ loved: { rating: number }[] }>("select * from public.people_signals() where match_key = 'ol:OL893415W'"),
+    );
+    expect(loves[0].loved[0].rating).toBe(8);
+  });
+});

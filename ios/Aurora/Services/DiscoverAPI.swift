@@ -36,8 +36,33 @@ struct Suggestion: Decodable, Identifiable, Hashable {
     let rating: OutsideRating?
     let pages: Int?
     let moods: [String]
+    /// Genre slugs (src/domain/genres.ts).
+    let genres: [String]
+    /// "Sam wants to read it · Maya rated it 4★": friends and clubmates on any card.
+    let social: String?
+    /// Already on the reader's want-to-read list ("Read it together"): offer Start reading.
+    let onShelf: Bool
 
     var id: String { key }
+
+    private enum CodingKeys: String, CodingKey {
+        case key, bookId, candidate, reason, people, rating, pages, moods, genres, social, onShelf
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        key = try c.decode(String.self, forKey: .key)
+        bookId = try c.decodeIfPresent(UUID.self, forKey: .bookId)
+        candidate = try c.decode(BookCandidate.self, forKey: .candidate)
+        reason = try c.decode(String.self, forKey: .reason)
+        people = try c.decodeIfPresent([SuggestionPerson].self, forKey: .people) ?? []
+        rating = try c.decodeIfPresent(OutsideRating.self, forKey: .rating)
+        pages = try c.decodeIfPresent(Int.self, forKey: .pages)
+        moods = try c.decodeIfPresent([String].self, forKey: .moods) ?? []
+        genres = try c.decodeIfPresent([String].self, forKey: .genres) ?? []
+        social = try c.decodeIfPresent(String.self, forKey: .social)
+        onShelf = try c.decodeIfPresent(Bool.self, forKey: .onShelf) ?? false
+    }
 
     /// "320 pages · dark · tense"
     var detail: String? {
@@ -88,15 +113,151 @@ struct BookRatings: Decodable {
     var isEmpty: Bool { bookWorms == nil && openLibrary == nil && google == nil }
 }
 
+/// The fixed genre list, in step with src/domain/genres.ts and app.genre_slugs().
+enum Genres {
+    static let all: [(slug: String, label: String)] = [
+        ("fantasy", "Fantasy"), ("science-fiction", "Science fiction"), ("dystopian", "Dystopian"),
+        ("romance", "Romance"), ("mystery", "Mystery"), ("thriller", "Thriller"), ("horror", "Horror"),
+        ("historical-fiction", "Historical fiction"), ("literary-fiction", "Literary fiction"),
+        ("classics", "Classics"), ("adventure", "Adventure"), ("young-adult", "Young adult"),
+        ("children", "Children's"), ("graphic-novels", "Graphic novels"), ("short-stories", "Short stories"),
+        ("poetry", "Poetry"), ("humor", "Humor"), ("biography", "Biography"), ("memoir", "Memoir"),
+        ("history", "History"), ("true-crime", "True crime"), ("science", "Science"),
+        ("psychology", "Psychology"), ("philosophy", "Philosophy"), ("self-help", "Self-help"),
+        ("business", "Business"), ("politics", "Politics"), ("religion", "Religion"), ("nature", "Nature"),
+        ("travel", "Travel"), ("cooking", "Cooking"), ("plays", "Plays"),
+    ]
+    /// Shown first in Discover's genre chips, after the reader's own favourites.
+    static let popular = ["fantasy", "science-fiction", "mystery", "thriller", "romance", "literary-fiction",
+                          "historical-fiction", "horror", "memoir", "history", "science", "young-adult"]
+
+    static func label(_ slug: String) -> String { all.first { $0.slug == slug }?.label ?? slug }
+}
+
+/// Discover's length chips, as on the website (src/domain/discovery.ts LENGTHS).
+enum LengthFilter: String, CaseIterable, Identifiable {
+    case short, medium, long
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .short: "Short"
+        case .medium: "Medium"
+        case .long: "Long"
+        }
+    }
+    var note: String {
+        switch self {
+        case .short: "under 250 pages"
+        case .medium: "250 to 450 pages"
+        case .long: "450+ pages"
+        }
+    }
+}
+
+/// "Tune your picks": the reader's own answers, private to them (public.reader_tastes).
+struct ReaderTaste: Codable, Equatable {
+    var genres: [String] = []
+    var avoidGenres: [String] = []
+    var maxPages: Int?
+    var loved: [BookCandidate] = []
+
+    enum CodingKeys: String, CodingKey {
+        case genres, avoidGenres = "avoid_genres", maxPages = "max_pages", loved
+    }
+}
+
+/// A club taking nominations now, for "Suggest to a club".
+struct OpenRound: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let clubId: UUID
+    let title: String
+    let clubName: String
+
+    private enum CodingKeys: String, CodingKey { case id, clubId = "club_id", title, club }
+    private struct Club: Decodable { let name: String }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        clubId = try c.decode(UUID.self, forKey: .clubId)
+        title = try c.decode(String.self, forKey: .title)
+        clubName = try c.decode(Club.self, forKey: .club).name
+    }
+}
+
 /// Discover: suggestions from friends, clubs, Open Library, and outside ratings. The website
 /// builds the rows (src/lib/discovery.ts) so both apps suggest the same books.
 extension AuroraAPI {
-    /// The reader's suggestion rows. `quick` is the fast subset Home uses.
-    func discover(quick: Bool = false) async throws -> [SuggestionRow] {
+    /// The reader's suggestion rows. `quick` is the fast subset Home uses; `genre` and
+    /// `length` narrow every row.
+    func discover(quick: Bool = false, genre: String? = nil, length: LengthFilter? = nil) async throws -> [SuggestionRow] {
         struct Response: Decodable { let rows: [SuggestionRow] }
-        let query = quick ? [URLQueryItem(name: "quick", value: "1")] : []
+        var query: [URLQueryItem] = []
+        if quick { query.append(URLQueryItem(name: "quick", value: "1")) }
+        if let genre { query.append(URLQueryItem(name: "genre", value: genre)) }
+        if let length { query.append(URLQueryItem(name: "length", value: length.rawValue)) }
         let data = try await webRequest("api/v1/discover", query: query)
         return try JSONDecoder().decode(Response.self, from: data).rows
+    }
+
+    /// "More like this": the same author, then the same genre.
+    func moreLike(_ s: Suggestion) async throws -> [SuggestionRow] {
+        struct Response: Decodable { let rows: [SuggestionRow] }
+        var query = [URLQueryItem(name: "title", value: s.candidate.title)]
+        if let id = s.bookId { query.append(URLQueryItem(name: "book", value: id.uuidString.lowercased())) }
+        if let ol = s.candidate.openLibraryId { query.append(URLQueryItem(name: "ol", value: ol)) }
+        query += s.candidate.authors.prefix(3).map { URLQueryItem(name: "author", value: $0) }
+        let data = try await webRequest("api/v1/discover/more", query: query)
+        return try JSONDecoder().decode(Response.self, from: data).rows
+    }
+
+    /// The reader's "Tune your picks" answers, or empty ones.
+    func taste() async throws -> ReaderTaste {
+        let userId = try await currentUserId()
+        let rows: [ReaderTaste] = try await client.from("reader_tastes")
+            .select("genres, avoid_genres, max_pages, loved")
+            .eq("user_id", value: userId.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        return rows.first ?? ReaderTaste()
+    }
+
+    func saveTaste(_ taste: ReaderTaste) async throws {
+        try await client.from("reader_tastes")
+            .upsert(taste, onConflict: "user_id", returning: .minimal)
+            .execute()
+    }
+
+    /// The reader's clubs that are taking nominations now.
+    func openRounds() async throws -> [OpenRound] {
+        try await client.from("book_rounds")
+            .select("id, club_id, title, club:clubs!inner(name)")
+            .eq("status", value: "nominating")
+            .order("created_at", ascending: false)
+            .limit(20)
+            .execute()
+            .value
+    }
+
+    /// "I've read it": logs it as read a while ago (no date, no reading time), with an optional rating.
+    func alreadyRead(_ s: Suggestion, rating: Int?) async throws {
+        try await shelveAsRead(bookId: try await bookId(for: s), finishedOn: nil, rating: rating)
+    }
+
+    /// "Start reading" for a book already on the reader's want-to-read list.
+    func startReading(_ s: Suggestion) async throws {
+        let id = try await bookId(for: s)
+        try await shelve(bookId: id, status: "want_to_read")
+        struct Row: Decodable { let id: UUID }
+        let userId = try await currentUserId()
+        let row: Row = try await client.from("user_books").select("id")
+            .eq("user_id", value: userId.uuidString)
+            .eq("book_id", value: id.uuidString)
+            .single()
+            .execute()
+            .value
+        try await setStatus(shelfEntryId: row.id, status: "reading")
     }
 
     /// Book Worms, Open Library and Google Books ratings for one book.
@@ -105,16 +266,27 @@ extension AuroraAPI {
         return try JSONDecoder().decode(BookRatings.self, from: data)
     }
 
-    /// "Not for me": the suggestion never comes back.
-    func dismissSuggestion(_ s: Suggestion) async throws {
+    /// "Not for me". Not interested (`later` false): it never comes back, and two from one
+    /// author mute them. Not now (`later` true): hidden for a month.
+    func dismissSuggestion(_ s: Suggestion, later: Bool = false) async throws {
         struct Row: Encodable {
             let item_key: String
             let title: String
             let authors: [String]
+            let until: String?
+            enum CodingKeys: String, CodingKey { case item_key, title, authors, until }
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(item_key, forKey: .item_key)
+                try c.encode(title, forKey: .title)
+                try c.encode(authors, forKey: .authors)
+                if let until { try c.encode(until, forKey: .until) } else { try c.encodeNil(forKey: .until) }
+            }
         }
+        let until = later ? ISO8601DateFormatter().string(from: Date().addingTimeInterval(30 * 86_400)) : nil
         try await client.from("discovery_dismissals")
-            .upsert(Row(item_key: s.key, title: s.candidate.title, authors: s.candidate.authors),
-                    onConflict: "user_id,item_key", returning: .minimal, ignoreDuplicates: true)
+            .upsert(Row(item_key: s.key, title: s.candidate.title, authors: s.candidate.authors, until: until),
+                    onConflict: "user_id,item_key", returning: .minimal)
             .execute()
     }
 
