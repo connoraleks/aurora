@@ -181,7 +181,7 @@ export async function refreshShelfCovers(supabase: SupabaseClient, userId: strin
  * From a page: once the response is sent, fix a few unchecked covers on the viewer's
  * shelf, so existing books repair themselves and new ones are checked soon after adding.
  */
-export async function scheduleCoverRefresh(supabase: SupabaseClient, userId: string | null | undefined) {
+export async function scheduleCoverRefresh(supabase: SupabaseClient, userId: string | null | undefined, limit = 6) {
   if (!userId) return;
   const lang = preferredLanguage((await headers()).get("accept-language"));
   // Cookies can't be read once the response is gone, so carry the access token over.
@@ -194,6 +194,6 @@ export async function scheduleCoverRefresh(supabase: SupabaseClient, userId: str
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    return refreshShelfCovers(client, userId, lang).then(() => undefined, () => undefined);
+    return refreshShelfCovers(client, userId, lang, limit).then(() => undefined, () => undefined);
   });
 }

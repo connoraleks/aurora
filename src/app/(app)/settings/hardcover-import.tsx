@@ -36,7 +36,7 @@ export function HardcoverImport() {
         <a href="https://hardcover.app" className="underline hover:text-ink" target="_blank" rel="noreferrer">
           Hardcover
         </a>
-        . On Goodreads or StoryGraph? Import your export into Hardcover first, then bring it here.
+        .
       </p>
       {status && <Alert tone={status.tone}>{status.text}</Alert>}
       <Field
