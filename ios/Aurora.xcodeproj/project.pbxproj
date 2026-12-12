@@ -1,0 +1,653 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		35CCC59630FCF3EA2889402F /* ReaderKit in Frameworks */ = {isa = PBXBuildFile; productRef = 526BC782E8C0C9505A210ECD /* ReaderKit */; };
+		9FDD38F4D034BD941BAA9405 /* AuroraWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3CD536539F251B391C82D31E /* AuroraWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D1D5AFEB411E7EEE10F007F2 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = FA6FD3B4E93523FC307DD026 /* Supabase */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		536A375D96432F5AE96E0948 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F5D86FCEB22D9DBE7ED24A12 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D96C476148C6407E6FDCCA54;
+			remoteInfo = AuroraWidgets;
+		};
+		C9DDEDCBC9B0D87743B61619 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F5D86FCEB22D9DBE7ED24A12 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 42A5C0E29A2F7401AE1DAAA6;
+			remoteInfo = Aurora;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		531B6170A7CFCFC9AA165267 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9FDD38F4D034BD941BAA9405 /* AuroraWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		3CD536539F251B391C82D31E /* AuroraWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AuroraWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		76C4B6A90235C4898C67A921 /* Aurora.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Aurora.xcconfig; sourceTree = "<group>"; };
+		A078D712EDB91254FB4C65EB /* Aurora.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Aurora.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E86023BEDFE6123A758422C1 /* AuroraTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AuroraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		EE97E396F92F2E4CB31CB3FF /* ReaderKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ReaderKit; path = Packages/ReaderKit; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		BFFFAC0B0378A185D0009B2F /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AuroraWidgets.entitlements,
+				Info.plist,
+			);
+			target = D96C476148C6407E6FDCCA54 /* AuroraWidgets */;
+		};
+		FD0FEE5BFF90C807D3F06B4A /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Aurora.entitlements,
+				Info.plist,
+			);
+			target = 42A5C0E29A2F7401AE1DAAA6 /* Aurora */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		23904D244856ECC368BC430A /* AuroraTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = AuroraTests;
+			sourceTree = "<group>";
+		};
+		29C0AB56D7DF64055C2AB04B /* AuroraWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				BFFFAC0B0378A185D0009B2F /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = AuroraWidgets;
+			sourceTree = "<group>";
+		};
+		4B822B94940C18E48E66234C /* Aurora */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				FD0FEE5BFF90C807D3F06B4A /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Aurora;
+			sourceTree = "<group>";
+		};
+		6993585D3C739AD3F96FA71B /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B7CD137DBC01056BAD3E045E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				35CCC59630FCF3EA2889402F /* ReaderKit in Frameworks */,
+				D1D5AFEB411E7EEE10F007F2 /* Supabase in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		829622D1999AC5BF17B88CCF = {
+			isa = PBXGroup;
+			children = (
+				4B822B94940C18E48E66234C /* Aurora */,
+				23904D244856ECC368BC430A /* AuroraTests */,
+				29C0AB56D7DF64055C2AB04B /* AuroraWidgets */,
+				E84B274E847711E0C808B35B /* Config */,
+				FE6331AD94FF8304AB9E4625 /* Packages */,
+				6993585D3C739AD3F96FA71B /* Shared */,
+				BB330B0362CF6776AF1A98BD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BB330B0362CF6776AF1A98BD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A078D712EDB91254FB4C65EB /* Aurora.app */,
+				E86023BEDFE6123A758422C1 /* AuroraTests.xctest */,
+				3CD536539F251B391C82D31E /* AuroraWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E84B274E847711E0C808B35B /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				76C4B6A90235C4898C67A921 /* Aurora.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		FE6331AD94FF8304AB9E4625 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				EE97E396F92F2E4CB31CB3FF /* ReaderKit */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		42A5C0E29A2F7401AE1DAAA6 /* Aurora */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 111A2FF3D7DAB9D1609BBB2E /* Build configuration list for PBXNativeTarget "Aurora" */;
+			buildPhases = (
+				11EAC339E4E4F6AC6B9348CE /* Sources */,
+				241DE0C963712677DAD39C8A /* Resources */,
+				B7CD137DBC01056BAD3E045E /* Frameworks */,
+				531B6170A7CFCFC9AA165267 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				88D975F430D98BD5F5CD57E1 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4B822B94940C18E48E66234C /* Aurora */,
+				6993585D3C739AD3F96FA71B /* Shared */,
+			);
+			name = Aurora;
+			packageProductDependencies = (
+				526BC782E8C0C9505A210ECD /* ReaderKit */,
+				FA6FD3B4E93523FC307DD026 /* Supabase */,
+			);
+			productName = Aurora;
+			productReference = A078D712EDB91254FB4C65EB /* Aurora.app */;
+			productType = "com.apple.product-type.application";
+		};
+		9281301631EE7B863334734A /* AuroraTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0404AF8F7E8677DB2044DF7E /* Build configuration list for PBXNativeTarget "AuroraTests" */;
+			buildPhases = (
+				2FE93EFFF99A0FFF10CFAF92 /* Sources */,
+				31D3710C4F116D5ACD8A374F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FF14095DE1DCE0EAF12CD436 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				23904D244856ECC368BC430A /* AuroraTests */,
+			);
+			name = AuroraTests;
+			packageProductDependencies = (
+			);
+			productName = AuroraTests;
+			productReference = E86023BEDFE6123A758422C1 /* AuroraTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D96C476148C6407E6FDCCA54 /* AuroraWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2064B946224799375A91CF49 /* Build configuration list for PBXNativeTarget "AuroraWidgets" */;
+			buildPhases = (
+				8ABC6DEC81E3E52B58A35663 /* Sources */,
+				982E9024F033395A42743C0F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				29C0AB56D7DF64055C2AB04B /* AuroraWidgets */,
+				6993585D3C739AD3F96FA71B /* Shared */,
+			);
+			name = AuroraWidgets;
+			packageProductDependencies = (
+			);
+			productName = AuroraWidgets;
+			productReference = 3CD536539F251B391C82D31E /* AuroraWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F5D86FCEB22D9DBE7ED24A12 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					42A5C0E29A2F7401AE1DAAA6 = {
+						ProvisioningStyle = Automatic;
+					};
+					D96C476148C6407E6FDCCA54 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 4502CB802A610543D6772484 /* Build configuration list for PBXProject "Aurora" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 829622D1999AC5BF17B88CCF;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				3950C969D6A456E70C2475B4 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				D4ED5C8081EFE3B787D409AF /* XCLocalSwiftPackageReference "Packages/ReaderKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BB330B0362CF6776AF1A98BD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				42A5C0E29A2F7401AE1DAAA6 /* Aurora */,
+				D96C476148C6407E6FDCCA54 /* AuroraWidgets */,
+				9281301631EE7B863334734A /* AuroraTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		241DE0C963712677DAD39C8A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		31D3710C4F116D5ACD8A374F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		982E9024F033395A42743C0F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		11EAC339E4E4F6AC6B9348CE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2FE93EFFF99A0FFF10CFAF92 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8ABC6DEC81E3E52B58A35663 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		88D975F430D98BD5F5CD57E1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D96C476148C6407E6FDCCA54 /* AuroraWidgets */;
+			targetProxy = 536A375D96432F5AE96E0948 /* PBXContainerItemProxy */;
+		};
+		FF14095DE1DCE0EAF12CD436 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 42A5C0E29A2F7401AE1DAAA6 /* Aurora */;
+			targetProxy = C9DDEDCBC9B0D87743B61619 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0C1E5F4AFD65F1B0AFE1D062 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 76C4B6A90235C4898C67A921 /* Aurora.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Aurora/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.connoraleks.aurora;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		2740E4A8401D1785F7BA2026 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.connoraleks.aurora.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Aurora.app/Aurora";
+			};
+			name = Release;
+		};
+		2967E9A58039FB84E2761D2F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		33DDB0444D16B491378E71CF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		86B05B79C0D02CE532AF65D4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.connoraleks.aurora.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Aurora.app/Aurora";
+			};
+			name = Debug;
+		};
+		8FF52FFA16A31294D79F3CA4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 76C4B6A90235C4898C67A921 /* Aurora.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "$(AURORA_WIDGET_ENTITLEMENTS)";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = AuroraWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.connoraleks.aurora.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		DFB13FE38B46E973567AB156 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 76C4B6A90235C4898C67A921 /* Aurora.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Aurora/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.connoraleks.aurora;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FB6C3B457C7FFF7FFE901993 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 76C4B6A90235C4898C67A921 /* Aurora.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "$(AURORA_WIDGET_ENTITLEMENTS)";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = AuroraWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.connoraleks.aurora.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0404AF8F7E8677DB2044DF7E /* Build configuration list for PBXNativeTarget "AuroraTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				86B05B79C0D02CE532AF65D4 /* Debug */,
+				2740E4A8401D1785F7BA2026 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		111A2FF3D7DAB9D1609BBB2E /* Build configuration list for PBXNativeTarget "Aurora" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DFB13FE38B46E973567AB156 /* Debug */,
+				0C1E5F4AFD65F1B0AFE1D062 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		2064B946224799375A91CF49 /* Build configuration list for PBXNativeTarget "AuroraWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8FF52FFA16A31294D79F3CA4 /* Debug */,
+				FB6C3B457C7FFF7FFE901993 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4502CB802A610543D6772484 /* Build configuration list for PBXProject "Aurora" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				33DDB0444D16B491378E71CF /* Debug */,
+				2967E9A58039FB84E2761D2F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		D4ED5C8081EFE3B787D409AF /* XCLocalSwiftPackageReference "Packages/ReaderKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ReaderKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		3950C969D6A456E70C2475B4 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.55.7;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		526BC782E8C0C9505A210ECD /* ReaderKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReaderKit;
+		};
+		FA6FD3B4E93523FC307DD026 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3950C969D6A456E70C2475B4 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F5D86FCEB22D9DBE7ED24A12 /* Project object */;
+}
