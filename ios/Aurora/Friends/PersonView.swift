@@ -14,6 +14,8 @@ struct PersonView: View {
     @State private var selectedShelf: UUID?
     @State private var sort: BookcaseSort = .recent
     @State private var layout: BookcaseLayout = .covers
+    /// Trophy case; empty when their privacy settings hide their reading.
+    @State private var achievements: [AchievementBoardEntry] = []
 
     var body: some View {
         ScrollView {
@@ -100,7 +102,16 @@ struct PersonView: View {
             if !page.isMe { friendActions(page) }
 
             if page.summary != nil || page.goal != nil { readingPanel(page) }
-            // Achievements (trophy case) will sit here, between Reading and the bookcase.
+            if !achievements.isEmpty {
+                TrophyCaseView(
+                    api: api,
+                    entries: achievements,
+                    isMe: page.isMe,
+                    firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
+                ) {
+                    await loadAchievements(page.person.id)
+                }
+            }
 
             bookcase(page)
         }
@@ -232,6 +243,11 @@ struct PersonView: View {
     private func load() async {
         page = try? await api.person(username: username)
         loaded = true
+        if let id = page?.person.id { await loadAchievements(id) }
+    }
+
+    private func loadAchievements(_ userId: UUID) async {
+        achievements = (try? await api.achievementBoard(userId: userId)) ?? []
     }
 
     private func act(_ work: @escaping () async throws -> Void) {

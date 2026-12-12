@@ -1,0 +1,162 @@
+/**
+ * Achievement names, descriptions and artwork. Thresholds and awarding live in the database
+ * (public.achievements, sync_achievements), so the website and the iPhone app agree; this
+ * file only says how each one reads. The iPhone app mirrors it in Achievements.swift.
+ */
+
+export type AchievementCategory = "milestones" | "range" | "hidden";
+
+export interface AchievementCopy {
+  name: string;
+  /** A symbol drawn in the middle of the stamp. */
+  glyph: string;
+  /** What reaching a level takes, e.g. "Finish 10 books". */
+  goal: (threshold: number) => string;
+}
+
+const n = (value: number) => value.toLocaleString("en-US");
+const plural = (count: number, one: string, many = `${one}s`) => `${n(count)} ${count === 1 ? one : many}`;
+
+// Glyphs are drawn as text (font-display), never as colour emoji: the stamp appends U+FE0E.
+export const ACHIEVEMENTS: Record<string, AchievementCopy> = {
+  bookworm: { name: "Bookworm", glyph: "❦", goal: (t) => (t === 1 ? "Finish your first book" : `Finish ${plural(t, "book")}`) },
+  page_turner: { name: "Page turner", glyph: "¶", goal: (t) => `Read ${n(t)} pages, in any format` },
+  on_a_roll: { name: "On a roll", glyph: "✦", goal: (t) => `Read ${n(t)} days in a row` },
+  ring_closer: { name: "Ring closer", glyph: "◎", goal: (t) => `Close your daily ring on ${plural(t, "day")}` },
+  regular: { name: "Regular", glyph: "⁂", goal: (t) => `Read on 5 days a week, ${plural(t, "week")}` },
+  goal_getter: { name: "Goal getter", glyph: "★", goal: () => "Reach your yearly reading goal" },
+  overachiever: { name: "Overachiever", glyph: "✪", goal: () => "Beat your yearly goal by half again" },
+  every_which_way: { name: "Every which way", glyph: "∴", goal: () => "Finish a book on paper, as an ebook and as an audiobook" },
+  read_and_listen: { name: "Read and listen", glyph: "♪", goal: () => "Read and listen to the same book" },
+  doorstopper: { name: "Doorstopper", glyph: "▮", goal: () => "Finish a book of 600 pages or more" },
+  quick_read: { name: "Quick read", glyph: "➶", goal: () => "Finish a book under 150 pages" },
+  time_traveller: { name: "Time traveller", glyph: "∞", goal: () => "Finish a book first published before 1900" },
+  series_finisher: { name: "Series finisher", glyph: "≡", goal: () => "Finish every book in a series" },
+  back_for_more: { name: "Back for more", glyph: "↺", goal: () => "Read a book again, start to finish" },
+  critic: { name: "Critic", glyph: "✎", goal: (t) => (t === 1 ? "Write your first review" : `Write ${plural(t, "review")}`) },
+  night_owl: { name: "Night owl", glyph: "☾", goal: () => "Read between midnight and 4 am" },
+  early_bird: { name: "Early bird", glyph: "☀", goal: () => "Read between 4 and 6 am" },
+  weekend_binge: { name: "Weekend binge", glyph: "✺", goal: (t) => `Read ${n(t)} pages over one weekend` },
+  comeback: { name: "Comeback", glyph: "↻", goal: () => "Pick reading back up after a month away" },
+  know_when_to_fold: { name: "Know when to fold", glyph: "⚑", goal: () => "Put down a book that wasn't for you" },
+  new_year: { name: "New year, new shelf", glyph: "✧", goal: () => "Read on the first day of the year" },
+};
+
+export const CATEGORY_TITLES: Record<AchievementCategory, string> = {
+  milestones: "Milestones",
+  range: "Range",
+  hidden: "Surprises",
+};
+
+/** One row of public.achievement_board(). */
+export interface BoardEntry {
+  key: string;
+  category: AchievementCategory;
+  position: number;
+  thresholds: number[];
+  yearly: boolean;
+  hidden: boolean;
+  value: number;
+  /** Levels reached, or years for yearly achievements. */
+  levels: number[];
+  earned_at: string | null;
+  pinned: boolean;
+}
+
+export type Tone = "locked" | "bronze" | "silver" | "gold" | "aurora";
+
+/** Colour of a stamp: the top level is aurora; one-off and yearly achievements are gold. */
+export function tone(level: number, levelCount: number): Tone {
+  if (level <= 0) return "locked";
+  if (levelCount <= 1) return "gold";
+  if (level >= levelCount) return "aurora";
+  const tones: Tone[] = ["bronze", "silver", "gold"];
+  return tones[Math.min(2, Math.floor(((level - 1) * 3) / (levelCount - 1)))];
+}
+
+export interface AchievementView {
+  key: string;
+  name: string;
+  glyph: string;
+  category: AchievementCategory;
+  earned: boolean;
+  /** Highest level reached (0 if none); for yearly ones, how many years. */
+  level: number;
+  levelCount: number;
+  tone: Tone;
+  /** What the next level takes, or null when every level is reached. */
+  next: { goal: string; value: number; target: number; fraction: number } | null;
+  /** What was earned, e.g. "Finish 10 books" or "2024, 2025". */
+  earnedText: string | null;
+  earnedAt: string | null;
+  pinned: boolean;
+}
+
+export function describe(entry: BoardEntry): AchievementView {
+  const copy = ACHIEVEMENTS[entry.key] ?? { name: entry.key, glyph: "✦", goal: () => "" };
+  const levelCount = entry.yearly ? 1 : entry.thresholds.length;
+  const level = entry.yearly ? entry.levels.length : (entry.levels.at(-1) ?? 0);
+  const earned = level > 0;
+  const nextThreshold = entry.yearly ? (earned ? null : 1) : (entry.thresholds[level] ?? null);
+  const value = Number(entry.value);
+  return {
+    key: entry.key,
+    name: copy.name,
+    glyph: copy.glyph,
+    category: entry.category,
+    earned,
+    level,
+    levelCount,
+    tone: entry.yearly ? (earned ? "gold" : "locked") : tone(level, levelCount),
+    next:
+      nextThreshold === null
+        ? null
+        : {
+            goal: copy.goal(nextThreshold),
+            value: Math.min(value, nextThreshold),
+            target: nextThreshold,
+            fraction: Math.max(0, Math.min(1, value / nextThreshold)),
+          },
+    earnedText: !earned
+      ? null
+      : entry.yearly
+        ? `${copy.goal(1)}: ${entry.levels.join(", ")}`
+        : copy.goal(entry.thresholds[level - 1]),
+    earnedAt: entry.earned_at,
+    pinned: entry.pinned,
+  };
+}
+
+/**
+ * The front of the trophy case: pinned ones first, then the most recently earned, then the
+ * highest tiers, up to `count`.
+ */
+export function showcase(views: readonly AchievementView[], count = 3): AchievementView[] {
+  const earned = views.filter((v) => v.earned);
+  const rank = (v: AchievementView) => (v.tone === "aurora" ? 4 : v.tone === "gold" ? 3 : v.tone === "silver" ? 2 : 1);
+  return [...earned]
+    .sort(
+      (a, b) =>
+        Number(b.pinned) - Number(a.pinned) ||
+        (b.earnedAt ?? "").localeCompare(a.earnedAt ?? "") ||
+        rank(b) - rank(a),
+    )
+    .slice(0, count);
+}
+
+/** The achievement closest to its next level, for an "almost there" nudge. */
+export function nearest(views: readonly AchievementView[]): AchievementView | null {
+  let best: AchievementView | null = null;
+  for (const v of views) {
+    if (!v.next || v.next.fraction <= 0 || v.next.fraction >= 1 || v.category === "hidden") continue;
+    if (!best || v.next.fraction > best.next!.fraction) best = v;
+  }
+  return best;
+}
+
+/** Text for an unlock: "Bookworm" or "Bookworm, level 2". */
+export function unlockTitle(key: string, level: number, levelCount: number, yearly: boolean): string {
+  const name = ACHIEVEMENTS[key]?.name ?? key;
+  if (yearly) return `${name} ${level}`;
+  return levelCount > 1 && level > 1 ? `${name}, level ${level}` : name;
+}

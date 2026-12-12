@@ -322,3 +322,39 @@
     backdrop-filter: none;
   }
 }
+
+/*
+ * Achievement stamps: embossed bookplate seals. The metals read the same in Night and Paper;
+ * the top level of every achievement uses the aurora gradient. Mirrored in src/design/tokens.ts
+ * and ios/Aurora/Achievements.
+ */
+:root {
+  --stamp-bronze: #c98a5a;
+  --stamp-silver: #c9c4bb;
+  --stamp-gold: #e8c26a;
+  --stamp-aurora-1: #e8a44a;
+  --stamp-aurora-2: #d9645a;
+  --stamp-aurora-3: #7b5ea7;
+  /* Symbol and rings pressed into the seal */
+  --stamp-ink: #1d1611;
+}
+
+.stamp-bronze { --stamp: var(--stamp-bronze); }
+.stamp-silver { --stamp: var(--stamp-silver); }
+.stamp-gold { --stamp: var(--stamp-gold); }
+.stamp-aurora { --stamp: var(--stamp-aurora-1); }
+.stamp-locked { --stamp: var(--line-strong); }
+
+@keyframes stamp-in {
+  0% { transform: scale(1.6) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(0.94) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+@theme {
+  --animate-stamp-in: stamp-in 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stamp-in { animation: none; }
+}

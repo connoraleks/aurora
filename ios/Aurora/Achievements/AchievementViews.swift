@@ -1,0 +1,352 @@
+import SwiftUI
+
+/// An achievement as an embossed bookplate seal: scalloped rim, inner rings and a symbol.
+/// Locked ones are a faint dashed outline. Mirrors src/components/achievement-stamp.tsx.
+struct AchievementStamp: View {
+    let symbol: String
+    let tone: StampTone
+    var size: CGFloat = 64
+
+    // Metals are the same in light and dark (src/app/globals.css --stamp-*).
+    static let bronze = Color(UIColor.hex(0xC98A5A))
+    static let silver = Color(UIColor.hex(0xC9C4BB))
+    static let gold = Color(UIColor.hex(0xE8C26A))
+    static let ink = Color(UIColor.hex(0x1D1611))
+
+    private var fill: AnyShapeStyle {
+        switch tone {
+        case .bronze: AnyShapeStyle(Self.bronze)
+        case .silver: AnyShapeStyle(Self.silver)
+        case .gold: AnyShapeStyle(Self.gold)
+        case .aurora: AnyShapeStyle(LinearGradient(colors: Theme.auroraColors, startPoint: .topLeading, endPoint: .bottomTrailing))
+        case .locked: AnyShapeStyle(Theme.lineStrong)
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            if tone == .locked {
+                Circle()
+                    .stroke(Theme.lineStrong, style: StrokeStyle(lineWidth: size * 0.02, dash: [size * 0.04, size * 0.05]))
+                    .padding(size * 0.06)
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.3, weight: .semibold))
+                    .foregroundStyle(Theme.inkFaint)
+            } else {
+                ScallopedSeal(bumps: 18)
+                    .fill(fill)
+                Circle()
+                    .stroke(Self.ink.opacity(0.35), lineWidth: size * 0.015)
+                    .padding(size * 0.16)
+                Circle()
+                    .stroke(Self.ink.opacity(0.2), style: StrokeStyle(lineWidth: size * 0.008, dash: [size * 0.02, size * 0.025]))
+                    .padding(size * 0.2)
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.3, weight: .semibold))
+                    .foregroundStyle(Self.ink.opacity(0.78))
+                Circle()
+                    .fill(RadialGradient(colors: [.white.opacity(0.45), .white.opacity(0)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: size * 0.6))
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A circle with a scalloped (bumpy) rim, like a wax or embossed seal.
+struct ScallopedSeal: Shape {
+    let bumps: Int
+
+    func path(in rect: CGRect) -> Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let unit = min(rect.width, rect.height) / 100
+        var path = Path()
+        path.addEllipse(in: CGRect(x: c.x - 43 * unit, y: c.y - 43 * unit, width: 86 * unit, height: 86 * unit))
+        for i in 0 ..< bumps {
+            let a = Double(i) / Double(bumps) * .pi * 2
+            let p = CGPoint(x: c.x + cos(a) * 43 * unit, y: c.y + sin(a) * 43 * unit)
+            path.addEllipse(in: CGRect(x: p.x - 7 * unit, y: p.y - 7 * unit, width: 14 * unit, height: 14 * unit))
+        }
+        return path
+    }
+}
+
+/// The trophy case on a profile: three up front (pinned, then newest), then every
+/// achievement with progress toward its next level. Mirrors src/components/trophy-case.tsx.
+struct TrophyCaseView: View {
+    let api: AuroraAPI
+    let entries: [AchievementBoardEntry]
+    let isMe: Bool
+    let firstName: String
+    var onChange: () async -> Void = {}
+
+    @State private var showAll = false
+    @State private var selected: AchievementBoardEntry?
+
+    private var listed: [AchievementBoardEntry] { isMe ? entries : entries.filter(\.earned) }
+
+    var body: some View {
+        let front = AchievementBoardEntry.showcase(entries)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Achievements").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                Spacer()
+                Text("\(entries.filter(\.earned).count) earned").font(.footnote).foregroundStyle(Theme.inkFaint)
+            }
+            if front.isEmpty {
+                Text(isMe ? "Log some reading to earn your first stamp." : "\(firstName) hasn't earned any yet.")
+                    .font(.subheadline).foregroundStyle(Theme.inkMuted)
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(front) { entry in
+                        Button { selected = entry } label: {
+                            VStack(spacing: 6) {
+                                AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: 72)
+                                Text(entry.copy.name).font(.footnote.weight(.semibold)).foregroundStyle(Theme.ink)
+                                    .multilineTextAlignment(.center).lineLimit(2)
+                                if entry.levelCount > 1 {
+                                    Text("Level \(entry.level) of \(entry.levelCount)").font(.caption2).foregroundStyle(Theme.inkFaint)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(entry.copy.name), \(entry.earnedText ?? "")")
+                    }
+                }
+            }
+            if listed.count > front.count {
+                Button(showAll ? "Hide" : (isMe ? "See all achievements" : "See all")) {
+                    withAnimation(.snappy) { showAll.toggle() }
+                }
+                .buttonStyle(.smallPill)
+                if showAll {
+                    ForEach(AchievementCategory.allCases, id: \.self) { category in
+                        let items = listed.filter { $0.category == category }
+                        if !items.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(category.title.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                                ForEach(items) { entry in row(entry) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+        .sheet(item: $selected) { entry in
+            AchievementDetailSheet(api: api, entry: entry, isMe: isMe, pinnedKeys: entries.filter(\.pinned).map(\.key)) {
+                await onChange()
+            }
+            .presentationDetents([.medium])
+        }
+    }
+
+    private func row(_ entry: AchievementBoardEntry) -> some View {
+        Button { selected = entry } label: {
+            HStack(spacing: 12) {
+                AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 4) {
+                        Text(entry.copy.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                        if entry.levelCount > 1, entry.level > 0 {
+                            Text("· level \(entry.level)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                        }
+                    }
+                    if isMe, let next = entry.next {
+                        Text(next.goal).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        ProgressView(value: next.fraction).tint(Theme.accent)
+                    } else {
+                        Text(entry.earnedText ?? entry.next?.goal ?? "").font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct AchievementDetailSheet: View {
+    let api: AuroraAPI
+    let entry: AchievementBoardEntry
+    let isMe: Bool
+    let pinnedKeys: [String]
+    var onChange: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: 120)
+                .padding(.top, 28)
+            Text(entry.copy.name).font(Theme.display(26)).foregroundStyle(Theme.ink)
+            if let text = entry.earnedText {
+                Text(text).font(.subheadline).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+            }
+            if let date = entry.earnedDate {
+                Text("Earned \(date.formatted(date: .long, time: .omitted))").font(.caption).foregroundStyle(Theme.inkFaint)
+            }
+            if let next = entry.next {
+                VStack(spacing: 6) {
+                    Text((entry.earned ? "Next: " : "") + next.goal).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    ProgressView(value: next.fraction).tint(Theme.accent)
+                    Text("\(Int(next.value).formatted()) of \(next.target.formatted())")
+                        .font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
+                }
+                .padding(.horizontal, 32)
+            }
+            if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+            if isMe, entry.earned {
+                Button(entry.pinned ? "Unpin" : "Pin to front") { togglePin() }
+                    .buttonStyle(.pillSecondary)
+                    .disabled(saving)
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+        .background(AmbientBackground())
+    }
+
+    private func togglePin() {
+        var keys = pinnedKeys.filter { $0 != entry.key }
+        if !entry.pinned {
+            guard keys.count < 3 else { error = "You can pin three. Unpin one first."; return }
+            keys.append(entry.key)
+        }
+        saving = true
+        Task {
+            do {
+                try await api.setPinnedAchievements(keys)
+                await onChange()
+                dismiss()
+            } catch {
+                self.error = "Couldn't pin that. Try again."
+            }
+            saving = false
+        }
+    }
+}
+
+/// Checks for new achievements when the app opens or comes back, and stamps each one on
+/// screen. Everything earned before achievements existed shows as one summary.
+struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
+    let api: AuroraAPI
+    /// Checks again when this changes (the shelf reloaded after logging progress).
+    let trigger: Trigger
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var queue: [AchievementUnlock] = []
+    @State private var summary: [AchievementUnlock] = []
+    @State private var catalog: [String: (thresholds: [Int], yearly: Bool)] = [:]
+    @State private var lastCheck = Date.distantPast
+    @State private var appeared = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if !summary.isEmpty || !queue.isEmpty {
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                        card.padding(28)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .task { await check() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await check() } }
+            }
+            .onChange(of: trigger) { _, _ in Task { await check(force: true) } }
+    }
+
+    @ViewBuilder
+    private var card: some View {
+        VStack(spacing: 14) {
+            if !summary.isEmpty {
+                HStack(spacing: -16) {
+                    ForEach(summary.prefix(3)) { u in
+                        AchievementStamp(symbol: Achievements.copy(for: u.key).symbol, tone: tone(u), size: 76)
+                    }
+                }
+                .scaleEffect(appeared ? 1 : 1.5)
+                .opacity(appeared ? 1 : 0)
+                Text("You've earned \(Set(summary.map(\.key)).count) achievements")
+                    .font(Theme.display(24)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                Text("Book Worms now has achievements, and your reading so far already counts. Find them on your profile.")
+                    .font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
+            } else if let u = queue.first {
+                let info = catalog[u.key]
+                let levelCount = info?.thresholds.count ?? 1
+                let yearly = info?.yearly ?? false
+                AchievementStamp(symbol: Achievements.copy(for: u.key).symbol, tone: tone(u), size: 128)
+                    .scaleEffect(appeared ? 1 : 1.6)
+                    .rotationEffect(.degrees(appeared ? 0 : -14))
+                    .opacity(appeared ? 1 : 0)
+                Text("ACHIEVEMENT UNLOCKED").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                Text(Achievements.unlockTitle(key: u.key, level: u.level, levelCount: levelCount, yearly: yearly))
+                    .font(Theme.display(26)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                Text(Achievements.copy(for: u.key).goal(yearly ? 1 : (info?.thresholds[safe: u.level - 1] ?? 1)))
+                    .font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
+            }
+            Button(summary.isEmpty && queue.count > 1 ? "Next" : "Nice") { dismiss() }
+                .buttonStyle(.pill)
+                .padding(.top, 4)
+        }
+        .padding(.vertical, 28)
+        .padding(.horizontal, 24)
+        .frame(maxWidth: 380)
+        .glassPanel(padding: 0)
+        .sensoryFeedback(.success, trigger: queue.first?.id ?? (summary.isEmpty ? "" : "summary"))
+        .onAppear { stampIn() }
+        .onChange(of: queue.first?.id) { _, _ in stampIn() }
+    }
+
+    private func tone(_ u: AchievementUnlock) -> StampTone {
+        let info = catalog[u.key]
+        if info?.yearly == true { return .gold }
+        return Achievements.tone(level: u.level, of: info?.thresholds.count ?? 1)
+    }
+
+    private func stampIn() {
+        appeared = false
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { appeared = true }
+    }
+
+    private func check(force: Bool = false) async {
+        guard queue.isEmpty, summary.isEmpty, force || Date().timeIntervalSince(lastCheck) > 20 else { return }
+        lastCheck = Date()
+        guard let unseen = try? await api.syncAchievements(), !unseen.isEmpty else { return }
+        if catalog.isEmpty, let c = try? await api.achievementCatalog() { catalog = c }
+        withAnimation {
+            summary = unseen.filter(\.backfilled)
+            queue = unseen.filter { !$0.backfilled }
+        }
+    }
+
+    private func dismiss() {
+        withAnimation {
+            if !summary.isEmpty {
+                summary = []
+            } else if !queue.isEmpty {
+                queue.removeFirst()
+            }
+        }
+        if summary.isEmpty, queue.isEmpty {
+            Task { try? await api.markAchievementsSeen() }
+        }
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+extension View {
+    func achievementUnlocks<T: Equatable>(api: AuroraAPI, trigger: T) -> some View {
+        modifier(AchievementUnlockOverlay(api: api, trigger: trigger))
+    }
+}

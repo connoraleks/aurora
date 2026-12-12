@@ -35,6 +35,8 @@ struct MainTabView: View {
         }
         .environment(shelf)
         .environment(\.auroraAPI, api)
+        // New achievements are stamped on screen when the app opens or comes back.
+        .achievementUnlocks(api: api, trigger: shelf.version)
         // Pick up appearance changed on the website (theme, background).
         .task {
             if let settings = try? await api.accountSettings() { AppearancePrefs.store(settings) }
