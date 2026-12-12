@@ -53,7 +53,8 @@ asc info
 
 # Source: always a clean checkout of origin/main, so local edits never ship by accident.
 git -C "$REPO" fetch --quiet origin main --tags
-SHA="$(git -C "$REPO" rev-parse --short origin/main)"
+COMMIT="$(git -C "$REPO" rev-parse origin/main)"  # pinned: main can move while we build
+SHA="${COMMIT:0:7}"
 VERSION="$(git -C "$REPO" show origin/main:ios/Aurora.xcodeproj/project.pbxproj \
   | sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' | head -1)"
 
@@ -65,7 +66,7 @@ else
   if [ -z "$SINCE" ]; then
     SINCE="$(git -C "$REPO" tag --list 'testflight/*' --sort=-creatordate | head -1)"
   fi
-  RANGE="${SINCE:+$SINCE..}origin/main"
+  RANGE="${SINCE:+$SINCE..}$COMMIT"
   LIMIT=40; [ -z "$SINCE" ] && LIMIT=15  # no earlier tag: just the latest changes
   {
     echo "What's new in this build:"
@@ -143,7 +144,7 @@ if ! xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$WORK/export
 fi
 
 TAG="testflight/$VERSION-$BUILD"
-git -C "$REPO" tag "$TAG" origin/main
+git -C "$REPO" tag "$TAG" "$COMMIT"
 git -C "$REPO" push --quiet origin "$TAG" || echo "(couldn't push tag $TAG; kept it locally)"
 
 echo "==> Handing build $BUILD to TestFlight testers"
