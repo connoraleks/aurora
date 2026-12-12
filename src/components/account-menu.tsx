@@ -8,8 +8,8 @@ const itemClass =
   "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none";
 
 /**
- * The header's account button: your photo opens a small menu with your profile, settings,
- * password and sign out (your bookcase keeps its own Shelf tab). Matches the iPhone app's
+ * The header's account button: your photo opens a small menu. Its top row (your photo and
+ * name) opens your profile; below it are settings, password and sign out (your bookcase keeps its own Shelf tab). Matches the iPhone app's
  * account sheet.
  */
 export function AccountMenu({
@@ -74,17 +74,20 @@ export function AccountMenu({
           }}
           className="glass absolute right-0 top-full z-20 mt-2 w-64 rounded-2xl p-2 shadow-lg"
         >
-          <div className="flex items-center gap-3 px-3 pt-2 pb-3">
+          <Link
+            role="menuitem"
+            href={`/people/${username}`}
+            className="mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none"
+          >
             <Avatar name={displayName} src={avatarUrl} size="md" />
-            <div className="min-w-0">
-              <p className="truncate font-medium text-ink">{displayName}</p>
-              <p className="truncate text-xs text-ink-muted">{email ?? `@${username}`}</p>
-            </div>
-          </div>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium text-ink">{displayName}</span>
+              <span className="block truncate text-xs text-ink-muted">{email ?? `@${username}`}</span>
+              <span className="block text-xs font-medium text-accent">View profile</span>
+            </span>
+            <span aria-hidden className="text-ink-faint">›</span>
+          </Link>
           <div className="border-t border-line pt-1">
-            <Link role="menuitem" href={`/people/${username}`} className={itemClass}>
-              View profile
-            </Link>
             <Link role="menuitem" href="/settings" className={itemClass}>
               Settings
             </Link>
