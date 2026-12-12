@@ -4,11 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 
-// Phase 1 IA.
+// Four sections. Stats lives behind Home's "This week" and your profile, so it lights up Home.
 const links = [
   { href: "/home", label: "Home" },
   { href: "/shelf", label: "Library" },
-  { href: "/stats", label: "Stats" },
   { href: "/clubs", label: "Clubs" },
   { href: "/friends", label: "Friends" },
 ] as const;
@@ -21,6 +20,7 @@ export function NavLinks({ mobile = false }: { mobile?: boolean }) {
         const active =
           pathname === link.href ||
           pathname.startsWith(`${link.href}/`) ||
+          (link.href === "/home" && pathname.startsWith("/stats")) ||
           (link.href === "/shelf" && pathname.startsWith("/books/")) ||
           (link.href === "/friends" && pathname.startsWith("/people/"));
         return (

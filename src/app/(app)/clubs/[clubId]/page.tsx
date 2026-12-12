@@ -74,261 +74,286 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
 
   return (
     <>
-      <PageHeader eyebrow="Club" title={club.name} description={club.description} />
+      <PageHeader eyebrow={`Club · ${club.members.length} ${club.members.length === 1 ? "member" : "members"}`} title={club.name} description={club.description} />
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Reading now</CardTitle>
-              {isAdmin && (
-                <ButtonLink href={`/books/add?club=${club.id}`} variant="secondary" size="sm">
-                  Choose a book
-                </ButtonLink>
-              )}
-            </CardHeader>
-            <CardBody className="flex flex-col gap-6">
-              {!current ? (
-                <EmptyState title="No book picked yet">
-                  {isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read."}
-                </EmptyState>
-              ) : (
-                <div className="flex flex-col gap-5">
-                  <div className="flex gap-4">
-                    <BookCover title={current.book.title} authors={current.book.authors} src={current.book.cover_url} className="w-20" />
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <Link href={`/books/${current.book.id}`} className="font-display text-xl font-semibold hover:text-accent">
-                        {current.book.title}
-                      </Link>
-                      <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
-                      {current.finish_by && (
-                        <span className="text-sm text-ink-faint">
-                          Finish by {new Date(current.finish_by).toLocaleDateString("en", { month: "short", day: "numeric" })}
-                        </span>
+      {/* Four sections in the order a club runs: the book, the meeting, what is next, the people. */}
+      <div className="flex flex-col gap-10">
+      <section aria-labelledby="club-book" className="flex flex-col gap-3">
+        <h2 id="club-book" className="flex items-baseline gap-2 font-display text-2xl font-semibold tracking-tight">
+          <span className="text-base text-ink-faint tabular-nums">1</span>
+          This book
+        </h2>
+        <Card>
+          <CardHeader>
+            <CardTitle>{current ? "Reading now" : "Pick a book"}</CardTitle>
+            {isAdmin && (
+              <ButtonLink href={`/books/add?club=${club.id}`} variant="secondary" size="sm">
+                Choose a book
+              </ButtonLink>
+            )}
+          </CardHeader>
+          <CardBody className="flex flex-col gap-6">
+            {!current ? (
+              <EmptyState title="No book picked yet">
+                {isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read."}
+              </EmptyState>
+            ) : (
+              <div className="flex flex-col gap-5">
+                <div className="flex gap-4">
+                  <BookCover title={current.book.title} authors={current.book.authors} src={current.book.cover_url} className="w-20" />
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <Link href={`/books/${current.book.id}`} className="font-display text-xl font-semibold hover:text-accent">
+                      {current.book.title}
+                    </Link>
+                    <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
+                    {current.finish_by && (
+                      <span className="text-sm text-ink-faint">
+                        Finish by {new Date(current.finish_by).toLocaleDateString("en", { month: "short", day: "numeric" })}
+                      </span>
+                    )}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
+                        Discussion
+                      </ButtonLink>
+                      <ButtonLink href={`/books/${current.book.id}`} size="sm" variant="secondary">
+                        {myProgress ? "Log progress" : "Start reading"}
+                      </ButtonLink>
+                      {isAdmin && (
+                        <form action={setClubBookStatusAction}>
+                          <input type="hidden" name="clubId" value={club.id} />
+                          <input type="hidden" name="clubBookId" value={current.id} />
+                          <input type="hidden" name="status" value="finished" />
+                          <Button type="submit" size="sm" variant="ghost">
+                            Mark finished
+                          </Button>
+                        </form>
                       )}
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
-                          Discussion
-                        </ButtonLink>
-                        <ButtonLink href={`/books/${current.book.id}`} size="sm" variant="secondary">
-                          {myProgress ? "Log progress" : "Start reading"}
-                        </ButtonLink>
-                        {isAdmin && (
-                          <form action={setClubBookStatusAction}>
-                            <input type="hidden" name="clubId" value={club.id} />
-                            <input type="hidden" name="clubBookId" value={current.id} />
-                            <input type="hidden" name="status" value="finished" />
-                            <Button type="submit" size="sm" variant="ghost">
-                              Mark finished
-                            </Button>
-                          </form>
-                        )}
-                      </div>
                     </div>
                   </div>
-
-                  <div className="flex flex-col gap-3">
-                    <h3 className="text-sm font-semibold text-ink-muted">Where everyone is</h3>
-                    <RaceLine rows={race} people={people} viewerId={viewer?.id ?? null} readingIds={readingIds} />
-                    {progress.length === 0 ? (
-                      <p className="text-sm text-ink-muted">Nobody has logged progress yet.</p>
-                    ) : (
-                      <ul className="flex flex-col gap-3">
-                        {[...progress]
-                          .sort((a, b) => b.progress_percent - a.progress_percent)
-                          .map((p) => (
-                            <li key={p.user_id} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm">
-                              <span className="truncate">{memberName(p.user_id)}</span>
-                              <ProgressBar value={p.progress_percent} label={`${memberName(p.user_id)}'s progress`} />
-                              <span className="flex flex-col items-end text-right text-xs text-ink-faint">
-                                <span>{describeProgress(p.format, p.progress_percent)}</span>
-                                {p.user_id !== viewer?.id && inMyFormat(p.progress_percent) && <span>{inMyFormat(p.progress_percent)}</span>}
-                              </span>
-                            </li>
-                          ))}
-                      </ul>
-                    )}
-                  </div>
                 </div>
-              )}
 
-              {upNext.length > 0 && (
                 <div className="flex flex-col gap-3">
-                  <h3 className="text-sm font-semibold text-ink-muted">Up next</h3>
-                  <ul className="flex flex-col gap-3">
-                    {upNext.map((cb) => (
-                      <li key={cb.id} className="flex items-center gap-3">
-                        <BookCover title={cb.book.title} authors={cb.book.authors} src={cb.book.cover_url} className="w-10" />
-                        <Link href={`/books/${cb.book.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
-                          <span className="truncate font-medium">{cb.book.title}</span>
-                          <span className="truncate text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
-                        </Link>
-                        {isAdmin && (
-                          <span className="flex gap-1">
-                            <form action={setClubBookStatusAction}>
-                              <input type="hidden" name="clubId" value={club.id} />
-                              <input type="hidden" name="clubBookId" value={cb.id} />
-                              <input type="hidden" name="status" value="current" />
-                              <Button type="submit" size="sm" variant="ghost">
-                                Start
-                              </Button>
-                            </form>
-                            <form action={setClubBookStatusAction}>
-                              <input type="hidden" name="clubId" value={club.id} />
-                              <input type="hidden" name="clubBookId" value={cb.id} />
-                              <input type="hidden" name="status" value="remove" />
-                              <Button type="submit" size="sm" variant="ghost">
-                                Remove
-                              </Button>
-                            </form>
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                  <h3 className="text-sm font-semibold text-ink-muted">Where everyone is</h3>
+                  <RaceLine rows={race} people={people} viewerId={viewer?.id ?? null} readingIds={readingIds} />
+                  {progress.length === 0 ? (
+                    <p className="text-sm text-ink-muted">Nobody has logged progress yet.</p>
+                  ) : (
+                    <ul className="flex flex-col gap-3">
+                      {[...progress]
+                        .sort((a, b) => b.progress_percent - a.progress_percent)
+                        .map((p) => (
+                          <li key={p.user_id} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm">
+                            <span className="truncate">{memberName(p.user_id)}</span>
+                            <ProgressBar value={p.progress_percent} label={`${memberName(p.user_id)}'s progress`} />
+                            <span className="flex flex-col items-end text-right text-xs text-ink-faint">
+                              <span>{describeProgress(p.format, p.progress_percent)}</span>
+                              {p.user_id !== viewer?.id && inMyFormat(p.progress_percent) && <span>{inMyFormat(p.progress_percent)}</span>}
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
                 </div>
-              )}
-            </CardBody>
-          </Card>
+              </div>
+            )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Upcoming meetings</CardTitle>
-              <span className="flex gap-1">
-                <ButtonLink href={`/clubs/${club.id}/meetings`} variant="ghost" size="sm">
-                  All
+          </CardBody>
+        </Card>
+      </section>
+
+      <section aria-labelledby="club-meeting" className="flex flex-col gap-3">
+        <h2 id="club-meeting" className="flex items-baseline gap-2 font-display text-2xl font-semibold tracking-tight">
+          <span className="text-base text-ink-faint tabular-nums">2</span>
+          Next meeting
+        </h2>
+        <Card>
+          <CardHeader>
+            <CardTitle>{club.meetings.length ? "Upcoming" : "Nothing scheduled yet"}</CardTitle>
+            <span className="flex gap-1">
+              <ButtonLink href={`/clubs/${club.id}/meetings`} variant="ghost" size="sm">
+                All
+              </ButtonLink>
+              {isAdmin && (
+                <ButtonLink href={`/clubs/${club.id}/meetings/new`} variant="secondary" size="sm">
+                  Schedule
                 </ButtonLink>
-                {isAdmin && (
-                  <ButtonLink href={`/clubs/${club.id}/meetings/new`} variant="secondary" size="sm">
-                    Schedule
-                  </ButtonLink>
-                )}
-              </span>
-            </CardHeader>
-            <CardBody className="pt-1">
-              {club.meetings.length === 0 ? (
-                <EmptyState title="Nothing scheduled">
-                  {isAdmin ? "Schedule the next meeting and members can RSVP." : "An admin will schedule the next one."}
-                </EmptyState>
-              ) : (
-                <ul className="flex flex-col divide-y divide-line">
-                  {club.meetings.map((m) => (
-                    <li key={m.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                      <Link href={`/clubs/${club.id}/meetings/${m.id}`} className="flex flex-col gap-0.5 hover:text-accent">
-                        <span className="font-medium">{m.title}</span>
-                        <span className="text-sm text-ink-muted">
-                          {formatMeetingTime(m.starts_at, m.timezone, { withZone: true })}
-                          {m.location ? ` · ${m.location}` : ""}
-                        </span>
-                        <span className="text-xs text-ink-faint">{rsvpCounts(m.rsvps)}</span>
+              )}
+            </span>
+          </CardHeader>
+          <CardBody className="pt-1">
+            {club.meetings.length === 0 ? (
+              <EmptyState title="Nothing scheduled">
+                {isAdmin ? "Schedule the next meeting and members can RSVP." : "An admin will schedule the next one."}
+              </EmptyState>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line">
+                {club.meetings.map((m) => (
+                  <li key={m.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <Link href={`/clubs/${club.id}/meetings/${m.id}`} className="flex flex-col gap-0.5 hover:text-accent">
+                      <span className="font-medium">{m.title}</span>
+                      <span className="text-sm text-ink-muted">
+                        {formatMeetingTime(m.starts_at, m.timezone, { withZone: true })}
+                        {m.location ? ` · ${m.location}` : ""}
+                      </span>
+                      <span className="text-xs text-ink-faint">{rsvpCounts(m.rsvps)}</span>
+                    </Link>
+                    <RsvpButtons
+                      clubId={club.id}
+                      meetingId={m.id}
+                      mine={m.rsvps.find((r) => r.user_id === viewer?.id)?.response ?? null}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+      </section>
+
+      <section aria-labelledby="club-next" className="flex flex-col gap-3">
+        <h2 id="club-next" className="flex items-baseline gap-2 font-display text-2xl font-semibold tracking-tight">
+          <span className="text-base text-ink-faint tabular-nums">3</span>
+          Choosing the next book
+        </h2>
+        <Card>
+          <CardHeader>
+            <CardTitle>Vote, wishlists and polls</CardTitle>
+          </CardHeader>
+          <CardBody className="flex flex-col gap-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col">
+                <span className="text-sm font-medium">Next book vote</span>
+                <span className="text-xs text-ink-muted">
+                  {openRound
+                    ? openRound.status === "nominating"
+                      ? `${openRound.title}: nominations open`
+                      : `${openRound.title}: voting open`
+                    : "No round open"}
+                </span>
+              </div>
+              <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant={openRound ? "primary" : "secondary"}>
+                {openRound ? (openRound.status === "voting" ? "Vote" : "Nominate") : "View"}
+              </ButtonLink>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col">
+                <span className="text-sm font-medium">Wishlist overlap</span>
+                <span className="text-xs text-ink-muted">
+                  {overlaps.length
+                    ? `${overlaps.length} ${overlaps.length === 1 ? "book" : "books"} on 2+ lists${overlaps[0] ? `, top: ${overlaps[0].title}` : ""}`
+                    : `${wishlists.length} ${wishlists.length === 1 ? "list" : "lists"} brought`}
+                </span>
+              </div>
+              <ButtonLink href={`/clubs/${club.id}/wishlists`} size="sm" variant="secondary">
+                {bringingWishlist ? "See overlap" : "Bring yours"}
+              </ButtonLink>
+            </div>
+            {viewer &&
+              openPolls.map((poll) => (
+                <div key={poll.id} className="border-t border-line pt-4">
+                  <PollCard poll={poll} clubId={club.id} viewerId={viewer.id} canManage={false} />
+                </div>
+              ))}
+            <ButtonLink href={`/clubs/${club.id}/polls`} size="sm" variant="ghost" className="self-start">
+              {openPolls.length ? "All polls" : "Start a poll"}
+            </ButtonLink>
+          </CardBody>
+        </Card>
+
+        {upNext.length > 0 && (
+          <Card>
+            <CardBody className="flex flex-col gap-3">
+                <h3 className="text-sm font-semibold text-ink-muted">Up next</h3>
+                <ul className="flex flex-col gap-3">
+                  {upNext.map((cb) => (
+                    <li key={cb.id} className="flex items-center gap-3">
+                      <BookCover title={cb.book.title} authors={cb.book.authors} src={cb.book.cover_url} className="w-10" />
+                      <Link href={`/books/${cb.book.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
+                        <span className="truncate font-medium">{cb.book.title}</span>
+                        <span className="truncate text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
                       </Link>
-                      <RsvpButtons
-                        clubId={club.id}
-                        meetingId={m.id}
-                        mine={m.rsvps.find((r) => r.user_id === viewer?.id)?.response ?? null}
-                      />
+                      {isAdmin && (
+                        <span className="flex gap-1">
+                          <form action={setClubBookStatusAction}>
+                            <input type="hidden" name="clubId" value={club.id} />
+                            <input type="hidden" name="clubBookId" value={cb.id} />
+                            <input type="hidden" name="status" value="current" />
+                            <Button type="submit" size="sm" variant="ghost">
+                              Start
+                            </Button>
+                          </form>
+                          <form action={setClubBookStatusAction}>
+                            <input type="hidden" name="clubId" value={club.id} />
+                            <input type="hidden" name="clubBookId" value={cb.id} />
+                            <input type="hidden" name="status" value="remove" />
+                            <Button type="submit" size="sm" variant="ghost">
+                              Remove
+                            </Button>
+                          </form>
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
-              )}
             </CardBody>
           </Card>
+        )}
+      </section>
+
+      <section aria-labelledby="club-people" className="flex flex-col gap-3">
+        <h2 id="club-people" className="flex items-baseline gap-2 font-display text-2xl font-semibold tracking-tight">
+          <span className="text-base text-ink-faint tabular-nums">4</span>
+          People
+        </h2>
+        <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Leaderboard</CardTitle>
+            <span className="text-xs text-ink-faint">This week</span>
+          </CardHeader>
+          <CardBody className="pt-1">
+            <Leaderboard rows={board} people={people} viewerId={viewer?.id ?? null} />
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Members</CardTitle>
+            <span className="text-sm text-ink-faint">{club.members.length}</span>
+          </CardHeader>
+          <CardBody>
+            <ul className="flex flex-col gap-3">
+              {club.members.map((m) => {
+                const name = m.profile?.display_name ?? "Former member";
+                return (
+                  <li key={m.user_id} className="flex items-center gap-3">
+                    <Link
+                      href={m.profile ? `/people/${m.profile.username}` : "#"}
+                      className="flex min-w-0 flex-1 items-center gap-3 hover:text-accent"
+                    >
+                      <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-medium">{name}</span>
+                        {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
+                      </span>
+                    </Link>
+                    {m.role !== "member" && (
+                      <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{m.role}</Badge>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </CardBody>
+        </Card>
         </div>
-
-        <div className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Leaderboard</CardTitle>
-              <span className="text-xs text-ink-faint">This week</span>
-            </CardHeader>
-            <CardBody className="pt-1">
-              <Leaderboard rows={board} people={people} viewerId={viewer?.id ?? null} />
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Club activity</CardTitle>
-            </CardHeader>
-            <CardBody className="flex flex-col gap-5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium">Next book vote</span>
-                  <span className="text-xs text-ink-muted">
-                    {openRound
-                      ? openRound.status === "nominating"
-                        ? `${openRound.title}: nominations open`
-                        : `${openRound.title}: voting open`
-                      : "No round open"}
-                  </span>
-                </div>
-                <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant={openRound ? "primary" : "secondary"}>
-                  {openRound ? (openRound.status === "voting" ? "Vote" : "Nominate") : "View"}
-                </ButtonLink>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium">Wishlist overlap</span>
-                  <span className="text-xs text-ink-muted">
-                    {overlaps.length
-                      ? `${overlaps.length} ${overlaps.length === 1 ? "book" : "books"} on 2+ lists${overlaps[0] ? `, top: ${overlaps[0].title}` : ""}`
-                      : `${wishlists.length} ${wishlists.length === 1 ? "list" : "lists"} brought`}
-                  </span>
-                </div>
-                <ButtonLink href={`/clubs/${club.id}/wishlists`} size="sm" variant="secondary">
-                  {bringingWishlist ? "See overlap" : "Bring yours"}
-                </ButtonLink>
-              </div>
-              {viewer &&
-                openPolls.map((poll) => (
-                  <div key={poll.id} className="border-t border-line pt-4">
-                    <PollCard poll={poll} clubId={club.id} viewerId={viewer.id} canManage={false} />
-                  </div>
-                ))}
-              <ButtonLink href={`/clubs/${club.id}/polls`} size="sm" variant="ghost" className="self-start">
-                {openPolls.length ? "All polls" : "Start a poll"}
-              </ButtonLink>
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Members</CardTitle>
-              <span className="text-sm text-ink-faint">{club.members.length}</span>
-            </CardHeader>
-            <CardBody>
-              <ul className="flex flex-col gap-3">
-                {club.members.map((m) => {
-                  const name = m.profile?.display_name ?? "Former member";
-                  return (
-                    <li key={m.user_id} className="flex items-center gap-3">
-                      <Link
-                        href={m.profile ? `/people/${m.profile.username}` : "#"}
-                        className="flex min-w-0 flex-1 items-center gap-3 hover:text-accent"
-                      >
-                        <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate text-sm font-medium">{name}</span>
-                          {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
-                        </span>
-                      </Link>
-                      {m.role !== "member" && (
-                        <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{m.role}</Badge>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </CardBody>
-          </Card>
-
-          {isAdmin && (
-            <ButtonLink href={`/clubs/${club.id}/reports`} variant="ghost" size="sm" className="self-start">
-              Reports{openReports ? ` (${openReports})` : ""}
-            </ButtonLink>
-          )}
-          {isAdmin && <InvitePanel clubId={club.id} invites={club.invites} canGrantAdmin={club.myRole === "owner"} />}
-        </div>
+        {isAdmin && <InvitePanel clubId={club.id} invites={club.invites} canGrantAdmin={club.myRole === "owner"} />}
+        {isAdmin && (
+        <ButtonLink href={`/clubs/${club.id}/reports`} variant="ghost" size="sm" className="self-start">
+          Reports{openReports ? ` (${openReports})` : ""}
+        </ButtonLink>
+        )}
+      </section>
       </div>
     </>
   );
