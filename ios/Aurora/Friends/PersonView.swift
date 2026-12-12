@@ -13,6 +13,9 @@ struct PersonView: View {
     @State private var error: String?
     @State private var reporting = false
     @State private var confirmBlock = false
+    @State private var editingProfile = false
+    /// Follows a username change made in Settings, so the page still loads.
+    @State private var currentUsername: String?
     @State private var selectedShelf: UUID?
     @State private var sort: BookcaseSort = .recent
     @State private var layout: BookcaseLayout = .covers
@@ -47,6 +50,14 @@ struct PersonView: View {
         }
         .task { await load() }
         .refreshable { await load() }
+        .sheet(isPresented: $editingProfile, onDismiss: {
+            Task {
+                if let mine = try? await api.myProfile() { currentUsername = mine.username }
+                await load()
+            }
+        }) {
+            SettingsView(api: api)
+        }
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
@@ -65,6 +76,10 @@ struct PersonView: View {
             BookcaseOptionsMenu(sort: $sort, layout: $layout)
         }
         if page.isMe {
+            Button { editingProfile = true } label: {
+                Image(systemName: "pencil").foregroundStyle(Theme.ink)
+            }
+            .accessibilityLabel("Edit profile")
             ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
                 Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
             }
@@ -254,7 +269,7 @@ struct PersonView: View {
             loaded = true
             return
         }
-        page = try? await api.person(username: username)
+        page = try? await api.person(username: currentUsername ?? username)
         loaded = true
         if let id = page?.person.id { await loadAchievements(id) }
     }
