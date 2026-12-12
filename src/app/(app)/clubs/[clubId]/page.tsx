@@ -317,7 +317,9 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         <Card>
           <CardHeader>
             <CardTitle>Members</CardTitle>
-            <span className="text-sm text-ink-faint">{club.members.length}</span>
+            <Link href={`/clubs/${club.id}/settings`} className="text-sm text-ink-muted hover:text-ink">
+              {isAdmin ? "Manage" : "Settings"}
+            </Link>
           </CardHeader>
           <CardBody>
             <ul className="flex flex-col gap-3">

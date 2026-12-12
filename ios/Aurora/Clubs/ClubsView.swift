@@ -51,6 +51,8 @@ struct ClubsView: View {
             .socialDestinations(api: api)
             .refreshable { await load() }
             .task { await load() }
+            // Back from a club you just left, deleted or renamed: show the list as it is now.
+            .onChange(of: path.count) { old, new in if new < old { Task { await load() } } }
             .sheet(isPresented: $creating) {
                 NewClubSheet(api: api) { id in
                     await load()

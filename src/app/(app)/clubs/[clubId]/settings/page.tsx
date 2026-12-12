@@ -1,0 +1,114 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { canChangeRole, canEditClub, canLeave, canRemove, isOwner } from "@/domain/club-roles";
+import { getClub } from "@/lib/data";
+import { getViewer } from "@/lib/supabase/server";
+import { removeMemberAction, setMemberRoleAction } from "./actions";
+import { ClubDetailsForm, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
+
+export const metadata: Metadata = { title: "Club settings" };
+
+/** Everything about running a club: its name, members and roles, leaving, handing over, deleting. */
+export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[clubId]/settings">) {
+  const { clubId } = await params;
+  const [club, viewer] = await Promise.all([getClub(clubId), getViewer()]);
+  if (!club || !viewer) notFound();
+  const me = club.myRole;
+  const others = club.members.filter((m) => m.user_id !== viewer.id);
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <PageHeader eyebrow={club.name} title="Club settings" actions={<Link href={`/clubs/${club.id}`} className="text-sm text-ink-muted hover:text-ink">Back to the club</Link>} />
+
+      {canEditClub(me) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Name and description</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ClubDetailsForm clubId={club.id} name={club.name} description={club.description} />
+          </CardBody>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Members</CardTitle>
+          <span className="text-sm text-ink-faint">{club.members.length}</span>
+        </CardHeader>
+        <CardBody>
+          <p className="mb-4 text-sm text-ink-muted">
+            Admins invite people, schedule meetings, choose books and look after discussion. {isOwner(me) ? "Only you can make admins." : "The owner makes admins."}
+          </p>
+          <ul className="flex flex-col divide-y divide-line">
+            {club.members.map((m) => {
+              const name = m.profile?.display_name ?? "Former member";
+              const isMe = m.user_id === viewer.id;
+              return (
+                <li key={m.user_id} className="flex flex-wrap items-center gap-3 py-3">
+                  <Avatar name={name} src={m.profile?.avatar_url} size="sm" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium">
+                      {name}
+                      {isMe && <span className="text-ink-faint"> (you)</span>}
+                    </span>
+                    {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
+                  </span>
+                  {m.role !== "member" && <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{m.role}</Badge>}
+                  {!isMe && canChangeRole(me, m.role) && (
+                    <form action={setMemberRoleAction}>
+                      <input type="hidden" name="clubId" value={club.id} />
+                      <input type="hidden" name="userId" value={m.user_id} />
+                      <input type="hidden" name="role" value={m.role === "admin" ? "member" : "admin"} />
+                      <Button type="submit" size="sm" variant="secondary">
+                        {m.role === "admin" ? "Make member" : "Make admin"}
+                      </Button>
+                    </form>
+                  )}
+                  {!isMe && canRemove(me, m.role) && (
+                    <form action={removeMemberAction}>
+                      <input type="hidden" name="clubId" value={club.id} />
+                      <input type="hidden" name="userId" value={m.user_id} />
+                      <Button type="submit" size="sm" variant="ghost" className="text-danger" aria-label={`Remove ${name} from the club`}>
+                        Remove
+                      </Button>
+                    </form>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </CardBody>
+      </Card>
+
+      {isOwner(me) && others.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Hand over the club</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <TransferOwnership
+              clubId={club.id}
+              members={others.map((m) => ({ id: m.user_id, name: m.profile?.display_name ?? "Former member" }))}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{isOwner(me) ? "Delete the club" : "Leave the club"}</CardTitle>
+        </CardHeader>
+        <CardBody>
+          {canLeave(me) ? <LeaveClub clubId={club.id} clubName={club.name} /> : <DeleteClub clubId={club.id} clubName={club.name} />}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
