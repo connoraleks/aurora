@@ -547,6 +547,7 @@ struct AccountSheet: View {
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(\.dismiss) private var dismiss
     @State private var showsProfile = false
+    @State private var detent: PresentationDetent = .medium
     @State private var showsSettings = false
     @State private var showsPassword = false
     @State private var confirmSignOut = false
@@ -612,6 +613,12 @@ struct AccountSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .navigationDestination(isPresented: $showsProfile) {
+                if let api, let username = shelf?.username {
+                    PersonView(api: api, username: username)
+                }
+            }
+            .modifier(ProfileLinks(api: api))
             .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) {
                     dismiss()
@@ -619,17 +626,12 @@ struct AccountSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // The profile opens inside this sheet (like Settings' Apple Account row) and the
+        // sheet grows to full height for it. A second sheet on top of this one laid the
+        // profile out under its own top edge on the iPhone Duo.
+        .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
-        .sheet(isPresented: $showsProfile) {
-            if let api, let username = shelf?.username {
-                NavigationStack {
-                    // Done lives in the profile's own top row (see PersonView.onDone).
-                    PersonView(api: api, username: username) { showsProfile = false }
-                        .socialDestinations(api: api)
-                }
-            }
-        }
+        .onChange(of: showsProfile) { _, open in if open { detent = .large } }
         .sheet(isPresented: $showsSettings, onDismiss: {
             // A new photo or name shows on the account button straight away.
             Task { await shelf?.load(force: true) }
@@ -637,6 +639,14 @@ struct AccountSheet: View {
             if let api { SettingsView(api: api) }
         }
         .sheet(isPresented: $showsPassword) { SetPasswordView() }
+    }
+
+    /// Books, clubs and people linked from the profile open in this sheet too.
+    private struct ProfileLinks: ViewModifier {
+        let api: AuroraAPI?
+        func body(content: Content) -> some View {
+            if let api { content.socialDestinations(api: api) } else { content }
+        }
     }
 
     private func row(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {

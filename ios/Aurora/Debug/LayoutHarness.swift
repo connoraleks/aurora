@@ -5,7 +5,7 @@ import SwiftUI
 /// Debug-only screens for checking sheet layouts on the simulator without signing in.
 /// Launch with `-layoutHarness <mode>`; it opens the account sheet and then the profile
 /// by itself, so `xcrun simctl io booted screenshot` can capture the result.
-///   current: the profile as its own sheet over the account sheet (what PR 82 shipped)
+///   current: the profile as its own sheet over the account sheet (PRs 80-82)
 ///   push:    the profile pushed inside the account sheet (the fix)
 ///   tab:     the profile pushed in a plain navigation stack (Friends tab baseline)
 enum LayoutHarness {
@@ -75,7 +75,7 @@ private struct HarnessAccountSheet: View {
         }
         .sheet(isPresented: mode == "current" ? $showsProfile : .constant(false)) {
             NavigationStack {
-                PersonView(api: LayoutHarness.api, username: "connoraleks", preview: LayoutHarness.page) { showsProfile = false }
+                PersonView(api: LayoutHarness.api, username: "connoraleks", preview: LayoutHarness.page)
             }
         }
     }
