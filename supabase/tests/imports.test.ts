@@ -94,6 +94,35 @@ describe("reading history imports", () => {
     expect(entry.import_original).toEqual({ title: "Fifth Season", authors: ["N.K. Jemisin"], pages: 468 });
   });
 
+  it("Looks right fixes a matched book's casing and foreign-script author, and leaves good names alone", async () => {
+    const imp = await start(ana);
+    const r = await save(ana, imp, {
+      title: "Death's end",
+      authors: ["刘慈欣"],
+      open_library_id: "OL_DEATHS_END",
+      status: "finished",
+      needs_check: true,
+      original: { title: "Death's End", authors: ["Cixin Liu"], pages: 600 },
+    });
+    await db.as(ana, (q) => q("select public.confirm_import_match($1)", [r.user_book_id]));
+    const book = (await db.as(ana, (q) => q<{ title: string; authors: string[] }>("select title, authors from public.books where id = $1", [r.book_id])))[0];
+    expect(book).toEqual({ title: "Death's End", authors: ["Cixin Liu"] });
+    expect(await shelf(ana, r.book_id)).toMatchObject({ needs_check: false, import_original: null });
+
+    const other = await save(ana, imp, {
+      title: "Dune Messiah",
+      authors: ["Frank Herbert"],
+      status: "finished",
+      needs_check: true,
+      original: { title: "Messiah", authors: ["F. Herbert"] },
+    });
+    await db.as(ana, (q) => q("select public.confirm_import_match($1)", [other.user_book_id]));
+    const kept = (await db.as(ana, (q) => q<{ title: string; authors: string[] }>("select title, authors from public.books where id = $1", [other.book_id])))[0];
+    expect(kept).toEqual({ title: "Dune Messiah", authors: ["Frank Herbert"] });
+    // Someone else's entry can't be confirmed.
+    await expect(db.as(ben, (q) => q("select public.confirm_import_match($1)", [other.user_book_id]))).rejects.toThrow();
+  });
+
   it("undoes what an import added, but not entries logged since or books that were already there", async () => {
     const imp = await start(ben);
     const a = await save(ben, imp, { title: "Undo Me", authors: ["A"], status: "finished", shelves: ["Imported shelf"] });

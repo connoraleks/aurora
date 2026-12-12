@@ -81,7 +81,8 @@ export async function importOverview(supabase: SupabaseClient, userId: string): 
 
 /** "Looks right": the match stays and drops off the check list. */
 export async function confirmMatch(supabase: SupabaseClient, entryId: string) {
-  await supabase.from("user_books").update({ needs_check: false, import_original: null }).eq("id", entryId);
+  // Also gives the book the export's names when the catalog's are in another script or casing.
+  await supabase.rpc("confirm_import_match", { p_entry: entryId });
 }
 
 const originalSchema = z.object({

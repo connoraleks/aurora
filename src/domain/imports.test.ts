@@ -166,8 +166,28 @@ describe("matching", () => {
       needs_check: true,
       original: { title: "The Fifth Season", authors: ["N.K. Jemisin"], pages: 468 },
     });
+    expect(payload.authors).toEqual(["N.K. Jemisin"]);
     const own = toImportPayload(row, { kind: "own", candidate: null }, "goodreads");
     expect(own).toMatchObject({ title: "The Fifth Season", isbn13: null, open_library_id: null, needs_check: false });
+  });
+});
+
+describe("title matches keep the reader's names", () => {
+  it("uses the export's title and author, not an edition in another script or casing", () => {
+    const row = { ...parseExport(GOODREADS).rows[1], title: "Death's End", authors: ["Cixin Liu"] };
+    const c: BookCandidate = {
+      title: "Death's end",
+      subtitle: null,
+      authors: ["刘慈欣"],
+      coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg",
+      publishedYear: 2010,
+      pageCount: 600,
+      isbn13: null,
+      openLibraryId: "OL1W",
+      googleBooksId: null,
+    };
+    const payload = toImportPayload(row, { kind: "unsure", candidate: c }, "goodreads");
+    expect(payload).toMatchObject({ title: "Death's End", authors: ["Cixin Liu"], open_library_id: "OL1W", cover_url: c.coverUrl });
   });
 });
 
