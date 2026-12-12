@@ -62,7 +62,9 @@ struct ShelfView: View {
                         } else if !untracked.isEmpty {
                             notTracked
                         }
-                        BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp)
+                        // Laid out up front (exact height) unless the library is very large.
+                        BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
+                                             eager: shelf.entries.count <= 200)
                     }
                 }
                 .padding(.horizontal, 20)

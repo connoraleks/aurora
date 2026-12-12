@@ -633,7 +633,7 @@ struct AccountSheet: View {
             }
             .navigationDestination(isPresented: $showsProfile) {
                 if let api, let username = shelf?.username {
-                    PersonView(api: api, username: username, sheetTopClearance: 60)
+                    PersonView(api: api, username: username)
                 }
             }
             .modifier(ProfileLinks(api: api))

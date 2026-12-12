@@ -10,42 +10,108 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     var localCover: (Item) -> UIImage? = { _ in nil }
     /// Books you can read in the app (an EPUB on this phone is linked to them).
     var inApp: (Item) -> Bool = { _ in false }
+    /// Lay out every cover up front instead of lazily. Use this when the bookcase sits inside
+    /// other content in a ScrollView (a profile): lazy stacks there size themselves from
+    /// estimates, and when the real covers are taller the whole page is drawn shifted up
+    /// (on the iPhone Duo the profile's photo and name slid under the back button).
+    var eager = false
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 26) {
-            ForEach(sections) { section in
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(section.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
-                        Spacer()
-                        Text(Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    if layout == .covers {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 150), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) {
-                            ForEach(section.entries) { item in
-                                NavigationLink(value: route(item)) { CoverTile(item: item, image: localCover(item), inApp: inApp(item)) }
-                                    .buttonStyle(.plain)
-                            }
-                        }
+        if eager {
+            VStack(alignment: .leading, spacing: 26) { sectionViews }
+        } else {
+            LazyVStack(alignment: .leading, spacing: 26) { sectionViews }
+        }
+    }
+
+    private var sectionViews: some View {
+        ForEach(sections) { section in
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(section.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Text(Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                if layout == .covers {
+                    coverGrid(section.entries)
                         // The shelf the covers stand on.
                         .padding(.bottom, 6)
                         .overlay(alignment: .bottom) {
                             Capsule().fill(Theme.line).frame(height: 1)
                         }
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(section.entries) { item in
-                                NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
-                                    .buttonStyle(.plain)
-                                if item.id != section.entries.last?.id { RowDivider() }
-                            }
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(section.entries) { item in
+                            NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
+                                .buttonStyle(.plain)
+                            if item.id != section.entries.last?.id { RowDivider() }
                         }
-                        .glassPanel(padding: 14)
                     }
+                    .glassPanel(padding: 14)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func coverGrid(_ entries: [Item]) -> some View {
+        let tiles = ForEach(entries) { item in
+            NavigationLink(value: route(item)) { CoverTile(item: item, image: localCover(item), inApp: inApp(item)) }
+                .buttonStyle(.plain)
+        }
+        if eager {
+            CoverGridLayout(minimum: 92, maximum: 150, spacing: 14, rowSpacing: 22) { tiles }
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 150), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
+        }
+    }
+}
+
+/// Same columns as `GridItem(.adaptive(minimum:maximum:))`, but laid out up front with exact
+/// sizes, so a page that holds it knows its real height.
+struct CoverGridLayout: Layout {
+    let minimum: CGFloat
+    let maximum: CGFloat
+    let spacing: CGFloat
+    let rowSpacing: CGFloat
+
+    private func columns(for width: CGFloat) -> (count: Int, width: CGFloat) {
+        let count = max(1, Int((width + spacing) / (minimum + spacing)))
+        let w = min(maximum, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
+        return (count, w)
+    }
+
+    private func rows(_ subviews: Subviews, columnWidth: CGFloat, count: Int) -> [CGFloat] {
+        stride(from: 0, to: subviews.count, by: count).map { start in
+            subviews[start..<min(start + count, subviews.count)]
+                .map { $0.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height }
+                .max() ?? 0
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? (minimum * 3 + spacing * 2)
+        let (count, columnWidth) = columns(for: width)
+        let heights = rows(subviews, columnWidth: columnWidth, count: count)
+        let height = heights.reduce(0, +) + rowSpacing * CGFloat(max(0, heights.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (count, columnWidth) = columns(for: bounds.width)
+        let heights = rows(subviews, columnWidth: columnWidth, count: count)
+        var y = bounds.minY
+        for (row, rowHeight) in heights.enumerated() {
+            for column in 0..<count {
+                let index = row * count + column
+                guard index < subviews.count else { break }
+                let x = bounds.minX + CGFloat(column) * (columnWidth + spacing)
+                subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading,
+                                      proposal: ProposedViewSize(width: columnWidth, height: nil))
+            }
+            y += rowHeight + rowSpacing
         }
     }
 }
