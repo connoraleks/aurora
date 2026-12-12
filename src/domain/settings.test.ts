@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { backdropScale, DEFAULT_SETTINGS, normalizeSettings, parseGenres, preferredProgressMode } from "./settings";
+import { backdropScale, DEFAULT_SETTINGS, parseGenres, preferredProgressMode } from "./settings";
+import { normalizeSettings } from "./settings-schema";
 
 describe("parseGenres", () => {
   it("trims, capitalises, de-duplicates and caps", () => {

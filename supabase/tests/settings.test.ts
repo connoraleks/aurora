@@ -107,6 +107,57 @@ describe("shelf visibility", () => {
     expect(await visibleShelfCount(reader, reader)).toBe(1);
     await setSettings(reader, { shelf_visibility: "friends_and_clubs" });
   });
+
+  // The select policies use the precomputed app.visible_readers() set for speed; it must
+  // agree with app.can_see_reader for every viewer, owner, setting and block.
+  it("the fast visible-readers set matches can_see_reader everywhere", async () => {
+    const people = [reader, friend, clubmate, stranger];
+    const settings = ["everyone", "friends_and_clubs", "friends", "only_me"];
+    const check = async () => {
+      for (const viewer of people) {
+        const [{ ids }] = await db.as(viewer, (q) =>
+          q<{ ids: string[] }>("select coalesce(array_agg(id), '{}') as ids from app.visible_readers() id"),
+        );
+        for (const owner of people) {
+          const [{ ok }] = await db.as(viewer, (q) => q<{ ok: boolean }>("select app.can_see_reader($1) as ok", [owner]));
+          expect(ids.includes(owner), `${viewer} -> ${owner}`).toBe(ok);
+        }
+      }
+    };
+    for (const value of settings) {
+      for (const owner of people) await setSettings(owner, { shelf_visibility: value });
+      await check();
+    }
+    // A block hides both ways, even from friends and clubmates.
+    await db.as(clubmate, (q) => q("insert into public.blocks (blocked_id) values ($1)", [reader]));
+    for (const owner of people) await setSettings(owner, { shelf_visibility: "everyone" });
+    await check();
+    expect(await visibleShelfCount(clubmate, reader)).toBe(0);
+    await db.as(clubmate, (q) => q("delete from public.blocks where blocked_id = $1", [reader]));
+    for (const owner of people) await setSettings(owner, { shelf_visibility: "friends_and_clubs" });
+  });
+
+  it("progress, goals and lists follow the same rule as the shelf", async () => {
+    await db.as(reader, async (q) => {
+      const [entry] = await q<{ id: string }>("select id from public.user_books where book_id = $1", [bookId]);
+      await q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'ebook', 10)", [entry.id]);
+      await q("insert into public.reading_goals (year, books) values (2026, 12) on conflict do nothing");
+      await q("insert into public.collections (name) values ('Perf test list')");
+    });
+    const counts = async (viewer: string) =>
+      db.as(viewer, async (q) => {
+        const one = async (table: string) =>
+          (await q<{ n: number }>(`select count(*)::int as n from public.${table} where user_id = $1`, [reader]))[0].n > 0;
+        return [await one("progress_events"), await one("reading_goals"), await one("collections")];
+      });
+    expect(await counts(reader)).toEqual([true, true, true]);
+    expect(await counts(clubmate)).toEqual([true, true, true]);
+    expect(await counts(stranger)).toEqual([false, false, false]);
+    await setSettings(reader, { shelf_visibility: "only_me" });
+    expect(await counts(friend)).toEqual([false, false, false]);
+    expect(await counts(reader)).toEqual([true, true, true]);
+    await setSettings(reader, { shelf_visibility: "friends_and_clubs" });
+  });
 });
 
 describe("friend requests", () => {
