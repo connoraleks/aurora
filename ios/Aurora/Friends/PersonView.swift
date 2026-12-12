@@ -5,6 +5,11 @@ import SwiftUI
 struct PersonView: View {
     let api: AuroraAPI
     let username: String
+    /// Set inside the account sheet: the page ignores the top safe area and keeps this much
+    /// room for the sheet's back and share buttons itself. On the iPhone Duo (status bar in
+    /// a side column) the sheet's top inset comes out about a status bar short, so the bar
+    /// covered the photo and name, or a hidden bar's content was shifted up and clipped.
+    var sheetTopClearance: CGFloat? = nil
     /// Debug layout harness only: show this page instead of loading one.
     var preview: PersonPage? = nil
     @Environment(\.dismiss) private var dismiss
@@ -18,13 +23,11 @@ struct PersonView: View {
     @State private var layout: BookcaseLayout = .covers
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
-    /// Height of the top bar (and status bar) over the page; see body.
-    @State private var topInset: CGFloat = 0
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Color.clear.frame(height: topInset)
+                if let sheetTopClearance { Color.clear.frame(height: sheetTopClearance) }
                 if let page {
                     content(page)
                         .padding(.horizontal, 20)
@@ -40,11 +43,7 @@ struct PersonView: View {
                 }
             }
         }
-        // The page makes its own room under the top bar instead of relying on the scroll
-        // view's automatic inset. Inside a sheet on the unfolded iPhone Duo, the scroll view
-        // opened at offset 0 with a top inset, so the bar sat on the photo and name.
-        .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) { topInset = $0 }
-        .ignoresSafeArea(.container, edges: .top)
+        .ignoresSafeArea(.container, edges: sheetTopClearance == nil ? [] : .top)
         .background(AmbientBackground())
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)

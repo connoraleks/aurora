@@ -396,14 +396,13 @@ struct ContinueReadingCard: View {
                 AuroraProgressBar(fraction: entry.progressPercent / 100)
             }
             HStack(spacing: 10) {
-                if let local {
-                    Button { onRead(local) } label: {
-                        Label("Continue · \(Int(entry.progressPercent.rounded()))%", systemImage: "play.fill")
-                    }
-                    .buttonStyle(.pill)
+                // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
+                // "Conti…" and "Log pro…"). The percent is already shown above the bar.
+                ViewThatFits(in: .horizontal) {
+                    actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded()))%", logTitle: "Log progress")
+                    actionButtons(continueTitle: "Continue", logTitle: "Log progress")
+                    actionButtons(continueTitle: "Continue", logTitle: "Log")
                 }
-                Button("Log progress", action: onLog)
-                    .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary))
                 Spacer(minLength: 0)
                 NavigationLink(value: entry) {
                     Image(systemName: "info.circle").font(.title3).foregroundStyle(Theme.inkMuted)
@@ -412,6 +411,21 @@ struct ContinueReadingCard: View {
             }
         }
         .glassPanel(padding: 22)
+    }
+
+    private func actionButtons(continueTitle: String, logTitle: String) -> some View {
+        HStack(spacing: 10) {
+            if let local {
+                Button { onRead(local) } label: {
+                    Label(continueTitle, systemImage: "play.fill").lineLimit(1)
+                }
+                .buttonStyle(.pill)
+                .fixedSize()
+            }
+            Button(action: onLog) { Text(logTitle).lineLimit(1) }
+                .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary))
+                .fixedSize()
+        }
     }
 }
 
@@ -615,7 +629,7 @@ struct AccountSheet: View {
             }
             .navigationDestination(isPresented: $showsProfile) {
                 if let api, let username = shelf?.username {
-                    PersonView(api: api, username: username)
+                    PersonView(api: api, username: username, sheetTopClearance: 60)
                 }
             }
             .modifier(ProfileLinks(api: api))
