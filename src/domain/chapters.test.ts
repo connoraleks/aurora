@@ -201,6 +201,20 @@ describe("readPlayerText", () => {
     // Minus sign lost entirely: the row still gives elapsed first, left last.
     expect(readPlayerText("02:06 8h 7m left 22:09", numbered)).toMatchObject({ chapterElapsed: 126, chapterLeft: 1329 });
   });
+  it("reads the Duo's three layouts as the iPhone's OCR returns them", () => {
+    const numbered = mergeChapters({
+      text: Array.from({ length: 60 }, (_, i) => ({ title: String(i + 1), startPercent: (i * 100) / 60 })),
+      audio: [],
+      audioSeconds: null,
+    });
+    const folded = "•••\nWRITTEN BY 3:12\nMATT DINNIMAN\nNARRATED BY 50\nJEFF HAYS\nMASOUERDAÇE BUTCHER'S DUNGEON CRAWLER CARL\n=: Chapter 52\nClips & notes Title details Listen log\n02:06 8h 7m left - 22:09\n30 30\n1.0×\nSpeed Car Mode Timer + Clip";
+    const landscape = "3:37\nWRITTEN BY The Butcher's\nMATT DINNIMAN\nJEFF HAYS NARRATED BY Masquerade\nChapter 52\nMASQUERI BUTCHER'S DUNGEON CRAWLER CARL ONLY FROM audible Clips & notes Title details Listen log\n02:04 8h 7m left - 22:10\n30\n1.0×\nSpeed Car Mode Timer + Clip";
+    const portrait = "3:38\nWRITTEN BY\nMATT DINNIN\nNARRATED BY\nJEFF HAYS\nMASQUERIZ BUTCHER'S DUNGEON CRAWLER CARL ONLY FROM audible\nChapter 52\nClips & notes Title details Listen log\n02:04 8h 7m left - 22:10\n30 30\n1.0×\nSpeed Car Mode Timer + Clip";
+    expect(readPlayerText(folded, numbered)).toMatchObject({ chapterIndex: 51, chapterElapsed: 126, chapterLeft: 1329, bookLeft: 29220, speed: 1 });
+    for (const text of [landscape, portrait]) {
+      expect(readPlayerText(text, numbered)).toMatchObject({ chapterIndex: 51, chapterElapsed: 124, chapterLeft: 1330, bookLeft: 29220, speed: 1 });
+    }
+  });
   it("copes with nothing useful", () => {
     const reading = readPlayerText("Library\nHome", chapters);
     expect(reading).toMatchObject({ chapterTitle: null, chapterIndex: null, bookLeft: null });
