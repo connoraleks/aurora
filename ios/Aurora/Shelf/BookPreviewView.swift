@@ -26,6 +26,7 @@ struct BookPreviewView: View {
     @State private var backdrop: UIImage?
     @State private var loaded = false
     @State private var adding = false
+    @State private var showsAlreadyRead = false
     @State private var error: String?
 
     var body: some View {
@@ -39,11 +40,8 @@ struct BookPreviewView: View {
                             Text(book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
                             SeriesLineView(api: api, bookId: bookId)
                         }
-                        HStack(spacing: 10) {
-                            Button("Want to read") { add("want_to_read") }.buttonStyle(.pill)
-                            Button("Reading now") { add("reading") }.buttonStyle(.pillSecondary)
-                        }
-                        .disabled(adding)
+                        addButtons
+                            .disabled(adding)
                         Text("Not in your library yet.").font(.caption).foregroundStyle(Theme.inkFaint)
                     }
                     .frame(maxWidth: .infinity)
@@ -62,6 +60,7 @@ struct BookPreviewView: View {
                         }
                         .glassPanel()
                     }
+                    WhatReadersSayView(api: api, bookId: bookId)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
@@ -84,6 +83,29 @@ struct BookPreviewView: View {
             if let url = book?.coverURL { backdrop = await CoverLoader.image(for: url) }
         }
         .errorAlert($error)
+        .sheet(isPresented: $showsAlreadyRead) {
+            AlreadyReadSheet(api: api, bookId: bookId, title: book?.title ?? "it") { await shelf.refresh() }
+        }
+    }
+
+    /// Want to read, reading now, or already read. One row when there's room; on the folded
+    /// Duo (~380pt beside the status column) the first two share a row over a wide third.
+    private var addButtons: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                Button("Want to read") { add("want_to_read") }.buttonStyle(.pill)
+                Button("Reading now") { add("reading") }.buttonStyle(.pillSecondary)
+                Button("Already read") { showsAlreadyRead = true }.buttonStyle(.pillSecondary)
+            }
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Button("Want to read") { add("want_to_read") }.buttonStyle(.pillWide)
+                    Button("Reading now") { add("reading") }.buttonStyle(.pillSecondaryWide)
+                }
+                Button("Already read") { showsAlreadyRead = true }.buttonStyle(.pillSecondaryWide)
+            }
+            .frame(maxWidth: 400)
+        }
     }
 
     private func add(_ status: String) {

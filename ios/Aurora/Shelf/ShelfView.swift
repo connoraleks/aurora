@@ -28,6 +28,14 @@ struct ShelfView: View {
     @State private var editingShelf: ShelfCollection?
     @State private var confirmDelete = false
     @State private var error: String?
+    @State private var mode: LibraryMode = .books
+    @State private var discoverID = UUID()
+    @Environment(DeepLinks.self) private var links
+
+    enum LibraryMode: String, CaseIterable {
+        case books = "My books"
+        case discover = "Discover"
+    }
 
     private var selectedShelf: ShelfCollection? { selected.flatMap { id in shelf.collections.first { $0.id == id } } }
 
@@ -44,7 +52,14 @@ struct ShelfView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {
+                    Picker("Library", selection: $mode) {
+                        ForEach(LibraryMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 320)
+                    if mode == .discover {
+                        DiscoverSection(api: api).id(discoverID)
+                    } else if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {
                         emptyState
                     } else {
                         header
@@ -78,13 +93,21 @@ struct ShelfView: View {
             }
             .scrollContentBackground(.hidden)
             .background(AmbientBackground())
-            .navigationTitle(selectedShelf?.name ?? "Library")
+            .navigationTitle(mode == .discover ? "Discover" : selectedShelf?.name ?? "Library")
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { toolbar }
-            .refreshable { await shelf.refresh() }
+            .refreshable {
+                if mode == .discover { discoverID = UUID() } else { await shelf.refresh() }
+            }
             .task {
                 await shelf.load()
                 await loadCheckCount()
+            }
+            .onChange(of: links.pending, initial: true) {
+                if links.pending == .discover {
+                    mode = .discover
+                    links.pending = nil
+                }
             }
             .navigationDestination(for: ShelfEntry.self) { entry in BookDetailView(api: api, entryId: entry.id) }
             .navigationDestination(for: PhoneBooksRoute.self) { _ in PhoneBooksView(api: api) }
@@ -230,8 +253,10 @@ struct ShelfView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { AccountMenu() }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            BookcaseOptionsMenu(sort: $sort, layout: $layout)
-            if let c = selectedShelf {
+            if mode == .books {
+                BookcaseOptionsMenu(sort: $sort, layout: $layout)
+            }
+            if mode == .books, let c = selectedShelf {
                 Menu {
                     Button("Edit shelf", systemImage: "pencil") { editingShelf = c }
                     Button("Delete shelf", systemImage: "trash", role: .destructive) { confirmDelete = true }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
@@ -12,6 +14,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { describeGoalPace } from "@/domain/stats";
+import { GettingStarted } from "@/components/getting-started";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
 import { getCheersForMe, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
@@ -43,13 +46,20 @@ function Chip({ children, href }: { children: React.ReactNode; href?: string }) 
 export default async function HomePage() {
   const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
   // Stats are the slowest part, so they load alongside everything else, not after it.
-  const [profile, clubs, shelf, readingNow, cheers, stats] = await Promise.all([
+  const [profile, clubs, shelf, readingNow, cheers, stats, friendships] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
     getMyShelf(),
     getReadingNow(),
     getCheersForMe(),
     viewer ? loadReadingStats(supabase, viewer.id, timeZone) : null,
+    // For Getting started: a friend, or a request you've sent, counts (same as the iPhone).
+    viewer
+      ? supabase
+          .from("friendships")
+          .select("id", { count: "exact", head: true })
+          .or(`requester_id.eq.${viewer.id},and(addressee_id.eq.${viewer.id},status.eq.accepted)`)
+      : null,
   ]);
   await scheduleCoverRefresh(supabase, viewer?.id);
   const reading = shelf.filter((e) => e.status === "reading");
@@ -113,6 +123,8 @@ export default async function HomePage() {
 
       <ReadingNowStrip rows={readingNow} />
 
+      <GettingStarted hasBook={shelf.length > 0} hasClub={clubs.length > 0} hasFriend={(friendships?.count ?? 0) > 0} />
+
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         {current ? (
           <ContinueReading
@@ -122,16 +134,9 @@ export default async function HomePage() {
             today={stats?.today}
           />
         ) : (
-          <EmptyState
-            title="Nothing on the go"
-            action={
-              <ButtonLink href="/books/add" size="sm">
-                Add a book
-              </ButtonLink>
-            }
-          >
-            Log pages, percent or audiobook time, whatever you&apos;re reading on.
-          </EmptyState>
+          <Suspense fallback={<Card className="min-h-48 animate-pulse" aria-busy="true" />}>
+            <NextReadCard />
+          </Suspense>
         )}
 
         {stats && (

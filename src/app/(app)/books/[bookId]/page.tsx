@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CoverBackdrop } from "@/components/cover-backdrop";
+import { Suspense } from "react";
+import { WhatReadersSay } from "@/components/what-readers-say";
 import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
@@ -20,8 +22,9 @@ import { NewShelfForm } from "@/components/shelf-forms";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookReview, type BookSeries, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { deleteProgressEventAction, removeFromShelfAction, shelveBookAction, updateShelfAction } from "../actions";
+import { deleteProgressEventAction, removeFromShelfAction, updateShelfAction } from "../actions";
 import { toggleShelfBookAction } from "../../shelf/actions";
+import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
 import { ProgressLogger } from "./progress-logger";
 import { ReviewForm } from "./review-form";
@@ -179,21 +182,19 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
           <CardBody>
             <EmptyState
               title="Not in your library"
-              action={
-                <form action={shelveBookAction}>
-                  <input type="hidden" name="bookId" value={book.id} />
-                  <Button type="submit">Start reading</Button>
-                </form>
-              }
+              action={<AddToLibrary bookId={book.id} />}
             >
-              Add it to log your progress, however you&apos;re reading it.
+              Add it to log your progress, however you&apos;re reading it, or to your history if you&apos;ve already read it.
             </EmptyState>
           </CardBody>
         </Card>
       ) : null}
       {!shelf ? (
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-6">
           <FriendsReviews reviews={reviews} filterProfanity={filterProfanity} />
+          <Suspense fallback={null}>
+            <WhatReadersSay bookId={book.id} />
+          </Suspense>
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
@@ -265,6 +266,10 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
             </Card>
 
             <FriendsReviews reviews={reviews} filterProfanity={filterProfanity} />
+
+            <Suspense fallback={null}>
+              <WhatReadersSay bookId={book.id} />
+            </Suspense>
 
             <Card>
               <CardHeader>

@@ -33,8 +33,10 @@ struct BookDetailView: View {
                     yourReview(entry)
                     shelves(entry)
                     friendsReviews
+                    WhatReadersSayView(api: api, bookId: entry.bookId)
                     history(entry)
                     spoilerShield(entry)
+                    ChaptersPanel(api: api, entry: entry)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)

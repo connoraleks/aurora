@@ -39,6 +39,7 @@ struct HomeView: View {
                         }
                     } else if !shelf.isLoading {
                         emptyHero
+                        NextReadCard(api: api)
                     }
                     if let stats = shelf.stats {
                         NavigationLink(value: HomeRoute.stats) { ThisWeekCard(stats: stats, showsLink: true) }
