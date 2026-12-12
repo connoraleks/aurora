@@ -146,7 +146,7 @@ struct HomeView: View {
     private var emptyHero: some View {
         VStack(alignment: .leading, spacing: 12) {
             Overline("Nothing on the go")
-            Text("Add a book from the Library tab, or shelve one on the website.")
+            Text("Add a book from the Shelf tab to start tracking it.")
                 .foregroundStyle(Theme.inkMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
