@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One of the three daily rings, computed by the server (src/domain/rings.ts).
-struct DailyRing: Decodable, Identifiable, Equatable {
+struct DailyRing: Codable, Identifiable, Equatable {
     let key: String
     let label: String
     let value: Int
