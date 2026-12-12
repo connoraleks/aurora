@@ -25,7 +25,7 @@ async function getJson(url: string): Promise<unknown> {
  * Set GOOGLE_BOOKS_API_KEY to give Google Books its own quota; without it the shared
  * anonymous quota is often exhausted.
  */
-export async function searchBooks(query: string, limit = 12, lang = "eng"): Promise<BookCandidate[]> {
+export async function searchBooks(query: string, limit = 12, lang = "eng", options: { enrich?: boolean } = {}): Promise<BookCandidate[]> {
   const q = query.trim().slice(0, 200);
   if (q.length < 2) return [];
 
@@ -54,6 +54,7 @@ export async function searchBooks(query: string, limit = 12, lang = "eng"): Prom
   }
 
   const list = dedupeCandidates(results).slice(0, limit);
+  if (options.enrich === false) return list;
   await Promise.all(list.slice(0, ENRICH).map((c) => enrich(c, lang)));
   return list;
 }
