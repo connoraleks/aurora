@@ -68,6 +68,12 @@ struct Suggestion: Decodable, Identifiable, Hashable {
     /// Pages, from the suggestion or its book.
     var pageCount: Int? { pages ?? candidate.pageCount }
 
+    /// "4.2★ · 320 pages": the faint line under a card.
+    var meta: String? {
+        let parts = [rating.map { String(format: "%.1f★", $0.average) }, pageCount.map { "\($0) pages" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var detail: String? {
         let parts = [pages.map { "\($0) pages" }].compactMap { $0 } + moods
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
@@ -114,6 +120,28 @@ struct BookRatings: Decodable {
     let google: Google?
 
     var isEmpty: Bool { bookWorms == nil && openLibrary == nil && google == nil }
+}
+
+/// The book "More like this" starts from: a suggestion, or a book's own page.
+struct MoreLikeRef: Hashable {
+    let bookId: UUID?
+    let title: String
+    let authors: [String]
+    let openLibraryId: String?
+
+    init(_ s: Suggestion) {
+        bookId = s.bookId
+        title = s.candidate.title
+        authors = s.candidate.authors
+        openLibraryId = s.candidate.openLibraryId
+    }
+
+    init(bookId: UUID, title: String, authors: [String]) {
+        self.bookId = bookId
+        self.title = title
+        self.authors = authors
+        openLibraryId = nil
+    }
 }
 
 /// The choices under "Not for me".
@@ -219,12 +247,12 @@ extension AuroraAPI {
     }
 
     /// "More like this": the same author, then the same genre.
-    func moreLike(_ s: Suggestion) async throws -> [SuggestionRow] {
+    func moreLike(_ ref: MoreLikeRef) async throws -> [SuggestionRow] {
         struct Response: Decodable { let rows: [SuggestionRow] }
-        var query = [URLQueryItem(name: "title", value: s.candidate.title)]
-        if let id = s.bookId { query.append(URLQueryItem(name: "book", value: id.uuidString.lowercased())) }
-        if let ol = s.candidate.openLibraryId { query.append(URLQueryItem(name: "ol", value: ol)) }
-        query += s.candidate.authors.prefix(3).map { URLQueryItem(name: "author", value: $0) }
+        var query = [URLQueryItem(name: "title", value: ref.title)]
+        if let id = ref.bookId { query.append(URLQueryItem(name: "book", value: id.uuidString.lowercased())) }
+        if let ol = ref.openLibraryId { query.append(URLQueryItem(name: "ol", value: ol)) }
+        query += ref.authors.prefix(3).map { URLQueryItem(name: "author", value: $0) }
         let data = try await webRequest("api/v1/discover/more", query: query)
         return try JSONDecoder().decode(Response.self, from: data).rows
     }

@@ -35,7 +35,10 @@ struct BookDetailView: View {
             ScrollView {
                 // Wait for the width, so the page isn't built once narrow and again wide.
                 if let entry, width > 0 {
-                    page(entry, proxy: proxy)
+                    VStack(alignment: .leading, spacing: 0) {
+                        page(entry, proxy: proxy)
+                        moreLike(bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors)
+                    }
                         .padding(.horizontal, 20)
                         .padding(.top, 8)
                         .padding(.bottom, 40)
@@ -88,6 +91,15 @@ struct BookDetailView: View {
     }
 
     // MARK: Layout
+
+    /// "More like this" and "More by <author>" at the foot of the page (not for comics).
+    @ViewBuilder
+    private func moreLike(bookId: UUID, title: String, authors: [String]) -> some View {
+        if comic == nil {
+            DiscoverSection(api: api, like: MoreLikeRef(bookId: bookId, title: title, authors: authors), embedded: true)
+                .padding(.top, 32)
+        }
+    }
 
     @ViewBuilder
     private func page(_ entry: ShelfEntry, proxy: ScrollViewProxy) -> some View {

@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * A button that opens a small panel under it: the book page's ••• menu and its status
- * chip. The panel's contents are server-rendered forms passed as children. Closes on
+ * chip, and Discover's Filter. The panel's contents are server-rendered forms passed as children. Closes on
  * Escape, a click outside, or (for menus of one-tap actions) after a form inside submits.
  */
 export function Popover({
@@ -14,6 +14,7 @@ export function Popover({
   buttonClassName,
   align = "right",
   closeOnSubmit = true,
+  panelClassName,
   children,
 }: {
   label: React.ReactNode;
@@ -21,6 +22,8 @@ export function Popover({
   buttonClassName?: string;
   align?: "left" | "right";
   closeOnSubmit?: boolean;
+  /** Overrides the panel's width and layout, such as a wider panel of chips. */
+  panelClassName?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -65,9 +68,14 @@ export function Popover({
         <div
           id={panelId}
           onSubmit={closeOnSubmit ? () => setTimeout(() => setOpen(false), 400) : undefined}
+          // A link inside (a filter chip) navigates in place, so close as it's followed.
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a")) setOpen(false);
+          }}
           className={cn(
-            "glass absolute top-full z-40 mt-2 flex max-h-[70dvh] w-[272px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl",
+            "glass absolute top-full z-40 mt-2 flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl",
             align === "right" ? "right-0" : "left-0",
+            panelClassName ?? "w-[272px]",
           )}
         >
           {children}

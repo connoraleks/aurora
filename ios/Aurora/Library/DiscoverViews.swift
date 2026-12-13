@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// Library → Discover: genre and length chips, "Tune your picks", and rows of suggestions,
-/// each saying why it's here. Matches the website's /shelf/discover. With `like` set it shows
-/// "More like this" for that book instead (the website's /shelf/discover/like).
+/// Library → Discover: a Filter button (genre and length in a sheet), "Tune your picks", a
+/// large swipeable "Picked for you" card, and rows of suggestions, each saying why it's here.
+/// Matches the website's /shelf/discover. With `like` set it shows "More like this" for that
+/// book instead (the website's /shelf/discover/like); `embedded` is the quiet version at the
+/// foot of a book's page (the website's MoreLikeBook).
 struct DiscoverSection: View {
     let api: AuroraAPI
-    var like: Suggestion?
+    var like: MoreLikeRef?
+    var embedded = false
     @Environment(ShelfModel.self) private var shelf
     @State private var rows: [SuggestionRow]?
     @State private var failed = false
@@ -20,8 +23,21 @@ struct DiscoverSection: View {
     @State private var taste = ReaderTaste()
     @State private var rounds: [OpenRound] = []
     @State private var tuning = false
+    @State private var filtering = false
+    @State private var showInfo = false
     @State private var rating: Suggestion?
     @State private var newKeys: Set<String> = []
+    /// Rows opened with "See all".
+    @State private var expanded: Set<String> = []
+    @State private var featuredKey: String?
+    @State private var width: CGFloat = 0
+
+    /// Cards a row shows before "See all" (the website's ROW_PREVIEW).
+    private static let preview = 8
+    /// Big cards to swipe through at the top.
+    private static let featuredLimit = 10
+    /// From this width (the unfolded Duo, iPad) the big card sits beside the first two rows.
+    private static let sideBySide: CGFloat = 640
 
     private var genreChips: [String] {
         var slugs: [String] = []
@@ -34,19 +50,9 @@ struct DiscoverSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             if like == nil {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .top) {
-                        Text("Picks from your friends and clubs, the next book in your series, more of what you loved, and what's trending.")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.inkMuted)
-                        Spacer(minLength: 8)
-                        Button("Tune your picks") { tuning = true }
-                            .buttonStyle(.smallPill)
-                    }
-                    filters
-                }
-            } else {
-                Text("The same author first, then well-rated books in the same genre.")
+                toolbar
+            } else if !embedded {
+                Text("Books about the same things, then more by the same author.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
             }
@@ -58,7 +64,14 @@ struct DiscoverSection: View {
                     .transition(.opacity)
             }
 
-            if let rows {
+            if embedded {
+                // On a book's page: just the rows, or nothing at all.
+                ForEach(Array((rows ?? []).enumerated()), id: \.element.rowKey) { i, row in
+                    rowView(i == 0 && !row.title.hasPrefix("More by")
+                        ? SuggestionRow(id: row.id, title: "More like this", note: row.note, items: row.items)
+                        : row)
+                }
+            } else if let rows {
                 if rows.isEmpty {
                     if genre != nil || length != nil {
                         EmptyNote("Nothing matches yet", detail: "Try another genre or length.").glassPanel()
@@ -69,10 +82,7 @@ struct DiscoverSection: View {
                             .glassPanel()
                     }
                 } else {
-                    ForEach(rows, id: \.rowKey) { row in rowView(row) }
-                    Text("Ratings and trending books come from Open Library. Friends' picks only include people whose library you can already see.")
-                        .font(.caption)
-                        .foregroundStyle(Theme.inkFaint)
+                    rowsView(rows)
                 }
             } else if failed {
                 EmptyNote("Couldn't load suggestions", detail: "Pull down to try again.")
@@ -83,7 +93,10 @@ struct DiscoverSection: View {
                     .padding(.top, 40)
             }
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .task { if rows == nil { await load() } }
+        .onChange(of: genre) { Task { await reload() } }
+        .onChange(of: length) { Task { await reload() } }
         .navigationDestination(item: $opened) { route in
             BookRouteView(api: api, bookId: route.bookId)
         }
@@ -96,6 +109,9 @@ struct DiscoverSection: View {
                 Task { await reload() }
             }
         }
+        .sheet(isPresented: $filtering) {
+            DiscoverFilterSheet(genre: $genre, length: $length, genres: genreChips)
+        }
         .sheet(item: $rating) { item in
             QuickRatingSheet(title: item.candidate.title) { value in
                 rating = nil
@@ -106,38 +122,62 @@ struct DiscoverSection: View {
         .errorAlert($error)
     }
 
-    private var filters: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    chip("All genres", on: genre == nil) { genre = nil }
-                    ForEach(genreChips, id: \.self) { g in
-                        chip(Genres.label(g), on: genre == g) { genre = genre == g ? nil : g }
+    /// One Filter button and the filters in use, in place of two sideways rows of chips
+    /// (which ran under the iPhone Duo's side status column). Wraps when it doesn't fit.
+    private var toolbar: some View {
+        let active = (genre == nil ? 0 : 1) + (length == nil ? 0 : 1)
+        return FlowLayout(spacing: 8) {
+            Button { filtering = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "line.3.horizontal.decrease")
+                    Text("Filter")
+                    if active > 0 {
+                        Text("\(active)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Theme.primaryInk)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(Circle().fill(Theme.primary))
                     }
                 }
-                .padding(.horizontal, 20)
             }
-            .padding(.horizontal, -20)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    chip("Any length", on: length == nil) { length = nil }
-                    ForEach(LengthFilter.allCases) { l in
-                        chip(l.label, on: length == l) { length = length == l ? nil : l }
-                            .accessibilityHint(l.note)
-                    }
-                }
-                .padding(.horizontal, 20)
+            .buttonStyle(.smallPill)
+            .accessibilityLabel(active > 0 ? "Filter, \(active) on" : "Filter")
+            if let g = genre {
+                activePill(Genres.label(g)) { genre = nil }
             }
-            .padding(.horizontal, -20)
+            if let l = length {
+                activePill(l.label) { length = nil }
+            }
+            Button("Tune your picks") { tuning = true }
+                .buttonStyle(.smallPill)
+            Button { showInfo = true } label: {
+                Image(systemName: "info.circle")
+                    .imageScale(.large)
+                    .frame(width: 32, height: 32)
+            }
+            .foregroundStyle(Theme.inkFaint)
+            .accessibilityLabel("Where suggestions come from")
+            .popover(isPresented: $showInfo) {
+                Text("Ratings and popular books come from Open Library. Friends' picks only include people whose library you can already see. Picked for you is chosen from your ratings each week.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(16)
+                    .frame(width: 280)
+                    .presentationCompactAdaptation(.popover)
+            }
         }
-        .onChange(of: genre) { Task { await reload() } }
-        .onChange(of: length) { Task { await reload() } }
     }
 
-    private func chip(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(label, action: action)
-            .buttonStyle(.smallPill(selected: on))
-            .accessibilityAddTraits(on ? .isSelected : [])
+    private func activePill(_ label: String, clear: @escaping () -> Void) -> some View {
+        Button(action: clear) {
+            HStack(spacing: 6) {
+                Text(label)
+                Image(systemName: "xmark").font(.caption2.weight(.bold))
+            }
+        }
+        .buttonStyle(.smallPill(selected: true))
+        .accessibilityLabel("Remove filter: \(label)")
     }
 
     func load() async {
@@ -164,25 +204,42 @@ struct DiscoverSection: View {
         await load()
     }
 
-    private func rowView(_ row: SuggestionRow) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
-                if let note = row.note {
-                    Text(note).font(.footnote).foregroundStyle(Theme.inkFaint)
+    /// The big card on top: Claude's picks, or until there are some, friends' favourites.
+    @ViewBuilder private func rowsView(_ rows: [SuggestionRow]) -> some View {
+        let featured = like == nil ? (rows.first { $0.id == "picked" } ?? rows.first { $0.id == "friends" }) : nil
+        let rest = rows.filter { $0.rowKey != featured?.rowKey }
+        if let featured, width >= Self.sideBySide {
+            HStack(alignment: .top, spacing: 24) {
+                featuredView(featured)
+                    .frame(width: min(400, width * 0.42))
+                VStack(alignment: .leading, spacing: 28) {
+                    ForEach(rest.prefix(2), id: \.rowKey) { rowView($0, bleed: false) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            ForEach(rest.dropFirst(2), id: \.rowKey) { rowView($0) }
+        } else {
+            if let featured { featuredView(featured) }
+            ForEach(rest, id: \.rowKey) { rowView($0) }
+        }
+    }
+
+    private func featuredView(_ row: SuggestionRow) -> some View {
+        let items = Array(row.items.prefix(Self.featuredLimit))
+        let current = items.firstIndex { $0.key == featuredKey } ?? 0
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(row.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            // Stays inside the page's margins: no bleed into the Duo's status column.
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(row.items) { item in
-                        SuggestionCardView(
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(Array(items.enumerated()), id: \.element.key) { i, item in
+                        FeaturedSuggestionCard(
                             item: item,
-                            isNew: newKeys.contains(item.key),
+                            eyebrow: items.count > 1 ? "\(i + 1) of \(items.count)" : row.title,
                             busy: busy.contains(item.key),
                             added: added.contains(item.key),
                             rounds: rounds,
-                            // Claude's picks carry a full sentence on why: a wider card shows it.
-                            wide: row.id == "picked",
                             onOpen: { open(item) },
                             onWant: { item.onShelf ? startReading(item) : want(item) },
                             onRead: { rating = item },
@@ -190,14 +247,90 @@ struct DiscoverSection: View {
                             onSuggest: { suggest(item, to: $0) },
                             onDismiss: { dismiss(item, as: $0) }
                         )
+                        .containerRelativeFrame(.horizontal)
+                        .id(item.key)
                     }
                 }
-                .padding(.horizontal, 20)
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.viewAligned)
-            .padding(.horizontal, -20)
+            .scrollPosition(id: $featuredKey)
+            if items.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(items.indices, id: \.self) { i in
+                        Circle()
+                            .fill(i == current ? Theme.ink : Theme.inkFaint.opacity(0.4))
+                            .frame(width: 6, height: 6)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+            }
+            if let note = row.note {
+                Text(note).font(.caption).foregroundStyle(Theme.inkFaint)
+            }
         }
+    }
+
+    /// A row: a sideways strip of the first few cards, or every card in a grid after "See all".
+    /// `bleed` lets the strip run to the screen's left edge (never the right: on the iPhone Duo
+    /// that's the status column); off beside the big card, where it would run under it.
+    private func rowView(_ row: SuggestionRow, bleed: Bool = true) -> some View {
+        let all = expanded.contains(row.rowKey)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .lastTextBaseline, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if let note = row.note {
+                        Text(note).font(.footnote).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                if row.items.count > Self.preview {
+                    Button(all ? "Show less" : "See all \(row.items.count)") {
+                        withAnimation {
+                            if all { expanded.remove(row.rowKey) } else { expanded.insert(row.rowKey) }
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                }
+            }
+            if all {
+                // Laid out up front (not lazy), so the page knows its real height.
+                CoverGridLayout(minimum: 130, maximum: 180, spacing: 14, rowSpacing: 22) {
+                    ForEach(row.items) { card($0, width: nil) }
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 14) {
+                        ForEach(row.items.prefix(Self.preview)) { card($0, width: 140) }
+                    }
+                    .padding(.leading, bleed ? 20 : 0)
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .padding(.leading, bleed ? -20 : 0)
+            }
+        }
+    }
+
+    private func card(_ item: Suggestion, width: CGFloat?) -> some View {
+        SuggestionCardView(
+            item: item,
+            isNew: newKeys.contains(item.key),
+            busy: busy.contains(item.key),
+            added: added.contains(item.key),
+            rounds: rounds,
+            width: width,
+            onOpen: { open(item) },
+            onWant: { item.onShelf ? startReading(item) : want(item) },
+            onRead: { rating = item },
+            onMoreLike: { moreLike = item },
+            onSuggest: { suggest(item, to: $0) },
+            onDismiss: { dismiss(item, as: $0) }
+        )
     }
 
     private func open(_ item: Suggestion) {
@@ -279,7 +412,7 @@ struct MoreLikeView: View {
 
     var body: some View {
         ScrollView {
-            DiscoverSection(api: api, like: item)
+            DiscoverSection(api: api, like: MoreLikeRef(item))
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
                 .frame(maxWidth: 900)
@@ -311,15 +444,16 @@ enum SeenSuggestions {
     }
 }
 
-/// One suggestion: cover, why it's here, friends who want or loved it, its rating, and what to do.
+/// One suggestion: cover with a "+" for Want to read, the title, why it's here, and a faint
+/// line of facts. Long-press for the rest (I've read it, More like this, Not for me...).
 struct SuggestionCardView: View {
     let item: Suggestion
     var isNew = false
     var busy = false
     var added = false
     var rounds: [OpenRound] = []
-    /// A wider card with room for a longer reason ("Picked for you").
-    var wide = false
+    /// Fixed in a sideways row; nil fills a grid column.
+    var width: CGFloat? = 140
     let onOpen: () -> Void
     let onWant: () -> Void
     var onRead: () -> Void = {}
@@ -328,32 +462,36 @@ struct SuggestionCardView: View {
     let onDismiss: (DismissChoice) -> Void
 
     private var c: BookCandidate { item.candidate }
-    private var width: CGFloat { wide ? 180 : 140 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             Button(action: onOpen) {
                 BookCoverView(title: c.title, author: c.authors.first, url: c.coverUrl.flatMap(URL.init), width: width)
-                    .overlay(alignment: .topTrailing) {
-                        if isNew {
-                            Text("NEW")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(Theme.primaryInk)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(Theme.accent))
-                                .padding(6)
-                                .accessibilityLabel("New suggestion")
-                        }
-                    }
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open \(c.title)")
+            .overlay(alignment: .topLeading) {
+                if isNew {
+                    Text("NEW")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Theme.accentInk)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Theme.accent))
+                        .padding(6)
+                        .allowsHitTesting(false)
+                        .accessibilityLabel("New suggestion")
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                QuickAddButton(item: item, busy: busy, added: added, action: onWant)
+            }
 
             Text(c.title)
                 .font(Theme.display(16))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(2)
+                .padding(.top, 3)
             if !c.authors.isEmpty {
                 Text(c.authors.joined(separator: ", "))
                     .font(.footnote)
@@ -363,68 +501,233 @@ struct SuggestionCardView: View {
             Text(item.reason)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Theme.accent)
-                .lineLimit(wide ? 4 : 2)
+                .lineLimit(2)
             if let social = item.social {
                 Text(social).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
             }
-            if let rating = item.rating {
-                Text(rating.summary).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+            if let meta = item.meta {
+                Text(meta).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
             }
-            if let detail = item.detail {
-                Text(detail).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
-            }
-            Spacer(minLength: 2)
-            Button(action: onWant) {
+        }
+        .frame(width: width, alignment: .leading)
+        .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contextMenu {
+            SuggestionMenuItems(item: item, rounds: rounds, onRead: onRead, onMoreLike: onMoreLike, onSuggest: onSuggest, onDismiss: onDismiss)
+        }
+    }
+}
+
+/// The round "+" on a cover: Want to read, or ▶ Start reading for a book already on the list.
+private struct QuickAddButton: View {
+    let item: Suggestion
+    let busy: Bool
+    let added: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Group {
                 if busy {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).tint(Theme.primaryInk)
                 } else {
-                    Text(added ? "On your list" : item.onShelf ? "Start reading" : "Want to read")
+                    Image(systemName: added ? "checkmark" : item.onShelf ? "play.fill" : "plus")
+                        .font(.system(size: 13, weight: .bold))
                 }
             }
-            .buttonStyle(.smallPill(selected: !added))
-            .disabled(busy || added)
-            HStack(spacing: 14) {
-                Menu {
-                    Button("Not interested", systemImage: "hand.thumbsdown") { onDismiss(.notInterested) }
-                    if !item.genres.isEmpty {
-                        Button("Not my kind of book", systemImage: "books.vertical") { onDismiss(.notMyKind) }
-                    }
-                    if let pages = item.pageCount, pages >= 300 {
-                        Button("Too long (under \(pages) pages)", systemImage: "ruler") { onDismiss(.tooLong) }
-                    }
-                    if let author = c.authors.first {
-                        Button("Not \(author)", systemImage: "person.slash") { onDismiss(.notThisAuthor) }
-                    }
-                    Button("Not now (hide for a month)", systemImage: "clock") { onDismiss(.notNow) }
-                } label: {
-                    Text("Not for me")
+            .foregroundStyle(added ? Theme.accentInk : Theme.primaryInk)
+            .frame(width: 30, height: 30)
+            .background(Circle().fill(added ? Theme.accent : Theme.primary))
+            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            // A 42pt tap target around the 30pt circle.
+            .padding(6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(busy || added)
+        .accessibilityLabel(added ? "On your list" : item.onShelf ? "Start reading \(item.candidate.title)" : "Want to read \(item.candidate.title)")
+    }
+}
+
+/// "Picked for you" (or a friend's favourite) large, with room for the whole reason.
+struct FeaturedSuggestionCard: View {
+    let item: Suggestion
+    let eyebrow: String
+    var busy = false
+    var added = false
+    var rounds: [OpenRound] = []
+    let onOpen: () -> Void
+    let onWant: () -> Void
+    var onRead: () -> Void = {}
+    var onMoreLike: () -> Void = {}
+    var onSuggest: (OpenRound) -> Void = { _ in }
+    let onDismiss: (DismissChoice) -> Void
+
+    private var c: BookCandidate { item.candidate }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            Button(action: onOpen) {
+                BookCoverView(title: c.title, author: c.authors.first, url: c.coverUrl.flatMap(URL.init), width: 96)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open \(c.title)")
+            VStack(alignment: .leading, spacing: 4) {
+                Text(eyebrow.uppercased())
+                    .font(.caption2.weight(.semibold))
+                    .tracking(1)
+                    .foregroundStyle(Theme.accent)
+                Text(c.title)
+                    .font(Theme.display(20))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(3)
+                if let line = ([c.authors.joined(separator: ", ")].filter { !$0.isEmpty } + [item.meta].compactMap { $0 })
+                    .joined(separator: " · ").nilIfEmpty {
+                    Text(line).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
                 }
-                .accessibilityLabel("Not for me: \(c.title)")
-                Menu {
-                    if !item.onShelf {
-                        Button("I've read it", systemImage: "checkmark.circle", action: onRead)
+                Text(item.reason)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+                if let social = item.social {
+                    Text(social).font(.caption).foregroundStyle(Theme.inkMuted)
+                }
+                HStack(spacing: 10) {
+                    Button(action: onWant) {
+                        if busy {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text(added ? "On your list" : item.onShelf ? "Start reading" : "Want to read")
+                        }
                     }
-                    Button("More like this", systemImage: "sparkles", action: onMoreLike)
-                    if !rounds.isEmpty {
-                        Section("Suggest to a club") {
-                            ForEach(rounds) { r in
-                                Button(r.clubName, systemImage: "person.3") { onSuggest(r) }
+                    .buttonStyle(.smallPill(selected: !added))
+                    .disabled(busy || added)
+                    Menu {
+                        SuggestionMenuItems(item: item, rounds: rounds, onRead: onRead, onMoreLike: onMoreLike, onSuggest: onSuggest, onDismiss: onDismiss)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .imageScale(.large)
+                            .frame(minWidth: 32, minHeight: 32)
+                    }
+                    .foregroundStyle(Theme.inkMuted)
+                    .accessibilityLabel("More options for \(c.title)")
+                }
+                .padding(.top, 6)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .glassPanel(padding: 16)
+    }
+}
+
+/// What a suggestion's long-press menu (and the big card's ••• menu) offers.
+struct SuggestionMenuItems: View {
+    let item: Suggestion
+    var rounds: [OpenRound] = []
+    var onRead: () -> Void = {}
+    var onMoreLike: () -> Void = {}
+    var onSuggest: (OpenRound) -> Void = { _ in }
+    let onDismiss: (DismissChoice) -> Void
+
+    var body: some View {
+        if !item.onShelf {
+            Button("I've read it", systemImage: "checkmark.circle", action: onRead)
+        }
+        Button("More like this", systemImage: "sparkles", action: onMoreLike)
+        if !rounds.isEmpty {
+            Menu("Suggest to a club", systemImage: "person.3") {
+                ForEach(rounds) { r in
+                    Button(r.clubName) { onSuggest(r) }
+                }
+            }
+        }
+        Menu("Not for me", systemImage: "hand.thumbsdown") {
+            Button("Not interested", systemImage: "hand.thumbsdown") { onDismiss(.notInterested) }
+            if !item.genres.isEmpty {
+                Button("Not my kind of book", systemImage: "books.vertical") { onDismiss(.notMyKind) }
+            }
+            if let pages = item.pageCount, pages >= 300 {
+                Button("Too long (under \(pages) pages)", systemImage: "ruler") { onDismiss(.tooLong) }
+            }
+            if let author = item.candidate.authors.first {
+                Button("Not \(author)", systemImage: "person.slash") { onDismiss(.notThisAuthor) }
+            }
+        }
+        Button("Not now", systemImage: "clock") { onDismiss(.notNow) }
+    }
+}
+
+/// Discover's filters: genre and length chips that wrap, in a sheet.
+struct DiscoverFilterSheet: View {
+    @Binding var genre: String?
+    @Binding var length: LengthFilter?
+    let genres: [String]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    group("Genre") {
+                        FlowLayout(spacing: 8) {
+                            chip("All genres", on: genre == nil) { genre = nil }
+                            ForEach(genres, id: \.self) { g in
+                                chip(Genres.label(g), on: genre == g) { genre = genre == g ? nil : g }
                             }
                         }
                     }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .imageScale(.large)
-                        .frame(minWidth: 28, minHeight: 28)
+                    group("Length") {
+                        FlowLayout(spacing: 8) {
+                            chip("Any length", on: length == nil) { length = nil }
+                            ForEach(LengthFilter.allCases) { l in
+                                chip(l.label, on: length == l) { length = length == l ? nil : l }
+                                    .accessibilityHint(l.note)
+                            }
+                        }
+                    }
                 }
-                .accessibilityLabel("More options for \(c.title)")
+                .padding(20)
             }
-            .font(.footnote)
-            .foregroundStyle(Theme.inkMuted)
-            .padding(.leading, 4)
+            .navigationTitle("Filter")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if genre != nil || length != nil {
+                        Button("Clear") {
+                            genre = nil
+                            length = nil
+                        }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
-        .frame(width: width, alignment: .leading)
+        .presentationDetents([.medium, .large])
+        .followsAppTheme()
     }
+
+    private func group(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title.uppercased())
+                .font(.caption.weight(.semibold))
+                .tracking(1)
+                .foregroundStyle(Theme.inkFaint)
+            content()
+        }
+    }
+
+    private func chip(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(label, action: action)
+            .buttonStyle(.smallPill(selected: on))
+            .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 /// After "I've read it": how was it? Stars are optional.

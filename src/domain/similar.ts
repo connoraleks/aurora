@@ -480,3 +480,81 @@ export function similarQuery(subjects: string[], fiction: boolean): string {
   const any = subjects.map((s) => `subject:"${s.replace(/"/g, "")}"`).join(" OR ");
   return fiction ? `(${any}) AND subject:"fiction"` : `(${any})`;
 }
+
+// ---------------------------------------------------------------------------
+// Several favourites at once
+// ---------------------------------------------------------------------------
+
+/**
+ * One profile for what several favourite books have in common: the specific subjects that
+ * two or more of them share, most shared first. Null when they share too little.
+ */
+export function blendProfiles(profiles: SubjectProfile[]): SubjectProfile | null {
+  const usable = profiles.filter((p) => p.specific.length >= 2);
+  if (usable.length < 2) return null;
+  const counts = new Map<string, { n: number; first: number }>();
+  usable.forEach((p, i) => {
+    for (const s of new Set(p.specific)) {
+      const c = counts.get(s);
+      counts.set(s, c ? { n: c.n + 1, first: c.first } : { n: 1, first: i * 100 + p.specific.indexOf(s) });
+    }
+  });
+  const specific = [...counts]
+    .filter(([, c]) => c.n >= 2)
+    .sort((a, b) => b[1].n - a[1].n || a[1].first - b[1].first)
+    .map(([s]) => s)
+    .slice(0, 12);
+  if (specific.length < 2) return null;
+  const fiction = usable.filter((p) => p.fiction).length * 2 >= usable.length;
+  const genres = [...new Set(usable.filter((p) => p.fiction === fiction).flatMap((p) => p.genres))];
+  return { specific, genres, fiction };
+}
+
+/** Of the favourites, the one a match has most in common with, for its "like X" reason. */
+export function closestSeed<T extends { profile: SubjectProfile }>(
+  matchSubjects: string[],
+  seeds: T[],
+): { seed: T; shared: string[] } | null {
+  let best: { seed: T; shared: string[] } | null = null;
+  for (const seed of seeds) {
+    const shared = matchSubjects.filter((s) => seed.profile.specific.includes(s));
+    if (shared.length > 0 && (!best || shared.length > best.shared.length)) best = { seed, shared };
+  }
+  return best;
+}
+
+/** "Piranesi, Circe and 2 more" */
+export function titleList(titles: string[]): string {
+  const t = titles.map(shortTitle);
+  if (t.length <= 2) return t.join(" and ");
+  if (t.length === 3) return `${t[0]}, ${t[1]} and ${t[2]}`;
+  return `${t[0]}, ${t[1]} and ${t.length - 2} more`;
+}
+
+/**
+ * The best common ground among favourites: all of them, else the pair with most in common,
+ * else the single favourite Open Library knows best. `members` are indexes into `profiles`.
+ */
+export function bestBlend(profiles: SubjectProfile[]): { profile: SubjectProfile; members: number[] } | null {
+  const usable = profiles.map((p, i) => ({ p, i })).filter(({ p }) => p.specific.length >= 2);
+  if (usable.length === 0) return null;
+  if (usable.length === 1) return { profile: usable[0].p, members: [usable[0].i] };
+  const all = blendProfiles(usable.map((u) => u.p));
+  // Only the favourites that share in it count as members.
+  if (all)
+    return {
+      profile: all,
+      members: usable.filter((u) => u.p.specific.some((x) => all.specific.includes(x))).map((u) => u.i),
+    };
+  let best: { profile: SubjectProfile; members: number[] } | null = null;
+  for (let a = 0; a < usable.length; a++) {
+    for (let b = a + 1; b < usable.length; b++) {
+      const pair = blendProfiles([usable[a].p, usable[b].p]);
+      if (pair && (!best || pair.specific.length > best.profile.specific.length))
+        best = { profile: pair, members: [usable[a].i, usable[b].i] };
+    }
+  }
+  if (best) return best;
+  const richest = [...usable].sort((x, y) => y.p.specific.length - x.p.specific.length)[0];
+  return { profile: richest.p, members: [richest.i] };
+}

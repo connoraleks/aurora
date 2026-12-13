@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import type { RacePerson } from "@/components/race-line";
+import { MoreLikeBook } from "@/components/more-like-book";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { Alert } from "@/components/ui/alert";
@@ -45,7 +46,7 @@ import { removeFromShelfAction, setComicKindAction, setSeriesAction, updateShelf
 import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
 import { CatchUpForm } from "./comic-panel";
-import { Popover } from "./popover";
+import { Popover } from "@/components/ui/popover";
 import { ProgressLogger } from "./progress-logger";
 import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, ReadingLog, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
@@ -327,6 +328,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
           )}
         </div>
       </div>
+
+      {!comic && (
+        <Suspense fallback={null}>
+          <MoreLikeBook book={book} />
+        </Suspense>
+      )}
     </>
   );
 }

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LibraryTabs } from "@/components/library-tabs";
-import { SuggestionRowView } from "@/components/suggestion-card";
+import { FeaturedRow, SuggestionRowView } from "@/components/suggestion-card";
+import { Popover } from "@/components/ui/popover";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
-import { LENGTHS, type DiscoverFilters, type LengthFilter } from "@/domain/discovery";
+import { LENGTHS, type DiscoverFilters, type LengthFilter, type SuggestionRow } from "@/domain/discovery";
 import { genre, GENRES } from "@/domain/genres";
 import { cn } from "@/lib/cn";
 import { loadDiscover, loadOpenRounds, loadTaste } from "@/lib/discovery";
@@ -35,10 +36,13 @@ const POPULAR = [
 
 function chipClass(active: boolean) {
   return cn(
-    "shrink-0 rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors",
-    active ? "bg-primary text-primary-ink" : "glass text-ink-muted hover:text-ink",
+    "rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors",
+    active ? "bg-primary text-primary-ink" : "bg-surface-sunken text-ink-muted hover:text-ink",
   );
 }
+
+const pillClass =
+  "glass inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised";
 
 function href(f: DiscoverFilters) {
   const q = new URLSearchParams();
@@ -48,54 +52,137 @@ function href(f: DiscoverFilters) {
   return s ? `/shelf/discover?${s}` : "/shelf/discover";
 }
 
-async function Filters({ filters }: { filters: DiscoverFilters }) {
+/**
+ * One Filter button and the filters in use, in place of two sideways rows of chips (which
+ * ran under the iPhone Duo's side status column). The chips wrap inside the panel.
+ */
+async function Toolbar({ filters }: { filters: DiscoverFilters }) {
   const [viewer, supabase] = await Promise.all([getViewer(), createClient()]);
   const taste = viewer ? await loadTaste(supabase, viewer.id) : null;
   const slugs = [...new Set([...(taste?.genres ?? []), ...POPULAR])].filter((g) => !taste?.avoidGenres.includes(g));
   if (filters.genre && !slugs.includes(filters.genre)) slugs.unshift(filters.genre);
+  const active = [
+    filters.genre && { label: genre(filters.genre)?.label ?? filters.genre, clear: href({ ...filters, genre: null }) },
+    filters.length && { label: LENGTHS[filters.length].label, clear: href({ ...filters, length: null }) },
+  ].filter((x): x is { label: string; clear: string } => !!x);
   return (
-    <div className="mb-8 flex flex-col gap-2">
-      <nav aria-label="Genre" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+    <div className="mb-8 flex flex-wrap items-center gap-2">
+      <Popover
+        label={
+          <>
+            <FilterIcon />
+            Filter
+            {active.length > 0 && (
+              <span className="grid size-5 place-items-center rounded-full bg-primary text-[11px] text-primary-ink">
+                {active.length}
+              </span>
+            )}
+          </>
+        }
+        buttonClassName={pillClass}
+        align="left"
+        panelClassName="w-[min(22rem,calc(100vw-2rem))] gap-4 p-4"
+      >
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-semibold tracking-wider text-ink-faint uppercase">Genre</p>
+          <nav aria-label="Genre" className="flex flex-wrap gap-2">
+            <Link
+              href={href({ ...filters, genre: null })}
+              className={chipClass(!filters.genre)}
+              aria-current={!filters.genre ? "true" : undefined}
+            >
+              All genres
+            </Link>
+            {slugs.map((g) => (
+              <Link
+                key={g}
+                href={href({ ...filters, genre: filters.genre === g ? null : g })}
+                className={chipClass(filters.genre === g)}
+                aria-current={filters.genre === g ? "true" : undefined}
+              >
+                {genre(g)?.label ?? g}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-semibold tracking-wider text-ink-faint uppercase">Length</p>
+          <nav aria-label="Length" className="flex flex-wrap gap-2">
+            <Link
+              href={href({ ...filters, length: null })}
+              className={chipClass(!filters.length)}
+              aria-current={!filters.length ? "true" : undefined}
+            >
+              Any length
+            </Link>
+            {(Object.keys(LENGTHS) as LengthFilter[]).map((l) => (
+              <Link
+                key={l}
+                href={href({ ...filters, length: filters.length === l ? null : l })}
+                className={chipClass(filters.length === l)}
+                title={LENGTHS[l].note}
+                aria-current={filters.length === l ? "true" : undefined}
+              >
+                {LENGTHS[l].label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </Popover>
+      {active.map((a) => (
         <Link
-          href={href({ ...filters, genre: null })}
-          className={chipClass(!filters.genre)}
-          aria-current={!filters.genre ? "true" : undefined}
+          key={a.label}
+          href={a.clear}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-medium text-primary-ink"
+          aria-label={`Remove filter: ${a.label}`}
         >
-          All genres
+          {a.label}
+          <span aria-hidden="true">×</span>
         </Link>
-        {slugs.map((g) => (
-          <Link
-            key={g}
-            href={href({ ...filters, genre: filters.genre === g ? null : g })}
-            className={chipClass(filters.genre === g)}
-            aria-current={filters.genre === g ? "true" : undefined}
-          >
-            {genre(g)?.label ?? g}
-          </Link>
-        ))}
-      </nav>
-      <nav aria-label="Length" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        <Link
-          href={href({ ...filters, length: null })}
-          className={chipClass(!filters.length)}
-          aria-current={!filters.length ? "true" : undefined}
+      ))}
+      <Link href="/shelf/discover/tune" className={pillClass}>
+        Tune your picks
+      </Link>
+      <details className="relative ml-auto">
+        <summary
+          className="grid size-9 cursor-pointer list-none place-items-center rounded-full text-ink-faint hover:text-ink [&::-webkit-details-marker]:hidden"
+          aria-label="Where suggestions come from"
         >
-          Any length
-        </Link>
-        {(Object.keys(LENGTHS) as LengthFilter[]).map((l) => (
-          <Link
-            key={l}
-            href={href({ ...filters, length: filters.length === l ? null : l })}
-            className={chipClass(filters.length === l)}
-            title={LENGTHS[l].note}
-            aria-current={filters.length === l ? "true" : undefined}
-          >
-            {LENGTHS[l].label}
-          </Link>
-        ))}
-      </nav>
+          <InfoIcon />
+        </summary>
+        <p className="glass absolute top-full right-0 z-40 mt-2 w-72 rounded-2xl bg-surface-raised p-4 text-xs leading-relaxed text-ink-muted shadow-xl">
+          Ratings and popular books come from{" "}
+          <a href="https://openlibrary.org" className="underline hover:text-ink" target="_blank" rel="noreferrer">
+            Open Library
+          </a>
+          . Friends&apos; picks only include people whose library you can already see. Picked for you is chosen from
+          your ratings each week.
+        </p>
+      </details>
     </div>
   );
+}
+
+function FilterIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M3 5h14M6 10h8M8.5 15h3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M10 9v5M10 6.2v.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** The row shown large at the top: Claude's picks, or until there are some, friends' favourites. */
+function featuredOf(rows: SuggestionRow[]) {
+  return rows.find((r) => r.id === "picked") ?? rows.find((r) => r.id === "friends") ?? null;
 }
 
 async function Rows({ filters }: { filters: DiscoverFilters }) {
@@ -116,18 +203,21 @@ async function Rows({ filters }: { filters: DiscoverFilters }) {
       </EmptyState>
     );
   }
+  const featured = featuredOf(rows);
+  const rest = rows.filter((r) => r !== featured);
+  // On a wide screen the big card sits beside the first two rows.
+  const beside = featured ? rest.slice(0, 2) : [];
+  const below = rest.slice(beside.length);
+  const row = (r: SuggestionRow) => <SuggestionRowView key={`${r.id}-${r.title}`} row={r} rounds={rounds} />;
   return (
     <div className="flex flex-col gap-10">
-      {rows.map((row) => (
-        <SuggestionRowView key={`${row.id}-${row.title}`} row={row} rounds={rounds} />
-      ))}
-      <p className="text-xs text-ink-faint">
-        Ratings and trending books come from{" "}
-        <a href="https://openlibrary.org" className="underline hover:text-ink" target="_blank" rel="noreferrer">
-          Open Library
-        </a>
-        . Friends&apos; picks only include people whose library you can already see.
-      </p>
+      {featured && (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <FeaturedRow row={featured} rounds={rounds} />
+          {beside.length > 0 && <div className="flex min-w-0 flex-col gap-10">{beside.map(row)}</div>}
+        </div>
+      )}
+      {below.map(row)}
     </div>
   );
 }
@@ -160,18 +250,9 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/shelf/d
   return (
     <>
       <LibraryTabs active="discover" />
-      <PageHeader
-        eyebrow="Library"
-        title="Find your next read"
-        description="Picks from your friends and clubs, the next book in your series, more of what you loved, and what's trending."
-        actions={
-          <ButtonLink href="/shelf/discover/tune" variant="secondary" size="sm">
-            Tune your picks
-          </ButtonLink>
-        }
-      />
-      <Suspense fallback={null}>
-        <Filters filters={filters} />
+      <PageHeader eyebrow="Library" title="Find your next read" />
+      <Suspense fallback={<div className="mb-8 h-9" />}>
+        <Toolbar filters={filters} />
       </Suspense>
       <Suspense key={`${g}-${l}`} fallback={<RowsLoading />}>
         <Rows filters={filters} />
