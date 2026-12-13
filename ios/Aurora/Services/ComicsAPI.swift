@@ -1,0 +1,146 @@
+import Foundation
+import Supabase
+
+/// Comic search and catch-up through the website (which talks to Metron, the open comic
+/// database), plus the comic details of a catalog book. Mirrors src/lib/comics.ts.
+extension AuroraAPI {
+    private func comicsRequest(_ path: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
+        let token = try await client.auth.session.accessToken
+        var components = URLComponents(url: AppConfig.webURL.appending(path: path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { components.queryItems = query }
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = body == nil ? "GET" : "POST"
+        request.httpBody = body
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard (200 ..< 300).contains(http.statusCode) else {
+            struct Failure: Decodable { let error: String }
+            if let failure = try? JSONDecoder().decode(Failure.self, from: data), http.statusCode != 401 {
+                throw SocialError.message(failure.error)
+            }
+            throw URLError(.badServerResponse)
+        }
+        return data
+    }
+
+    /// Series matching the words, plus the typed issue ("Saga 12").
+    func searchComics(_ query: String) async throws -> (series: [ComicSeries], issues: [ComicIssue]) {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return ([], []) }
+        struct Body: Decodable {
+            let series: [ComicSeries]
+            let issues: [ComicIssue]
+        }
+        let body = try JSONDecoder().decode(Body.self, from: try await comicsRequest("api/v1/comics/search", query: [URLQueryItem(name: "q", value: q)]))
+        return (body.series, body.issues)
+    }
+
+    /// A page of a series' issues, in reading order.
+    func comicSeriesIssues(_ series: ComicSeries, page: Int) async throws -> (issues: [ComicIssue], hasMore: Bool) {
+        struct Body: Decodable {
+            let issues: [ComicIssue]
+            let hasMore: Bool
+        }
+        let data = try await comicsRequest("api/v1/comics/series/\(series.metronSeriesId)", query: [
+            URLQueryItem(name: "name", value: series.name),
+            URLQueryItem(name: "kind", value: series.kind.rawValue),
+            URLQueryItem(name: "page", value: String(page)),
+        ])
+        let body = try JSONDecoder().decode(Body.self, from: data)
+        return (body.issues, body.hasMore)
+    }
+
+    /// Saves a Metron issue in the catalog with its details; returns its book id and page count.
+    func addComic(_ issue: ComicIssue) async throws -> (bookId: UUID, pageCount: Int?) {
+        struct Body: Decodable {
+            let bookId: UUID
+            let pageCount: Int?
+        }
+        let body = try JSONDecoder().decode(Body.self, from: try await comicsRequest("api/v1/comics/add", body: try JSONEncoder().encode(issue)))
+        return (body.bookId, body.pageCount)
+    }
+
+    /// Marks every issue of the book's series up to `through` read (as past reads).
+    func catchUpComics(bookId: UUID, through: Double, finishedOn day: String?) async throws -> Int {
+        let comic = try await comicDetails(bookId: bookId)
+        guard let comic, let seriesId = comic.metronSeriesId, let name = comic.seriesName else {
+            throw SocialError.message("This comic isn't linked to a series.")
+        }
+        struct Request: Encodable {
+            let metronSeriesId: String
+            let seriesName: String
+            let kind: String
+            let through: Double
+            let finishedOn: String?
+        }
+        struct Body: Decodable { let marked: Int }
+        let payload = try JSONEncoder().encode(Request(metronSeriesId: seriesId, seriesName: name, kind: comic.kind.rawValue, through: through, finishedOn: day))
+        return try JSONDecoder().decode(Body.self, from: try await comicsRequest("api/v1/comics/catch-up", body: payload)).marked
+    }
+
+    /// A catalog book's comic details, or nil for a prose book (or before the comics migration).
+    func comicDetails(bookId: UUID) async throws -> BookComic? {
+        let rows: [BookComic] = (try? await client
+            .from("books")
+            .select("comic_kind, issue_number, metron_series_id, series_name, series_position, created_by")
+            .eq("id", value: bookId.uuidString)
+            .limit(1)
+            .execute()
+            .value) ?? []
+        guard let row = rows.first, row.comicKind != nil else { return nil }
+        return row
+    }
+
+    /// Says what kind of comic a book is (a graphic novel found by ISBN, say).
+    func setComicKind(bookId: UUID, kind: ComicKind) async throws {
+        struct Params: Encodable {
+            let p_book: UUID
+            let p_kind: String
+        }
+        do {
+            try await client.rpc("set_book_comic_kind", params: Params(p_book: bookId, p_kind: kind.rawValue)).execute()
+        } catch {
+            throw SocialError.message("Someone already set what kind of book this is.")
+        }
+    }
+}
+
+/// The comic columns of a catalog book.
+struct BookComic: Decodable, Hashable {
+    let comicKind: ComicKind?
+    let issueNumber: String?
+    let metronSeriesId: String?
+    let seriesName: String?
+    let seriesPosition: Double?
+    let createdBy: UUID?
+
+    var kind: ComicKind { comicKind ?? .issue }
+
+    enum CodingKeys: String, CodingKey {
+        case comicKind = "comic_kind"
+        case issueNumber = "issue_number"
+        case metronSeriesId = "metron_series_id"
+        case seriesName = "series_name"
+        case seriesPosition = "series_position"
+        case createdBy = "created_by"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        comicKind = try c.decodeIfPresent(ComicKind.self, forKey: .comicKind)
+        issueNumber = try c.decodeIfPresent(String.self, forKey: .issueNumber)
+        metronSeriesId = try c.decodeIfPresent(String.self, forKey: .metronSeriesId)
+        seriesName = try c.decodeIfPresent(String.self, forKey: .seriesName)
+        // numeric arrives as a number or a string, depending on the client.
+        if let d = try? c.decodeIfPresent(Double.self, forKey: .seriesPosition) {
+            seriesPosition = d
+        } else if let s = try? c.decodeIfPresent(String.self, forKey: .seriesPosition) {
+            seriesPosition = Double(s)
+        } else {
+            seriesPosition = nil
+        }
+        createdBy = try c.decodeIfPresent(UUID.self, forKey: .createdBy)
+    }
+}

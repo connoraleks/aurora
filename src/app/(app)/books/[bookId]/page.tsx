@@ -20,10 +20,12 @@ import { displayText } from "@/domain/moderation";
 import { averageStars, formatStars, topMoods } from "@/domain/reviews";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
-import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookReview, type BookRow, type BookSeries, type ProgressEventRow, type ShelfEntry, type ShelfStatus } from "@/lib/data";
+import { COMIC_KIND_LABEL, COMIC_KINDS, comicLabel } from "@/domain/comics";
+import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookComic, type BookReview, type BookRow, type BookSeries, type ProgressEventRow, type ShelfEntry, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { seriesOf } from "@/domain/series-shelf";
-import { deleteProgressEventAction, removeFromShelfAction, setSeriesAction, updateShelfAction } from "../actions";
+import { deleteProgressEventAction, removeFromShelfAction, setComicKindAction, setSeriesAction, updateShelfAction } from "../actions";
+import { CatchUpForm } from "./comic-panel";
 import { toggleShelfBookAction } from "../../shelf/actions";
 import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
@@ -119,7 +121,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
     getMyCollections(),
   ]);
   if (!page) notFound();
-  const { book, shelf, events, clubReads, nextMeeting, reviews, series } = page;
+  const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic } = page;
   const filterProfanity = me?.filter_profanity ?? true;
 
   const today = dayKey(new Date(), timeZone);
@@ -158,6 +160,11 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
           )}
         </div>
         <div className="flex flex-col gap-2">
+          {comic && (
+            <div>
+              <Badge tone="accent">{COMIC_KIND_LABEL[comic.kind]}</Badge>
+            </div>
+          )}
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{book.title}</h1>
           {book.subtitle && <p className="text-ink-muted">{book.subtitle}</p>}
           <p className="text-ink-muted">
@@ -165,7 +172,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
               .filter(Boolean)
               .join(" · ")}
           </p>
-          {series && <SeriesLine series={series} />}
+          {series && <SeriesLine series={series} comic={comic} />}
           {clubReads.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {clubReads.map((cr) => (
@@ -389,6 +396,8 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
               </CardBody>
             </Card>
 
+            <ComicCard bookId={book.id} comic={comic} position={series?.series_position ?? null} />
+
             <Card>
               <CardHeader>
                 <CardTitle>Library</CardTitle>
@@ -404,7 +413,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                       <input type="hidden" name="status" value="finished" />
                       <input type="hidden" name="finishedWhen" value="today" />
                       <Button type="submit" size="sm" variant="ghost" className="w-full justify-start">
-                        Finished it today
+                        {comic?.kind === "issue" ? "Read it today" : "Finished it today"}
                       </Button>
                     </form>
                     <FinishedEarlierForm shelfId={shelf.id} bookId={book.id} label="Read it before" current={null} />
@@ -549,8 +558,61 @@ function todayIso() {
   return d.toISOString().slice(0, 10);
 }
 
-function SeriesLine({ series }: { series: BookSeries }) {
-  const label = describeSeries(series);
+/**
+ * Comic details: catching up on the run (issues from Metron), and saying what kind of
+ * comic a book is (any book: a graphic novel found by ISBN, say).
+ */
+function ComicCard({ bookId, comic, position }: { bookId: string; comic: BookComic | null; position: number | null }) {
+  const canSetKind = !comic || (!comic.metron_series_id && comic.added_by_me);
+  if (!comic?.metron_series_id && !canSetKind) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{comic ? "Comic" : "Is it a comic?"}</CardTitle>
+      </CardHeader>
+      <CardBody className="flex flex-col gap-4">
+        {comic?.metron_series_id && comic.kind === "issue" && (
+          <CatchUpForm bookId={bookId} defaultThrough={position != null && position > 1 ? Math.ceil(position) - 1 : null} />
+        )}
+        {canSetKind && (
+          <form action={setComicKindAction} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="bookId" value={bookId} />
+            <select
+              name="kind"
+              defaultValue={comic?.kind ?? "graphic_novel"}
+              aria-label="Kind of comic"
+              className="h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink"
+            >
+              {COMIC_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {COMIC_KIND_LABEL[k]}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" size="sm" variant="secondary">
+              {comic ? "Change" : "Mark as comic"}
+            </Button>
+          </form>
+        )}
+        {comic?.metron_series_id && (
+          <p className="text-xs text-ink-muted">
+            Comic details from{" "}
+            <a href="https://metron.cloud" target="_blank" rel="noreferrer" className="underline">
+              Metron
+            </a>
+            .
+          </p>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+function SeriesLine({ series, comic }: { series: BookSeries; comic: BookComic | null }) {
+  const label =
+    comic && series.series_name
+      ? `${comicLabel(comic.kind, comic.issue_number) ?? COMIC_KIND_LABEL[comic.kind]} of ${series.series_name}`
+      : describeSeries(series);
   const url = hardcoverSeriesUrl(series.series_slug);
   return (
     <div className="flex flex-col gap-2">
@@ -570,8 +632,7 @@ function SeriesLine({ series }: { series: BookSeries }) {
           {series.siblings.map((b) => (
             <Link key={b.id} href={`/books/${b.id}`} title={b.title}>
               <Badge>
-                {b.series_position != null ? `#${b.series_position} ` : ""}
-                {b.title}
+                {comic ? b.title : `${b.series_position != null ? `#${b.series_position} ` : ""}${b.title}`}
               </Badge>
             </Link>
           ))}

@@ -36,6 +36,8 @@ struct ReadingStats: Codable {
         let seconds: Int
         let activeDays: Int
         let booksFinished: Int
+        /// Single comic issues, counted apart from books (nil from an older website).
+        let issuesFinished: Int?
         let finishedPages: Int
         let finishedSeconds: Int
         let finishedByMonth: [Int]
@@ -55,6 +57,7 @@ struct ReadingStats: Codable {
         let seconds: Int
         let activeDays: Int
         let booksFinished: Int
+        let issuesFinished: Int?
     }
 
     struct GoalPace: Codable {

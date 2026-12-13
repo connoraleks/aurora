@@ -11,7 +11,7 @@ import { addBookAction, type FormState } from "../actions";
 const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink";
 
 /** Where an added book goes: your shelf (with a status) or a club's list. */
-function PlacementFields({ clubId, roundId }: { clubId?: string; roundId?: string }) {
+export function PlacementFields({ clubId, roundId }: { clubId?: string; roundId?: string }) {
   if (clubId && roundId) {
     return (
       <>

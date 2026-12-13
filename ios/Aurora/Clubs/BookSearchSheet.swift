@@ -27,15 +27,35 @@ struct BookSearchSheet: View {
     @State private var manualAuthor = ""
     @State private var saving = false
     @State private var error: String?
+    // Comics (Metron, through the website).
+    @State private var mode = Mode.books
+    @State private var comicSeries: [ComicSeries] = []
+    @State private var comicIssues: [ComicIssue] = []
+    @State private var comicError: String?
+    @State private var openSeries: ComicSeries?
+    @State private var seriesIssues: [ComicIssue] = []
+    @State private var seriesPage = 1
+    @State private var seriesHasMore = false
+    @State private var loadingSeries = false
+    @State private var pickedComic: ComicIssue?
+
+    enum Mode: String { case books, comics }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let picked {
+                    if let pickedComic {
+                        placement(comic: pickedComic)
+                    } else if let picked {
                         placement(picked)
                     } else {
-                        search
+                        Picker("Search", selection: $mode) {
+                            Text("Books").tag(Mode.books)
+                            Text("Comics").tag(Mode.comics)
+                        }
+                        .pickerStyle(.segmented)
+                        if mode == .comics { comicSearch } else { search }
                     }
                 }
                 .padding(20)
@@ -46,11 +66,16 @@ struct BookSearchSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                if picked != nil {
-                    ToolbarItem(placement: .topBarLeading) { Button("Back") { picked = nil } }
+                if picked != nil || pickedComic != nil {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Back") {
+                            picked = nil
+                            pickedComic = nil
+                        }
+                    }
                 }
             }
-            .task(id: query) { await runSearch() }
+            .task(id: "\(mode.rawValue)|\(query)") { await runSearch() }
         }
     }
 
@@ -104,9 +129,121 @@ struct BookSearchSheet: View {
         }
     }
 
+    // MARK: Comics
+
+    private var comicSearch: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
+                TextField("Series, or series and issue (Saga 12)", text: $query)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+            }
+            .glassField()
+            if let comicError { Text(comicError).font(.footnote).foregroundStyle(Theme.danger) }
+            if let openSeries {
+                seriesIssueList(openSeries)
+            } else {
+                if searching && comicSeries.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(.top, 20) }
+                if !comicIssues.isEmpty { issueRows(comicIssues) }
+                if !comicSeries.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(comicSeries) { series in
+                            Button { open(series) } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(series.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                        Text(series.facts).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.inkFaint)
+                                }
+                                .padding(.vertical, 10)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if series.id != comicSeries.last?.id { RowDivider() }
+                        }
+                    }
+                    .glassPanel(padding: 14)
+                } else if !searching && comicError == nil && query.trimmingCharacters(in: .whitespaces).count >= 2 {
+                    Text("No series found. Try the series name alone, or look for collected editions under Books.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+            }
+            Text("Comic details from Metron, the open comic database. Trades, graphic novels and manga volumes are under Books too.")
+                .font(.caption2).foregroundStyle(Theme.inkFaint)
+        }
+    }
+
+    private func seriesIssueList(_ series: ComicSeries) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button("All series") { openSeries = nil }.font(.subheadline)
+                Spacer()
+                Text(series.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+            }
+            if !seriesIssues.isEmpty { issueRows(seriesIssues) }
+            if loadingSeries { ProgressView().frame(maxWidth: .infinity) }
+            if seriesHasMore && !loadingSeries {
+                Button("More issues") { Task { await loadSeries(series, page: seriesPage + 1) } }
+                    .buttonStyle(.pillSecondary)
+            }
+            if case .shelf = purpose, !seriesIssues.isEmpty {
+                Text("Caught up on a run already? Add the latest issue you read, then use \u{201C}Mark earlier issues read\u{201D} on its page.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+        }
+    }
+
+    private func issueRows(_ issues: [ComicIssue]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(issues) { issue in
+                Button { pickedComic = issue } label: { ComicIssueRow(issue: issue) }
+                    .buttonStyle(.plain)
+                if issue.id != issues.last?.id { RowDivider() }
+            }
+        }
+        .glassPanel(padding: 14)
+    }
+
+    private func open(_ series: ComicSeries) {
+        openSeries = series
+        seriesIssues = []
+        Task { await loadSeries(series, page: 1) }
+    }
+
+    private func loadSeries(_ series: ComicSeries, page: Int) async {
+        loadingSeries = true
+        defer { loadingSeries = false }
+        do {
+            let found = try await api.comicSeriesIssues(series, page: page)
+            guard openSeries?.id == series.id else { return }
+            seriesIssues = page == 1 ? found.issues : seriesIssues + found.issues
+            seriesPage = page
+            seriesHasMore = found.hasMore
+            comicError = nil
+        } catch {
+            comicError = (error as? SocialError)?.errorDescription ?? "Couldn't load this series. Try again in a minute."
+        }
+    }
+
+    private func placement(comic: ComicIssue) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ComicIssueRow(issue: comic, large: true)
+            placementControls
+        }
+    }
+
     private func placement(_ c: BookCandidate) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             CandidateRow(candidate: c, large: true)
+            placementControls
+        }
+    }
+
+    @ViewBuilder private var placementControls: some View {
+        Group {
             switch purpose {
             case .club:
                 Picker("Where", selection: $clubStatus) {
@@ -130,7 +267,7 @@ struct BookSearchSheet: View {
                 .pickerStyle(.segmented)
             }
             if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
-            Button(saving ? "Saving…" : actionTitle) { save(c) }
+            Button(saving ? "Saving…" : actionTitle) { save() }
                 .buttonStyle(.pillWide)
                 .disabled(saving)
         }
@@ -148,26 +285,53 @@ struct BookSearchSheet: View {
         let q = query
         guard q.trimmingCharacters(in: .whitespaces).count >= 2 else {
             results = []
+            comicSeries = []
+            comicIssues = []
             return
         }
         searching = true
-        try? await Task.sleep(for: .milliseconds(400))
+        defer { if !Task.isCancelled { searching = false } }
+        try? await Task.sleep(for: .milliseconds(mode == .comics ? 500 : 400))
         guard !Task.isCancelled else { return }
+        if mode == .comics {
+            do {
+                let found = try await api.searchComics(q)
+                guard !Task.isCancelled else { return }
+                comicSeries = found.series
+                comicIssues = found.issues
+                openSeries = nil
+                comicError = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                comicError = (error as? SocialError)?.errorDescription ?? "Comic search isn't responding."
+            }
+            return
+        }
         let found = (try? await api.searchBooks(q)) ?? []
         guard !Task.isCancelled else { return }
         results = found
-        searching = false
     }
 
-    private func save(_ c: BookCandidate) {
+    private func save() {
         saving = true
         error = nil
+        let comic = pickedComic
+        let candidate = picked
         Task {
             do {
-                switch purpose {
-                case .club(let clubId): try await api.chooseClubBook(clubId: clubId, candidate: c, status: clubStatus)
-                case .nominate(let roundId): try await api.nominate(roundId: roundId, candidate: c, pitch: pitch)
-                case .shelf: _ = try await api.shelve(candidate: c, status: shelfStatus)
+                if let comic {
+                    let added = try await api.addComic(comic)
+                    switch purpose {
+                    case .club(let clubId): try await api.chooseClubBook(clubId: clubId, bookId: added.bookId, status: clubStatus)
+                    case .nominate(let roundId): try await api.nominate(roundId: roundId, bookId: added.bookId, pitch: pitch)
+                    case .shelf: _ = try await api.shelve(bookId: added.bookId, status: shelfStatus, pages: added.pageCount)
+                    }
+                } else if let c = candidate {
+                    switch purpose {
+                    case .club(let clubId): try await api.chooseClubBook(clubId: clubId, candidate: c, status: clubStatus)
+                    case .nominate(let roundId): try await api.nominate(roundId: roundId, candidate: c, pitch: pitch)
+                    case .shelf: _ = try await api.shelve(candidate: c, status: shelfStatus)
+                    }
                 }
                 await onDone()
                 dismiss()
@@ -176,6 +340,25 @@ struct BookSearchSheet: View {
             }
             saving = false
         }
+    }
+}
+
+private struct ComicIssueRow: View {
+    let issue: ComicIssue
+    var large = false
+
+    var body: some View {
+        HStack(spacing: 14) {
+            BookCoverView(title: issue.title, author: nil, url: issue.coverUrl.flatMap(URL.init(string:)), width: large ? 72 : 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(issue.title).font(large ? Theme.display(22) : .subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(3)
+                let facts = [issue.seriesName, issue.storeDate ?? issue.publishedYear.map(String.init)].compactMap { $0 }
+                Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
     }
 }
 
