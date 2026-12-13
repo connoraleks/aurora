@@ -79,7 +79,13 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $showsReview) {
             if let entry {
-                ReviewSheet(api: api, entry: entry, onSaved: { await shelf.refresh() }, onRemoveBook: { confirmRemove = true })
+                ReviewSheet(
+                    api: api,
+                    entry: entry,
+                    onSaved: { await shelf.refresh() },
+                    // "Never read it?" only makes sense for a book marked read.
+                    onRemoveBook: entry.status == "finished" ? { confirmRemove = true } : nil
+                )
             }
         }
         .sheet(isPresented: $showsLog) {
