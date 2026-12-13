@@ -24,7 +24,7 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
     let updatedAt: String
     let book: Book
     /// The reader's own cover art for this copy (nil: the book's cover).
-    let ownCoverUrl: String?
+    var ownCoverUrl: String?
     /// The reader's series fix for this copy: nil = the book's, "" = not in a series.
     var seriesName: String?
     var seriesPosition: Double?

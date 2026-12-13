@@ -8,6 +8,9 @@ struct CoverPickerSheet: View {
     let title: String
     /// Set to choose a club's cover art (owner and admins) instead of the reader's own.
     var club: (clubBookId: UUID, name: String, currentUrl: String?)? = nil
+    /// Called as soon as the pick is saved, to show it right away (nil: the standard cover).
+    var onPicked: ((String?) -> Void)? = nil
+    /// Called after the sheet closes, to reload in the background.
     let onChosen: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -122,14 +125,20 @@ struct CoverPickerSheet: View {
         saving = coverUrl ?? "standard"
         error = nil
         Task {
+            // Fetch the full-size art while saving, so the shelf draws it the moment it shows.
+            if let url = coverUrl.flatMap(URL.init(string:)) {
+                Task { _ = await CoverImages.image(for: url, maxPixels: CoverImages.maxPixels(forWidth: nil)) }
+            }
             do {
                 if let club {
                     try await api.chooseClubCover(clubBookId: club.clubBookId, coverUrl: coverUrl)
                 } else {
                     try await api.chooseCover(bookId: bookId, coverUrl: coverUrl)
                 }
-                await onChosen()
+                onPicked?(coverUrl)
                 dismiss()
+                let reload = onChosen
+                Task { await reload() }
             } catch {
                 self.error = "Couldn't save your cover art. Try again."
             }

@@ -132,6 +132,14 @@ final class ShelfModel {
 
     func refresh() async { await load(force: true) }
 
+    /// Shows cover art the reader just chose (already saved) everywhere at once, instead of
+    /// waiting for the whole shelf to reload. Nil goes back to the book's cover.
+    func setOwnCover(bookId: UUID, url: String?) {
+        guard let i = entries.firstIndex(where: { $0.bookId == bookId }) else { return }
+        entries[i].ownCoverUrl = url
+        saveSnapshot()
+    }
+
     func reloadCollections() async {
         if let fresh = try? await api.myCollections() { collections = fresh }
     }
