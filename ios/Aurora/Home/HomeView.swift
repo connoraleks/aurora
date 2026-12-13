@@ -14,6 +14,8 @@ struct HomeView: View {
     @State private var clubs: [ClubSummary]?
     @State private var friendCount: Int?
     @State private var importingBooks = false
+    /// How wide Home is right now: an unfolded iPhone Duo (about 669pt) fits two columns.
+    @State private var width: CGFloat = 0
     @Environment(DeepLinks.self) private var links
     @Environment(NotificationsModel.self) private var notifications
     @State private var bookActions: BookActions
@@ -35,27 +37,27 @@ struct HomeView: View {
                     if let clubs, let friendCount, !shelf.isLoading {
                         GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
                     }
-                    if let current = shelf.reading.first {
-                        ContinueReadingCard(
-                            entry: current,
-                            local: localBook(for: current),
-                            estimate: shelf.stats?.estimate(for: current.id),
-                            today: shelf.stats?.today
-                        ) { local in
-                            openBook = local
-                        } onLog: {
-                            logging = current
+                    if twoColumns {
+                        // Side by side, like the website from 600px: the book you're in on the
+                        // left, your week and your clubs on the right.
+                        HStack(alignment: .top, spacing: 20) {
+                            VStack(alignment: .leading, spacing: 28) {
+                                currentRead
+                                if shelf.reading.count > 1 { alsoReading }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            VStack(alignment: .leading, spacing: 28) {
+                                thisWeek
+                                if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
-                    } else if !shelf.isLoading {
-                        emptyHero
-                        NextReadCard(api: api)
+                    } else {
+                        currentRead
+                        thisWeek
+                        if shelf.reading.count > 1 { alsoReading }
+                        if let clubs, !clubs.isEmpty { yourClubs(clubs) }
                     }
-                    if let stats = shelf.stats {
-                        NavigationLink(value: HomeRoute.stats) { ThisWeekCard(stats: stats, showsLink: true) }
-                            .buttonStyle(.plain)
-                    }
-                    if shelf.reading.count > 1 { alsoReading }
-                    if let clubs, !clubs.isEmpty { yourClubs(clubs) }
                     if !shelf.upNext.isEmpty { upNext }
                     if let error = shelf.error {
                         Text(error).font(.callout).foregroundStyle(Theme.danger)
@@ -65,6 +67,7 @@ struct HomeView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 32)
             }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
             .background(AmbientBackground(cover: backdrop))
             .scrollContentBackground(.hidden)
             // The brand row lives in the content, not the toolbar: on iOS 26 a custom view in a
@@ -201,6 +204,37 @@ struct HomeView: View {
             if !cheers.isEmpty { cheersList }
         }
         .padding(.top, 12)
+    }
+
+    /// Two columns need room for both and something to put in the second.
+    private var twoColumns: Bool {
+        HomeLayout.twoColumns(width: width) && (shelf.stats != nil || clubs?.isEmpty == false)
+    }
+
+    /// The book you're in the middle of, or a nudge to add one.
+    @ViewBuilder private var currentRead: some View {
+        if let current = shelf.reading.first {
+            ContinueReadingCard(
+                entry: current,
+                local: localBook(for: current),
+                estimate: shelf.stats?.estimate(for: current.id),
+                today: shelf.stats?.today
+            ) { local in
+                openBook = local
+            } onLog: {
+                logging = current
+            }
+        } else if !shelf.isLoading {
+            emptyHero
+            NextReadCard(api: api)
+        }
+    }
+
+    @ViewBuilder private var thisWeek: some View {
+        if let stats = shelf.stats {
+            NavigationLink(value: HomeRoute.stats) { ThisWeekCard(stats: stats, showsLink: true) }
+                .buttonStyle(.plain)
+        }
     }
 
     private var emptyHero: some View {
@@ -527,6 +561,13 @@ struct ShelfRow: View {
 
 /// Pages Home pushes onto its own stack.
 enum HomeRoute: Hashable { case stats, notifications }
+
+/// When Home lays its cards out in two columns. The same 600 the website uses, which an
+/// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.
+enum HomeLayout {
+    static let twoColumnWidth: CGFloat = 600
+    static func twoColumns(width: CGFloat) -> Bool { width >= twoColumnWidth }
+}
 
 /// This week's bars plus the yearly goal, like the website's Home card. On Home the whole
 /// card opens the full stats page.

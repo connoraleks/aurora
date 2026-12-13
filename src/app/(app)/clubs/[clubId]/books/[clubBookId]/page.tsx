@@ -6,9 +6,10 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress";
-import { buildThreads } from "@/domain/discussion";
+import { chapterAt } from "@/domain/chapters";
+import { buildThreads, unlockedMessage } from "@/domain/discussion";
 import { lockedMessage } from "@/domain/spoilers";
-import { getClub, getDiscussion, getMyProfile, getBookChapters } from "@/lib/data";
+import { getClub, getDiscussion, getMyProfile, getBookChapters, visitDiscussion } from "@/lib/data";
 import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
@@ -20,11 +21,12 @@ export const metadata: Metadata = { title: "Discussion" };
 export default async function DiscussionPage({ params }: PageProps<"/clubs/[clubId]/books/[clubBookId]">) {
   const { clubId, clubBookId } = await params;
   const seen = markSeen({ clubBook: clubBookId });
-  const [club, discussion, viewer, profile] = await Promise.all([
+  const [club, discussion, viewer, profile, news] = await Promise.all([
     getClub(clubId),
     getDiscussion(clubBookId),
     getViewer(),
     getMyProfile(),
+    visitDiscussion(clubBookId),
   ]);
   if (!club || !discussion || !viewer || discussion.clubBook.club_id !== club.id) notFound();
   const { clubBook, comments, summary, myShelf } = discussion;
@@ -34,6 +36,8 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
   // showing titles further ahead.
   const chapters = (await getBookChapters(book.id)).chapters.filter((c) => c.startPercent <= summary.viewer_percent);
   const locked = lockedMessage(summary.locked_count, summary.next_locked_percent);
+  const currentChapter = chapterAt(chapters, summary.viewer_percent);
+  const unlocked = unlockedMessage(comments, news, viewer.id);
 
   const ctx: CommentContext = {
     clubId: club.id,
@@ -42,6 +46,8 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
     viewerPercent: summary.viewer_percent,
     isAdmin: club.myRole !== "member",
     filterProfanity: profile?.filter_profanity ?? true,
+    chapters,
+    news,
   };
 
   await seen;
@@ -85,7 +91,9 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
               <div className="flex items-center justify-between gap-4 text-sm">
                 <span>
                   {myShelf.spoiler_shield && myShelf.status !== "finished"
-                    ? `Showing discussion up to ${Math.floor(summary.viewer_percent)}%, where you are.`
+                    ? currentChapter
+                      ? `You're in ${currentChapter.title}. Showing discussion up to where you are.`
+                      : `Showing discussion up to ${Math.floor(summary.viewer_percent)}%, where you are.`
                     : myShelf.status === "finished"
                       ? "You've finished, so everything is visible."
                       : "Spoiler shield is off: you see everything."}
@@ -95,6 +103,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
                 </ButtonLink>
               </div>
               <ProgressBar value={summary.viewer_percent} label="Your position" />
+              {unlocked && <p className="text-sm font-semibold text-accent">{unlocked}</p>}
             </>
           )}
           {locked && (

@@ -23,6 +23,8 @@ struct DiscussionView: View {
     @State private var clubName = ""
     /// The log sheet, opened straight from here: logging unlocks more of the discussion.
     @State private var logging: ShelfEntry?
+    /// The book's chapters, when it has a list: comments are tagged by chapter instead of percent.
+    @State private var chapters: [Chapters.Chapter] = []
 
     struct ComposeTarget: Identifiable {
         let parent: DiscussionComment?
@@ -69,6 +71,7 @@ struct DiscussionView: View {
                     clubBookId: clubBookId,
                     bookId: discussion.clubBook.bookId,
                     viewerPercent: discussion.summary.viewerPercent,
+                    chapters: chapters,
                     parent: target.parent,
                     floor: target.floor
                 ) { await load() }
@@ -105,6 +108,7 @@ struct DiscussionView: View {
     private func content(_ d: Discussion) -> some View {
         let threads = CommentThread.build(d.comments)
         let locked = DiscussionCopy.locked(count: Int(d.summary.lockedCount), next: d.summary.nextLockedPercent)
+        let unlocked = DiscussionCopy.unlocked(d.comments, news: d.news, me: me)
         return VStack(alignment: .leading, spacing: 20) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 6) {
@@ -127,6 +131,9 @@ struct DiscussionView: View {
                 if let mine = d.myShelf {
                     Text(positionText(mine, viewerPercent: d.summary.viewerPercent)).font(.subheadline).foregroundStyle(Theme.ink)
                     AuroraProgressBar(fraction: d.summary.viewerPercent / 100, height: 6)
+                    if let unlocked {
+                        Text(unlocked).font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                    }
                     if let entry = shelf.entry(id: mine.id) {
                         Button("Log progress") { logging = entry }
                             .buttonStyle(.smallPill)
@@ -172,8 +179,11 @@ struct DiscussionView: View {
                         comment: thread.comment,
                         note: thread.orphan ? "Reply to a comment you can't see" : nil,
                         mine: thread.comment.authorId == me,
+                        isNew: DiscussionCopy.isNew(thread.comment, news: d.news, me: me),
+                        tally: DiscussionCopy.tally(thread.comment.reactions ?? [], me: me),
                         isAdmin: isAdmin,
                         filter: filterProfanity,
+                        onReact: { kind, on in react(thread.comment, kind: kind, on: on) },
                         onReply: { composing = ComposeTarget(parent: thread.comment, floor: thread.comment.anchorPercent) },
                         onEdit: { editing = thread.comment },
                         onModerate: { op in act { try await api.moderateComment(thread.comment.id, op: op) } },
@@ -186,8 +196,11 @@ struct DiscussionView: View {
                                     comment: reply,
                                     note: nil,
                                     mine: reply.authorId == me,
+                                    isNew: DiscussionCopy.isNew(reply, news: d.news, me: me),
+                                    tally: DiscussionCopy.tally(reply.reactions ?? [], me: me),
                                     isAdmin: isAdmin,
                                     filter: filterProfanity,
+                                    onReact: { kind, on in react(reply, kind: kind, on: on) },
                                     onReply: { composing = ComposeTarget(parent: reply, floor: max(thread.comment.anchorPercent, reply.anchorPercent)) },
                                     onEdit: { editing = reply },
                                     onModerate: { op in act { try await api.moderateComment(reply.id, op: op) } },
@@ -208,6 +221,9 @@ struct DiscussionView: View {
     private func positionText(_ mine: MyShelfPosition, viewerPercent: Double) -> String {
         if mine.status == "finished" { return "You've finished, so everything is visible." }
         if !mine.spoilerShield { return "Spoiler shield is off: you see everything." }
+        if let chapter = Chapters.chapter(at: viewerPercent, in: chapters.filter({ $0.startPercent <= viewerPercent })) {
+            return "You're in \(chapter.title). Showing discussion up to where you are."
+        }
         return "Showing discussion up to \(Int(viewerPercent.rounded(.down)))%, where you are."
     }
 
@@ -220,11 +236,27 @@ struct DiscussionView: View {
                 clubName = club.name
             }
             if let profile = try? await api.editableProfile() { filterProfanity = profile.filterProfanity }
+            if chapters.isEmpty, let bookId = discussion?.clubBook.bookId, let lists = try? await api.chapterLists(bookId: bookId).lists {
+                chapters = Chapters.merge(lists)
+            }
             if backdrop == nil, let url = discussion?.clubBook.book.coverURL { backdrop = await CoverLoader.image(for: url) }
         } catch {
             if !loaded { self.error = "Couldn't load the discussion. Pull to try again." }
         }
         loaded = true
+    }
+
+    /// Shows the reaction at once, then saves it.
+    private func react(_ comment: DiscussionComment, kind: String, on: Bool) {
+        guard let me else { return }
+        if var d = discussion, let i = d.comments.firstIndex(where: { $0.id == comment.id }) {
+            var list = d.comments[i].reactions ?? []
+            list.removeAll { $0.kind == kind && $0.userId == me }
+            if on { list.append(DiscussionComment.Reaction(kind: kind, userId: me)) }
+            d.comments[i].reactions = list
+            discussion = d
+        }
+        act { try await api.setReaction(commentId: comment.id, kind: kind, on: on) }
     }
 
     private func act(_ work: @escaping () async throws -> Void) {
@@ -239,8 +271,12 @@ private struct CommentRow: View {
     let comment: DiscussionComment
     let note: String?
     let mine: Bool
+    /// Posted, or unlocked by your reading, since you were last here.
+    let isNew: Bool
+    let tally: [ReactionTally]
     let isAdmin: Bool
     let filter: Bool
+    var onReact: (String, Bool) -> Void
     var onReply: () -> Void
     var onEdit: () -> Void
     var onModerate: (String) -> Void
@@ -263,8 +299,13 @@ private struct CommentRow: View {
                         } else {
                             Text(comment.authorName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                         }
-                        TagBadge(text: DiscussionCopy.anchor(comment.anchorPercent, label: comment.anchorLabel), accent: comment.anchorPercent > 0)
+                        TagBadge(text: DiscussionCopy.chip(comment.anchorPercent, label: comment.anchorLabel), accent: comment.anchorPercent > 0)
+                            .lineLimit(1)
                         Spacer(minLength: 0)
+                        if isNew {
+                            Text("NEW").font(.caption2.weight(.bold)).tracking(1.2).foregroundStyle(Theme.accent)
+                                .accessibilityLabel("New")
+                        }
                         Menu {
                             Button("Reply", systemImage: "arrowshape.turn.up.left") { onReply() }
                             if mine {
@@ -295,22 +336,52 @@ private struct CommentRow: View {
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
-                    Button("Reply", action: onReply)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.inkMuted)
+                    FlowLayout(spacing: 8) {
+                        ForEach(tally.filter { $0.count > 0 }) { t in
+                            let label = DiscussionCopy.reactionLabels[t.kind] ?? t.kind
+                            Button { onReact(t.kind, !t.mine) } label: {
+                                Text("\(label) \(t.count)").font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.smallPill(selected: t.mine))
+                            .accessibilityLabel("\(label), \(t.count)")
+                            .accessibilityAddTraits(t.mine ? .isSelected : [])
+                        }
+                        // The kinds nobody has picked yet, so the row stays short.
+                        let rest = tally.filter { $0.count == 0 }
+                        if !rest.isEmpty {
+                            Menu {
+                                ForEach(rest) { t in
+                                    Button(DiscussionCopy.reactionLabels[t.kind] ?? t.kind, systemImage: DiscussionCopy.reactionSymbols[t.kind] ?? "heart") {
+                                        onReact(t.kind, true)
+                                    }
+                                }
+                            } label: {
+                                Text("React").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                                    .padding(.vertical, 7).padding(.horizontal, 4).contentShape(Rectangle())
+                            }
+                        }
+                        Button(action: onReply) {
+                            Text("Reply").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                                .padding(.vertical, 7).padding(.horizontal, 4).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
     }
 }
 
-/// New comment or reply. The spoiler level defaults to where the writer is; they can
-/// lower it to talk about earlier parts, but readers behind it won't see the comment.
+/// New comment or reply. The spoiler level is a chapter when the book has a chapter list
+/// ("Safe to read after Chapter 12"), starting on the chapter the writer is in; clubmates see
+/// the comment once they finish it. Books without chapters fall back to a percent slider.
 private struct CommentComposer: View {
     let api: AuroraAPI
     let clubBookId: UUID
     let bookId: UUID
     let viewerPercent: Double
+    /// The book's chapters, if it has a list.
+    let chapters: [Chapters.Chapter]
     let parent: DiscussionComment?
     let floor: Double
     var onPosted: () async -> Void
@@ -318,7 +389,8 @@ private struct CommentComposer: View {
     @State private var text = ""
     @State private var anchor: Double = 0
     @State private var chapter = ""
-    @State private var chapters: [Chapters.Chapter] = []
+    /// Which chapter choice is picked; nil until the sheet appears.
+    @State private var choice: Int?
     @State private var posting = false
     @State private var error: String?
     @FocusState private var focused: Bool
@@ -337,40 +409,42 @@ private struct CommentComposer: View {
                         .lineLimit(4 ... 12)
                         .focused($focused)
                         .glassField()
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Spoilers up to").font(.subheadline).foregroundStyle(Theme.inkMuted)
-                            Spacer()
-                            Text(DiscussionCopy.anchor(anchor, label: nil)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
-                        }
-                        Slider(value: $anchor, in: minAnchor ... 100, step: 1).tint(Theme.accent)
-                        if anchor > viewerPercent && viewerPercent < 100 {
-                            Text("That's past where you are, so you're tagging it for readers further along.")
-                                .font(.caption).foregroundStyle(Theme.accent)
-                        }
-                    }
-                    .glassPanel(padding: 16)
-                    if parent == nil {
-                        if chapters.isEmpty {
-                            TextField("Chapter (optional)", text: $chapter).glassField()
-                        } else {
+                    if let picked {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Safe to read after").font(.subheadline).foregroundStyle(Theme.inkMuted)
                             Menu {
-                                Button("None") { chapter = "" }
-                                ForEach(chapters.filter { $0.startPercent <= viewerPercent }) { c in
-                                    Button(c.title) {
-                                        chapter = c.title
-                                        // Visible once readers reach the end of that chapter. Rounded up, never early.
-                                        anchor = max(minAnchor, min(100, c.endPercent.rounded(.up)))
-                                    }
+                                ForEach(Array(choices.enumerated()), id: \.offset) { i, c in
+                                    Button(c.title + (c.current ? " (where you are)" : "")) { choice = i }
                                 }
                             } label: {
                                 HStack {
-                                    Text(chapter.isEmpty ? "About a chapter (optional)" : chapter).foregroundStyle(chapter.isEmpty ? Theme.inkFaint : Theme.ink)
+                                    Text(picked.title + (picked.current ? " (where you are)" : ""))
+                                        .foregroundStyle(Theme.ink).lineLimit(1)
                                     Spacer()
                                     Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Theme.inkFaint)
                                 }
                                 .glassField()
                             }
+                            .accessibilityLabel("Safe to read after \(picked.title)")
+                            Text("Clubmates see it once they finish that chapter.").font(.caption).foregroundStyle(Theme.inkMuted)
+                        }
+                        .glassPanel(padding: 16)
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Spoilers up to").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                                Spacer()
+                                Text(DiscussionCopy.anchor(anchor, label: nil)).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+                            }
+                            Slider(value: $anchor, in: minAnchor ... 100, step: 1).tint(Theme.accent)
+                            if anchor > viewerPercent && viewerPercent < 100 {
+                                Text("That's past where you are, so you're tagging it for readers further along.")
+                                    .font(.caption).foregroundStyle(Theme.accent)
+                            }
+                        }
+                        .glassPanel(padding: 16)
+                        if parent == nil {
+                            TextField("Chapter (optional)", text: $chapter).glassField()
                         }
                     }
                     if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
@@ -391,20 +465,33 @@ private struct CommentComposer: View {
                 anchor = max(minAnchor, viewerPercent.rounded(.down))
                 focused = true
             }
-            .task {
-                if parent == nil, let lists = try? await api.chapterLists(bookId: bookId).lists { chapters = Chapters.merge(lists) }
-            }
         }
     }
 
     private var minAnchor: Double { min(100, floor.rounded(.up)) }
+
+    private var options: (choices: [ChapterChoice], selected: Int) {
+        DiscussionCopy.chapterChoices(chapters, viewerPercent: viewerPercent, floor: floor)
+    }
+
+    private var choices: [ChapterChoice] { options.choices }
+
+    /// The chapter the comment is tagged with, when the book has chapters the writer has reached.
+    private var picked: ChapterChoice? {
+        let o = options
+        guard !o.choices.isEmpty else { return nil }
+        return o.choices[min(max(choice ?? o.selected, 0), o.choices.count - 1)]
+    }
 
     private func post() {
         posting = true
         error = nil
         Task {
             do {
-                try await api.postComment(clubBookId: clubBookId, parentId: parent?.id, body: text, anchorPercent: anchor, anchorLabel: parent == nil ? chapter : nil)
+                // By chapter: visible once readers finish it. Otherwise the percent on the slider.
+                let level = picked.map { max(minAnchor, $0.anchor) } ?? anchor
+                let label = picked?.title ?? (parent == nil ? chapter : nil)
+                try await api.postComment(clubBookId: clubBookId, parentId: parent?.id, body: text, anchorPercent: level, anchorLabel: label)
                 await onPosted()
                 dismiss()
             } catch {

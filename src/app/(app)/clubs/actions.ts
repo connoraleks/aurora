@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isWellFormedInviteCode, normalizeInviteCode } from "@/domain/invites";
 import { createClient } from "@/lib/supabase/server";
 
 export interface FormState {
@@ -95,4 +96,17 @@ export async function setClubBookStatusAction(formData: FormData) {
     await supabase.from("club_books").update({ status }).eq("id", clubBookId).eq("club_id", clubId);
   }
   revalidatePath(`/clubs/${clubId}`);
+}
+
+/**
+ * "Join with a code" on the Clubs page: takes a typed code or a pasted invite link and opens
+ * the invite, which shows the club before you join.
+ */
+export async function joinWithCodeAction(formData: FormData) {
+  const raw = String(formData.get("code") ?? "").trim();
+  // A pasted link ends in /join/<code>; anything else is treated as the code itself.
+  const fromLink = /\/join\/([^/?#\s]+)/i.exec(raw)?.[1];
+  const code = normalizeInviteCode(fromLink ?? raw);
+  if (!isWellFormedInviteCode(code)) redirect("/clubs?code=invalid");
+  redirect(`/join/${code}`);
 }

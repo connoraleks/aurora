@@ -7,6 +7,8 @@ import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type UserSettings } from "@/domain/
 import { normalizeSettings } from "@/domain/settings-schema";
 import type { BoardEntry } from "@/domain/achievements";
 import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
+import type { ClubCard } from "@/domain/club-cards";
+import type { DiscussionNews } from "@/domain/discussion";
 import { seriesKey } from "@/domain/discovery";
 import type { MissingBook } from "@/domain/series-shelf";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
@@ -85,6 +87,59 @@ export async function getMyClubs(): Promise<ClubSummary[]> {
       member_count: club.club_memberships[0]?.count ?? 0,
     };
   });
+}
+
+/** What each of the viewer's clubs is up to, for the cards on the Clubs list (keyed by club id). */
+export async function getClubCards(): Promise<Map<string, ClubCard>> {
+  const viewer = await getViewer();
+  if (!viewer) return new Map();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("club_cards");
+  if (error) throw error;
+  const rows = (data ?? []) as {
+    club_id: string;
+    club_book_id: string | null;
+    book_id: string | null;
+    book_title: string | null;
+    book_authors: string[] | null;
+    cover_url: string | null;
+    my_percent: number | string | null;
+    average_percent: number | string | null;
+    readers: number;
+    new_comments: number;
+    meeting_id: string | null;
+    meeting_title: string | null;
+    meeting_starts_at: string | null;
+    meeting_timezone: string | null;
+    round_id: string | null;
+    round_status: "nominating" | "voting" | "closed" | null;
+    nominations: number;
+  }[];
+  return new Map(
+    rows.map((r) => [
+      r.club_id,
+      {
+        clubId: r.club_id,
+        clubBookId: r.club_book_id,
+        bookId: r.book_id,
+        bookTitle: r.book_title,
+        bookAuthors: r.book_authors ?? [],
+        coverUrl: r.cover_url,
+        myPercent: r.my_percent == null ? null : Number(r.my_percent),
+        averagePercent: r.average_percent == null ? null : Number(r.average_percent),
+        readers: Number(r.readers ?? 0),
+        newComments: Number(r.new_comments ?? 0),
+        meeting:
+          r.meeting_id && r.meeting_starts_at
+            ? { id: r.meeting_id, title: r.meeting_title ?? "", startsAt: r.meeting_starts_at, timeZone: r.meeting_timezone ?? "UTC" }
+            : null,
+        round:
+          r.round_id && (r.round_status === "nominating" || r.round_status === "voting")
+            ? { id: r.round_id, status: r.round_status, nominations: Number(r.nominations ?? 0) }
+            : null,
+      },
+    ]),
+  );
 }
 
 export interface ClubDetail {
@@ -667,6 +722,8 @@ export interface CommentRow {
   deleted_at: string | null;
   hidden_at: string | null;
   author: Pick<Profile, "display_name" | "username" | "avatar_url"> | null;
+  /** Reactions the viewer can see (the database hides them across a block). */
+  reactions: { kind: string; user_id: string }[];
 }
 
 export interface DiscussionSummary {
@@ -701,7 +758,7 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
     supabase
       .from("comments")
       .select(
-        "id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)",
+        "id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url), reactions:comment_reactions(kind, user_id)",
       )
       .eq("club_book_id", clubBookId)
       .order("anchor_percent")
@@ -715,7 +772,7 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
 
   return {
     clubBook: { id: clubBook.id, club_id: clubBook.club_id, status: clubBook.status, book },
-    comments: (comments.data ?? []).map((c) => ({ ...c, anchor_percent: Number(c.anchor_percent) })) as unknown as CommentRow[],
+    comments: (comments.data ?? []).map((c) => ({ ...c, anchor_percent: Number(c.anchor_percent), reactions: c.reactions ?? [] })) as unknown as CommentRow[],
     summary: {
       visible_count: Number(s?.visible_count ?? 0),
       locked_count: Number(s?.locked_count ?? 0),
@@ -724,6 +781,21 @@ export async function getDiscussion(clubBookId: string): Promise<Discussion | nu
     },
     myShelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
   };
+}
+
+/**
+ * Record that the viewer opened a discussion, and get back what counts as new for this sitting
+ * (see visit_discussion in the database). Best effort: a failure just means no "New" markers.
+ */
+export async function visitDiscussion(clubBookId: string): Promise<DiscussionNews> {
+  const none: DiscussionNews = { newSince: null, unlockedFrom: null };
+  const viewer = await getViewer();
+  if (!viewer) return none;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("visit_discussion", { p_club_book: clubBookId });
+  const row = (data as { new_since: string | null; unlocked_from: number | string | null }[] | null)?.[0];
+  if (error || !row) return none;
+  return { newSince: row.new_since, unlockedFrom: row.unlocked_from == null ? null : Number(row.unlocked_from) };
 }
 
 // ---------------------------------------------------------------------------

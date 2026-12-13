@@ -21,45 +21,47 @@ export function ContinueReading({
 }) {
   const finish = estimate && today ? describeFinish(estimate, today) : null;
   return (
-    <section aria-label="Continue reading" className="glass relative overflow-hidden rounded-2xl p-6 sm:p-7">
+    // Sized by its own width, not the screen's: on an unfolded phone it sits in a narrow column
+    // beside "This week", where the cover stays small and the progress runs full width below.
+    <section aria-label="Continue reading" className="glass @container relative overflow-hidden rounded-2xl p-6 @md:p-7">
       <CoverTint book={entry.book} />
-      <div className="relative flex gap-5 sm:gap-7">
-        <Link href={`/books/${entry.book.id}`} className="shrink-0">
+      <div className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-5 @md:grid-rows-[auto_1fr] @md:gap-x-7">
+        <Link href={`/books/${entry.book.id}`} className="self-start @md:row-span-2">
           <BookCover
             title={entry.book.title}
             authors={entry.book.authors}
             src={entry.book.cover_url}
-            className="w-24 sm:w-40"
+            className="w-24 @md:w-40"
             priority
           />
         </Link>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-col">
           <p className="text-xs font-semibold tracking-[0.2em] text-accent uppercase">Continue reading</p>
-          <h2 className="mt-2 font-display text-2xl leading-tight font-semibold break-words text-balance sm:text-3xl">
+          <h2 className="mt-2 font-display text-xl leading-tight font-semibold break-words text-balance @xs:text-2xl @md:text-3xl">
             <Link href={`/books/${entry.book.id}`} className="hover:text-accent">
               {entry.book.title}
             </Link>
           </h2>
           <p className="mt-1 truncate text-ink-muted">{entry.book.authors.join(", ")}</p>
-          <div className="mt-auto pt-6">
-            <div className="mb-2 flex justify-between gap-4 text-sm text-ink-muted">
-              <span>{describeProgress(entry.format, entry.progress_percent)}</span>
-              {estimate && (
-                <span className="truncate text-right">
-                  {estimate.remaining}
-                  {finish && <span className="hidden sm:inline"> · {finish}</span>}
-                </span>
-              )}
-            </div>
-            <ProgressBar value={entry.progress_percent} label={`${entry.book.title} progress`} />
-            <div className="mt-5 flex flex-wrap gap-2">
-              <ButtonLink href={`/books/${entry.book.id}#log`}>Log progress</ButtonLink>
-              {othersReading > 0 && (
-                <ButtonLink href="/shelf" variant="secondary">
-                  {othersReading} more on the go
-                </ButtonLink>
-              )}
-            </div>
+        </div>
+        <div className="col-span-2 min-w-0 @md:col-span-1 @md:col-start-2 @md:self-end">
+          <div className="mb-2 flex justify-between gap-4 text-sm text-ink-muted">
+            <span>{describeProgress(entry.format, entry.progress_percent)}</span>
+            {estimate && (
+              <span className="truncate text-right">
+                {estimate.remaining}
+                {finish && <span className="hidden @md:inline"> · {finish}</span>}
+              </span>
+            )}
+          </div>
+          <ProgressBar value={entry.progress_percent} label={`${entry.book.title} progress`} />
+          <div className="mt-5 flex flex-wrap gap-2">
+            <ButtonLink href={`/books/${entry.book.id}#log`}>Log progress</ButtonLink>
+            {othersReading > 0 && (
+              <ButtonLink href="/shelf" variant="secondary">
+                {othersReading} more on the go
+              </ButtonLink>
+            )}
           </div>
         </div>
       </div>

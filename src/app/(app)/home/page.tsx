@@ -128,7 +128,8 @@ export default async function HomePage() {
 
       <GettingStarted hasBook={shelf.length > 0} hasClub={clubs.length > 0} hasFriend={(friendships?.count ?? 0) > 0} />
 
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+      {/* Two columns from 600px: the unfolded iPhone Duo is about 626px wide in a browser. */}
+      <div className="grid gap-6 min-[600px]:grid-cols-2 lg:grid-cols-[1.5fr_1fr]">
         {current ? (
           <ContinueReading
             entry={current}
@@ -161,7 +162,7 @@ export default async function HomePage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 min-[600px]:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Your clubs</CardTitle>
