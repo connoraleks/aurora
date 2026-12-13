@@ -113,6 +113,37 @@ export function openLibraryRating(doc: Record<string, unknown>): OutsideRating |
 }
 
 /**
+ * Box sets, omnibuses, "Works (A / B / C)", bilingual and study-guide editions: odd copies
+ * nobody should be pointed to, when the book itself (or the series' first book) exists.
+ * Not for comics: collected editions and omnibuses are how most people read those
+ * (see isOddEdition).
+ */
+export function isCollection(title: string, subtitle?: string | null): boolean {
+  const text = subtitle ? `${title}: ${subtitle}` : title;
+  return (
+    // Several titles in one: "Works (Hitch Hiker's Guide to the Galaxy / Restaurant at …)".
+    /\s\/\s/.test(text) ||
+    /^(the\s+)?(complete|collected|selected)\b|\bworks\s*\(/i.test(text) ||
+    /\b(box(ed)?[\s-]?set|omnibus|anthology|collection|complete (series|works|novels|stories|saga)|books? \d+\s*(-|–|to|&|and)\s*\d+|vol(ume)?s?\.? \d+\s*(-|–|to|&)\s*\d+|trilogy\b.*\(|\d+ books in \d+|\d+[\s-]?in[\s-]?1\b|novels? in one|(two|three|four|five|six|seven) (novels|books)\b)/i.test(
+      text,
+    ) ||
+    /\bultimate\b.*\b(guide|collection|edition)\b|\b(sparknotes|cliffs ?notes|study guide|summary (of|and analysis)|reader'?s guide)\b/i.test(
+      text,
+    )
+  );
+}
+
+/** A collection that isn't a comic: comics' collected editions and omnibuses stay. */
+export function isOddEdition(
+  title: string,
+  subtitle: string | null | undefined,
+  genres: string[],
+  comic = false,
+): boolean {
+  return !comic && !genres.includes("graphic-novels") && isCollection(title, subtitle);
+}
+
+/**
  * Open Library search results (/search.json) or trending lists (/trending/weekly.json, whose
  * entries are under `works`) to works with their rating.
  */
@@ -123,12 +154,14 @@ export function parseOpenLibraryWorks(json: unknown): OpenLibraryWork[] {
     const doc = raw as Record<string, unknown>;
     const [candidate] = parseOpenLibrary({ docs: [doc] });
     if (!candidate?.openLibraryId || !WORK_ID.test(candidate.openLibraryId)) return [];
+    const genres = genresFromSubjects(doc.subject);
+    if (isOddEdition(candidate.title, candidate.subtitle, genres)) return [];
     return [
       {
         candidate,
         rating: openLibraryRating(doc),
         wantToRead: count(doc.want_to_read_count),
-        genres: genresFromSubjects(doc.subject),
+        genres,
       },
     ];
   });

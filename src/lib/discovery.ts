@@ -15,6 +15,7 @@ import {
   OPEN_LIBRARY_DISCOVER_FIELDS,
   openLibraryRating,
   parseGoogleRating,
+  isOddEdition,
   parseOpenLibraryWorks,
   seriesHint,
   seriesKey,
@@ -814,8 +815,9 @@ export async function loadDiscover(
 
   // General rows first; rows were built in the order their data arrives.
   rows.sort((a, b) => ROW_ORDER.indexOf(a.id) - ROW_ORDER.indexOf(b.id));
-  await addOutsideRatings(rows);
-  return rows;
+  const kept = await withoutCollections(supabase, rows);
+  await addOutsideRatings(kept);
+  return kept;
 }
 
 const ROW_ORDER: SuggestionRow["id"][] = [
@@ -901,8 +903,29 @@ export async function loadMoreLike(
       "Their best-rated books on Open Library",
       tidy(authorWorks.map((w) => fromWork(w, `Also by ${author}`))),
     );
-  await addOutsideRatings(rows);
-  return rows;
+  const kept = await withoutCollections(supabase, rows);
+  await addOutsideRatings(kept);
+  return kept;
+}
+
+/**
+ * The last word on every row: no omnibus or box-set editions of prose books, wherever a
+ * row's books came from (a friend's shelf, a stored pick, the catalog). Comics keep theirs:
+ * collected editions are how most people read them. Rows left with nothing go.
+ */
+async function withoutCollections(supabase: SupabaseClient, rows: SuggestionRow[]): Promise<SuggestionRow[]> {
+  const items = rows.flatMap((r) => r.items);
+  const suspects = items.filter((s) => isOddEdition(s.candidate.title, s.candidate.subtitle, s.genres));
+  if (suspects.length === 0) return rows;
+  // Catalog books say outright whether they're comics.
+  const ids = [...new Set(suspects.map((s) => s.bookId).filter((id): id is string => !!id))];
+  const comics = new Set<string>();
+  if (ids.length > 0) {
+    const { data } = await supabase.from("books").select("id").in("id", ids).not("comic_kind", "is", null);
+    for (const b of data ?? []) comics.add(b.id as string);
+  }
+  const odd = new Set(suspects.filter((s) => !(s.bookId && comics.has(s.bookId))).map((s) => s.key));
+  return rows.map((r) => ({ ...r, items: r.items.filter((s) => !odd.has(s.key)) })).filter((r) => r.items.length > 0);
 }
 
 function pushRow(
