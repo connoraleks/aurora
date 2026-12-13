@@ -3,7 +3,8 @@ import { createTestDb, type TestDb } from "./harness";
 
 // Home's main book: user_books.last_active_at moves when you read in the app, log or start a
 // book or drag it to the front of Reading now, and not for imports or other rearranging
-// (migrations 20270110000300_main_book.sql, 20270110000500_main_book_drag.sql).
+// (migrations 20270110000300_main_book.sql, 20270110000500_main_book_drag.sql). The Library's
+// Reading now section follows it (20270110000700_reading_follows_recent.sql).
 let db: TestDb;
 let ana: string;
 
@@ -116,5 +117,44 @@ describe("main book", () => {
       return id;
     });
     expect((await row(book)).last_active_at).toBeNull();
+  });
+
+  it("moves the book you were last in to the front of Reading now, keeping the rest in your order", async () => {
+    const other = await db.createUser("main-ben@example.com");
+    const shelveFor = (user: string, title: string, status = "reading") =>
+      db.as(user, async (q) => {
+        const [{ id: bookId }] = await q<{ id: string }>("select public.upsert_book($1) as id", [title]);
+        const [{ id }] = await q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, $2) returning id", [bookId, status]);
+        return { id, bookId };
+      });
+    const x = await shelveFor(other, "Front X");
+    const y = await shelveFor(other, "Front Y");
+    const z = await shelveFor(other, "Front Z");
+    const later = await shelveFor(other, "Front Later", "want_to_read");
+    const order = async () =>
+      (
+        await db.admin<{ id: string }>(
+          "select id from public.user_books where user_id = $1 and status = 'reading' order by library_position, updated_at desc",
+          [other],
+        )
+      ).map((r) => r.id);
+
+    // A book you start goes to the front.
+    expect(await order()).toEqual([z.id, y.id, x.id]);
+    await db.as(other, (q) => q("select public.reorder_library($1::uuid[])", [[z.id, x.id, y.id]]));
+    expect(await order()).toEqual([z.id, x.id, y.id]);
+
+    // Logging Y brings it to the front; the others keep their order.
+    for (const b of [x, y, z]) await age(b.id);
+    await db.as(other, (q) => q("insert into public.progress_events (user_book_id, format, percent) values ($1, 'ebook', 5)", [y.id]));
+    expect(await order()).toEqual([y.id, z.id, x.id]);
+
+    // Opening X in the reader does too.
+    await db.as(other, (q) => q("select public.set_reading_now($1)", [x.bookId]));
+    expect(await order()).toEqual([x.id, y.id, z.id]);
+
+    // Moving a book to Reading puts it in front.
+    await db.as(other, (q) => q("update public.user_books set status = 'reading' where id = $1", [later.id]));
+    expect(await order()).toEqual([later.id, x.id, y.id, z.id]);
   });
 });
