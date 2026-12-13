@@ -173,8 +173,40 @@ struct RecapCache: Codable {
         var aboutFrom: Int?
         /// The chapters it appears in, in order.
         var chapters: [Int] = []
-        /// Times the model has been asked who this is. It isn't asked for ever.
+        /// Times the model has been asked who this is.
         var asked: Int?
+        /// How often it is named, and acts, in each chapter gone through.
+        var tally: [Int: Tally]?
+        /// How often it had been named when the model was last asked who it is. It is
+        /// asked again once that has doubled.
+        var weighed: Int?
+        /// How often it had been named when `about` was written.
+        var aboutUses: Int?
+        /// What `about` says, one claim at a time, each one given by two readings and
+        /// backed by the book. A line from before there were claims has none.
+        var claims: [String]?
+        /// The chapter each claim was settled in, in step with `claims`.
+        var claimsFrom: [Int]?
+
+        struct Tally: Codable, Equatable {
+            var uses: Int
+            var acts: Int
+        }
+
+        /// Who or what it is as a chapter may be told: only what was settled in the chapters
+        /// before it, so nothing learned later is let slip.
+        func line(before index: Int) -> String? {
+            if let claims, let claimsFrom, claims.count == claimsFrom.count {
+                return StoryNames.line(zip(claims, claimsFrom).filter { $0.1 < index }.map(\.0))
+            }
+            guard let about, let aboutFrom, aboutFrom < index else { return nil }
+            return about
+        }
+
+        /// Uses and acts in every chapter so far.
+        var total: Tally {
+            (tally ?? [:]).values.reduce(Tally(uses: 0, acts: 0)) { Tally(uses: $0.uses + $1.uses, acts: $0.acts + $1.acts) }
+        }
     }
 
     /// Who tells the story.
@@ -410,14 +442,14 @@ enum Recapper {
     three short sentences of plain prose in the past tense, with no heading, list or preamble.
     """
 
-    private static let describeInstructions = """
-    You are a reading companion in a book app for adults. You are given a name and the \
-    parts of one chapter of a published novel that mention it. Say in one short line who \
-    or what the name refers to, as a cast list would: what kind of person or creature they \
-    are, and their tie to the other characters. Write a phrase of at most twelve words, not \
-    a sentence, like "the narrator's older sister, a nurse" or "the innkeeper who shelters \
-    them". Do not begin with the name, and do not say what happens in the chapter. Use only \
-    what the excerpts show. If the excerpts don't make it clear, reply Unknown.
+    static let describeInstructions = """
+    You are a reading companion in a book app for adults. You are given a name and parts \
+    of a published novel that mention it. Say in one short line each what the name refers \
+    to, as a cast list would. Reply with exactly these two lines and nothing else:
+    Kind: what sort of person or creature they are, in one to four words
+    Role: their job, rank or standing, in one to four words
+    Use only what the excerpts say outright, and do not say what happens. Write Unknown \
+    after a label the excerpts don't make clear.
     """
 
     private static let combineInstructions = """
@@ -558,24 +590,25 @@ enum Recapper {
         return group.joined(separator: " ")
     }
 
-    /// Who or what a name is, from the parts of a chapter that mention it. Nil when the
-    /// model doesn't say (or won't); it is asked again in another chapter.
+    /// What the model says a name is, from parts of the book that mention it, as short
+    /// separate claims (`StoryNames.claims`). Empty when it doesn't say (or won't). One
+    /// answer is never taken on trust: see `StoryNames.settled`.
     static func describe(
         _ name: String,
         excerpt: String,
         bookTitle: String,
         narrator: String?,
         generate: RecapGenerator
-    ) async throws -> String? {
-        guard !excerpt.isEmpty else { return nil }
+    ) async throws -> [String] {
+        guard !excerpt.isEmpty else { return [] }
         let teller = narrator.map { "\nThe narrator, who says \"I\", is \($0)." } ?? ""
         let prompt = "From \(bookTitle).\nName: \(name)\(teller)\n\nExcerpts:\n\(excerpt)"
         do {
             let reply = try await generate(describeInstructions, prompt)
             // It is told the narrator's name and still writes "the narrator" now and then.
-            return StoryNames.description(from: reply, name: name).map { RecapText.naming($0, narrator: narrator) }
+            return StoryNames.claims(from: reply, name: name, narrator: narrator)
         } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
-            return nil
+            return []
         }
     }
 
