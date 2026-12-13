@@ -24,6 +24,9 @@ extension EnvironmentValues {
 /// privacy and account. Everything saves as you change it; a new username waits for Save.
 struct SettingsView: View {
     let api: AuroraAPI
+    /// Opens scrolled to Privacy, like the website's /settings#privacy (the profile's
+    /// "Change who can see it" link).
+    var startsAtPrivacy = false
     @Environment(AuthModel.self) private var auth
     @Environment(\.dismiss) private var dismiss
     @Environment(DeepLinks.self) private var links
@@ -57,6 +60,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
+          ScrollViewReader { proxy in
             Form {
                 if let loadError {
                     Section { Text(loadError).foregroundStyle(Theme.danger) }
@@ -65,7 +69,7 @@ struct SettingsView: View {
                 appearanceSection
                 readingSection
                 NotificationSettingsSection(api: api)
-                privacySection
+                privacySection.id(Self.privacyAnchor)
                 accountSection
                 aboutSection
             }
@@ -89,7 +93,14 @@ struct SettingsView: View {
                     }
                 }
             }
-            .task { await load() }
+            .task {
+                await load()
+                // After loading: the profile section appears then and would push Privacy down.
+                if startsAtPrivacy {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    withAnimation { proxy.scrollTo(Self.privacyAnchor, anchor: .top) }
+                }
+            }
             // A "What's new" button was tapped: close Settings so the app can go there.
             .onChange(of: links.pending) { _, route in if route != nil { dismiss() } }
             .onChange(of: photoItem) { _, item in if let item { upload(item) } }
@@ -103,9 +114,12 @@ struct SettingsView: View {
             .sheet(isPresented: $showsDelete) {
                 DeleteAccountSheet(api: api, username: savedProfile?.username ?? "")
             }
+          }
         }
         .followsAppTheme()
     }
+
+    private static let privacyAnchor = "privacy"
 
     // MARK: Sections
 
