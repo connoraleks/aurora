@@ -891,3 +891,86 @@ struct StoryContext: Equatable {
         Set(text.lowercased().split(whereSeparator: { !$0.isLetter }).filter { $0.count >= 5 }.map(String.init))
     }
 }
+
+// MARK: - What isn't the story
+
+/// Tells the story's chapters from the pages around them: the cover, copyright page,
+/// contents, dedication, acknowledgements, "Also by". Those aren't worth a recap, and a
+/// contents page lists the titles of chapters still ahead, which a recap would spoil.
+enum StoryMatter {
+    /// What the book can say about a section.
+    struct Section {
+        var title: String
+        var text: String
+        /// Landmark or guide types pointing into it, and whether one points at its start.
+        var landmarks: [(type: String, atStart: Bool)] = []
+        /// False for a spine item marked `linear="no"`.
+        var linear = true
+        /// Every title in the book's table of contents.
+        var contents: [String] = []
+    }
+
+    /// Landmark and guide types that mark a section as not part of the story.
+    static let notStoryTypes: Set<String> = [
+        "cover", "titlepage", "title-page", "halftitlepage", "copyright-page", "toc", "loi", "lot",
+        "dedication", "acknowledgements", "acknowledgments", "colophon", "other-credits", "credits",
+        "imprint", "imprimatur", "contributors", "index", "glossary", "bibliography", "frontmatter",
+        "backmatter", "errata", "landmarks", "page-list", "advertisement", "teaser",
+    ]
+    /// A landmark pointing part-way into a section counts only when the section is short
+    /// (in UTF-8 bytes, which a string counts without reading it):
+    /// a book that is one long file with a contents list at the top is still a story.
+    static let shortSection = 20_000
+
+    /// Titles of sections that aren't the story, lower case with the punctuation taken out.
+    private static let notStoryTitles: Set<String> = [
+        "copyright", "copyright page", "contents", "table of contents", "toc", "title page", "title",
+        "half title", "cover", "dedication", "acknowledgments", "acknowledgements", "also by",
+        "about the author", "about the authors", "about the publisher", "newsletter", "index",
+        "colophon", "credits", "imprint", "praise", "endorsements", "books in this series",
+    ]
+    private static let notStoryOpenings = [
+        "also by ", "books by ", "other books by ", "other titles by ", "praise for ", "about the author",
+        "copyright", "acknowledg", "table of contents", "a note on the type",
+    ]
+
+    static func isStory(_ section: Section) -> Bool {
+        guard section.linear else { return false }
+        for mark in section.landmarks where notStoryTypes.contains(mark.type.lowercased()) {
+            if mark.atStart || section.text.utf8.count <= shortSection { return false }
+        }
+        let title = plain(section.title)
+        if notStoryTitles.contains(title) || notStoryOpenings.contains(where: { title.hasPrefix($0) }) { return false }
+        return !looksLikeContents(section) && !looksLikeCopyright(section.text)
+    }
+
+    /// A list of the book's chapter titles: most of the table of contents appears in it.
+    static func looksLikeContents(_ section: Section) -> Bool {
+        let own = plain(section.title)
+        let titles = Set(section.contents.map(plain).filter { $0.count >= 4 && $0 != own })
+        guard titles.count >= 4, section.text.utf8.count <= shortSection else { return false }
+        let text = plain(section.text)
+        let found = titles.filter { text.contains($0) }.count
+        return found >= max(4, Int((Double(titles.count) * 0.6).rounded(.up)))
+    }
+
+    /// A short page of rights, ISBNs and printing notices.
+    static func looksLikeCopyright(_ text: String) -> Bool {
+        guard text.utf8.count <= 6_000 else { return false }
+        let lower = text.lowercased()
+        let signs = [
+            "all rights reserved", "isbn", "\u{00A9}", "library of congress", "printed in the united states",
+            "first edition", "this is a work of fiction", "published by", "no part of this book",
+        ]
+        return signs.filter { lower.contains($0) }.count >= 2
+    }
+
+    /// Lower case, letters, digits and single spaces.
+    private static func plain(_ text: String) -> String {
+        text.lowercased()
+            .map { $0.isLetter || $0.isNumber ? $0 : " " }
+            .reduce(into: "") { $0.append($1) }
+            .split(separator: " ")
+            .joined(separator: " ")
+    }
+}

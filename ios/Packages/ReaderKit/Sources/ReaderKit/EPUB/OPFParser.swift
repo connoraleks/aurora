@@ -37,6 +37,8 @@ public struct OPFPackage {
     public let ncxPath: String?
     public let coverImagePath: String?
     public let uniqueIdentifier: String?
+    /// The EPUB 2 `<guide>` references.
+    public var guide: [Landmark] = []
 }
 
 public enum OPFParser {
@@ -91,6 +93,14 @@ public enum OPFParser {
             cover = manifest[coverId]?.href
         }
 
+        let guideNode = all.first { $0.name == "guide" }
+        let guide = (guideNode?.elementChildren ?? []).filter { $0.name == "reference" }.compactMap { ref -> Landmark? in
+            guard let type = ref.attribute("type")?.trimmingCharacters(in: .whitespaces).lowercased(), !type.isEmpty,
+                  let raw = ref.attribute("href")
+            else { return nil }
+            return Landmark(type: type, href: ZipContainer.resolve(href: raw, relativeTo: packagePath), fragment: ZipContainer.fragment(of: raw))
+        }
+
         return OPFPackage(
             metadata: metadata,
             manifest: manifest,
@@ -98,7 +108,8 @@ public enum OPFParser {
             navPath: navPath,
             ncxPath: ncxPath,
             coverImagePath: cover,
-            uniqueIdentifier: metadata.identifier
+            uniqueIdentifier: metadata.identifier,
+            guide: guide
         )
     }
 }

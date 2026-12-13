@@ -579,6 +579,50 @@ final class StoryMemoryTests: XCTestCase {
     }
 }
 
+final class StoryMatterTests: XCTestCase {
+    private let contents = (1 ... 12).map { "Chapter \($0): The Part Where Thing \($0) Happens" }
+
+    private func section(_ title: String, _ text: String, landmarks: [(type: String, atStart: Bool)] = [], linear: Bool = true) -> StoryMatter.Section {
+        StoryMatter.Section(title: title, text: text, landmarks: landmarks, linear: linear, contents: contents)
+    }
+
+    func testAChapterIsStory() {
+        XCTAssertTrue(StoryMatter.isStory(section("Chapter 1: The Part Where Thing 1 Happens", prose(9_000))))
+    }
+
+    func testTheCopyrightPageAndContentsAreNotStoryByTitle() {
+        XCTAssertFalse(StoryMatter.isStory(section("Copyright", prose(900))))
+        XCTAssertFalse(StoryMatter.isStory(section("Table of Contents", prose(900))))
+        XCTAssertFalse(StoryMatter.isStory(section("CONTENTS", prose(900))))
+        XCTAssertFalse(StoryMatter.isStory(section("Also by Matt Dinniman", prose(900))))
+        XCTAssertFalse(StoryMatter.isStory(section("Acknowledgments", prose(3_000))))
+        XCTAssertTrue(StoryMatter.isStory(section("The Copy Room", prose(3_000))), "only whole titles or their openings count")
+    }
+
+    func testALandmarkSaysWhatASectionIs() {
+        XCTAssertFalse(StoryMatter.isStory(section("Page 4", prose(900), landmarks: [(type: "copyright-page", atStart: true)])))
+        XCTAssertFalse(StoryMatter.isStory(section("", prose(2_000), landmarks: [(type: "toc", atStart: false)])))
+        XCTAssertTrue(StoryMatter.isStory(section("Chapter 1", prose(9_000), landmarks: [(type: "bodymatter", atStart: true)])))
+        // A whole book in one file, with its contents list at the top, is still the story.
+        XCTAssertTrue(StoryMatter.isStory(section("Book", prose(60_000), landmarks: [(type: "toc", atStart: false)])))
+        XCTAssertFalse(StoryMatter.isStory(section("Notes", prose(2_000), linear: false)))
+    }
+
+    func testAListOfTheChaptersIsAContentsPageWhateverItsTitle() {
+        let list = contents.joined(separator: "\n")
+        XCTAssertFalse(StoryMatter.isStory(section("Dungeon Crawler Carl", list)))
+        // A chapter that mentions another chapter's title or two is not a contents page.
+        XCTAssertTrue(StoryMatter.isStory(section("Chapter 5", prose(3_000) + contents[0] + " " + contents[1])))
+    }
+
+    func testARightsPageIsNotStoryWhateverItsTitle() {
+        let page = "This is a work of fiction. Copyright \u{00A9} 2022 by the author. All rights reserved. ISBN 978-1-2345-6789-7. Printed in the United States of America."
+        XCTAssertFalse(StoryMatter.isStory(section("Untitled", page)))
+        XCTAssertTrue(StoryMatter.isStory(section("Chapter 2", prose(8_000) + " All rights reserved, he said. ISBN numbers were on the box.")),
+                      "a long chapter that happens to say so is still a chapter")
+    }
+}
+
 final class SeriesMemoryTests: XCTestCase {
     private func book(_ title: String, series: LocalSeries? = nil, key: String? = nil) -> LocalBook {
         var book = LocalBook(id: UUID(), fileName: "\(title).epub", title: title, authors: [], addedAt: Date())

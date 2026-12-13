@@ -285,6 +285,7 @@ final class ReaderModel {
             ? Position(index: max(0, session.chapterCount - 1), offset: Int.max)
             : progress.position(atPercent: readPercent)
         var chapters: [StorySource.Chapter] = []
+        let contentsTitles = tableOfContents.map(\.title)
         for index in 0 ... min(limit.index, session.chapterCount - 1) {
             let content = await session.content(at: index)
             var text = content.canonicalText
@@ -295,6 +296,18 @@ final class ReaderModel {
                 text = String(text[..<end])
             }
             let title = chapterTitle(for: Position(index: index, offset: 0)) ?? content.title ?? "Chapter \(index + 1)"
+            // The copyright page, contents and the like aren't recapped; a contents page
+            // lists chapters still ahead. Judged by the title the section has itself, not
+            // one carried over from the entry before it.
+            let ownTitle = tableOfContents.first { $0.chapterIndex == index }?.title ?? content.title ?? ""
+            let section = StoryMatter.Section(
+                title: ownTitle,
+                text: text,
+                landmarks: session.document.landmarks(at: index).map { (type: $0.type, atStart: $0.fragment == nil) },
+                linear: session.document.readingOrder.indices.contains(index) ? session.document.readingOrder[index].linear : true,
+                contents: contentsTitles
+            )
+            guard StoryMatter.isStory(section) else { continue }
             // Counting a whole book's characters is slow enough to drop a frame of a page
             // turn, and this runs as the reader reads: count each finished chapter once.
             let length = complete ? storyLengths[index] ?? text.count : text.count
