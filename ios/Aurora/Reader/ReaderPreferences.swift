@@ -60,6 +60,8 @@ struct ReaderPreferences: Codable, Equatable {
     /// Unused since the native reader (paged only for now); kept so saved settings decode.
     var scroll = false
     var keepAwake = true
+    /// Make The Story So Far ahead of time while reading (phones with Apple Intelligence).
+    var prepareRecaps = true
 
     static let fontSizeRange = 0.7 ... 2.5
     static let lineHeightRange = 1.0 ... 2.0
@@ -83,6 +85,7 @@ struct ReaderPreferences: Codable, Equatable {
         spreads = try c.decodeIfPresent(Bool.self, forKey: .spreads) ?? defaults.spreads
         scroll = try c.decodeIfPresent(Bool.self, forKey: .scroll) ?? defaults.scroll
         keepAwake = try c.decodeIfPresent(Bool.self, forKey: .keepAwake) ?? defaults.keepAwake
+        prepareRecaps = try c.decodeIfPresent(Bool.self, forKey: .prepareRecaps) ?? defaults.prepareRecaps
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ReaderPreferences {

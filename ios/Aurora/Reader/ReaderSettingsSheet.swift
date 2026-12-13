@@ -63,6 +63,13 @@ struct ReaderSettingsSheet: View {
                 } footer: {
                     Text("Select a word and choose Look Up for the dictionary.")
                 }
+                if StorySoFar.isSupportedDevice {
+                    Section {
+                        Toggle("Get recaps ready as I read", isOn: $model.preferences.prepareRecaps)
+                    } footer: {
+                        Text("The Story So Far is made in the background from the pages you've read, on this \(DeviceName.model). It waits in Low Power Mode.")
+                    }
+                }
             }
             .navigationTitle("Reading")
             .navigationBarTitleDisplayMode(.inline)

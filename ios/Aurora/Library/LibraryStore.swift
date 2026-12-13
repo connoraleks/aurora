@@ -103,6 +103,39 @@ final class LibraryStore {
         }
     }
 
+    /// Remembers which series each linked book is in (the reader's own fix, else the
+    /// catalog's, else the title), so recaps can look up the earlier books.
+    func noteSeries(_ entries: [ShelfEntry]) {
+        for book in books where !book.isComic {
+            guard let entryId = book.shelfEntryId, let entry = entries.first(where: { $0.id == entryId }) else { continue }
+            let series = SeriesShelf.placement(entry.bookcaseSeries).map { LocalSeries(key: $0.key, position: $0.position) }
+            if series != book.series { update(book.id) { $0.series = series } }
+        }
+    }
+
+    /// The books on this phone that come before `book` in its series, first in the series first.
+    func earlierInSeries(than book: LocalBook) -> [LocalBook] {
+        Self.earlier(in: books, than: book)
+    }
+
+    nonisolated static func earlier(in books: [LocalBook], than book: LocalBook) -> [LocalBook] {
+        guard let series = seriesPlace(of: book), let position = series.position else { return [] }
+        var earlier: [(book: LocalBook, position: Double)] = []
+        for other in books where other.id != book.id && !other.isComic && other.bookKey != nil && other.bookKey != book.bookKey {
+            guard let theirs = seriesPlace(of: other), theirs.key == series.key,
+                  let place = theirs.position, place < position else { continue }
+            earlier.append((other, place))
+        }
+        return earlier.sorted { $0.position < $1.position }.map { $0.book }
+    }
+
+    /// From the linked shelf entry; a file that isn't linked goes by its title ("Mistborn #2").
+    nonisolated static func seriesPlace(of book: LocalBook) -> LocalSeries? {
+        if let series = book.series { return series }
+        guard book.shelfEntryId == nil else { return nil }
+        return SeriesShelf.placement(SeriesSource(title: book.title)).map { LocalSeries(key: $0.key, position: $0.position) }
+    }
+
     func remove(_ book: LocalBook) {
         try? FileManager.default.removeItem(at: fileURL(for: book))
         if let cover = book.coverFileName {

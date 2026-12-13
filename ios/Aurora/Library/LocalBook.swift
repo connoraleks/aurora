@@ -36,6 +36,10 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// The shelf percent last compared with this file, so each new value counts once.
     var lastNotedShelfPercent: Double?
 
+    /// The series this book is in and its number, from the linked shelf entry. Lets recaps
+    /// of a later book know the people from the earlier ones (`SeriesMemory`).
+    var series: LocalSeries?
+
     /// The file in a linked folder this was copied from ("<folder id>/<path in folder>"),
     /// so the folder's list knows it's already on the phone.
     var sourceKey: String?
@@ -51,6 +55,12 @@ struct LocalBook: Codable, Identifiable, Hashable {
     }
 
     var isLinked: Bool { shelfEntryId != nil }
+}
+
+/// Where a book sits in a series: `SeriesShelf.key` of the series name, and its number.
+struct LocalSeries: Codable, Hashable {
+    var key: String
+    var position: Double?
 }
 
 /// A comic file's own facts and where the reader is in it.
