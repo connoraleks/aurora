@@ -20,6 +20,13 @@ describe("rows sent back by the iPhone app", () => {
     expect(chunk.data?.rows).toHaveLength(3);
   });
 
+  it("takes StoryGraph rows with moods and pace, and refuses moods Book Worms doesn't have", () => {
+    const text = "Title,Authors,ISBN/UID,Format,Read Status,Moods,Pace,Star Rating\nPiranesi,Susanna Clarke,,hardcover,read,\"mysterious, reflective\",slow,4.5";
+    const rows = JSON.parse(JSON.stringify(parseExport(text).rows));
+    expect(importChunkSchema.safeParse({ rows }).data?.rows[0]).toMatchObject({ moods: ["mysterious", "reflective"], pace: "slow" });
+    expect(importChunkSchema.safeParse({ rows: [{ ...rows[0], moods: ["spooky"] }] }).success).toBe(false);
+  });
+
   it("refuses more than 25 rows in one batch", () => {
     const row = JSON.parse(JSON.stringify(parseExport(CSV).rows[0]));
     expect(importChunkSchema.safeParse({ rows: Array(26).fill(row) }).success).toBe(false);

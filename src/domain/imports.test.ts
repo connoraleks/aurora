@@ -9,6 +9,7 @@ import {
   ImportFileError,
   parseExport,
   pickMatch,
+  splitAuthors,
   splitSeries,
   stripSampleLabel,
   summarize,
@@ -96,10 +97,174 @@ describe("Goodreads export", () => {
     expect(chosen[0].reviewHasSpoilers).toBe(false);
   });
 
-  it("rejects files that aren't Goodreads exports", () => {
+  it("rejects files that aren't exports, and tells the three sites apart by their headers", () => {
     expect(() => parseExport("Title,Author\nX,Y")).toThrow(ImportFileError);
+    expect(() => parseExport("Title,Author,Status\nX,Y,Read")).toThrow(/Goodreads, StoryGraph or Hardcover/);
     expect(detectSource(["Title", "Authors", "ISBN/UID", "Read Status", "Star Rating"])).toBe("storygraph");
-    expect(() => parseExport("Title,Authors,ISBN/UID,Read Status,Star Rating\nX,Y,,read,4")).toThrow(/StoryGraph/);
+    expect(detectSource(HARDCOVER_HEADER.split(","))).toBe("hardcover");
+    expect(detectSource(HARDCOVER_HEADER.toUpperCase().split(","))).toBe("hardcover");
+    expect(detectSource(HEADER.split(","))).toBe("goodreads");
+  });
+});
+
+// The 37 columns of Hardcover's library export (also its "custom import" format).
+const HARDCOVER_HEADER =
+  "Title,Author,Series,Status,Privacy,Hardcover Book ID,Hardcover Edition ID,ISBN 10,ISBN 13,ASIN,Media,Country Code,Language Code,Binding,Pages,Duration in Seconds,Publish Date,Publisher,Genres,Moods,Tags,Content Warnings,Lists,Date Added,Date Started,Date Finished,Rating,Review,Review Contains Spoilers,Sponsored Review,Review Date,Review URL,Review Media URL,Private Notes,Owned,Compilation,Review Slate";
+
+const HARDCOVER = [
+  HARDCOVER_HEADER,
+  // Read twice, half-star rating, a review with a line break, lists with positions, owned.
+  `Leviathan Wakes,"James S.A. Corey, Jefferson Mays (Narrator)",The Expanse (#1.0),Read,Public,427578,30400001,0316129089,9780316129084,,Book,us,en,Paperback,561,,2011-06-15,Orbit,"Science Fiction, Space",Tense,,,"Favourites (#2), Book club",2020-12-01,"2019-01-05,2021-03-01","2019-02-01,2021-03-14",4.5,"Loved it.\nHolden & crew!",true,false,2021-03-15T08:12:44Z,,,my secret note,true,No,{}`,
+  `The Fifth Season,N.K. Jemisin,The Broken Earth (#1.0),Currently Reading,Public,300,,,,,Ebook,us,en,,468,,2015,,,,,,,2023-01-02,2023-01-05,,,,false,false,,,,,false,No,{}`,
+  `Project Hail Mary,Andy Weir,,Read,Public,301,,,,B08FHBV4ZX,Audio,us,en,,,58264,2021-05-04,,,,,,,2022-01-10,2022-01-01,2022-01-23,5,,false,false,,,,,false,No,{}`,
+  `Piranesi,Susanna Clarke,,Want to Read,Public,302,,,,,Book,us,,,,,,,,,,,Wishlist (#1),2023-02-02,,,,,false,false,,,,,false,No,{}`,
+  `Gave Up On This,Some Author,,Did Not Finish,Public,303,,,,,Book,us,,,610,,,,,,,,,2024-04-20,2024-05-01,,2,Not for me.,false,false,,,,,false,No,{}`,
+  `Set Aside,Ola Strand,,Paused,Public,304,,,,,,us,,,,,,,,,,,,2025-02-20,2025-03-01,,,,false,false,,,,,false,No,{}`,
+  // In a list but on no shelf, a row without a title, and a spreadsheet-mangled ISBN with a bad rating.
+  `Only Listed,Ola Strand,,None,Public,305,,,,,,us,,,,,,,,,,,Favourites,,,,,,false,false,,,,,false,No,{}`,
+  `,Nobody,,Read,Public,306,,,,,,us,,,,,,,,,,,,,,,,,false,false,,,,,false,No,{}`,
+  `Numbers Lost,Ana Weiss,,Read,Public,307,,,9.78E+12,,,us,,,,,,,,,,,,,,,7,,false,false,,,,,false,No,{}`,
+].join("\n");
+
+describe("Hardcover export", () => {
+  const parsed = parseExport(HARDCOVER);
+  const [expanse, fifth, hailMary, piranesi, dnf, paused, numbers] = parsed.rows;
+
+  it("reads statuses, skipping books on no shelf and rows without a title", () => {
+    expect(parsed.source).toBe("hardcover");
+    expect(parsed.rows).toHaveLength(7);
+    expect(parsed.skipped).toBe(2);
+    expect(parsed.rows.map((r) => r.status)).toEqual(["finished", "reading", "finished", "want_to_read", "did_not_finish", "reading", "finished"]);
+  });
+
+  it("maps a finished book: latest read, start of that read, read count, half stars, review, lists", () => {
+    expect(expanse).toEqual({
+      sourceId: "427578",
+      title: "Leviathan Wakes",
+      authors: ["James S.A. Corey"], // the narrator is dropped
+      isbn13: "9780316129084",
+      pageCount: 561,
+      publishedYear: 2011,
+      seriesName: "The Expanse",
+      seriesPosition: 1,
+      status: "finished",
+      rating: 9,
+      startedOn: "2021-03-01",
+      finishedOn: "2021-03-14",
+      readCount: 2,
+      format: "physical",
+      review: "Loved it.\nHolden & crew!",
+      reviewHasSpoilers: true,
+      shelves: ["Favourites", "Book club", "Owned"],
+    });
+  });
+
+  it("maps formats, dates and loose values", () => {
+    expect(fifth).toMatchObject({ format: "ebook", startedOn: "2023-01-05", finishedOn: null, publishedYear: 2015, pageCount: 468, readCount: null });
+    expect(hailMary).toMatchObject({ format: "audiobook", rating: 10, startedOn: "2022-01-01", finishedOn: "2022-01-23", isbn13: null, readCount: 1 });
+    expect(piranesi).toMatchObject({ shelves: ["Wishlist"], format: "physical", rating: null });
+    expect(dnf).toMatchObject({ rating: 4, review: "Not for me.", finishedOn: null, startedOn: "2024-05-01" });
+    expect(paused).toMatchObject({ format: null, startedOn: "2025-03-01" });
+    // "9.78E+12" is no ISBN and 7 stars is no rating; a read with no date still counts once.
+    expect(numbers).toMatchObject({ isbn13: null, rating: null, finishedOn: null, readCount: 1 });
+  });
+
+  it("sends the Hardcover id, not a Goodreads id", () => {
+    const payload = toImportPayload(expanse, { kind: "isbn", candidate: null }, "hardcover");
+    expect(payload).toMatchObject({ hardcover_id: "427578", goodreads_id: null, external_id: "427578", moods: [], pace: null });
+  });
+
+  it("reads Hardcover's own custom-import files too: any case, spaced dates, Yes for owned", () => {
+    const custom = parseExport(
+      [
+        HARDCOVER_HEADER,
+        `Small Gods,Terry Pratchett,,read,,,,,,,,,,,,,,,,,,,"Recommendations, Discworld (#13)",2015-01-15,"2015-01-15, 2022-06-10","2015-01-22, 2022-06-19",5,This book is **amazing**.\\n\\nAnother paragraph.,,,,,,,Yes,,`,
+        `Quiet Rooms,Lea Marchetti,,WANT TO READ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,No,,`,
+      ].join("\n"),
+    );
+    expect(custom.rows[0]).toMatchObject({
+      sourceId: null,
+      status: "finished",
+      startedOn: "2022-06-10",
+      finishedOn: "2022-06-19",
+      readCount: 2,
+      review: "This book is **amazing**.\n\nAnother paragraph.",
+      shelves: ["Recommendations", "Discworld", "Owned"],
+    });
+    expect(custom.rows[1]).toMatchObject({ status: "want_to_read", shelves: [] });
+  });
+});
+
+const STORYGRAPH = [
+  "Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Dates Read,Read Count,Moods,Pace,Character- or Plot-Driven?,Strong Character Development?,Loveable Characters?,Diverse Characters?,Flawed Characters?,Star Rating,Review,Content Warnings,Content Warning Description,Tags,Owned?",
+  `Piranesi,Susanna Clarke,,9780316129084,hardcover,read,2021/01/05,2021/01/20,"2020/03/01-2020/03/09, 2021/01/10-2021/01/20",2,"mysterious, reflective, whimsical",slow,Character,Yes,Yes,No,Yes,4.25,<div>So strange.<br><br>So good.</div>,,,"favorites, book-club",Yes`,
+  `"Leviathan Wakes (The Expanse, #1)","James S.A. Corey, Ty Franck",,B07XYZ1234,audio,currently-reading,2024/02/01,,2024/02/03,0,,,,,,,,,,,,,No`,
+  `The Fifth Season,N.K. Jemisin,,,digital,to-read,2024/02/01,,,0,,,,,,,,,,,,,No`,
+  `Gave Up,Some Author,,,paperback,did-not-finish,2023/02/01,,,0,,,,,,,,1.5,,,,,No`,
+  `Undated,Some Author,,,paperback,read,2019/02/01,,,1,tense,fast,,,,,,0.25,,,,,No`,
+  `,,,,,read,,,,,,,,,,,,,,,,,`,
+].join("\r\n");
+
+describe("StoryGraph export", () => {
+  const parsed = parseExport(STORYGRAPH);
+  const [piranesi, expanse, fifth, dnf, undated] = parsed.rows;
+
+  it("maps a finished book: dates read, quarter stars, moods, pace, tags", () => {
+    expect(parsed.source).toBe("storygraph");
+    expect(parsed.skipped).toBe(1);
+    expect(piranesi).toEqual({
+      sourceId: null,
+      title: "Piranesi",
+      authors: ["Susanna Clarke"],
+      isbn13: "9780316129084",
+      pageCount: null,
+      publishedYear: null,
+      seriesName: null,
+      seriesPosition: null,
+      status: "finished",
+      rating: 9, // 4.25 stars rounds to four and a half
+      startedOn: "2021-01-10",
+      finishedOn: "2021-01-20",
+      readCount: 2,
+      format: "physical",
+      review: "So strange.\n\nSo good.",
+      reviewHasSpoilers: false,
+      shelves: ["favorites", "book-club", "Owned"],
+      moods: ["mysterious", "reflective"],
+      pace: "slow",
+    });
+  });
+
+  it("maps the other statuses and formats", () => {
+    expect(expanse).toMatchObject({
+      title: "Leviathan Wakes",
+      seriesName: "The Expanse",
+      seriesPosition: 1,
+      authors: ["James S.A. Corey", "Ty Franck"],
+      isbn13: null,
+      status: "reading",
+      format: "audiobook",
+      startedOn: "2024-02-03",
+      finishedOn: null,
+    });
+    expect(fifth).toMatchObject({ status: "want_to_read", format: "ebook", rating: null });
+    expect(dnf).toMatchObject({ status: "did_not_finish", rating: 3 });
+    expect(undated).toMatchObject({ status: "finished", finishedOn: null, readCount: 1, rating: 1, moods: ["tense"], pace: "fast" });
+    expect(toImportPayload(piranesi, { kind: "isbn", candidate: null }, "storygraph")).toMatchObject({
+      goodreads_id: null,
+      hardcover_id: null,
+      moods: ["mysterious", "reflective"],
+      pace: "slow",
+    });
+  });
+});
+
+describe("author lists", () => {
+  it("splits names, keeps suffixes together and drops other credits", () => {
+    expect(splitAuthors("Hanne Soberg, Lea Marchetti (Illustrator)")).toEqual(["Hanne Soberg"]);
+    expect(splitAuthors("Martin Luther King, Jr., Coretta Scott King")).toEqual(["Martin Luther King, Jr.", "Coretta Scott King"]);
+    expect(splitAuthors("Jörg Weiss (Translator)")).toEqual(["Jörg Weiss"]);
+    expect(splitAuthors("")).toEqual([]);
   });
 });
 

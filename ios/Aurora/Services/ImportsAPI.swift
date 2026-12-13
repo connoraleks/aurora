@@ -1,7 +1,22 @@
 import Foundation
 
-/// A Goodreads export read by the website (the app sends the file; the website parses it,
-/// so both share one parser). The rows go back to the website in batches untouched.
+/// Where an export file came from. The website works it out from the file's columns.
+enum ImportSource: String, CaseIterable, Identifiable {
+    case goodreads, storygraph, hardcover
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .goodreads: "Goodreads"
+        case .storygraph: "StoryGraph"
+        case .hardcover: "Hardcover"
+        }
+    }
+}
+
+/// A Goodreads, StoryGraph or Hardcover export read by the website (the app sends the file;
+/// the website parses it, so both share one parser). The rows go back in batches untouched.
 struct ParsedExport {
     struct Summary: Decodable {
         let total: Int
@@ -13,6 +28,7 @@ struct ParsedExport {
         let shelves: Int
     }
 
+    let source: ImportSource
     let summary: Summary
     let skipped: Int
     /// Each row as JSON, passed back as is.
@@ -48,12 +64,7 @@ struct ImportRecord: Decodable, Identifiable {
     }
 
     var sourceLabel: String {
-        switch source {
-        case "goodreads": "Goodreads"
-        case "storygraph": "StoryGraph"
-        case "hardcover": "Hardcover"
-        default: source.capitalized
-        }
+        ImportSource(rawValue: source)?.label ?? source.capitalized
     }
 
     var date: Date? {
@@ -97,20 +108,12 @@ struct ImportsOverview: Decodable {
     var checks: [ImportCheck] = []
 }
 
-struct HardcoverImportResult: Decodable {
-    let ok: Bool
-    let added: Int?
-    let skipped: Int?
-    let failed: Int?
-    let username: String?
-    let error: String?
-}
-
 extension AuroraAPI {
     /// Calls a website import route, turning its `{error}` text into a message people can read.
-    private func importRequest(_ path: String, method: String = "POST", body: Data? = nil, contentType: String = "application/json") async throws -> Data {
+    private func importRequest(_ path: String, query: [URLQueryItem] = [], method: String = "POST", body: Data? = nil, contentType: String = "application/json") async throws -> Data {
         let token = try await client.auth.session.accessToken
-        var request = URLRequest(url: AppConfig.webURL.appending(path: path))
+        let url = AppConfig.webURL.appending(path: path)
+        var request = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query))
         request.httpMethod = method
         request.httpBody = body
         request.timeoutInterval = 120
@@ -132,21 +135,30 @@ extension AuroraAPI {
         return data
     }
 
-    /// Sends a Goodreads export file to be read.
+    static let unreadableExport = "Couldn't read that file. Choose the .csv file Goodreads, StoryGraph or Hardcover gave you."
+
+    /// Sends an export file to be read. `sources=all` says this build starts the import with
+    /// the source it's told (older builds always started a Goodreads one).
     func parseExport(_ text: String) async throws -> ParsedExport {
-        let data = try await importRequest("api/v1/imports/parse", body: Data(text.utf8), contentType: "text/csv; charset=utf-8")
+        let data = try await importRequest(
+            "api/v1/imports/parse",
+            query: [URLQueryItem(name: "sources", value: "all")],
+            body: Data(text.utf8),
+            contentType: "text/csv; charset=utf-8"
+        )
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rows = json["rows"] as? [[String: Any]],
+              let source = (json["source"] as? String).flatMap(ImportSource.init(rawValue:)),
               let summaryJSON = json["summary"]
-        else { throw SocialError.message("Couldn't read that file. Choose the .csv file Goodreads gave you.") }
+        else { throw SocialError.message(Self.unreadableExport) }
         let summary = try JSONDecoder().decode(ParsedExport.Summary.self, from: JSONSerialization.data(withJSONObject: summaryJSON))
-        return ParsedExport(summary: summary, skipped: json["skipped"] as? Int ?? 0, rows: rows)
+        return ParsedExport(source: source, summary: summary, skipped: json["skipped"] as? Int ?? 0, rows: rows)
     }
 
-    func startImport(fileName: String, total: Int) async throws -> UUID {
-        struct Body: Encodable { let source = "goodreads"; let fileName: String; let total: Int }
+    func startImport(source: ImportSource, fileName: String, total: Int) async throws -> UUID {
+        struct Body: Encodable { let source: String; let fileName: String; let total: Int }
         struct Response: Decodable { let id: UUID }
-        let data = try await importRequest("api/v1/imports", body: JSONEncoder().encode(Body(fileName: fileName, total: total)))
+        let data = try await importRequest("api/v1/imports", body: JSONEncoder().encode(Body(source: source.rawValue, fileName: fileName, total: total)))
         return try JSONDecoder().decode(Response.self, from: data).id
     }
 
@@ -174,13 +186,5 @@ extension AuroraAPI {
     func resolveImportCheck(_ entryId: UUID, useOriginal: Bool) async throws {
         let body = try JSONEncoder().encode(["action": useOriginal ? "original" : "confirm"])
         _ = try await importRequest("api/v1/imports/checks/\(entryId.uuidString.lowercased())", body: body)
-    }
-
-    /// Brings in a Hardcover library. The key is used once and never stored.
-    func importHardcover(key: String) async throws -> HardcoverImportResult {
-        let data = try await importRequest("api/v1/imports/hardcover", body: JSONEncoder().encode(["key": key]))
-        let result = try JSONDecoder().decode(HardcoverImportResult.self, from: data)
-        if !result.ok { throw SocialError.message(result.error ?? "Couldn't read your Hardcover library.") }
-        return result
     }
 }

@@ -7,13 +7,14 @@ import { toIsbn13 } from "./book-search";
 import { titleKey } from "./covers";
 import { csvRecords } from "./csv";
 
-export type ImportSource = "goodreads" | "storygraph";
+export type ImportSource = "goodreads" | "storygraph" | "hardcover";
+export type ImportPace = "slow" | "medium" | "fast";
 export type ImportStatus = "want_to_read" | "reading" | "finished" | "did_not_finish";
 export type ImportFormat = "physical" | "ebook" | "audiobook";
 
 /** One book from an export, in Book Worms' terms. */
 export interface ImportRow {
-  /** The source's own book id (Goodreads "Book Id"), when it has one. */
+  /** The source's own book id (Goodreads "Book Id", "Hardcover Book ID"), when it has one. */
   sourceId: string | null;
   title: string;
   authors: string[];
@@ -33,6 +34,9 @@ export interface ImportRow {
   reviewHasSpoilers: boolean;
   /** The reader's own shelves or tags, to become Book Worms custom shelves. */
   shelves: string[];
+  /** The reader's moods and pace for the book (StoryGraph), in Book Worms' own words. */
+  moods?: string[];
+  pace?: ImportPace | null;
 }
 
 export interface ParsedExport {
@@ -44,11 +48,14 @@ export interface ParsedExport {
 
 export class ImportFileError extends Error {}
 
-/** Which site an export came from, by its header row. */
+/** Which site an export came from, by its header row (any order, any case). */
 export function detectSource(headers: readonly string[]): ImportSource | null {
-  const has = (h: string) => headers.includes(h);
-  if (has("Book Id") && has("Exclusive Shelf")) return "goodreads";
-  if (has("Read Status") && (has("ISBN/UID") || has("Star Rating"))) return "storygraph";
+  const seen = new Set(headers.map((h) => h.trim().toLowerCase()));
+  const has = (h: string) => seen.has(h);
+  if (has("book id") && has("exclusive shelf")) return "goodreads";
+  if (has("read status") && (has("isbn/uid") || has("star rating"))) return "storygraph";
+  // Hardcover's export and its own "custom import" file share one set of columns.
+  if (has("title") && has("status") && (has("hardcover book id") || has("review slate") || (has("date finished") && has("lists")))) return "hardcover";
   return null;
 }
 
@@ -56,11 +63,13 @@ export function parseExport(text: string): ParsedExport {
   const { headers, records } = csvRecords(text);
   const source = detectSource(headers);
   if (source === "goodreads") return { source, ...goodreadsRows(records) };
-  if (source === "storygraph") {
-    throw new ImportFileError("That's a StoryGraph export. StoryGraph imports are coming next; for now, choose your Goodreads export.");
-  }
-  throw new ImportFileError("That file doesn't look like a Goodreads export. Choose the .csv file Goodreads gave you.");
+  if (source === "hardcover") return { source, ...hardcoverRows(records) };
+  if (source === "storygraph") return { source, ...storygraphRows(records) };
+  throw new ImportFileError(NOT_AN_EXPORT);
 }
+
+export const NOT_AN_EXPORT =
+  "That file doesn't look like a Goodreads, StoryGraph or Hardcover export. Choose the .csv file one of them gave you.";
 
 // ---------------------------------------------------------------------------
 // Goodreads
@@ -125,6 +134,7 @@ export function cleanReview(html: string | undefined): string | null {
   const text = (html ?? "")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
+    .replace(/<\/div>\s*<div[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&quot;/g, '"')
@@ -202,6 +212,209 @@ export function goodreadsRows(records: Record<string, string>[]): { rows: Import
       review,
       reviewHasSpoilers: review ? /^true$/i.test((r["Spoiler"] ?? "").trim()) : false,
       shelves,
+    });
+  }
+  return { rows, skipped };
+}
+
+// ---------------------------------------------------------------------------
+// Hardcover and StoryGraph
+// ---------------------------------------------------------------------------
+
+/** A record's cells by lower-cased header, so a column still reads if its capitals change. */
+function cells(record: Record<string, string>): (name: string) => string {
+  const byKey = new Map(Object.entries(record).map(([k, v]) => [k.trim().toLowerCase(), v]));
+  return (name) => (byKey.get(name.toLowerCase()) ?? "").trim();
+}
+
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|ph\.?d|m\.?d|esq)\.?$/i;
+const WRITER_ROLE = /author|writer|creator/i;
+
+/**
+ * "Hanne Soberg, Lea Marchetti (Illustrator)" → ["Hanne Soberg"]. Narrators, translators and
+ * other credits are dropped unless nobody else is named; "King, Jr." stays one name.
+ */
+export function splitAuthors(value: string): string[] {
+  const names: string[] = [];
+  for (const part of value.split(",").map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean)) {
+    if (names.length && NAME_SUFFIX.test(part)) names[names.length - 1] += `, ${part}`;
+    else names.push(part);
+  }
+  const credited = names.map((n) => {
+    const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(n);
+    return m ? { name: m[1], writer: WRITER_ROLE.test(m[2]) } : { name: n, writer: true };
+  });
+  const writers = credited.filter((c) => c.writer);
+  return cleanAuthors((writers.length ? writers : credited).map((c) => c.name.slice(0, 200))).slice(0, 10);
+}
+
+/** Every date in a cell ("2020-01-05,2024-02-20", "2023/05/01-2023/05/14"), in order, as ISO. */
+function datesIn(value: string): string[] {
+  return (value.match(/\d{4}[/-]\d{1,2}[/-]\d{1,2}/g) ?? []).map((d) => exportDate(d)).filter((d): d is string => d !== null);
+}
+
+/** A 0.25–5 star rating as Book Worms' 1–10 half stars. */
+function starRating(value: string): number | null {
+  const stars = Number.parseFloat(value);
+  if (!Number.isFinite(stars) || stars <= 0 || stars > 5) return null;
+  return Math.min(10, Math.max(1, Math.round(stars * 2)));
+}
+
+/** Lists or tags ("Owned, Favourites (#3)") as shelf names, with "Owned" added for owned copies. */
+function shelfNames(value: string, owned: boolean): string[] {
+  const names = value
+    .split(",")
+    .map((s) => s.replace(/\s*\(#\s*[\d.]+\)\s*$/, "").replace(/\s+/g, " ").trim())
+    .filter((s) => s && s.length <= 60);
+  if (owned && !names.some((n) => n.toLowerCase() === "owned")) names.push("Owned");
+  const seen = new Set<string>();
+  return names.filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase())).slice(0, 20);
+}
+
+const yes = (value: string) => /^(true|yes|y|1)$/i.test(value);
+
+const HARDCOVER_STATUS: Record<string, ImportStatus> = {
+  read: "finished",
+  "currently reading": "reading",
+  reading: "reading",
+  paused: "reading",
+  "want to read": "want_to_read",
+  "did not finish": "did_not_finish",
+  dnf: "did_not_finish",
+};
+
+/** Hardcover's "Harbour Lights (#2.0)": the first series named, and the book's place in it. */
+function hardcoverSeries(value: string): { seriesName: string | null; seriesPosition: number | null } {
+  const m = /^\s*(.+?)\s*\(#\s*([\d.]+)\)/.exec(value);
+  if (!m) return { seriesName: value.replace(/\s+/g, " ").trim().slice(0, 300) || null, seriesPosition: null };
+  const position = Number.parseFloat(m[2]);
+  return { seriesName: m[1].slice(0, 300), seriesPosition: Number.isFinite(position) && position >= 0 && position < 10000 ? position : null };
+}
+
+function hardcoverFormat(media: string, binding: string): ImportFormat | null {
+  const m = media.toLowerCase();
+  if (/audio/.test(m)) return "audiobook";
+  if (/e-?book|digital/.test(m)) return "ebook";
+  return formatFromBinding(binding) ?? (/book|print|physical/.test(m) ? "physical" : null);
+}
+
+/**
+ * Hardcover's library export (Title, Author, Series, Status, … Review Slate). Every read is a
+ * pair in "Date Started" / "Date Finished"; the latest is the one kept, and the pairs are counted.
+ */
+export function hardcoverRows(records: Record<string, string>[]): { rows: ImportRow[]; skipped: number } {
+  const rows: ImportRow[] = [];
+  let skipped = 0;
+  for (const record of records) {
+    const cell = cells(record);
+    const { title: unlabeled, sample } = stripSampleLabel(cell("Title").replace(/\s+/g, " "));
+    const statusText = cell("Status").toLowerCase();
+    // "None" and "Ignored" books sit in lists without being on a shelf: nothing to bring.
+    if (!unlabeled || !statusText || statusText === "none" || statusText === "ignored") {
+      skipped += 1;
+      continue;
+    }
+    const status = HARDCOVER_STATUS[statusText] ?? "want_to_read";
+    const started = cell("Date Started").split(",").map((d) => exportDate(d.trim()));
+    const finished = cell("Date Finished").split(",").map((d) => exportDate(d.trim()));
+    const reads = finished.filter((d): d is string => d !== null);
+    const finishedOn = status === "finished" && reads.length ? reads.reduce((a, b) => (a > b ? a : b)) : null;
+    // The start that goes with that finish; for a book still being read, the latest start.
+    let startedOn = finishedOn ? (started[finished.indexOf(finishedOn)] ?? null) : null;
+    if (status !== "finished") startedOn = started.filter((d): d is string => d !== null).pop() ?? null;
+    if (startedOn && finishedOn && startedOn > finishedOn) startedOn = null;
+    const format = hardcoverFormat(cell("Media"), cell("Binding"));
+    const review = cleanReview(cell("Review").replace(/\\n/g, "\n"));
+    const id = cell("Hardcover Book ID");
+    rows.push({
+      sourceId: /^\d{1,12}$/.test(id) ? id : null,
+      title: unlabeled.slice(0, 500),
+      authors: splitAuthors(cell("Author")),
+      isbn13: sample ? null : (toIsbn13(unwrap(cell("ISBN 13"))) ?? toIsbn13(unwrap(cell("ISBN 10")))),
+      pageCount: sample ? null : toInt(cell("Pages"), 1, 50_000),
+      publishedYear: toInt(cell("Publish Date").slice(0, 4), 1, 3000),
+      ...hardcoverSeries(cell("Series")),
+      status,
+      rating: starRating(cell("Rating")),
+      startedOn,
+      finishedOn,
+      readCount: status === "finished" ? Math.max(reads.length, 1) : reads.length || null,
+      format,
+      review,
+      reviewHasSpoilers: review ? yes(cell("Review Contains Spoilers")) : false,
+      shelves: shelfNames(cell("Lists"), yes(cell("Owned"))),
+    });
+  }
+  return { rows, skipped };
+}
+
+const STORYGRAPH_STATUS: Record<string, ImportStatus> = {
+  read: "finished",
+  "currently-reading": "reading",
+  paused: "reading",
+  "did-not-finish": "did_not_finish",
+  dnf: "did_not_finish",
+  "to-read": "want_to_read",
+};
+
+export const MOODS = [
+  "adventurous", "challenging", "dark", "emotional", "funny", "hopeful", "informative",
+  "inspiring", "lighthearted", "mysterious", "reflective", "relaxing", "sad", "tense",
+] as const;
+
+/**
+ * StoryGraph's library export (Title, Authors, ISBN/UID, Format, Read Status, … Owned?).
+ * "Dates Read" lists every read as start-end; ratings come in quarter stars.
+ */
+export function storygraphRows(records: Record<string, string>[]): { rows: ImportRow[]; skipped: number } {
+  const rows: ImportRow[] = [];
+  let skipped = 0;
+  for (const record of records) {
+    const cell = cells(record);
+    const { title: unlabeled, sample } = stripSampleLabel(cell("Title").replace(/\s+/g, " "));
+    if (!unlabeled) {
+      skipped += 1;
+      continue;
+    }
+    const { title, seriesName, seriesPosition } = splitSeries(unlabeled);
+    const status = STORYGRAPH_STATUS[cell("Read Status").toLowerCase().replace(/[\s_]+/g, "-")] ?? "want_to_read";
+    // Each read is "start-end", or one date when only the end (or, mid-read, the start) is known.
+    const reads = cell("Dates Read").split(",").map(datesIn).filter((r) => r.length > 0);
+    const ends = reads.map((r) => r[r.length - 1]);
+    let finishedOn: string | null = null;
+    let startedOn: string | null = null;
+    if (status === "finished") {
+      finishedOn = exportDate(cell("Last Date Read")) ?? (ends.length ? ends.reduce((a, b) => (a > b ? a : b)) : null);
+      const read = reads.find((r) => r.length > 1 && r[r.length - 1] === finishedOn);
+      startedOn = read ? read[0] : null;
+    } else {
+      startedOn = reads.length ? reads[reads.length - 1][0] : null;
+    }
+    if (startedOn && finishedOn && startedOn > finishedOn) startedOn = null;
+    const readCount = toInt(cell("Read Count"), 0, 1000);
+    const review = cleanReview(cell("Review"));
+    const moods = cell("Moods").toLowerCase().split(",").map((m) => m.trim());
+    const pace = cell("Pace").toLowerCase();
+    rows.push({
+      sourceId: null,
+      title: title.slice(0, 500),
+      authors: splitAuthors(cell("Authors")),
+      isbn13: sample ? null : toIsbn13(unwrap(cell("ISBN/UID"))),
+      pageCount: null,
+      publishedYear: null,
+      seriesName,
+      seriesPosition,
+      status,
+      rating: starRating(cell("Star Rating")),
+      startedOn,
+      finishedOn,
+      readCount: status === "finished" ? Math.max(readCount ?? 1, 1) : readCount || null,
+      format: formatFromBinding(cell("Format")),
+      review,
+      reviewHasSpoilers: false,
+      shelves: shelfNames(cell("Tags"), yes(cell("Owned?"))),
+      moods: MOODS.filter((m) => moods.includes(m)).slice(0, 5),
+      pace: pace === "slow" || pace === "medium" || pace === "fast" ? pace : null,
     });
   }
   return { rows, skipped };
@@ -316,6 +529,7 @@ export function toImportPayload(row: ImportRow, match: { kind: MatchKind; candid
     authors: row.authors.length ? row.authors : (c?.authors ?? []),
     isbn13: c ? (c.isbn13 ?? null) : row.isbn13,
     goodreads_id: source === "goodreads" ? row.sourceId : null,
+    hardcover_id: source === "hardcover" ? row.sourceId : null,
     open_library_id: c?.openLibraryId ?? null,
     google_books_id: c?.googleBooksId ?? null,
     cover_url: c?.coverUrl ?? null,
@@ -334,12 +548,14 @@ export function toImportPayload(row: ImportRow, match: { kind: MatchKind; candid
     review: row.review,
     review_has_spoilers: row.reviewHasSpoilers,
     shelves: row.shelves,
+    moods: row.moods ?? [],
+    pace: row.pace ?? null,
     needs_check: match.kind === "unsure",
     original: { title: row.title, authors: row.authors, pages: row.pageCount },
   };
 }
 
-export const SOURCE_LABEL: Record<ImportSource | "hardcover", string> = {
+export const SOURCE_LABEL: Record<ImportSource, string> = {
   goodreads: "Goodreads",
   storygraph: "StoryGraph",
   hardcover: "Hardcover",

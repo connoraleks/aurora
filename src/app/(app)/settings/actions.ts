@@ -7,7 +7,6 @@ import { parseGenres, type UserSettings } from "@/domain/settings";
 import { settingsSchema } from "@/domain/settings-schema";
 import { displayNameSchema, usernameSchema } from "@/domain/usernames";
 import { publicEnv } from "@/lib/env";
-import { importFromHardcover, type ImportResult } from "@/lib/hardcover";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface FormState {
@@ -138,18 +137,4 @@ export async function deleteAccountAction(_prev: FormState, form: FormData): Pro
 
   await supabase.auth.signOut({ scope: "local" });
   redirect("/?account=deleted");
-}
-
-// ---------------------------------------------------------------------------
-// Import from Hardcover (the key is used once and never stored)
-// ---------------------------------------------------------------------------
-
-export type { ImportResult } from "@/lib/hardcover";
-
-export async function importHardcoverAction(token: string): Promise<ImportResult> {
-  const viewer = await getViewer();
-  if (!viewer) return { ok: false, error: "Sign in again." };
-  const result = await importFromHardcover(await createClient(), token);
-  if (result.ok) revalidatePath("/", "layout");
-  return result;
 }
