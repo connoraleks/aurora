@@ -28,6 +28,19 @@ final class ChapterLayoutTests: XCTestCase {
         XCTAssertTrue(text.attributed.attributedSubstring(from: layout.range(ofPage: 1)).string.hasPrefix("Two"))
     }
 
+    /// A forced break starts a new text storage; `storageStart` says where it sits in the chapter.
+    func testStorageStartPlacesEachPagesStorageInTheChapter() throws {
+        let text = typesetter().typeset(try content("<h1 style='page-break-before:always'>One</h1><p>a</p><h1 style='page-break-before:always'>Two</h1><p>b</p>"), contentSize: page)
+        let layout = ChapterLayout.layout(text, pageSize: page)
+        XCTAssertEqual(layout.storageStart(ofPage: 0), 0)
+        let start = layout.storageStart(ofPage: 1)
+        XCTAssertEqual(start, layout.range(ofPage: 1).location)
+        XCTAssertGreaterThan(start, 0)
+        let storage = try XCTUnwrap(layout.layoutManager(forPage: 1).textStorage)
+        XCTAssertTrue(storage.string.hasPrefix("Two"))
+        XCTAssertEqual(start + storage.length, text.attributed.length)
+    }
+
     func testFullPageImageGetsOnePageAndNoTrailingBlank() throws {
         struct Big: ImageProvider { func image(href: String) -> PlatformImage? { solidImage(size: CGSize(width: 1200, height: 1800)) } }
         let text = typesetter(images: Big()).typeset(try content("<div><img src='cover.jpg'/></div>"), contentSize: page)

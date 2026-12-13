@@ -18,6 +18,8 @@ public final class ChapterLayout {
         var range: NSRange
         let manager: NSLayoutManager
         let container: NSTextContainer
+        /// The rendered offset where this page's text storage starts (see `storageStart(ofPage:)`).
+        let storageStart: Int
     }
 
     private var pages: [Page] = []
@@ -66,7 +68,7 @@ public final class ChapterLayout {
         if storage.length == 0 {
             let container = makeContainer()
             manager.addTextContainer(container)
-            pages.append(Page(range: NSRange(location: segment.location, length: 0), manager: manager, container: container))
+            pages.append(Page(range: NSRange(location: segment.location, length: 0), manager: manager, container: container, storageStart: segment.location))
             return
         }
 
@@ -88,7 +90,7 @@ public final class ChapterLayout {
                     let tallChars = manager.characterRange(forGlyphRange: manager.glyphRange(for: tall), actualGlyphRange: nil)
                     let start = segment.location + max(tallChars.location, laidOutEnd)
                     let end = segment.location + NSMaxRange(tallChars)
-                    pages.append(Page(range: NSRange(location: start, length: end - start), manager: manager, container: tall))
+                    pages.append(Page(range: NSRange(location: start, length: end - start), manager: manager, container: tall, storageStart: segment.location))
                     if NSMaxRange(tallChars) >= storage.length { break }
                     continue
                 }
@@ -98,13 +100,13 @@ public final class ChapterLayout {
                     manager.removeTextContainer(at: manager.textContainers.count - 1)
                     pages[pages.count - 1].range.length = NSMaxRange(segment) - pages[pages.count - 1].range.location
                 } else {
-                    pages.append(Page(range: segment, manager: manager, container: container))
+                    pages.append(Page(range: segment, manager: manager, container: container, storageStart: segment.location))
                 }
                 break
             }
             let start = segment.location + max(chars.location, laidOutEnd)
             let end = segment.location + NSMaxRange(chars)
-            pages.append(Page(range: NSRange(location: start, length: end - start), manager: manager, container: container))
+            pages.append(Page(range: NSRange(location: start, length: end - start), manager: manager, container: container, storageStart: segment.location))
             if NSMaxRange(chars) >= storage.length { break }
         }
 
@@ -174,6 +176,14 @@ public final class ChapterLayout {
 
     public func layoutManager(forPage page: Int) -> NSLayoutManager {
         pages[clamp(page)].manager
+    }
+
+    /// The rendered offset of the first character in the text storage `page` is drawn from.
+    /// A chapter with forced page breaks is laid out as several storages, one per stretch
+    /// between breaks, so a character index from `layoutManager(forPage:)` is this much
+    /// short of its rendered offset in the chapter.
+    public func storageStart(ofPage page: Int) -> Int {
+        pages.isEmpty ? 0 : pages[clamp(page)].storageStart
     }
 
     /// The canonical offset at the top of `page`.

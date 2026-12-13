@@ -545,7 +545,7 @@ struct ReaderView: View {
         if StorySoFar.isSupportedDevice {
             toolButton("sparkles", label: "The Story So Far", vertical: vertical) { showsStory = true }
         }
-        toolButton("list.bullet", label: "Contents, bookmarks and words", vertical: vertical) { showsContents = true }
+        toolButton("list.bullet", label: "Contents, bookmarks, highlights and words", vertical: vertical) { showsContents = true }
         toolButton("textformat.size", label: "Themes and settings", vertical: vertical) { showsSettings = true }
         // Book mode: close the book onto its cover (folded, after "Read here").
         if fold == .folded, model.preferences.bookMode {
@@ -620,6 +620,9 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onTapCenter = onTapCenter
         controller.onWillJump = { [weak model] in model?.willJump() }
         controller.onPickWord = { [weak model] picked in model?.pickedWord = picked }
+        controller.onSelectionAction = { [weak model] action in model?.perform(action) }
+        controller.highlightsProvider = { [weak model] chapter in model?.highlightSpans(inChapter: chapter) ?? [] }
+        controller.quoteSource = { [weak model] in (model?.title ?? "", model?.author) }
         model.controller = controller
         controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))
         return controller

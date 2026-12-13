@@ -41,8 +41,11 @@ final class PageViewController: UIViewController {
         let pageView = PageTextView(
             manager: layout.layoutManager(forPage: ref.page),
             container: layout.textContainer(forPage: ref.page),
-            size: layout.pageSize
+            size: layout.pageSize,
+            storageStart: layout.storageStart(ofPage: ref.page)
         )
+        pageView.highlightsOnDark = theme.isDark
+        pageView.highlights = highlights
         root.addSubview(pageView)
         self.pageView = pageView
 
@@ -83,7 +86,90 @@ final class PageViewController: UIViewController {
 
     /// The word under a point in this page's view, for Look Up and saved words.
     func word(at pointInView: CGPoint) -> PickedWord? {
+        wordHit(at: pointInView)?.picked
+    }
+
+    /// The word under a point in this page's view, with where it is in the chapter's
+    /// rendered text (to start a selection from it).
+    func wordHit(at pointInView: CGPoint) -> (picked: PickedWord, rendered: NSRange)? {
         guard let pageView, let hit = pageView.word(at: view.convert(pointInView, to: pageView)) else { return nil }
+        let map = layout.text.offsetMap
+        let start = map.canonical(fromRendered: hit.range.location)
+        let end = map.canonical(fromRendered: NSMaxRange(hit.range))
+        let picked = PickedWord(
+            word: hit.word,
+            sentence: hit.sentence,
+            chapter: ref.chapter,
+            offset: start,
+            length: max(hit.word.utf16.count, end - start),
+            rectInView: pageView.convert(hit.rect, to: view)
+        )
+        return (picked, hit.range)
+    }
+
+    // MARK: - Selection and highlights
+
+    /// The rendered offsets of the chapter's text this page shows.
+    var renderedRange: NSRange { layout.range(ofPage: ref.page) }
+
+    /// The saved highlights that touch this page.
+    private(set) var highlights: [PageHighlight] = [] {
+        didSet { pageView?.highlights = highlights }
+    }
+
+    /// Takes the chapter's highlights and keeps the ones on this page.
+    func setHighlights(_ spans: [HighlightSpan]) {
+        guard !isBlank else { return }
+        let shown = renderedRange
+        let map = layout.text.offsetMap
+        highlights = spans.compactMap { span in
+            guard span.range.length > 0 else { return nil }
+            // The end is found from the last character, so generated text after the
+            // passage (the next list item's marker, say) isn't swept in.
+            let start = map.rendered(fromCanonical: span.range.location)
+            let end = map.rendered(fromCanonical: NSMaxRange(span.range) - 1) + 1
+            let range = NSRange(location: start, length: max(0, end - start))
+            guard NSIntersectionRange(range, shown).length > 0 else { return nil }
+            return PageHighlight(id: span.id, range: range, colour: span.colour)
+        }
+    }
+
+    /// Boxes around the lines of a stretch of the chapter (rendered offsets) on this page,
+    /// in this page's view.
+    func textRects(forRendered range: NSRange) -> [CGRect] {
+        guard let pageView else { return [] }
+        return pageView.textRects(forRendered: range).map { pageView.convert($0, to: view) }
+    }
+
+    /// The rendered offset of the gap between characters nearest a point in this page's view.
+    func insertionIndex(at pointInView: CGPoint) -> Int? {
+        guard let pageView else { return nil }
+        return pageView.insertionIndex(at: view.convert(pointInView, to: pageView))
+    }
+
+    /// The word nearest a point in this page's view, as rendered offsets: an empty range at
+    /// the nearest gap when the point isn't on a word.
+    func wordRange(near pointInView: CGPoint) -> NSRange? {
+        guard let pageView else { return nil }
+        return pageView.wordRange(near: view.convert(pointInView, to: pageView))
+    }
+
+    /// The saved highlight under a point in this page's view, if any.
+    func highlight(at pointInView: CGPoint) -> PageHighlight? {
+        guard let pageView else { return nil }
+        return pageView.highlight(at: view.convert(pointInView, to: pageView))
+    }
+
+    /// Where this page's lines are, top to bottom, in this page's view: a finger dragged
+    /// beyond them is asking for the page before or after.
+    var textFrame: CGRect? {
+        guard let pageView else { return nil }
+        return pageView.convert(pageView.usedTextRect, to: view)
+    }
+
+    /// The word at a rendered offset, for the word sheet.
+    func pickedWord(atRendered index: Int) -> PickedWord? {
+        guard let pageView, let hit = pageView.word(atRendered: index) else { return nil }
         let map = layout.text.offsetMap
         let start = map.canonical(fromRendered: hit.range.location)
         let end = map.canonical(fromRendered: NSMaxRange(hit.range))
@@ -106,9 +192,6 @@ final class PageViewController: UIViewController {
         return pageView.convert(line, to: view)
     }
 
-    // Selection comes in phase C (for example a UITextView swapped in on long press); until
-    // then pages have none, and taps always turn pages or follow links.
-    var hasSelection: Bool { false }
 }
 
 /// Draws one page's text container with its layout manager. It never changes the container,
@@ -116,10 +199,20 @@ final class PageViewController: UIViewController {
 final class PageTextView: UIView {
     private let manager: NSLayoutManager
     private let container: NSTextContainer
+    /// The rendered offset of the first character of the layout manager's storage. A chapter
+    /// with forced page breaks is laid out as several storages, so a storage index plus this
+    /// is the offset in the chapter's rendered text.
+    private let storageStart: Int
+    /// Saved highlights, drawn behind the text.
+    var highlights: [PageHighlight] = [] {
+        didSet { if highlights != oldValue { setNeedsDisplay() } }
+    }
+    var highlightsOnDark = false
 
-    init(manager: NSLayoutManager, container: NSTextContainer, size: CGSize) {
+    init(manager: NSLayoutManager, container: NSTextContainer, size: CGSize, storageStart: Int = 0) {
         self.manager = manager
         self.container = container
+        self.storageStart = storageStart
         super.init(frame: CGRect(origin: .zero, size: size))
         isOpaque = false
         backgroundColor = .clear
@@ -139,7 +232,18 @@ final class PageTextView: UIView {
         // Colours, images (attachments with an image) and link styling all come from the
         // attributes the typesetter set, so the layout manager draws the page as laid out.
         manager.drawBackground(forGlyphRange: range, at: .zero)
+        drawHighlights()
         manager.drawGlyphs(forGlyphRange: range, at: .zero)
+    }
+
+    /// Highlights are part of the page (under the text), so page-curl pictures show them.
+    private func drawHighlights() {
+        for highlight in highlights {
+            highlight.colour.fill(dark: highlightsOnDark).setFill()
+            for box in textRects(forRendered: highlight.range) {
+                UIBezierPath(roundedRect: box.insetBy(dx: -2, dy: -1), cornerRadius: 3).fill()
+            }
+        }
     }
 
     override var accessibilityLabel: String? {
@@ -152,7 +256,7 @@ final class PageTextView: UIView {
         set {}
     }
 
-    /// The word under a point (in storage offsets), with its sentence and box, if any.
+    /// The word under a point (its range in rendered offsets), with its sentence and box, if any.
     func word(at point: CGPoint) -> (word: String, range: NSRange, sentence: String, rect: CGRect)? {
         guard bounds.contains(point), let storage = manager.textStorage, storage.length > 0 else { return nil }
         let range = glyphRange
@@ -161,23 +265,127 @@ final class PageTextView: UIView {
         guard NSLocationInRange(glyph, range) else { return nil }
         let box = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
         guard box.insetBy(dx: -6, dy: -6).contains(point) else { return nil }
-        let index = manager.characterIndexForGlyph(at: glyph)
-        let text = storage.string as NSString
-        guard index < text.length else { return nil }
-        guard let found = PickedWord.find(in: text, at: index) else { return nil }
-        let wordGlyphs = manager.glyphRange(forCharacterRange: found.range, actualCharacterRange: nil)
-        let rect = manager.boundingRect(forGlyphRange: NSIntersectionRange(wordGlyphs, range), in: container)
-        return (found.word, found.range, found.sentence, rect)
+        return word(atStorage: manager.characterIndexForGlyph(at: glyph))
     }
 
-    /// The used box of the line holding a character (a storage offset), if it's on this page.
+    /// The word holding a rendered offset, with its sentence and box, if it's on this page.
+    func word(atRendered index: Int) -> (word: String, range: NSRange, sentence: String, rect: CGRect)? {
+        word(atStorage: index - storageStart)
+    }
+
+    private func word(atStorage index: Int) -> (word: String, range: NSRange, sentence: String, rect: CGRect)? {
+        guard let storage = manager.textStorage else { return nil }
+        let text = storage.string as NSString
+        guard index >= 0, index < text.length, let found = PickedWord.find(in: text, at: index) else { return nil }
+        let range = glyphRange
+        let wordGlyphs = NSIntersectionRange(manager.glyphRange(forCharacterRange: found.range, actualCharacterRange: nil), range)
+        guard wordGlyphs.length > 0 else { return nil }
+        let rect = manager.boundingRect(forGlyphRange: wordGlyphs, in: container)
+        let rendered = NSRange(location: found.range.location + storageStart, length: found.range.length)
+        return (found.word, rendered, found.sentence, rect)
+    }
+
+    // MARK: - Selection geometry
+
+    /// The characters of the storage this page shows.
+    private var characterRange: NSRange {
+        manager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
+    }
+
+    /// The box around this page's lines.
+    var usedTextRect: CGRect { manager.usedRect(for: container) }
+
+    /// Boxes around the text of a stretch of the chapter (rendered offsets) on this page,
+    /// one per line, hugging the letters: from the top of the tall letters to the bottom of
+    /// the tails, whatever the line spacing. Spaces at the ends of a line aren't covered.
+    func textRects(forRendered range: NSRange) -> [CGRect] {
+        guard let storage = manager.textStorage, storage.length > 0, range.length > 0 else { return [] }
+        let lower = max(range.location - storageStart, 0)
+        let upper = min(NSMaxRange(range) - storageStart, storage.length)
+        guard upper > lower else { return [] }
+        let wanted = manager.glyphRange(forCharacterRange: NSRange(location: lower, length: upper - lower), actualCharacterRange: nil)
+        let glyphs = NSIntersectionRange(wanted, glyphRange)
+        guard glyphs.length > 0 else { return [] }
+        let text = storage.string as NSString
+        var rects: [CGRect] = []
+        manager.enumerateLineFragments(forGlyphRange: glyphs) { [manager, container] lineRect, usedRect, lineContainer, lineGlyphs, _ in
+            guard lineContainer === container else { return }
+            let part = NSIntersectionRange(lineGlyphs, glyphs)
+            guard part.length > 0 else { return }
+            let characters = SelectionMath.trimmed(manager.characterRange(forGlyphRange: part, actualGlyphRange: nil), in: text)
+            guard characters.length > 0 else { return }
+            let marked = manager.glyphRange(forCharacterRange: characters, actualCharacterRange: nil)
+            let across = manager.boundingRect(forGlyphRange: marked, in: container)
+            var top = usedRect.minY
+            var bottom = usedRect.maxY
+            // A picture keeps the line's own box; text is boxed from its baseline.
+            if storage.attribute(.attachment, at: characters.location, effectiveRange: nil) == nil,
+               let font = storage.attribute(.font, at: characters.location, effectiveRange: nil) as? UIFont
+            {
+                let baseline = lineRect.minY + manager.location(forGlyphAt: marked.location).y
+                top = max(lineRect.minY, baseline - font.ascender)
+                bottom = min(lineRect.maxY, baseline - font.descender)
+            }
+            guard across.width > 0, bottom > top else { return }
+            rects.append(CGRect(x: across.minX, y: top, width: across.width, height: bottom - top))
+        }
+        return rects
+    }
+
+    /// The rendered offset of the gap between two characters nearest a point, on this page.
+    /// Above the first line is the start of the page; below the last line, its end.
+    func insertionIndex(at point: CGPoint) -> Int? {
+        guard let storage = manager.textStorage, storage.length > 0 else { return nil }
+        let range = glyphRange
+        guard range.length > 0 else { return nil }
+        let characters = characterRange
+        let used = usedTextRect
+        if point.y < used.minY { return storageStart + characters.location }
+        if point.y > used.maxY { return storageStart + NSMaxRange(characters) }
+        var fraction: CGFloat = 0
+        let hit = manager.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: &fraction)
+        let glyph = min(max(hit, range.location), NSMaxRange(range) - 1)
+        var index = manager.characterIndexForGlyph(at: glyph)
+        if fraction > 0.5, index < storage.length {
+            index = NSMaxRange((storage.string as NSString).rangeOfComposedCharacterSequence(at: index))
+        }
+        return storageStart + min(max(index, characters.location), NSMaxRange(characters))
+    }
+
+    /// The word nearest a point, as rendered offsets: an empty range at the nearest gap
+    /// when the point isn't on a word (a space, a margin, beyond the text).
+    func wordRange(near point: CGPoint) -> NSRange? {
+        guard let gap = insertionIndex(at: point), let storage = manager.textStorage else { return nil }
+        let nothing = NSRange(location: gap, length: 0)
+        let used = usedTextRect
+        guard point.y >= used.minY, point.y <= used.maxY else { return nothing }
+        let range = glyphRange
+        let glyph = manager.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: nil)
+        guard NSLocationInRange(glyph, range) else { return nothing }
+        // Beside a line (in a margin), the nearest glyph is the line's first or last; that
+        // only counts as its word when the point is by the word itself.
+        let box = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
+        guard box.insetBy(dx: -12, dy: -40).contains(point) else { return nothing }
+        let index = manager.characterIndexForGlyph(at: glyph)
+        guard let found = PickedWord.find(in: storage.string as NSString, at: index) else { return nothing }
+        return NSRange(location: found.range.location + storageStart, length: found.range.length)
+    }
+
+    /// The saved highlight under a point, if any (the newest, where two overlap).
+    func highlight(at point: CGPoint) -> PageHighlight? {
+        highlights.last { highlight in
+            textRects(forRendered: highlight.range).contains { $0.insetBy(dx: -3, dy: -4).contains(point) }
+        }
+    }
+
+    /// The used box of the line holding a character (a rendered offset), if it's on this page.
     /// Skips ahead past blank lines (a paragraph break at the top of a page) to the first
     /// line with text.
     func lineRect(forCharacter index: Int) -> CGRect? {
         guard let storage = manager.textStorage, storage.length > 0 else { return nil }
         let range = glyphRange
         guard range.length > 0 else { return nil }
-        let character = min(max(0, index), storage.length - 1)
+        let character = min(max(0, index - storageStart), storage.length - 1)
         var glyph = manager.glyphIndexForCharacter(at: character)
         guard NSLocationInRange(glyph, range) else { return nil }
         while NSLocationInRange(glyph, range) {

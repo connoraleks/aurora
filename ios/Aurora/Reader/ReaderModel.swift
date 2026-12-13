@@ -511,7 +511,23 @@ final class ReaderModel {
     // MARK: - Saved words
 
     /// The word the reader long-pressed, for the word sheet.
-    var pickedWord: PickedWord?
+    var pickedWord: PickedWord? {
+        didSet {
+            // "Select text" on the word sheet: once the sheet is closing, the word is
+            // selected on the page with handles to stretch it.
+            guard pickedWord == nil, let word = wordToSelect else { return }
+            wordToSelect = nil
+            controller?.select(word)
+        }
+    }
+
+    @ObservationIgnored private var wordToSelect: PickedWord?
+
+    /// Closes the word sheet and selects its word on the page instead.
+    func selectText(from picked: PickedWord) {
+        wordToSelect = picked
+        pickedWord = nil
+    }
 
     var savedWords: [Annotation] { annotations?.words ?? [] }
 
@@ -536,6 +552,77 @@ final class ReaderModel {
 
     func remove(_ bookmarks: [Annotation]) {
         annotations?.remove(ids: Set(bookmarks.map(\.id)))
+        if bookmarks.contains(where: { $0.kind == .highlight }) { controller?.reloadHighlights() }
+    }
+
+    // MARK: - Highlights
+
+    /// This book's highlights, in reading order.
+    var highlights: [Annotation] { annotations?.highlights ?? [] }
+
+    /// A chapter's highlights as its pages draw them.
+    func highlightSpans(inChapter chapter: Int) -> [HighlightSpan] {
+        (annotations?.highlights(inChapter: chapter) ?? []).map { mark in
+            HighlightSpan(
+                id: mark.id,
+                range: NSRange(location: mark.position.offset, length: mark.length),
+                colour: mark.colour.flatMap(HighlightColour.init) ?? .yellow
+            )
+        }
+    }
+
+    /// What the reader picked from the selection menu.
+    func perform(_ action: SelectionAction) {
+        switch action {
+        case .highlight(let selected, let colour):
+            addHighlight(selected, colour: colour)
+        case .resize(let id, let selected):
+            annotations?.update(id: id) { mark in
+                mark.position.offset = selected.offset
+                mark.length = selected.length
+                mark.excerpt = selected.text
+            }
+        case .recolour(let id, let colour):
+            HighlightColour.lastUsed = colour
+            annotations?.update(id: id) { $0.colour = colour.rawValue }
+        case .removeHighlight(let id):
+            annotations?.remove(ids: [id])
+        }
+        controller?.reloadHighlights()
+    }
+
+    /// Highlights a passage. Highlights it overlaps or touches become part of it, so the
+    /// same words are never highlighted twice.
+    private func addHighlight(_ selected: SelectedText, colour: HighlightColour) {
+        guard let annotations, selected.length > 0 else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let existing = annotations.highlights(inChapter: selected.chapter)
+        let merged = SelectionMath.merged(
+            NSRange(location: selected.offset, length: selected.length),
+            with: existing.map { NSRange(location: $0.position.offset, length: $0.length) }
+        )
+        let range = merged.range
+        let absorbed = merged.absorbed.map { existing[$0] }
+        var text = selected.text
+        if !absorbed.isEmpty, let canonical = session?.cachedContent(at: selected.chapter)?.canonicalText as NSString?,
+           NSMaxRange(range) <= canonical.length
+        {
+            text = QuoteText.clean(canonical.substring(with: range))
+        }
+        let order = session?.document.readingOrder ?? []
+        let href = order.indices.contains(selected.chapter) ? order[selected.chapter].href : nil
+        let position = Position(index: selected.chapter, offset: range.location, href: href)
+        let now = Date()
+        annotations.replace(ids: Set(absorbed.map(\.id)), with: Annotation(
+            id: UUID(), kind: .highlight, position: position, length: range.length, colour: colour.rawValue,
+            excerpt: text, note: nil, chapterTitle: chapterTitle(for: position),
+            createdAt: absorbed.map(\.createdAt).min() ?? now, updatedAt: now, bookTitle: title
+        ))
+    }
+
+    /// A highlight as a quote to share or copy: in quotation marks, with author and title.
+    func quote(_ highlight: Annotation) -> String {
+        QuoteText.quote(highlight.excerpt, title: title, author: author)
     }
 
     /// About the first fifteen words from `position`, on one line.

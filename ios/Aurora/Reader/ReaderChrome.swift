@@ -111,11 +111,12 @@ extension View {
     }
 }
 
-/// Contents and bookmarks, in one sheet with a switch at the top.
+/// Contents, bookmarks, highlights and saved words, in one sheet with a switch at the top.
 struct ReaderContentsSheet: View {
     enum Tab: String, CaseIterable, Identifiable {
         case contents = "Contents"
         case bookmarks = "Bookmarks"
+        case highlights = "Highlights"
         case words = "Words"
         var id: String { rawValue }
     }
@@ -130,6 +131,7 @@ struct ReaderContentsSheet: View {
                 switch tab {
                 case .contents: contents
                 case .bookmarks: bookmarks
+                case .highlights: highlights
                 case .words: words
                 }
             }
@@ -249,6 +251,43 @@ struct ReaderContentsSheet: View {
 
 extension ReaderContentsSheet {
     @ViewBuilder
+    var highlights: some View {
+        let marks = model.highlights
+        if marks.isEmpty {
+            ContentUnavailableView(
+                "No highlights yet",
+                systemImage: "highlighter",
+                description: Text("Hold a word on the page and drag to select a passage, then tap Highlight.")
+            )
+        } else {
+            List {
+                ForEach(marks) { mark in
+                    Button {
+                        isPresented = false
+                        model.go(to: mark)
+                    } label: {
+                        HighlightRow(mark: mark)
+                    }
+                    .contextMenu {
+                        Button {
+                            UIPasteboard.general.string = mark.excerpt
+                        } label: {
+                            Label("Copy", systemImage: "doc.on.doc")
+                        }
+                        ShareLink(item: model.quote(mark)) {
+                            Label("Share quote", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    model.remove(offsets.map { marks[$0] })
+                }
+            }
+            .listStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
     var words: some View {
         let saved = model.savedWords
         if saved.isEmpty {
@@ -273,6 +312,42 @@ extension ReaderContentsSheet {
             }
             .listStyle(.plain)
         }
+    }
+}
+
+/// One highlight in a list: its colour, the passage, and where it's from.
+struct HighlightRow: View {
+    let mark: Annotation
+
+    private var colour: HighlightColour {
+        mark.colour.flatMap(HighlightColour.init) ?? .yellow
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(Color(uiColor: colour.swatch))
+                .frame(width: 4)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(mark.excerpt)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                    .lineLimit(5)
+                    .multilineTextAlignment(.leading)
+                HStack {
+                    Text(mark.chapterTitle ?? "Highlight")
+                        .lineLimit(1)
+                    Spacer()
+                    Text(mark.createdAt, format: .dateTime.month(.abbreviated).day())
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(colour.label) highlight: \(mark.excerpt)")
     }
 }
 

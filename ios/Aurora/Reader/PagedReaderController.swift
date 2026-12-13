@@ -27,6 +27,12 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     var onPickWord: ((PickedWord) -> Void)?
     /// Called just before a jump, while the reader is still at the place they're leaving.
     var onWillJump: (() -> Void)?
+    /// What the reader picked from the selection menu that changes their highlights.
+    var onSelectionAction: ((SelectionAction) -> Void)?
+    /// A chapter's saved highlights, for its pages to draw.
+    var highlightsProvider: ((Int) -> [HighlightSpan])?
+    /// The book's title and author, for sharing a passage as a quote.
+    var quoteSource: (() -> (title: String, author: String?))?
     /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
     private(set) var currentPosition: Position?
 
@@ -45,6 +51,12 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     private var pager: UIPageViewController?
     private var mode: Mode?
+    /// Press and hold: a word for the word sheet, or the start of a text selection.
+    private let press = UILongPressGestureRecognizer()
+    /// Text selection: the overlay, the handles and the menu (see `TextSelectionController`).
+    private(set) lazy var textSelection = TextSelectionController(host: self)
+    /// The page turn under way is the selection's own, carrying it onto the next page.
+    private var isSelectionTurn = false
     /// The exact place to keep in view across re-layouts, until the reader turns a page.
     private var target: Position?
     private var current: (chapter: Int, page: Int)?
@@ -140,8 +152,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.delegate = self
         view.addGestureRecognizer(tap)
-        let press = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+        press.addTarget(self, action: #selector(handleLongPress(_:)))
         press.minimumPressDuration = 0.45
+        press.delegate = self
         view.addGestureRecognizer(press)
         tap.require(toFail: press)
         if let curl = PageCurlView(frame: view.bounds, theme: theme) {
@@ -154,6 +167,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             curlPan.maximumNumberOfTouches = 1
             view.addGestureRecognizer(curlPan)
         }
+        textSelection.attach(to: view, below: curlView)
+        textSelection.handlePress.delegate = self
+        textSelection.themeChanged()
         NotificationCenter.default.addObserver(self, selector: #selector(willResignActive), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -289,6 +305,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         pager?.view.backgroundColor = theme.background.platformColor
         cancelCurl()
         curlView?.theme = theme
+        textSelection.clear()
+        textSelection.themeChanged()
         session.invalidateLayouts()
         pages.removeAll()
         spreads.removeAll()
@@ -341,6 +359,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // be flipped through as fast as the reader taps.
         finishAnimatedCurl()
         clearPlaceMarker()
+        // Turning the page lets go of selected text, unless the selection asked for the turn.
+        if !isSelectionTurn { textSelection.clear() }
         guard !isTransitioning, let pager, let mode, let shown = pager.viewControllers, !shown.isEmpty else { return }
         guard let next = neighbours(of: shown, forward: forward) else {
             // The next chapter isn't laid out yet: wait for it once, then turn.
@@ -410,6 +430,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             let controllers = sheet(chapter: position.index, firstPage: first, layout: layout)
             let backwards = current.map { (position.index, first) < ($0.chapter, $0.page) } ?? false
             clearPlaceMarker()
+            textSelection.clear()
             pager.setViewControllers(controllers, direction: backwards ? .reverse : .forward, animated: animated)
             if pager.delegate == nil { pager.delegate = self }
             settle(chapter: position.index, firstPage: first, layout: layout, exact: position, isJump: isJump)
@@ -475,6 +496,12 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         target = nil
         guard let shown = visiblePages() else { return }
         settle(chapter: shown.first.ref.chapter, firstPage: shown.first.ref.page, layout: shown.first.layout, exact: nil, isJump: false)
+        if isSelectionTurn {
+            isSelectionTurn = false
+            textSelection.turnEnded()
+        } else {
+            textSelection.clear()
+        }
     }
 
     /// Records where the reader is and reports it.
@@ -649,8 +676,48 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }
         let footer = page < layout.pageCount && layout.pageCount > 1 ? "\(page + 1) of \(layout.pageCount)" : ""
         let controller = PageViewController(layout: layout, ref: PageRef(chapter: chapter, page: page), theme: theme, footer: footer, insets: pageInsets)
+        controller.setHighlights(highlightsProvider?(chapter) ?? [])
         pages[key] = controller
         return controller
+    }
+
+    // MARK: - Highlights and selection
+
+    /// The saved highlights changed: redraw the pages that show them.
+    func reloadHighlights() {
+        for page in pages.values where !page.isBlank {
+            page.setHighlights(highlightsProvider?(page.ref.chapter) ?? [])
+        }
+        // The pictures of pages kept for the curl were taken with the old highlights.
+        curlTextures.removeAll()
+        prepareNeighboursSoon()
+    }
+
+    /// The colour of a highlight on screen.
+    func highlightColour(_ id: UUID) -> HighlightColour? {
+        shownPages.lazy.flatMap(\.highlights).first { $0.id == id }?.colour
+    }
+
+    /// Selects a word the word sheet was showing, with handles to stretch it.
+    func select(_ word: PickedWord) {
+        textSelection.select(word)
+    }
+
+    /// Whether the page before or after what's showing belongs to the same chapter: a
+    /// selection runs over a page break, but not out of its chapter.
+    func canTurnForSelection(forward: Bool) -> Bool {
+        guard !isTransitioning, let shown = visiblePages() else { return false }
+        return forward ? shown.last.ref.page + 1 < shown.last.layout.pageCount : shown.first.ref.page > 0
+    }
+
+    /// Turns the page for a selection being dragged past the text, keeping the selection.
+    /// Answers whether the turn started; `textSelection.turnEnded()` follows when it's over.
+    func turnForSelection(forward: Bool) -> Bool {
+        guard canTurnForSelection(forward: forward) else { return false }
+        isSelectionTurn = true
+        turn(forward: forward)
+        if !isTransitioning { isSelectionTurn = false }
+        return isSelectionTurn
     }
 
     /// What the pager shows for the pages starting at `firstPage`.
@@ -820,6 +887,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
         isTransitioning = true
+        textSelection.clear()
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
@@ -963,6 +1031,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         curlView?.scene = nil
         isTransitioning = false
         if completed { didLand() }
+        // The selection's own turn was put back: it stays where it was.
+        if isSelectionTurn {
+            isSelectionTurn = false
+            textSelection.turnEnded()
+        }
         runDeferredShow()
     }
 
@@ -983,6 +1056,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         case .began:
             finishAnimatedCurl()
             clearPlaceMarker()
+            textSelection.clear()
             guard activeTurn == nil, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
             let velocity = gesture.velocity(in: view)
             let translation = gesture.translation(in: view)
@@ -1034,7 +1108,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     // MARK: - Taps
 
     /// Page controllers on screen, left to right.
-    private var shownPages: [PageViewController] {
+    var shownPages: [PageViewController] {
         guard let shown = pager?.viewControllers else { return [] }
         return shown.flatMap { controller -> [PageViewController] in
             if let spread = controller as? SpreadViewController { return [spread.left, spread.right] }
@@ -1043,9 +1117,21 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
+        // With text selected, a tap is about the selection: it never turns the page.
+        if textSelection.isActive {
+            textSelection.tapped(at: gesture.location(in: view))
+            return
+        }
         for page in shownPages where page.isViewLoaded && page.view.window != nil {
             if let link = page.link(at: gesture.location(in: page.view)) {
                 follow(link)
+                return
+            }
+        }
+        // A tap on a highlight selects it, to recolour, share or remove it.
+        for page in shownPages where page.isViewLoaded && page.view.window != nil {
+            if let highlight = page.highlight(at: gesture.location(in: page.view)) {
+                textSelection.select(highlight, on: page)
                 return
             }
         }
@@ -1061,16 +1147,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         }
     }
 
+    /// Press and hold a word: lifting opens the word sheet (`onPickWord`); dragging first
+    /// selects a passage from it.
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began else { return }
-        for page in shownPages where page.isViewLoaded && page.view.window != nil {
-            if var picked = page.word(at: gesture.location(in: page.view)) {
-                picked.rectInView = page.view.convert(picked.rectInView, to: view)
-                UISelectionFeedbackGenerator().selectionChanged()
-                onPickWord?(picked)
-                return
-            }
-        }
+        textSelection.longPress(gesture)
     }
 
     private func follow(_ link: String) {
@@ -1085,11 +1165,19 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        true
+        // Selecting text keeps its touch to itself, so nothing turns the page under it.
+        let handle = textSelection.handlePress
+        return ![gestureRecognizer, other].contains { $0 === press || $0 === handle }
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === textSelection.handlePress {
+            // Only a finger landing on a selection handle.
+            return textSelection.canGrabHandle(at: gestureRecognizer.location(in: view))
+        }
+        if gestureRecognizer === press { return !textSelection.isDragging }
         if gestureRecognizer === curlPan {
+            guard !textSelection.isDragging else { return false }
             // Sideways drags turn pages, in curl mode.
             // A turn that's only animating now (not being dragged) can be cut short by a new drag.
             let animating = activeTurn?.animation != nil
@@ -1097,7 +1185,6 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             let velocity = curlPan.velocity(in: view)
             return abs(velocity.x) > abs(velocity.y)
         }
-        // A tap while text is selected just clears the selection.
-        return !shownPages.contains { $0.hasSelection }
+        return true
     }
 }

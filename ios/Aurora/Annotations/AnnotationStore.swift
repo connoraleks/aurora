@@ -3,8 +3,8 @@ import Foundation
 import Observation
 import ReaderKit
 
-/// A mark the reader leaves in a book: bookmarks and saved words for now; highlights and
-/// notes come later and share the same file.
+/// A mark the reader leaves in a book: bookmarks, saved words and highlights; notes come
+/// later and share the same file.
 struct Annotation: Codable, Identifiable, Hashable {
     enum Kind: String, Codable {
         case bookmark, highlight, note, word
@@ -62,6 +62,18 @@ final class AnnotationStore {
         annotations.filter { $0.kind == .word }.sorted { $0.createdAt > $1.createdAt }
     }
 
+    /// Highlights in reading order.
+    var highlights: [Annotation] {
+        annotations
+            .filter { $0.kind == .highlight }
+            .sorted { ($0.position.index, $0.position.offset) < ($1.position.index, $1.position.offset) }
+    }
+
+    /// The highlights in one chapter.
+    func highlights(inChapter chapter: Int) -> [Annotation] {
+        annotations.filter { $0.kind == .highlight && $0.position.index == chapter }
+    }
+
     /// The saved entry for a word, ignoring case.
     func savedWord(_ word: String) -> Annotation? {
         let key = word.lowercased()
@@ -102,6 +114,21 @@ final class AnnotationStore {
     }
 
     func add(_ annotation: Annotation) {
+        annotations.append(annotation)
+        save()
+    }
+
+    /// Changes one annotation in place (a highlight's colour or ends).
+    func update(id: UUID, _ change: (inout Annotation) -> Void) {
+        guard let index = annotations.firstIndex(where: { $0.id == id }) else { return }
+        change(&annotations[index])
+        annotations[index].updatedAt = Date()
+        save()
+    }
+
+    /// Takes some annotations out and puts one in, saving once (merging highlights).
+    func replace(ids: Set<UUID>, with annotation: Annotation) {
+        annotations.removeAll { ids.contains($0.id) }
         annotations.append(annotation)
         save()
     }
