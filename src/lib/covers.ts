@@ -17,6 +17,7 @@ import {
   titleKey,
   type CoverOption,
 } from "@/domain/covers";
+import { addEditionReaders } from "@/lib/cover-popularity";
 
 const TIMEOUT_MS = 6000;
 const EDITIONS_PAGE = 200;
@@ -79,6 +80,8 @@ async function loadWork(workId: string) {
   const workCover = workCovers[0] ?? null;
   const title = typeof work.title === "string" ? work.title : "";
   const list = parseEditions(editions);
+  // The edition most readers shelved on Hardcover leads (when the app has a Hardcover key).
+  await addEditionReaders(list);
   // Classics have more editions than one page holds. When the work's own cover belongs to
   // one we didn't see, keep it in the running as an edition of the work's title.
   const total = (editions as { size?: unknown }).size;

@@ -49,6 +49,8 @@ export interface Edition {
   publishDate: string | null;
   format: string | null;
   isbn13: string | null;
+  /** Readers who shelved this edition on Hardcover, when we asked (see src/lib/covers.ts). */
+  readers?: number;
 }
 
 export interface CoverOption {
@@ -78,7 +80,9 @@ export function parseEditions(json: unknown): Edition[] {
           return typeof key === "string" ? [key.replace("/languages/", "")] : [];
         })
       : [];
-    const isbn = Array.isArray(e.isbn_13) ? str(e.isbn_13[0])?.replace(/[^0-9]/g, "") : null;
+    const isbn =
+      (Array.isArray(e.isbn_13) ? str(e.isbn_13[0])?.replace(/[^0-9]/g, "") : null) ??
+      (Array.isArray(e.isbn_10) ? isbn10to13(str(e.isbn_10[0])) : null);
     return [
       {
         key: e.key.replace("/books/", ""),
@@ -92,6 +96,15 @@ export function parseEditions(json: unknown): Edition[] {
       },
     ];
   });
+}
+
+/** ISBN-10 to ISBN-13 (978 prefix, new check digit), or null. */
+export function isbn10to13(isbn10: string | null | undefined): string | null {
+  const digits = (isbn10 ?? "").replace(/[^0-9Xx]/g, "");
+  if (!/^\d{9}[\dXx]$/.test(digits)) return null;
+  const body = `978${digits.slice(0, 9)}`;
+  const sum = [...body].reduce((acc, d, i) => acc + Number(d) * (i % 2 ? 3 : 1), 0);
+  return body + ((10 - (sum % 10)) % 10);
 }
 
 /** Lowercase, accents and punctuation stripped, so "Carl’s" matches "Carl's". */
@@ -176,10 +189,16 @@ export function publisherLine(publisher: string | null): string | null {
   return words[0] || null;
 }
 
+/** Fewer Hardcover readers than this is noise (one person's odd copy), not popularity. */
+export const MIN_READERS = 3;
+const readersOf = (e: Edition) => ((e.readers ?? 0) >= MIN_READERS ? e.readers ?? 0 : 0);
+
 /**
- * Editions with a usable cover, best first: score; then the publisher line with the most
- * editions (a book's mainstream publisher reprints it again and again, so its cover is the
- * one readers know, where a one-off edition's isn't); then the earliest (original art).
+ * Editions with a usable cover, best first. Among the editions that pass the checks: the one
+ * the most readers shelved on Hardcover (the cover people know); then the score (the
+ * librarians' work covers); then the publisher line with the most editions (a book's
+ * mainstream publisher reprints it again and again, where a one-off edition doesn't); then
+ * the earliest (original art).
  */
 export function rankEditions(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers) {
   const scored = editions.map((e) => ({ e, score: scoreEdition(e, workTitle, lang, workCovers), time: editionTime(e.publishDate) }));
@@ -193,7 +212,14 @@ export function rankEditions(editions: Edition[], workTitle: string, lang: strin
   return scored
     .filter(({ e }) => (seen.has(e.coverId) ? false : (seen.add(e.coverId), true)))
     .map((r) => ({ ...r, line: lineSize(r.e) }))
-    .sort((a, b) => b.score - a.score || b.line - a.line || a.time - b.time);
+    .sort(
+      (a, b) =>
+        Number(b.score >= 0) - Number(a.score >= 0) ||
+        readersOf(b.e) - readersOf(a.e) ||
+        b.score - a.score ||
+        b.line - a.line ||
+        a.time - b.time,
+    );
 }
 
 /** The edition whose cover to use automatically, or null when none is safe to pick. */
@@ -241,7 +267,16 @@ export function coverOptions(editions: Edition[], workTitle: string, lang: strin
   const rest = ranked.filter((r) => r.score < 0);
   return [...good, ...rest].slice(0, 60).map(({ e }, i) => ({
     coverUrl: coverUrlForId(e.coverId),
-    label: [e.publisher, e.publishDate && /\d{4}/.exec(e.publishDate)?.[0], e.format].filter(Boolean).join(" · ") || e.title,
+    label:
+      [
+        e.publisher,
+        e.publishDate && /\d{4}/.exec(e.publishDate)?.[0],
+        e.format,
+        // Hardcover's data, credited where it's shown.
+        readersOf(e) ? `${readersOf(e).toLocaleString("en-US")} readers on Hardcover` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || e.title,
     language: e.languages[0] ?? null,
     recommended: i === 0 && good.length > 0,
   }));

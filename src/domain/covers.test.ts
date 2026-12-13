@@ -7,6 +7,7 @@ import {
   pickCover,
   pickEdition,
   publisherLine,
+  isbn10to13,
   titleInLanguage,
   titleKey,
   localTitle,
@@ -213,5 +214,29 @@ describe("covers", () => {
       ed("Piranesi", 13228480, "eng", "Amsterdam", "Sep 13, 2021", "paperback"),
     ];
     expect(pickEdition(piranesi, "Piranesi", "eng", [10226290, 13228480])?.coverId).toBe(10226290);
+  });
+
+  it("leads with the edition most readers shelved on Hardcover", () => {
+    // Pride and Prejudice: Open Library's main cover is a plain cloth binding.
+    const pp = [
+      { ...ed("Pride and Prejudice", 14348537, "eng", "Nelson Doubleday", "1813", "hardcover"), readers: 0 },
+      { ...ed("Pride and Prejudice", 2, "eng", "Penguin Classics", "2002", "Paperback"), readers: 4120 },
+      { ...ed("Pride and Prejudice", 3, "eng", "Modern Library", "1995", "Paperback"), readers: 310 },
+      // Popular, but an audiobook or a translation never wins.
+      { ...ed("Pride and Prejudice", 4, "eng", "Audible Studios", "2015", "Audible"), readers: 9000 },
+      { ...ed("Orgullo y prejuicio", 5, "spa", "Alba", "2010"), readers: 8000 },
+    ];
+    expect(pickEdition(pp, "Pride and Prejudice", "eng", [14348537])?.coverId).toBe(2);
+    const options = coverOptions(pp, "Pride and Prejudice", "eng", [14348537]);
+    expect(options[0]).toMatchObject({ recommended: true, label: "Penguin Classics · 2002 · Paperback · 4,120 readers on Hardcover" });
+    // A couple of readers is noise: the librarians' main cover still leads.
+    const few = pp.map((e) => ({ ...e, readers: e.coverId === 2 ? 2 : 0 }));
+    expect(pickEdition(few, "Pride and Prejudice", "eng", [14348537])?.coverId).toBe(14348537);
+  });
+
+  it("turns ISBN-10s into ISBN-13s", () => {
+    expect(isbn10to13("0765350386")).toBe("9780765350381");
+    expect(isbn10to13("076531178X")).toBe("9780765311788");
+    expect(isbn10to13("123")).toBeNull();
   });
 });
