@@ -41,3 +41,27 @@ enum AppearancePrefs {
         }
     }
 }
+
+/// Gives a sheet the app's theme and keeps it in step while the sheet is open. A sheet's
+/// colour scheme is fixed when it is presented, so the root's `preferredColorScheme` (and
+/// the window override) never reached an open Settings sheet or the profile under it.
+/// "Match device" resolves to the screen's own style: a nil preference doesn't undo an
+/// earlier light or dark one inside a sheet.
+struct FollowsAppTheme: ViewModifier {
+    @AppStorage(AppearancePrefs.themeKey) private var theme = "system"
+
+    func body(content: Content) -> some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-noSheetTheme") { return AnyView(content) }
+        #endif
+        return AnyView(content.preferredColorScheme(AppearancePrefs.colorScheme(for: theme) ?? Self.deviceScheme))
+    }
+
+    @MainActor static var deviceScheme: ColorScheme {
+        UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+    }
+}
+
+extension View {
+    func followsAppTheme() -> some View { modifier(FollowsAppTheme()) }
+}
