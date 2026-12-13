@@ -11,13 +11,15 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
     /// Size of the reader's own copy, remembered from earlier logs.
     let totalPages: Int?
     let totalSeconds: Int?
-    let rating: Int?
+    var rating: Int?
     let review: String?
     let reviewHasSpoilers: Bool
     let moods: [String]
     let pace: String?
     /// YYYY-MM-DD; nil for a book read so long ago the reader doesn't remember when.
     let finishedOn: String?
+    /// YYYY-MM-DD the reader started it; nil when it was never "reading" here.
+    var startedOn: String?
     /// Hides club discussion past the reader's position.
     let spoilerShield: Bool
     /// When the entry last changed, for "recently updated" sorting.
@@ -67,6 +69,7 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         case reviewHasSpoilers = "review_has_spoilers"
         case moods, pace
         case finishedOn = "finished_on"
+        case startedOn = "started_on"
         case spoilerShield = "spoiler_shield"
         case updatedAt = "updated_at"
         case book
@@ -90,9 +93,11 @@ struct FriendReview: Decodable, Identifiable {
     struct Profile: Decodable {
         let username: String
         let displayName: String
+        var avatarUrl: String?
         enum CodingKeys: String, CodingKey {
             case username
             case displayName = "display_name"
+            case avatarUrl = "avatar_url"
         }
     }
 
@@ -151,7 +156,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, spoiler_shield, updated_at, cover_url, own_series_name, own_series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, started_on, spoiler_shield, updated_at, cover_url, own_series_name, own_series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id
@@ -210,7 +215,7 @@ struct AuroraAPI {
         let userId = try await currentUserId()
         return try await client
             .from("user_books")
-            .select("user_id, status, rating, review, review_has_spoilers, moods, pace, profile:profiles(username, display_name)")
+            .select("user_id, status, rating, review, review_has_spoilers, moods, pace, profile:profiles(username, display_name, avatar_url)")
             .eq("book_id", value: bookId.uuidString)
             .neq("user_id", value: userId.uuidString)
             .not("reviewed_at", operator: .is, value: "null")

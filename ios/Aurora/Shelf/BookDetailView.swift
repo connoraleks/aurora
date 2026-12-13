@@ -1,127 +1,80 @@
 import SwiftUI
 
-/// A book on the reader's shelf: progress, time left, their rating and review, and
-/// what friends thought. Matches the website's book page.
+/// A book in the reader's library. A compact header, then one scroll of cards: where you
+/// are and what to do next, your people, about the book, what readers say, your copy and
+/// your reading log. Matches the website's book page.
 struct BookDetailView: View {
     let api: AuroraAPI
     let entryId: UUID
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
-    @State private var reviews: [FriendReview] = []
-    @State private var showsReview = false
-    @State private var showsLog = false
-    @State private var showsFinishDate = false
-    @State private var showsCoverPicker = false
-    @State private var openBook: LocalBook?
-    @State private var backdrop: UIImage?
-    @State private var events: [ProgressEvent] = []
-    @State private var newShelf = false
-    @State private var confirmRemove = false
-    @State private var showsSeries = false
-    @State private var error: String?
-    @State private var comic: BookComic?
     @Environment(\.dismiss) private var dismiss
+    @State private var model = BookPageModel()
+    @State private var events: [ProgressEvent] = []
+    @State private var comic: BookComic?
+    @State private var backdrop: UIImage?
+    @State private var width: CGFloat = 0
+    @State private var sheet: Sheet?
+    @State private var openBook: LocalBook?
+    @State private var confirmRemove = false
+    @State private var error: String?
+
+    private enum Sheet: String, Identifiable {
+        case review, log, finishDate, cover, series, newShelf, comicKind
+        var id: String { rawValue }
+    }
 
     private var entry: ShelfEntry? { shelf.entry(id: entryId) }
     private var local: LocalBook? { library.books.first { $0.shelfEntryId == entryId } }
+    private var isIssue: Bool { comic?.kind == .issue }
+    private var today: String { shelf.stats?.today ?? FinishDateSheet.localDay.string(from: Date()) }
 
     var body: some View {
-        ScrollView {
-            if let entry {
-                VStack(alignment: .leading, spacing: 20) {
-                    hero(entry)
-                    if entry.status == "reading" { progress(entry) }
-                    ComicPanel(api: api, bookId: entry.bookId, comic: comic) {
-                        await shelf.refresh()
-                        comic = try? await api.comicDetails(bookId: entry.bookId)
-                    }
-                    yourReview(entry)
-                    shelves(entry)
-                    friendsReviews
-                    WhatReadersSayView(api: api, bookId: entry.bookId)
-                    history(entry)
-                    spoilerShield(entry)
-                    ChaptersPanel(api: api, entry: entry)
+        ScrollViewReader { proxy in
+            ScrollView {
+                // Wait for the width, so the page isn't built once narrow and again wide.
+                if let entry, width > 0 {
+                    page(entry, proxy: proxy)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: 1180)
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
             }
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if let entry {
-                    Menu {
-                        statusButtons(entry)
-                        Divider()
-                        Button("Series…", systemImage: "books.vertical") { showsSeries = true }
-                        Link("Open on the web", destination: AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())"))
-                        Button("Remove from library", systemImage: "trash", role: .destructive) { confirmRemove = true }
-                    } label: {
-                        Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
-                    }
-                }
+                if let entry { moreMenu(entry) }
             }
         }
-        .task {
+        .task(id: entryId) {
             guard let entry else { return }
-            reviews = (try? await api.friendsReviews(bookId: entry.bookId)) ?? []
+            async let page: Void = model.load(api: api, bookId: entry.bookId)
             comic = try? await api.comicDetails(bookId: entry.bookId)
             if entry.ownCoverUrl == nil, let local, let image = library.coverImage(for: local) {
                 backdrop = image
             } else if let url = entry.coverUrl.flatMap(URL.init) {
                 backdrop = await CoverLoader.image(for: url)
             }
+            await page
         }
-        .sheet(isPresented: $showsReview) {
-            if let entry {
-                ReviewSheet(
-                    api: api,
-                    entry: entry,
-                    onSaved: { await shelf.refresh() },
-                    // "Never read it?" only makes sense for a book marked read.
-                    onRemoveBook: entry.status == "finished" ? { confirmRemove = true } : nil
-                )
-            }
+        // The log reloads whenever the shelf does (after logging, finishing, undoing).
+        .task(id: shelf.version) {
+            events = (try? await api.progressEvents(shelfEntryId: entryId)) ?? events
         }
-        .sheet(isPresented: $showsLog) {
-            if let entry { LogProgressSheet(api: api, entry: entry) { await shelf.refresh() } }
-        }
-        .sheet(isPresented: $showsSeries) {
-            if let entry { SeriesFixSheet(api: api, entry: entry) { await shelf.refresh() } }
-        }
-        .sheet(isPresented: $showsFinishDate) {
-            if let entry { FinishDateSheet(api: api, entry: entry) { await shelf.refresh() } }
-        }
-        .sheet(isPresented: $showsCoverPicker) {
-            if let entry {
-                CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title,
-                                 onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
-                                 epubCover: local.flatMap(library.coverImage)) {
-                    await shelf.refresh()
-                    if let url = shelf.entry(id: entry.id)?.coverUrl.flatMap(URL.init) {
-                        backdrop = await CoverLoader.image(for: url)
-                    }
-                }
-            }
+        .sheet(item: $sheet) { which in
+            if let entry { sheetContent(which, entry) }
         }
         .fullScreenCover(item: $openBook) { book in
             OpenBookView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
-        }
-        // History reloads whenever the shelf does (after logging, finishing, undoing).
-        .task(id: shelf.version) {
-            events = (try? await api.progressEvents(shelfEntryId: entryId)) ?? events
-        }
-        .sheet(isPresented: $newShelf) {
-            ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
-                try await api.createCollection(name: name, entryId: entryId)
-                await shelf.reloadCollections()
-            }
         }
         .confirmationDialog("Remove this book from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { remove() }
@@ -131,93 +84,589 @@ struct BookDetailView: View {
         .errorAlert($error)
     }
 
-    // MARK: Shelves, history, spoiler shield
+    // MARK: Layout
 
-    private func shelves(_ entry: ShelfEntry) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Shelves").font(Theme.display(20)).foregroundStyle(Theme.ink)
-            if shelf.collections.isEmpty {
-                Text("Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.")
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+    @ViewBuilder
+    private func page(_ entry: ShelfEntry, proxy: ScrollViewProxy) -> some View {
+        switch BookPageLayout(width: width) {
+        case .single:
+            VStack(spacing: 16) {
+                hero(entry, proxy: proxy, wide: false)
+                stateCard(entry)
+                allCards(entry)
             }
-            FlowLayout(spacing: 8) {
-                ForEach(shelf.collections) { c in
-                    let on = c.entryIds.contains(entry.id)
-                    Button {
-                        toggle(c, on: !on)
-                    } label: {
-                        Label(c.name, systemImage: on ? "checkmark" : "plus")
-                    }
-                    .buttonStyle(.smallPill(selected: on))
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                    .accessibilityHint(on ? "Takes the book off this shelf" : "Puts the book on this shelf")
+        case .twoCards:
+            VStack(spacing: 16) {
+                hero(entry, proxy: proxy, wide: true)
+                stateCard(entry)
+                cardColumns(entry)
+            }
+        case .sideBySide(let twoCards):
+            HStack(alignment: .top, spacing: 24) {
+                VStack(spacing: 16) {
+                    hero(entry, proxy: proxy, wide: false)
+                    stateCard(entry)
                 }
-                Button { newShelf = true } label: { Label("New shelf", systemImage: "rectangle.stack.badge.plus") }
-                    .buttonStyle(.smallPill)
+                .frame(width: 360)
+                if twoCards {
+                    cardColumns(entry)
+                } else {
+                    VStack(spacing: 16) { allCards(entry) }
+                }
             }
+        }
+    }
+
+    /// The cards in reading order, for one column.
+    @ViewBuilder
+    private func allCards(_ entry: ShelfEntry) -> some View {
+        peopleCard(entry)
+        aboutCard(entry)
+        readersCard
+        comicCard(entry)
+        copyCard(entry)
+        logCard(entry)
+    }
+
+    /// The same cards dealt into two columns, keeping that order within each.
+    private func cardColumns(_ entry: ShelfEntry) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 16) {
+                peopleCard(entry)
+                readersCard
+                logCard(entry)
+            }
+            .frame(maxWidth: .infinity)
+            VStack(spacing: 16) {
+                aboutCard(entry)
+                comicCard(entry)
+                copyCard(entry)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    // MARK: Header
+
+    private func hero(_ entry: ShelfEntry, proxy: ScrollViewProxy, wide: Bool) -> some View {
+        BookPageHero(
+            title: entry.book.title,
+            authors: entry.book.authors,
+            // Cover art the reader chose beats the EPUB's own cover.
+            coverImage: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
+            coverURL: entry.coverUrl.flatMap(URL.init),
+            kindLabel: comic?.kind.label,
+            model: model,
+            wide: wide,
+            onCover: { sheet = .cover },
+            onRating: { withAnimation { proxy.scrollTo("readers", anchor: .top) } },
+            onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } }
+        )
+        .padding(.bottom, 4)
+    }
+
+    private var webURL: URL {
+        AppConfig.webURL.appending(path: "books/\(entry?.bookId.uuidString.lowercased() ?? "")")
+    }
+
+    private var canSetComicKind: Bool {
+        guard let comic else { return true }
+        return comic.metronSeriesId == nil && comic.createdBy != nil && comic.createdBy == model.me
+    }
+
+    private func moreMenu(_ entry: ShelfEntry) -> some View {
+        let done = entry.status == "finished" || entry.status == "did_not_finish"
+        return Menu {
+            Section { statusButtons(entry) }
+            Section {
+                if done {
+                    Button("Log progress", systemImage: "plus") { sheet = .log }
+                }
+                if !showsReview(entry) {
+                    Button("Rate or review", systemImage: "star") { sheet = .review }
+                }
+                Button("Choose cover art", systemImage: "photo") { sheet = .cover }
+                Button("Series…", systemImage: "books.vertical") { sheet = .series }
+                if canSetComicKind {
+                    Button(comic == nil ? "Mark as a comic…" : "Kind of comic…", systemImage: "text.book.closed") { sheet = .comicKind }
+                }
+            }
+            Section {
+                ShareLink(item: webURL) { Label("Share", systemImage: "square.and.arrow.up") }
+                Link(destination: webURL) { Label("Open on the web", systemImage: "safari") }
+                Button("Remove from library", systemImage: "trash", role: .destructive) { confirmRemove = true }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
+        }
+        .accessibilityLabel("More")
+    }
+
+    // MARK: Where you are
+
+    /// Every book gets the same logging, however it's read: in the app, an audiobook, or a
+    /// paper copy. Reading in the app only adds Continue.
+    private func stateCard(_ entry: ShelfEntry) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            switch entry.status {
+            case "reading": readingState(entry)
+            case "want_to_read": wantState(entry)
+            default: doneState(entry)
+            }
+            if showsReview(entry) {
+                RowDivider()
+                reviewPanel(entry)
+            }
+            actions(entry)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
+    }
+
+    private func showsReview(_ entry: ShelfEntry) -> Bool {
+        entry.status == "finished" || entry.status == "did_not_finish" || entry.rating != nil || entry.review != nil
+    }
+
+    /// "Page 120 of 310", "2h 14m of 8h 2m", or just "read".
+    private func place(_ entry: ShelfEntry) -> String {
+        let last = events.first
+        let totalPages = entry.totalPages ?? model.details?.pageCount
+        let totalSeconds = entry.totalSeconds ?? model.details?.audioSeconds
+        if let page = last?.page, let totalPages, totalPages > 0 { return "Page \(page) of \(totalPages)" }
+        if let seconds = last?.positionSeconds, let totalSeconds, totalSeconds > 0 {
+            return "\(LogProgressSheet.hmWords(seconds)) of \(LogProgressSheet.hmWords(totalSeconds))"
+        }
+        return entry.format == "audiobook" ? "listened" : "read"
+    }
+
+    private func meetingNote(_ entry: ShelfEntry) -> String? {
+        guard entry.status == "reading", let stats = shelf.stats, let estimate = stats.estimate(for: entry.id),
+              let date = model.nextMeeting?.date else { return nil }
+        return BookPageCopy.meetingNote(
+            percentPerDay: estimate.percentPerDay, percent: entry.progressPercent, today: stats.today,
+            meeting: date, timeZone: TimeZone(identifier: stats.timeZone) ?? .current
+        )
+    }
+
+    private func readingState(_ entry: ShelfEntry) -> some View {
+        let estimate = shelf.stats?.estimate(for: entry.id)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(Int(entry.progressPercent.rounded(.down)))%")
+                        .font(Theme.display(38))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.ink)
+                    Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                statusMenu(entry)
+            }
+            AuroraProgressBar(fraction: entry.progressPercent / 100, height: 7)
+            if let estimate {
+                Text(estimateLine(estimate)).font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+            if let meeting = model.nextMeeting {
+                meetingLine(meeting, note: meetingNote(entry))
+            }
+        }
+    }
+
+    private func estimateLine(_ estimate: ReadingStats.FinishEstimate) -> String {
+        if let finish = estimate.finishText(today: today) { return "\(estimate.remaining) · \(finish)" }
+        return estimate.percentPerDay == nil
+            ? "\(estimate.remaining) · log a couple of times to see when you'll finish"
+            : estimate.remaining
+    }
+
+    private func meetingLine(_ meeting: BookMeeting, note: String?) -> some View {
+        let day = meeting.date.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? "soon"
+        let rest = " is \(day)" + (note.map { ". At your pace \($0)." } ?? ".")
+        return NavigationLink(value: ClubRoute.meeting(clubId: meeting.clubId, meetingId: meeting.id)) {
+            (Text(meeting.title).fontWeight(.semibold).foregroundColor(Theme.ink) + Text(rest).foregroundColor(Theme.inkMuted))
+                .font(.footnote)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func wantState(_ entry: ShelfEntry) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("On your list").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                Text(entry.progressPercent >= 1
+                    ? "\(Int(entry.progressPercent.rounded(.down)))% \(entry.format == "audiobook" ? "listened" : "read") so far."
+                    : "Start it whenever you're ready.")
+                    .font(.subheadline).foregroundStyle(Theme.inkMuted)
+            }
+            Spacer(minLength: 0)
+            statusMenu(entry)
+        }
+    }
+
+    private func doneState(_ entry: ShelfEntry) -> some View {
+        let finished = entry.status == "finished"
+        let percent = Int(entry.progressPercent.rounded(.down))
+        let days = events.compactMap { Timestamp.date($0.createdAt) }.map { FinishDateSheet.localDay.string(from: $0) }
+        let span = BookPageCopy.readingSpan(startedOn: entry.startedOn, finishedOn: entry.finishedOn, eventDays: days)
+        let title = finished
+            ? (entry.finishedOn.map { "\(isIssue ? "Read" : "Finished") \(BookPageCopy.shortDay($0, today: today))" } ?? (isIssue ? "Read" : "Finished"))
+            : "Didn't finish"
+        let detail = finished
+            ? (span ?? (isIssue ? "In your read comics" : "In your read books"))
+            : (percent > 0 ? "Stopped at \(percent)%" : "Set aside")
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: finished ? "checkmark" : "minus")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(finished ? Theme.success : Theme.inkMuted)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(finished ? Theme.success.opacity(0.16) : Theme.surfaceSunken))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Theme.display(20)).foregroundStyle(Theme.ink)
+                Text(detail).font(.subheadline).foregroundStyle(Theme.inkMuted)
+            }
+            Spacer(minLength: 0)
+            statusMenu(entry)
+        }
+    }
+
+    /// The status is also where you change it: finished, want to read, didn't finish.
+    private func statusMenu(_ entry: ShelfEntry) -> some View {
+        Menu {
+            statusButtons(entry)
+        } label: {
+            HStack(spacing: 4) {
+                Text(statusLabel(entry.status))
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Theme.surface))
+            .overlay(Capsule().stroke(Theme.line))
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+            .padding(.vertical, -6)
+        }
+        .accessibilityLabel("Status: \(statusLabel(entry.status))")
+        .accessibilityHint("Changes the status")
     }
 
     @ViewBuilder
-    private func history(_ entry: ShelfEntry) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("History").font(Theme.display(20)).foregroundStyle(Theme.ink)
-            if events.isEmpty {
-                Text("Your log entries will show up here.").font(.footnote).foregroundStyle(Theme.inkMuted)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(events) { event in
-                        HStack(alignment: .top, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 4) {
-                                    Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                                    if event.page != nil || event.positionSeconds != nil {
-                                        Text("· \(Int(event.percent.rounded(.down)))%").font(.subheadline).foregroundStyle(Theme.inkFaint)
-                                    }
-                                }
-                                if let chapter = event.chapterLabel {
-                                    Text(chapter).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
-                                }
-                                if let note = event.note, !note.isEmpty {
-                                    Text(note).font(.footnote).foregroundStyle(Theme.inkMuted)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            Text(Timestamp.short(event.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
-                            Button("Undo") { undo(event) }
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Theme.accent)
-                                .accessibilityLabel("Delete this entry")
-                        }
-                        .padding(.vertical, 9)
-                        if event.id != events.last?.id { RowDivider() }
-                    }
-                }
-            }
+    private func statusButtons(_ entry: ShelfEntry) -> some View {
+        let done = entry.status == "finished" || entry.status == "did_not_finish"
+        if entry.status != "reading" {
+            Button(done ? "Reading it again" : "Reading now") { setStatus(entry, "reading") }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassPanel()
+        if entry.status != "want_to_read" {
+            Button("Want to read") { setStatus(entry, "want_to_read") }
+        }
+        if entry.status == "finished" {
+            Button("Change finish date…") { sheet = .finishDate }
+        } else {
+            Button(isIssue ? "Read it today" : "Finished it today") { finishToday(entry) }
+            Button(isIssue ? "Read it before…" : "Finished it before…") { sheet = .finishDate }
+        }
+        if entry.status != "did_not_finish" {
+            Button("Didn't finish") { setStatus(entry, "did_not_finish") }
+        }
     }
 
-    private func spoilerShield(_ entry: ShelfEntry) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle(isOn: Binding(get: { entry.spoilerShield }, set: { on in
-                Task {
-                    await perform($error) { try await api.setSpoilerShield(shelfEntryId: entry.id, on: on) }
-                    await shelf.refresh()
-                }
-            })) {
-                Text("Spoiler shield").font(Theme.display(20)).foregroundStyle(Theme.ink)
-            }
-            .tint(Theme.accent)
-            Text(entry.spoilerShield
-                ? "On. Club discussion past your position stays hidden until you catch up."
-                : "Off. You'll see all club discussion for this book, including what's ahead of you.")
-                .font(.footnote).foregroundStyle(Theme.inkMuted)
+    private func statusLabel(_ status: String) -> String {
+        switch status {
+        case "want_to_read": return "Want to read"
+        case "reading": return "Reading"
+        case "finished": return isIssue ? "Read" : "Finished"
+        case "did_not_finish": return "Didn't finish"
+        default: return status
         }
-        .glassPanel()
+    }
+
+    /// Stars that save on a tap, and the way into the full review.
+    private func reviewPanel(_ entry: ShelfEntry) -> some View {
+        let tags = entry.moods + [entry.pace.map { "\($0) pace" }].compactMap { $0 }
+        let label = entry.status == "finished" ? "Your rating" : "Rate it so far"
+        let stars = QuickRateStars(rating: entry.rating) { rate(entry, $0) }
+        return VStack(alignment: .leading, spacing: 10) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Text(label).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
+                    Spacer(minLength: 8)
+                    stars
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
+                    stars
+                }
+            }
+            if !tags.isEmpty {
+                Text(tags.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkFaint)
+            }
+            if let text = entry.review, !text.isEmpty {
+                Text(text).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(3)
+            }
+            Button(entry.review != nil || !tags.isEmpty ? "Edit review" : "Write a review") { sheet = .review }
+                .buttonStyle(.smallPill)
+        }
+    }
+
+    @ViewBuilder
+    private func actions(_ entry: ShelfEntry) -> some View {
+        switch entry.status {
+        case "reading":
+            VStack(spacing: 10) {
+                if let local {
+                    Button { openBook = local } label: {
+                        Label("Continue reading", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.pillWide)
+                }
+                BookButtonPair {
+                    Button("Log progress") { sheet = .log }
+                        .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary, fullWidth: true))
+                } second: {
+                    Button(isIssue ? "I read it" : "I finished it") { finishToday(entry) }
+                        .buttonStyle(.pillSecondaryWide)
+                }
+            }
+        case "want_to_read":
+            BookButtonPair {
+                if let local {
+                    Button { openBook = local } label: {
+                        Label(entry.progressPercent >= 1 ? "Continue reading" : "Start reading", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.pillWide)
+                } else if isIssue {
+                    // Most issues are read in one sitting: one tap, as well as the usual logging.
+                    Button("I read it") { finishToday(entry) }.buttonStyle(.pillWide)
+                } else {
+                    Button("Start reading") { setStatus(entry, "reading") }.buttonStyle(.pillWide)
+                }
+            } second: {
+                Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
+            }
+        default:
+            if let local {
+                Button { openBook = local } label: {
+                    Label("Open the book", systemImage: "book")
+                }
+                .buttonStyle(.pillSecondaryWide)
+            }
+        }
+    }
+
+    // MARK: Cards
+
+    private func peopleCard(_ entry: ShelfEntry) -> some View {
+        BookPeopleCard(
+            api: api, bookId: entry.bookId, model: model,
+            viewerName: shelf.displayName, viewerAvatar: shelf.avatarUrl,
+            meetingNote: meetingNote(entry)
+        )
+        .id("people")
+    }
+
+    @ViewBuilder
+    private func aboutCard(_ entry: ShelfEntry) -> some View {
+        if let details = model.details, details.hasAbout {
+            BookAboutCard(api: api, bookId: entry.bookId, details: details)
+        } else {
+            // No description or facts to show: the series still gets its line.
+            SeriesLineView(api: api, bookId: entry.bookId, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var readersCard: some View {
+        WhatReadersSayView(ratings: model.ratings).id("readers")
+    }
+
+    /// Catching up on a run, for an issue of a series Metron knows. What kind of comic a
+    /// book is lives in the ••• menu.
+    @ViewBuilder
+    private func comicCard(_ entry: ShelfEntry) -> some View {
+        if let comic, comic.metronSeriesId != nil, comic.kind == .issue {
+            ComicPanel(api: api, bookId: entry.bookId, comic: comic, parts: .catchUp) {
+                await reloadComic(entry)
+            }
+        }
+    }
+
+    private func copyCard(_ entry: ShelfEntry) -> some View {
+        BookPageCard(title: "Your copy") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Shelves").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                if shelf.collections.isEmpty {
+                    Text("Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+                FlowLayout(spacing: 8) {
+                    ForEach(shelf.collections) { collection in
+                        let on = collection.entryIds.contains(entry.id)
+                        Button {
+                            toggle(collection, on: !on)
+                        } label: {
+                            Label(collection.name, systemImage: on ? "checkmark" : "plus")
+                        }
+                        .buttonStyle(.smallPill(selected: on))
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .accessibilityHint(on ? "Takes the book off this shelf" : "Puts the book on this shelf")
+                    }
+                    Button { sheet = .newShelf } label: { Label("New shelf", systemImage: "rectangle.stack.badge.plus") }
+                        .buttonStyle(.smallPill)
+                }
+            }
+            RowDivider()
+            Button { sheet = .cover } label: {
+                copyRow("Cover art", detail: entry.ownCoverUrl == nil ? "The book's cover. Tap to choose another." : "Your pick. Tap to change it.")
+            }
+            .buttonStyle(.plain)
+            RowDivider()
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(isOn: Binding(get: { entry.spoilerShield }, set: { setSpoilerShield(entry, $0) })) {
+                    Text("Spoiler shield").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                }
+                .tint(Theme.accent)
+                Text(entry.spoilerShield
+                    ? "On. Club discussion past your position stays hidden until you catch up."
+                    : "Off. You'll see all club discussion for this book, including what's ahead of you.")
+                    .font(.caption).foregroundStyle(Theme.inkFaint)
+            }
+            RowDivider()
+            NavigationLink {
+                BookChaptersScreen(api: api, entry: entry)
+            } label: {
+                copyRow("Chapters", detail: "Line up pages and audiobook time, so everyone's place matches.")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func copyRow(_ title: String, detail: String) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                Text(detail).font(.caption).foregroundStyle(Theme.inkFaint).multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+        }
+        .frame(minHeight: 40)
+        .contentShape(Rectangle())
+    }
+
+    private func logCard(_ entry: ShelfEntry) -> some View {
+        BookReadingLogCard(events: events, startedOn: entry.startedOn, today: today) { undo($0) }
+    }
+
+    // MARK: Sheets
+
+    @ViewBuilder
+    private func sheetContent(_ which: Sheet, _ entry: ShelfEntry) -> some View {
+        switch which {
+        case .review:
+            ReviewSheet(
+                api: api,
+                entry: entry,
+                onSaved: {
+                    await shelf.refresh()
+                    await model.reloadPeople(api: api, bookId: entry.bookId)
+                },
+                // "Never read it?" only makes sense for a book marked read.
+                onRemoveBook: entry.status == "finished" ? { confirmRemove = true } : nil
+            )
+        case .log:
+            LogProgressSheet(api: api, entry: entry) {
+                await shelf.refresh()
+                await model.reloadPeople(api: api, bookId: entry.bookId)
+            }
+        case .finishDate:
+            FinishDateSheet(api: api, entry: entry) { await shelf.refresh() }
+        case .series:
+            SeriesFixSheet(api: api, entry: entry) { await shelf.refresh() }
+        case .cover:
+            CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title,
+                             onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
+                             epubCover: local.flatMap(library.coverImage)) {
+                await shelf.refresh()
+                if let url = shelf.entry(id: entry.id)?.coverUrl.flatMap(URL.init) {
+                    backdrop = await CoverLoader.image(for: url)
+                }
+            }
+        case .newShelf:
+            ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
+                try await api.createCollection(name: name, entryId: entryId)
+                await shelf.reloadCollections()
+            }
+        case .comicKind:
+            NavigationStack {
+                ScrollView {
+                    ComicPanel(api: api, bookId: entry.bookId, comic: comic, parts: .kind) {
+                        await reloadComic(entry)
+                        sheet = nil
+                    }
+                    .padding(20)
+                }
+                .ambientBackground()
+                .scrollContentBackground(.hidden)
+                .navigationTitle(entry.book.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Close") { sheet = nil } }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    // MARK: Actions
+
+    private func reloadComic(_ entry: ShelfEntry) async {
+        await shelf.refresh()
+        comic = try? await api.comicDetails(bookId: entry.bookId)
+    }
+
+    private func setStatus(_ entry: ShelfEntry, _ status: String) {
+        Task {
+            await perform($error) { try await api.setStatus(shelfEntryId: entry.id, status: status) }
+            await shelf.refresh()
+        }
+    }
+
+    private func finishToday(_ entry: ShelfEntry) {
+        Task {
+            await perform($error) { try await api.finishToday(entry) }
+            await shelf.refresh()
+            await model.reloadPeople(api: api, bookId: entry.bookId)
+        }
+    }
+
+    /// Shows the new rating at once; puts the old one back if it didn't save.
+    private func rate(_ entry: ShelfEntry, _ rating: Int?) {
+        let before = entry.rating
+        shelf.setRating(entryId: entry.id, rating: rating)
+        Task {
+            do {
+                try await api.setRating(shelfEntryId: entry.id, rating: rating)
+                await model.reloadPeople(api: api, bookId: entry.bookId)
+            } catch {
+                shelf.setRating(entryId: entry.id, rating: before)
+                self.error = "Couldn't save your rating. Try again."
+            }
+        }
+    }
+
+    private func setSpoilerShield(_ entry: ShelfEntry, _ on: Bool) {
+        Task {
+            await perform($error) { try await api.setSpoilerShield(shelfEntryId: entry.id, on: on) }
+            await shelf.refresh()
+        }
     }
 
     private func toggle(_ collection: ShelfCollection, on: Bool) {
@@ -246,243 +695,48 @@ struct BookDetailView: View {
             }
         }
     }
+}
 
-    private func hero(_ entry: ShelfEntry) -> some View {
-        VStack(spacing: 16) {
-            BookCoverView(
-                title: entry.book.title,
-                author: entry.book.authors.first,
-                // Cover art the reader chose beats the EPUB's own cover.
-                image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
-                url: entry.coverUrl.flatMap(URL.init),
-                width: 150
-            )
-            Button("Choose cover art") { showsCoverPicker = true }
-                .font(.caption.weight(.medium))
-                .foregroundStyle(Theme.inkMuted)
-            VStack(spacing: 6) {
-                if let comic { Chip(text: comic.kind.label) }
-                Text(entry.book.title)
-                    .font(Theme.display(26))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Theme.ink)
-                Text(entry.book.authors.joined(separator: ", "))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.inkMuted)
-                SeriesLineView(api: api, bookId: entry.bookId)
-                if let rating = entry.rating {
-                    Stars(rating: rating, size: 15)
-                }
-            }
+/// Two buttons side by side when both fit, else one over the other (the folded Duo, large text).
+struct BookButtonPair<First: View, Second: View>: View {
+    let first: First
+    let second: Second
+
+    init(@ViewBuilder _ first: () -> First, @ViewBuilder second: () -> Second) {
+        self.first = first()
+        self.second = second()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
-                if let local {
-                    Button { openBook = local } label: {
-                        Label(entry.progressPercent > 0 ? "Continue · \(Int(entry.progressPercent.rounded()))%" : "Start reading", systemImage: "play.fill")
-                    }
-                    .buttonStyle(.pill)
-                }
-                // Every book gets the same logging, however it's read: in the app, an
-                // audiobook, or a paper copy. Reading in the app only adds Continue.
-                if entry.status != "finished" {
-                    Button("Log progress") { showsLog = true }
-                        .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary))
-                    // Most issues are read in one sitting: one tap, as well as the usual logging.
-                    if comic?.kind == .issue {
-                        Button("Read it") {
-                            Task {
-                                try? await api.finishToday(entry)
-                                await shelf.refresh()
-                            }
-                        }
-                        .buttonStyle(.pillSecondary)
-                    }
-                }
-                // Room for "Read it" on the folded Duo: the status is on the ellipsis menu instead.
-                if !(comic?.kind == .issue && entry.status != "finished" && local != nil) {
-                    // The status is also where you change it: finished, want to read, didn't finish.
-                    Menu {
-                        statusButtons(entry)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(statusLabel(entry.status))
-                            Image(systemName: "chevron.down").font(.caption2.weight(.bold))
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Theme.surface))
-                        .overlay(Capsule().stroke(Theme.line))
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                        .padding(.vertical, -6)
-                    }
-                    .accessibilityLabel("Status: \(statusLabel(entry.status))")
-                    .accessibilityHint("Changes the status")
-                }
+                first
+                second
             }
-            if entry.status == "finished" {
-                Text(FinishDateSheet.describe(entry.finishedOn))
-                    .font(.caption).foregroundStyle(Theme.inkFaint)
+            VStack(spacing: 10) {
+                first
+                second
             }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 12)
-    }
-
-    private func progress(_ entry: ShelfEntry) -> some View {
-        let estimate = shelf.stats?.estimate(for: entry.id)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("\(Int(entry.progressPercent.rounded()))%").font(Theme.display(28)).monospacedDigit().foregroundStyle(Theme.ink)
-                Spacer()
-                if let estimate {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(estimate.remaining).font(.footnote.weight(.semibold)).foregroundStyle(Theme.ink)
-                        if let finish = shelf.stats.flatMap({ estimate.finishText(today: $0.today) }) {
-                            Text(finish).font(.caption).foregroundStyle(Theme.inkMuted)
-                        }
-                    }
-                }
-            }
-            AuroraProgressBar(fraction: entry.progressPercent / 100, height: 6)
-            Text(local == nil
-                ? "Log pages, percent, audiobook time or a chapter."
-                : "Reading in the app logs itself. Listening or reading a paper copy too? Log it here, and the book opens at the furthest spot.")
-                .font(.caption).foregroundStyle(Theme.inkFaint)
-            Button("I finished it", systemImage: "checkmark") {
-                Task {
-                    await perform($error) { try await api.finishToday(entry) }
-                    await shelf.refresh()
-                }
-            }
-            .buttonStyle(.smallPill)
-        }
-        .glassPanel()
-    }
-
-    private func yourReview(_ entry: ShelfEntry) -> some View {
-        let done = entry.status == "finished" || entry.status == "did_not_finish"
-        let hasReview = entry.rating != nil || entry.review != nil || !entry.moods.isEmpty || entry.pace != nil
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(done ? "Your review" : "Rate it so far").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                Spacer()
-                Button(hasReview ? "Edit" : "Add") { showsReview = true }
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
-            }
-            if hasReview {
-                if let rating = entry.rating {
-                    HStack(spacing: 8) {
-                        Stars(rating: rating)
-                        Text(Review.formatStars(rating)).font(.caption).foregroundStyle(Theme.inkMuted)
-                    }
-                }
-                let tags = entry.moods + [entry.pace.map { "\($0) pace" }].compactMap { $0 }
-                if !tags.isEmpty {
-                    Text(tags.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkFaint)
-                }
-                if let text = entry.review {
-                    Text(text).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                }
-            } else {
-                Text(done ? "How was it? A half-star rating, a few moods, or a proper review." : "You can rate and review once you finish, or now if you'd like.")
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
-            }
-        }
-        .glassPanel()
-    }
-
-    @ViewBuilder
-    private var friendsReviews: some View {
-        if !reviews.isEmpty {
-            let avg = Review.averageStars(reviews.map(\.rating))
-            let rated = reviews.filter { $0.rating != nil }.count
-            let moods = Review.topMoods(reviews.map(\.moods))
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("What friends thought").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                    Spacer()
-                    if let avg {
-                        HStack(spacing: 6) {
-                            Stars(rating: Int((avg * 2).rounded()), size: 12)
-                            Text("\(avg, specifier: "%.1f") · \(rated)").font(.caption).foregroundStyle(Theme.inkMuted)
-                        }
-                    }
-                }
-                if !moods.isEmpty {
-                    Text("Mostly \(moods.joined(separator: ", "))").font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
-                ForEach(reviews) { review in
-                    FriendReviewRow(review: review)
-                }
-            }
-            .glassPanel()
-        }
-    }
-
-    @ViewBuilder
-    private func statusButtons(_ entry: ShelfEntry) -> some View {
-        if entry.status == "finished" {
-            Button("Change finish date…") { showsFinishDate = true }
-        } else {
-            Button(comic?.kind == .issue ? "Read it today" : "Finished it today") {
-                Task {
-                    try? await api.finishToday(entry)
-                    await shelf.refresh()
-                }
-            }
-            Button("Read it before…") { showsFinishDate = true }
-        }
-        ForEach(["want_to_read", "reading", "did_not_finish"], id: \.self) { status in
-            if status != entry.status {
-                Button(statusLabel(status)) {
-                    Task {
-                        try? await api.setStatus(shelfEntryId: entry.id, status: status)
-                        await shelf.refresh()
-                    }
-                }
-            }
-        }
-    }
-
-    private func statusLabel(_ status: String) -> String {
-        switch status {
-        case "want_to_read": return "Want to read"
-        case "reading": return "Reading"
-        case "finished": return "Finished"
-        case "did_not_finish": return "Didn't finish"
-        default: return status
         }
     }
 }
 
-struct FriendReviewRow: View {
-    let review: FriendReview
-    @State private var revealed = false
+/// The book's chapter lists on their own screen, reached from "Your copy".
+private struct BookChaptersScreen: View {
+    let api: AuroraAPI
+    let entry: ShelfEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(review.profile.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                Spacer()
-                if let rating = review.rating { Stars(rating: rating, size: 11) }
-            }
-            let tags = review.moods + [review.pace.map { "\($0) pace" }].compactMap { $0 }
-            if !tags.isEmpty {
-                Text(tags.joined(separator: " · ")).font(.caption2).foregroundStyle(Theme.inkFaint)
-            }
-            if let text = review.review {
-                if review.reviewHasSpoilers, !revealed {
-                    Button("Contains spoilers. Show review") { revealed = true }
-                        .font(.caption).foregroundStyle(Theme.inkFaint)
-                } else {
-                    Text(text).font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
-            }
+        ScrollView {
+            ChaptersPanel(api: api, entry: entry)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .readableColumn()
         }
-        .padding(.top, 8)
-        .overlay(alignment: .top) { Divider().overlay(Theme.line) }
+        .ambientBackground()
+        .scrollContentBackground(.hidden)
+        .navigationTitle(entry.book.title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

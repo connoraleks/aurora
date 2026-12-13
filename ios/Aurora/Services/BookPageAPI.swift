@@ -1,0 +1,199 @@
+import Foundation
+import Supabase
+
+/// One of the reader's clubs that has this book (`club_books`; RLS only shows their clubs).
+struct BookClubRead: Decodable, Identifiable {
+    let id: UUID
+    /// "current", "upcoming" or "finished".
+    let status: String
+    let club: Club
+
+    struct Club: Decodable {
+        let id: UUID
+        let name: String
+    }
+}
+
+/// A coming club meeting about the book.
+struct BookMeeting: Decodable, Identifiable {
+    let id: UUID
+    let clubId: UUID
+    let clubBookId: UUID?
+    let title: String
+    let startsAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, title
+        case clubId = "club_id"
+        case clubBookId = "club_book_id"
+        case startsAt = "starts_at"
+    }
+
+    var date: Date? { Timestamp.date(startsAt) }
+}
+
+/// A club and this book, as the "With your people" card shows it. Same as ClubContext on the web.
+struct BookClubContext: Identifiable {
+    let clubBookId: UUID
+    let clubId: UUID
+    let clubName: String
+    let status: String
+    /// Unread discussion comments, for the club's current read.
+    var newComments = 0
+    var meeting: BookMeeting?
+    var race: [RaceRow] = []
+
+    var id: UUID { clubBookId }
+}
+
+extension AuroraAPI {
+    /// Description, genres, year, pages and audiobook length. The website fills the description
+    /// in from Open Library or Google Books the first time anyone opens the book.
+    func bookDetails(bookId: UUID) async throws -> BookDetails {
+        let data = try await webRequest("api/v1/books/\(bookId.uuidString.lowercased())/details")
+        return try JSONDecoder().decode(BookDetails.self, from: data)
+    }
+
+    /// Friends and clubmates who have the book, in the order the page lists them.
+    func bookPeople(bookId: UUID) async throws -> [BookPerson] {
+        struct Params: Encodable { let p_book: UUID }
+        let rows: [BookPerson] = try await client.rpc("book_people", params: Params(p_book: bookId)).execute().value
+        return BookPageCopy.sortPeople(rows)
+    }
+
+    func bookClubReads(bookId: UUID) async throws -> [BookClubRead] {
+        try await client
+            .from("club_books")
+            .select("id, status, club:clubs!inner(id, name)")
+            .eq("book_id", value: bookId.uuidString)
+            .execute()
+            .value
+    }
+
+    /// Coming meetings about any of these club reads, soonest first.
+    func bookMeetings(clubBookIds: [UUID]) async throws -> [BookMeeting] {
+        guard !clubBookIds.isEmpty else { return [] }
+        return try await client
+            .from("meetings")
+            .select("id, club_id, club_book_id, title, starts_at")
+            .in("club_book_id", values: clubBookIds.map(\.uuidString))
+            .gt("starts_at", value: Timestamp.string(Date()))
+            .order("starts_at")
+            .limit(10)
+            .execute()
+            .value
+    }
+
+    /// Everything "With your people" shows about the reader's clubs and this book: which clubs
+    /// have it, their next meeting, where everyone is, and how much discussion is new.
+    func bookClubs(bookId: UUID) async -> [BookClubContext] {
+        guard let reads = try? await bookClubReads(bookId: bookId), !reads.isEmpty else { return [] }
+        let current = reads.filter { $0.status == "current" }
+        async let meetingsLoad = bookMeetings(clubBookIds: reads.filter { $0.status != "finished" }.map(\.id))
+        var cards: [UUID: ClubCard] = [:]
+        var races: [UUID: [RaceRow]] = [:]
+        if !current.isEmpty {
+            // New comments come with the club cards; without them the card still works.
+            async let cardsLoad = clubCards()
+            for read in current {
+                races[read.id] = (try? await clubRace(clubBookId: read.id)) ?? []
+            }
+            cards = await cardsLoad
+        }
+        let meetings = (try? await meetingsLoad) ?? []
+        let order = ["current": 0, "upcoming": 1, "finished": 2]
+        return reads
+            .map { read -> BookClubContext in
+                let card = cards[read.club.id]
+                return BookClubContext(
+                    clubBookId: read.id, clubId: read.club.id, clubName: read.club.name, status: read.status,
+                    newComments: card?.clubBookId == read.id ? (card?.newComments ?? 0) : 0,
+                    meeting: meetings.first { $0.clubBookId == read.id },
+                    race: races[read.id] ?? []
+                )
+            }
+            .sorted { (order[$0.status] ?? 9) < (order[$1.status] ?? 9) }
+    }
+
+    /// One tap on the book page's stars: saves just the rating (1–10, nil clears it), leaving
+    /// moods, pace and the review alone.
+    func setRating(shelfEntryId: UUID, rating: Int?) async throws {
+        struct Update: Encodable {
+            let rating: Int?
+            enum CodingKeys: String, CodingKey { case rating }
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(rating, forKey: .rating) // explicit null clears it
+            }
+        }
+        try await client
+            .from("user_books")
+            .update(Update(rating: rating), returning: .minimal)
+            .eq("id", value: shelfEntryId.uuidString)
+            .execute()
+    }
+}
+
+/// What the book page loads beyond the shelf entry: the book's details, outside ratings,
+/// and the friends, clubmates and clubs that have it. Shared by the page for a book of
+/// yours (BookDetailView) and the one for a book you haven't added (BookPreviewView).
+@MainActor
+@Observable
+final class BookPageModel {
+    private(set) var details: BookDetails?
+    private(set) var ratings: BookRatings?
+    private(set) var people: [BookPerson] = []
+    private(set) var reviews: [FriendReview] = []
+    private(set) var clubs: [BookClubContext] = []
+    private(set) var me: UUID?
+    /// The reader's "hide strong language" setting, for friends' reviews.
+    private(set) var filterProfanity = true
+    /// True once friends and clubs have answered, so "nobody yet" isn't shown while loading.
+    private(set) var peopleLoaded = false
+    private var loadedFor: UUID?
+
+    var headline: BookPageCopy.Headline? { ratings.flatMap(BookPageCopy.headlineRating) }
+
+    /// The next meeting about this book in any of the reader's clubs.
+    var nextMeeting: BookMeeting? {
+        clubs.compactMap(\.meeting).min { $0.startsAt < $1.startsAt }
+    }
+
+    func load(api: AuroraAPI, bookId: UUID) async {
+        guard loadedFor != bookId else { return }
+        loadedFor = bookId
+        // Each part shows as soon as it answers; the outside catalogs can be slow.
+        async let details: Void = loadDetails(api, bookId)
+        async let ratings: Void = loadRatings(api, bookId)
+        async let people: Void = loadPeople(api, bookId)
+        me = try? await api.currentUserId()
+        if let profile = try? await api.editableProfile() { filterProfanity = profile.filterProfanity }
+        _ = await (details, ratings, people)
+    }
+
+    private func loadDetails(_ api: AuroraAPI, _ bookId: UUID) async {
+        details = try? await api.bookDetails(bookId: bookId)
+    }
+
+    private func loadRatings(_ api: AuroraAPI, _ bookId: UUID) async {
+        ratings = try? await api.bookRatings(bookId: bookId)
+    }
+
+    private func loadPeople(_ api: AuroraAPI, _ bookId: UUID) async {
+        async let people = api.bookPeople(bookId: bookId)
+        async let reviews = api.friendsReviews(bookId: bookId)
+        async let clubs = api.bookClubs(bookId: bookId)
+        self.people = (try? await people) ?? []
+        self.reviews = (try? await reviews) ?? []
+        self.clubs = await clubs
+        peopleLoaded = true
+    }
+
+    /// After something changed that this page shows (a rating, a new log): friends and clubs again.
+    func reloadPeople(api: AuroraAPI, bookId: UUID) async {
+        async let ratings = api.bookRatings(bookId: bookId)
+        async let clubs = api.bookClubs(bookId: bookId)
+        if let fresh = try? await ratings { self.ratings = fresh }
+        self.clubs = await clubs
+    }
+}

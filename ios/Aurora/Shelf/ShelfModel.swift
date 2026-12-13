@@ -161,6 +161,13 @@ final class ShelfModel {
         saveSnapshot()
     }
 
+    /// Shows a rating the reader just tapped (the caller saves it) without reloading the shelf.
+    func setRating(entryId: UUID, rating: Int?) {
+        guard let i = entries.firstIndex(where: { $0.id == entryId }) else { return }
+        entries[i].rating = rating
+        saveSnapshot()
+    }
+
     func reloadCollections() async {
         if let fresh = try? await api.myCollections() { collections = fresh }
     }

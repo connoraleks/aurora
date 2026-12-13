@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Where a book opens from a friend's bookcase (or anywhere a book id is all we have): your
-/// own book page when it's on your shelf, else a preview you can add it from.
+/// own book page when it's in your library, else a preview you can add it from.
 struct BookRouteView: View {
     let api: AuroraAPI
     let bookId: UUID
@@ -16,71 +16,59 @@ struct BookRouteView: View {
     }
 }
 
-/// A book that isn't on the reader's shelf: what friends thought, and a way to add it.
+/// A book that isn't in the reader's library: the same header and cards as their own book
+/// page (your people, about the book, what readers say), with a way to add it.
 struct BookPreviewView: View {
     let api: AuroraAPI
     let bookId: UUID
     @Environment(ShelfModel.self) private var shelf
+    @State private var model = BookPageModel()
     @State private var book: BookSummary?
-    @State private var reviews: [FriendReview] = []
+    @State private var comic: BookComic?
     @State private var backdrop: UIImage?
+    @State private var width: CGFloat = 0
     @State private var loaded = false
     @State private var adding = false
     @State private var showsAlreadyRead = false
     @State private var error: String?
 
     var body: some View {
-        ScrollView {
-            if let book {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(spacing: 16) {
-                        BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 150)
-                        VStack(spacing: 6) {
-                            Text(book.title).font(Theme.display(26)).multilineTextAlignment(.center).foregroundStyle(Theme.ink)
-                            Text(book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                            SeriesLineView(api: api, bookId: bookId)
-                        }
-                        addButtons
-                            .disabled(adding)
-                        Text("Not in your library yet.").font(.caption).foregroundStyle(Theme.inkFaint)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 12)
-
-                    if !reviews.isEmpty {
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Text("What friends thought").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                                Spacer()
-                                if let avg = Review.averageStars(reviews.map(\.rating)) {
-                                    Text("\(avg, specifier: "%.1f") stars").font(.caption).foregroundStyle(Theme.inkMuted)
-                                }
-                            }
-                            ForEach(reviews) { FriendReviewRow(review: $0) }
-                        }
-                        .glassPanel()
-                    }
-                    WhatReadersSayView(api: api, bookId: bookId)
+        ScrollViewReader { proxy in
+            ScrollView {
+                if let book, width > 0 {
+                    page(book, proxy: proxy)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: 1180)
+                        .frame(maxWidth: .infinity)
+                } else if loaded, book == nil {
+                    ContentUnavailableView("Book not found", systemImage: "book.closed").padding(.top, 60)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
-            } else if loaded {
-                ContentUnavailableView("Book not found", systemImage: "book.closed").padding(.top, 60)
-            } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .task {
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: webURL) {
+                    Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
+                }
+                .accessibilityLabel("Share")
+            }
+        }
+        .task(id: bookId) {
+            async let page: Void = model.load(api: api, bookId: bookId)
             book = try? await api.book(bookId)
             loaded = true
-            reviews = (try? await api.friendsReviews(bookId: bookId)) ?? []
+            comic = try? await api.comicDetails(bookId: bookId)
             if let url = book?.coverURL { backdrop = await CoverLoader.image(for: url) }
+            await page
         }
         .errorAlert($error)
         .sheet(isPresented: $showsAlreadyRead) {
@@ -88,8 +76,92 @@ struct BookPreviewView: View {
         }
     }
 
+    private var webURL: URL {
+        AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
+    }
+
+    // MARK: Layout
+
+    @ViewBuilder
+    private func page(_ book: BookSummary, proxy: ScrollViewProxy) -> some View {
+        switch BookPageLayout(width: width) {
+        case .single:
+            VStack(spacing: 16) {
+                hero(book, proxy: proxy, wide: false)
+                addCard
+                peopleCard
+                aboutCard
+                readersCard
+            }
+        case .twoCards:
+            VStack(spacing: 16) {
+                hero(book, proxy: proxy, wide: true)
+                addCard
+                cardColumns
+            }
+        case .sideBySide(let twoCards):
+            HStack(alignment: .top, spacing: 24) {
+                VStack(spacing: 16) {
+                    hero(book, proxy: proxy, wide: false)
+                    addCard
+                }
+                .frame(width: 360)
+                if twoCards {
+                    cardColumns
+                } else {
+                    VStack(spacing: 16) {
+                        peopleCard
+                        aboutCard
+                        readersCard
+                    }
+                }
+            }
+        }
+    }
+
+    private var cardColumns: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 16) {
+                peopleCard
+                readersCard
+            }
+            .frame(maxWidth: .infinity)
+            VStack(spacing: 16) { aboutCard }
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func hero(_ book: BookSummary, proxy: ScrollViewProxy, wide: Bool) -> some View {
+        BookPageHero(
+            title: book.title,
+            authors: book.authors,
+            coverURL: book.coverURL,
+            kindLabel: comic?.kind.label,
+            model: model,
+            wide: wide,
+            onRating: { withAnimation { proxy.scrollTo("readers", anchor: .top) } },
+            onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } }
+        )
+        .padding(.bottom, 4)
+    }
+
+    // MARK: Cards
+
+    private var addCard: some View {
+        VStack(spacing: 12) {
+            addButtons.disabled(adding)
+            Text("Add it to log your progress, however you're reading it, or to your history if you've already read it.")
+                .font(.caption)
+                .foregroundStyle(Theme.inkFaint)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .glassPanel()
+    }
+
     /// Want to read, reading now, or already read. One row when there's room; on the folded
-    /// Duo (~380pt beside the status column) the first two share a row over a wide third.
+    /// Duo the first two share a row over a wide third.
     private var addButtons: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
@@ -98,14 +170,35 @@ struct BookPreviewView: View {
                 Button("Already read") { showsAlreadyRead = true }.buttonStyle(.pillSecondary)
             }
             VStack(spacing: 10) {
-                HStack(spacing: 10) {
+                BookButtonPair {
                     Button("Want to read") { add("want_to_read") }.buttonStyle(.pillWide)
+                } second: {
                     Button("Reading now") { add("reading") }.buttonStyle(.pillSecondaryWide)
                 }
                 Button("Already read") { showsAlreadyRead = true }.buttonStyle(.pillSecondaryWide)
             }
             .frame(maxWidth: 400)
         }
+    }
+
+    private var peopleCard: some View {
+        BookPeopleCard(api: api, bookId: bookId, model: model, viewerName: shelf.displayName, viewerAvatar: shelf.avatarUrl)
+            .id("people")
+    }
+
+    @ViewBuilder
+    private var aboutCard: some View {
+        if let details = model.details, details.hasAbout {
+            BookAboutCard(api: api, bookId: bookId, details: details)
+        } else {
+            // No description or facts to show: the series still gets its line.
+            SeriesLineView(api: api, bookId: bookId, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var readersCard: some View {
+        WhatReadersSayView(ratings: model.ratings).id("readers")
     }
 
     private func add(_ status: String) {

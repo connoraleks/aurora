@@ -5,14 +5,17 @@ import { cache } from "react";
 import { cleanDescription, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
 import { genre, genresFromSubjects } from "@/domain/genres";
 import { loadBookRatings, type BookRatings } from "@/lib/discovery";
+import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
 
 const TIMEOUT_MS = 5000;
 
 async function getJson(url: string): Promise<unknown> {
+  // Open Library lookups share one polite client (request limits, who we are).
+  if (new URL(url).host === "openlibrary.org") return openLibraryJson(url, { timeoutMs: TIMEOUT_MS });
   const res = await fetch(url, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { Accept: "application/json", "User-Agent": "Aurora/0.1 (book club app)" },
+    headers: { Accept: "application/json", "User-Agent": catalogUserAgent() },
     next: { revalidate: 86_400 },
   });
   if (!res.ok) throw new Error(`${new URL(url).host} responded ${res.status}`);
@@ -25,6 +28,8 @@ export interface BookDetails {
   genres: { slug: string; label: string }[];
   publishedYear: number | null;
   pageCount: number | null;
+  /** Length of the audiobook edition the chapter times come from, when one is known. */
+  audioSeconds: number | null;
 }
 
 interface DetailsRow {
@@ -36,13 +41,14 @@ interface DetailsRow {
   description: string | null;
   published_year: number | null;
   page_count: number | null;
+  audio_seconds: number | null;
   description_source?: DescriptionSource | null;
   details_checked_at?: string | null;
   subjects?: string[] | null;
   subjects_checked_at?: string | null;
 }
 
-const BASE = "id, title, authors, isbn13, open_library_id, description, published_year, page_count";
+const BASE = "id, title, authors, isbn13, open_library_id, description, published_year, page_count, audio_seconds";
 
 const labels = (slugs: readonly string[] | null | undefined) =>
   (slugs ?? []).flatMap((slug) => {
@@ -141,6 +147,7 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
     genres: labels(subjects).slice(0, 3),
     publishedYear: book.published_year,
     pageCount: book.page_count,
+    audioSeconds: book.audio_seconds,
   };
 }
 
