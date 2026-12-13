@@ -1,0 +1,272 @@
+import Foundation
+import Observation
+import ReaderKit
+import UIKit
+
+/// How many pages show at once.
+enum ComicSpreadMode: String, CaseIterable, Identifiable {
+    /// Two side by side when the screen is wider than tall (landscape, the unfolded Duo).
+    case auto
+    case single
+    case double
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .auto: "Auto"
+        case .single: "One page"
+        case .double: "Two pages"
+        }
+    }
+}
+
+/// The comic reader's settings, shared by every comic on this phone (the reading
+/// direction is per comic, on `LocalComic`).
+struct ComicPreferences: Equatable {
+    var spreadMode: ComicSpreadMode = .auto
+    /// Trim plain white or black margins so the art fills the screen.
+    var cropBorders = false
+    /// Show the cover alone, so later pages pair the way the printed comic does.
+    var coverAlone = true
+    var keepAwake = true
+
+    private static let key = "comicReader.preferences"
+
+    static func load() -> ComicPreferences {
+        var prefs = ComicPreferences()
+        guard let dict = UserDefaults.standard.dictionary(forKey: key) else { return prefs }
+        if let raw = dict["spreadMode"] as? String, let mode = ComicSpreadMode(rawValue: raw) { prefs.spreadMode = mode }
+        if let crop = dict["cropBorders"] as? Bool { prefs.cropBorders = crop }
+        if let cover = dict["coverAlone"] as? Bool { prefs.coverAlone = cover }
+        if let awake = dict["keepAwake"] as? Bool { prefs.keepAwake = awake }
+        return prefs
+    }
+
+    func save() {
+        UserDefaults.standard.set([
+            "spreadMode": spreadMode.rawValue,
+            "cropBorders": cropBorders,
+            "coverAlone": coverAlone,
+            "keepAwake": keepAwake,
+        ], forKey: Self.key)
+    }
+}
+
+/// State for one open comic: the file, the page showing, how pages pair up, and the
+/// same progress syncing, reading sessions and "reading now" as the book reader.
+@MainActor
+@Observable
+final class ComicReaderModel {
+    enum LoadState {
+        case loading
+        case ready(ComicDocument)
+        case failed(String)
+    }
+
+    let bookId: UUID
+    private(set) var loadState: LoadState = .loading
+    private(set) var title: String
+    /// The page showing (0-based); with two pages showing, the later one.
+    private(set) var page: Int
+    private(set) var pageCount: Int
+    private(set) var spreads: [[Int]] = []
+    private(set) var rightToLeft: Bool
+    var preferences = ComicPreferences.load() {
+        didSet {
+            preferences.save()
+            UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            relayout()
+        }
+    }
+
+    /// The reader's screen size, to decide Auto's one or two pages.
+    @ObservationIgnored private var viewSize: CGSize = .zero
+    @ObservationIgnored private var widePages: Set<Int> = []
+    @ObservationIgnored private(set) var document: ComicDocument?
+    /// Full pages, and small ones for the thumbnail strip.
+    @ObservationIgnored private(set) var pageCache: ComicPageCache?
+    @ObservationIgnored private(set) var thumbnailCache: ComicPageCache?
+    @ObservationIgnored private let library: LibraryStore
+    @ObservationIgnored private let sessions: SessionLog
+    @ObservationIgnored private let syncer: ProgressSyncer?
+    @ObservationIgnored private let api: AuroraAPI?
+    @ObservationIgnored private var reading: ReadingSession?
+    @ObservationIgnored private var lastActivity = Date()
+    private static let sessionIdleGap: TimeInterval = 10 * 60
+
+    init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?) {
+        bookId = book.id
+        title = book.title
+        page = book.comic?.page ?? 0
+        pageCount = book.comic?.pageCount ?? 0
+        rightToLeft = book.comic?.rightToLeft ?? false
+        self.library = library
+        self.sessions = sessions
+        self.api = api
+        syncer = api.map { ProgressSyncer(api: $0, library: library, bookId: book.id) }
+    }
+
+    var percent: Double { ComicLayout.percent(page: page, pageCount: pageCount) }
+    var isLinked: Bool { library.book(id: bookId)?.isLinked ?? false }
+    var showsTwoUp: Bool {
+        switch preferences.spreadMode {
+        case .single: false
+        case .double: true
+        case .auto: ComicLayout.prefersTwoUp(viewSize: viewSize)
+        }
+    }
+
+    /// "Page 12 of 24", or "Pages 12–13 of 24" with two showing.
+    var pageText: String {
+        guard pageCount > 0 else { return "" }
+        let spread = spreads.isEmpty ? [page] : spreads[ComicLayout.spreadIndex(of: page, in: spreads)]
+        if spread.count == 2 { return "Pages \(spread[0] + 1)–\(spread[1] + 1) of \(pageCount)" }
+        return "Page \(page + 1) of \(pageCount)"
+    }
+
+    func load() async {
+        guard case .loading = loadState, let book = library.book(id: bookId) else { return }
+        do {
+            let document = try await ComicOpener.open(library.fileURL(for: book))
+            self.document = document
+            pageCache = ComicPageCache(document: document)
+            thumbnailCache = ComicPageCache(document: document, countLimit: 300)
+            pageCount = document.pageCount
+            page = min(max(0, resolveStartPage(book)), document.pageCount - 1)
+            library.update(bookId) {
+                $0.lastOpenedAt = Date()
+                $0.comic?.pageCount = document.pageCount
+                $0.pendingShelfPercent = nil
+            }
+            relayout()
+            loadState = .ready(document)
+            UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            // Find the wide (two-page) spreads without holding up the first page.
+            Task {
+                let wide = await Task.detached(priority: .utility) { document.widePages() }.value
+                widePages = wide
+                relayout()
+            }
+        } catch {
+            loadState = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Opens at the saved page, or at progress logged elsewhere when it's ahead (read on
+    /// another phone, say) or was set back by hand.
+    private func resolveStartPage(_ book: LocalBook) -> Int {
+        let saved = book.comic?.page ?? 0
+        guard let target = book.pendingShelfPercent, let count = book.comic?.pageCount, count > 0 else { return saved }
+        return ComicLayout.page(atPercent: target, pageCount: count)
+    }
+
+    func setViewSize(_ size: CGSize) {
+        guard size != viewSize, size.width > 0, size.height > 0 else { return }
+        let before = showsTwoUp
+        viewSize = size
+        if before != showsTwoUp || spreads.isEmpty { relayout() }
+    }
+
+    private func relayout() {
+        guard pageCount > 0 else { return }
+        let next = ComicLayout.spreads(
+            pageCount: pageCount,
+            twoUp: showsTwoUp,
+            coverAlone: preferences.coverAlone,
+            widePages: widePages
+        )
+        if next != spreads { spreads = next }
+    }
+
+    // MARK: - Moving
+
+    @ObservationIgnored weak var controller: ComicPagesController?
+
+    /// From the thumbnails or the slider.
+    func jump(toPage target: Int) {
+        guard pageCount > 0 else { return }
+        controller?.jump(toPage: min(max(0, target), pageCount - 1))
+    }
+
+    /// The page controller settled on a spread.
+    func showing(spread index: Int) {
+        guard spreads.indices.contains(index), let last = spreads[index].last else { return }
+        guard last != page else { return }
+        page = last
+        let now = Date()
+        touchSession(at: now)
+        let percent = percent
+        library.update(bookId) {
+            $0.comic?.page = last
+            $0.percent = percent
+            $0.chapter = nil
+        }
+        syncer?.positionChanged()
+    }
+
+    func toggleDirection() {
+        rightToLeft.toggle()
+        let rtl = rightToLeft
+        library.update(bookId) { $0.comic?.rightToLeft = rtl }
+    }
+
+    // MARK: - Lifecycle
+
+    func flush() {
+        syncer?.positionChanged(force: true)
+        endSession()
+        endPresence()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func resume() {
+        if case .ready = loadState { UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake }
+        pingPresence()
+    }
+
+    private var presenceBookId: UUID? { library.book(id: bookId)?.auroraBookId }
+
+    /// "Reading now" for friends while the comic is open, as in the book reader.
+    func keepPresence() async {
+        guard api != nil, presenceBookId != nil else { return }
+        while !Task.isCancelled {
+            if UIApplication.shared.applicationState == .active { pingPresence() }
+            try? await Task.sleep(for: .seconds(ReadingNow.heartbeatSeconds))
+        }
+    }
+
+    private func pingPresence() {
+        guard let api, let id = presenceBookId else { return }
+        Task { try? await api.setReadingNow(bookId: id) }
+    }
+
+    private func endPresence() {
+        guard let api, presenceBookId != nil else { return }
+        Task { try? await api.setReadingNow(bookId: nil) }
+    }
+
+    private func touchSession(at now: Date) {
+        if let current = reading, now.timeIntervalSince(lastActivity) > Self.sessionIdleGap {
+            sessions.upsert(current)
+            reading = nil
+        }
+        lastActivity = now
+        if var current = reading {
+            current.endedAt = now
+            current.endPercent = percent
+            reading = current
+        } else {
+            reading = ReadingSession(id: UUID(), bookId: bookId, startedAt: now, endedAt: now, startPercent: percent, endPercent: percent)
+        }
+    }
+
+    private func endSession() {
+        guard var current = reading else { return }
+        let tail = min(Date().timeIntervalSince(lastActivity), 5 * 60)
+        current.endedAt = lastActivity.addingTimeInterval(tail)
+        current.endPercent = percent
+        sessions.upsert(current)
+        reading = nil
+    }
+}
