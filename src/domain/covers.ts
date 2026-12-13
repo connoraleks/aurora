@@ -222,6 +222,15 @@ export function rankEditions(editions: Edition[], workTitle: string, lang: strin
     );
 }
 
+/**
+ * Whether a cover of this size is book-shaped. Books run about 2:3; a wraparound scan (front,
+ * spine and back) or a square audiobook tile is wider than 4:5. Unknown sizes pass.
+ */
+export function isPortraitCover(size: { width: number; height: number } | null): boolean {
+  if (!size || size.width <= 0 || size.height <= 0) return true;
+  return size.width / size.height <= 0.8;
+}
+
 /** The edition whose cover to use automatically, or null when none is safe to pick. */
 export function pickEdition(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers): Edition | null {
   const best = rankEditions(editions, workTitle, lang, workCovers)[0];
