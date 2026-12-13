@@ -39,6 +39,8 @@ struct SettingsView: View {
     @State private var isExportingGoodreads = false
     @State private var showsDelete = false
     @State private var showsPassword = false
+    /// Open reports, when this account runs Book Worms; nil for everyone else.
+    @State private var operatorReports: Int?
     @State private var saveTask: Task<Void, Never>?
     @State private var genreSaveTask: Task<Void, Never>?
 
@@ -56,6 +58,7 @@ struct SettingsView: View {
                 NotificationSettingsSection(api: api)
                 privacySection
                 accountSection
+                aboutSection
             }
             .scrollContentBackground(.hidden)
             .background(AmbientBackground())
@@ -273,6 +276,46 @@ struct SettingsView: View {
         } footer: {
             Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
         }
+    }
+
+    /// Help, the rules, where the book data comes from, and (for the people who run Book
+    /// Worms) the reports inbox on the website.
+    private var aboutSection: some View {
+        Section {
+            if let operatorReports {
+                Link(destination: AppConfig.webURL.appending(path: "reports")) {
+                    LabeledContent("Reports inbox", value: operatorReports == 0 ? "All clear" : "\(operatorReports) waiting")
+                }
+            }
+            if let mail = URL(string: "mailto:\(AppConfig.supportEmail)") {
+                Link(destination: mail) { LabeledContent("Contact support", value: AppConfig.supportEmail) }
+            }
+            Link("Help and support", destination: AppConfig.webURL.appending(path: "support"))
+                .task { operatorReports = await api.operatorOpenReports() }
+            Link("Terms of Use", destination: AppConfig.webURL.appending(path: "terms"))
+            Link("Privacy policy", destination: AppConfig.webURL.appending(path: "privacy"))
+            NavigationLink("Book data credits") {
+                List {
+                    Section {
+                        ForEach(AppConfig.dataCredits, id: \.name) { credit in
+                            Link(credit.name, destination: credit.url)
+                        }
+                    } footer: {
+                        Text("Book Worms doesn't have its own catalogue. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors.")
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .background(AmbientBackground())
+                .navigationTitle("Book data")
+            }
+        } header: {
+            Text("About")
+        } footer: {
+            if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                Text("Book Worms \(version)")
+            }
+        }
+        .tint(Theme.ink)
     }
 
     // MARK: Bindings

@@ -52,3 +52,18 @@ it("gives short ages", () => {
   expect(shortAge("2026-12-13T10:00:00Z", now)).toBe("2h");
   expect(shortAge("2026-12-10T12:00:00Z", now)).toBe("3d");
 });
+
+describe("reports for the people who run Book Worms", () => {
+  it("always pushes and emails, whatever the settings", () => {
+    const off = notifyPrefs({ clubs: { push: false, email: false } });
+    expect(wants(off, "report", "push")).toBe(true);
+    expect(wants(off, "report", "email")).toBe(true);
+  });
+
+  it("points at the inbox and names the reason", () => {
+    const one = describeNotification({ kind: "report", club_id: null, subject_id: null, data: { count: 1, reason: "hate", subject_type: "comment" } });
+    expect(one).toEqual({ title: "New report about a comment", body: "Reason: Hate speech. Review it within 24 hours.", href: "/reports" });
+    const many = describeNotification({ kind: "report", club_id: null, subject_id: null, data: { count: 3, reason: "spam", subject_type: "user" } });
+    expect(many.title).toBe("3 new reports to review");
+  });
+});

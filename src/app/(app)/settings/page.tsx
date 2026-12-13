@@ -7,7 +7,8 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPassword } from "@/domain/auth";
 import { notifyPrefs } from "@/domain/notifications";
-import { getMyProfile, getMySettings } from "@/lib/data";
+import { DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
+import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } from "@/lib/data";
 import { getNotifySettings } from "@/lib/notifications";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { DeleteAccount } from "./delete-account";
@@ -25,10 +26,18 @@ const SECTIONS = [
   ["privacy", "Privacy"],
   ["import", "Import"],
   ["account", "Account"],
+  ["about", "About"],
 ] as const;
 
 export default async function SettingsPage() {
-  const [profile, settings, viewer, notify] = await Promise.all([getMyProfile(), getMySettings(), getViewer(), getNotifySettings()]);
+  const [profile, settings, viewer, notify, operator, openReports] = await Promise.all([
+    getMyProfile(),
+    getMySettings(),
+    getViewer(),
+    getNotifySettings(),
+    isOperator(),
+    countOperatorOpenReports(),
+  ]);
   if (!profile || !viewer) return null;
 
   const year = new Date().getFullYear();
@@ -145,6 +154,11 @@ export default async function SettingsPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {operator && (
+              <Link href="/reports" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">
+                Reports inbox{openReports > 0 ? ` (${openReports})` : ""}
+              </Link>
+            )}
             <Link href="/whats-new" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">
               What&apos;s new
             </Link>
@@ -170,6 +184,46 @@ export default async function SettingsPage() {
           </div>
 
           <DeleteAccount username={profile.username} />
+        </CardBody>
+      </Card>
+
+      <Card id="about" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>About</CardTitle>
+        </CardHeader>
+        <CardBody className="flex flex-col gap-4 text-sm text-ink-muted">
+          <p>
+            Need help, or want to tell us something? Email{" "}
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-ink underline underline-offset-4">
+              {SUPPORT_EMAIL}
+            </a>
+            .
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["/support", "Support"],
+                ["/terms", "Terms of Use"],
+                ["/privacy", "Privacy"],
+              ] as const
+            ).map(([href, label]) => (
+              <Link key={href} href={href} className="glass rounded-full px-4 py-2 font-medium text-ink hover:bg-surface-sunken">
+                {label}
+              </Link>
+            ))}
+          </div>
+          <p>
+            Book data from{" "}
+            {DATA_CREDITS.map((c, i) => (
+              <span key={c.name}>
+                {i > 0 && (i === DATA_CREDITS.length - 1 ? " and " : ", ")}
+                <a href={c.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                  {c.name}
+                </a>
+              </span>
+            ))}
+            . Covers and descriptions belong to their publishers and authors.
+          </p>
         </CardBody>
       </Card>
     </div>

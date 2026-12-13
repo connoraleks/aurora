@@ -1203,6 +1203,46 @@ export async function getClubReports(clubId: string): Promise<{ reports: ReportR
   return { reports, comments };
 }
 
+export interface OperatorReport {
+  id: string;
+  subject_type: "user" | "comment" | "club" | "meeting";
+  subject_id: string;
+  reason: string;
+  details: string | null;
+  status: "open" | "actioned" | "dismissed";
+  resolution_note: string | null;
+  created_at: string;
+  reporter_name: string | null;
+  club_id: string | null;
+  club_name: string | null;
+  target_user_id: string | null;
+  target_name: string | null;
+  target_username: string | null;
+  content: string | null;
+  content_gone: boolean;
+}
+
+/** Whether the signed-in person runs Book Worms. */
+export async function isOperator(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("is_operator");
+  return data === true;
+}
+
+/** Every report, open first, for the people who run Book Worms. Null for anyone else. */
+export async function getOperatorReports(): Promise<OperatorReport[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("operator_reports", { p_limit: 200 });
+  if (error) return null;
+  return (data ?? []) as OperatorReport[];
+}
+
+export async function countOperatorOpenReports(): Promise<number> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("operator_open_report_count");
+  return typeof data === "number" ? data : 0;
+}
+
 export async function countOpenReports(clubId: string): Promise<number> {
   const supabase = await createClient();
   const { count } = await supabase

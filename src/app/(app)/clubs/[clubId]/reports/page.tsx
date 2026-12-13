@@ -6,20 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { REPORT_REASONS as REASON } from "@/domain/notifications";
 import { getClub, getClubReports } from "@/lib/data";
 import { resolveReportAction } from "../../../friends/actions";
 
 export const metadata: Metadata = { title: "Reports" };
-
-const REASON: Record<string, string> = {
-  spam: "Spam",
-  harassment: "Harassment",
-  hate: "Hate speech",
-  sexual: "Sexual content",
-  spoilers: "Unmarked spoilers",
-  piracy: "Piracy",
-  other: "Other",
-};
 
 const when = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -34,7 +25,7 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
       <PageHeader
         eyebrow={club.name}
         title="Reports"
-        description="Reports members made about comments and meetings in this club. Reports about people or whole clubs go to the Aurora team."
+        description="Reports members made about comments and meetings in this club. Reports about people or whole clubs go to the Book Worms team."
       />
       {reports.length === 0 ? (
         <EmptyState title="All clear">Nothing has been reported.</EmptyState>

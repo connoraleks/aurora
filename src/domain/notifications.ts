@@ -23,6 +23,7 @@ export const NOTIFICATION_KINDS = [
   "club_read",
   "member_joined",
   "cheer",
+  "report",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -79,6 +80,9 @@ export function notifyPrefs(stored: unknown): NotifyPrefs {
 }
 
 export function wants(prefs: NotifyPrefs, kind: string, channel: NotifyChannel): boolean {
+  // Reports only go to the people who run Book Worms, who have to act on them within a day:
+  // always pushed and emailed, whatever their settings.
+  if (kind === "report") return true;
   return prefs[categoryOf(kind)][channel];
 }
 
@@ -116,6 +120,8 @@ export interface NotificationData {
   status?: string;
   from_vote?: boolean;
   emoji?: string;
+  reason?: string;
+  subject_type?: string;
 }
 
 export interface DescribeOptions {
@@ -130,6 +136,16 @@ export interface NotificationText {
   /** Where tapping it goes (a path on the website; the app maps it to a screen). */
   href: string;
 }
+
+export const REPORT_REASONS: Record<string, string> = {
+  spam: "Spam",
+  harassment: "Harassment",
+  hate: "Hate speech",
+  sexual: "Sexual content",
+  spoilers: "Unmarked spoilers",
+  piracy: "Piracy",
+  other: "Other",
+};
 
 const CHEER_EMOJI: Record<string, string> = { clap: "👏", fire: "🔥", party: "🎉" };
 
@@ -237,6 +253,14 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         title: who <= 1 ? `${emoji}${actor} cheered your reading` : `${emoji}${actor} and ${others(who - 1)} cheered your reading`,
         body: d.book_title ?? null,
         href: d.book_id ? `/books/${d.book_id}` : "/home",
+      };
+    }
+    case "report": {
+      const about = d.subject_type === "user" ? "a person" : d.subject_type ? `a ${d.subject_type}` : "something";
+      return {
+        title: count <= 1 ? `New report about ${about}` : `${count} new reports to review`,
+        body: count <= 1 && d.reason ? `Reason: ${REPORT_REASONS[d.reason] ?? d.reason}. Review it within 24 hours.` : "Review them within 24 hours.",
+        href: "/reports",
       };
     }
     default:

@@ -1,0 +1,73 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LegalPage, LegalSection as Section, MailLink } from "@/components/legal";
+import { DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
+
+export const metadata: Metadata = { title: "Support" };
+
+/** Help and contact. This is the Support URL on the App Store. */
+export default function SupportPage() {
+  return (
+    <LegalPage title="Support">
+      <Section title="Get in touch">
+        Email <MailLink email={SUPPORT_EMAIL} /> with questions, problems or ideas. A person reads every message.
+      </Section>
+
+      <Section title="Report something">
+        To report a person, club, comment or meeting, use Report in its menu inside the app. Reports are reviewed
+        within 24 hours. You can also block anyone from their profile. If you can&rsquo;t get to the app, email us.
+      </Section>
+
+      <Section title="Common questions">
+        <dl className="flex flex-col gap-4">
+          <Faq q="How do I sign in?">
+            With Apple, Google, or your email. With email we send a 6-digit code; you can add a password afterwards
+            so you don&rsquo;t need a code next time.
+          </Faq>
+          <Faq q="How do I join my friends' club?">
+            Ask them for the club&rsquo;s invite link and open it, or enter the invite code under Clubs.
+          </Faq>
+          <Faq q="Can I log books I read on Kindle, Audible or paper?">
+            Yes. Add the book to your library and log pages, percent, chapters or audiobook time, however you read.
+          </Faq>
+          <Faq q="Where do my ebook files go?">
+            Nowhere. Files you open in the iPhone reader stay on your phone and are never uploaded or shared.
+          </Faq>
+          <Faq q="How do I delete my account?">
+            Settings → Account → Delete account, on the website or in the iPhone app. It removes your profile,
+            library and progress straight away.
+          </Faq>
+        </dl>
+      </Section>
+
+      <Section title="Book data">
+        <p>Book Worms doesn&rsquo;t have its own catalogue. Thank you to:</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {DATA_CREDITS.map((c) => (
+            <li key={c.name}>
+              <a href={c.url} className="underline underline-offset-4" rel="noreferrer" target="_blank">
+                {c.name}
+              </a>{" "}
+              for {c.what}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2">Covers and descriptions belong to their publishers and authors.</p>
+      </Section>
+
+      <Section title="More">
+        <Link href="/terms" className="underline underline-offset-4">Terms of Use</Link> ·{" "}
+        <Link href="/privacy" className="underline underline-offset-4">Privacy</Link>
+      </Section>
+    </LegalPage>
+  );
+}
+
+function Faq({ q, children }: { q: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="font-medium text-ink">{q}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
