@@ -45,6 +45,11 @@ enum ShowcaseDriver {
             return [.wait(2), .scroll(620, 0.6)]
         case "discussion-more":
             return [.wait(2), .scroll(650, 0.6)]
+        // The book page, further down: the cards under the header, and the bottom of the page.
+        case "book-more":
+            return [.wait(2.5), .scroll(600, 0.6)]
+        case "book-end":
+            return [.wait(2.5), .scroll(4000, 0.8)]
         // Timing runs: launch with `-showcaseLatency 90,1000` (see Showcase.latency) and read the
         // times off showcase-requests.log. PERF lines are the app's own marks (Perf.mark).
         case "perf-log":

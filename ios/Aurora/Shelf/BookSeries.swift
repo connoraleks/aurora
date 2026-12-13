@@ -68,11 +68,13 @@ extension AuroraAPI {
 struct SeriesLineView: View {
     let api: AuroraAPI
     let bookId: UUID
+    /// Centered under a title, or leading inside a card.
+    var alignment: HorizontalAlignment = .center
     @State private var info: BookSeriesInfo?
     @State private var siblings: [SeriesSibling] = []
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: alignment, spacing: 8) {
             if let info, let label = info.label {
                 HStack(spacing: 6) {
                     Text(label)
@@ -83,7 +85,7 @@ struct SeriesLineView: View {
                 }
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
-                .multilineTextAlignment(.center)
+                .multilineTextAlignment(alignment == .leading ? .leading : .center)
                 if !siblings.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {

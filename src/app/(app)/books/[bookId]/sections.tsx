@@ -1,0 +1,441 @@
+import Link from "next/link";
+import { RaceLine, type RacePerson } from "@/components/race-line";
+import { ReportButton } from "@/components/report-button";
+import { ShareLinkButton } from "@/components/share-link-button";
+import { Stars } from "@/components/star-rating";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DESCRIPTION_SOURCE_LABEL,
+  compactCount,
+  headlineRating,
+  pagesDelta,
+  peopleSummary,
+  personLine,
+  personNote,
+  type BookPerson,
+} from "@/domain/book-page";
+import { displayText } from "@/domain/moderation";
+import { formatDuration } from "@/domain/progress";
+import type { RaceRow } from "@/domain/race";
+import { cn } from "@/lib/cn";
+import { getBookDetails, getBookPeople, getBookRatings } from "@/lib/book-details";
+import type { BookReview, ProgressEventRow } from "@/lib/data";
+import { deleteProgressEventAction } from "../actions";
+import { Description } from "./description";
+
+/** One of the page's cards: a heading, an optional note beside it, and its content. */
+export function Section({
+  id,
+  title,
+  aside,
+  className,
+  children,
+}: {
+  id?: string;
+  title: string;
+  aside?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card id={id} className={cn("flex scroll-mt-24 flex-col gap-3 p-5", className)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="font-display text-lg font-semibold tracking-tight text-ink">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+const Rule = () => <div className="h-px bg-line" />;
+
+function Icon({ d, className }: { d: string; className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={cn("size-4 shrink-0", className)} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} />
+    </svg>
+  );
+}
+
+const ICON = {
+  chat: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-4 3.5V17H6a2 2 0 0 1-2-2z",
+  calendar: "M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M9 3v4M15 3v4",
+  people: "M9 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.7-5 6-5s6 2 6 5M17 10.3a2.3 2.3 0 1 0 0-4.6M16 14c3 0 5 1.6 5 4.5",
+};
+
+// ---------------------------------------------------------------------------
+// Header extras: genres and the headline rating load after the page (outside catalogs).
+// ---------------------------------------------------------------------------
+
+/** Up to three genre chips over the title; each opens Discover for that genre. */
+export async function HeroGenres({ bookId }: { bookId: string }) {
+  const details = await getBookDetails(bookId);
+  if (!details || details.genres.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {details.genres.map((g) => (
+        <li key={g.slug}>
+          <Link
+            href={`/shelf/discover?genre=${g.slug}`}
+            className="inline-flex h-7 items-center rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-ink hover:border-line-strong"
+          >
+            {g.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "★ 3.9 (12.4k)" beside the title: the rating with the most votes behind it. */
+export async function HeroRating({ bookId }: { bookId: string }) {
+  const ratings = await getBookRatings(bookId);
+  const top = ratings ? headlineRating(ratings) : null;
+  if (!top) return null;
+  return (
+    <a
+      href="#readers"
+      title={`${top.average.toFixed(1)} from ${top.count.toLocaleString()} ratings on ${top.source}`}
+      className="inline-flex items-center gap-1 text-sm whitespace-nowrap"
+    >
+      <span className="font-semibold text-accent">
+        <span aria-hidden>★ </span>
+        {top.average.toFixed(1)}
+      </span>
+      <span className="text-xs text-ink-faint">({compactCount(top.count)})</span>
+      <span className="sr-only">
+        stars from {top.count.toLocaleString()} ratings on {top.source}
+      </span>
+    </a>
+  );
+}
+
+/** Friends' and clubmates' photos in the header, with how many have the book. */
+export async function HeroPeople({ bookId }: { bookId: string }) {
+  const people = await getBookPeople(bookId);
+  const summary = peopleSummary(people);
+  if (!summary) return null;
+  return (
+    <a href="#people" className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span className="flex -space-x-1.5">
+        {people.slice(0, 3).map((p) => (
+          <Avatar key={p.user_id} name={p.display_name} src={p.avatar_url} size="sm" className="size-6 text-[10px] ring-2 ring-bg" />
+        ))}
+      </span>
+      <span className="text-xs text-ink-faint">{summary}</span>
+    </a>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// With your people
+// ---------------------------------------------------------------------------
+
+export interface ClubContext {
+  clubBookId: string;
+  clubId: string;
+  clubName: string;
+  /** "current", "finished", "upcoming"… (club_books.status). */
+  status: string;
+  /** Unread discussion comments, for the club's current read. */
+  newComments: number;
+  meeting: { id: string; label: string; note: string | null } | null;
+  race: RaceRow[];
+}
+
+function clubLine(status: string) {
+  if (status === "current") return "is reading this";
+  if (status === "finished") return "read this";
+  return "has this lined up";
+}
+
+/**
+ * Your clubs reading this book (meeting, where everyone is, the discussion) and the friends
+ * and clubmates who have it, with what they thought. Reviews from readers with public
+ * shelves follow, as before.
+ */
+export function PeopleCard({
+  bookId,
+  title,
+  clubs,
+  people,
+  reviews,
+  viewer,
+  filterProfanity,
+}: {
+  bookId: string;
+  title: string;
+  clubs: ClubContext[];
+  people: BookPerson[];
+  reviews: BookReview[];
+  viewer: RacePerson | null;
+  filterProfanity: boolean;
+}) {
+  const reviewBy = new Map(reviews.map((r) => [r.user_id, r]));
+  const known = new Set(people.map((p) => p.user_id));
+  const others = reviews.filter((r) => !known.has(r.user_id));
+  const racePeople = new Map<string, RacePerson>(people.map((p) => [p.user_id, { id: p.user_id, username: p.username, display_name: p.display_name, avatar_url: p.avatar_url }]));
+  if (viewer) racePeople.set(viewer.id, viewer);
+  const empty = clubs.length === 0 && people.length === 0 && others.length === 0;
+
+  return (
+    <Section id="people" title="With your people">
+      {empty && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-ink-muted">None of your friends or clubs have this one yet.</p>
+          <ShareLinkButton path={`/books/${bookId}`} title={title} label="Share it" />
+        </div>
+      )}
+      {clubs.map((club, i) => (
+        <div key={club.clubBookId} className="flex flex-col gap-3">
+          {i > 0 && <Rule />}
+          <div className="flex items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+              <Icon d={ICON.people} className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-ink">
+                <Link href={`/clubs/${club.clubId}`} className="hover:text-accent">
+                  {club.clubName}
+                </Link>{" "}
+                {clubLine(club.status)}
+              </p>
+              {club.meeting && (
+                <p className="text-xs text-ink-faint">
+                  Meets {club.meeting.label}
+                  {club.meeting.note ? ` · ${club.meeting.note}` : ""}
+                </p>
+              )}
+            </div>
+          </div>
+          {club.race.length > 1 && <RaceLine rows={club.race} people={racePeople} viewerId={viewer?.id ?? null} readingIds={new Set()} />}
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/clubs/${club.clubId}/books/${club.clubBookId}`}
+              className={cn(
+                "inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap",
+                club.newComments > 0 ? "border-accent/50 bg-accent-soft text-accent" : "border-line bg-surface text-ink hover:border-line-strong",
+              )}
+            >
+              <Icon d={ICON.chat} />
+              Discussion{club.newComments > 0 ? ` · ${club.newComments} new` : ""}
+            </Link>
+            {club.meeting && (
+              <Link
+                href={`/clubs/${club.clubId}/meetings/${club.meeting.id}`}
+                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink hover:border-line-strong"
+              >
+                <Icon d={ICON.calendar} />
+                Meeting
+              </Link>
+            )}
+          </div>
+        </div>
+      ))}
+      {clubs.length > 0 && (people.length > 0 || others.length > 0) && <Rule />}
+      {(people.length > 0 || others.length > 0) && (
+        <ul className="flex flex-col divide-y divide-line">
+          {people.map((p) => (
+            <PersonRow
+              key={p.user_id}
+              userId={p.user_id}
+              name={p.display_name}
+              username={p.username}
+              avatar={p.avatar_url}
+              line={personLine(p)}
+              note={personNote(p)}
+              rating={p.rating}
+              review={reviewBy.get(p.user_id) ?? null}
+              filterProfanity={filterProfanity}
+            />
+          ))}
+          {others.map((r) => (
+            <PersonRow
+              key={r.user_id}
+              userId={r.user_id}
+              name={r.profile?.display_name ?? "A reader"}
+              username={r.profile?.username ?? null}
+              avatar={r.profile?.avatar_url ?? null}
+              line={r.status === "did_not_finish" ? "didn't finish it" : "reviewed it"}
+              note={null}
+              rating={r.rating}
+              review={r}
+              filterProfanity={filterProfanity}
+            />
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+function PersonRow({
+  userId,
+  name,
+  username,
+  avatar,
+  line,
+  note,
+  rating,
+  review,
+  filterProfanity,
+}: {
+  userId: string;
+  name: string;
+  username: string | null;
+  avatar: string | null;
+  line: string;
+  note: string | null;
+  rating: number | null;
+  review: BookReview | null;
+  filterProfanity: boolean;
+}) {
+  const tags = review ? [...review.moods, review.pace && `${review.pace} pace`].filter(Boolean) : [];
+  return (
+    <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
+      <Avatar name={name} src={avatar} size="sm" className="mt-0.5" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-ink">
+          <span>
+            {username ? (
+              <Link href={`/people/${username}`} className="font-semibold hover:text-accent">
+                {name}
+              </Link>
+            ) : (
+              <span className="font-semibold">{name}</span>
+            )}{" "}
+            {line}
+          </span>
+          {rating != null && <Stars rating={rating} starClassName="size-3.5" />}
+          {review?.status === "did_not_finish" && line !== "didn't finish it" && <Badge>Didn&apos;t finish</Badge>}
+        </p>
+        {note && <p className="text-xs text-ink-faint">{note}</p>}
+        {tags.length > 0 && <p className="text-xs text-ink-faint first-letter:uppercase">{tags.join(" · ")}</p>}
+        {review?.review &&
+          (review.review_has_spoilers ? (
+            <details className="text-sm text-ink-muted">
+              <summary className="cursor-pointer text-ink-faint hover:text-ink">Contains spoilers. Show review</summary>
+              <p className="mt-2 whitespace-pre-line">{displayText(review.review, filterProfanity)}</p>
+            </details>
+          ) : (
+            <p className="text-sm whitespace-pre-line text-ink-muted">{displayText(review.review, filterProfanity)}</p>
+          ))}
+        {review?.review && (
+          <div className="-ml-3">
+            <ReportButton subjectType="user" subjectId={userId} label="Report review" />
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// About this book
+// ---------------------------------------------------------------------------
+
+function Fact({ value, label }: { value: string; label: string }) {
+  return (
+    <li className="min-w-0 flex-1">
+      <span className="block font-display text-lg font-semibold text-ink">{value}</span>
+      <span className="block text-xs text-ink-faint">{label}</span>
+    </li>
+  );
+}
+
+/** Description (four lines, then "Read more"), the facts (pages, year, audiobook length) and the series. */
+export async function AboutCard({ bookId, audioSeconds, series }: { bookId: string; audioSeconds: number | null; series?: React.ReactNode }) {
+  const details = await getBookDetails(bookId);
+  if (!details) return null;
+  const facts = [
+    details.pageCount ? { value: details.pageCount.toLocaleString(), label: "pages" } : null,
+    details.publishedYear ? { value: String(details.publishedYear), label: "published" } : null,
+    audioSeconds ? { value: formatDuration(audioSeconds), label: "audiobook" } : null,
+  ].filter((f): f is { value: string; label: string } => f !== null);
+  if (!details.description && facts.length === 0 && !series) return null;
+  return (
+    <Section id="about" title="About this book">
+      {details.description ? (
+        <Description text={details.description} />
+      ) : (
+        <p className="text-sm text-ink-muted">No description for this one yet.</p>
+      )}
+      {(facts.length > 0 || series) && <Rule />}
+      {facts.length > 0 && <ul className="flex gap-3">{facts.map((f) => <Fact key={f.label} {...f} />)}</ul>}
+      {series}
+      {details.description && details.descriptionSource && (
+        <p className="text-xs text-ink-faint">Description from {DESCRIPTION_SOURCE_LABEL[details.descriptionSource]}.</p>
+      )}
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Reading log
+// ---------------------------------------------------------------------------
+
+const dateFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+
+function describeEvent(e: ProgressEventRow) {
+  if (e.page != null) return `Page ${e.page}`;
+  if (e.position_seconds != null) return `${formatDuration(e.position_seconds)} in`;
+  return `${Math.floor(e.percent)}%`;
+}
+
+function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous: ProgressEventRow | undefined; bookId: string }) {
+  const detail = [
+    pagesDelta(event.page, previous?.page ?? null),
+    event.page != null || event.position_seconds != null ? `${Math.floor(event.percent)}%` : null,
+    event.chapter_label,
+  ].filter(Boolean);
+  return (
+    <li className="flex items-start justify-between gap-3 py-2.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm">
+          <span className="font-semibold text-ink">{describeEvent(event)}</span>
+          {detail.length > 0 && <span className="text-xs whitespace-nowrap text-ink-faint"> · {detail.join(" · ")}</span>}
+        </span>
+        {event.note && <p className="text-sm text-ink-muted">{event.note}</p>}
+      </div>
+      <span className="flex shrink-0 items-center gap-1 text-xs text-ink-faint">
+        <time dateTime={event.created_at}>{dateFmt.format(new Date(event.created_at))}</time>
+        <form action={deleteProgressEventAction}>
+          <input type="hidden" name="eventId" value={event.id} />
+          <input type="hidden" name="bookId" value={bookId} />
+          <Button type="submit" size="sm" variant="ghost" aria-label="Delete this entry">
+            Undo
+          </Button>
+        </form>
+      </span>
+    </li>
+  );
+}
+
+/** Your log entries, newest first: the latest three, the rest behind "Show all". */
+export function ReadingLog({ events, bookId, summary }: { events: ProgressEventRow[]; bookId: string; summary: string | null }) {
+  const SHOWN = 3;
+  const row = (e: ProgressEventRow, i: number) => <LogRow key={e.id} event={e} previous={events[i + 1]} bookId={bookId} />;
+  return (
+    <Section id="history" title="Reading log" aside={summary && <span className="text-xs text-ink-faint">{summary}</span>}>
+      {events.length === 0 ? (
+        <p className="text-sm text-ink-muted">Your log entries will show up here.</p>
+      ) : (
+        <>
+          <ol className="-my-1 flex flex-col divide-y divide-line">{events.slice(0, SHOWN).map(row)}</ol>
+          {events.length > SHOWN && (
+            <details className="group">
+              <summary className={cn(buttonClasses({ variant: "ghost", size: "sm" }), "-ml-3.5 cursor-pointer list-none text-accent group-open:hidden")}>
+                Show all {events.length}
+              </summary>
+              <ol className="flex flex-col divide-y divide-line border-t border-line">{events.slice(SHOWN).map((e, i) => row(e, i + SHOWN))}</ol>
+            </details>
+          )}
+        </>
+      )}
+    </Section>
+  );
+}

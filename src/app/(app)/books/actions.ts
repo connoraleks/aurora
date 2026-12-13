@@ -530,6 +530,20 @@ export async function saveReviewAction(_prev: FormState, formData: FormData): Pr
   return { ok: "Saved." };
 }
 
+/** One tap on the book page's stars: saves just the rating (1–10), leaving moods, pace and review alone. */
+export async function rateBookAction(shelfId: string, bookId: string, rating: number | null): Promise<FormState> {
+  const parsed = z
+    .object({ shelfId: z.uuid(), bookId: z.uuid(), rating: z.number().int().min(1).max(10).nullable() })
+    .safeParse({ shelfId, bookId, rating });
+  if (!parsed.success) return { error: "Couldn't save your rating. Try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("user_books").update({ rating: parsed.data.rating }).eq("id", parsed.data.shelfId);
+  if (error) return { error: "Couldn't save your rating. Try again." };
+  revalidatePath(`/books/${parsed.data.bookId}`);
+  revalidatePath("/shelf");
+  return { ok: "Saved." };
+}
+
 /** Clear the reader's rating, review, moods and pace, leaving the book on their shelf. */
 export async function clearReviewAction(formData: FormData): Promise<FormState> {
   const ids = z.object({ shelfId: z.uuid(), bookId: z.uuid() }).safeParse({

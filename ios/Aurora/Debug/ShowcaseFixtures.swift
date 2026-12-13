@@ -18,10 +18,13 @@ enum ShowcaseFixtures {
 
     // Books
     static let lantern = id(101), orchard = id(102), rivers = id(103), pines = id(104), salt = id(105), ember = id(106)
+    /// Not in Sam's library: the book page's "add it" state.
+    static let tide = id(107)
     static let books: [(UUID, String, String)] = [
         (lantern, "The Lantern Keeper", "Mara Ellison"), (orchard, "The Glass Orchard", "Theo Vance"),
         (rivers, "A Map of Quiet Rivers", "Ines Calder"), (pines, "Hollow Pines", "R. J. Okafor"),
         (salt, "Salt and Starlight", "June Hartley"), (ember, "Ember Season", "Cal Whitmore"),
+        (tide, "The Tidewater Almanac", "Noor Haddad"),
     ]
 
     // Sam's shelf entries
@@ -75,14 +78,16 @@ enum ShowcaseFixtures {
 
     static func entry(_ e: UUID, user: UUID = me, book b: UUID, status: String, format: String, percent: Double,
                       pages: Int? = nil, seconds: Int? = nil, rating: Int? = nil, finished: String? = nil,
-                      updated: Double) -> [String: Any] {
+                      started: String? = nil, review: String? = nil, moods: [String] = [], updated: Double) -> [String: Any] {
         [
             "id": s(e), "user_id": s(user), "book_id": s(b), "status": status, "format": format,
             "progress_percent": percent, "total_pages": pages ?? NSNull(), "total_seconds": seconds ?? NSNull(),
-            "rating": rating ?? NSNull(), "review": NSNull(), "review_has_spoilers": false, "moods": [String](),
+            "rating": rating ?? NSNull(), "review": review ?? NSNull(), "review_has_spoilers": false, "moods": moods,
             "pace": NSNull(), "finished_on": finished ?? NSNull(), "spoiler_shield": true,
             "updated_at": ago(minutes: updated), "cover_url": NSNull(), "own_series_name": NSNull(),
-            "own_series_position": NSNull(), "book": book(b), "started_on": NSNull(), "stack_id": NSNull(),
+            "own_series_position": NSNull(), "book": book(b), "started_on": started ?? NSNull(), "stack_id": NSNull(),
+            // For the book page's reviews: only rows with a rating or review count as reviewed.
+            "reviewed_at": rating != nil || review != nil ? ago(minutes: updated) : NSNull(), "profile": person(user),
         ]
     }
 
@@ -125,7 +130,7 @@ enum ShowcaseFixtures {
             entry(eOrchard, book: orchard, status: "reading", format: "audiobook", percent: 63, seconds: 11 * 3600 + 20 * 60, updated: 60 * 20),
             entry(eRivers, book: rivers, status: "want_to_read", format: "physical", percent: 0, updated: 60 * 48),
             entry(eEmber, book: ember, status: "want_to_read", format: "ebook", percent: 0, updated: 60 * 72),
-            entry(ePines, book: pines, status: "finished", format: "physical", percent: 100, pages: 296, rating: 8, finished: day(-9), updated: 60 * 24 * 9),
+            entry(ePines, book: pines, status: "finished", format: "physical", percent: 100, pages: 296, rating: 8, finished: day(-9), started: day(-20), updated: 60 * 24 * 9),
             entry(eSalt, book: salt, status: "finished", format: "ebook", percent: 100, pages: 352, rating: 10, finished: day(-30), updated: 60 * 24 * 30),
         ] + extraEntries(Showcase.extraBooks)
         t["profiles"] = people.map { p in
@@ -176,14 +181,23 @@ enum ShowcaseFixtures {
             entry(id(211), user: priya, book: lantern, status: "reading", format: "ebook", percent: 55, updated: 30),
             entry(id(212), user: leo, book: lantern, status: "reading", format: "physical", percent: 38, updated: 200),
             entry(id(213), user: ana, book: lantern, status: "reading", format: "audiobook", percent: 71, updated: 500),
+            // Friends' copies of other books, for the book page's "With your people".
+            entry(id(214), user: priya, book: pines, status: "finished", format: "ebook", percent: 100, rating: 9, finished: day(-14),
+                  review: "The last hundred pages are a sprint. I read them standing up in the kitchen.", moods: ["tense", "mysterious"], updated: 60 * 24 * 14),
+            entry(id(215), user: leo, book: pines, status: "finished", format: "physical", percent: 100, rating: 7, finished: day(-11), updated: 60 * 24 * 11),
+            entry(id(216), user: ana, book: pines, status: "want_to_read", format: "audiobook", percent: 0, updated: 60 * 24 * 2),
+            entry(id(217), user: priya, book: tide, status: "finished", format: "physical", percent: 100, rating: 8, finished: day(-40),
+                  review: "Quiet, salty and odd in the best way.", moods: ["reflective"], updated: 60 * 24 * 40),
+            entry(id(218), user: ana, book: tide, status: "reading", format: "audiobook", percent: 24, updated: 60 * 5),
         ]
+        t["books"] = books.map { book($0.0) }
         t["club_books"] = [
             ["id": s(cbLantern), "club_id": s(club), "status": "current", "book_id": s(lantern), "finish_by": day(16),
-             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 12), "book": book(lantern)],
+             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 12), "book": book(lantern), "club": clubRow],
             ["id": s(cbRivers), "club_id": s(club), "status": "upcoming", "book_id": s(rivers), "finish_by": NSNull(),
-             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 3), "book": book(rivers)],
+             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 3), "book": book(rivers), "club": clubRow],
             ["id": s(cbPines), "club_id": s(club), "status": "finished", "book_id": s(pines), "finish_by": day(-10),
-             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 45), "book": book(pines)],
+             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 45), "book": book(pines), "club": clubRow],
         ]
         let thursday = meetingDate
         t["meetings"] = [[
@@ -249,7 +263,24 @@ enum ShowcaseFixtures {
         t["notifications"] = []
         t["achievements"] = []
         t["blocks"] = []
-        t["progress_events"] = []
+        // Sam's own log, for the book page. (Friends' feeds filter on user_id, so these stay out.)
+        func logged(_ n: Int, _ e: UUID, format: String, percent: Double, page: Int?, chapter: String? = nil, note: String? = nil, minutes: Double) -> [String: Any] {
+            [
+                "id": n, "user_id": s(me), "user_book_id": s(e), "format": format, "percent": percent, "page": page ?? NSNull(),
+                "position_seconds": NSNull(), "chapter_label": chapter ?? NSNull(), "note": note ?? NSNull(), "created_at": ago(minutes: minutes),
+            ]
+        }
+        t["progress_events"] = [
+            logged(9101, eLantern, format: "ebook", percent: 42, page: 161, chapter: "Chapter 12", note: "The harbor master again.", minutes: 40),
+            logged(9102, eLantern, format: "ebook", percent: 36, page: 139, chapter: "Chapter 10", minutes: 60 * 26),
+            logged(9103, eLantern, format: "ebook", percent: 27, page: 104, chapter: "Chapter 8", minutes: 60 * 50),
+            logged(9104, eLantern, format: "ebook", percent: 15, page: 58, chapter: "Chapter 4", minutes: 60 * 24 * 5),
+            logged(9105, eLantern, format: "ebook", percent: 6, page: 23, chapter: "Chapter 2", minutes: 60 * 24 * 8),
+            logged(9111, ePines, format: "physical", percent: 100, page: 296, minutes: 60 * 24 * 9),
+            logged(9112, ePines, format: "physical", percent: 71, page: 210, minutes: 60 * 24 * 12),
+            logged(9113, ePines, format: "physical", percent: 34, page: 101, minutes: 60 * 24 * 16),
+            logged(9114, ePines, format: "physical", percent: 9, page: 27, minutes: 60 * 24 * 20),
+        ]
         return t
     }
 
@@ -285,7 +316,64 @@ enum ShowcaseFixtures {
         case "profile_access": return [["can_see_shelf": true, "accepts_friend_requests": true]]
         case "reader_summary": return [["books_this_year": 27, "books_all_time": 133, "streak": 12, "days_this_week": 6]]
         case "achievement_board": return achievementBoard()
+        case "book_people": return bookPeople(params["p_book"] as? String)
         default: return nil
+        }
+    }
+
+    /// Friends and clubmates who have a book, as the book page lists them.
+    static func bookPeople(_ bookId: String?) -> [[String: Any]] {
+        let rows: [(UUID, String, Double, String, Int?)]
+        switch (bookId ?? "").lowercased() {
+        case s(lantern): rows = [(priya, "reading", 55, "ebook", nil), (leo, "reading", 38, "physical", nil), (ana, "reading", 71, "audiobook", nil)]
+        case s(pines): rows = [(priya, "finished", 100, "ebook", 9), (leo, "finished", 100, "physical", 7), (ana, "want_to_read", 0, "audiobook", nil)]
+        case s(tide): rows = [(priya, "finished", 100, "physical", 8), (ana, "reading", 24, "audiobook", nil)]
+        default: rows = []
+        }
+        return rows.map { r in
+            let p = people.first { $0.0 == r.0 }!
+            return [
+                "user_id": s(r.0), "username": p.1, "display_name": p.2, "avatar_url": NSNull(), "status": r.1,
+                "progress_percent": r.2, "format": r.3, "rating": r.4 ?? NSNull(), "is_friend": true, "updated_at": ago(minutes: 90),
+            ]
+        }
+    }
+
+    /// What the website says about a book: description, genres, year, pages.
+    static func bookDetails(_ bookId: String) -> [String: Any]? {
+        let known: [(UUID, String, [(String, String)], Int, Int, Int?)] = [
+            (lantern, "On an island the charts leave unnamed, a lighthouse keeper's daughter inherits a lamp that will not stay lit and a logbook written in three hands. To keep the light burning through one long winter she has to learn who kept it before her, and what they were signalling to.\n\nA slow-burning mystery about weather, work and the stories small places tell about themselves.",
+             [("fantasy", "Fantasy"), ("mystery", "Mystery")], 2021, 384, nil),
+            (pines, "A forester returns to the valley she left at seventeen to find the pines dying from the inside and her brother missing. Told over nine days, Hollow Pines is a taut literary thriller about what families bury and what grows over it.",
+             [("thriller", "Thriller"), ("literary-fiction", "Literary fiction")], 2019, 296, 9 * 3600 + 14 * 60),
+            (tide, "Part almanac, part memoir, part ghost story: a year on a tidal river, told month by month by the last ferryman to work it.",
+             [("nature", "Nature"), ("memoir", "Memoir")], 2023, 248, nil),
+            (orchard, "Three sisters, one failing orchard and a glasshouse nobody remembers building.",
+             [("literary-fiction", "Literary fiction")], 2022, 412, 11 * 3600 + 20 * 60),
+        ]
+        guard let row = known.first(where: { s($0.0) == bookId.lowercased() }) else {
+            return ["description": NSNull(), "descriptionSource": NSNull(), "genres": [Any](), "publishedYear": NSNull(), "pageCount": NSNull(), "audioSeconds": NSNull()]
+        }
+        return [
+            "description": row.1, "descriptionSource": "open_library",
+            "genres": row.2.map { ["slug": $0.0, "label": $0.1] },
+            "publishedYear": row.3, "pageCount": row.4, "audioSeconds": row.5 ?? NSNull(),
+        ]
+    }
+
+    static func bookRatings(_ bookId: String) -> [String: Any] {
+        switch bookId.lowercased() {
+        case s(lantern), s(pines):
+            return [
+                "bookWorms": ["ratingsCount": 14, "average": 4.3, "readers": 31, "moods": ["mysterious", "reflective"], "pace": "medium"],
+                "openLibrary": ["average": 3.9, "count": 12_431, "wantToRead": 5210, "url": "https://openlibrary.org"],
+                "google": NSNull(),
+            ]
+        case s(tide):
+            return ["bookWorms": ["ratingsCount": 2, "average": NSNull(), "readers": 2, "moods": [String](), "pace": NSNull()],
+                    "openLibrary": ["average": 4.1, "count": 843, "wantToRead": 310, "url": "https://openlibrary.org"], "google": NSNull()]
+        default:
+            return ["bookWorms": NSNull(), "openLibrary": NSNull(), "google": NSNull()]
         }
     }
 
@@ -323,7 +411,13 @@ enum ShowcaseFixtures {
         case "/api/v1/stats": return stats()
         case "/api/v1/whats-new": return ["items": [Any]()]
         case "/api/v1/stacks": return ["names": [String: String]()]
-        default: return nil
+        default:
+            // /api/v1/books/<id>/details and /ratings, for the book page.
+            let parts = path.split(separator: "/").map(String.init)
+            guard parts.count == 5, parts[2] == "books" else { return nil }
+            if parts[4] == "details" { return bookDetails(parts[3]) }
+            if parts[4] == "ratings" { return bookRatings(parts[3]) }
+            return nil
         }
     }
 
@@ -379,6 +473,10 @@ enum ShowcaseFixtures {
         switch screen {
         case "stats": return .stats
         case "reader": return .book(lantern)
+        // The book page: a club read in progress, a finished book, and one not in the library.
+        case "book": return .notification("books/\(s(lantern))")
+        case "book-finished": return .notification("books/\(s(pines))")
+        case "book-new": return .notification("books/\(s(tide))")
         case "library": return .shelf
         case "club": return .notification("clubs/\(s(club))")
         case "discussion": return .notification("clubs/\(s(club))/books/\(s(cbLantern))")

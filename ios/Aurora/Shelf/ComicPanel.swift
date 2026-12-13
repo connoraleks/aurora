@@ -6,7 +6,11 @@ struct ComicPanel: View {
     let api: AuroraAPI
     let bookId: UUID
     let comic: BookComic?
+    /// The book page shows catching up in the page and the kind picker in a sheet.
+    var parts: Parts = .all
     var onChange: () async -> Void
+
+    enum Parts { case all, catchUp, kind }
     @State private var through = ""
     @State private var withDate = false
     @State private var day = Date()
@@ -16,34 +20,40 @@ struct ComicPanel: View {
     @State private var message: String?
     @State private var error: String?
 
-    private var canCatchUp: Bool { comic?.metronSeriesId != nil && comic?.kind == .issue }
+    private var canCatchUp: Bool { parts != .kind && comic?.metronSeriesId != nil && comic?.kind == .issue }
     private var canSetKind: Bool {
+        guard parts != .catchUp else { return false }
         guard let comic else { return true }
         return comic.metronSeriesId == nil && comic.createdBy != nil && comic.createdBy == userId
     }
 
     var body: some View {
-        if canCatchUp || canSetKind {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(comic == nil ? "Is it a comic?" : "Comic").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                if canCatchUp { catchUp }
-                if canSetKind { kindPicker }
-                if let message { Text(message).font(.footnote).foregroundStyle(Theme.inkMuted) }
-                if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
-                if comic?.metronSeriesId != nil {
-                    Text("Comic details from Metron.").font(.caption2).foregroundStyle(Theme.inkFaint)
-                }
+        Group {
+            if canCatchUp || canSetKind { panel }
+        }
+        // Outside the panel: who made the comic decides whether the panel shows at all.
+        .task {
+            userId = try? await api.currentUserId()
+            if let position = comic?.seriesPosition, position > 1, through.isEmpty {
+                through = String(Int(position.rounded(.up)) - 1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassPanel()
-            .task {
-                userId = try? await api.currentUserId()
-                if let position = comic?.seriesPosition, position > 1, through.isEmpty {
-                    through = String(Int(position.rounded(.up)) - 1)
-                }
-                if let current = comic?.comicKind { kind = current }
+            if let current = comic?.comicKind { kind = current }
+        }
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(parts == .catchUp ? "Catch up on the run" : comic == nil ? "Is it a comic?" : "Comic").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            if canCatchUp { catchUp }
+            if canSetKind { kindPicker }
+            if let message { Text(message).font(.footnote).foregroundStyle(Theme.inkMuted) }
+            if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+            if comic?.metronSeriesId != nil {
+                Text("Comic details from Metron.").font(.caption2).foregroundStyle(Theme.inkFaint)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
     }
 
     private var catchUp: some View {

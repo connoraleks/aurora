@@ -10,7 +10,7 @@ import { formatDuration, toClock, type ProgressMode, type ReadingFormat } from "
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
-import { logProgressAction, updateShelfAction, type FormState } from "../actions";
+import { logProgressAction, type FormState } from "../actions";
 
 const FORMATS: { value: ReadingFormat; label: string }[] = [
   { value: "physical", label: "Paper" },
@@ -248,13 +248,13 @@ export function ProgressLogger({
               name="position"
               inputMode="numeric"
               required
-              className="w-24"
+              className="w-24!"
               value={pageText}
               onChange={(e) => setPageText(e.target.value)}
               placeholder={fromPage ? String(fromPage) : undefined}
             />
             <label htmlFor="total">of</label>
-            <Input id="total" name="total" inputMode="numeric" required className="w-24" defaultValue={totalPages ?? ""} />
+            <Input id="total" name="total" inputMode="numeric" required className="w-24!" defaultValue={totalPages ?? ""} />
             <span>pages in your copy</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
@@ -277,7 +277,7 @@ export function ProgressLogger({
             name="position"
             inputMode="decimal"
             required
-            className="w-24"
+            className="w-24!"
             defaultValue={Math.floor(shelf.progress_percent) || ""}
             key={`pct-${format}`}
           />
@@ -287,14 +287,14 @@ export function ProgressLogger({
       {mode === "time" && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
           <label htmlFor="position">At</label>
-          <Input id="position" name="position" required placeholder="4:30" className="w-28" />
+          <Input id="position" name="position" required placeholder="4:30" className="w-28!" />
           <label htmlFor="total">of</label>
           <Input
             id="total"
             name="total"
             required
             placeholder="10:05"
-            className="w-28"
+            className="w-28!"
             defaultValue={totalSeconds ? toClock(totalSeconds) : ""}
           />
           <span>h:mm, or 4h 30m</span>
@@ -309,7 +309,7 @@ export function ProgressLogger({
               name="position"
               required
               placeholder="6:12"
-              className="w-28"
+              className="w-28!"
               aria-label="Time left"
               key={`left-${prefillKey}`}
               defaultValue={prefill?.position ?? ""}
@@ -320,7 +320,7 @@ export function ProgressLogger({
               name="total"
               required
               placeholder="10:05"
-              className="w-28"
+              className="w-28!"
               aria-label="Audiobook length"
               key={`total-${prefillKey}`}
               defaultValue={prefill?.total || (totalSeconds ? toClock(totalSeconds) : "")}
@@ -357,7 +357,7 @@ export function ProgressLogger({
                 id="position"
                 name="position"
                 placeholder="14:03"
-                className="w-24"
+                className="w-24!"
                 aria-label="Time in the chapter"
                 key={`ch-${prefillKey}`}
                 defaultValue={prefill?.position ?? ""}
@@ -377,7 +377,7 @@ export function ProgressLogger({
                   <Input
                     name="total"
                     placeholder="42:10"
-                    className="w-24"
+                    className="w-24!"
                     aria-label="Chapter length"
                     key={`chlen-${prefillKey}`}
                     defaultValue={prefill?.total ?? ""}
@@ -409,14 +409,8 @@ export function ProgressLogger({
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" name="intent" value="log" disabled={pending}>
-          {pending ? "Saving…" : "Log progress"}
+          {pending ? "Saving…" : "Save"}
         </Button>
-        {shelf.status !== "finished" && (
-          // Skips the fields above: finishing needs no page or time.
-          <Button type="submit" variant="secondary" name="status" value="finished" formAction={updateShelfAction} formNoValidate>
-            I finished it
-          </Button>
-        )}
       </div>
     </form>
   );
