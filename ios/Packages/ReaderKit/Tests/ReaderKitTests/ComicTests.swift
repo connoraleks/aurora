@@ -53,6 +53,53 @@ final class ComicTests: XCTestCase {
         XCTAssertEqual(ComicLayout.spreadIndex(of: 4, in: spreads), 2)
     }
 
+    func testStripStacksPagesAtScreenWidth() {
+        // Height over width: a normal page, a long strip, a wide spread.
+        let strip = ComicStripLayout(aspects: [1.5, 4, 0.5], width: 400)
+        XCTAssertEqual(strip.tops, [0, 600, 2200, 2400])
+        XCTAssertEqual(strip.height, 2400)
+        XCTAssertEqual(strip.frame(of: 1), CGRect(x: 0, y: 600, width: 400, height: 1600))
+        XCTAssertEqual(strip.page(at: -20), 0)
+        XCTAssertEqual(strip.page(at: 599), 0)
+        XCTAssertEqual(strip.page(at: 600), 1)
+        XCTAssertEqual(strip.page(at: 9999), 2)
+        XCTAssertEqual(strip.pages(from: 500, to: 700), 0 ..< 2)
+        XCTAssertEqual(strip.pages(from: 600, to: 2200), 1 ..< 2)
+        XCTAssertEqual(strip.pages(from: -300, to: 5000), 0 ..< 3)
+        // An unknown size falls back to a typical page.
+        XCTAssertEqual(ComicStripLayout(aspects: [0, .nan], width: 100).tops, [0, 150, 300])
+        XCTAssertEqual(ComicStripLayout(aspects: [], width: 100).pages(from: 0, to: 50), 0 ..< 0)
+    }
+
+    func testStripKeepsYourPlaceWhenPageSizesChange() {
+        let before = ComicStripLayout(aspects: [1.5, 1.5, 1.5], width: 400)
+        let place = before.position(at: 900)
+        XCTAssertEqual(place.page, 1)
+        XCTAssertEqual(place.fraction, 0.5, accuracy: 0.001)
+        // Page 0 turns out to be a long strip: the same spot on page 1 is further down.
+        let after = ComicStripLayout(aspects: [4, 1.5, 1.5], width: 400)
+        XCTAssertEqual(after.offset(page: place.page, fraction: place.fraction), 1900)
+    }
+
+    func testStripCurrentPageReachesBothEnds() {
+        let strip = ComicStripLayout(aspects: [1.5, 1.5, 0.25], width: 400)
+        XCTAssertEqual(strip.currentPage(top: 0, viewportHeight: 800), 0)
+        XCTAssertEqual(strip.currentPage(top: 300, viewportHeight: 800), 0)
+        XCTAssertEqual(strip.currentPage(top: 450, viewportHeight: 800), 1)
+        // A page opened at its top is that page.
+        XCTAssertEqual(strip.currentPage(top: 600, viewportHeight: 800), 1)
+        // The short last page never gets that far up the screen, but the end counts.
+        XCTAssertEqual(strip.currentPage(top: 500, viewportHeight: 800), 2)
+    }
+
+    func testTellsWebtoonsFromPages() {
+        let page = CGSize(width: 1988, height: 3056)
+        let slice = CGSize(width: 800, height: 6400)
+        XCTAssertFalse(ComicStripLayout.looksLikeWebtoon(sizes: [page, page, page, slice]))
+        XCTAssertTrue(ComicStripLayout.looksLikeWebtoon(sizes: [slice, slice, page, slice]))
+        XCTAssertFalse(ComicStripLayout.looksLikeWebtoon(sizes: [slice]))
+    }
+
     func testPercentAndPageRoundTrip() {
         XCTAssertEqual(ComicLayout.percent(page: 0, pageCount: 25), 0)
         XCTAssertEqual(ComicLayout.percent(page: 24, pageCount: 25), 100)

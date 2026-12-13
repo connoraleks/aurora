@@ -14,6 +14,20 @@ final class ComicReaderTests: XCTestCase {
         XCTAssertFalse(books[0].isComic)
     }
 
+    func testComicsSavedBeforeVerticalScrollStillLoad() throws {
+        let json = """
+        [{"id":"7B1F6B0E-8E64-4C4A-9C55-0E1B9B6E0F12","fileName":"a.cbz","title":"Saga #12","authors":[],
+          "addedAt":"2026-12-12T10:00:00Z","percent":40,
+          "comic":{"pageCount":24,"page":9,"rightToLeft":false,"format":"zip","series":"Saga","number":"12"}}]
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let books = try decoder.decode([LocalBook].self, from: Data(json.utf8))
+        XCTAssertEqual(books[0].comic?.page, 9)
+        // Not chosen yet: the reader decides from the pages' shape.
+        XCTAssertNil(books[0].comic?.vertical)
+    }
+
     func testComicKindFromTheFile() {
         XCTAssertEqual(LocalComic(pageCount: 24, format: "zip", series: "Saga", number: "12").suggestedKind, .issue)
         XCTAssertEqual(LocalComic(pageCount: 160, format: "zip", series: "Saga").suggestedKind, .collected)

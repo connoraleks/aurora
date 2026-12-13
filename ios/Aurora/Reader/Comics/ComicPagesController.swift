@@ -1,16 +1,47 @@
 import ReaderKit
 import UIKit
 
+/// What the thumbnails and the slider ask of whichever view is showing the pages.
+@MainActor
+protocol ComicPageJumping: AnyObject {
+    func jump(toPage page: Int)
+}
+
 /// Decodes and caches page images off the main thread, at the size they're drawn.
 final class ComicPageCache: @unchecked Sendable {
     private let document: ComicDocument
     private let cache = NSCache<NSString, UIImage>()
     private let queue = DispatchQueue(label: "comic.pages", qos: .userInitiated, attributes: .concurrent)
     private let crops = NSCache<NSNumber, NSValue>()
+    private let sizeQueue = DispatchQueue(label: "comic.sizes", qos: .utility)
 
     init(document: ComicDocument, countLimit: Int = 12) {
         self.document = document
         cache.countLimit = countLimit
+        // Long webtoon strips decode large; keep the decoded pages within a budget.
+        cache.totalCostLimit = 256 * 1024 * 1024
+    }
+
+    var pageCount: Int { document.pageCount }
+
+    /// Reads page sizes in the background, in `order`, handing them back in batches on
+    /// the main thread. Stops once `isCancelled` says so.
+    func sizes(order: [Int], isCancelled: @escaping @Sendable () -> Bool, batch: @escaping @MainActor ([(Int, CGSize)]) -> Void) {
+        sizeQueue.async { [document] in
+            var found: [(Int, CGSize)] = []
+            func send() {
+                guard !found.isEmpty else { return }
+                let chunk = found
+                found = []
+                Task { @MainActor in batch(chunk) }
+            }
+            for page in order {
+                if isCancelled() { return }
+                if let size = document.pageSize(at: page) { found.append((page, size)) }
+                if found.count >= 16 { send() }
+            }
+            send()
+        }
     }
 
     /// Calls back on the main thread. `crop` trims plain margins.
@@ -22,7 +53,7 @@ final class ComicPageCache: @unchecked Sendable {
         }
         queue.async { [self] in
             let image = decode(page: page, maxPixels: maxPixels, crop: crop)
-            if let image { cache.setObject(image, forKey: key) }
+            if let image { cache.setObject(image, forKey: key, cost: Self.cost(of: image)) }
             Task { @MainActor in completion(image) }
         }
     }
@@ -33,12 +64,17 @@ final class ComicPageCache: @unchecked Sendable {
             let key = "\(page)-\(maxPixels)-\(crop)" as NSString
             guard cache.object(forKey: key) == nil else { continue }
             queue.async { [self] in
-                if let image = decode(page: page, maxPixels: maxPixels, crop: crop) { cache.setObject(image, forKey: key) }
+                if let image = decode(page: page, maxPixels: maxPixels, crop: crop) { cache.setObject(image, forKey: key, cost: Self.cost(of: image)) }
             }
         }
     }
 
     func pageSize(_ page: Int) -> CGSize? { document.pageSize(at: page) }
+
+    private static func cost(of image: UIImage) -> Int {
+        guard let cg = image.cgImage else { return 0 }
+        return cg.bytesPerRow * cg.height
+    }
 
     private func decode(page: Int, maxPixels: Int, crop: Bool) -> UIImage? {
         guard var cg = document.image(at: page, maxPixels: maxPixels) else { return nil }
@@ -62,7 +98,7 @@ final class ComicPageCache: @unchecked Sendable {
 
 /// Pages through a comic one spread at a time, by swipe or by tapping the sides, with
 /// pinch and double-tap zoom. Right-to-left comics turn the other way.
-final class ComicPagesController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+final class ComicPagesController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, ComicPageJumping {
     var onShowSpread: ((Int) -> Void)?
     var onTapCenter: (() -> Void)?
 

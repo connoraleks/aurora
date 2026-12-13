@@ -32,7 +32,12 @@ struct ComicReaderView: View {
                 ContentUnavailableView("Can't open this comic", systemImage: "book.closed", description: Text(message))
                     .foregroundStyle(.white)
             case .ready:
-                if let cache = model.pageCache, !model.spreads.isEmpty {
+                if let cache = model.pageCache, model.vertical {
+                    ComicStripHost(model: model, cache: cache) {
+                        withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
+                    }
+                    .ignoresSafeArea()
+                } else if let cache = model.pageCache, !model.spreads.isEmpty {
                     ComicPagesHost(model: model, cache: cache) {
                         withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                     }
@@ -49,6 +54,15 @@ struct ComicReaderView: View {
             VStack(spacing: 0) {
                 if showsChrome || !isReady { topBar }
                 Spacer(minLength: 0)
+                // A bigger look at the page the slider is being dragged to.
+                if showsChrome, isReady, let scrubPage, let thumbs = model.thumbnailCache, viewHeight >= 420 {
+                    ComicThumbnail(cache: thumbs, page: Int(scrubPage), isCurrent: false, width: viewHeight >= 520 ? 132 : 96)
+                        .id(Int(scrubPage))
+                        .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
+                        .padding(.bottom, 10)
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                }
                 if showsChrome, isReady { bottomBar }
             }
             .padding(.top, safeInsets.top)
@@ -97,21 +111,31 @@ struct ComicReaderView: View {
 
     private var settingsMenu: some View {
         Menu {
-            Picker("Pages", selection: $model.preferences.spreadMode) {
-                ForEach(ComicSpreadMode.allCases) { mode in
-                    Text(mode.label).tag(mode)
+            Section {
+                Toggle(isOn: Binding(get: { model.vertical }, set: { model.setVertical($0) })) {
+                    Label("Vertical Scroll (Webtoon)", systemImage: "arrow.up.and.down")
                 }
             }
-            .pickerStyle(.inline)
+            // Turning pages, pairing them and trimming margins only apply page by page.
+            if !model.vertical {
+                Picker("Pages", selection: $model.preferences.spreadMode) {
+                    ForEach(ComicSpreadMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }
+                .pickerStyle(.inline)
+            }
             Section {
-                Toggle(isOn: Binding(get: { model.rightToLeft }, set: { _ in model.toggleDirection() })) {
-                    Label("Right to Left (Manga)", systemImage: "arrow.left")
-                }
-                Toggle(isOn: $model.preferences.cropBorders) {
-                    Label("Crop Borders", systemImage: "crop")
-                }
-                Toggle(isOn: $model.preferences.coverAlone) {
-                    Label("Cover on Its Own", systemImage: "book.closed")
+                if !model.vertical {
+                    Toggle(isOn: Binding(get: { model.rightToLeft }, set: { _ in model.toggleDirection() })) {
+                        Label("Right to Left (Manga)", systemImage: "arrow.left")
+                    }
+                    Toggle(isOn: $model.preferences.cropBorders) {
+                        Label("Crop Borders", systemImage: "crop")
+                    }
+                    Toggle(isOn: $model.preferences.coverAlone) {
+                        Label("Cover on Its Own", systemImage: "book.closed")
+                    }
                 }
                 Toggle(isOn: $model.preferences.keepAwake) {
                     Label("Keep Screen On", systemImage: "sun.max")
@@ -134,7 +158,7 @@ struct ComicReaderView: View {
         VStack(spacing: 10) {
             // On a short screen (a phone on its side) the slider alone keeps the page in view.
             if let thumbs = model.thumbnailCache, viewHeight >= 520 {
-                ComicThumbnailStrip(model: model, cache: thumbs) { page in
+                ComicThumbnailStrip(model: model, cache: thumbs, scrubPage: scrubPage.map { Int($0) }) { page in
                     model.jump(toPage: page)
                 }
             }
@@ -165,7 +189,7 @@ struct ComicReaderView: View {
                 }
                 .tint(Theme.accent)
                 // A right-to-left comic's slider runs right to left too.
-                .environment(\.layoutDirection, model.rightToLeft ? .rightToLeft : .leftToRight)
+                .environment(\.layoutDirection, model.stripRightToLeft ? .rightToLeft : .leftToRight)
                 .accessibilityLabel("Page")
                 .accessibilityValue(model.pageText)
             }
@@ -191,6 +215,8 @@ struct ComicReaderView: View {
 private struct ComicThumbnailStrip: View {
     let model: ComicReaderModel
     let cache: ComicPageCache
+    /// The page the slider is being dragged to: the strip follows it.
+    let scrubPage: Int?
     let onPick: (Int) -> Void
 
     var body: some View {
@@ -199,7 +225,7 @@ private struct ComicThumbnailStrip: View {
                 LazyHStack(spacing: 8) {
                     ForEach(0 ..< model.pageCount, id: \.self) { page in
                         Button { onPick(page) } label: {
-                            ComicThumbnail(cache: cache, page: page, isCurrent: isShowing(page))
+                            ComicThumbnail(cache: cache, page: page, isCurrent: scrubPage.map { $0 == page } ?? model.isShowing(page))
                         }
                         .buttonStyle(.plain)
                         .id(page)
@@ -209,17 +235,15 @@ private struct ComicThumbnailStrip: View {
                 .padding(.horizontal, 4)
             }
             .frame(height: 86)
-            .environment(\.layoutDirection, model.rightToLeft ? .rightToLeft : .leftToRight)
+            .environment(\.layoutDirection, model.stripRightToLeft ? .rightToLeft : .leftToRight)
             .onAppear { proxy.scrollTo(model.shownPage, anchor: .center) }
+            .onChange(of: scrubPage) { _, page in
+                if let page { proxy.scrollTo(page, anchor: .center) }
+            }
             .onChange(of: model.shownPage) { _, page in
                 withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(page, anchor: .center) }
             }
         }
-    }
-
-    private func isShowing(_ page: Int) -> Bool {
-        guard !model.spreads.isEmpty else { return page == model.page }
-        return model.spreads[ComicLayout.spreadIndex(of: model.page, in: model.spreads)].contains(page)
     }
 }
 
@@ -227,6 +251,7 @@ private struct ComicThumbnail: View {
     let cache: ComicPageCache
     let page: Int
     let isCurrent: Bool
+    var width: CGFloat = 54
     @State private var image: UIImage?
 
     var body: some View {
@@ -244,7 +269,7 @@ private struct ComicThumbnail: View {
                 .background(.black.opacity(0.55), in: Capsule())
                 .padding(.bottom, 3)
         }
-        .frame(width: 54, height: 80)
+        .frame(width: width, height: (width * 1.48).rounded())
         .background(Color.white.opacity(0.05))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(
@@ -253,8 +278,27 @@ private struct ComicThumbnail: View {
         )
         .onAppear {
             guard image == nil else { return }
-            cache.image(page: page, maxPixels: 240, crop: false) { image = $0 }
+            cache.image(page: page, maxPixels: max(240, Int(width * 4.5)), crop: false) { image = $0 }
         }
+    }
+}
+
+/// Hosts the vertical strip. It starts at the model's page and reports the page in view.
+struct ComicStripHost: UIViewControllerRepresentable {
+    let model: ComicReaderModel
+    let cache: ComicPageCache
+    let onTapCenter: () -> Void
+
+    func makeUIViewController(context: Context) -> ComicStripController {
+        let controller = ComicStripController(cache: cache, startPage: model.page)
+        controller.onShowPage = { [weak model] page in model?.showing(page: page) }
+        controller.onTapCenter = onTapCenter
+        model.controller = controller
+        return controller
+    }
+
+    func updateUIViewController(_ controller: ComicStripController, context: Context) {
+        controller.onTapCenter = onTapCenter
     }
 }
 

@@ -72,6 +72,8 @@ final class ComicReaderModel {
     private(set) var pageCount: Int
     private(set) var spreads: [[Int]] = []
     private(set) var rightToLeft: Bool
+    /// Vertical scroll: pages stacked in one long strip instead of turned one at a time.
+    private(set) var vertical: Bool
     var preferences = ComicPreferences.load() {
         didSet {
             preferences.save()
@@ -101,6 +103,7 @@ final class ComicReaderModel {
         page = book.comic?.page ?? 0
         pageCount = book.comic?.pageCount ?? 0
         rightToLeft = book.comic?.rightToLeft ?? false
+        vertical = book.comic?.vertical ?? false
         self.library = library
         self.sessions = sessions
         self.api = api
@@ -119,16 +122,25 @@ final class ComicReaderModel {
 
     /// The later page of what's showing: where the slider and thumbnails point.
     var shownPage: Int {
-        guard !spreads.isEmpty else { return page }
+        guard !vertical, !spreads.isEmpty else { return page }
         return spreads[ComicLayout.spreadIndex(of: page, in: spreads)].last ?? page
     }
 
     /// "Page 12 of 24", or "Pages 12–13 of 24" with two showing.
     var pageText: String {
         guard pageCount > 0 else { return "" }
-        let spread = spreads.isEmpty ? [page] : spreads[ComicLayout.spreadIndex(of: page, in: spreads)]
+        let spread = vertical || spreads.isEmpty ? [page] : spreads[ComicLayout.spreadIndex(of: page, in: spreads)]
         if spread.count == 2 { return "Pages \(spread[0] + 1)–\(spread[1] + 1) of \(pageCount)" }
         return "Page \(page + 1) of \(pageCount)"
+    }
+
+    /// The slider and thumbnails run right to left only when pages turn that way.
+    var stripRightToLeft: Bool { rightToLeft && !vertical }
+
+    /// Whether `candidate` is on screen now (for the thumbnail strip's outline).
+    func isShowing(_ candidate: Int) -> Bool {
+        guard !vertical, !spreads.isEmpty else { return candidate == page }
+        return spreads[ComicLayout.spreadIndex(of: page, in: spreads)].contains(candidate)
     }
 
     func load() async {
@@ -136,6 +148,10 @@ final class ComicReaderModel {
         do {
             let document = try await ComicOpener.open(library.fileURL(for: book))
             self.document = document
+            // Long strips open in vertical scroll unless the reader has chosen otherwise.
+            if book.comic?.vertical == nil {
+                vertical = await Task.detached(priority: .userInitiated) { document.looksLikeWebtoon() }.value
+            }
             pageCache = ComicPageCache(document: document)
             thumbnailCache = ComicPageCache(document: document, countLimit: 300)
             pageCount = document.pageCount
@@ -187,7 +203,7 @@ final class ComicReaderModel {
 
     // MARK: - Moving
 
-    @ObservationIgnored weak var controller: ComicPagesController?
+    @ObservationIgnored weak var controller: ComicPageJumping?
 
     /// From the thumbnails or the slider.
     func jump(toPage target: Int) {
@@ -198,7 +214,13 @@ final class ComicReaderModel {
     /// The page controller settled on a spread.
     func showing(spread index: Int) {
         guard spreads.indices.contains(index), let last = spreads[index].last else { return }
-        guard last != page else { return }
+        showing(page: last)
+    }
+
+    /// The vertical strip scrolled onto a page (or the pager settled on one).
+    func showing(page shown: Int) {
+        guard shown != page, shown >= 0, shown < max(1, pageCount) else { return }
+        let last = shown
         page = last
         let now = Date()
         touchSession(at: now)
@@ -209,6 +231,12 @@ final class ComicReaderModel {
             $0.chapter = nil
         }
         syncer?.positionChanged()
+    }
+
+    func setVertical(_ on: Bool) {
+        guard on != vertical else { return }
+        vertical = on
+        library.update(bookId) { $0.comic?.vertical = on }
     }
 
     func toggleDirection() {
