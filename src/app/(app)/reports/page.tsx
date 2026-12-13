@@ -113,13 +113,26 @@ export default async function OperatorReportsPage() {
 }
 
 function Resolve({ id, action, danger, children }: { id: string; action: string; danger?: boolean; children: React.ReactNode }) {
-  return (
+  const form = (label: React.ReactNode) => (
     <form action={resolveOperatorReportAction}>
       <input type="hidden" name="reportId" value={id} />
       <input type="hidden" name="action" value={action} />
       <Button type="submit" size="sm" variant="ghost" className={danger ? "text-danger" : undefined}>
-        {children}
+        {label}
       </Button>
     </form>
+  );
+  if (!danger) return form(children);
+  // Removing and suspending can't be undone, so they take a second tap.
+  return (
+    <details className="group">
+      <summary className="cursor-pointer list-none rounded-full px-3 py-1.5 text-sm font-medium text-danger group-open:hidden [&::-webkit-details-marker]:hidden">
+        {children}
+      </summary>
+      <div className="flex items-center">
+        {form(<>Yes: {children}</>)}
+        <span className="text-xs text-ink-faint">This can&apos;t be undone.</span>
+      </div>
+    </details>
   );
 }

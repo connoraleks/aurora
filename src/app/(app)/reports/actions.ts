@@ -35,7 +35,8 @@ export async function resolveOperatorReportAction(formData: FormData) {
     if (!admin) throw new Error("Suspending needs SUPABASE_SECRET_KEY on the server.");
     const { error } = await admin.auth.admin.updateUserById(report.target_user_id, { ban_duration: FOREVER });
     if (error) throw new Error("Couldn't suspend that account.");
-    await supabase.rpc("operator_resolve_report", { p_report: reportId, p_action: "suspended" });
+    const { error: noted } = await supabase.rpc("operator_resolve_report", { p_report: reportId, p_action: "suspended" });
+    if (noted) throw new Error("The account is suspended, but the report couldn't be closed. Mark it handled.");
   } else {
     const { error } = await supabase.rpc("operator_resolve_report", { p_report: reportId, p_action: action });
     if (error) throw new Error("Couldn't update that report.");

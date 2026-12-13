@@ -33,8 +33,7 @@ const report = (user: string, type: string, id: string, reason = "harassment") =
 
 beforeAll(async () => {
   db = await createTestDb();
-  // The owner's address is only known to the database as a hash; any account can be made an
-  // operator by a row in app.operators.
+  // Operators are rows in app.operators (the migration seeds the owner's existing account).
   operator = await db.createUser("op@example.com", { full_name: "Opal Operator" });
   await db.admin("insert into app.operators (user_id) values ($1)", [operator]);
   owner = await db.createUser("or-owner@example.com", { full_name: "Olive Owner" });
@@ -71,13 +70,10 @@ afterAll(async () => {
 });
 
 describe("operator reports inbox", () => {
-  it("only recognises the owner's email as an operator automatically", async () => {
-    const [row] = await db.admin<{ a: boolean; b: boolean }>(
-      "select app.operator_email_matches('someone@example.com') as a, app.operator_email_matches(null) as b",
-    );
-    expect(row).toEqual({ a: false, b: false });
+  it("makes nobody an operator just by signing up", async () => {
     expect(await db.as(operator, async (q) => (await q<{ ok: boolean }>("select public.is_operator() as ok"))[0].ok)).toBe(true);
     expect(await db.as(member, async (q) => (await q<{ ok: boolean }>("select public.is_operator() as ok"))[0].ok)).toBe(false);
+    expect(await db.admin("select 1 from app.operators")).toHaveLength(1);
   });
 
   it("keeps the inbox and its actions to operators", async () => {

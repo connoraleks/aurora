@@ -46,40 +46,15 @@ $$;
 revoke execute on function public.is_operator() from public, anon;
 grant execute on function public.is_operator() to authenticated;
 
--- The owner's account, matched by a hash of its sign-in email so the address isn't written
--- here. Also applied when that account is created or changes email later.
-create function app.operator_email_matches(p_email text)
-returns boolean
-language sql
-immutable
-set search_path = ''
-as $$
-  select p_email is not null
-    and encode(sha256(convert_to(lower(trim(p_email)), 'UTF8')), 'hex')
-        = '39e92254ba7bf53556b7eed7c6706f144ddb648378be4b2bd3fe636eb605d223';
-$$;
-
+-- The owner's account, matched once, now, by a hash of its sign-in email so the address
+-- isn't written here. Deliberately not re-applied to accounts created later: sign-up doesn't
+-- prove the inbox, so a new account with that address must never become an operator. Anyone
+-- else is added with a row in app.operators.
 insert into app.operators (user_id)
 select p.id from public.profiles p join auth.users u on u.id = p.id
-where app.operator_email_matches(u.email::text)
+where encode(sha256(convert_to(lower(trim(u.email::text)), 'UTF8')), 'hex')
+      = '39e92254ba7bf53556b7eed7c6706f144ddb648378be4b2bd3fe636eb605d223'
 on conflict do nothing;
-
-create function app.operators_from_profile()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if app.operator_email_matches((select u.email::text from auth.users u where u.id = new.id)) then
-    insert into app.operators (user_id) values (new.id) on conflict do nothing;
-  end if;
-  return new;
-end;
-$$;
-
-create trigger profiles_operator after insert on public.profiles
-  for each row execute function app.operators_from_profile();
 
 -- ---------------------------------------------------------------------------
 -- Notify operators of every report
@@ -104,15 +79,20 @@ as $$
 declare
   v_operator uuid;
 begin
-  for v_operator in select user_id from app.operators loop
-    -- No actor: an operator hears about a report whoever made it (even themselves, or
-    -- someone they've blocked), and the reporter's name stays out of the notification.
-    perform app.notify(
-      v_operator, 'report', null, null, new.id,
-      jsonb_build_object('reason', new.reason::text, 'subject_type', new.subject_type::text),
-      'report'
-    );
-  end loop;
+  -- A problem telling operators must never stop the report itself from being filed.
+  begin
+    for v_operator in select user_id from app.operators loop
+      -- No actor: an operator hears about a report whoever made it (even themselves, or
+      -- someone they've blocked), and the reporter's name stays out of the notification.
+      perform app.notify(
+        v_operator, 'report', null, null, new.id,
+        jsonb_build_object('reason', new.reason::text, 'subject_type', new.subject_type::text),
+        'report'
+      );
+    end loop;
+  exception when others then
+    raise warning 'report notification failed: %', sqlerrm;
+  end;
   return new;
 end;
 $$;
