@@ -1,0 +1,121 @@
+import Foundation
+
+// "Get a copy" on the book page: where a book can be had as a file the reader owns. The
+// website builds the whole card (src/domain/get-a-copy.ts, GET /api/v1/books/:id/copies), so
+// stores and wording change without an app release; the app decides only what it may show.
+
+/// The card as the website sends it.
+struct GetACopy: Decodable, Equatable {
+    struct Note: Decodable, Equatable {
+        /// "good" or "warn".
+        let tone: String
+        /// The bold opening words, when the note has them.
+        let lead: String?
+        let text: String
+        /// True when the note is about buying. Missing counts as true, so it hides with the shops.
+        let purchase: Bool?
+
+        var isAboutBuying: Bool { purchase ?? true }
+    }
+
+    struct Link: Decodable, Equatable, Identifiable {
+        let id: String
+        let name: String
+        /// One or two letters for the store's tile; no store logos.
+        let monogram: String
+        let detail: String
+        let url: String
+        /// "free", "drm_free", "usually_drm_free" or "check".
+        let tag: String
+        let tagLabel: String
+
+        /// Only web links open; anything else the server sent is ignored.
+        var destination: URL? {
+            guard let parsed = URL(string: url), parsed.scheme == "https", parsed.host() != nil else { return nil }
+            return parsed
+        }
+
+        /// A copy we can vouch for, as opposed to "check the store".
+        var isSure: Bool { tag != "check" }
+    }
+
+    struct Group: Decodable, Equatable, Identifiable {
+        /// "free", "ebook" or "audiobook".
+        let key: String
+        let title: String
+        /// True when the links lead to a shop.
+        let purchase: Bool
+        let note: Note?
+        let links: [Link]
+
+        var id: String { key }
+    }
+
+    struct FreeEbook: Decodable, Equatable {
+        let source: String
+        let name: String
+        let pageUrl: String
+        /// The EPUB itself, which this phone fetches straight from the source.
+        let downloadUrl: String
+    }
+
+    let note: Note?
+    let freeEbook: FreeEbook?
+    let groups: [Group]
+    /// A free ebook exists, so the shops sit behind "Buy another edition".
+    let foldPurchases: Bool
+    let purchaseFootnote: String
+
+    var freeGroups: [Group] { groups.filter { !$0.purchase } }
+    var shops: [Group] { groups.filter(\.purchase) }
+    var shopCount: Int { shops.reduce(0) { $0 + $1.links.count } }
+
+    /// What this phone may show. Apple allows links to places that sell digital books only in
+    /// apps on the US App Store, so everywhere else the shops and anything said about buying
+    /// go, and the free public-domain copies stay. Nil when nothing is left.
+    func shown(purchaseLinks: Bool) -> GetACopy? {
+        let card = purchaseLinks
+            ? self
+            : GetACopy(
+                note: note.flatMap { $0.isAboutBuying ? nil : $0 },
+                freeEbook: freeEbook,
+                groups: freeGroups,
+                foldPurchases: false,
+                purchaseFootnote: ""
+            )
+        return card.freeEbook == nil && card.groups.allSatisfy(\.links.isEmpty) ? nil : card
+    }
+}
+
+/// Which App Store the reader's account belongs to decides whether the shops show.
+enum CopyStorefront {
+    /// Guideline 3.1.1(a): apps on the United States storefront may link out to other ways
+    /// to buy digital books. An unknown storefront counts as "not the US".
+    static func allowsPurchaseLinks(countryCode: String?) -> Bool {
+        countryCode == "USA"
+    }
+}
+
+/// Where the app will fetch a free ebook from: the two public-domain libraries, nowhere else,
+/// whatever address the server sends.
+enum FreeEbookSource {
+    static let hosts: Set<String> = ["standardebooks.org", "www.gutenberg.org"]
+    private static let sites = ["standardebooks.org", "gutenberg.org"]
+
+    /// The address to ask: https on one of the two hosts.
+    static func canDownload(_ url: URL) -> Bool {
+        guard url.scheme == "https", let host = url.host()?.lowercased() else { return false }
+        return hosts.contains(host)
+    }
+
+    /// The address that answered, after any redirect: still one of the two sites.
+    static func isTrusted(_ url: URL?) -> Bool {
+        guard let url, url.scheme == "https", let host = url.host()?.lowercased() else { return false }
+        return sites.contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
+
+    /// EPUBs are zip files, which start "PK". A web page saying "not found" doesn't.
+    static func looksLikeEPUB(_ start: Data) -> Bool {
+        start.starts(with: [0x50, 0x4B])
+    }
+}

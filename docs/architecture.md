@@ -84,6 +84,20 @@ saves it with `set_book_details()` (`books.description_source`, `details_checked
 visits read the row. `book_people()` lists the friends and clubmates who have the book (any
 edition of it), limited to readers `app.visible_readers()` lets the viewer see.
 
+"Get a copy" on that page says where a reader can get the book as a file they own.
+`loadGetACopy()` in `src/lib/book-sources.ts` (`GET /api/v1/books/:id/copies` for the app)
+asks Open Library once per book for its free public-domain editions (Standard Ebooks, Project
+Gutenberg, LibriVox) and its publishers, and saves them with `set_book_sources()`
+(`books.gutenberg_id`, `standard_ebooks_id`, `librivox_id`, `publishers`,
+`sources_checked_at`). `getACopy()` in `src/domain/get-a-copy.ts` turns that into the card:
+free copies, store links (plain title-and-author searches, no affiliate codes) and an honest
+DRM label. No store publishes a per-book DRM flag, so only Libro.fm (always DRM-free) and
+publishers known to sell without DRM get a good label; everything else says to check before
+buying. The server sends the whole card so stores and wording change without an app release.
+The iPhone app shows groups marked `purchase` only on the US App Store (guideline 3.1.1(a));
+free copies show everywhere. Aurora stores ids and names only: a free ebook is downloaded by
+the reader's own phone straight from the publisher's site into their own library.
+
 Imports read the CSV export Goodreads, StoryGraph or Hardcover gives a reader (parsed in
 `src/domain/imports.ts`, saved through `import_book()`); nobody is asked for a password or an
 API key. They write `user_books` with `source` set accordingly, and no `progress_events`.

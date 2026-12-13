@@ -108,12 +108,14 @@ struct BookDetailView: View {
             VStack(spacing: 16) {
                 hero(entry, proxy: proxy, wide: false)
                 stateCard(entry)
+                if copyFirst(entry) { getCopyCard(entry) }
                 allCards(entry)
             }
         case .twoCards:
             VStack(spacing: 16) {
                 hero(entry, proxy: proxy, wide: true)
                 stateCard(entry)
+                if copyFirst(entry) { getCopyCard(entry) }
                 cardColumns(entry)
             }
         case .sideBySide(let twoCards):
@@ -121,6 +123,7 @@ struct BookDetailView: View {
                 VStack(spacing: 16) {
                     hero(entry, proxy: proxy, wide: false)
                     stateCard(entry)
+                    if copyFirst(entry) { getCopyCard(entry) }
                 }
                 .frame(width: 360)
                 if twoCards {
@@ -139,6 +142,7 @@ struct BookDetailView: View {
         aboutCard(entry)
         readersCard
         comicCard(entry)
+        if !copyFirst(entry) { getCopyCard(entry) }
         copyCard(entry)
         logCard(entry)
     }
@@ -155,6 +159,7 @@ struct BookDetailView: View {
             VStack(spacing: 16) {
                 aboutCard(entry)
                 comicCard(entry)
+                if !copyFirst(entry) { getCopyCard(entry) }
                 copyCard(entry)
             }
             .frame(maxWidth: .infinity)
@@ -514,6 +519,34 @@ struct BookDetailView: View {
             ComicPanel(api: api, bookId: entry.bookId, comic: comic, parts: .catchUp) {
                 await reloadComic(entry)
             }
+        }
+    }
+
+    /// A book still on the reader's list needs a copy before anything else, so the card sits
+    /// right under the header; once they're reading it moves down beside "Your copy".
+    private func copyFirst(_ entry: ShelfEntry) -> Bool {
+        entry.status == "want_to_read"
+    }
+
+    /// Where to get the book. Not for comics, and not once its file is on this device.
+    @ViewBuilder
+    private func getCopyCard(_ entry: ShelfEntry) -> some View {
+        if comic == nil, local == nil, let card = model.copies {
+            GetACopyCard(card: card) { try await addFreeEbook($0, to: entry) }
+        }
+    }
+
+    /// Downloads the free ebook and ties it to this book, so the page offers "Start reading".
+    private func addFreeEbook(_ ebook: GetACopy.FreeEbook, to entry: ShelfEntry) async throws {
+        let file = try await FreeEbookDownloader.add(ebook, to: library)
+        guard file.shelfEntryId != entry.id else { return }
+        guard file.shelfEntryId == nil else { throw FreeEbookDownloader.Failure.linkedElsewhere(file.title) }
+        library.update(file.id) {
+            $0.shelfEntryId = entry.id
+            $0.auroraBookId = entry.bookId
+            // Start from the server's position so the first sync isn't a step backwards by accident.
+            $0.lastSyncedPercent = entry.progressPercent
+            $0.lastSyncedAt = Date()
         }
     }
 

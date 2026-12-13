@@ -22,6 +22,7 @@ struct BookPreviewView: View {
     let api: AuroraAPI
     let bookId: UUID
     @Environment(ShelfModel.self) private var shelf
+    @Environment(LibraryStore.self) private var library
     @State private var model = BookPageModel()
     @State private var book: BookSummary?
     @State private var comic: BookComic?
@@ -100,6 +101,7 @@ struct BookPreviewView: View {
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: false)
                 addCard
+                getCopyCard
                 peopleCard
                 aboutCard
                 readersCard
@@ -108,6 +110,7 @@ struct BookPreviewView: View {
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: true)
                 addCard
+                getCopyCard
                 cardColumns
             }
         case .sideBySide(let twoCards):
@@ -115,6 +118,7 @@ struct BookPreviewView: View {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
                     addCard
+                    getCopyCard
                 }
                 .frame(width: 360)
                 if twoCards {
@@ -190,6 +194,31 @@ struct BookPreviewView: View {
             }
             .frame(maxWidth: 400)
         }
+    }
+
+    /// Where to get the book. Not for comics, and not once a file for it is on this device.
+    @ViewBuilder
+    private var getCopyCard: some View {
+        if comic == nil, let card = model.copies, !library.books.contains(where: { $0.auroraBookId == bookId }) {
+            GetACopyCard(card: card) { try await addFreeEbook($0) }
+        }
+    }
+
+    /// Downloads the free ebook, puts the book on the reader's list and ties the two together.
+    /// Once the shelf reloads, BookRouteView swaps this for the full book page.
+    private func addFreeEbook(_ ebook: GetACopy.FreeEbook) async throws {
+        let file = try await FreeEbookDownloader.add(ebook, to: library)
+        _ = try await api.shelve(bookId: bookId, status: "want_to_read")
+        let entry = try await api.ensureShelfEntry(bookId: bookId)
+        if file.shelfEntryId == nil {
+            library.update(file.id) {
+                $0.shelfEntryId = entry.id
+                $0.auroraBookId = bookId
+                $0.lastSyncedPercent = entry.progressPercent
+                $0.lastSyncedAt = Date()
+            }
+        }
+        await shelf.refresh()
     }
 
     private var peopleCard: some View {

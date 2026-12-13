@@ -47,6 +47,7 @@ import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
 import { CatchUpForm } from "./comic-panel";
 import { Popover } from "@/components/ui/popover";
+import { GetACopyCard } from "./get-a-copy";
 import { ProgressLogger } from "./progress-logger";
 import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, ReadingLog, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
@@ -126,6 +127,15 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const canSetKind = !!shelf && (!comic || (!comic.metron_series_id && comic.added_by_me));
   const viewer: RacePerson | null = me ? { id: me.id, username: me.username, display_name: me.display_name, avatar_url: me.avatar_url } : null;
 
+  // Where to get the book: right under the buttons until the reader has started it, then
+  // lower down with the rest of "your copy". Not for comics.
+  const copyFirst = !shelf || shelf.status === "want_to_read";
+  const copyCard = comic ? null : (
+    <Suspense fallback={null}>
+      <GetACopyCard bookId={book.id} />
+    </Suspense>
+  );
+
   return (
     <>
       <CoverBackdrop book={book} />
@@ -197,6 +207,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </p>
             </Card>
           )}
+
+          {copyFirst && copyCard}
         </div>
 
         {/* Columns, not a grid: cards keep this order on a phone and pack tightly when there's room for two. */}
@@ -238,6 +250,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </p>
             </Section>
           )}
+
+          {!copyFirst && copyCard}
 
           {shelf && (
             <Section title="Your copy">

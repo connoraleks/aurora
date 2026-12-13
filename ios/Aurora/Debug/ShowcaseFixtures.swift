@@ -377,6 +377,64 @@ enum ShowcaseFixtures {
         }
     }
 
+    /// "Get a copy" for every book, off unless asked for with `-copyFixture free|drmfree|check`
+    /// (the website's screenshots don't show stores). Add `-copyStorefront USA` to see the
+    /// shops; without it the harness behaves like a phone outside the US App Store.
+    static func getACopy() -> [String: Any]? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-copyFixture"), i + 1 < args.count else { return nil }
+        func link(_ id: String, _ name: String, _ monogram: String, _ detail: String, _ tag: String, _ label: String) -> [String: Any] {
+            ["id": id, "name": name, "monogram": monogram, "detail": detail, "url": "https://example.com/\(id)", "tag": tag, "tagLabel": label]
+        }
+        let sure = args[i + 1] == "drmfree"
+        let ebookTag = sure ? ("usually_drm_free", "Usually DRM-free") : ("check", "Check store")
+        let unsure: [String: Any] = [
+            "tone": "warn", "lead": NSNull(), "purchase": true,
+            "text": "Many ebooks are locked to the store's app. Look for “DRM-free” on the store page before buying if you want to read it here.",
+        ]
+        let ebooks: [String: Any] = [
+            "key": "ebook", "title": "Ebook", "purchase": true,
+            "note": args[i + 1] == "check" ? unsure : NSNull(),
+            "links": [
+                link("bookshop", "Bookshop.org", "B", "Supports local bookshops", ebookTag.0, ebookTag.1),
+                link("kobo", "Kobo", "K", sure ? "Download the EPUB after buying" : "Biggest catalogue", ebookTag.0, ebookTag.1),
+                link("ebooks_com", "eBooks.com", "e", "Labels DRM-free clearly", ebookTag.0, ebookTag.1),
+            ],
+        ]
+        let audiobooks: [String: Any] = [
+            "key": "audiobook", "title": "Audiobook", "purchase": true, "note": NSNull(),
+            "links": [link("libro_fm", "Libro.fm", "L", "Every audiobook is DRM-free", "drm_free", "DRM-free")],
+        ]
+        let footnote = "Bought an ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."
+        switch args[i + 1] {
+        case "free":
+            let free: [String: Any] = [
+                "key": "free", "title": "Also free", "purchase": false, "note": NSNull(),
+                "links": [
+                    link("gutenberg", "Project Gutenberg", "PG", "Ebook · plainer edition", "free", "Free"),
+                    link("librivox", "LibriVox", "LV", "Audiobook · read by volunteers", "free", "Free"),
+                ],
+            ]
+            return [
+                "note": ["tone": "good", "lead": "Free to read.", "text": "This book is in the public domain in the US.", "purchase": false],
+                "freeEbook": [
+                    "source": "standard_ebooks", "name": "Standard Ebooks",
+                    "pageUrl": "https://standardebooks.org/ebooks/example/book",
+                    "downloadUrl": "https://standardebooks.org/ebooks/example/book/downloads/example_book.epub",
+                ],
+                "groups": [free, ebooks, audiobooks], "foldPurchases": true, "purchaseFootnote": footnote,
+            ]
+        case "drmfree":
+            return [
+                "note": ["tone": "good", "lead": "Usually works in Book Worms.", "purchase": true,
+                         "text": "Tor sells its ebooks without DRM. Check the store page says DRM-free before you buy."],
+                "freeEbook": NSNull(), "groups": [ebooks, audiobooks], "foldPurchases": false, "purchaseFootnote": footnote,
+            ]
+        default:
+            return ["note": NSNull(), "freeEbook": NSNull(), "groups": [audiobooks, ebooks], "foldPurchases": false, "purchaseFootnote": footnote]
+        }
+    }
+
     static func achievementBoard() -> [[String: Any]] {
         let rows: [(String, String, [Int], Bool, Double, [Int], Double?)] = [
             ("bookworm", "milestones", [1, 10, 25, 50, 100], false, 133, [1, 2, 3, 4, 5], 60 * 24 * 40),
@@ -412,11 +470,12 @@ enum ShowcaseFixtures {
         case "/api/v1/whats-new": return ["items": [Any]()]
         case "/api/v1/stacks": return ["names": [String: String]()]
         default:
-            // /api/v1/books/<id>/details and /ratings, for the book page.
+            // /api/v1/books/<id>/details, /ratings and /copies, for the book page.
             let parts = path.split(separator: "/").map(String.init)
             guard parts.count == 5, parts[2] == "books" else { return nil }
             if parts[4] == "details" { return bookDetails(parts[3]) }
             if parts[4] == "ratings" { return bookRatings(parts[3]) }
+            if parts[4] == "copies" { return ["card": (getACopy() as Any?) ?? NSNull()] }
             return nil
         }
     }

@@ -150,9 +150,16 @@ final class BookPageModel {
     private(set) var filterProfanity = true
     /// True once friends and clubs have answered, so "nobody yet" isn't shown while loading.
     private(set) var peopleLoaded = false
+    /// "Get a copy" as the website sent it, and whether this reader's App Store allows links
+    /// to shops (the US one does). Until the App Store answers, only free copies show.
+    private var allCopies: GetACopy?
+    private var purchaseLinks = false
     private var loadedFor: UUID?
 
     var headline: BookPageCopy.Headline? { ratings.flatMap(BookPageCopy.headlineRating) }
+
+    /// The "Get a copy" card this phone may show, or nil.
+    var copies: GetACopy? { allCopies?.shown(purchaseLinks: purchaseLinks) }
 
     /// The next meeting about this book in any of the reader's clubs.
     var nextMeeting: BookMeeting? {
@@ -166,9 +173,16 @@ final class BookPageModel {
         async let details: Void = loadDetails(api, bookId)
         async let ratings: Void = loadRatings(api, bookId)
         async let people: Void = loadPeople(api, bookId)
+        async let copies: Void = loadCopies(api, bookId)
         me = try? await api.currentUserId()
         if let profile = try? await api.editableProfile() { filterProfanity = profile.filterProfanity }
-        _ = await (details, ratings, people)
+        _ = await (details, ratings, people, copies)
+    }
+
+    private func loadCopies(_ api: AuroraAPI, _ bookId: UUID) async {
+        async let allowed = CopyStorefront.allowsPurchaseLinks()
+        allCopies = try? await api.getACopy(bookId: bookId)
+        purchaseLinks = await allowed
     }
 
     private func loadDetails(_ api: AuroraAPI, _ bookId: UUID) async {
