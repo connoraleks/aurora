@@ -7,7 +7,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPassword } from "@/domain/auth";
 import { notifyPrefs } from "@/domain/notifications";
-import { DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
+import { APP_STORE_URL, DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
 import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } from "@/lib/data";
 import { getLeagueJoined } from "@/lib/competition";
 import { getNotifySettings } from "@/lib/notifications";
@@ -211,6 +211,7 @@ export default async function SettingsPage() {
                 ["/support#paid-for", "How it's paid for"],
                 ["/terms", "Terms of Use"],
                 ["/privacy", "Privacy"],
+                [APP_STORE_URL, "Get the iPhone app"],
               ] as const
             ).map(([href, label]) => (
               <Link key={href} href={href} className="glass rounded-full px-4 py-2 font-medium text-ink hover:bg-surface-sunken">

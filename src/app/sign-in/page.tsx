@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Wordmark } from "@/components/brand";
+import { appStoreBanner } from "@/domain/site";
 import { getAuthProviders } from "@/lib/auth-providers";
 import { bookIdFromNext, bookPreviewTitle, SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import { safeNextPath } from "@/lib/safe-next";
@@ -22,6 +23,8 @@ export async function generateMetadata({ searchParams }: PageProps<"/sign-in">):
   const images = book.cover_url ? [{ url: book.cover_url, alt: `Cover of ${book.title}` }] : undefined;
   return {
     title: { absolute: `${title} · Book Worms` },
+    // With the app installed, Safari's banner opens the book in it.
+    itunes: appStoreBanner(`/books/${bookId}`),
     description,
     openGraph: { ...SITE_OPEN_GRAPH, title, description, url: `/books/${bookId}`, ...(images ? { images } : {}) },
     // A tall cover reads best as a small card; without one, the big site image is better.
