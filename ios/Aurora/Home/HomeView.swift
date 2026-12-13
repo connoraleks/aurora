@@ -12,6 +12,7 @@ struct HomeView: View {
     @State private var cheers: [CheerReceived] = []
     @State private var logging: ShelfEntry?
     @State private var clubs: [ClubSummary]?
+    @State private var clubCards: [UUID: ClubCard] = [:]
     @State private var friendCount: Int?
     @State private var importingBooks = false
     /// How wide Home is right now: an unfolded iPhone Duo (about 669pt) fits two columns.
@@ -38,12 +39,13 @@ struct HomeView: View {
                         GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
                     }
                     if twoColumns {
-                        // Side by side, like the website from 600px: the book you're in on the
-                        // left, your week and your clubs on the right.
+                        // Side by side, like the website from 600px: your books on the left (the
+                        // one you're in, then what's next), your week and your clubs on the right.
                         HStack(alignment: .top, spacing: 20) {
                             VStack(alignment: .leading, spacing: 28) {
                                 currentRead
                                 if shelf.reading.count > 1 { alsoReading }
+                                if !shelf.upNext.isEmpty { upNext }
                             }
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                             VStack(alignment: .leading, spacing: 28) {
@@ -57,8 +59,8 @@ struct HomeView: View {
                         thisWeek
                         if shelf.reading.count > 1 { alsoReading }
                         if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+                        if !shelf.upNext.isEmpty { upNext }
                     }
-                    if !shelf.upNext.isEmpty { upNext }
                     if let error = shelf.error {
                         Text(error).font(.callout).foregroundStyle(Theme.danger)
                     }
@@ -127,11 +129,13 @@ struct HomeView: View {
         async let c = api.cheersForMe()
         async let cl = api.myClubs()
         async let f = api.friendsOverview()
+        async let cards = api.clubCards()
         readingNow = (try? await r) ?? []
         cheers = (try? await c) ?? []
         // Left nil on failure, so the getting-started card doesn't nag about steps already done.
         if let list = try? await cl { clubs = list }
         if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
+        clubCards = await cards
     }
 
     private var cheersList: some View {
@@ -182,23 +186,12 @@ struct HomeView: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
-            if let stats = shelf.stats {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        if let rings = stats.rings, let today = rings.first {
-                            HStack(spacing: 6) {
-                                RingStackView(rings: rings, size: 22, lineWidth: 3)
-                                Chip(text: "\(today.caption) today")
-                            }
-                        }
-                        Chip(text: stats.streaks.current > 0 ? "🔥 \(stats.streaks.current)-day streak" : "Start a streak today")
-                        if let goal = stats.goal {
-                            Chip(text: "\(goal.finished) of \(goal.target) books in \(stats.year.year) · \(goal.description.split(separator: ".").first.map(String.init) ?? "")")
-                        }
-                        if stats.thisWeek.activeDays > 0 {
-                            Chip(text: "\(DateFormatting.amount(pages: stats.thisWeek.pages, seconds: stats.thisWeek.seconds)) this week")
-                        }
-                    }
+            // Today's goal only: the streak, the yearly goal and the week's pages are all on the
+            // This week card just below, so they aren't repeated here.
+            if let rings = shelf.stats?.rings, let today = rings.first {
+                HStack(spacing: 6) {
+                    RingStackView(rings: rings, size: 22, lineWidth: 3)
+                    Chip(text: "\(today.caption) today")
                 }
             }
             if !cheers.isEmpty { cheersList }
@@ -249,30 +242,23 @@ struct HomeView: View {
         .glassPanel()
     }
 
+    /// Your clubs as the same cards the Clubs tab shows: the current read, your place next to
+    /// the club's, new comments, and a button straight to the discussion or the vote.
     private func yourClubs(_ clubs: [ClubSummary]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Your clubs").font(Theme.display(22)).foregroundStyle(Theme.ink)
-            VStack(spacing: 0) {
-                ForEach(clubs) { club in
-                    NavigationLink(value: ClubRoute.club(club.id)) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(club.name).font(.body.weight(.medium)).foregroundStyle(Theme.ink)
-                                Text("\(club.memberCount) \(club.memberCount == 1 ? "member" : "members")")
-                                    .font(.footnote).foregroundStyle(Theme.inkMuted)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.inkFaint)
-                        }
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if club.id != clubs.last?.id { Divider().overlay(Theme.line) }
+            HStack(alignment: .firstTextBaseline) {
+                Text("Your clubs").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                Spacer()
+                if clubs.count > HomeLayout.clubCards {
+                    Button("See all \(clubs.count)") { links.pending = .clubs }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
                 }
             }
+            ForEach(clubs.prefix(HomeLayout.clubCards)) { club in
+                ClubCardView(club: club, card: clubCards[club.id]) { route in path.append(route) }
+            }
         }
-        .glassPanel()
     }
 
     private var alsoReading: some View {
@@ -568,6 +554,8 @@ enum HomeRoute: Hashable { case stats, notifications }
 enum HomeLayout {
     static let twoColumnWidth: CGFloat = 600
     static func twoColumns(width: CGFloat) -> Bool { width >= twoColumnWidth }
+    /// How many clubs get a full card on Home before "See all".
+    static let clubCards = 3
 }
 
 /// This week's bars plus the yearly goal, like the website's Home card. On Home the whole

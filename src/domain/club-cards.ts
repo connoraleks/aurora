@@ -20,6 +20,9 @@ export interface ClubCard {
   round: { id: string; status: "nominating" | "voting"; nominations: number } | null;
 }
 
+/** How many clubs get a full card on Home before "See all". Same on the iPhone (HomeLayout.clubCards). */
+export const HOME_CLUB_CARDS = 3;
+
 export function newCommentsLabel(n: number): string {
   if (n <= 0) return "No new comments";
   return `${n} new ${n === 1 ? "comment" : "comments"}`;
