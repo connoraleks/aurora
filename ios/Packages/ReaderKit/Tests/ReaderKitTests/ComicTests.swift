@@ -183,4 +183,129 @@ final class ComicTests: XCTestCase {
         }
         return url
     }
+
+    // MARK: - Panels
+
+    /// A page of filled panels on a plain background. Rects are in a 600x900 page, origin top left.
+    private func page(panels: [CGRect], background: CGFloat = 1, fill: CGFloat = 0.45) throws -> CGImage {
+        let width = 600, height = 900
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+        context.setFillColor(gray: background, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(gray: fill, alpha: 1)
+        // CoreGraphics draws from the bottom left.
+        for panel in panels {
+            context.fill(CGRect(x: panel.minX, y: CGFloat(height) - panel.maxY, width: panel.width, height: panel.height))
+        }
+        return try XCTUnwrap(context.makeImage())
+    }
+
+    private func assertPanel(_ found: CGRect, near expected: CGRect, file: StaticString = #filePath, line: UInt = #line) {
+        let unit = CGRect(x: expected.minX / 600, y: expected.minY / 900, width: expected.width / 600, height: expected.height / 900)
+        XCTAssertEqual(found.minX, unit.minX, accuracy: 0.02, file: file, line: line)
+        XCTAssertEqual(found.minY, unit.minY, accuracy: 0.02, file: file, line: line)
+        XCTAssertEqual(found.width, unit.width, accuracy: 0.03, file: file, line: line)
+        XCTAssertEqual(found.height, unit.height, accuracy: 0.03, file: file, line: line)
+    }
+
+    func testFindsPanelsInReadingOrder() throws {
+        // A wide panel on top, two below, and a tall one beside two stacked at the bottom.
+        let wide = CGRect(x: 30, y: 30, width: 540, height: 250)
+        let left = CGRect(x: 30, y: 300, width: 260, height: 250)
+        let right = CGRect(x: 310, y: 300, width: 260, height: 250)
+        let tall = CGRect(x: 30, y: 570, width: 260, height: 300)
+        let upper = CGRect(x: 310, y: 570, width: 260, height: 140)
+        let lower = CGRect(x: 310, y: 730, width: 260, height: 140)
+        let image = try page(panels: [lower, right, wide, tall, upper, left])
+
+        let found = ComicPanels.detect(in: image)
+        XCTAssertEqual(found.count, 6)
+        for (panel, expected) in zip(found, [wide, left, right, tall, upper, lower]) {
+            assertPanel(panel, near: expected)
+        }
+
+        // Manga: along each row from the right.
+        let manga = ComicPanels.detect(in: image, rightToLeft: true)
+        XCTAssertEqual(manga.count, 6)
+        for (panel, expected) in zip(manga, [wide, right, left, upper, lower, tall]) {
+            assertPanel(panel, near: expected)
+        }
+    }
+
+    func testFindsPanelsOnBlackGutters() throws {
+        let top = CGRect(x: 20, y: 20, width: 560, height: 420)
+        let bottom = CGRect(x: 20, y: 460, width: 560, height: 420)
+        let found = ComicPanels.detect(in: try page(panels: [top, bottom], background: 0, fill: 0.7))
+        XCTAssertEqual(found.count, 2)
+        assertPanel(found[0], near: top)
+        assertPanel(found[1], near: bottom)
+    }
+
+    func testPagesWithoutGuttersHaveNoPanels() throws {
+        // A splash page: one piece of art.
+        XCTAssertEqual(ComicPanels.detect(in: try page(panels: [CGRect(x: 30, y: 30, width: 540, height: 840)])), [])
+        // Full-bleed art: the edge isn't a gutter colour at all.
+        XCTAssertEqual(ComicPanels.detect(in: try page(panels: [], background: 0.5)), [])
+        // A blank page.
+        XCTAssertEqual(ComicPanels.detect(in: try page(panels: [])), [])
+    }
+
+    func testIgnoresPageNumbersAndSpecks() throws {
+        let top = CGRect(x: 30, y: 30, width: 540, height: 400)
+        let bottom = CGRect(x: 30, y: 450, width: 540, height: 390)
+        let pageNumber = CGRect(x: 290, y: 870, width: 20, height: 12)
+        let found = ComicPanels.detect(in: try page(panels: [top, bottom, pageNumber]))
+        XCTAssertEqual(found.count, 2)
+    }
+
+    /// A look at what panel detection makes of a real comic. Run with
+    /// `COMIC_PANELS_FILE=/path/to/comic.cbz COMIC_PANELS_OUT=/tmp/panels swift test --filter testDrawsPanelsOnARealComic`
+    /// to write each page with its panels outlined and numbered in reading order.
+    func testDrawsPanelsOnARealComic() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let path = environment["COMIC_PANELS_FILE"], let out = environment["COMIC_PANELS_OUT"] else {
+            throw XCTSkip("Set COMIC_PANELS_FILE and COMIC_PANELS_OUT to try panel detection on a comic.")
+        }
+        let document = try ComicDocument.open(url: URL(fileURLWithPath: path))
+        let folder = URL(fileURLWithPath: out, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let rightToLeft = environment["COMIC_PANELS_RTL"] == "1"
+        var withPanels = 0
+        var counts: [Int] = []
+        let pages = min(document.pageCount, Int(environment["COMIC_PANELS_LIMIT"] ?? "") ?? 40)
+        for index in 0 ..< pages {
+            guard let image = document.image(at: index, maxPixels: 1400) else { continue }
+            let panels = ComicPanels.detect(in: image, rightToLeft: rightToLeft)
+            counts.append(panels.count)
+            if !panels.isEmpty { withPanels += 1 }
+            let width = image.width, height = image.height
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            for (number, panel) in panels.enumerated() {
+                let rect = CGRect(
+                    x: panel.minX * CGFloat(width), y: (1 - panel.maxY) * CGFloat(height),
+                    width: panel.width * CGFloat(width), height: panel.height * CGFloat(height)
+                )
+                context.setStrokeColor(red: 1, green: 0.15, blue: 0.3, alpha: 1)
+                context.setLineWidth(6)
+                context.stroke(rect.insetBy(dx: 3, dy: 3))
+                // The reading order, as that many dots in the panel's top left corner.
+                context.setFillColor(red: 1, green: 0.15, blue: 0.3, alpha: 1)
+                for dot in 0 ... number {
+                    context.fillEllipse(in: CGRect(x: rect.minX + 14 + CGFloat(dot) * 26, y: rect.maxY - 36, width: 20, height: 20))
+                }
+            }
+            let file = folder.appendingPathComponent(String(format: "page-%03d-panels-%d.jpg", index + 1, panels.count))
+            let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(destination))
+        }
+        print("PANELS \(path): \(withPanels) of \(pages) pages had panels; counts per page: \(counts)")
+    }
 }
