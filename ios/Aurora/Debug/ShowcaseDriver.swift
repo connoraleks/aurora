@@ -34,6 +34,11 @@ enum ShowcaseDriver {
             return [.wait(2), .scroll(620, 0.6)]
         case "discussion-more":
             return [.wait(2), .scroll(650, 0.6)]
+        // The book page, further down: the cards under the header, and the bottom of the page.
+        case "book-more":
+            return [.wait(2.5), .scroll(600, 0.6)]
+        case "book-end":
+            return [.wait(2.5), .scroll(1500, 0.8)]
         default:
             return []
         }
