@@ -212,9 +212,28 @@ extension AuroraAPI {
             .eq("user_id", value: userId.uuidString).execute().value
         let members: [Member] = try await client.from("user_books").select("id, stack_id")
             .eq("user_id", value: userId.uuidString).not("stack_id", operator: .is, value: "null").execute().value
-        let names = Dictionary(stacks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        var names = Dictionary(stacks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        // Stacks not renamed by hand are named after their books (series, looked up if
+        // missing, else author) by the website, so both apps agree. Offline: stored names.
+        if let named = try? await automaticStackNames() {
+            for (id, name) in named where names[id] != nil { names[id] = name }
+        }
         let stackOf = Dictionary(members.map { ($0.id, $0.stack_id) }, uniquingKeysWith: { a, _ in a })
         return (names, stackOf)
+    }
+
+    private func automaticStackNames() async throws -> [UUID: String] {
+        struct Answer: Decodable { let names: [String: String] }
+        let token = try await client.auth.session.accessToken
+        var request = URLRequest(url: AppConfig.webURL.appending(path: "api/v1/stacks"))
+        request.timeoutInterval = 15
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        let answer = try JSONDecoder().decode(Answer.self, from: data)
+        return Dictionary(answer.names.compactMap { key, name in UUID(uuidString: key).map { ($0, name) } }, uniquingKeysWith: { a, _ in a })
     }
 
     /// Stacks books: into `stack`, or a new stack called `name`. Returns the stack.
@@ -240,8 +259,21 @@ extension AuroraAPI {
         try await client.from("user_books").update(Update()).in("id", values: entryIds.map(\.uuidString)).execute()
     }
 
+    /// A name typed here sticks; an empty one names the stack after its books again.
     func renameStack(_ id: UUID, name: String) async throws {
-        try await client.from("book_stacks").update(["name": name]).eq("id", value: id.uuidString).execute()
+        struct Named: Encodable { let name: String; let auto_name: Bool }
+        struct Automatic: Encodable { let auto_name: Bool }
+        let query = client.from("book_stacks")
+        if name.isEmpty {
+            try await query.update(Automatic(auto_name: true)).eq("id", value: id.uuidString).execute()
+        } else {
+            do {
+                try await query.update(Named(name: name, auto_name: false)).eq("id", value: id.uuidString).execute()
+            } catch {
+                // Before the auto_name column is deployed.
+                try await client.from("book_stacks").update(["name": name]).eq("id", value: id.uuidString).execute()
+            }
+        }
     }
 
     /// Takes the whole stack apart; its books stay.

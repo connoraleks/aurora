@@ -344,10 +344,19 @@ export function sectionItems<T extends BookcaseEntry & { id: string }>(
   return items;
 }
 
+/** The series every one of these books is in (by the Series sort's rules), or null. */
+export function sharedSeries(entries: readonly BookcaseEntry[]): string | null {
+  const placements = entries.map((e) => seriesOf(e));
+  const first = placements[0];
+  if (!first || !placements.every((p) => p?.key === first.key)) return null;
+  // The name as most of them spell it, preferring a confirmed one.
+  return placements.find((p) => p!.confirmed)?.name ?? first.name;
+}
+
 /** A name for a new stack: the series they share, else the author they share, else "Stack". */
 export function stackName(entries: readonly BookcaseEntry[]): string {
-  const series = entries.map((e) => seriesOf(e)?.name ?? null);
-  if (series[0] && series.every((s) => s === series[0])) return series[0];
+  const series = sharedSeries(entries);
+  if (series) return series;
   const authors = entries.map((e) => e.book.authors[0]?.trim() || null);
   if (authors[0] && authors.every((a) => a === authors[0])) return authors[0];
   return "Stack";

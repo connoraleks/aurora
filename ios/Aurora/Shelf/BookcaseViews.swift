@@ -333,9 +333,11 @@ private struct StackTile<Item: BookcaseItem>: View {
                 ForEach(Array(shown.enumerated().reversed()), id: \.element.id) { i, item in
                     let back = CGFloat(i)
                     BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image(item), url: item.bookcaseCoverURL)
-                        .scaleEffect(1 - back * 0.05)
-                        .rotationEffect(.degrees(Double(back) * 4))
-                        .offset(x: back * 6, y: back * -5)
+                        // The front cover sits smaller in the corner so the fan stays inside
+                        // the stack's own cell instead of reaching over its neighbours.
+                        .scaleEffect(0.84 - back * 0.03, anchor: .bottomLeading)
+                        .rotationEffect(.degrees(Double(back) * 3), anchor: .bottomLeading)
+                        .offset(x: back * 7, y: back * -6)
                         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                 }
             }

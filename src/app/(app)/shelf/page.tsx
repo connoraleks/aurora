@@ -150,13 +150,14 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
                       name="name"
                       defaultValue={openStack.name}
                       maxLength={60}
-                      required
+                      placeholder="Named after its series or author"
                       className="h-10 rounded-xl border border-line bg-transparent px-3 text-base text-ink"
                     />
                   </label>
                   <Button type="submit" size="sm" variant="secondary">
                     Rename
                   </Button>
+                  <p className="basis-full text-xs text-ink-muted">Clear the name to name the stack after its series (or author) again.</p>
                 </form>
                 <form action={deleteStackAction} className="border-t border-line pt-4">
                   <input type="hidden" name="stackId" value={openStack.id} />

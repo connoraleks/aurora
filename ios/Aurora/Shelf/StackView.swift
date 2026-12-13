@@ -69,6 +69,8 @@ struct StackView: View {
             TextField("Name", text: $newName)
             Button("Save", action: rename)
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Leave it empty to name the stack after its series or author.")
         }
         .confirmationDialog("Unstack “\(name)”?", isPresented: $confirmUnstack, titleVisibility: .visible) {
             Button("Unstack all", role: .destructive, action: unstackAll)
@@ -98,8 +100,8 @@ struct StackView: View {
     }
 
     private func rename() {
+        // Empty: name it after its series (or author) again.
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
         Task {
             await perform($error) { try await api.renameStack(stackId, name: String(trimmed.prefix(60))) }
             await shelf.refresh()

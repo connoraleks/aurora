@@ -310,9 +310,18 @@ extension Bookcase {
     }
 
     /// A name for a new stack: the series they share, else the author they share, else "Stack".
+    /// The series every one of these books is in (by the Series sort's rules), or nil.
+    /// Mirrors sharedSeries in src/domain/bookcase.ts.
+    static func sharedSeries<T: BookcaseItem>(_ entries: [T]) -> String? {
+        let placements = entries.map { SeriesShelf.placement($0.bookcaseSeries) }
+        guard let first = placements.first, let firstPlacement = first,
+              placements.allSatisfy({ $0?.key == firstPlacement.key }) else { return nil }
+        let confirmed = placements.compactMap { $0 }.first { $0.confirmed }
+        return confirmed?.name ?? firstPlacement.name
+    }
+
     static func stackName<T: BookcaseItem>(_ entries: [T]) -> String {
-        let series = entries.map { SeriesShelf.placement($0.bookcaseSeries)?.name }
-        if let first = series.first, let name = first, series.allSatisfy({ $0 == name }) { return name }
+        if let series = sharedSeries(entries) { return series }
         let authors = entries.map { $0.bookcaseAuthors.first?.trimmingCharacters(in: .whitespaces) }
         if let first = authors.first, let name = first, !name.isEmpty, authors.allSatisfy({ $0 == name }) { return name }
         return "Stack"
