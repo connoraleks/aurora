@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { REACTIONS } from "@/domain/discussion";
 import { createClient } from "@/lib/supabase/server";
 
 export interface CommentFormState {
@@ -84,5 +85,29 @@ export async function moderateCommentAction(formData: FormData) {
       ? { deleted_at: new Date().toISOString() }
       : { hidden_at: p.op === "hide" ? new Date().toISOString() : null };
   await supabase.from("comments").update(change).eq("id", p.commentId);
+  revalidatePath(path(p.clubId, p.clubBookId));
+}
+
+const reactionSchema = z.object({
+  clubId: z.uuid(),
+  clubBookId: z.uuid(),
+  commentId: z.uuid(),
+  kind: z.enum(REACTIONS),
+  on: z.enum(["0", "1"]),
+});
+
+/** Add or take back your reaction to a comment. The database only allows it on comments you can see. */
+export async function toggleReactionAction(formData: FormData) {
+  const p = reactionSchema.parse(Object.fromEntries(formData));
+  const supabase = await createClient();
+  if (p.on === "1") {
+    // Tapping twice quickly would hit the primary key; that's the reaction already being there.
+    await supabase.from("comment_reactions").upsert({ comment_id: p.commentId, kind: p.kind }, { onConflict: "comment_id,user_id,kind", ignoreDuplicates: true });
+  } else {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) await supabase.from("comment_reactions").delete().eq("comment_id", p.commentId).eq("kind", p.kind).eq("user_id", user.id);
+  }
   revalidatePath(path(p.clubId, p.clubBookId));
 }

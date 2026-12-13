@@ -7,10 +7,11 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
-import { anchorText } from "@/domain/discussion";
+import type { Chapter } from "@/domain/chapters";
+import { anchorChip, type DiscussionNews, isNewComment, REACTION_LABELS, type ReactionTally, tallyReactions } from "@/domain/discussion";
 import { displayText } from "@/domain/moderation";
 import type { CommentRow } from "@/lib/data";
-import { editCommentAction, moderateCommentAction, type CommentFormState } from "./actions";
+import { editCommentAction, moderateCommentAction, toggleReactionAction, type CommentFormState } from "./actions";
 import { Composer } from "./composer";
 
 export interface CommentContext {
@@ -20,6 +21,10 @@ export interface CommentContext {
   viewerPercent: number;
   isAdmin: boolean;
   filterProfanity: boolean;
+  /** Chapters the viewer has reached, for picking a reply's spoiler level. */
+  chapters: Chapter[];
+  /** What counts as new for this sitting. */
+  news: DiscussionNews;
 }
 
 const timeFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -33,6 +38,31 @@ function ModerateButton({ ctx, commentId, op, label }: { ctx: CommentContext; co
       <input type="hidden" name="op" value={op} />
       <Button type="submit" size="sm" variant="ghost">
         {label}
+      </Button>
+    </form>
+  );
+}
+
+/** One reaction as a pill: the count when anyone chose it, pressed when you did. Tapping toggles yours. */
+function ReactionButton({ ctx, commentId, tally }: { ctx: CommentContext; commentId: string; tally: ReactionTally }) {
+  const label = REACTION_LABELS[tally.kind];
+  return (
+    <form action={toggleReactionAction}>
+      <input type="hidden" name="clubId" value={ctx.clubId} />
+      <input type="hidden" name="clubBookId" value={ctx.clubBookId} />
+      <input type="hidden" name="commentId" value={commentId} />
+      <input type="hidden" name="kind" value={tally.kind} />
+      <input type="hidden" name="on" value={tally.mine ? "0" : "1"} />
+      <Button
+        type="submit"
+        size="sm"
+        variant="secondary"
+        aria-pressed={tally.mine}
+        aria-label={tally.count > 0 ? `${label}, ${tally.count}${tally.mine ? ", including you" : ""}` : label}
+        className={tally.mine ? "border-accent text-accent" : undefined}
+      >
+        {label}
+        {tally.count > 0 && <span className="ml-1.5 tabular-nums">{tally.count}</span>}
       </Button>
     </form>
   );
@@ -77,7 +107,11 @@ export function CommentItem({
   note?: string;
 }) {
   const [mode, setMode] = useState<"view" | "reply" | "edit">("view");
+  const [reacting, setReacting] = useState(false);
   const mine = comment.author_id === ctx.viewerId;
+  const isNew = isNewComment(comment, ctx.news, ctx.viewerId);
+  const tallies = tallyReactions(comment.reactions, ctx.viewerId);
+  const shown = tallies.filter((t) => t.count > 0 || reacting);
   const name = comment.author?.display_name ?? "Former member";
 
   if (comment.deleted_at) {
@@ -91,13 +125,14 @@ export function CommentItem({
         <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <span className="font-medium">{name}</span>
           <Badge tone={comment.anchor_percent > 0 ? "accent" : "neutral"} title="Spoiler level">
-            {anchorText(comment.anchor_percent, comment.anchor_label)}
+            {anchorChip(comment.anchor_percent, comment.anchor_label)}
           </Badge>
           <time dateTime={comment.created_at} className="text-xs text-ink-faint">
             {timeFmt.format(new Date(comment.created_at))}
             {comment.edited_at && " · edited"}
           </time>
           {comment.hidden_at && <Badge tone="warning">Hidden by an admin</Badge>}
+          {isNew && <span className="ml-auto text-xs font-semibold tracking-[0.12em] text-accent uppercase">New</span>}
         </header>
         {note && <p className="text-xs text-ink-faint">{note}</p>}
 
@@ -109,8 +144,20 @@ export function CommentItem({
           </p>
         )}
 
+        {mode === "view" && shown.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {shown.map((t) => (
+              <ReactionButton key={t.kind} ctx={ctx} commentId={comment.id} tally={t} />
+            ))}
+          </div>
+        )}
         {mode === "view" && (
           <div className="-ml-3 flex flex-wrap">
+            {!reacting && tallies.some((t) => t.count === 0) && (
+              <Button size="sm" variant="ghost" onClick={() => setReacting(true)}>
+                React
+              </Button>
+            )}
             {canReply && (
               <Button size="sm" variant="ghost" onClick={() => setMode("reply")}>
                 Reply
@@ -137,6 +184,7 @@ export function CommentItem({
             viewerPercent={ctx.viewerPercent}
             parentId={comment.id}
             parentAnchor={Math.max(rootAnchor, comment.anchor_percent)}
+            chapters={ctx.chapters}
             onDone={() => setMode("view")}
           />
         )}

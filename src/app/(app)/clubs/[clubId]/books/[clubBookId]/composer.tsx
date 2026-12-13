@@ -5,12 +5,13 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
-import { anchorText } from "@/domain/discussion";
+import { anchorText, chapterChoices } from "@/domain/discussion";
 import { postCommentAction, type CommentFormState } from "./actions";
 
 /**
- * New comment or reply. The spoiler level defaults to where the writer is in the book;
- * they can lower it (to talk about earlier parts) but readers behind it won't see the comment.
+ * New comment or reply. The spoiler level is a chapter when the book has a chapter list
+ * ("Safe to read after Chapter 12"), starting on the chapter the writer is in; clubmates see the
+ * comment once they finish it. Books without chapters fall back to a percent slider.
  */
 export function Composer({
   clubId,
@@ -27,12 +28,17 @@ export function Composer({
   parentId?: string;
   parentAnchor?: number;
   onDone?: () => void;
-  /** Chapters the writer has reached; picking one tags the comment and hides it until readers finish that chapter. */
+  /** Chapters the writer has reached. With any, the spoiler level is picked by chapter instead of percent. */
   chapters?: Chapter[];
 }) {
   const floor = Math.ceil(parentAnchor);
-  const [anchor, setAnchor] = useState(Math.max(floor, Math.floor(viewerPercent)));
-  const [chapterLabel, setChapterLabel] = useState("");
+  const { choices, selected } = chapterChoices(chapters, viewerPercent, parentAnchor);
+  const byChapter = choices.length > 0;
+  const [choice, setChoice] = useState(selected);
+  const [percent, setPercent] = useState(Math.max(floor, Math.floor(viewerPercent)));
+  const picked = byChapter ? choices[Math.min(Math.max(choice, 0), choices.length - 1)] : null;
+  const anchor = picked ? Math.max(floor, picked.anchor) : percent;
+  const pickerId = `safe-after-${parentId ?? "new"}`;
   const [state, action, pending] = useActionState<CommentFormState, FormData>(async (prev, data) => {
     const result = await postCommentAction(prev, data);
     if (result.posted) onDone?.();
@@ -54,50 +60,52 @@ export function Composer({
         autoFocus={!!parentId}
         className={parentId ? "min-h-16" : undefined}
       />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-muted">
-        <label className="flex items-center gap-2">
-          <span>Spoilers up to</span>
-          <input
-            type="range"
-            min={floor}
-            max={100}
-            step={1}
-            value={anchor}
-            onChange={(e) => setAnchor(Number(e.target.value))}
-            className="w-32 accent-accent"
-            aria-valuetext={anchorText(anchor, null)}
-          />
-          <span className="w-14 font-medium text-ink tabular-nums">{anchorText(anchor, null)}</span>
-        </label>
-        {!parentId && chapters.length > 0 && (
+      {picked ? (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <label htmlFor={pickerId} className="text-ink-muted">
+            Safe to read after
+          </label>
           <select
-            aria-label="About chapter"
-            className="h-8 max-w-56 rounded-xl border border-line bg-surface-sunken px-2 text-sm text-ink"
-            value={chapterLabel}
-            onChange={(e) => {
-              const c = chapters.find((ch) => ch.title === e.target.value);
-              setChapterLabel(e.target.value);
-              // Visible once readers reach the end of that chapter. Rounded up, never early.
-              if (c) setAnchor(Math.max(floor, Math.min(100, Math.ceil(c.endPercent))));
-            }}
+            id={pickerId}
+            className="h-11 w-full max-w-sm rounded-xl border border-line bg-surface-sunken px-3 text-base text-ink sm:h-10 sm:text-[15px]"
+            value={choice}
+            onChange={(e) => setChoice(Number(e.target.value))}
           >
-            <option value="">About a chapter (optional)</option>
-            {chapters.map((c) => (
-              <option key={c.index} value={c.title}>
+            {choices.map((c, i) => (
+              <option key={c.title + i} value={i}>
                 {c.title}
+                {c.current ? " (where you are)" : ""}
               </option>
             ))}
           </select>
-        )}
-        {!parentId &&
-          (chapters.length > 0 ? (
-            <input type="hidden" name="anchorLabel" value={chapterLabel} />
-          ) : (
-            <Input name="anchorLabel" maxLength={200} placeholder="Chapter (optional)" className="h-8 w-40 text-sm" aria-label="Chapter" />
-          ))}
-      </div>
-      {anchor > viewerPercent && viewerPercent < 100 && (
-        <p className="text-xs text-warning">That&apos;s past where you are, so you&apos;re tagging it for readers further along.</p>
+          <input type="hidden" name="anchorLabel" value={picked.title} />
+          <p className="text-xs text-ink-muted">Clubmates see it once they finish that chapter.</p>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-muted">
+            <label className="flex items-center gap-2">
+              <span>Spoilers up to</span>
+              <input
+                type="range"
+                min={floor}
+                max={100}
+                step={1}
+                value={percent}
+                onChange={(e) => setPercent(Number(e.target.value))}
+                className="w-32 accent-accent"
+                aria-valuetext={anchorText(percent, null)}
+              />
+              <span className="w-14 font-medium text-ink tabular-nums">{anchorText(percent, null)}</span>
+            </label>
+            {!parentId && (
+              <Input name="anchorLabel" maxLength={200} placeholder="Chapter (optional)" className="h-8 w-40 text-sm" aria-label="Chapter" />
+            )}
+          </div>
+          {percent > viewerPercent && viewerPercent < 100 && (
+            <p className="text-xs text-warning">That&apos;s past where you are, so you&apos;re tagging it for readers further along.</p>
+          )}
+        </>
       )}
       {state.error && <Alert tone="danger">{state.error}</Alert>}
       <div className="flex gap-2">

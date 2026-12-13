@@ -1,43 +1,57 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { ClubCardView } from "@/components/club-card";
+import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { getMyClubs } from "@/lib/data";
+import { getClubCards, getMyClubs } from "@/lib/data";
+import { joinWithCodeAction } from "./actions";
 
 export const metadata: Metadata = { title: "Clubs" };
 
-export default async function ClubsPage() {
-  const clubs = await getMyClubs();
+/** Type or paste an invite code: the website's match for "Join with a code" in the iPhone app. */
+function JoinWithCode({ failed }: { failed: boolean }) {
+  return (
+    <details className="group" open={failed}>
+      <summary className={buttonClasses({ variant: "secondary", className: "cursor-pointer list-none [&::-webkit-details-marker]:hidden" })}>
+        Join with a code
+      </summary>
+      <form action={joinWithCodeAction} className="mt-3 flex max-w-md flex-col gap-2">
+        <label htmlFor="invite-code" className="text-sm text-ink-muted">
+          Paste the invite link, or type the code.
+        </label>
+        <div className="flex gap-2">
+          <Input id="invite-code" name="code" required placeholder="XXXXX-XXXXX" autoComplete="off" autoCapitalize="characters" className="font-mono" />
+          <Button type="submit">Continue</Button>
+        </div>
+        {failed && <Alert tone="danger">That doesn&apos;t look like an invite code. Codes are 10 letters and numbers.</Alert>}
+      </form>
+    </details>
+  );
+}
+
+export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
+  const [clubs, cards, params] = await Promise.all([getMyClubs(), getClubCards(), searchParams]);
+  const badCode = params.code === "invalid";
   return (
     <>
-      <PageHeader title="Clubs" actions={<ButtonLink href="/clubs/new">New club</ButtonLink>} />
+      <PageHeader title="Clubs" />
       {clubs.length === 0 ? (
-        <EmptyState title="You're not in any clubs yet">
-          Start one, or ask a friend for their club&rsquo;s invite link.
-        </EmptyState>
+        <EmptyState title="You're not in any clubs yet">Start one for your friends, or join with an invite code someone sent you.</EmptyState>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid gap-4 min-[600px]:grid-cols-2">
           {clubs.map((club) => (
             <li key={club.id}>
-              <Link
-                href={`/clubs/${club.id}`}
-                className="flex h-full flex-col gap-2 glass rounded-2xl p-6 transition-colors hover:border-line-strong"
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-display text-lg font-semibold">{club.name}</span>
-                  {club.role !== "member" && <Badge tone="accent">{club.role}</Badge>}
-                </span>
-                {club.description && <span className="line-clamp-2 text-sm text-ink-muted">{club.description}</span>}
-                <span className="mt-auto text-sm text-ink-faint">
-                  {club.member_count} {club.member_count === 1 ? "member" : "members"}
-                </span>
-              </Link>
+              <ClubCardView club={club} card={cards.get(club.id)} />
             </li>
           ))}
         </ul>
       )}
+      <div className="mt-6 flex flex-wrap items-start gap-3">
+        <ButtonLink href="/clubs/new">Start a club</ButtonLink>
+        <JoinWithCode failed={badCode} />
+      </div>
     </>
   );
 }
