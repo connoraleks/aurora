@@ -290,6 +290,45 @@ export function bookcaseSections<T extends BookcaseEntry>(
   return sections.filter((s) => s.entries.length > 0);
 }
 
+/**
+ * Library sections you've folded shut on this device (web: a cookie, so the page arrives
+ * folded; iPhone: an app setting), by section key ("reading", "finished-2024", "series-…").
+ * Kept to the most recent few dozen so the cookie stays small.
+ */
+export const COLLAPSED_COOKIE = "library_collapsed";
+export const MAX_COLLAPSED = 60;
+
+/** The folded section keys stored in the cookie; anything unreadable counts as none. */
+export function parseCollapsed(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const list: unknown = JSON.parse(decodeURIComponent(raw));
+    if (!Array.isArray(list)) return [];
+    return [...new Set(list.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= 200))].slice(-MAX_COLLAPSED);
+  } catch {
+    return [];
+  }
+}
+
+/** The cookie value for a list of folded section keys. */
+export function serializeCollapsed(keys: readonly string[]): string {
+  return encodeURIComponent(JSON.stringify(keys.slice(-MAX_COLLAPSED)));
+}
+
+/** Fold or unfold one section: the new list (most recently folded last). */
+export function toggleCollapsed(keys: readonly string[], key: string, collapsed: boolean): string[] {
+  const rest = keys.filter((k) => k !== key);
+  return (collapsed ? [...rest, key] : rest).slice(-MAX_COLLAPSED);
+}
+
+/**
+ * Whether the Library's sections can be folded: the whole Library, not one shelf or stack,
+ * and not a search or status filter (matches inside a folded section would be hidden).
+ */
+export function sectionsFold(opts: { shelf: boolean; stack: boolean; searching: boolean }): boolean {
+  return !opts.shelf && !opts.stack && !opts.searching;
+}
+
 /** Link to a bookcase with the given options, leaving defaults out of the URL. */
 export function bookcaseHref(
   base: string,

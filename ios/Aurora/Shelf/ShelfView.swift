@@ -18,6 +18,8 @@ struct ShelfView: View {
     @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
     /// Custom shelves have their own sort, Custom order by default (drag covers to arrange).
     @AppStorage("shelf.collectionSort") private var shelfSort: BookcaseSort = .custom
+    /// Library sections folded shut on this phone (a JSON list of section ids).
+    @AppStorage("library.collapsed") private var collapsedSections = "[]"
     @State private var arrangingShelves = false
     /// Select mode: books picked to move, shelve or remove together.
     @State private var selecting: Set<UUID>?
@@ -61,6 +63,13 @@ struct ShelfView: View {
     }
 
     private var selectedShelf: ShelfCollection? { selected.flatMap { id in shelf.collections.first { $0.id == id } } }
+
+    /// Folding applies to the whole Library; a search or one shelf shows every book.
+    private var foldedSections: Binding<[String]>? {
+        guard Bookcase.sectionsFold(shelf: selectedShelf != nil, stack: false, searching: isSearching) else { return nil }
+        return Binding(get: { Bookcase.parseCollapsed(collapsedSections) },
+                       set: { collapsedSections = Bookcase.serializeCollapsed($0) })
+    }
 
     private var isSearching: Bool { statusFilter != nil || !Bookcase.searchKey(searchText).isEmpty }
     /// Showing part of each section: nothing is arranged or stacked from here.
@@ -134,7 +143,8 @@ struct ShelfView: View {
                                              stackItems: stacking ? { Bookcase.sectionItems($0.entries, stackOf: shelf.stackOf, names: shelf.stackNames) } : nil,
                                              dropOnStack: stacking ? addToStack(_:_:) : nil,
                                              selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
-                                             sectionDrops: true)
+                                             sectionDrops: true,
+                                             folded: foldedSections)
                     }
                 }
                 .padding(.horizontal, 20)

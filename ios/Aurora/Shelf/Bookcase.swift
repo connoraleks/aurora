@@ -244,6 +244,40 @@ enum Bookcase {
     }
 }
 
+// MARK: - Folded sections (mirrors parseCollapsed, toggleCollapsed, sectionsFold in src/domain/bookcase.ts)
+
+extension Bookcase {
+    /// Library sections folded shut on this phone are kept by section id ("reading",
+    /// "finished-2024", "series-…"): the most recent few dozen, so the setting stays small.
+    static let maxCollapsed = 60
+
+    /// The folded section ids stored in the app setting (a JSON list); anything unreadable is none.
+    static func parseCollapsed(_ raw: String) -> [String] {
+        guard let data = raw.data(using: .utf8),
+              let list = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return [] }
+        var seen = Set<String>()
+        let keys = list.compactMap { $0 as? String }.filter { !$0.isEmpty && $0.count <= 200 && seen.insert($0).inserted }
+        return Array(keys.suffix(maxCollapsed))
+    }
+
+    static func serializeCollapsed(_ keys: [String]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: Array(keys.suffix(maxCollapsed))) else { return "[]" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Fold or unfold one section: the new list (most recently folded last).
+    static func toggleCollapsed(_ keys: [String], _ key: String, collapsed: Bool) -> [String] {
+        let rest = keys.filter { $0 != key }
+        return Array((collapsed ? rest + [key] : rest).suffix(maxCollapsed))
+    }
+
+    /// Whether the Library's sections can be folded: the whole Library, not one shelf or
+    /// stack, and not a search or status filter (matches in a folded section would be hidden).
+    static func sectionsFold(shelf: Bool, stack: Bool, searching: Bool) -> Bool {
+        !shelf && !stack && !searching
+    }
+}
+
 // MARK: - Dropping a book on a section (mirrors sectionDrop in src/domain/bookcase.ts)
 
 enum SectionDrop: Equatable {
