@@ -160,6 +160,7 @@ struct LogProgressSheet: View {
             }
         }
         .presentationDetents([.large])
+        .tallSheetOnPad()
     }
 
     // MARK: - Inputs

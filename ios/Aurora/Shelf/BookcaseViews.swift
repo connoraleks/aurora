@@ -32,6 +32,11 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     var selection: Binding<Set<UUID>>?
     /// Your own Library: a book dropped on a status or year section moves there.
     var sectionDrops = false
+    /// iPad (and other regular-width windows): bigger covers, so a wide shelf isn't a row of
+    /// thumbnails in one corner.
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var coverMin: CGFloat { sizeClass == .regular ? 124 : 92 }
+    private var coverMax: CGFloat { sizeClass == .regular ? 180 : 150 }
 
     var body: some View {
         if eager {
@@ -161,9 +166,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
             }
         }
         if eager {
-            CoverGridLayout(minimum: 92, maximum: 150, spacing: 14, rowSpacing: 22) { tiles }
+            CoverGridLayout(minimum: coverMin, maximum: coverMax, spacing: 14, rowSpacing: 22) { tiles }
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 150), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: coverMin, maximum: coverMax), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
         }
     }
 }
