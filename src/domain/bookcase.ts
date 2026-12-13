@@ -245,3 +245,48 @@ export function bookcaseHref(
   const s = q.toString();
   return s ? `${base}?${s}` : base;
 }
+
+/** What dropping a book on a section of the bookcase does (drag and drop in your Library). */
+export type SectionDrop =
+  | { kind: "status"; status: Exclude<BookcaseStatus, "finished"> }
+  /** Read, on no remembered date. */
+  | { kind: "undated" }
+  /** Read: ask for the day, starting from `suggested` (YYYY-MM-DD). */
+  | { kind: "pick_date"; suggested: string };
+
+/** Sections that take a dropped book: the status ones, not series shelves. */
+export function sectionTakesDrops(key: string): boolean {
+  return key === "finished" || key.startsWith("finished-") || ["reading", "want_to_read", "did_not_finish"].includes(key);
+}
+
+/**
+ * Dropping a book on a section: move it to that status, or to Read in that year (asking for
+ * the day) or Read with no date. Null when it's already there. `today` is the reader's
+ * YYYY-MM-DD. A book moved to another year keeps its month and day where it can.
+ */
+export function sectionDrop(
+  key: string,
+  entry: Pick<BookcaseEntry, "status" | "finished_on">,
+  today: string,
+): SectionDrop | null {
+  if (key === "reading" || key === "want_to_read" || key === "did_not_finish") {
+    return entry.status === key ? null : { kind: "status", status: key };
+  }
+  if (key === "finished-undated") {
+    return entry.status === "finished" && entry.finished_on == null ? null : { kind: "undated" };
+  }
+  if (key === "finished") {
+    return entry.status === "finished" ? null : { kind: "pick_date", suggested: entry.finished_on ?? today };
+  }
+  const year = /^finished-(\d{4})$/.exec(key)?.[1];
+  if (!year) return null;
+  if (entry.status === "finished" && entry.finished_on?.startsWith(year)) return null;
+  return { kind: "pick_date", suggested: dayInYear(year, entry.finished_on, today) };
+}
+
+function dayInYear(year: string, from: string | null, today: string): string {
+  if (today.startsWith(year)) return from && `${year}${from.slice(4)}` <= today ? `${year}${from.slice(4)}` : today;
+  const monthDay = from?.slice(4) ?? "-12-31";
+  // Feb 29 doesn't exist in most years.
+  return monthDay === "-02-29" && Number(year) % 4 !== 0 ? `${year}-02-28` : `${year}${monthDay}`;
+}

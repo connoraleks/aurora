@@ -13,11 +13,12 @@ struct FinishDateSheet: View {
     @State private var isSaving = false
     @State private var error: String?
 
-    init(api: AuroraAPI, entry: ShelfEntry, onSaved: @escaping () async -> Void) {
+    /// `suggested` (YYYY-MM-DD) starts the picker on that day, e.g. a book dropped on "Read in 2024".
+    init(api: AuroraAPI, entry: ShelfEntry, suggested: String? = nil, onSaved: @escaping () async -> Void) {
         self.api = api
         self.entry = entry
         self.onSaved = onSaved
-        let known = entry.finishedOn.flatMap { Self.localDay.date(from: $0) }
+        let known = (suggested ?? entry.finishedOn).flatMap { Self.localDay.date(from: $0) }
         _remembers = State(initialValue: known != nil)
         _date = State(initialValue: known ?? .now)
     }

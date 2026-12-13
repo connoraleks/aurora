@@ -113,7 +113,8 @@ struct ShelfView: View {
                         BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
                                              eager: shelf.entries.count <= 200, ownEntry: { $0 },
                                              reorder: selectedShelf != nil && shelfSort == .custom ? reorder(onto:_:) : nil,
-                                             selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }))
+                                             selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
+                                             sectionDrops: true)
                     }
                 }
                 .padding(.horizontal, 20)

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BookMenu } from "@/components/book-menu";
-import { LibraryBook, LibraryProvider, SelectToggle, ShelfPillTarget } from "@/components/library-dnd";
+import { LibraryBook, LibraryProvider, SectionDropTarget, SelectToggle, ShelfPillTarget } from "@/components/library-dnd";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
@@ -15,6 +15,7 @@ import {
   SORTS,
   STATUS_FILTERS,
   STATUS_TITLES,
+  sectionTakesDrops,
   sortEntries,
   type BookcaseSort,
   type BookcaseStatus,
@@ -81,7 +82,7 @@ export function Bookcase({
 
   const withMenu = (entry: Entry, child: React.ReactNode) =>
     menus ? (
-      <LibraryBook book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status }}>
+      <LibraryBook book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on }}>
         <BookMenu
           entryId={entry.id}
           bookId={entry.book.id}
@@ -230,7 +231,7 @@ export function Bookcase({
         </p>
       ) : (
         sections.map((section) => (
-          <section key={section.key} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
+          <SectionBox key={section.key} drops={!!menus} sectionKey={section.key} title={section.title} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
             <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
               <h2 id={`shelf-${section.key}`} className="font-display text-2xl font-semibold tracking-tight">
                 {section.title}
@@ -272,7 +273,7 @@ export function Bookcase({
                 ))}
               </ul>
             )}
-          </section>
+          </SectionBox>
         ))
       )}
     </div>
@@ -363,5 +364,19 @@ function CoverTile({ entry, position = null }: { entry: Entry; position?: number
         <Stars rating={entry.rating} starClassName="size-3" />
       ) : null}
     </Link>
+  );
+}
+
+/** A bookcase section; on your own Library a status or year section takes dropped books. */
+function SectionBox({
+  drops,
+  sectionKey,
+  title,
+  ...rest
+}: { drops: boolean; sectionKey: string; title: string } & React.HTMLAttributes<HTMLElement>) {
+  return drops && sectionTakesDrops(sectionKey) ? (
+    <SectionDropTarget sectionKey={sectionKey} title={title} {...rest} />
+  ) : (
+    <section {...rest} />
   );
 }

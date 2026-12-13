@@ -22,6 +22,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     var reorder: ((Item, [URL]) -> Bool)?
     /// Select mode: taps pick books (by id) instead of opening them.
     var selection: Binding<Set<UUID>>?
+    /// Your own Library: a book dropped on a status or year section moves there.
+    var sectionDrops = false
 
     var body: some View {
         if eager {
@@ -78,6 +80,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     .glassPanel(padding: 14)
                 }
             }
+            .modifier(SectionDropTarget(id: section.id, title: section.title, enabled: sectionDrops && selection == nil))
         }
     }
 

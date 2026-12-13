@@ -9,10 +9,13 @@ import SwiftUI
 final class BookActions {
     enum Sheet: Identifiable {
         case log(ShelfEntry), finishDate(ShelfEntry), cover(ShelfEntry), newShelf(ShelfEntry)
+        /// The finish-date sheet starting on a day (YYYY-MM-DD): a book dropped on a year.
+        case finishOn(ShelfEntry, String)
         var id: String {
             switch self {
             case .log(let e): return "log-\(e.id)"
             case .finishDate(let e): return "finish-\(e.id)"
+            case .finishOn(let e, let day): return "finish-\(e.id)-\(day)"
             case .cover(let e): return "cover-\(e.id)"
             case .newShelf(let e): return "shelf-\(e.id)"
             }
@@ -120,7 +123,7 @@ final class BookActions {
         }
     }
 
-    private func binding<T>(_ path: ReferenceWritableKeyPath<BookActions, T>) -> Binding<T> {
+    func binding<T>(_ path: ReferenceWritableKeyPath<BookActions, T>) -> Binding<T> {
         Binding(get: { self[keyPath: path] }, set: { self[keyPath: path] = $0 })
     }
 }
@@ -253,6 +256,8 @@ private struct BookActionsHost: ViewModifier {
                     LogProgressSheet(api: actions.api, entry: entry) { await shelf.refresh() }
                 case .finishDate(let entry):
                     FinishDateSheet(api: actions.api, entry: entry) { await shelf.refresh() }
+                case .finishOn(let entry, let day):
+                    FinishDateSheet(api: actions.api, entry: entry, suggested: day) { await shelf.refresh() }
                 case .cover(let entry):
                     CoverPickerSheet(api: actions.api, bookId: entry.bookId, title: entry.book.title) { await shelf.refresh() }
                 case .newShelf(let entry):

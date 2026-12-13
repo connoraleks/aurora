@@ -56,4 +56,29 @@ final class BookcaseTests: XCTestCase {
         XCTAssertEqual(Bookcase.filter(items, query: "", status: "reading").map(\.bookcaseTitle), ["The Way of Kings"])
         XCTAssertEqual(Bookcase.filter(items, query: "sanderson", status: "want_to_read").map(\.bookcaseTitle), ["Words of Radiance"])
     }
+
+    /// Mirrors the sectionDrop tests in src/domain/bookcase.test.ts.
+    func testSectionDrop() {
+        let today = "2026-12-13"
+        func drop(_ id: String, _ status: String, _ on: String?) -> SectionDrop? {
+            Bookcase.sectionDrop(id, status: status, finishedOn: on, today: today)
+        }
+        XCTAssertEqual(drop("want_to_read", "reading", nil), .status("want_to_read"))
+        XCTAssertNil(drop("reading", "reading", nil))
+        XCTAssertEqual(drop("finished-undated", "finished", "2026-03-01"), .undated)
+        XCTAssertEqual(drop("finished-undated", "reading", nil), .undated)
+        XCTAssertNil(drop("finished-undated", "finished", nil))
+        XCTAssertNil(drop("finished-2026", "finished", "2026-03-01"))
+        XCTAssertEqual(drop("finished-2024", "finished", "2026-03-01"), .pickDate("2024-03-01"))
+        XCTAssertEqual(drop("finished-2025", "finished", "2024-02-29"), .pickDate("2025-02-28"))
+        XCTAssertEqual(drop("finished-2023", "finished", nil), .pickDate("2023-12-31"))
+        XCTAssertEqual(drop("finished-2026", "finished", nil), .pickDate(today))
+        XCTAssertEqual(drop("finished-2026", "finished", "2025-12-25"), .pickDate(today))
+        XCTAssertEqual(drop("finished-2026", "finished", "2025-06-01"), .pickDate("2026-06-01"))
+        XCTAssertEqual(drop("finished", "reading", nil), .pickDate(today))
+        XCTAssertFalse(Bookcase.sectionTakesDrops("series-dune"))
+        XCTAssertFalse(Bookcase.sectionTakesDrops("standalone"))
+        XCTAssertTrue(Bookcase.sectionTakesDrops("finished-2024"))
+        XCTAssertNil(drop("series-dune", "finished", nil))
+    }
 }

@@ -9,12 +9,14 @@ import {
   reorderShelvesAction,
   toggleShelfBookAction,
 } from "@/app/(app)/shelf/actions";
+import { sectionDrop, type BookcaseStatus, type SectionDrop } from "@/domain/bookcase";
 import { cn } from "@/lib/cn";
 
 /**
  * Drag and drop and select mode for your own Library on the website, matching the iPhone
  * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf pill
- * (status changes live in the book menu's Move to); on a custom shelf in Custom order, drop a cover
+ * or onto another section (Want to read, Read in 2024, Read, date unknown…) to move it there;
+ * on a custom shelf in Custom order, drop a cover
  * on another to move it there; drag shelf pills to arrange them; Select to act on several.
  */
 
@@ -22,6 +24,7 @@ export interface DragBook {
   entryId: string;
   bookId: string;
   status: string;
+  finishedOn?: string | null;
 }
 
 interface LibraryState {
@@ -35,6 +38,8 @@ interface LibraryState {
   order: string[] | null;
   shelfId: string | null;
   toast: (text: string) => void;
+  /** Ask for the day a dropped book was read. */
+  pickDate: (book: DragBook, suggested: string) => void;
 }
 
 const Ctx = createContext<LibraryState | null>(null);
@@ -78,6 +83,7 @@ export function LibraryProvider({
   const [selecting, setSelectingState] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
+  const [dating, setDating] = useState<{ book: DragBook; suggested: string } | null>(null);
 
   useEffect(() => {
     if (!message) return;
@@ -117,6 +123,7 @@ export function LibraryProvider({
       order,
       shelfId,
       toast: setMessage,
+      pickDate: (book, suggested) => setDating({ book, suggested }),
     }),
     [dragging, selecting, selected, order, shelfId],
   );
@@ -124,6 +131,7 @@ export function LibraryProvider({
   return (
     <Ctx.Provider value={value}>
       {children}
+      {dating && <FinishDateDialog {...dating} onClose={() => setDating(null)} toast={setMessage} />}
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-3">
         {message && (
           <p
@@ -368,6 +376,141 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
           Remove
         </button>
       )}
+    </div>
+  );
+}
+
+/** The reader's own calendar day, YYYY-MM-DD. */
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+const SECTION_LABEL: Record<string, string> = {
+  reading: "Reading now",
+  want_to_read: "Want to read",
+  did_not_finish: "Didn't finish",
+};
+
+/**
+ * A section of the Library (Reading now, Read in 2024, Read, date unknown…) that takes a
+ * dragged book and moves it there, as on the iPhone. A year asks which day.
+ */
+export function SectionDropTarget({
+  sectionKey,
+  title,
+  children,
+  className,
+  ...rest
+}: { sectionKey: string; title: string } & React.HTMLAttributes<HTMLElement>) {
+  const lib = useLibrary();
+  const [over, setOver] = useState(false);
+  const [, start] = useTransition();
+  const drop = (book: DragBook | null): SectionDrop | null =>
+    book ? sectionDrop(sectionKey, { status: book.status as BookcaseStatus, finished_on: book.finishedOn ?? null }, localToday()) : null;
+
+  return (
+    <section
+      {...rest}
+      className={cn(className, "rounded-2xl transition", over && "bg-accent/10 outline-2 outline-dashed outline-accent outline-offset-8")}
+      onDragOver={(e) => {
+        if (!lib || lib.selecting || !e.dataTransfer.types.includes(MIME)) return;
+        // Reordering a custom shelf happens on the covers themselves.
+        if (lib.dragging && !drop(lib.dragging)) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        setOver(false);
+        if (!lib || e.defaultPrevented) return;
+        const book = readDrag(e);
+        const action = drop(book);
+        if (!book || !action) return;
+        e.preventDefault();
+        lib.setDragging(null);
+        if (action.kind === "pick_date") return lib.pickDate(book, action.suggested);
+        const status = action.kind === "status" ? action.status : "finished";
+        start(async () => {
+          const { ok } = await moveBooksAction(form({ entryIds: JSON.stringify([book.entryId]), status }));
+          lib.toast(ok ? `Moved to ${action.kind === "status" ? SECTION_LABEL[status] : title}` : "Couldn't move that book. Try again.");
+        });
+      }}
+    >
+      {children}
+    </section>
+  );
+}
+
+function FinishDateDialog({
+  book,
+  suggested,
+  onClose,
+  toast,
+}: {
+  book: DragBook;
+  suggested: string;
+  onClose: () => void;
+  toast: (text: string) => void;
+}) {
+  const [day, setDay] = useState(suggested);
+  const [pending, start] = useTransition();
+  const save = (finishedOn: string) =>
+    start(async () => {
+      const { ok } = await moveBooksAction(
+        form({ entryIds: JSON.stringify([book.entryId]), status: "finished", finishedOn }),
+      );
+      toast(ok ? (finishedOn ? `Moved to Read in ${finishedOn.slice(0, 4)}` : "Moved to Read, date unknown") : "Couldn't save. Try again.");
+      onClose();
+    });
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="finish-date-title"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+    >
+      <form
+        className="glass flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-line p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (day) save(day);
+        }}
+      >
+        <h2 id="finish-date-title" className="font-display text-xl font-semibold">
+          When did you finish it?
+        </h2>
+        <input
+          type="date"
+          value={day}
+          max={localToday()}
+          onChange={(e) => setDay(e.target.value)}
+          autoFocus
+          className="h-11 rounded-xl border border-line bg-transparent px-3 text-base text-ink"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" className="text-sm text-ink-muted hover:text-ink" disabled={pending} onClick={() => save("")}>
+            I don&apos;t remember
+          </button>
+          <div className="flex gap-2">
+            <button type="button" className="h-10 rounded-full px-4 text-sm text-ink-muted hover:text-ink" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={pending || !day}
+              className="h-10 rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink disabled:opacity-50"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   );
 }
