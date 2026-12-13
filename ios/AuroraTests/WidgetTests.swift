@@ -172,4 +172,20 @@ final class WidgetLogTests: XCTestCase {
         // A second undo of the same log does nothing.
         XCTAssertNil(WidgetActions.undo(log.id, in: &s))
     }
+
+    func testLogTimeIsWholeSecondsAndMatchesUndo() {
+        let b = book(percent: 50)
+        var s = snapshot([b], streakDay: "2027-01-14", atRisk: false)
+        let now = Date(timeIntervalSince1970: 1_800_000_000.75)
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s, now: now)!
+        XCTAssertEqual(log.createdAt.timeIntervalSince1970, 1_800_000_000)
+        XCTAssertEqual(s.lastLog?.at, log.createdAt)
+        XCTAssertEqual(WidgetServer.timestamp.string(from: log.createdAt), "2027-01-15T08:00:00Z")
+    }
+
+    func testWidgetAuthExpiry() {
+        let auth = WidgetAuth(url: URL(string: "https://example.invalid")!, key: "k", token: "t", expiresAt: Date().addingTimeInterval(30))
+        XCTAssertFalse(auth.isValid())
+        XCTAssertTrue(WidgetAuth(url: auth.url, key: "k", token: "t", expiresAt: Date().addingTimeInterval(3600)).isValid())
+    }
 }

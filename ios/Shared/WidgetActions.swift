@@ -47,18 +47,17 @@ struct WidgetLogStep: Equatable {
     var effort: Int { kind == .percent ? 0 : amount }
 }
 
-/// Widget buttons and the app's side of them.
+/// Widget buttons and how their logs reach the server.
 ///
-/// The intents are `LiveActivityIntent`s, so iOS runs them in the app's process (launching it in
-/// the background if needed), where the app has registered `send` and `remove` with the signed-in
-/// Supabase client. The widget moves as soon as the snapshot is written; the save happens after
-/// that. A log that can't be saved yet (offline, app not reachable) waits in the App Group and is
-/// saved when the app next opens.
+/// The intents are plain `AppIntent`s, so iOS runs them in the widget extension: the widget moves
+/// as soon as the snapshot is written, without starting the app. The extension then saves the log
+/// itself with the reader's access token (`WidgetAuth`), off the tap's path. A log that can't be
+/// saved yet (offline, token expired because the app hasn't run for a while) waits in the App
+/// Group and is saved when the app next opens.
 enum WidgetActions {
-    /// Saves one log and returns the new `progress_events` id. Set by the app; nil in the extension.
-    static var send: ((WidgetLog) async throws -> Int?)?
-    /// Deletes a saved `progress_events` row (Undo). Set by the app; nil in the extension.
-    static var remove: ((Int) async throws -> Void)?
+    /// A fresh access token from the app's signed-in client. Set by the app; nil in the extension,
+    /// which uses the last token the app shared.
+    static var freshAuth: (() async -> WidgetAuth?)?
 
     /// How long "Logged 10 pages · Undo" stays on the widget.
     static let undoWindow: TimeInterval = 5 * 60
@@ -87,6 +86,8 @@ enum WidgetActions {
     /// Builds the log for one tap and applies it to the snapshot, remembering what it replaced so
     /// it can be undone. Returns nil when the book is gone or the tap would finish it.
     static func apply(step: WidgetLogStep, to entryId: UUID, in snapshot: inout WidgetSnapshot, now: Date = Date(), calendar: Calendar = .current) -> WidgetLog? {
+        // Whole seconds: the log is found on the server again by its book and this time.
+        let now = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
         guard let index = snapshot.reading.firstIndex(where: { $0.id == entryId }) else { return nil }
         let before = snapshot.reading[index]
         guard let move = next(step: step, for: before) else { return nil }
@@ -157,43 +158,42 @@ enum WidgetActions {
 
     @MainActor private static var isFlushing = false
 
-    /// Saves every waiting log, oldest first; keeps the ones that fail. One flush at a time, so a
-    /// tap while the app is opening can't save the same log twice. A log undone while it was being
-    /// saved is deleted again straight away.
+    /// Saves every waiting log and deletes every waiting Undo, oldest first; keeps the ones that
+    /// fail. One flush at a time per process; the server check in `WidgetServer.save` stops a log
+    /// being saved twice when the app and the widget both try.
     @MainActor static func flush() async {
-        guard let send, !isFlushing else { return }
+        guard !isFlushing else { return }
+        let waiting = WidgetStore.readPending()
+        let undos = WidgetStore.readPendingUndos()
+        guard !waiting.isEmpty || !undos.isEmpty else { return }
         isFlushing = true
         defer { isFlushing = false }
-        let waiting = WidgetStore.readPending()
-        guard !waiting.isEmpty else { return }
-        var failed: Set<UUID> = []
+        var auth = WidgetStore.readAuth()
+        if let freshAuth { auth = await freshAuth() ?? auth }
+        guard let auth, auth.isValid() else { return }
+
         let cutoff = Date().addingTimeInterval(-14 * 24 * 3600)
-        for log in waiting where log.createdAt > cutoff {
+        var done: Set<UUID> = []
+        for log in waiting {
             // A log that still can't be saved after two weeks (signed out, book removed) is dropped.
-            do {
-                let eventId = try await send(log)
-                if WidgetStore.readPending().contains(where: { $0.id == log.id }) {
-                    // Still wanted: remember the row so Undo can delete it.
-                    if let eventId, var snapshot = WidgetStore.read(), snapshot.lastLog?.logId == log.id {
-                        snapshot.lastLog?.eventId = eventId
-                        WidgetStore.write(snapshot, force: true)
-                    }
-                } else if let eventId {
-                    // Undone while it was on its way.
-                    try? await remove?(eventId)
-                }
-            } catch {
-                failed.insert(log.id)
+            guard log.createdAt > cutoff else { done.insert(log.id); continue }
+            if (try? await WidgetServer.save(log, auth: auth)) != nil { done.insert(log.id) }
+        }
+        WidgetStore.writePending(WidgetStore.readPending().filter { !done.contains($0.id) })
+
+        // Undone logs that may have been saved, including any undone while we were saving.
+        var deleted: [WidgetUndo] = []
+        for undo in WidgetStore.readPendingUndos() {
+            if undo.createdAt <= cutoff || (try? await WidgetServer.delete(entryId: undo.shelfEntryId, createdAt: undo.createdAt, auth: auth)) != nil {
+                deleted.append(undo)
             }
         }
-        // Keep the failures, plus anything added while we were sending.
-        let handled = Set(waiting.map(\.id)).subtracting(failed)
-        WidgetStore.writePending(WidgetStore.readPending().filter { !handled.contains($0.id) })
+        WidgetStore.writePendingUndos(WidgetStore.readPendingUndos().filter { !deleted.contains($0) })
     }
 }
 
-/// The + button on Continue reading.
-struct LogReadingIntent: LiveActivityIntent {
+/// The + button on Continue reading. Runs in the widget extension, so the widget redraws at once.
+struct LogReadingIntent: AppIntent {
     static var title: LocalizedStringResource = "Log reading"
     static var description = IntentDescription("Adds pages, minutes or percent to a book you're reading.")
     static var isDiscoverable = false
@@ -221,14 +221,14 @@ struct LogReadingIntent: LiveActivityIntent {
         WidgetStore.write(snapshot, force: true)
         WidgetStore.writePending(WidgetStore.readPending() + [log])
         WidgetCenter.shared.reloadAllTimelines()
-        // Don't make the widget wait for the network: it has already moved.
+        // Save after returning, so the widget doesn't wait for the network.
         Task { @MainActor in await WidgetActions.flush() }
         return .result()
     }
 }
 
 /// "Undo" after a tap: puts the widget back and removes the log, saved or not.
-struct UndoReadingLogIntent: LiveActivityIntent {
+struct UndoReadingLogIntent: AppIntent {
     static var title: LocalizedStringResource = "Undo reading log"
     static var description = IntentDescription("Takes back the last reading log made from a widget.")
     static var isDiscoverable = false
@@ -248,11 +248,10 @@ struct UndoReadingLogIntent: LiveActivityIntent {
         WidgetStore.write(snapshot, force: true)
         let pending = WidgetStore.readPending()
         WidgetStore.writePending(pending.filter { $0.id != id })
+        // It may have been saved already (or be on its way): delete it on the server too.
+        WidgetStore.writePendingUndos(WidgetStore.readPendingUndos() + [.init(shelfEntryId: undone.entryId, createdAt: undone.at)])
         WidgetCenter.shared.reloadAllTimelines()
-        // Already saved: delete the row (the server moves the book back to the previous log).
-        if !pending.contains(where: { $0.id == id }), let eventId = undone.eventId, let remove = WidgetActions.remove {
-            Task { try? await remove(eventId) }
-        }
+        Task { @MainActor in await WidgetActions.flush() }
         return .result()
     }
 }

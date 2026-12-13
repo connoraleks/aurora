@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import UIKit
 import WidgetKit
 
@@ -68,10 +69,26 @@ enum WidgetSync {
         pruneCovers(keeping: Set(books.compactMap(\.coverFile)))
     }
 
-    /// Saves widget logs with the signed-in client. Called once the user is signed in.
+    /// Lets widget logs reach the server: the app's flush asks the signed-in client for a fresh
+    /// token, and the token is shared with the widget extension (see `WidgetAuth`).
     static func connect(api: AuroraAPI) {
-        WidgetActions.send = { log in try await api.logFromWidget(log) }
-        WidgetActions.remove = { id in try await api.deleteProgressEvent(id) }
+        WidgetActions.freshAuth = {
+            guard let session = try? await api.client.auth.session else { return nil }
+            return await MainActor.run { storeAuth(session) }
+        }
+    }
+
+    /// Shares the session's access token with the widgets; nil (signed out) removes it.
+    @discardableResult
+    static func storeAuth(_ session: Session?) -> WidgetAuth? {
+        guard WidgetStore.isAvailable else { return nil }
+        guard let session, let url = AppConfig.supabaseURL, let key = AppConfig.supabaseKey else {
+            WidgetStore.writeAuth(nil)
+            return nil
+        }
+        let auth = WidgetAuth(url: url, key: key, token: session.accessToken, expiresAt: Date(timeIntervalSince1970: session.expiresAt))
+        WidgetStore.writeAuth(auth)
+        return auth
     }
 
     // MARK: Cover tints
@@ -149,33 +166,5 @@ enum WidgetSync {
         for file in files where !keeping.contains(file) {
             try? FileManager.default.removeItem(at: dir.appendingPathComponent(file))
         }
-    }
-}
-
-extension AuroraAPI {
-    /// Saves a log made from a widget's + button, as if it was logged by hand.
-    /// Returns the new row's id, so the widget's Undo can delete it.
-    func logFromWidget(_ log: WidgetLog) async throws -> Int? {
-        struct Event: Encodable {
-            let user_book_id: UUID
-            let format: String
-            let percent: Double
-            let page: Int?
-            let position_seconds: Int?
-            let source: String
-            let created_at: Date
-        }
-        struct Row: Decodable { let id: Int }
-        let row: Row = try await client
-            .from("progress_events")
-            .insert(Event(
-                user_book_id: log.shelfEntryId, format: log.format, percent: min(100, max(0, log.percent)),
-                page: log.page, position_seconds: log.positionSeconds, source: "manual", created_at: log.createdAt
-            ))
-            .select("id")
-            .single()
-            .execute()
-            .value
-        return row.id
     }
 }

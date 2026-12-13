@@ -55,7 +55,7 @@ struct AppServices {
             )
         )
         let api = AuroraAPI(client: client)
-        // Widget + buttons run in the app (see WidgetActions); they save through this client.
+        // Widget + buttons save with this client's access token (see WidgetActions).
         WidgetSync.connect(api: api)
         return AppServices(auth: AuthModel(client: client), library: LibraryStore(), sessions: SessionLog(), api: api)
     }

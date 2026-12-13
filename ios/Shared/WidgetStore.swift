@@ -23,6 +23,10 @@ enum WidgetStore {
     private static var snapshotURL: URL? { container?.appendingPathComponent("widget-snapshot.json") }
     /// Logs made from a widget that haven't reached the server yet (see `WidgetActions`).
     static var pendingURL: URL? { container?.appendingPathComponent("widget-pending-logs.json") }
+    /// Logs taken back with Undo that may already be saved, waiting to be deleted.
+    static var pendingUndosURL: URL? { container?.appendingPathComponent("widget-pending-undos.json") }
+    /// The signed-in reader's access token for widget saves (see `WidgetAuth`).
+    static var authURL: URL? { container?.appendingPathComponent("widget-auth.json") }
     static var coversDirectory: URL? { container?.appendingPathComponent("WidgetCovers", isDirectory: true) }
 
     static func read() -> WidgetSnapshot? {
@@ -60,6 +64,37 @@ enum WidgetStore {
         } else if let data = try? encoder.encode(logs) {
             try? data.write(to: url, options: .atomic)
         }
+    }
+
+    static func readPendingUndos() -> [WidgetUndo] {
+        guard let url = pendingUndosURL, let data = try? Data(contentsOf: url) else { return [] }
+        return (try? decoder.decode([WidgetUndo].self, from: data)) ?? []
+    }
+
+    static func writePendingUndos(_ undos: [WidgetUndo]) {
+        guard let url = pendingUndosURL else { return }
+        if undos.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+        } else if let data = try? encoder.encode(undos) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    static func readAuth() -> WidgetAuth? {
+        guard let url = authURL, let data = try? Data(contentsOf: url) else { return nil }
+        return try? decoder.decode(WidgetAuth.self, from: data)
+    }
+
+    /// Nil removes it (signed out).
+    static func writeAuth(_ auth: WidgetAuth?) {
+        guard let url = authURL else { return }
+        guard let auth, let data = try? encoder.encode(auth) else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        guard auth != readAuth() else { return }
+        // Readable once the phone has been unlocked since it started, like the widgets themselves.
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     static let encoder: JSONEncoder = {
