@@ -113,6 +113,22 @@ struct ReviewInput: Encodable {
     var review_has_spoilers: Bool
     var moods: [String]
     var pace: String?
+
+    /// Nothing at all: what "Remove rating and review" saves.
+    static let cleared = ReviewInput(rating: nil, review: nil, review_has_spoilers: false, moods: [], pace: nil)
+
+    enum CodingKeys: String, CodingKey { case rating, review, review_has_spoilers, moods, pace }
+
+    /// Writes empty fields as null. The synthesized encoder skips nil optionals, so a
+    /// cleared rating would otherwise never reach the server.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(rating, forKey: .rating)
+        try c.encode(review, forKey: .review)
+        try c.encode(review_has_spoilers, forKey: .review_has_spoilers)
+        try c.encode(moods, forKey: .moods)
+        try c.encode(pace, forKey: .pace)
+    }
 }
 
 struct ProfileSummary: Decodable {

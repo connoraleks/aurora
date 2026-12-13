@@ -78,7 +78,9 @@ struct BookDetailView: View {
             }
         }
         .sheet(isPresented: $showsReview) {
-            if let entry { ReviewSheet(api: api, entry: entry) { await shelf.refresh() } }
+            if let entry {
+                ReviewSheet(api: api, entry: entry, onSaved: { await shelf.refresh() }, onRemoveBook: { confirmRemove = true })
+            }
         }
         .sheet(isPresented: $showsLog) {
             if let entry { LogProgressSheet(api: api, entry: entry) { await shelf.refresh() } }
@@ -481,7 +483,10 @@ struct ReviewSheet: View {
     let api: AuroraAPI
     let entry: ShelfEntry
     var onSaved: () async -> Void
+    /// Asks the book page to remove the whole book, after this sheet closes.
+    var onRemoveBook: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmClear = false
     @State private var rating: Int
     @State private var review: String
     @State private var spoilers: Bool
@@ -490,10 +495,11 @@ struct ReviewSheet: View {
     @State private var isSaving = false
     @State private var error: String?
 
-    init(api: AuroraAPI, entry: ShelfEntry, onSaved: @escaping () async -> Void) {
+    init(api: AuroraAPI, entry: ShelfEntry, onSaved: @escaping () async -> Void, onRemoveBook: (() -> Void)? = nil) {
         self.api = api
         self.entry = entry
         self.onSaved = onSaved
+        self.onRemoveBook = onRemoveBook
         _rating = State(initialValue: entry.rating ?? 0)
         _review = State(initialValue: entry.review ?? "")
         _spoilers = State(initialValue: entry.reviewHasSpoilers)
@@ -544,7 +550,25 @@ struct ReviewSheet: View {
                     TextEditor(text: $review).frame(minHeight: 120)
                     Toggle("Contains spoilers", isOn: $spoilers)
                 }
+                if hasSaved {
+                    Section {
+                        Button("Remove rating and review", role: .destructive) { confirmClear = true }
+                            .disabled(isSaving)
+                    }
+                }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+            }
+            .confirmationDialog("Remove your rating and review?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Remove rating and review", role: .destructive, action: clear)
+                if let onRemoveBook {
+                    Button("Never read it? Remove the book", role: .destructive) {
+                        dismiss()
+                        // Let the sheet finish closing before the page asks.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { onRemoveBook() }
+                    }
+                }
+            } message: {
+                Text("Your rating, moods, pace and review go. The book stays in your library unless you remove it too.")
             }
             .navigationTitle(entry.book.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -552,6 +576,25 @@ struct ReviewSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(isSaving) }
             }
+        }
+    }
+
+    private var hasSaved: Bool {
+        entry.rating != nil || entry.review != nil || !entry.moods.isEmpty || entry.pace != nil
+    }
+
+    private func clear() {
+        isSaving = true
+        error = nil
+        Task {
+            do {
+                try await api.saveReview(shelfEntryId: entry.id, .cleared)
+                await onSaved()
+                dismiss()
+            } catch {
+                self.error = "Couldn't remove your review. \(error.localizedDescription)"
+            }
+            isSaving = false
         }
     }
 
