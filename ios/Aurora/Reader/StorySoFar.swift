@@ -280,8 +280,11 @@ enum RecapText {
     static let smallestPiece = 1_200
     /// How much recap text goes into one merge.
     static let mergeBudget = 5_000
-    /// A recap longer than this (a chapter whose pieces had to be split) is tightened up.
-    static let longRecap = 900
+    /// Pieces' recaps that together are no longer than this are the chapter's recap as
+    /// they stand.
+    static let shortRecap = 500
+    /// How many sentences of its pieces' recaps a chapter's recap keeps.
+    static let keptSentences = 5
     /// A chapter's recap that is still longer than this after merging gives way to an
     /// outline of its pieces.
     static let recapLimit = 1_200
@@ -327,6 +330,35 @@ enum RecapText {
         guard count >= smallestPiece * 2 else { return [] }
         let parts = chunks(piece, size: count / 2 + 200)
         return parts.count > 1 ? parts : []
+    }
+
+    static func numberWord(_ number: Int) -> String {
+        ["zero", "one", "two", "three", "four", "five", "six"].indices.contains(number)
+            ? ["zero", "one", "two", "three", "four", "five", "six"][number] : String(number)
+    }
+
+    /// The sentences the model chose, from a reply such as "1, 4, 7, 9, 12": their places
+    /// in order, each once. Nil when the reply isn't a usable choice: no numbers, numbers
+    /// that aren't there, far fewer than asked for, or nearly all of them.
+    static func chosen(_ reply: String, of count: Int, keeping: Int) -> [Int]? {
+        let numbers = reply.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        guard !numbers.isEmpty, numbers.allSatisfy({ (1 ... count).contains($0) }) else { return nil }
+        let places = Array(Set(numbers)).sorted().map { $0 - 1 }
+        guard places.count >= max(2, keeping - 2), places.count <= keeping + 2 else { return nil }
+        return places
+    }
+
+    /// `keeping` sentences taken evenly from the parts without asking the model: each
+    /// part's first in turn, then each part's last, and the chapter's last always.
+    static func spread(_ parts: [[String]], keeping: Int) -> [String] {
+        var picked = Set<[Int]>()
+        if let last = parts.indices.last(where: { !parts[$0].isEmpty }) { picked.insert([last, parts[last].count - 1]) }
+        for pass in 0 ..< 2 {
+            for (index, part) in parts.enumerated() where !part.isEmpty && picked.count < keeping {
+                picked.insert([index, pass == 0 ? 0 : part.count - 1])
+            }
+        }
+        return picked.sorted { ($0[0], $0[1]) < ($1[0], $1[1]) }.map { parts[$0[0]][$0[1]] }
     }
 
     /// Consecutive recaps grouped so each group fits one merge.
@@ -452,12 +484,16 @@ enum Recapper {
     after a label the excerpts don't make clear.
     """
 
-    private static let combineInstructions = """
-    You are a reading companion in a book app for adults. You are given short summaries of \
-    consecutive parts of one chapter of a published novel, in order. Merge them into one \
-    short recap of the chapter: at most five sentences and under 120 words, in the past \
-    tense. Keep the main events in order and how the chapter ends, and leave out minor \
-    details. Use only what the summaries say. No heading, list or preamble.
+    /// The chapter's recap is made of sentences from its parts' recaps as they stand. Asked
+    /// to rewrite them into one, the model changed what they said ("said he was going
+    /// down the stairs" came back as "went down the stairs"); asked only which to keep,
+    /// it has nothing to change.
+    static let combineInstructions = """
+    You are a reading companion in a book app for adults. You are given the numbered \
+    sentences of a summary of one chapter of a published novel, in order. Merge them into \
+    a shorter recap by choosing which sentences to keep: the five that matter most to the \
+    story, with how the chapter ends among them. Reply with only the numbers of those \
+    sentences, separated by commas, and nothing else.
     """
 
     private static let answerInstructions = """
@@ -499,7 +535,7 @@ enum Recapper {
             if result.summary == nil || result.hasGaps == true { hasGaps = true }
         }
         guard !summaries.isEmpty else { throw RecapFailure.declined }
-        let summary = try await condense(summaries, narrator: context?.narrator, generate: generate)
+        let summary = try await condense(summaries, generate: generate)
         return ChapterRecap(summary: summary, hasGaps: hasGaps, pieceKeys: keys)
     }
 
@@ -544,50 +580,47 @@ enum Recapper {
         }
     }
 
-    /// Merges the pieces' recaps into one (in groups, in case there are many).
-    private static func condense(_ parts: [String], narrator: String?, generate: RecapGenerator) async throws -> String {
-        var merged = parts
-        var tightened = false
-        while merged.count > 1 || (!tightened && merged[0].count > RecapText.longRecap) {
+    /// The chapter's recap from its pieces' recaps: all of them when they are short
+    /// together, else the sentences the model picks out (in groups, in case there are many).
+    private static func condense(_ parts: [String], generate: RecapGenerator) async throws -> String {
+        let whole = parts.joined(separator: " ")
+        guard whole.count > RecapText.shortRecap else { return whole }
+        let groups = RecapText.groups(parts)
+        var kept: [String] = []
+        for group in groups {
             try Task.checkCancellation()
-            let groups = RecapText.groups(merged)
-            // Nothing fits together any more: keep them side by side.
-            if merged.count > 1, groups.count == merged.count { break }
-            var next: [String] = []
-            for group in groups {
-                if group.count == 1, merged.count > 1 {
-                    next.append(group[0])
-                } else {
-                    next.append(try await combine(group, narrator: narrator, generate: generate))
-                }
-            }
-            merged = next
-            tightened = true
+            kept.append(try await choose(group, keeping: max(2, RecapText.keptSentences / groups.count), generate: generate))
         }
-        let recap = merged.joined(separator: " ")
-        // The merge is asked for a handful of sentences. When it hands the parts back at
-        // full length instead, an outline of them (each part's opening sentence) reads better.
+        let recap = kept.joined(separator: " ")
+        // Many groups, or sentences that run long: an outline of the parts reads better.
         guard recap.count > RecapText.recapLimit, parts.count > 1 else { return recap }
         return StoryDigest.outline(parts, budget: RecapText.recapLimit)
     }
 
-    /// One merge. When the model won't do it (twice), the parts stand as they are: longer,
-    /// but every sentence still comes from the chapter.
-    private static func combine(_ group: [String], narrator: String?, generate: RecapGenerator) async throws -> String {
-        let parts = group.count == 1
-            ? group[0]
-            : group.enumerated().map { "Part \($0.offset + 1): \($0.element)" }.joined(separator: "\n\n")
-        let prompt = narrator.map { "The narrator is \($0); call the narrator \($0).\n\n\(parts)" } ?? parts
+    /// The sentences of these parts worth keeping, as the model picks them by number. When
+    /// it won't say (twice), or names too few or too many, they are taken evenly instead.
+    private static func choose(_ group: [String], keeping: Int, generate: RecapGenerator) async throws -> String {
+        let parts = group.map { RecapText.sentences($0) }
+        let sentences = parts.flatMap { $0 }
+        guard sentences.count > keeping else { return sentences.joined(separator: " ") }
+        let prompt = sentences.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+        let instructions = keeping == RecapText.keptSentences
+            ? combineInstructions
+            : combineInstructions.replacingOccurrences(of: "the five that", with: "the \(RecapText.numberWord(keeping)) that")
         for _ in 0 ..< 2 {
             try Task.checkCancellation()
             do {
-                let reply = try await generate(combineInstructions, prompt)
-                if !RecapText.looksLikeRefusal(reply) { return RecapText.finished(reply) }
+                let reply = try await generate(instructions, prompt)
+                if var chosen = RecapText.chosen(reply, of: sentences.count, keeping: keeping) {
+                    // How it ends is kept whether or not the model thought to.
+                    if chosen.last != sentences.count - 1 { chosen.append(sentences.count - 1) }
+                    return chosen.map { sentences[$0] }.joined(separator: " ")
+                }
             } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
                 continue
             }
         }
-        return group.joined(separator: " ")
+        return RecapText.spread(parts, keeping: keeping).joined(separator: " ")
     }
 
     /// What the model says a name is, from parts of the book that mention it, as short

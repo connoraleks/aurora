@@ -291,12 +291,12 @@ final class RecapperTests: XCTestCase {
         let box = PieceBox()
         let first = try await makeRecap(text, script, box: box)
         XCTAssertEqual(script.recapPrompts.count, 3)
-        XCTAssertEqual(script.mergeCount, 1)
         XCTAssertEqual(Set(box.pieces.keys), Set(first.pieceKeys))
 
         let again = try await makeRecap(text, known: box.pieces, script)
         XCTAssertEqual(script.recapPrompts.count, 3, "no piece was recapped twice")
-        XCTAssertEqual(script.mergeCount, 2)
+        XCTAssertEqual(script.mergeCount, 0, "pieces this short are the recap as they stand")
+        XCTAssertEqual(again.summary, first.summary)
         XCTAssertEqual(again.pieceKeys, first.pieceKeys)
     }
 
@@ -312,30 +312,77 @@ final class RecapperTests: XCTestCase {
         XCTAssertEqual(script.recapPrompts.count, 4)
     }
 
-    func testWhenTheMergeIsDeclinedThePiecesStandAsTheyAre() async throws {
+    /// A piece's recap of four sentences, each naming the piece (by its length) and its place.
+    private static func fourSentences(_ prompt: String) -> String {
+        (1 ... 4).map { "Part \(prompt.count) sentence \($0) says what happened there at some length." }.joined(separator: " ")
+    }
+
+    func testTheChaptersRecapIsSentencesOfItsPiecesChosenByNumber() async throws {
+        let script = Script { instructions, prompt in
+            if Script.isMerge(instructions) { return "2, 5, 7, 9, 10" }
+            return Self.fourSentences(prompt)
+        }
+        let box = PieceBox()
+        let recap = try await makeRecap(prose(15_000), script, box: box)
+        let sentences = recap.pieceKeys.compactMap { box.pieces[$0]?.summary }.flatMap { RecapText.sentences($0) }
+        XCTAssertEqual(sentences.count, 12)
+        XCTAssertEqual(script.mergeCount, 1)
+        // It is shown every sentence with its number and nothing else.
+        XCTAssertEqual(script.prompts(.merge)[0], sentences.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n"))
+        // What it picked, word for word, and how the chapter ends though it didn't pick that.
+        XCTAssertEqual(recap.summary, [1, 4, 6, 8, 9, 11].map { sentences[$0] }.joined(separator: " "))
+    }
+
+    func testAChoiceThatIsNotNumbersGivesWayToSentencesTakenEvenly() async throws {
+        for reply in ["Carl went down the stairs.", "1, 2, 40", "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12", "3"] {
+            let script = Script { instructions, prompt in
+                if Script.isMerge(instructions) { return reply }
+                return Self.fourSentences(prompt)
+            }
+            let box = PieceBox()
+            let recap = try await makeRecap(prose(15_000), script, box: box)
+            let parts = recap.pieceKeys.compactMap { box.pieces[$0]?.summary }.map { RecapText.sentences($0) }
+            XCTAssertEqual(script.mergeCount, 2, "asked twice, then gave up")
+            // Each piece's first sentence, then last ones until there are five, the chapter's last among them.
+            XCTAssertEqual(recap.summary, [parts[0][0], parts[0][3], parts[1][0], parts[2][0], parts[2][3]].joined(separator: " "), reply)
+        }
+    }
+
+    func testWhenTheChoiceIsDeclinedSentencesAreTakenEvenly() async throws {
         let script = Script { instructions, prompt in
             if Script.isMerge(instructions) { throw RecapFailure.declined }
-            return "Recap of \(prompt.count)."
+            return Self.fourSentences(prompt)
         }
         let box = PieceBox()
         let recap = try await makeRecap(prose(15_000), script, box: box)
         XCTAssertEqual(script.mergeCount, 2, "asked twice, then gave up")
-        let parts = recap.pieceKeys.compactMap { box.pieces[$0]?.summary }
-        XCTAssertEqual(recap.summary, parts.joined(separator: " "))
+        let every = recap.pieceKeys.compactMap { box.pieces[$0]?.summary }.flatMap { RecapText.sentences($0) }
+        let kept = RecapText.sentences(recap.summary)
+        XCTAssertEqual(kept.count, 5)
+        XCTAssertTrue(kept.allSatisfy(every.contains), "every sentence is one a piece's recap had")
+        XCTAssertEqual(kept.last, every.last)
     }
 
-    func testAMergeThatOnlyCopiesGivesWayToAnOutlineOfThePieces() async throws {
+    func testChosenSentencesThatRunTooLongGiveWayToAnOutlineOfThePieces() async throws {
         let script = Script { instructions, prompt in
-            if Script.isMerge(instructions) { return String(repeating: "Long merged text. ", count: 100) }
-            return "Opening of part \(prompt.count). " + String(repeating: "Detail after detail. ", count: 15)
+            if Script.isMerge(instructions) { return "1, 2, 3, 4, 5" }
+            return "Opening of part \(prompt.count). " + (1 ... 4).map { "Sentence \($0) " + String(repeating: "goes on and on ", count: 20) + "to its end." }.joined(separator: " ")
         }
         let box = PieceBox()
         let recap = try await makeRecap(prose(15_000), script, box: box)
         let parts = recap.pieceKeys.compactMap { box.pieces[$0]?.summary }
         XCTAssertEqual(parts.count, 3)
         XCTAssertEqual(recap.summary, parts.map { RecapText.lead($0) }.joined(separator: " "))
-        XCTAssertTrue(recap.summary.hasPrefix("Opening of part"))
         XCTAssertLessThan(recap.summary.count, RecapText.recapLimit)
+    }
+
+    func testTheModelsChoiceIsReadFromItsReply() {
+        XCTAssertEqual(RecapText.chosen("2, 4, 5, 12, 15", of: 15, keeping: 5), [1, 3, 4, 11, 14])
+        XCTAssertEqual(RecapText.chosen("Sentences 8,9 and 3.\n10, 3", of: 12, keeping: 5), [2, 7, 8, 9])
+        XCTAssertNil(RecapText.chosen("The most important are the first five.", of: 12, keeping: 5))
+        XCTAssertNil(RecapText.chosen("0, 1, 2, 3", of: 12, keeping: 5), "there is no sentence 0")
+        XCTAssertNil(RecapText.chosen("1, 2", of: 12, keeping: 5), "far fewer than asked for")
+        XCTAssertNil(RecapText.chosen("1,2,3,4,5,6,7,8", of: 12, keeping: 5), "nearly all of them is no choice")
     }
 
     func testPatienceAsksABusyModelAgain() async throws {
@@ -597,6 +644,8 @@ final class StoryMatterTests: XCTestCase {
         XCTAssertFalse(StoryMatter.isStory(section("Also by Matt Dinniman", prose(900))))
         XCTAssertFalse(StoryMatter.isStory(section("Acknowledgments", prose(3_000))))
         XCTAssertTrue(StoryMatter.isStory(section("The Copy Room", prose(3_000))), "only whole titles or their openings count")
+        XCTAssertFalse(StoryMatter.isStory(section("Mailing List! Patreon! Reddit! Twitter! Spotify!?", prose(561))))
+        XCTAssertTrue(StoryMatter.isStory(section("The Newsletter", prose(30_000))), "a long chapter keeps its title")
     }
 
     func testALandmarkSaysWhatASectionIs() {
@@ -771,9 +820,9 @@ final class RecapWorkerTests: XCTestCase {
         XCTAssertFalse(prompts[0].contains("Background"), "nothing comes before the first chapter")
         XCTAssertTrue(prompts[1].contains("Just before this: Chapter 1: Chapter 1 happened."))
         XCTAssertFalse(prompts[2].contains("Background"), "only a chapter's opening passage is told what came before")
-        XCTAssertTrue(prompts[3].contains("Just before this: Chapter 2: Merged."))
+        XCTAssertTrue(prompts[3].contains("Just before this: Chapter 2: Chapter 2 happened."))
         XCTAssertFalse(prompts[3].contains("Chapter 1 happened"), "the story so far is not retold to it")
-        XCTAssertEqual(worker.cards.map(\.summary), ["Chapter 1 happened.", "Merged.", "Chapter 3 happened."])
+        XCTAssertEqual(worker.cards.map(\.summary), ["Chapter 1 happened.", "Chapter 2 happened. Chapter 2 happened.", "Chapter 3 happened."])
         XCTAssertEqual(worker.cards.map(\.state), [.ready, .ready, .ready])
     }
 

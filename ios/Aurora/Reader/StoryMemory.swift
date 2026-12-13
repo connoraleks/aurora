@@ -933,6 +933,9 @@ enum StoryMatter {
         "also by ", "books by ", "other books by ", "other titles by ", "praise for ", "about the author",
         "copyright", "acknowledg", "table of contents", "a note on the type",
     ]
+    /// Words that, anywhere in a short section's title, mark the author's notices at the
+    /// back: "Mailing List! Patreon! Reddit!".
+    private static let noticeWords = ["mailing list", "newsletter", "patreon", "sign up for", "subscribe"]
 
     static func isStory(_ section: Section) -> Bool {
         guard section.linear else { return false }
@@ -941,6 +944,7 @@ enum StoryMatter {
         }
         let title = plain(section.title)
         if notStoryTitles.contains(title) || notStoryOpenings.contains(where: { title.hasPrefix($0) }) { return false }
+        if section.text.utf8.count <= shortSection, noticeWords.contains(where: { title.contains($0) }) { return false }
         return !looksLikeContents(section) && !looksLikeCopyright(section.text)
     }
 
