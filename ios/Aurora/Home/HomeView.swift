@@ -591,9 +591,8 @@ struct ThisWeekCard: View {
     }
 }
 
-/// The account button (your photo, top of Home and Shelf). Tapping it opens a small sheet
-/// with account actions, like most apps' profile button: your profile, settings, password
-/// and sign out. Your bookcase still has its own Shelf tab.
+/// The account button (your photo, top of Home and Library). Tapping it opens your own
+/// profile straight away; settings, password and sign out sit in the profile's gear menu.
 struct AccountMenu: View {
     /// 42pt on Home, the App Store's account button size; 30pt in toolbars.
     var size: CGFloat = 30
@@ -605,7 +604,7 @@ struct AccountMenu: View {
             AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: size)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Account")
+        .accessibilityLabel("Your profile")
         .sheet(isPresented: $showsSheet) { AccountSheet() }
     }
 }
@@ -642,20 +641,20 @@ struct AccountAvatar: View {
     }
 }
 
-/// Account actions in a half-height sheet: profile, settings, password, web, sign out.
+/// Your profile in a full-height sheet, opened by the photo button. Its gear menu holds the
+/// account actions: settings, password, what's new, the website and sign out.
 struct AccountSheet: View {
     @Environment(AuthModel.self) private var auth
     @Environment(\.auroraAPI) private var api
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(\.dismiss) private var dismiss
-    @State private var showsProfile = false
-    @State private var detent: PresentationDetent = .medium
     @State private var showsSettings = false
     @State private var showsPassword = false
+    @State private var showsWhatsNew = false
+    /// Bumped when Settings closes, so the profile reloads with a new name, photo or username.
+    @State private var profileVersion = 0
     @State private var confirmSignOut = false
     @Environment(DeepLinks.self) private var links
-
-    private var canOpenProfile: Bool { api != nil && shelf?.username != nil }
 
     private var email: String? {
         if case .signedIn(_, let email) = auth.state { return email }
@@ -664,68 +663,31 @@ struct AccountSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    // Your name and photo open your profile (like Settings' Apple Account row).
-                    Button { if canOpenProfile { showsProfile = true } } label: {
-                        HStack(spacing: 14) {
-                            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: 52)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(shelf?.displayName ?? "Your account")
-                                    .font(Theme.display(20))
-                                    .foregroundStyle(Theme.ink)
-                                if let username = shelf?.username {
-                                    Text("@\(username)").font(.subheadline).foregroundStyle(Theme.inkMuted)
-                                }
-                                if let email {
-                                    Text(email).font(.footnote).foregroundStyle(Theme.inkFaint)
-                                }
-                                if canOpenProfile {
-                                    Text("View profile").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).padding(.top, 2)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            if canOpenProfile {
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canOpenProfile)
-                    .accessibilityHint(canOpenProfile ? "Opens your profile" : "")
-                }
-                Section {
-                    if api != nil {
-                        row("Settings", systemImage: "gearshape") { showsSettings = true }
-                    }
-                    row(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
-                    if api != nil {
-                        NavigationLink { WhatsNewListView() } label: {
-                            Label("What's new", systemImage: "sparkles").foregroundStyle(Theme.ink)
-                        }
-                    }
-                    Link(destination: AppConfig.webURL) {
-                        Label("Open Book Worms on the web", systemImage: "safari").foregroundStyle(Theme.ink)
-                    }
-                }
-                Section {
-                    Button(role: .destructive) { confirmSignOut = true } label: {
-                        Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                    }
-                }
-            }
-            .navigationTitle("Account")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-            .navigationDestination(isPresented: $showsProfile) {
+            Group {
                 if let api, let username = shelf?.username {
-                    PersonView(api: api, username: username)
+                    PersonView(api: api, username: username, showsEditButton: false)
+                        .id("\(username)-\(profileVersion)")
+                } else {
+                    // Profile not loaded yet (or no connection): the account actions alone.
+                    List {
+                        Section { Text(email ?? "Your account").foregroundStyle(Theme.inkMuted) }
+                        Section {
+                            Button { showsPassword = true } label: {
+                                Label(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key").foregroundStyle(Theme.ink)
+                            }
+                            Button(role: .destructive) { confirmSignOut = true } label: {
+                                Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                            }
+                        }
+                    }
+                    .navigationTitle("Account")
                 }
             }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { accountOptions }
+            }
+            .navigationDestination(isPresented: $showsWhatsNew) { WhatsNewListView() }
             .modifier(ProfileLinks(api: api))
             .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) {
@@ -734,15 +696,16 @@ struct AccountSheet: View {
                 }
             }
         }
-        // The profile opens inside this sheet (like Settings' Apple Account row) and the
-        // sheet grows to full height for it. A second sheet on top of this one laid the
-        // profile out under its own top edge on the iPhone Duo.
-        .presentationDetents([.medium, .large], selection: $detent)
+        // The profile is pushed in place, never a second sheet on top: that laid the profile
+        // out under its own top edge on the iPhone Duo.
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onChange(of: showsProfile) { _, open in if open { detent = .large } }
         .sheet(isPresented: $showsSettings, onDismiss: {
             // A new photo or name shows on the account button straight away.
-            Task { await shelf?.load(force: true) }
+            Task {
+                await shelf?.load(force: true)
+                profileVersion += 1
+            }
         }) {
             if let api { SettingsView(api: api) }
         }
@@ -753,6 +716,32 @@ struct AccountSheet: View {
         }
     }
 
+    /// The gear menu: everything the old account sheet had.
+    private var accountOptions: some View {
+        Menu {
+            if let email {
+                Text("Signed in as \(email)")
+            }
+            if api != nil {
+                Button("Edit profile", systemImage: "pencil") { showsSettings = true }
+                Button("Settings", systemImage: "gearshape") { showsSettings = true }
+            }
+            Button(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
+            if api != nil {
+                Button("What's new", systemImage: "sparkles") { showsWhatsNew = true }
+            }
+            Link(destination: AppConfig.webURL) {
+                Label("Open Book Worms on the web", systemImage: "safari")
+            }
+            Section {
+                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
+            }
+        } label: {
+            Image(systemName: "gearshape").foregroundStyle(Theme.ink)
+        }
+        .accessibilityLabel("Account and settings")
+    }
+
     /// Books, clubs and people linked from the profile open in this sheet too.
     private struct ProfileLinks: ViewModifier {
         let api: AuroraAPI?
@@ -761,9 +750,4 @@ struct AccountSheet: View {
         }
     }
 
-    private func row(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage).foregroundStyle(Theme.ink)
-        }
-    }
 }

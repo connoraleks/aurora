@@ -3,26 +3,42 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
+import { buttonClasses } from "@/components/ui/button";
 
 const itemClass =
   "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none";
 
 /**
- * The header's account button: your photo opens a small menu. Its top row (your photo and
- * name) opens your profile; below it are settings, password and sign out (your bookcase keeps its own Shelf tab). Matches the iPhone app's
- * account sheet.
+ * The header's account button: your photo opens your profile straight away. Settings,
+ * password and sign out live in the Account menu on your profile (AccountOptionsMenu).
+ * Matches the iPhone app, where the photo opens your profile in a sheet.
  */
 export function AccountMenu({
   displayName,
   username,
   avatarUrl,
-  email,
 }: {
   displayName: string;
   username: string;
   avatarUrl: string | null;
-  email: string | null;
 }) {
+  return (
+    <Link
+      href={`/people/${username}`}
+      className="flex items-center rounded-full p-0.5 hover:ring-2 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:outline-none"
+      title="Your profile"
+    >
+      <Avatar name={displayName} src={avatarUrl} size="sm" />
+      <span className="sr-only">Your profile</span>
+    </Link>
+  );
+}
+
+/**
+ * The gear button on your own profile: edit profile, settings, password, what's new and
+ * sign out. Same items as the iPhone profile's gear menu.
+ */
+export function AccountOptionsMenu({ email }: { email: string | null }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -56,11 +72,10 @@ export function AccountMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        className="flex items-center rounded-full p-0.5 hover:ring-2 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:outline-none"
-        title="Account"
+        className={buttonClasses({ variant: "secondary", size: "sm", className: "gap-1.5" })}
       >
-        <Avatar name={displayName} src={avatarUrl} size="sm" />
-        <span className="sr-only">Account</span>
+        <GearIcon />
+        Account
       </button>
 
       {open && (
@@ -68,36 +83,24 @@ export function AccountMenu({
           id={menuId}
           role="menu"
           aria-label="Account"
-          // Close once a link is followed (the header stays mounted across pages).
           onClick={(event) => {
             if ((event.target as HTMLElement).closest("a")) setOpen(false);
           }}
-          className="glass absolute right-0 top-full z-20 mt-2 w-64 rounded-2xl p-2 shadow-lg"
+          className="glass absolute left-0 top-full z-20 mt-2 w-64 rounded-2xl p-2 shadow-lg sm:left-auto sm:right-0"
         >
-          <Link
-            role="menuitem"
-            href={`/people/${username}`}
-            className="mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none"
-          >
-            <Avatar name={displayName} src={avatarUrl} size="md" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium text-ink">{displayName}</span>
-              <span className="block truncate text-xs text-ink-muted">{email ?? `@${username}`}</span>
-              <span className="block text-xs font-medium text-accent">View profile</span>
-            </span>
-            <span aria-hidden className="text-ink-faint">›</span>
+          {email && <p className="truncate px-3 pt-1 pb-2 text-xs text-ink-faint">Signed in as {email}</p>}
+          <Link role="menuitem" href="/settings#profile" className={itemClass}>
+            Edit profile
           </Link>
-          <div className="border-t border-line pt-1">
-            <Link role="menuitem" href="/settings" className={itemClass}>
-              Settings
-            </Link>
-            <Link role="menuitem" href="/settings#password" className={itemClass}>
-              Change password
-            </Link>
-            <Link role="menuitem" href="/whats-new" className={itemClass}>
-              What&apos;s new
-            </Link>
-          </div>
+          <Link role="menuitem" href="/settings" className={itemClass}>
+            Settings
+          </Link>
+          <Link role="menuitem" href="/settings#password" className={itemClass}>
+            Change password
+          </Link>
+          <Link role="menuitem" href="/whats-new" className={itemClass}>
+            What&apos;s new
+          </Link>
           <form action="/auth/sign-out" method="post" className="mt-1 border-t border-line pt-1">
             <button role="menuitem" type="submit" className={itemClass}>
               Sign out
@@ -106,5 +109,14 @@ export function AccountMenu({
         </div>
       )}
     </div>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
   );
 }

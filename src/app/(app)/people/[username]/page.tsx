@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AccountOptionsMenu } from "@/components/account-menu";
 import { ReportButton } from "@/components/report-button";
 import { Bookcase } from "@/components/bookcase";
 import { ShareLinkButton } from "@/components/share-link-button";
@@ -13,6 +14,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
 import { countLabel, parseSort, parseView } from "@/domain/bookcase";
 import { getPerson } from "@/lib/data";
+import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -22,7 +24,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const shelfId = typeof query.shelf === "string" ? query.shelf : null;
   const sort = parseSort(query.sort, !!shelfId);
   const view = parseView(query.view);
-  const page = await getPerson(username);
+  const [page, viewer] = await Promise.all([getPerson(username), getViewer()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
   const { person, isMe, friendship, sharedClubs, shelf, collections, canSeeShelf, acceptsFriendRequests } = page;
@@ -53,9 +55,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         {isMe && (
           <div className="flex flex-wrap items-center gap-2 self-start">
             <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my profile" />
-            <Link href="/settings#profile">
-              <Badge>Edit profile</Badge>
-            </Link>
+            <AccountOptionsMenu email={viewer?.email ?? null} />
           </div>
         )}
         {!isMe && (
