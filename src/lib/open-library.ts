@@ -1,6 +1,7 @@
 import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { SUPPORT_EMAIL } from "@/domain/site";
 
 /**
  * Every request the server makes to Open Library goes through here, so we stay a polite
@@ -10,8 +11,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
  * - Requests a reader is waiting on go first, a few at a time.
  * - Background work (cover picks after a search, filling the title index) goes one request
  *   at a time with a pause between, and stops for a while when Open Library says slow down.
- * - We say who we are, as Open Library asks of regular API users. Set OPEN_LIBRARY_CONTACT
- *   to a contact email to be treated as an identified app (a higher request allowance).
+ * - We say who we are, with a contact address, as Open Library asks of regular API users;
+ *   identified apps get a higher request allowance. OPEN_LIBRARY_CONTACT overrides the address.
  */
 
 const MAX_ACTIVE = 4;
@@ -26,8 +27,9 @@ export function inBackground<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export function catalogUserAgent(): string {
-  const contact = process.env.OPEN_LIBRARY_CONTACT?.trim();
-  return `BookWorms/1.0 (+https://bookworms.live${contact ? `; ${contact}` : ""})`;
+  // The contact address is the app's public support address (Connor's choice, 2026-12-13).
+  const contact = process.env.OPEN_LIBRARY_CONTACT?.trim() || SUPPORT_EMAIL;
+  return `BookWorms/1.0 (+https://bookworms.live; ${contact})`;
 }
 
 let active = 0;
