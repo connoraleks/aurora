@@ -667,10 +667,12 @@ final class RecapWorkerTests: XCTestCase {
     @MainActor
     func testSomeoneWhoComesBackAfterALongAbsenceIsStillKnown() async {
         let key = newBookKey()
-        let first = prose(500) + "We met Mordecai at the gate and Mordecai waved. Then Mordecai left with us. " + prose(300)
+        let first = prose(500) + "We met Mordecai at the gate and Mordecai waved. Then Mordecai left with us. "
+            + "Later Mordecai laughed, and Mordecai sang. " + prose(300)
+        let second = prose(400) + "Soon Mordecai waved again and Mordecai left. " + prose(300)
         let last = prose(500) + "At last Mordecai came back and we thanked Mordecai. " + prose(200)
-        var chapters: [(text: String, complete: Bool)] = [(text: first, complete: true)]
-        for _ in 0 ..< 5 { chapters.append((text: prose(800), complete: true)) }
+        var chapters: [(text: String, complete: Bool)] = [(text: first, complete: true), (text: second, complete: true)]
+        for _ in 0 ..< 4 { chapters.append((text: prose(800), complete: true)) }
         chapters.append((text: last, complete: true))
         let book = source(key, chapters)
         let script = Script.story(describe: "Mordecai is the guide who trains them.")
@@ -684,9 +686,10 @@ final class RecapWorkerTests: XCTestCase {
         let prompts = script.recapPrompts
         XCTAssertEqual(prompts.count, 7)
         XCTAssertFalse(prompts[0].contains("Who's who"), "a chapter isn't told about itself")
-        XCTAssertFalse(prompts[1].contains("Who's who"), "Mordecai isn't in chapter two")
-        XCTAssertTrue(prompts[6].contains("- Mordecai: the guide who trains them. Not seen since Chapter 1."))
-        XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"]?.chapters, [0, 6])
+        XCTAssertTrue(prompts[1].contains("Mordecai waved again"))
+        XCTAssertFalse(prompts[1].contains("Who's who"), "someone seen a chapter ago needs no reminder")
+        XCTAssertTrue(prompts[6].contains("- Mordecai: the guide who trains them. Not seen since Chapter 2."))
+        XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"]?.chapters, [0, 1, 6])
 
         // The question box is told who he is and where he appears.
         let notes = worker.notes(for: "who is mordecai again?")

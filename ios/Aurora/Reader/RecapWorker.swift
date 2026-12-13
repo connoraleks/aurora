@@ -540,7 +540,7 @@ final class RecapWorker {
         if let last = shownRecaps(in: source, before: chapter.index).last {
             context.before = "\(last.title): \(RecapText.trimmed(last.summary, to: StoryContext.beforeBudget))"
         }
-        context.names = whosWho(before: chapter.index, in: source)
+        context.names = whosWho(before: chapter.index, in: source, returningOnly: true)
         return context
     }
 
@@ -557,21 +557,35 @@ final class RecapWorker {
         return result
     }
 
-    /// How far apart two appearances are before the recap is told "not seen since".
-    private static let absence = 5
+    /// How many chapters someone can be away before a recap is reminded who they are.
+    private static let absence = 3
 
     /// The who's who as it stood before a chapter: each name's description (only when it
-    /// comes from an earlier chapter, or an earlier book of the series) and, after a long
-    /// gap, where it was last seen.
-    private func whosWho(before index: Int, in source: StorySource) -> [String: String] {
+    /// comes from an earlier chapter, or an earlier book of the series) and, after a gap,
+    /// where it was last seen.
+    ///
+    /// A recap is only reminded of people who are back after a gap, or known from an
+    /// earlier book and new to this one (`returningOnly`). The model's lines on people
+    /// are wrong often enough that someone who is in every chapter is better left to the
+    /// passage itself; the question box gets every line.
+    private func whosWho(before index: Int, in source: StorySource, returningOnly: Bool = false) -> [String: String] {
         var titles: [Int: String] = [:]
         for chapter in source.chapters { titles[chapter.index] = chapter.title }
+        let names = cache.names ?? [:]
+        func lastSeen(_ name: String) -> Int? { names[name]?.chapters.last(where: { $0 < index }) }
+        func away(_ last: Int?) -> Bool { last.map { index - $0 >= Self.absence } ?? true }
+
+        var result: [String: String] = [:]
         // People known from earlier books, until this book has its own word on them.
-        var result = series.names
-        for (name, entry) in cache.names ?? [:] {
+        for (name, line) in series.names where !returningOnly || away(lastSeen(name)) {
+            result[name] = line
+        }
+        for (name, entry) in names {
             guard let about = entry.about, let from = entry.aboutFrom, from < index else { continue }
+            let last = lastSeen(name)
+            guard !returningOnly || away(last) else { continue }
             var line = about
-            if let last = entry.chapters.last(where: { $0 < index }), index - last >= Self.absence, let title = titles[last] {
+            if let last, away(last), let title = titles[last] {
                 line += (line.hasSuffix(".") ? "" : ".") + " Not seen since \(title)."
             }
             result[name] = line

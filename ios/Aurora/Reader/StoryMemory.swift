@@ -362,7 +362,7 @@ enum Narrator {
 /// description of one.
 enum StoryNames {
     /// A name needs this many uses in a chapter, and to act in it twice, to be described.
-    static let worthDescribing = 3
+    static let worthDescribing = 5
     static let actsToDescribe = 2
     static let mostPerChapter = 6
     /// Times the model is asked about a name it hasn't managed to describe.
