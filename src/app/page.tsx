@@ -304,9 +304,17 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
 
       <footer className="flex flex-wrap justify-between gap-3 border-t border-line py-8 text-sm text-ink-faint">
         <span>Book Worms never stores or shares book files. iPhone screens show the real app with sample data; widgets and notifications are illustrations.</span>
-        <Link href="/privacy" className="underline-offset-4 hover:underline">
-          Privacy
-        </Link>
+        <span className="flex gap-4">
+          <Link href="/support" className="underline-offset-4 hover:underline">
+            Support
+          </Link>
+          <Link href="/terms" className="underline-offset-4 hover:underline">
+            Terms
+          </Link>
+          <Link href="/privacy" className="underline-offset-4 hover:underline">
+            Privacy
+          </Link>
+        </span>
       </footer>
     </div>
   );

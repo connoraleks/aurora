@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -184,6 +185,17 @@ export function SignInForm({
               {pending ? "One moment…" : "Continue"}
             </Button>
           </form>
+          <p className="text-sm text-ink-faint">
+            By continuing you agree to the{" "}
+            <Link href="/terms" className="underline underline-offset-4">
+              Terms of Use
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="underline underline-offset-4">
+              Privacy policy
+            </Link>
+            . No abusive or objectionable content.
+          </p>
         </>
       )}
 

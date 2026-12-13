@@ -1,0 +1,45 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getOperatorReports } from "@/lib/data";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+const schema = z.object({
+  reportId: z.uuid(),
+  action: z.enum(["dismiss", "handled", "remove", "suspend"]),
+});
+
+// Supabase bans take a duration; this is a century.
+const FOREVER = "876000h";
+
+/**
+ * Close a report as one of the people who run Book Worms: dismiss it, mark it handled, take
+ * the content down, or suspend the account behind it. The database checks the operator
+ * (operator_resolve_report); suspending also needs the service role, so it's checked here first.
+ */
+export async function resolveOperatorReportAction(formData: FormData) {
+  const { reportId, action } = schema.parse(Object.fromEntries(formData));
+  const supabase = await createClient();
+
+  if (action === "suspend") {
+    // Only operators get a list back, and the account to suspend comes from the report
+    // itself, never from the form.
+    const reports = await getOperatorReports();
+    const report = reports?.find((r) => r.id === reportId);
+    if (!report?.target_user_id) return;
+    const { data: claims } = await supabase.auth.getClaims();
+    if (report.target_user_id === claims?.claims?.sub) return;
+    const admin = createAdminClient();
+    if (!admin) throw new Error("Suspending needs SUPABASE_SECRET_KEY on the server.");
+    const { error } = await admin.auth.admin.updateUserById(report.target_user_id, { ban_duration: FOREVER });
+    if (error) throw new Error("Couldn't suspend that account.");
+    const { error: noted } = await supabase.rpc("operator_resolve_report", { p_report: reportId, p_action: "suspended" });
+    if (noted) throw new Error("The account is suspended, but the report couldn't be closed. Mark it handled.");
+  } else {
+    const { error } = await supabase.rpc("operator_resolve_report", { p_report: reportId, p_action: action });
+    if (error) throw new Error("Couldn't update that report.");
+  }
+  revalidatePath("/reports");
+}

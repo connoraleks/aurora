@@ -35,6 +35,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var status: String?
         var fromVote: Bool?
         var emoji: String?
+        var reason: String?
+        var subjectType: String?
         /// Cheers on an achievement carry its key instead of a book.
         var achievementKey: String?
 
@@ -45,6 +47,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case startsAt = "starts_at", timezone, location, roundTitle = "round_title"
             case nominationsPerMember = "nominations_per_member", question, status
             case fromVote = "from_vote", emoji, achievementKey = "achievement_key"
+            case reason, subjectType = "subject_type"
         }
     }
 
@@ -119,6 +122,17 @@ struct AppNotification: Codable, Identifiable, Hashable {
                 title: people <= 1 ? "\(emoji)\(actor) cheered your reading" : "\(emoji)\(actor) and \(others(people - 1)) cheered your reading",
                 body: d.bookTitle
             )
+        case "report":
+            // Only for the people who run Book Worms.
+            let about = d.subjectType == "user" ? "a person" : d.subjectType.map { "a \($0)" } ?? "something"
+            let reasons = [
+                "spam": "Spam", "harassment": "Harassment", "hate": "Hate speech", "sexual": "Sexual content",
+                "spoilers": "Unmarked spoilers", "piracy": "Piracy", "other": "Other",
+            ]
+            return Text(
+                title: count <= 1 ? "New report about \(about)" : "\(count) new reports to review",
+                body: count <= 1 ? d.reason.map { "Reason: \(reasons[$0] ?? $0). Review it within 24 hours." } : "Review them within 24 hours."
+            )
         default:
             return Text(title: "Something new in Book Worms", body: nil)
         }
@@ -168,6 +182,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if people <= 1, let username = d.username { return .person(username) }
         case "cheer":
             if let bookId = d.bookId { return .book(bookId) }
+        case "report":
+            return .web("reports")
         default:
             break
         }
@@ -182,6 +198,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case book(UUID)
         case friends
         case list
+        /// A page that only exists on the website (the reports inbox), by its path.
+        case web(String)
     }
 
     /// The same places from a website path (a push's `href`, or a bookworms.live link).
@@ -190,6 +208,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         switch parts.first {
         case "friends": return .friends
         case "notifications": return .list
+        case "reports": return .web("reports")
         case "people": return parts.count > 1 ? .person(parts[1]) : .friends
         case "books": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.book) : nil
         case "clubs":

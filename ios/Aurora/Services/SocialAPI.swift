@@ -1049,6 +1049,12 @@ enum SocialError: LocalizedError {
 // MARK: - Queries and actions
 
 extension AuroraAPI {
+    /// Open reports waiting for the people who run Book Worms; nil for everyone else.
+    func operatorOpenReports() async -> Int? {
+        guard let isOperator: Bool = try? await client.rpc("is_operator").execute().value, isOperator else { return nil }
+        return (try? await client.rpc("operator_open_report_count").execute().value) ?? 0
+    }
+
     private static let person = "id, username, display_name, avatar_url"
 
     // MARK: Friends

@@ -14,6 +14,18 @@ enum AppConfig {
     /// Where the web app lives, for links out (e.g. a book's discussion).
     static let webURL = URL(string: "https://bookworms.live")!
 
+    /// Where people reach the humans behind Book Worms (same address as the website's /support).
+    static let supportEmail = "support@bookworms.live"
+
+    /// Where the book information comes from (mirrors DATA_CREDITS in src/domain/site.ts).
+    static let dataCredits: [(name: String, url: URL)] = [
+        ("Open Library", URL(string: "https://openlibrary.org")!),
+        ("Google Books", URL(string: "https://books.google.com")!),
+        ("Hardcover", URL(string: "https://hardcover.app")!),
+        ("Metron", URL(string: "https://metron.cloud")!),
+        ("Audnexus", URL(string: "https://audnex.us")!),
+    ]
+
     private static func string(_ key: String) -> String? {
         guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String else { return nil }
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)

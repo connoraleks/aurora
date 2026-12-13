@@ -21,6 +21,7 @@ struct HomeView: View {
     @State private var width: CGFloat = 0
     @Environment(DeepLinks.self) private var links
     @Environment(NotificationsModel.self) private var notifications
+    @Environment(\.openURL) private var openURL
     @State private var bookActions: BookActions
 
     init(api: AuroraAPI) {
@@ -340,6 +341,7 @@ struct HomeView: View {
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
         case .friends: links.pending = .friends
         case .list: path.append(HomeRoute.notifications)
+        case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
         }
     }
 

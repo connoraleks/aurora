@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LegalPage, LegalSection as Section, MailLink } from "@/components/legal";
+import { SUPPORT_EMAIL } from "@/domain/site";
+
+export const metadata: Metadata = { title: "Terms of Use" };
+
+const updated = "December 13, 2026";
+
+/** Terms of Use and community rules. People agree to these when they sign in (web and iPhone). */
+export default function TermsPage() {
+  return (
+    <LegalPage title="Terms of Use" updated={updated}>
+      <Section title="The short version">
+        Book Worms is a place to read with friends. Be kind, don&rsquo;t post anything abusive or illegal, and
+        don&rsquo;t share book files. By creating an account or signing in you agree to these terms and to our{" "}
+        <Link href="/privacy" className="underline underline-offset-4">Privacy policy</Link>.
+      </Section>
+
+      <Section title="Your account">
+        You need to be at least 13 to use Book Worms. Keep your sign-in details to yourself; you&rsquo;re responsible
+        for what happens in your account. You can delete it at any time in Settings.
+      </Section>
+
+      <Section title="Community rules">
+        <p>There is no tolerance for objectionable content or abusive behaviour. Don&rsquo;t post, in a profile, club,
+        comment, review, meeting or anywhere else:</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>Harassment, threats or bullying.</li>
+          <li>Hate speech, or attacks on people for who they are.</li>
+          <li>Sexually explicit or violent material.</li>
+          <li>Spam, scams or impersonation.</li>
+          <li>Anything illegal, or that shares someone&rsquo;s private information.</li>
+          <li>Pirated books, or links to them.</li>
+        </ul>
+        <p className="mt-2">Mark spoilers by posting at the right point in the book, so nobody reads ahead by accident.</p>
+      </Section>
+
+      <Section title="Reporting and blocking">
+        You can report any person, club, comment or meeting, and block any person, from inside the app. We review
+        every report within 24 hours. We remove content that breaks these rules and suspend or remove the accounts
+        responsible. You can also turn on the profanity filter in Settings.
+      </Section>
+
+      <Section title="What you post">
+        What you write is yours. By posting it you let us show it to the people you&rsquo;ve chosen to share it with
+        (your friends and clubs) so the app can work. We may remove anything that breaks these terms.
+      </Section>
+
+      <Section title="Books and files">
+        Book files you open in the app stay on your device, and Book Worms never shares them with anyone. Only open
+        files you have the right to use. Book details and covers come from public catalogues and belong to their
+        owners.
+      </Section>
+
+      <Section title="The service">
+        Book Worms is provided as is, without warranties. We work to keep it running and your data safe, but we
+        can&rsquo;t promise it will always be available or free of mistakes, and to the extent the law allows we
+        aren&rsquo;t liable for losses from using it. We may change or end the service, and we&rsquo;ll update these
+        terms when they change. If you got the app from the App Store, Apple&rsquo;s standard licence agreement also
+        applies, and Apple isn&rsquo;t responsible for the app or its content.
+      </Section>
+
+      <Section title="Contact">
+        Questions, or something we should look at: <MailLink email={SUPPORT_EMAIL} />.
+      </Section>
+    </LegalPage>
+  );
+}
