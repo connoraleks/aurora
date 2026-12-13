@@ -31,8 +31,9 @@ struct LinkBookSheet: View {
         book.comic.map { $0.name(fallbackTitle: book.title) }
     }
 
-    /// What "Add to my library" calls it: a comic's tidy name, else the file's title.
-    private var addTitle: String { comicName?.title ?? book.title }
+    /// What "Add to my library" calls it: the file's title, which for a comic is already its
+    /// tidy name ("… Vol. 2: The Agency"). The stored series/volume don't keep the subtitle.
+    private var addTitle: String { book.title }
 
     private var suggested: [ShelfEntry] {
         if let comicName {
