@@ -1,5 +1,5 @@
 import { cleanAuthors } from "./authors";
-import { localTitle, searchResultEdition } from "./covers";
+import { localTitle, searchResultEdition, titleKey } from "./covers";
 
 /**
  * Book metadata lookup: turns Open Library and Google Books search responses into one
@@ -147,4 +147,129 @@ export function dedupeCandidates(list: BookCandidate[]): BookCandidate[] {
     keys.forEach((k) => seen.add(k));
     return true;
   });
+}
+
+/** How well known a search result is: readers who shelved the work on Open Library. */
+export interface Popularity {
+  readers: number;
+  editions: number;
+  /** The work's own title: search may show an edition's ("Nineteen Eighty-Four" for "1984"). */
+  title: string;
+}
+
+/** Reader and edition counts from an Open Library search response, by work id. */
+export function openLibraryPopularity(json: unknown): Map<string, Popularity> {
+  const docs = (json as { docs?: unknown[] } | null)?.docs;
+  const out = new Map<string, Popularity>();
+  if (!Array.isArray(docs)) return out;
+  for (const doc of docs) {
+    const d = doc as Record<string, unknown>;
+    if (typeof d.key !== "string") continue;
+    const count = (v: unknown) => (typeof v === "number" && v > 0 ? Math.floor(v) : 0);
+    out.set(d.key.replace(/^\/works\//, ""), {
+      readers: count(d.readinglog_count),
+      editions: count(d.edition_count),
+      title: typeof d.title === "string" ? d.title : "",
+    });
+  }
+  return out;
+}
+
+// Books about a book: summaries, study guides, workbooks. Catalogs are full of them, and a
+// search for "Project Hail Mary" used to be more than half these.
+const STUDY_AID =
+  /\bsummary\s*(of|and|&|:|-)|^summary\b|\bstudy guide\b|sparknotes|spark notes|cliffs?notes|\bworkbook\b|\banalysis of\b|\btrivia\b|\bquiz(zes)?\b|conversation starters|discussion questions|reader'?s guide|\bsidekick\b|supersummary/i;
+const STUDY_AID_AUTHOR = /supersummary|sparknotes|spark publishing|cliffs ?notes|bookhabits|bookrags|instaread|readtrepreneur|quick ?read|summary/i;
+// Several books sold as one: fine to find, but below the single books.
+const BUNDLE = /\bbox(ed)? set\b|\bcollection\b|\bomnibus\b|\btrilogy\b|\bcomplete series\b|\b\d+[- ]books?\b|\bbooks? \d+\s*[-–&]\s*\d+|\(series\)| \/ /i;
+// A publisher or studio where the author should be: a stray catalog record, not another book.
+const NOT_AN_AUTHOR = /\b(publishing|publishers?|press|media|entertainment|bros|studios?|books|out of print|staff|editors?|entangled|anonymous|unknown)\b/i;
+
+const SMALL_WORDS = new Set(["a", "an", "and", "the", "of", "in", "to"]);
+
+/** "Fourth Wing (Special Edition)" and "Project Hail Mary: A Novel" are the plain title. */
+function baseTitleKey(title: string): string {
+  const plain = title.replace(/\s*[([][^)\]]*[)\]]\s*$/g, "").replace(/\s*[:\-–]\s*a novel\s*$/i, "");
+  const key = titleKey(plain) || titleKey(title);
+  // "Pride & Prejudice" is "Pride and Prejudice".
+  return key.split(" ").filter((t) => !SMALL_WORDS.has(t)).join(" ") || key;
+}
+
+const surnameKey = (author: string | undefined) => titleKey(author ?? "").split(" ").filter(Boolean).pop() ?? "";
+
+/**
+ * Turn raw catalog results into a list a reader can pick from:
+ * - books about a book (summaries, study guides) are left out unless that's what was typed;
+ * - one row per book: catalogs hold stray copies of popular books (no author, a publisher as
+ *   author, a special edition), and each would save as a separate book, splitting a club;
+ * - best-known first, by readers; loose hits that don't match what was typed are dropped
+ *   when something does match;
+ * - coverless rows nobody has shelved are dropped when there are real matches.
+ * An ISBN search is left alone: the reader asked for that exact edition.
+ */
+export function cleanSearchResults(
+  query: string,
+  results: readonly BookCandidate[],
+  popularity: ReadonlyMap<string, Popularity> = new Map(),
+  limit = 12,
+): BookCandidate[] {
+  if (toIsbn13(query)) return dedupeCandidates([...results]).slice(0, limit);
+
+  const wantsAid = STUDY_AID.test(query);
+  const wantsBundle = BUNDLE.test(query);
+  const queryKey = titleKey(query);
+  // "Pride & Prejudice" matches "pride and prejudice".
+  const tokens = queryKey.split(" ").filter((t) => t && !SMALL_WORDS.has(t));
+  const readersOf = (c: BookCandidate) => (c.openLibraryId ? popularity.get(c.openLibraryId)?.readers ?? 0 : 0);
+
+  const rows = dedupeCandidates([...results])
+    .filter((c) => wantsAid || !(STUDY_AID.test(`${c.title} ${c.subtitle ?? ""}`) || c.authors.some((a) => STUDY_AID_AUTHOR.test(a))))
+    .map((c, position) => {
+      const workTitle = c.openLibraryId ? popularity.get(c.openLibraryId)?.title ?? "" : "";
+      const haystack = ` ${titleKey([c.title, workTitle, c.subtitle ?? "", ...c.authors].join(" "))} `;
+      const matches = tokens.length > 0 && tokens.every((t) => haystack.includes(` ${t}`));
+      const readers = readersOf(c);
+      const bundle = !wantsBundle && BUNDLE.test(c.title);
+      return {
+        c,
+        readers,
+        matches,
+        key: baseTitleKey(c.title),
+        score: (matches ? 3 : 0) + Math.log10(readers + 1) - position * 0.05 - (bundle ? 1.5 : 0),
+      };
+    });
+
+  // One row per title: keep the copy the most readers shelved, and another book that happens
+  // to share the title (a different author with readers of their own).
+  const best = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const top = best.get(row.key);
+    if (!top || row.readers > top.readers) best.set(row.key, row);
+  }
+  const kept = rows.filter((row) => {
+    const top = best.get(row.key)!;
+    if (row === top) return true;
+    const author = row.c.authors[0];
+    if (!author || NOT_AN_AUTHOR.test(author)) return false;
+    const surname = surnameKey(author);
+    if (surname === surnameKey(top.c.authors[0])) return false;
+    // Typed the author's name: they want this one, however obscure.
+    if (surname && ` ${queryKey} `.includes(` ${surname} `)) return true;
+    return row.readers >= 3 && row.readers >= top.readers * 0.01;
+  });
+
+  // When something matches what was typed, the catalog's loose full-text hits (a study guide's
+  // subject, a word in a description) go; other books by a matching author stay (sequels).
+  const matchAuthors = new Set(kept.filter((row) => row.matches).map((row) => surnameKey(row.c.authors[0])).filter(Boolean));
+  const relevant = kept.some((row) => row.matches)
+    ? kept.filter((row) => row.matches || matchAuthors.has(surnameKey(row.c.authors[0])))
+    : kept;
+
+  relevant.sort((a, b) => b.score - a.score);
+  // Next to a book people know, a coverless record nobody shelved is catalog clutter.
+  const known = (relevant[0]?.readers ?? 0) >= 20 || relevant.some((row) => row.readers >= 20);
+  return relevant
+    .filter((row) => !known || row.readers >= 3 || !!row.c.coverUrl)
+    .slice(0, limit)
+    .map((row) => row.c);
 }

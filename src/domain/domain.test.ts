@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatInviteCode, isWellFormedInviteCode, normalizeInviteCode } from "./invites";
 import { containsProfanity, displayText, maskProfanity } from "./moderation";
-import { dedupeCandidates, parseGoogleBooks, parseOpenLibrary, toIsbn13 } from "./book-search";
+import { cleanSearchResults, dedupeCandidates, openLibraryPopularity, parseGoogleBooks, parseOpenLibrary, toIsbn13 } from "./book-search";
 import {
   clampPercent,
   defaultMode,
@@ -170,5 +170,101 @@ describe("book search", () => {
   it("drops duplicates", () => {
     const base = parseOpenLibrary({ docs: [{ key: "/works/a", title: "Piranesi", author_name: ["Susanna Clarke"] }] })[0];
     expect(dedupeCandidates([base, { ...base, openLibraryId: "b" }])).toHaveLength(1);
+  });
+
+  describe("cleaning up results", () => {
+    const doc = (key: string, title: string, author: string | null, readers: number, cover = 1) => ({
+      key: `/works/${key}`,
+      title,
+      ...(author ? { author_name: [author] } : {}),
+      ...(cover ? { cover_i: cover } : {}),
+      readinglog_count: readers,
+      edition_count: 1,
+    });
+    const search = (query: string, docs: object[], limit = 12) => {
+      const json = { docs };
+      return cleanSearchResults(query, parseOpenLibrary(json), openLibraryPopularity(json), limit).map(
+        (c) => `${c.title} / ${c.authors[0] ?? "-"}`,
+      );
+    };
+
+    it("shows a book once, keeping the copy readers know", () => {
+      const found = search("fourth wing", [
+        doc("a", "Fourth Wing", null, 1, 0),
+        doc("b", "Fourth Wing", "Rebecca Yarros", 3626),
+        doc("c", "Fourth Wing", "Entangled Publishing", 0),
+        doc("d", "Fourth Wing (Special Edition)", "Rebecca Yarros", 4),
+        doc("e", "Fourth Wing: A Novel", "Rebecca Yarros", 2),
+        doc("f", "Onyx Storm", "Rebecca Yarros", 1123),
+      ]);
+      expect(found).toEqual(["Fourth Wing / Rebecca Yarros", "Onyx Storm / Rebecca Yarros"]);
+    });
+
+    it("keeps another book with the same title, and an obscure one when its author was typed", () => {
+      const docs = [
+        doc("a", "The Hobbit", "J.R.R. Tolkien", 5549),
+        doc("b", "The Hobbit", "Charles Dixon", 150),
+        doc("c", "The Hobbit", "Jude Fisher", 13),
+      ];
+      expect(search("the hobbit", docs)).toEqual(["The Hobbit / J.R.R. Tolkien", "The Hobbit / Charles Dixon"]);
+      expect(search("the hobbit jude fisher", docs)).toContain("The Hobbit / Jude Fisher");
+    });
+
+    it("leaves out summaries and study guides unless asked for", () => {
+      const docs = [
+        doc("a", "Summary of Andy Weir's Project Hail Mary", "Irb Media", 1),
+        doc("b", "Study Guide: Project Hail Mary", "SuperSummary", 60),
+        doc("c", "Project Hail Mary", "Andy Weir", 1608),
+        doc("d", "WorkBook For Project Hail Mary", "Anis Idi", 1),
+      ];
+      expect(search("project hail mary", docs)).toEqual(["Project Hail Mary / Andy Weir"]);
+      expect(search("project hail mary study guide", docs)[0]).toBe("Study Guide: Project Hail Mary / SuperSummary");
+    });
+
+    it("puts the best-known match first, sets after single books, and drops loose hits", () => {
+      const found = search("dune", [
+        doc("a", "Dune Messiah", "Frank Herbert", 951),
+        doc("b", "Go Ask Alice", "Beatrice Sparks", 917),
+        doc("c", "The Great Dune Trilogy", "Frank Herbert", 2000),
+        doc("d", "Dune", "Frank Herbert", 4699),
+      ]);
+      expect(found.map((t) => t.split(" / ")[0])).toEqual(["Dune", "Dune Messiah", "The Great Dune Trilogy"]);
+    });
+
+    it("keeps a matching author's other books, and everything when nothing matches (a typo)", () => {
+      const docs = [doc("a", "Fourth Wing", "Rebecca Yarros", 3626), doc("b", "Onyx Storm", "Rebecca Yarros", 1123), doc("c", "Macbeth", "William Shakespeare", 1560)];
+      expect(search("fourth wing", docs)).toEqual(["Fourth Wing / Rebecca Yarros", "Onyx Storm / Rebecca Yarros"]);
+      expect(search("forth wing", docs)).toHaveLength(3);
+    });
+
+    it("drops coverless rows nobody shelved when there are real matches", () => {
+      const docs = [
+        doc("a", "Red Rising", "Pierce Brown", 900),
+        doc("b", "Golden Son", "Pierce Brown", 500),
+        doc("c", "Morning Star", "Pierce Brown", 400),
+        doc("d", "Red Rising Sampler", "Pierce Brown", 0, 0),
+      ];
+      expect(search("pierce brown", docs)).toHaveLength(3);
+      expect(search("pierce brown", [doc("e", "Red Rising Sampler", "Pierce Brown", 0, 0)])).toHaveLength(1);
+    });
+
+    it("matches on the work's own title and ignores small words", () => {
+      const json = {
+        docs: [
+          { ...doc("a", "1984 (adaptation)", "Michael Dean", 505) },
+          { ...doc("b", "1984", "George Orwell", 9392), editions: { docs: [{ title: "Nineteen Eighty-Four", language: ["eng"] }] } },
+          doc("c", "Pride & Prejudice", "Jane Austen", 8528),
+          doc("d", "Pride and Prejudice", "Jane Austen", 438),
+        ],
+      };
+      const run = (q: string) => cleanSearchResults(q, parseOpenLibrary(json), openLibraryPopularity(json)).map((c) => c.title);
+      expect(run("1984")[0]).toBe("Nineteen Eighty-Four");
+      expect(run("pride and prejudice")).toEqual(["Pride & Prejudice"]);
+    });
+
+    it("leaves an ISBN search alone", () => {
+      const found = search("9781635575637", [doc("a", "Summary of Piranesi", "Someone", 0, 0)]);
+      expect(found).toEqual(["Summary of Piranesi / Someone"]);
+    });
   });
 });

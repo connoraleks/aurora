@@ -2,11 +2,20 @@ import "server-only";
 
 import { isoLanguage } from "@/domain/covers";
 import { workForReader } from "@/lib/covers";
-import { dedupeCandidates, parseGoogleBooks, parseOpenLibrary, type BookCandidate } from "@/domain/book-search";
+import {
+  cleanSearchResults,
+  openLibraryPopularity,
+  parseGoogleBooks,
+  parseOpenLibrary,
+  type BookCandidate,
+  type Popularity,
+} from "@/domain/book-search";
 
 const TIMEOUT_MS = 6000;
 const OPEN_LIBRARY_FIELDS =
   "key,title,subtitle,author_name,first_publish_year,isbn,cover_i,number_of_pages_median," +
+  // How many readers shelved the work: ranks the well-known book first and spots stray copies.
+  "edition_count,readinglog_count," +
   "editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn,editions.publisher";
 
 async function getJson(url: string): Promise<unknown> {
@@ -30,9 +39,14 @@ export async function searchBooks(query: string, limit = 12, lang = "eng", optio
   if (q.length < 2) return [];
 
   const results: BookCandidate[] = [];
+  let popularity = new Map<string, Popularity>();
   try {
-    const params = new URLSearchParams({ q, limit: String(limit), fields: OPEN_LIBRARY_FIELDS, lang: isoLanguage(lang) });
-    results.push(...parseOpenLibrary(await getJson(`https://openlibrary.org/search.json?${params}`), lang));
+    // Ask for more than we show: summaries and stray copies are removed before the cut.
+    const fetchLimit = Math.min(24, limit * 2);
+    const params = new URLSearchParams({ q, limit: String(fetchLimit), fields: OPEN_LIBRARY_FIELDS, lang: isoLanguage(lang) });
+    const json = await getJson(`https://openlibrary.org/search.json?${params}`);
+    results.push(...parseOpenLibrary(json, lang));
+    popularity = openLibraryPopularity(json);
   } catch (error) {
     console.warn("Open Library search failed", error);
   }
@@ -53,7 +67,7 @@ export async function searchBooks(query: string, limit = 12, lang = "eng", optio
     }
   }
 
-  const list = dedupeCandidates(results).slice(0, limit);
+  const list = cleanSearchResults(q, results, popularity, limit);
   if (options.enrich === false) return list;
   await Promise.all(list.slice(0, ENRICH).map((c) => enrich(c, lang)));
   return list;
