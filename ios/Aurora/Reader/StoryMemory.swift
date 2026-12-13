@@ -36,6 +36,9 @@ private enum Pattern {
     /// The same at the start of a sentence: "Carl, get down!"
     static let addressedFirst = make(#"(?:^|[.!?\u2026]\s+)(\p{Lu}\p{Ll}{1,14})(?=\s*[,!?\u2014\u2013]|\s*$)"#)
 
+    /// "Zev: Hello, hello." A name, a colon and what they wrote.
+    static let writtenLine = make(#"^\s*\p{Lu}\p{Ll}{1,14}: (\S.*)$"#)
+
     static func whole(_ word: String, caseInsensitive: Bool = false) -> NSRegularExpression? {
         make("\\b\(NSRegularExpression.escapedPattern(for: word))\\b", caseInsensitive ? [.caseInsensitive] : [])
     }
@@ -208,6 +211,16 @@ enum Narrator {
         var speech: [String] = []
         var narration = ""
         for paragraph in text.split(separator: "\n") {
+            // A line of a written conversation ("Zev: Hello, hello.") is speech, and the
+            // name in front of it is a label, not the narration using the name.
+            if let written = Pattern.writtenLine,
+               let match = written.firstMatch(in: String(paragraph), range: NSRange(paragraph.startIndex..., in: paragraph)),
+               let said = Range(match.range(at: 1), in: paragraph)
+            {
+                speech.append(String(paragraph[said]))
+                narration.append(" ")
+                continue
+            }
             let characters = Array(paragraph)
             var line = ""
             var speaking = false
@@ -324,7 +337,11 @@ enum Narrator {
             try Task.checkCancellation()
             do {
                 let reply = try await generate(instructions, "Names: \(options.joined(separator: ", "))\n\nPassage:\n\(passage)")
-                votes.append(vote(reply: reply, options: options))
+                // "None" is the model saying this passage doesn't show it, as it was told
+                // it may: no vote either way. (Any other answer that isn't one of the names
+                // counts against.)
+                let answer = reply.trimmingCharacters(in: CharacterSet.letters.inverted).lowercased()
+                if answer != "none" { votes.append(vote(reply: reply, options: options)) }
             } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
                 votes.append(nil)
             }
@@ -368,6 +385,11 @@ enum StoryNames {
         "january", "february", "march", "april", "june", "july", "august", "september", "october",
         "november", "december", "god", "jesus", "christ", "mr", "mrs", "ms", "dr", "sir", "madam",
         "english", "american", "british", "french", "german", "spanish", "chapter",
+        // A chapter that is mostly one person talking has "He nodded" far more than "he".
+        "he", "she", "they", "we", "you", "it", "his", "her", "their", "our", "your", "its",
+        "this", "that", "these", "those", "there", "then", "everyone", "someone", "nobody",
+        // "Let's", "What's", "Here's" look like something belonging to a Let, a What, a Here.
+        "let", "what", "who", "here", "where", "how", "when", "why",
     ]
 
     /// Verbs after a name that show it acting. Any verb ending in "ed" counts too.
@@ -376,6 +398,9 @@ enum StoryNames {
         "thought", "told", "gave", "got", "made", "left", "held", "kept", "felt", "heard", "began",
         "spoke", "woke", "fell", "threw", "grew", "led", "met", "shot", "hit", "bit", "leapt", "swung",
         "flew", "drew", "rose", "wore", "brought", "caught", "let", "put", "cut", "lay", "slept",
+        // "Odette had said", "Grimaldi was more than the owner": people who are talked
+        // about rather than present still do things.
+        "was", "had", "would", "could", "did",
     ]
 
     /// Verbs before a name that show it speaking: "said Zev".
@@ -423,8 +448,19 @@ enum StoryNames {
             let titleAfter = i + 1 < matches.count && joined(i, i + 1) && !ordinary(words[i + 1])
             let after = Self.word(in: ns, after: match.range.location + match.range.length)
             let before = Self.word(in: ns, before: match.range.location)
+            let end = match.range.location + match.range.length
+            // "Odette's advice", and a line of a written conversation: "Zev: Hello, hello."
+            let owns = end + 1 < ns.length && (ns.character(at: end) == 0x2019 || ns.character(at: end) == 39)
+                && ns.character(at: end + 1) == 115
+            var lineStart = match.range.location - 1
+            while lineStart >= 0, ns.character(at: lineStart) == 32 { lineStart -= 1 }
+            // ("Strength: 20" is a line of a list, not of a conversation.)
+            let writes = end + 2 < ns.length && ns.character(at: end) == 58 && ns.character(at: end + 1) == 32
+                && (UnicodeScalar(ns.character(at: end + 2)).map { CharacterSet.letters.contains($0) } ?? false)
+                && (lineStart < 0 || ns.character(at: lineStart) == 10)
             let acted = !titleAfter
-                && ((after.count >= 4 && after.hasSuffix("ed")) || actions.contains(after) || speaking.contains(before))
+                && ((after.count >= 4 && after.hasSuffix("ed")) || actions.contains(after) || speaking.contains(before)
+                    || (!(i > 0 && joined(i - 1, i)) && (owns || writes)))
             if acted { found[word, default: Mention()].acts += 1 }
             if acted || (inside[i] && !titleBefore && !titleAfter) { evidence[word, default: 0] += 1 }
         }
@@ -493,7 +529,7 @@ enum StoryNames {
     /// The model's one line on who a name is, tidied; nil when it didn't say.
     static func description(from reply: String, name: String) -> String? {
         let first = reply.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t-*\u{2022}")) }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t-*\u{2022}\"\u{201C}\u{201D}")) }
             .first(where: { !$0.isEmpty })
         guard var line = first?.replacingOccurrences(of: "**", with: "") else { return nil }
         // "Donut: Carl's cat", "Donut is Carl's cat", "Donut - Carl's cat"

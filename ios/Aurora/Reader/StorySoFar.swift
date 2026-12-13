@@ -413,9 +413,11 @@ enum Recapper {
     private static let describeInstructions = """
     You are a reading companion in a book app for adults. You are given a name and the \
     parts of one chapter of a published novel that mention it. Say in one short line who \
-    or what the name refers to: what they are, and how they are tied to the other \
-    characters. Use only what the excerpts show, and don't retell what happens. If the \
-    excerpts don't make it clear, reply Unknown.
+    or what the name refers to, as a cast list would: what kind of person or creature they \
+    are, and their tie to the other characters. Write a phrase of at most twelve words, not \
+    a sentence, like "the narrator's older sister, a nurse" or "the innkeeper who shelters \
+    them". Do not begin with the name, and do not say what happens in the chapter. Use only \
+    what the excerpts show. If the excerpts don't make it clear, reply Unknown.
     """
 
     private static let combineInstructions = """
@@ -570,7 +572,8 @@ enum Recapper {
         let prompt = "From \(bookTitle).\nName: \(name)\(teller)\n\nExcerpts:\n\(excerpt)"
         do {
             let reply = try await generate(describeInstructions, prompt)
-            return StoryNames.description(from: reply, name: name)
+            // It is told the narrator's name and still writes "the narrator" now and then.
+            return StoryNames.description(from: reply, name: name).map { RecapText.naming($0, narrator: narrator) }
         } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
             return nil
         }

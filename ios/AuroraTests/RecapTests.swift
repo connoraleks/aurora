@@ -375,6 +375,16 @@ final class StoryMemoryTests: XCTestCase {
         let none = try await Narrator.find(in: text, generate: unsure.generate)
         XCTAssertEqual(none, .init(firstPerson: true, narrator: nil))
 
+        // "None" for some passages is no vote; two that name him are enough.
+        final class Count: @unchecked Sendable { var asked = 0 }
+        let count = Count()
+        let partly = Script { _, _ in
+            count.asked += 1
+            return count.asked <= 2 ? "Carl" : "None"
+        }
+        let some = try await Narrator.find(in: text, generate: partly.generate)
+        XCTAssertEqual(some.narrator, "Carl")
+
         XCTAssertEqual(Narrator.vote(reply: "carl", options: ["Carl", "Donut"]), "Carl")
         XCTAssertNil(Narrator.vote(reply: "Carl or Donut", options: ["Carl", "Donut"]))
         XCTAssertNil(Narrator.vote(reply: "None", options: ["Carl", "Donut"]))
@@ -397,6 +407,28 @@ final class StoryMemoryTests: XCTestCase {
         // A speaker named straight after the closing quote still counts.
         let speech = "\u{201C}Stay close,\u{201D} Zev said.\n\u{201C}Why?\u{201D} asked Zev. Nobody else spoke."
         XCTAssertEqual(StoryNames.find(in: speech)["Zev"], .init(uses: 2, acts: 2))
+        // People who are talked about or who write, and the things that only look like them.
+        let chat = """
+        I read the messages again.
+        Zev: Hello, hello.
+        Zev: Good news, you two.
+        I told Zev we would do it. It was Odette\u{2019}s advice, and Odette had said to wait.
+        \u{201C}Let\u{2019}s go,\u{201D} I said. \u{201C}Let\u{2019}s move.\u{201D} I thought, Let\u{2019}s not.
+        Strength: 20
+        Strength: 23
+        I had more Strength now, and more Strength than before.
+        He nodded. He smiled. I saw that He nodded again, and He laughed.
+        """
+        let found = StoryNames.find(in: chat)
+        XCTAssertEqual(found["Zev"]?.acts, 2)
+        XCTAssertEqual(found["Odette"]?.acts, 2)
+        XCTAssertNil(found["Let"])
+        XCTAssertNil(found["He"])
+        XCTAssertEqual(found["Strength"]?.acts ?? 0, 0)
+        // A written line is speech, so the name in front of it isn't the narration's.
+        let written = Narrator.split("Carl: Good to know, Zev.\nI walked on.")
+        XCTAssertEqual(written.speech, ["Good to know, Zev."])
+        XCTAssertFalse(written.narration.contains("Carl"))
 
         XCTAssertEqual(StoryNames.present(in: "Then Mordecai spoke to Zev.", known: ["Mordecai", "Donut"]), ["Mordecai"])
         XCTAssertEqual(StoryNames.mentioned(in: "who is mordecai again?", known: ["Mordecai", "Donut"]), ["Mordecai"])
@@ -406,6 +438,9 @@ final class StoryMemoryTests: XCTestCase {
         XCTAssertEqual(StoryNames.description(from: "Mordecai: the party's guide and manager.", name: "Mordecai"), "the party's guide and manager.")
         XCTAssertEqual(StoryNames.description(from: "- **Donut** is Carl's cat, a prize-winning Persian\nMore.", name: "Donut"), "Carl's cat, a prize-winning Persian")
         XCTAssertEqual(StoryNames.description(from: "A kua-tin who handles their publicity.", name: "Zev"), "A kua-tin who handles their publicity.")
+        // What the model really sends: the name first, a second line, quotation marks.
+        XCTAssertEqual(StoryNames.description(from: "Mordecai, an Incubus, trains Carl and Princess Donut.  \nThe being with wings.", name: "Mordecai"), "an Incubus, trains Carl and Princess Donut.")
+        XCTAssertEqual(StoryNames.description(from: "\"the circus\u{2019}s ringleader\"", name: "Grimaldi"), "the circus\u{2019}s ringleader")
         XCTAssertNil(StoryNames.description(from: "Unknown", name: "Zev"))
         XCTAssertNil(StoryNames.description(from: "Zev: not mentioned in the excerpts.", name: "Zev"))
         XCTAssertNil(StoryNames.description(from: "I'm sorry, I can't help with that.", name: "Zev"))
