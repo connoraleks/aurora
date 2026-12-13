@@ -30,6 +30,8 @@ export interface BookcaseEntry {
     series_name?: string | null;
     series_position?: number | string | null;
     series_count?: number | null;
+    /** Set on comics (single issues, collected editions, graphic novels, manga). */
+    comic_kind?: string | null;
   };
 }
 
@@ -135,8 +137,40 @@ export const STATUS_TITLES: Record<BookcaseStatus, string> = {
   did_not_finish: "Didn't finish",
 };
 
-export function countLabel(n: number): string {
+export function countLabel(n: number, kind: BookcaseKind | null = null): string {
+  if (kind === "comics") return `${n} ${n === 1 ? "comic" : "comics"}`;
   return `${n} ${n === 1 ? "book" : "books"}`;
+}
+
+/**
+ * Books or comics: a bookcase can show only one. Comics are anything marked as a comic
+ * (single issues, collected editions, graphic novels, manga); books are everything else.
+ * Mirrors BookcaseKind in ios/Aurora/Shelf/Bookcase.swift.
+ */
+export const KINDS = ["books", "comics"] as const;
+export type BookcaseKind = (typeof KINDS)[number];
+
+export const KIND_LABELS: Record<BookcaseKind, string> = { books: "Books", comics: "Comics" };
+
+export function parseKind(value: unknown): BookcaseKind | null {
+  return KINDS.includes(value as BookcaseKind) ? (value as BookcaseKind) : null;
+}
+
+export function isComic(e: Pick<BookcaseEntry, "book">): boolean {
+  return e.book.comic_kind != null;
+}
+
+/** Only the books, or only the comics (null = everything). */
+export function filterKind<T extends Pick<BookcaseEntry, "book">>(entries: readonly T[], kind: BookcaseKind | null): T[] {
+  if (!kind) return [...entries];
+  return entries.filter((e) => isComic(e) === (kind === "comics"));
+}
+
+/** Whether the Books / Comics switch is worth showing: the bookcase holds both (or one is picked). */
+export function offersKindFilter(entries: readonly Pick<BookcaseEntry, "book">[], kind: BookcaseKind | null): boolean {
+  if (kind) return true;
+  const comics = entries.filter(isComic).length;
+  return comics > 0 && comics < entries.length;
 }
 
 /** Trimmed shelf name, or an error message. Mirrors the collections migration's checks. */
@@ -166,16 +200,17 @@ function searchKey(text: string): string {
 
 /**
  * Search inside a reader's own library: every word typed has to appear in the title,
- * subtitle, an author or the series. Optionally only one status. The iPhone app mirrors
+ * subtitle, an author or the series. Optionally only one status, and only books or comics. The iPhone app mirrors
  * this in Bookcase.filter.
  */
 export function filterEntries<T extends BookcaseEntry>(
   entries: readonly T[],
-  opts: { query?: string | null; status?: BookcaseStatus | null },
+  opts: { query?: string | null; status?: BookcaseStatus | null; kind?: BookcaseKind | null },
 ): T[] {
   const words = searchKey(opts.query ?? "").split(" ").filter(Boolean);
   return entries.filter((e) => {
     if (opts.status && e.status !== opts.status) return false;
+    if (opts.kind && isComic(e) !== (opts.kind === "comics")) return false;
     if (words.length === 0) return true;
     const hay = searchKey(
       [e.book.title, e.book.subtitle, ...e.book.authors, e.series_name || e.book.series_name].filter(Boolean).join(" "),
@@ -253,6 +288,8 @@ export function bookcaseHref(
     shelf?: string | null;
     query?: string | null;
     status?: BookcaseStatus | null;
+    /** Only books or only comics. */
+    kind?: BookcaseKind | null;
     /** Your own Library (custom order applies), not a friend's. */
     own?: boolean;
   },
@@ -260,6 +297,7 @@ export function bookcaseHref(
   const q = new URLSearchParams();
   if (opts.query?.trim()) q.set("q", opts.query.trim());
   if (opts.status) q.set("status", opts.status);
+  if (opts.kind) q.set("type", opts.kind);
   if (opts.shelf) q.set("shelf", opts.shelf);
   const arrangeable = !!opts.shelf || !!opts.own;
   const sort = opts.sort === "custom" && !arrangeable ? "recent" : opts.sort;

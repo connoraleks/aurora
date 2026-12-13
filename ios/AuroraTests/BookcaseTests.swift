@@ -12,9 +12,31 @@ private struct Item: BookcaseItem {
     var bookcaseAuthors: [String] = []
     var bookcaseCoverURL: URL? { nil }
     let bookcaseBookId = UUID()
+    var bookcaseIsComic = false
 }
 
 final class BookcaseTests: XCTestCase {
+    /// Same cases as "books or comics" in src/domain/bookcase.test.ts.
+    func testFiltersToBooksOrComics() {
+        let items = [
+            Item(status: "finished", bookcaseTitle: "Novel"),
+            Item(status: "reading", bookcaseTitle: "Saga 1", bookcaseIsComic: true),
+            Item(status: "finished", bookcaseTitle: "Maus", bookcaseIsComic: true),
+            Item(status: "finished", bookcaseTitle: "Memoir"),
+        ]
+        XCTAssertEqual(Bookcase.filter(items, kind: .books).map(\.bookcaseTitle), ["Novel", "Memoir"])
+        XCTAssertEqual(Bookcase.filter(items, kind: .comics).map(\.bookcaseTitle), ["Saga 1", "Maus"])
+        XCTAssertEqual(Bookcase.filter(items, kind: nil).count, 4)
+        XCTAssertEqual(Bookcase.filter(items, query: "saga", kind: .books).count, 0)
+        XCTAssertEqual(Bookcase.filter(items, query: "saga", kind: .comics).map(\.bookcaseTitle), ["Saga 1"])
+        XCTAssertTrue(Bookcase.offersKindFilter(items, kind: nil))
+        XCTAssertFalse(Bookcase.offersKindFilter([items[0], items[3]], kind: nil))
+        XCTAssertFalse(Bookcase.offersKindFilter([items[1]], kind: nil))
+        XCTAssertTrue(Bookcase.offersKindFilter([items[0]], kind: .comics))
+        XCTAssertEqual(Bookcase.countLabel(1, kind: .comics), "1 comic")
+        XCTAssertEqual(Bookcase.countLabel(3, kind: .books), "3 books")
+    }
+
     func testTitleSortIgnoresArticles() {
         let items = [Item(status: "finished", bookcaseTitle: "The Wind"), Item(status: "finished", bookcaseTitle: "Anathem"), Item(status: "finished", bookcaseTitle: "A Memory")]
         XCTAssertEqual(Bookcase.sort(items, by: .title).map(\.bookcaseTitle), ["Anathem", "A Memory", "The Wind"])

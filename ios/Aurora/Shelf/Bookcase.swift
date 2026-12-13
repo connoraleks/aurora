@@ -15,6 +15,8 @@ protocol BookcaseItem: Identifiable, Hashable where ID == UUID {
     var bookcaseBookId: UUID { get }
     /// What sorting by series needs: the reader's fix, the catalog's series, the title.
     var bookcaseSeries: SeriesSource { get }
+    /// Marked as a comic (single issue, collected edition, graphic novel or manga).
+    var bookcaseIsComic: Bool { get }
 }
 
 extension ShelfEntry: BookcaseItem {
@@ -22,6 +24,7 @@ extension ShelfEntry: BookcaseItem {
     var bookcaseAuthors: [String] { book.authors }
     var bookcaseCoverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
     var bookcaseBookId: UUID { bookId }
+    var bookcaseIsComic: Bool { book.comicKind != nil }
     var bookcaseSeries: SeriesSource {
         SeriesSource(ownName: seriesName, ownPosition: seriesPosition, title: book.title, subtitle: book.subtitle,
                      catalogName: book.seriesName, catalogPosition: book.seriesPosition, catalogCount: book.seriesCount)
@@ -49,6 +52,14 @@ enum BookcaseSort: String, CaseIterable, Identifiable {
     }
 }
 
+/// Books or comics: a bookcase can show only one. Comics are anything marked as a comic;
+/// books are everything else. Mirrors KINDS in src/domain/bookcase.ts.
+enum BookcaseKind: String, CaseIterable, Identifiable {
+    case books, comics
+    var id: String { rawValue }
+    var label: String { self == .books ? "Books" : "Comics" }
+}
+
 enum BookcaseLayout: String, CaseIterable, Identifiable {
     case covers, list
     var id: String { rawValue }
@@ -73,7 +84,22 @@ enum Bookcase {
         "did_not_finish": "Didn't finish",
     ]
 
-    static func countLabel(_ n: Int) -> String { "\(n) \(n == 1 ? "book" : "books")" }
+    static func countLabel(_ n: Int, kind: BookcaseKind? = nil) -> String {
+        kind == .comics ? "\(n) \(n == 1 ? "comic" : "comics")" : "\(n) \(n == 1 ? "book" : "books")"
+    }
+
+    /// Only the books, or only the comics (nil = everything).
+    static func filter<T: BookcaseItem>(_ entries: [T], kind: BookcaseKind?) -> [T] {
+        guard let kind else { return entries }
+        return entries.filter { $0.bookcaseIsComic == (kind == .comics) }
+    }
+
+    /// Whether the Books / Comics choice is worth offering: the bookcase holds both (or one is picked).
+    static func offersKindFilter<T: BookcaseItem>(_ entries: [T], kind: BookcaseKind?) -> Bool {
+        if kind != nil { return true }
+        let comics = entries.filter(\.bookcaseIsComic).count
+        return comics > 0 && comics < entries.count
+    }
 
     private static func titleKey(_ title: String) -> String {
         title.replacingOccurrences(of: #"(?i)^(the|a|an)\s+"#, with: "", options: .regularExpression).lowercased()
@@ -133,13 +159,14 @@ enum Bookcase {
     }
 
     /// Search inside a reader's own library: every word typed has to appear in the title,
-    /// subtitle, an author or the series. Optionally only one status. Mirrors filterEntries
-    /// in src/domain/bookcase.ts.
-    static func filter<T: BookcaseItem>(_ entries: [T], query: String, status: String? = nil) -> [T] {
+    /// subtitle, an author or the series. Optionally only one status, and only books or comics.
+    /// Mirrors filterEntries in src/domain/bookcase.ts.
+    static func filter<T: BookcaseItem>(_ entries: [T], query: String, status: String? = nil, kind: BookcaseKind? = nil) -> [T] {
         let words = searchKey(query).split(separator: " ")
-        if words.isEmpty && status == nil { return entries }
+        if words.isEmpty && status == nil && kind == nil { return entries }
         return entries.filter { e in
             if let status, e.status != status { return false }
+            if let kind, e.bookcaseIsComic != (kind == .comics) { return false }
             if words.isEmpty { return true }
             let source = e.bookcaseSeries
             let own = source.ownName ?? ""

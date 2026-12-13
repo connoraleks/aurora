@@ -46,6 +46,8 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         var seriesPosition: Double?
         var seriesCount: Int?
         var hardcoverSeriesId: LooseID?
+        /// Set on comics ("issue", "collected", "graphic_novel", "manga"), for the Books / Comics filter.
+        var comicKind: String? = nil
 
         enum CodingKeys: String, CodingKey {
             case id, title, authors
@@ -55,6 +57,7 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
             case seriesPosition = "series_position"
             case seriesCount = "series_count"
             case hardcoverSeriesId = "hardcover_series_id"
+            case comicKind = "comic_kind"
         }
     }
 
@@ -156,7 +159,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, started_on, spoiler_shield, updated_at, cover_url, own_series_name, own_series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, started_on, spoiler_shield, updated_at, cover_url, own_series_name, own_series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id, comic_kind)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id

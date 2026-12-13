@@ -8,7 +8,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { countLabel, filterEntries, parseSort, parseStatus, parseView } from "@/domain/bookcase";
+import { countLabel, filterEntries, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView } from "@/domain/bookcase";
 import { getMyCollections, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
@@ -36,6 +36,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const view = parseView(params.view);
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const status = parseStatus(params.status);
+  const kind = parseKind(params.type);
 
   // These three are local (session check, cookie), so nothing below waits on the network for them.
   const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
@@ -116,8 +117,10 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
       ) : (
         <div className="flex flex-col gap-8">
           <Bookcase
-            entries={filterEntries(shelf, { query, status })}
-            search={{ query, status, total: shelf.length }}
+            entries={filterEntries(shelf, { query, status, kind })}
+            search={{ query, status, total: filterKind(shelf, kind).length }}
+            kind={kind}
+            offerKinds={offersKindFilter(shelf, kind)}
             collections={collections}
             base="/shelf"
             view={view}

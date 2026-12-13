@@ -21,6 +21,8 @@ struct PersonView: View {
     @State private var selectedShelf: UUID?
     @State private var sort: BookcaseSort = .recent
     @State private var layout: BookcaseLayout = .covers
+    /// Only books or only comics (nil = both).
+    @State private var kind: BookcaseKind?
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
     @State private var challenging = false
@@ -87,7 +89,8 @@ struct PersonView: View {
     @ViewBuilder
     private func actions(_ page: PersonPage) -> some View {
         if page.canSeeShelf, !page.shelf.isEmpty {
-            BookcaseOptionsMenu(sort: $sort, layout: $layout)
+            BookcaseOptionsMenu(sort: $sort, layout: $layout,
+                                kind: Bookcase.offersKindFilter(page.shelf, kind: kind) ? $kind : nil)
         }
         if page.isMe {
             if showsEditButton {
@@ -240,8 +243,17 @@ struct PersonView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassPanel()
             } else {
+                let shown = Bookcase.filter(page.shelf, kind: kind)
                 if !page.collections.isEmpty {
-                    ShelfChips(total: page.shelf.count, collections: page.collections, present: Set(page.shelf.map(\.id)), selected: $selectedShelf)
+                    ShelfChips(total: shown.count, collections: page.collections, present: Set(shown.map(\.id)), selected: $selectedShelf,
+                               allLabel: kind == .comics ? "All comics" : "All books")
+                }
+                if let kind {
+                    HStack(spacing: 10) {
+                        Text(Bookcase.countLabel(shown.count, kind: kind)).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                        Spacer()
+                        Button("Show all") { self.kind = nil }.buttonStyle(.smallPill)
+                    }
                 }
                 let chosen = selectedShelf.flatMap { id in page.collections.first { $0.id == id } }
                 if let d = chosen?.description, !d.isEmpty {
@@ -253,8 +265,9 @@ struct PersonView: View {
     }
 
     private func sections(_ page: PersonPage, shelf chosen: ShelfCollection?) -> [Bookcase.Section<FriendShelfEntry>] {
-        guard let chosen else { return Bookcase.sections(page.shelf, sort: sort) }
-        let byId = Dictionary(uniqueKeysWithValues: page.shelf.map { ($0.id, $0) })
+        let shown = Bookcase.filter(page.shelf, kind: kind)
+        guard let chosen else { return Bookcase.sections(shown, sort: sort) }
+        let byId = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, $0) })
         let entries = Bookcase.sort(chosen.entryIds.compactMap { byId[$0] }, by: sort)
         return entries.isEmpty ? [] : [Bookcase.Section(id: chosen.id.uuidString, title: chosen.name, entries: entries)]
     }

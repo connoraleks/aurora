@@ -12,7 +12,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
-import { countLabel, parseSort, parseView } from "@/domain/bookcase";
+import { countLabel, filterKind, offersKindFilter, parseKind, parseSort, parseView } from "@/domain/bookcase";
 import { getPerson } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
@@ -24,6 +24,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const shelfId = typeof query.shelf === "string" ? query.shelf : null;
   const sort = parseSort(query.sort, !!shelfId);
   const view = parseView(query.view);
+  const kind = parseKind(query.type);
   const [page, viewer] = await Promise.all([getPerson(username), getViewer()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
@@ -175,7 +176,9 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </Card>
         ) : (
           <Bookcase
-            entries={shelf}
+            entries={filterKind(shelf, kind)}
+            kind={kind}
+            offerKinds={offersKindFilter(shelf, kind)}
             collections={collections}
             base={`/people/${person.username}`}
             view={view}

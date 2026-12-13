@@ -13,6 +13,7 @@ private struct Book: BookcaseItem {
     var bookcaseAuthors: [String] = ["A"]
     var bookcaseCoverURL: URL? { nil }
     let bookcaseBookId = UUID()
+    var bookcaseIsComic: Bool { false }
     var ownName: String?
     var ownPosition: Double?
     var catalogName: String?
