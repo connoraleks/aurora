@@ -12,6 +12,7 @@ import {
   type BookSources,
   type GetACopy,
 } from "@/domain/get-a-copy";
+import { referralIdsFrom, type ReferralContext } from "@/domain/referrals";
 import { openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
 
@@ -110,7 +111,11 @@ async function readBook(supabase: SupabaseClient, bookId: string) {
  * catalog row; later visits read the row. Never throws: with both unreachable the card
  * still lists the stores it can link to by search.
  */
-export async function loadGetACopy(supabase: SupabaseClient, bookId: string): Promise<GetACopyResult | null> {
+export async function loadGetACopy(
+  supabase: SupabaseClient,
+  bookId: string,
+  surface: ReferralContext["surface"] = "web",
+): Promise<GetACopyResult | null> {
   const { book, level } = await readBook(supabase, bookId);
   if (!book) return null;
   if (book.comic_kind) return { card: null, settled: true };
@@ -136,7 +141,8 @@ export async function loadGetACopy(supabase: SupabaseClient, bookId: string): Pr
   };
   const settled = (!askOpenLibrary || found !== null) && (!askApple || appleBooksId !== undefined);
 
-  return { card: getACopy({ title: book.title, authors: book.authors }, sources), settled };
+  const referrals: ReferralContext = { ids: referralIdsFrom(process.env), surface };
+  return { card: getACopy({ title: book.title, authors: book.authors, isbn13: book.isbn13 }, sources, referrals), settled };
 }
 
 /** Looks the book up on Open Library and saves what it found. Null when it couldn't be reached. */

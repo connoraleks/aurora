@@ -70,6 +70,12 @@ export default function PrivacyPage() {
             If you import from Goodreads, StoryGraph or Hardcover, the export file you choose is read to add your
             books and is not stored. We never ask for your password or an API key for those sites.
           </li>
+          <li>
+            When you open a store from a book&rsquo;s &ldquo;Get a copy&rdquo; card, you leave Book Worms. Some of
+            those links go through the store&rsquo;s referral program (Bookshop.org, Kobo through Rakuten, Libro.fm
+            through Awin, Apple, Amazon), which may set its own cookie to credit the sale. The link says nothing
+            about who you are, and we aren&rsquo;t told what you buy.
+          </li>
         </ul>
         These services process data only to provide their part of the app.
       </Section>

@@ -208,6 +208,7 @@ export default async function SettingsPage() {
             {(
               [
                 ["/support", "Support"],
+                ["/support#paid-for", "How it's paid for"],
                 ["/terms", "Terms of Use"],
                 ["/privacy", "Privacy"],
               ] as const

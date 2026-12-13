@@ -13,6 +13,8 @@
  * US App Store, where Apple doesn't allow links to other places to buy digital books.
  */
 
+import { REFERRAL_DISCLOSURE, referralUrl, type ReferralContext } from "./referrals";
+
 /** What the catalog knows about where a book comes from (books.publishers and the id columns). */
 export interface BookSources {
   publishers: string[];
@@ -333,7 +335,11 @@ export const PURCHASE_FOOTNOTE =
  * Everything the card shows for one book. Comics get no card: none of these stores sell
  * them as files. Returns null when there's nothing to offer.
  */
-export function getACopy(book: { title: string; authors: readonly string[]; isComic?: boolean }, sources: BookSources): GetACopy | null {
+export function getACopy(
+  book: { title: string; authors: readonly string[]; isComic?: boolean; isbn13?: string | null },
+  sources: BookSources,
+  referrals?: ReferralContext,
+): GetACopy | null {
   if (book.isComic || !book.title.trim()) return null;
   const q = encodeURIComponent(storeQuery(book.title, book.authors));
 
@@ -401,12 +407,31 @@ export function getACopy(book: { title: string; authors: readonly string[]; isCo
         }
       : null;
 
+  // When we can vouch for the ebook, it leads; otherwise the audiobook, which we can vouch for.
+  // Referral codes never change this order.
+  let groups = [...(freeLinks.length > 0 ? [free] : []), ...(publisher || freeEbook ? [ebooks, audiobooks] : [audiobooks, ebooks]), apps];
+  let earns = false;
+  if (referrals) {
+    groups = groups.map((group) =>
+      group.purchase
+        ? {
+            ...group,
+            links: group.links.map((l) => {
+              const url = referralUrl(l.id, l.url, referrals, { query: q, isbn13: book.isbn13 });
+              if (!url) return l;
+              earns = true;
+              return { ...l, url };
+            }),
+          }
+        : group,
+    );
+  }
+
   return {
     note,
     freeEbook,
-    // When we can vouch for the ebook, it leads; otherwise the audiobook, which we can vouch for.
-    groups: [...(freeLinks.length > 0 ? [free] : []), ...(publisher || freeEbook ? [ebooks, audiobooks] : [audiobooks, ebooks]), apps],
+    groups,
     foldPurchases: freeEbook !== null,
-    purchaseFootnote: PURCHASE_FOOTNOTE,
+    purchaseFootnote: earns ? `${PURCHASE_FOOTNOTE} ${REFERRAL_DISCLOSURE}` : PURCHASE_FOOTNOTE,
   };
 }
