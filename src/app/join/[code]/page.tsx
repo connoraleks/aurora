@@ -4,6 +4,7 @@ import { Wordmark } from "@/components/brand";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { normalizeInviteCode } from "@/domain/invites";
+import { APP_STORE_URL, appStoreBanner } from "@/domain/site";
 import { SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import { getMyProfile } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -22,6 +23,8 @@ export async function generateMetadata({ params }: PageProps<"/join/[code]">): P
   const code = normalizeInviteCode((await params).code);
   const invite = await previewInvite(code);
   if (!invite) return { title: "Join a club" };
+  // With the app installed, Safari's banner opens this invite in it.
+  const itunes = appStoreBanner(`/join/${code}`);
   const members = Number(invite.member_count);
   const title = `Join ${invite.club_name} on Book Worms`;
   const description = `You're invited to read along with ${invite.club_name} (${members} ${members === 1 ? "member" : "members"}). Track your progress in any format and chat without spoilers.`;
@@ -30,6 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/join/[code]">): P
     description,
     openGraph: { ...SITE_OPEN_GRAPH, title, description, url: `/join/${code}` },
     twitter: { card: "summary_large_image", title, description },
+    itunes,
   };
 }
 
@@ -88,6 +92,15 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
             )}
           </CardBody>
         </Card>
+        {invite && !failed && (
+          <p className="text-center text-sm text-ink-muted">
+            On an iPhone?{" "}
+            <a href={APP_STORE_URL} className="font-semibold text-accent underline-offset-4 hover:underline">
+              Get Book Worms on the App Store
+            </a>
+            , then tap this invite link again to open it in the app.
+          </p>
+        )}
       </div>
     </div>
   );

@@ -9,3 +9,15 @@ export const DATA_CREDITS = [
   { name: "Metron", url: "https://metron.cloud", what: "comic series and issues" },
   { name: "Audnexus", url: "https://audnex.us", what: "audiobook chapter times" },
 ] as const;
+
+/** Book Worms on the App Store (iPhone). The short link opens the listing in any country. */
+export const APP_STORE_ID = "6845326440";
+export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+
+/**
+ * Safari's Smart App Banner on iPhone (`apple-itunes-app`). `path` is the page to open in the
+ * app when it's installed: the app routes bookworms.live links it knows (/join, /books).
+ */
+export function appStoreBanner(path?: string): { appId: string; appArgument?: string } {
+  return path ? { appId: APP_STORE_ID, appArgument: `https://bookworms.live${path}` } : { appId: APP_STORE_ID };
+}

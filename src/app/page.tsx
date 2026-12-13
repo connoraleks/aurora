@@ -4,6 +4,7 @@ import { Wordmark } from "@/components/brand";
 import { AppShot } from "@/components/showcase/phone";
 import { NotificationsScene, WidgetsScene } from "@/components/showcase/scenes";
 import { ButtonLink } from "@/components/ui/button";
+import { APP_STORE_URL } from "@/domain/site";
 import { cn } from "@/lib/cn";
 
 /*
@@ -24,11 +25,6 @@ const extras = [
   { title: "Shelves your way", body: "Reading, up next, finished, plus your own shelves. Drag books between them to keep things tidy." },
   { title: "Find the next one", body: "Suggestions from what you and your friends love, and a club wishlist that shows what everyone wants to read." },
 ];
-
-/** Public link for the External TestFlight group. */
-const TESTFLIGHT_URL = "https://testflight.apple.com/join/NC51s9KG";
-/** Apple's TestFlight app in the App Store. */
-const TESTFLIGHT_APP_URL = "https://apps.apple.com/app/testflight/id899247664";
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="text-aurora text-xs font-semibold tracking-[0.16em] uppercase">{children}</p>;
@@ -116,10 +112,10 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
               </ButtonLink>
             </div>
             <p className="text-sm text-ink-faint">
-              On the web today. The iPhone app is in beta:{" "}
-              <Link href="#get-the-app" className="text-ink-muted underline underline-offset-4 hover:text-ink">
-                get it with TestFlight
-              </Link>
+              On the web and on iPhone:{" "}
+              <a href={APP_STORE_URL} className="text-ink-muted underline underline-offset-4 hover:text-ink">
+                get the app on the App Store
+              </a>
               .
             </p>
           </div>
@@ -229,30 +225,29 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           </div>
         </section>
 
-        {/* Get the iPhone app (TestFlight public beta) */}
+        {/* Get the iPhone app (App Store) */}
         <section id="get-the-app" aria-labelledby="get-the-app-title" className="glass grid scroll-mt-8 gap-8 rounded-[2rem] p-6 sm:p-10 md:grid-cols-[1fr_1.1fr] md:items-center">
           <div className="flex flex-col gap-4">
-            <Eyebrow>iPhone beta</Eyebrow>
+            <Eyebrow>On the App Store</Eyebrow>
             <h2 id="get-the-app-title" className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
               Get the iPhone app
             </h2>
             <p className="text-lg text-ink-muted">
-              The app is in beta through TestFlight, Apple&rsquo;s free app for testing new apps. Sign in with
-              the same account you use on this website.
+              Book Worms is free to download on the App Store. Sign in with the same account you use on this
+              website and everything is already there.
             </p>
             <div className="flex flex-wrap gap-3">
-              <ButtonLink href={TESTFLIGHT_URL} size="lg">
-                Join the beta on TestFlight
+              <ButtonLink href={APP_STORE_URL} size="lg">
+                Get it on the App Store
               </ButtonLink>
             </div>
-            <p className="text-sm text-ink-faint">Needs an iPhone. On a computer, open this page on your phone instead.</p>
+            <p className="text-sm text-ink-faint">For iPhone. On a computer, open this page on your phone instead.</p>
           </div>
           <ol className="flex flex-col gap-3">
             {[
-              { title: "Install TestFlight", body: "Get Apple’s free TestFlight app from the App Store.", href: TESTFLIGHT_APP_URL, link: "Open TestFlight in the App Store" },
-              { title: "Open the invite on your iPhone", body: "Tap “Join the beta on TestFlight”, then tap Accept in TestFlight.", href: TESTFLIGHT_URL, link: "Open the Book Worms invite" },
-              { title: "Install Book Worms", body: "Tap Install, open the app and sign in with your Book Worms account." },
-              { title: "Turn on Automatic Updates", body: "On Book Worms’ page in TestFlight, switch on Automatic Updates so new versions install on their own." },
+              { title: "Download Book Worms", body: "Get it from the App Store on your iPhone.", href: APP_STORE_URL, link: "Open Book Worms in the App Store" },
+              { title: "Sign in", body: "Use the account you made here, or sign up in the app. Your shelves, clubs and progress come with you." },
+              { title: "Join your club", body: "Tap an invite link from a friend and it opens straight in the app." },
             ].map((step, i) => (
               <li key={step.title} className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary font-display text-sm font-semibold text-primary-ink">
@@ -296,9 +291,14 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           <p className="relative max-w-lg text-lg text-ink-muted">
             Private clubs, every format, and your book files never leave your device.
           </p>
-          <ButtonLink href="/sign-in" size="lg" className="relative">
-            Get started
-          </ButtonLink>
+          <div className="relative flex flex-wrap justify-center gap-3">
+            <ButtonLink href="/sign-in" size="lg">
+              Get started
+            </ButtonLink>
+            <ButtonLink href={APP_STORE_URL} variant="secondary" size="lg">
+              Get the iPhone app
+            </ButtonLink>
+          </div>
         </section>
       </main>
 

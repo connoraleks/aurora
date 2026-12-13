@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import { AmbientGlow } from "@/components/ambient-glow";
 import { THEME_SCRIPT } from "@/components/theme-toggle";
+import { appStoreBanner } from "@/domain/site";
 import { SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import "./globals.css";
 
@@ -24,6 +25,8 @@ export const metadata: Metadata = {
   title: { default: "Book Worms", template: "%s · Book Worms" },
   description: DESCRIPTION,
   applicationName: "Book Worms",
+  // Safari on iPhone shows a "Book Worms: Get / Open" banner at the top of every page.
+  itunes: appStoreBanner(),
   openGraph: {
     ...SITE_OPEN_GRAPH,
     title: "Book Worms: read together, in any format",
