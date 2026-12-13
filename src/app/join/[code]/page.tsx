@@ -4,10 +4,34 @@ import { Wordmark } from "@/components/brand";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { normalizeInviteCode } from "@/domain/invites";
+import { SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import { getMyProfile } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Join a club" };
+type InvitePreview = { club_id: string; club_name: string; member_count: number; role: string };
+
+async function previewInvite(code: string): Promise<InvitePreview | undefined> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("preview_club_invite", { p_code: code });
+  return (data as InvitePreview[] | null)?.[0];
+}
+
+// Invite links get shared in group chats, so the preview names the club. Only someone holding
+// the code sees it, the same as opening the link.
+export async function generateMetadata({ params }: PageProps<"/join/[code]">): Promise<Metadata> {
+  const code = normalizeInviteCode((await params).code);
+  const invite = await previewInvite(code);
+  if (!invite) return { title: "Join a club" };
+  const members = Number(invite.member_count);
+  const title = `Join ${invite.club_name} on Book Worms`;
+  const description = `You're invited to read along with ${invite.club_name} (${members} ${members === 1 ? "member" : "members"}). Track your progress in any format and chat without spoilers.`;
+  return {
+    title: { absolute: title },
+    description,
+    openGraph: { ...SITE_OPEN_GRAPH, title, description, url: `/join/${code}` },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
 
 async function join(formData: FormData) {
   "use server";
@@ -24,10 +48,8 @@ async function join(formData: FormData) {
 export default async function JoinPage({ params, searchParams }: PageProps<"/join/[code]">) {
   const code = normalizeInviteCode((await params).code);
   const failed = (await searchParams).failed === "1";
-  const supabase = await createClient();
   const viewer = await getViewer();
-  const { data } = await supabase.rpc("preview_club_invite", { p_code: code });
-  const invite = (data as { club_id: string; club_name: string; member_count: number; role: string }[] | null)?.[0];
+  const invite = await previewInvite(code);
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
@@ -38,7 +60,9 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
             {!invite || failed ? (
               <>
                 <h1 className="font-display text-2xl font-semibold">This invite doesn&rsquo;t work</h1>
-                <p className="text-ink-muted">It may have expired, been revoked or used up. Ask whoever sent it for a new one.</p>
+                <p className="text-ink-muted">
+                  It may have expired, been revoked or used up. Ask whoever sent it for a new one.
+                </p>
               </>
             ) : (
               <>

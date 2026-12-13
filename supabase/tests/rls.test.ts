@@ -398,4 +398,13 @@ describe("signed-out access", () => {
       expect(rows, table).toHaveLength(0);
     }
   });
+
+  it("can name a shared book for its link preview, and nothing more", async () => {
+    const rows = await db.as(null, (q) => q("select * from public.book_link_preview($1)", [bookId]));
+    expect(rows).toEqual([{ title: "Piranesi", authors: ["Susanna Clarke"], cover_url: null }]);
+    const missing = await db.as(null, (q) =>
+      q("select * from public.book_link_preview('00000000-0000-0000-0000-000000000000')"),
+    );
+    expect(missing).toHaveLength(0);
+  });
 });

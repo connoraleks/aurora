@@ -1,0 +1,36 @@
+<!doctype html><html><head>
+<!-- Source of src/app/opengraph-image.jpg and twitter-image.jpg (link previews). Open at 1200x630, screenshot, save as JPEG (~quality 86, keep under 300 KB for WhatsApp). -->
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&display=block" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box}
+body{width:1200px;height:630px;overflow:hidden;background:#0e0c0b;font-family:Inter,sans-serif;color:#f4efe4;position:relative}
+.glow{position:absolute;border-radius:50%;filter:blur(90px)}
+.g1{width:620px;height:520px;left:-140px;top:-180px;background:#7a3b2a;opacity:.75}
+.g2{width:700px;height:600px;right:-160px;top:40px;background:#3b3a6b;opacity:.85}
+.g3{width:520px;height:360px;left:260px;bottom:-240px;background:#6b4a1f;opacity:.6}
+.grain{position:absolute;inset:0;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.left{position:absolute;left:72px;top:64px;width:600px}
+.brand{display:flex;align-items:center;gap:18px}
+.brand img{width:72px;height:72px;border-radius:17px;box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.12)}
+.brand span{font-family:Fraunces,serif;font-weight:600;font-size:40px;letter-spacing:-.01em}
+h1{font-family:Fraunces,serif;font-weight:600;font-size:76px;line-height:1.02;letter-spacing:-.025em;margin-top:52px}
+h1 em{font-weight:500;background:linear-gradient(100deg,#e8a44a 0%,#d9645a 55%,#a184d4 100%);-webkit-background-clip:text;color:transparent;padding-right:6px}
+p{font-size:27px;line-height:1.4;color:rgba(244,239,228,.72);margin-top:26px;width:540px}
+.chips{display:flex;gap:12px;margin-top:34px}
+.chip{font-size:20px;font-weight:500;padding:10px 18px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.url{position:absolute;left:72px;bottom:44px;font-size:22px;font-weight:600;color:#f0b768;letter-spacing:.02em}
+.phone{position:absolute;width:300px;border-radius:46px;padding:9px;background:linear-gradient(145deg,#3a3532,#1a1715);box-shadow:0 40px 80px -20px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.08)}
+.phone img{display:block;width:100%;border-radius:38px}
+.p1{right:70px;top:70px;transform:rotate(5deg);z-index:2}
+.p2{right:300px;top:150px;transform:rotate(-6deg);opacity:.95;width:270px}
+</style></head><body>
+<div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div><div class="grain"></div>
+<div class="left">
+ <div class="brand"><img src="../ios/Aurora/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"><span>Book Worms</span></div>
+ <h1>Read together,<br><em>in any format.</em></h1>
+ <p>Your book club’s home for progress, spoiler‑safe chat and meetups.</p>
+</div>
+<div class="url">bookworms.live</div>
+<div class="phone p2"><img src="../public/showcase/iphone-reader-night.png"></div>
+<div class="phone p1"><img src="../public/showcase/iphone-home-night.png"></div>
+</body></html>
