@@ -54,6 +54,16 @@ final class LibraryStore {
         return image
     }
 
+    /// The file's own cover at full screen size (the cached one is decoded small, for lists).
+    func fullCoverImage(for book: LocalBook, maxPixels: Int = 2400) async -> UIImage? {
+        guard let name = book.coverFileName else { return nil }
+        let url = Self.coversDirectory.appendingPathComponent(name)
+        return await Task.detached(priority: .userInitiated) {
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return CoverImages.downsample(data, maxPixels: maxPixels)
+        }.value
+    }
+
     func add(_ book: LocalBook) {
         books.append(book)
         save()
