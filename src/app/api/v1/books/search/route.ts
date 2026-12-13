@@ -27,5 +27,7 @@ export async function GET(request: Request) {
     if (error instanceof SearchUnavailableError) return NextResponse.json({ error: "search_unavailable" }, { status: 503 });
     throw error;
   }
-  return NextResponse.json({ results }, { headers: { "Cache-Control": "private, max-age=60" } });
+  // An empty answer is never kept: if a catalog hiccup caused it, the phone or browser would
+  // go on showing "no matches" for that search until the copy expired.
+  return NextResponse.json({ results }, { headers: { "Cache-Control": results.length ? "private, max-age=60" : "no-store" } });
 }
