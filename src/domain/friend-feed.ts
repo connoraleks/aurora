@@ -1,0 +1,60 @@
+/**
+ * "What friends are reading" shows one row per friend, per book, per day, not one per log.
+ * The iPhone reader syncs every page turn and readers often nudge their place back, so the raw
+ * log reads "66%, 75%, 76%, 75%, 74%..." for one evening. Mirrored in
+ * ios/Aurora/Domain/FriendFeed.swift.
+ */
+
+export interface FeedEvent {
+  id: number;
+  percent: number;
+  created_at: string;
+  user: { id: string } | null;
+  book: { id: string } | null;
+}
+
+export interface CollapsedEvent<E extends FeedEvent> {
+  /** The day's latest log: its percent, time and cheers are what the row shows. */
+  latest: E;
+  /** Points gained since the last log before that day, when that log was loaded. */
+  gain: number | null;
+}
+
+/** Day key for grouping; the page formats dates the same way, so rows and labels agree. */
+const utcDay = (iso: string) => iso.slice(0, 10);
+
+/**
+ * Collapses newest-first progress logs to one entry per friend, book and day. A day that only
+ * moved someone back (or nowhere) is dropped, unless that is when they finished.
+ */
+export function collapseFriendActivity<E extends FeedEvent>(
+  events: E[],
+  limit = 20,
+  dayOf: (iso: string) => string = utcDay,
+): CollapsedEvent<E>[] {
+  const out: CollapsedEvent<E>[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < events.length && out.length < limit; i++) {
+    const e = events[i];
+    if (!e.user || !e.book) continue;
+    const pair = `${e.user.id}:${e.book.id}`;
+    const day = dayOf(e.created_at);
+    const key = `${pair}:${day}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    // The newest log for this pair from an earlier day is the baseline.
+    const before = events.slice(i + 1).find((o) => o.user?.id === e.user!.id && o.book?.id === e.book!.id && dayOf(o.created_at) !== day);
+    const gain = before ? e.percent - before.percent : null;
+    const finishedNow = e.percent >= 100 && (!before || before.percent < 100);
+    if (gain !== null && gain < 1 && !finishedNow) continue;
+    out.push({ latest: e, gain });
+  }
+  return out;
+}
+
+/** "+10%" beside a row, only when it adds something. */
+export function gainLabel(gain: number | null, percent: number): string | null {
+  if (gain === null || percent >= 100) return null;
+  const points = Math.floor(gain);
+  return points >= 1 ? `+${points}%` : null;
+}

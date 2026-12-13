@@ -12,6 +12,7 @@ import type { DiscussionNews } from "@/domain/discussion";
 import { seriesKey } from "@/domain/discovery";
 import type { MissingBook } from "@/domain/series-shelf";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
+import { collapseFriendActivity } from "@/domain/friend-feed";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 
@@ -1042,8 +1043,11 @@ export interface FriendActivity {
   cheers: CheerRow[];
 }
 
-/** Recent progress from friends (RLS: shelves are visible to friends and clubmates). */
-export async function getFriendActivity(friendIds: string[], limit = 20): Promise<FriendActivity[]> {
+/**
+ * Recent progress from friends (RLS: shelves are visible to friends and clubmates), one entry per
+ * friend, book and day (see domain/friend-feed). `gain` is the points read that day, when known.
+ */
+export async function getFriendActivity(friendIds: string[], limit = 20): Promise<(FriendActivity & { gain: number | null })[]> {
   if (friendIds.length === 0) return [];
   const supabase = await createClient();
   const { data } = await supabase
@@ -1053,8 +1057,10 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
     )
     .in("user_id", friendIds)
     .order("created_at", { ascending: false })
-    .limit(limit);
-  const rows = ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
+    // The reader logs often; read enough raw logs to fill `limit` rows after collapsing.
+    .limit(limit * 15);
+  const raw = ((data ?? []) as unknown as FriendActivity[]).map((a) => ({ ...a, percent: Number(a.percent), cheers: a.cheers ?? [] }));
+  const rows = collapseFriendActivity(raw, limit).map(({ latest, gain }) => ({ ...latest, gain }));
   return withPeoplesCovers(supabase, rows);
 }
 

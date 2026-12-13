@@ -46,6 +46,12 @@ struct FriendActivity: Decodable, Identifiable {
     let user: Person?
     var book: BookSummary?
     var cheers: [CheerRow]
+    /// Points read that day, set when the feed is collapsed (FriendFeed).
+    var gain: Double? = nil
+
+    var feedEvent: FriendFeed.Event {
+        FriendFeed.Event(percent: percent, createdAt: createdAt, userId: user?.id, bookId: book?.id)
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, percent, user, book, cheers
@@ -1135,6 +1141,7 @@ extension AuroraAPI {
         return map
     }
 
+    /// One entry per friend, book and day (see FriendFeed), newest first.
     func friendActivity(friendIds: [UUID], limit: Int = 20) async throws -> [FriendActivity] {
         guard !friendIds.isEmpty else { return [] }
         var rows: [FriendActivity] = try await client
@@ -1142,9 +1149,16 @@ extension AuroraAPI {
             .select("id, percent, format, created_at, user:profiles!progress_events_user_id_fkey(\(Self.person)), book:books(id, title, authors, cover_url), cheers(emoji, from_user)")
             .in("user_id", values: friendIds.map(\.uuidString))
             .order("created_at", ascending: false)
-            .limit(limit)
+            // The reader logs often; read enough raw logs to fill `limit` rows after collapsing.
+            .limit(limit * 15)
             .execute()
             .value
+        let kept = FriendFeed.collapse(rows.map(\.feedEvent), limit: limit)
+        rows = kept.map { k in
+            var row = rows[k.index]
+            row.gain = k.gain
+            return row
+        }
         // Show each friend's own cover art for their copy.
         let covers = await ownCovers(users: rows.compactMap { $0.user?.id }, books: rows.compactMap { $0.book?.id })
         if !covers.isEmpty {

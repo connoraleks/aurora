@@ -114,7 +114,7 @@ struct FriendsView: View {
                         switch entry {
                         case .progress(let a):
                             if let user = a.user, let book = a.book {
-                                ActivityRow(user: user, book: book, percent: a.percent, createdAt: a.createdAt) {
+                                ActivityRow(user: user, book: book, percent: a.percent, createdAt: a.createdAt, gain: FriendFeed.gainLabel(a.gain, percent: a.percent)) {
                                     CheerBar(counts: CheerCount.tally(a.cheers, viewer: me)) { cheer, give in
                                         toggleCheer(cheer, on: a.id, give: give)
                                     }
@@ -292,6 +292,8 @@ struct ActivityRow<Below: View>: View {
     let book: BookSummary
     let percent: Double
     let createdAt: String
+    /// "+10%": how far they read that day, when known.
+    var gain: String? = nil
     @ViewBuilder var below: () -> Below
 
     var body: some View {
@@ -302,7 +304,8 @@ struct ActivityRow<Below: View>: View {
                     (Text(user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
                         + Text(percent >= 100 ? " finished " : " is \(Int(percent.rounded(.down)))% through ").foregroundColor(Theme.inkMuted)
                         + Text(book.title).fontWeight(.semibold).foregroundColor(Theme.ink)
-                        + Text(percent >= 100 ? " 🎉" : ""))
+                        + Text(percent >= 100 ? " 🎉" : "")
+                        + Text(gain.map { "  \($0)" } ?? "").font(.caption.weight(.medium)).foregroundColor(Theme.inkFaint))
                         .font(.subheadline)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -318,7 +321,7 @@ struct ActivityRow<Below: View>: View {
 
 extension ActivityRow where Below == EmptyView {
     init(user: Person, book: BookSummary, percent: Double, createdAt: String) {
-        self.init(user: user, book: book, percent: percent, createdAt: createdAt, below: { EmptyView() })
+        self.init(user: user, book: book, percent: percent, createdAt: createdAt, gain: nil, below: { EmptyView() })
     }
 }
 

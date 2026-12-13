@@ -12,6 +12,7 @@ import { backdropScale } from "@/domain/settings";
 import { getMyProfile, getMySettings } from "@/lib/data";
 import { NotificationBadgesProvider, NotificationBell } from "@/components/notification-badges";
 import { getNotificationBadges, getNotifySettings } from "@/lib/notifications";
+import { StickyHeader } from "@/components/sticky-header";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -36,7 +37,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <AchievementUnlocks />
       <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
-      <header className="sticky top-0 z-10 bg-bg/60 backdrop-blur-xl sm:bg-transparent sm:backdrop-blur-none">
+      <StickyHeader>
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
           <Wordmark href="/home" />
           <nav aria-label="Main" className="hidden sm:block">
@@ -53,7 +54,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             />
           </div>
         </div>
-      </header>
+      </StickyHeader>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32 sm:pt-10 sm:pb-16">{children}</main>
 
