@@ -60,6 +60,14 @@ struct LocalComic: Codable, Hashable {
     var format: String
     var series: String?
     var number: String?
+    var volume: Int?
+    var year: Int?
+
+    /// The name to look it up by in the comic database.
+    func name(fallbackTitle: String) -> ComicName {
+        guard let series, !series.isEmpty else { return ComicName(parsing: fallbackTitle) }
+        return ComicName(series: series, number: number, volume: volume, year: year)
+    }
 
     /// A PDF can be anything; a comic archive is a comic.
     var isComicArchive: Bool { format != "pdf" }
@@ -68,6 +76,6 @@ struct LocalComic: Codable, Hashable {
     var suggestedKind: ComicKind? {
         guard isComicArchive else { return nil }
         if rightToLeft { return .manga }
-        return number == nil ? .collected : .issue
+        return number == nil || volume != nil ? .collected : .issue
     }
 }

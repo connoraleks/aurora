@@ -79,3 +79,83 @@ struct ComicIssue: Codable, Hashable, Identifiable {
 
     var id: String { metronId }
 }
+
+/// A comic file name read into parts: "Absolute Martian Manhunter v02 - The Agency (2026)
+/// (digital) (Son of Ultron-Empire).cbz" → series, volume 2, "The Agency", 2026. Drops the
+/// extension, underscores and the bracketed release tags scanners add.
+/// Mirrors parseComicName in src/domain/comics.ts.
+struct ComicName: Equatable {
+    var series: String
+    /// Issue number ("12"), without leading zeros.
+    var number: String?
+    /// Volume of a collected edition ("v02" → 2).
+    var volume: Int?
+    /// The part after " - ": a story or volume title.
+    var subtitle: String?
+    var year: Int?
+
+    init(series: String, number: String? = nil, volume: Int? = nil, subtitle: String? = nil, year: Int? = nil) {
+        self.series = series
+        self.number = number
+        self.volume = volume
+        self.subtitle = subtitle
+        self.year = year
+    }
+
+    init(parsing raw: String) {
+        var text = raw.replacing(/\.(?i:cbz|cbr|cb7|pdf|zip|rar|epub)$/, with: "")
+            .replacingOccurrences(of: "_", with: " ")
+        var year: Int?
+        // Bracketed tags: keep a year, drop the rest.
+        for match in text.matches(of: /[(\[{]([^)\]}]*)[)\]}]/) {
+            let inner = match.1.trimmingCharacters(in: .whitespaces)
+            if year == nil, inner.wholeMatch(of: /(19|20)\d{2}/) != nil { year = Int(inner) }
+        }
+        text = text.replacing(/[(\[{][^)\]}]*[)\]}]/, with: " ")
+        text = text.replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
+
+        var subtitle: String?
+        if let dash = text.range(of: " - ") {
+            let after = text[dash.upperBound...].trimmingCharacters(in: .whitespaces)
+            text = String(text[..<dash.lowerBound]).trimmingCharacters(in: .whitespaces)
+            if !after.isEmpty, after.wholeMatch(of: /#?\d+/) == nil { subtitle = after }
+        }
+
+        if let vol = text.wholeMatch(of: /(.*?)\s+(?i:v(?:ol(?:ume)?)?)\.?\s*(\d{1,3})(?:\s+#?\s*(\d{1,4}(?:\.\d{1,2})?))?/),
+           vol.1.count >= 2
+        {
+            let issue = vol.3.map { Self.stripZeros(String($0)) }
+            self.init(series: String(vol.1), number: issue, volume: issue == nil ? Int(vol.2) : nil, subtitle: subtitle, year: year)
+            return
+        }
+        if let issue = text.wholeMatch(of: /(.*?)\s*#?\s*(\d{1,4}(?:\.\d{1,2})?)/), issue.1.count >= 2 {
+            let series = String(issue.1).replacing(/[#\s]+$/, with: "")
+            self.init(series: series, number: Self.stripZeros(String(issue.2)), subtitle: subtitle, year: year)
+            return
+        }
+        self.init(series: text, subtitle: subtitle, year: year)
+    }
+
+    /// "Saga #12", "Absolute Martian Manhunter Vol. 2: The Agency", or the series.
+    var title: String {
+        if let number { return "\(series) #\(number)" }
+        let base = volume.map { "\(series) Vol. \($0)" } ?? series
+        return subtitle.map { "\(base): \($0)" } ?? base
+    }
+
+    /// What to search the comic database for: the series and its issue (or volume) number.
+    var searchQuery: String {
+        if let number { return "\(series) \(number)" }
+        if let volume { return "\(series) \(volume)" }
+        return series
+    }
+
+    /// Whether a file's title still looks like a raw file name ("(digital)", underscores).
+    static func looksRaw(_ title: String) -> Bool {
+        title.contains("(") || title.contains("[") || title.contains("_")
+    }
+
+    private static func stripZeros(_ n: String) -> String {
+        n.replacing(/^0+(?=\d)/, with: "")
+    }
+}

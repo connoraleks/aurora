@@ -4,6 +4,8 @@ import {
   issuePosition,
   issuesThrough,
   kindForSeriesType,
+  comicNameTitle,
+  parseComicName,
   parseComicQuery,
   parseMetronIssue,
   parseMetronIssueList,
@@ -38,6 +40,26 @@ describe("parseComicQuery", () => {
     expect(parseComicQuery("Saga")).toEqual({ series: "Saga", number: null });
     // A bare number is a title, not an issue.
     expect(parseComicQuery("1984")).toEqual({ series: "1984", number: null });
+  });
+
+  it("reads pasted file names", () => {
+    expect(parseComicQuery("Absolute Martian Manhunter v02 - The Agency (2026) (digital) (Son of Ultron-Empire)")).toEqual({
+      series: "Absolute Martian Manhunter",
+      number: "2",
+    });
+    expect(parseComicQuery("Saga 012 (2013) (Digital) (Zone-Empire).cbz")).toEqual({ series: "Saga", number: "12" });
+  });
+});
+
+describe("parseComicName", () => {
+  it("cleans scanner file names", () => {
+    const name = parseComicName("Absolute Martian Manhunter v02 - The Agency (2026) (digital) (Son of Ultron-Empire).cbz");
+    expect(name).toEqual({ series: "Absolute Martian Manhunter", number: null, volume: 2, subtitle: "The Agency", year: 2026 });
+    expect(comicNameTitle(name)).toBe("Absolute Martian Manhunter Vol. 2: The Agency");
+    expect(comicNameTitle(parseComicName("Batman_125_(2022)_[digital].cbr"))).toBe("Batman #125");
+    expect(comicNameTitle(parseComicName("Saga v01 003 (2012).cbz"))).toBe("Saga #3");
+    expect(comicNameTitle(parseComicName("Watchmen (1987).pdf"))).toBe("Watchmen");
+    expect(comicNameTitle(parseComicName("Akira Volume 1"))).toBe("Akira Vol. 1");
   });
 });
 

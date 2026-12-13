@@ -90,11 +90,73 @@ export function seriesTitle(name: string): string {
 }
 
 /** "Saga 12", "saga #12", "Saga" → the series words and an issue number, if typed. */
+export interface ComicName {
+  series: string;
+  /** Issue number ("12"), without leading zeros. */
+  number: string | null;
+  /** Volume of a collected edition ("v02" → 2). */
+  volume: number | null;
+  /** The part after " - ": a story or volume title. */
+  subtitle: string | null;
+  year: number | null;
+}
+
+/**
+ * Reads a comic file name, or a pasted one: "Absolute Martian Manhunter v02 - The Agency
+ * (2026) (digital) (Son of Ultron-Empire).cbz" → series, volume 2, "The Agency", 2026.
+ * Drops the extension, underscores and the bracketed release tags scanners add.
+ * Mirrored in ios/Aurora/Domain/Comics.swift (ComicName).
+ */
+export function parseComicName(raw: string): ComicName {
+  let text = raw.replace(/\.(cbz|cbr|cb7|pdf|zip|rar|epub)$/i, "").replace(/_/g, " ");
+  let year: number | null = null;
+  text = text.replace(/[([{]([^)\]}]*)[)\]}]/g, (_, inner: string) => {
+    const y = /^\s*((?:19|20)\d{2})\s*$/.exec(inner);
+    if (y && year == null) year = Number(y[1]);
+    return " ";
+  });
+  text = text.replace(/\s+/g, " ").trim();
+
+  let subtitle: string | null = null;
+  const dash = text.indexOf(" - ");
+  if (dash > 0) {
+    const after = text.slice(dash + 3).trim();
+    text = text.slice(0, dash).trim();
+    if (after && !/^#?\d+$/.test(after)) subtitle = after;
+  }
+
+  const vol = /^(.*?)\s+v(?:ol(?:ume)?)?\.?\s*(\d{1,3})(?:\s+#?\s*(\d{1,4}(?:\.\d{1,2})?))?$/i.exec(text);
+  if (vol && vol[1].length >= 2) {
+    return {
+      series: vol[1],
+      number: vol[3] ? stripZeros(vol[3]) : null,
+      volume: vol[3] ? null : Number(vol[2]),
+      subtitle,
+      year,
+    };
+  }
+  const issue = /^(.*?)\s*#?\s*(\d{1,4}(?:\.\d{1,2})?)$/.exec(text);
+  if (issue && issue[1].length >= 2) {
+    return { series: issue[1].replace(/[#\s]+$/, ""), number: stripZeros(issue[2]), volume: null, subtitle, year };
+  }
+  return { series: text, number: null, volume: null, subtitle, year };
+}
+
+function stripZeros(n: string): string {
+  return n.replace(/^0+(?=\d)/, "");
+}
+
+/** "Saga #12", "Absolute Martian Manhunter Vol. 2: The Agency", or the series. */
+export function comicNameTitle(name: ComicName): string {
+  if (name.number) return `${name.series} #${name.number}`;
+  const base = name.volume != null ? `${name.series} Vol. ${name.volume}` : name.series;
+  return name.subtitle ? `${base}: ${name.subtitle}` : base;
+}
+
+/** "Saga 12" → series "Saga", issue "12"; a pasted file name works too ("v02" looks up #2). */
 export function parseComicQuery(query: string): { series: string; number: string | null } {
-  const q = query.replace(/\s+/g, " ").trim();
-  const match = /^(.*?)\s*#?\s*(\d{1,4}(?:\.\d{1,2})?)$/.exec(q);
-  if (match && match[1].length >= 2) return { series: match[1].replace(/[#\s]+$/, ""), number: match[2] };
-  return { series: q, number: null };
+  const name = parseComicName(query.replace(/\s+/g, " ").trim());
+  return { series: name.series, number: name.number ?? (name.volume != null ? String(name.volume) : null) };
 }
 
 /** Metron series types that are books rather than single issues. */

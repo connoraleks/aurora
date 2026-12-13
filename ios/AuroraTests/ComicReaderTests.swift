@@ -29,3 +29,20 @@ final class ComicReaderTests: XCTestCase {
         XCTAssertFalse(BookImporter.isComic(URL(fileURLWithPath: "/tmp/dune.epub")))
     }
 }
+
+final class ComicNameTests: XCTestCase {
+    func testCleansScannerFileNames() {
+        let name = ComicName(parsing: "Absolute Martian Manhunter v02 - The Agency (2026) (digital) (Son of Ultron-Empire).cbz")
+        XCTAssertEqual(name, ComicName(series: "Absolute Martian Manhunter", volume: 2, subtitle: "The Agency", year: 2026))
+        XCTAssertEqual(name.title, "Absolute Martian Manhunter Vol. 2: The Agency")
+        XCTAssertEqual(name.searchQuery, "Absolute Martian Manhunter 2")
+        XCTAssertEqual(ComicName(parsing: "Batman_125_(2022)_[digital].cbr").title, "Batman #125")
+        XCTAssertEqual(ComicName(parsing: "Saga v01 003 (2012).cbz").title, "Saga #3")
+        XCTAssertEqual(ComicName(parsing: "Saga 012 (2013) (Digital) (Zone-Empire)").title, "Saga #12")
+        XCTAssertEqual(ComicName(parsing: "Watchmen (1987).pdf").title, "Watchmen")
+        XCTAssertEqual(ComicName(parsing: "Akira Volume 1").title, "Akira Vol. 1")
+        XCTAssertEqual(ComicName(parsing: "1984").title, "1984")
+        XCTAssertTrue(ComicName.looksRaw("Saga 012 (2013) (Digital)"))
+        XCTAssertFalse(ComicName.looksRaw("Saga #12"))
+    }
+}
