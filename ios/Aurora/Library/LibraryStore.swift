@@ -127,6 +127,25 @@ final class LibraryStore {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         books = (try? decoder.decode([LocalBook].self, from: data)) ?? []
+        tidyComicTitles()
+    }
+
+    /// Comics imported before titles were read from file names kept the raw name
+    /// ("… v02 - The Agency (2026) (digital) (Son of Ultron-Empire)"). Tidies them once.
+    private func tidyComicTitles() {
+        var changed = false
+        for index in books.indices where books[index].isComic && ComicName.looksRaw(books[index].title) {
+            let name = ComicName(parsing: books[index].title)
+            books[index].title = name.title
+            if books[index].comic?.series == nil {
+                books[index].comic?.series = name.series
+                books[index].comic?.number = name.number
+                books[index].comic?.volume = name.volume
+                books[index].comic?.year = name.year
+            }
+            changed = true
+        }
+        if changed { save() }
     }
 
     private func save() {

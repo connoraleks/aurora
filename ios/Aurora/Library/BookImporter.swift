@@ -145,10 +145,9 @@ extension BookImporter {
             }.value
 
             let info = document.info
-            let fallbackTitle = source.deletingPathExtension().lastPathComponent
-                .replacingOccurrences(of: "_", with: " ")
-                .trimmingCharacters(in: .whitespaces)
-            let title = info?.displayTitle ?? fallbackTitle
+            // Without ComicInfo, the file name says it: "Saga 012 (2013) (digital).cbz" → "Saga #12".
+            let named = ComicName(parsing: source.lastPathComponent)
+            let title = info?.displayTitle ?? named.title
             // The original file's size and page count: the same file imported twice matches,
             // even a CBR (whose converted zip differs each time).
             let sourceSize = (try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
@@ -181,8 +180,10 @@ extension BookImporter {
                 pageCount: document.pageCount,
                 rightToLeft: info?.isRightToLeft ?? false,
                 format: document.format == .pdf ? "pdf" : "zip",
-                series: info?.series,
-                number: info?.number
+                series: info?.series ?? named.series,
+                number: info?.number ?? named.number,
+                volume: info?.volume ?? named.volume,
+                year: info?.year ?? named.year
             )
             library.add(book)
             return .added(book)
