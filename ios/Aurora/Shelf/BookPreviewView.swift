@@ -48,11 +48,11 @@ struct BookPreviewView: View {
                             .padding(.top, 32)
                         }
                     }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
-                        .padding(.bottom, 40)
-                        .frame(maxWidth: 1180)
-                        .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 40)
+                    .frame(maxWidth: 1180)
+                    .frame(maxWidth: .infinity)
                 } else if loaded, book == nil {
                     ContentUnavailableView("Book not found", systemImage: "book.closed").padding(.top, 60)
                 } else {

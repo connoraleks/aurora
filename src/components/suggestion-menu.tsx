@@ -8,7 +8,6 @@ import {
   suggestToClubAction,
   type SuggestState,
 } from "@/app/(app)/shelf/discover/actions";
-import { buttonClasses } from "@/components/ui/button";
 import { PendingButton } from "@/components/ui/pending-button";
 import type { Suggestion } from "@/domain/discovery";
 import type { OpenRound } from "@/lib/discovery";
@@ -76,73 +75,44 @@ function SuggestToClub({ item, round }: { item: Suggestion; round: OpenRound }) 
 }
 
 /**
- * The quieter choices on a suggestion card. They open in place (not as a popup) because
- * the cards sit in a sideways-scrolling row that would clip a popup.
+ * Everything a card can do besides open and "Want to read", inside its ⋯ menu (CardMenu):
+ * I've read it, More like this, "Not for me" with its reasons, and Suggest to a club.
  */
-export function SuggestionMenu({ item, rounds }: { item: Suggestion; rounds: OpenRound[] }) {
-  const [open, setOpen] = useState<"none" | "more" | "dismiss">("none");
-  const toggle = (which: "more" | "dismiss") => setOpen((o) => (o === which ? "none" : which));
+export function SuggestionActions({ item, rounds }: { item: Suggestion; rounds: OpenRound[] }) {
   const c = item.candidate;
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex gap-1">
-        <button
-          type="button"
-          onClick={() => toggle("dismiss")}
-          aria-expanded={open === "dismiss"}
-          className={buttonClasses({ size: "sm", variant: "ghost", className: "flex-1 px-2 text-ink-muted" })}
-        >
-          Not for me
-        </button>
-        <button
-          type="button"
-          onClick={() => toggle("more")}
-          aria-expanded={open === "more"}
-          aria-label={`More options for ${c.title}`}
-          className={buttonClasses({ size: "sm", variant: "ghost", className: "px-3 text-ink-muted" })}
-        >
-          More
-        </button>
-      </div>
-      {open === "dismiss" && (
-        <div className="glass flex flex-col rounded-xl p-1">
-          {dismissChoices(item).map((choice) => (
-            <form key={choice.label} action={dismissSuggestionAction}>
-              <input type="hidden" name="key" value={item.key} />
-              <input type="hidden" name="title" value={c.title} />
-              <input type="hidden" name="authors" value={JSON.stringify(c.authors)} />
-              <input type="hidden" name="mode" value={choice.mode} />
-              {choice.reason && <input type="hidden" name="reason" value={choice.reason} />}
-              {choice.reason === "genre" &&
-                item.genres.map((g) => <input key={g} type="hidden" name="genre" value={g} />)}
-              {choice.reason === "length" && <input type="hidden" name="pages" value={pagesOf(item) ?? ""} />}
-              <PendingButton type="submit" className={itemClass}>
-                {choice.label}
-                <span className="block text-xs text-ink-faint">{choice.hint}</span>
-              </PendingButton>
-            </form>
-          ))}
-        </div>
+    <>
+      {!item.onShelf && (
+        <form action={alreadyReadAction}>
+          <BookFields item={item} />
+          <PendingButton type="submit" className={itemClass}>
+            I&apos;ve read it
+          </PendingButton>
+        </form>
       )}
-      {open === "more" && (
-        <div className="glass flex flex-col rounded-xl p-1">
-          {!item.onShelf && (
-            <form action={alreadyReadAction}>
-              <BookFields item={item} />
-              <PendingButton type="submit" className={itemClass}>
-                I&apos;ve read it
-              </PendingButton>
-            </form>
-          )}
-          <Link href={moreLikeHref(item)} className={itemClass}>
-            More like this
-          </Link>
-          {rounds.map((r) => (
-            <SuggestToClub key={r.roundId} item={item} round={r} />
-          ))}
-        </div>
-      )}
-    </div>
+      <Link href={moreLikeHref(item)} className={itemClass}>
+        More like this
+      </Link>
+      {rounds.map((r) => (
+        <SuggestToClub key={r.roundId} item={item} round={r} />
+      ))}
+      <p className="px-2 pt-2 pb-0.5 text-xs font-medium tracking-wide text-ink-faint uppercase">Not for me</p>
+      {dismissChoices(item).map((choice) => (
+        <form key={choice.label} action={dismissSuggestionAction}>
+          <input type="hidden" name="key" value={item.key} />
+          <input type="hidden" name="title" value={c.title} />
+          <input type="hidden" name="authors" value={JSON.stringify(c.authors)} />
+          <input type="hidden" name="mode" value={choice.mode} />
+          {choice.reason && <input type="hidden" name="reason" value={choice.reason} />}
+          {choice.reason === "genre" && item.genres.map((g) => <input key={g} type="hidden" name="genre" value={g} />)}
+          {choice.reason === "length" && <input type="hidden" name="pages" value={pagesOf(item) ?? ""} />}
+          <PendingButton type="submit" className={itemClass}>
+            {choice.label}
+            <span className="block text-xs text-ink-faint">{choice.hint}</span>
+          </PendingButton>
+        </form>
+      ))}
+    </>
   );
 }
 
@@ -178,7 +148,7 @@ export function NewDot({ itemKey }: { itemKey: string }) {
   }, [itemKey]);
   if (!isNew) return null;
   return (
-    <span className="absolute top-2 right-2 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-bg uppercase shadow">
+    <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-bg uppercase shadow">
       New
     </span>
   );

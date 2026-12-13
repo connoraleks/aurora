@@ -51,7 +51,8 @@ import { loadPicks, schedulePicks } from "@/lib/picks";
 const TIMEOUT_MS = 5000;
 const DAY = 86_400;
 const MONTH = 30 * DAY;
-const ROW_SIZE = 12;
+/** Enough for "See all" to be worth opening; a row shows 8 before it. */
+const ROW_SIZE = 20;
 
 async function getJson(url: string, revalidate = DAY): Promise<unknown> {
   if (new URL(url).host === "openlibrary.org") return openLibraryJson(url, { timeoutMs: TIMEOUT_MS, revalidate });

@@ -68,6 +68,12 @@ struct Suggestion: Decodable, Identifiable, Hashable {
     /// Pages, from the suggestion or its book.
     var pageCount: Int? { pages ?? candidate.pageCount }
 
+    /// "4.2★ · 320 pages": the faint line under a card.
+    var meta: String? {
+        let parts = [rating.map { String(format: "%.1f★", $0.average) }, pageCount.map { "\($0) pages" }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var detail: String? {
         let parts = [pages.map { "\($0) pages" }].compactMap { $0 } + moods
         return parts.isEmpty ? nil : parts.joined(separator: " · ")

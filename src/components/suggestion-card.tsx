@@ -1,5 +1,7 @@
 import { openSuggestionAction, startReadingAction, wantToReadAction } from "@/app/(app)/shelf/discover/actions";
-import { NewDot, SuggestionMenu } from "@/components/suggestion-menu";
+import { CardMenu } from "@/components/card-menu";
+import { ExpandableRow } from "@/components/expandable-row";
+import { NewDot, SuggestionActions } from "@/components/suggestion-menu";
 import { BookCover } from "@/components/ui/book-cover";
 import { PendingButton } from "@/components/ui/pending-button";
 import { buttonClasses } from "@/components/ui/button";
@@ -32,7 +34,48 @@ function BookFields({ item }: { item: Suggestion }) {
   );
 }
 
-/** One suggestion: cover, why it's here, friends who want or loved it, its rating, and what to do. */
+/** The ⋯ menu's label and contents for a card. */
+function Actions({ item, rounds }: { item: Suggestion; rounds: OpenRound[] }) {
+  return (
+    <CardMenu label={`More options for ${item.candidate.title}`}>
+      <SuggestionActions item={item} rounds={rounds} />
+    </CardMenu>
+  );
+}
+
+/** "+" on the cover: Want to read (or Start reading for a book already on the list). */
+function QuickAdd({ item }: { item: Suggestion }) {
+  const c = item.candidate;
+  const round =
+    "grid size-8 place-items-center rounded-full bg-bg/70 text-ink ring-1 ring-white/25 backdrop-blur-sm transition-colors hover:bg-primary hover:text-primary-ink";
+  if (item.onShelf && item.bookId) {
+    return (
+      <form action={startReadingAction}>
+        <input type="hidden" name="bookId" value={item.bookId} />
+        <PendingButton type="submit" aria-label={`Start reading ${c.title}`} title="Start reading" className={round}>
+          <span aria-hidden="true" className="text-xs">
+            ▶
+          </span>
+        </PendingButton>
+      </form>
+    );
+  }
+  return (
+    <form action={wantToReadAction}>
+      <BookFields item={item} />
+      <PendingButton type="submit" aria-label={`Want to read ${c.title}`} title="Want to read" className={round}>
+        <span aria-hidden="true" className="text-lg leading-none">
+          +
+        </span>
+      </PendingButton>
+    </form>
+  );
+}
+
+/**
+ * One suggestion: the cover (tap to open, + for Want to read, ⋯ or right-click for the rest),
+ * its title and one line on why it's here.
+ */
 export function SuggestionCard({
   item,
   rounds = [],
@@ -43,75 +86,137 @@ export function SuggestionCard({
   className?: string;
 }) {
   const c = item.candidate;
+  const meta = [
+    item.rating ? `${item.rating.average.toFixed(1)}★` : null,
+    item.pages ? `${item.pages} pages` : null,
+  ].filter(Boolean);
   return (
-    <article className={cn("flex shrink-0 snap-start flex-col gap-2", className ?? "w-40 sm:w-44")}>
-      <form action={openSuggestionAction}>
+    <article className={cn("flex shrink-0 snap-start flex-col gap-1.5", className ?? "w-36 sm:w-40")}>
+      <div className="relative">
+        <form action={openSuggestionAction}>
+          <BookFields item={item} />
+          <button type="submit" className="group relative block w-full text-left" aria-label={`Open ${c.title}`}>
+            <BookCover
+              title={c.title}
+              authors={c.authors}
+              src={c.coverUrl}
+              className="w-full transition-transform group-hover:-translate-y-1"
+            />
+          </button>
+        </form>
+        <NewDot itemKey={item.key} />
+        <div className="absolute top-2 right-2">
+          <QuickAdd item={item} />
+        </div>
+        <div className="absolute right-2 bottom-2">
+          <Actions item={item} rounds={rounds} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-0.5 pt-0.5">
+        <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-semibold text-ink">{c.title}</h3>
+        {c.authors.length > 0 && <p className="truncate text-xs text-ink-muted">{c.authors.join(", ")}</p>}
+      </div>
+      <p className="line-clamp-2 text-xs font-medium text-accent">{item.reason}</p>
+      {item.social && <p className="line-clamp-2 text-xs text-ink-muted">{item.social}</p>}
+      {meta.length > 0 && <p className="text-xs text-ink-faint">{meta.join(" · ")}</p>}
+    </article>
+  );
+}
+
+/** One of Claude's picks (or a friend's favourite), large, with room for the whole reason. */
+export function FeaturedCard({
+  item,
+  eyebrow,
+  rounds = [],
+}: {
+  item: Suggestion;
+  eyebrow: string;
+  rounds?: OpenRound[];
+}) {
+  const c = item.candidate;
+  return (
+    <article className="glass relative flex w-full shrink-0 snap-center gap-4 rounded-3xl p-4">
+      <form action={openSuggestionAction} className="w-24 shrink-0 sm:w-28">
         <BookFields item={item} />
-        <button type="submit" className="group relative block w-full text-left" aria-label={`Open ${c.title}`}>
-          <BookCover
-            title={c.title}
-            authors={c.authors}
-            src={c.coverUrl}
-            className="w-full transition-transform group-hover:-translate-y-1"
-          />
-          <NewDot itemKey={item.key} />
+        <button type="submit" className="block w-full" aria-label={`Open ${c.title}`}>
+          <BookCover title={c.title} authors={c.authors} src={c.coverUrl} className="w-full" />
         </button>
       </form>
-      <div className="flex flex-col gap-0.5">
-        <h3 className="line-clamp-2 font-display text-base leading-snug font-semibold text-ink">{c.title}</h3>
-        {c.authors.length > 0 && <p className="truncate text-sm text-ink-muted">{c.authors.join(", ")}</p>}
-      </div>
-      <p className="text-xs font-medium text-accent">{item.reason}</p>
-      {item.social && <p className="text-xs text-ink-muted">{item.social}</p>}
-      {item.rating && <RatingChip rating={item.rating} />}
-      {(item.pages || item.moods.length > 0) && (
-        <p className="text-xs text-ink-faint">
-          {[item.pages ? `${item.pages} pages` : null, ...item.moods].filter(Boolean).join(" · ")}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-[11px] font-semibold tracking-wider text-accent uppercase">{eyebrow}</p>
+        <h3 className="font-display text-xl leading-tight font-semibold text-ink">{c.title}</h3>
+        <p className="truncate text-xs text-ink-faint">
+          {[
+            c.authors.join(", "),
+            item.rating ? `${item.rating.average.toFixed(1)}★` : null,
+            item.pages ? `${item.pages} pages` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
-      )}
-      <div className="mt-auto flex flex-col items-stretch gap-1 pt-1">
-        {item.onShelf && item.bookId ? (
-          <form action={startReadingAction} className="flex">
-            <input type="hidden" name="bookId" value={item.bookId} />
-            <PendingButton type="submit" className={buttonClasses({ size: "sm", className: "w-full" })}>
-              Start reading
-            </PendingButton>
-          </form>
-        ) : (
-          <form action={wantToReadAction} className="flex">
-            <BookFields item={item} />
-            <PendingButton type="submit" className={buttonClasses({ size: "sm", className: "w-full" })}>
-              Want to read
-            </PendingButton>
-          </form>
-        )}
-        <SuggestionMenu item={item} rounds={rounds} />
+        <p className="mt-1 text-sm leading-snug text-ink">{item.reason}</p>
+        {item.social && <p className="text-xs text-ink-muted">{item.social}</p>}
+        <div className="mt-auto flex items-center gap-2 pt-2">
+          {item.onShelf && item.bookId ? (
+            <form action={startReadingAction}>
+              <input type="hidden" name="bookId" value={item.bookId} />
+              <PendingButton type="submit" className={buttonClasses({ size: "sm" })}>
+                Start reading
+              </PendingButton>
+            </form>
+          ) : (
+            <form action={wantToReadAction}>
+              <BookFields item={item} />
+              <PendingButton type="submit" className={buttonClasses({ size: "sm" })}>
+                Want to read
+              </PendingButton>
+            </form>
+          )}
+          <Actions item={item} rounds={rounds} />
+        </div>
       </div>
     </article>
   );
 }
 
-export function SuggestionRowView({ row, rounds = [] }: { row: SuggestionRow; rounds?: OpenRound[] }) {
-  const id = `row-${row.id}-${row.title.length}`;
+/** Big cards to swipe through at the top; the rest of a long row would be a chore. */
+const FEATURED_LIMIT = 10;
+
+/** The large cards you swipe through: "Picked for you" leads Discover. */
+export function FeaturedRow({ row, rounds = [] }: { row: SuggestionRow; rounds?: OpenRound[] }) {
+  const id = `row-${row.id}-featured`;
+  const items = row.items.slice(0, FEATURED_LIMIT);
+  const n = items.length;
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h2 id={id} className="font-display text-xl font-semibold text-ink">
-          {row.title}
-        </h2>
-        {row.note && <p className="text-sm text-ink-faint">{row.note}</p>}
-      </div>
-      <div className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
-        {row.items.map((item) => (
-          <SuggestionCard
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
+      <h2 id={id} className="sr-only">
+        {row.title}
+      </h2>
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:none]">
+        {items.map((item, i) => (
+          <FeaturedCard
             key={item.key}
             item={item}
             rounds={rounds}
-            // Claude's picks carry a full sentence on why, so their cards are a little wider.
-            className={row.id === "picked" ? "w-48 sm:w-52" : undefined}
+            eyebrow={n > 1 ? `${row.title} · ${i + 1} of ${n}` : row.title}
           />
         ))}
       </div>
+      {row.note && <p className="text-xs text-ink-faint">{row.note}</p>}
     </section>
+  );
+}
+
+/** How many cards a row shows before "See all". */
+export const ROW_PREVIEW = 8;
+
+export function SuggestionRowView({ row, rounds = [] }: { row: SuggestionRow; rounds?: OpenRound[] }) {
+  const id = `row-${row.id}-${row.title.length}`;
+  return (
+    <ExpandableRow id={id} title={row.title} note={row.note} count={row.items.length} preview={ROW_PREVIEW}>
+      {row.items.map((item) => (
+        <SuggestionCard key={item.key} item={item} rounds={rounds} />
+      ))}
+    </ExpandableRow>
   );
 }

@@ -46,7 +46,7 @@ import { removeFromShelfAction, setComicKindAction, setSeriesAction, updateShelf
 import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
 import { CatchUpForm } from "./comic-panel";
-import { Popover } from "./popover";
+import { Popover } from "@/components/ui/popover";
 import { ProgressLogger } from "./progress-logger";
 import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, ReadingLog, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
