@@ -143,14 +143,7 @@ struct YearShelfView: View {
     var body: some View {
         let finished = entry.snapshot?.finished ?? []
         let goal = entry.snapshot?.goal
-        let capacity = rows * perRow
-        let shown = Array(finished.suffix(capacity - 1))
-        let current = entry.snapshot?.reading.first
-        let left = max(0, (goal?.target ?? 0) - finished.count)
-        // Spines, then the book you're reading (leaning), then outlines for the rest of the goal.
-        var items: [ShelfItem] = shown.enumerated().map { .spine($0.offset, $0.element) }
-        if let current { items.append(.reading(current)) }
-        items += Array(repeating: .empty, count: min(left, max(0, capacity - items.count)))
+        let items = shelfItems
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(String(entry.snapshot?.goal?.year ?? Calendar.current.component(.year, from: entry.date))) shelf")
@@ -176,6 +169,18 @@ struct YearShelfView: View {
         }
         .foregroundStyle(WidgetTheme.ink)
         .widgetURL(AuroraLink.stats)
+    }
+
+    /// Spines, then the book you're reading (leaning), then outlines for the rest of the goal.
+    private var shelfItems: [ShelfItem] {
+        let finished = entry.snapshot?.finished ?? []
+        let capacity = rows * perRow
+        let shown = Array(finished.suffix(capacity - 1))
+        let left = max(0, (entry.snapshot?.goal?.target ?? 0) - finished.count)
+        var items: [ShelfItem] = shown.enumerated().map { .spine($0.offset, $0.element) }
+        if let current = entry.snapshot?.reading.first { items.append(.reading(current)) }
+        items += Array(repeating: .empty, count: min(left, max(0, capacity - items.count)))
+        return items
     }
 }
 

@@ -35,7 +35,7 @@ enum WidgetLogStep: String, AppEnum {
         return .percent
     }
 
-    static let pages = 10
+    static let pageStep = 10
     static let seconds = 15 * 60
     static let percentStep = 5.0
 
@@ -50,7 +50,7 @@ enum WidgetLogStep: String, AppEnum {
     /// Today's ring counts a minute of listening as a page.
     var effort: Int {
         switch self {
-        case .pages: WidgetLogStep.pages
+        case .pages: WidgetLogStep.pageStep
         case .minutes: WidgetLogStep.seconds / 60
         case .percent: 0
         }
@@ -76,7 +76,7 @@ enum WidgetActions {
         switch step {
         case .pages:
             guard let total = book.totalPages, total > 0 else { return nil }
-            let page = (book.currentPage ?? 0) + WidgetLogStep.pages
+            let page = (book.currentPage ?? 0) + WidgetLogStep.pageStep
             result = (Double(page) / Double(total) * 100, page, nil, "\(total - page) pages left")
         case .minutes:
             guard let total = book.totalSeconds, total > 0 else { return nil }
