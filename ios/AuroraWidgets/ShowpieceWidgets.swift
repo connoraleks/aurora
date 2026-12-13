@@ -169,6 +169,9 @@ struct YearShelfView: View {
                         }
                         Spacer(minLength: 0)
                     }
+                    // A full row of wide spines on the narrowest phones runs off the right end of
+                    // the shelf, never off both ends (which also pushed the heading sideways).
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     Plank()
                 }
@@ -185,7 +188,11 @@ struct YearShelfView: View {
         let shown = Array(finished.suffix(capacity - 1))
         let left = max(0, (entry.snapshot?.goal?.target ?? 0) - finished.count)
         var items: [ShelfItem] = shown.enumerated().map { .spine($0.offset, $0.element) }
-        if let current = entry.snapshot?.reading.first { items.append(.reading(current)) }
+        if let current = entry.snapshot?.reading.first {
+            // Outlines only follow it on the same shelf when it isn't the last book of its row.
+            let outlines = min(left, max(0, capacity - items.count - 1))
+            items.append(.reading(current, gap: outlines > 0 && (items.count + 1) % perRow != 0))
+        }
         items += Array(repeating: .empty, count: min(left, max(0, capacity - items.count)))
         return items
     }
@@ -193,7 +200,8 @@ struct YearShelfView: View {
 
 private enum ShelfItem {
     case spine(Int, WidgetSnapshot.Spine)
-    case reading(WidgetSnapshot.Book)
+    /// The book being read; `gap` leaves room for its lean when outlines stand after it.
+    case reading(WidgetSnapshot.Book, gap: Bool)
     case empty
 
     @ViewBuilder var view: some View {
@@ -212,7 +220,7 @@ private enum ShelfItem {
                 .padding(.top, CGFloat(seed % 4) * 4)
                 .accessibilityElement()
                 .accessibilityLabel(spine.title)
-        case .reading(let book):
+        case .reading(let book, let gap):
             RoundedRectangle(cornerRadius: 2)
                 .fill(book.tintColor)
                 .overlay { SpineTitle(title: book.title, tint: book.tint) }
@@ -224,7 +232,7 @@ private enum ShelfItem {
                 .rotationEffect(.degrees(10), anchor: .bottomLeading)
                 .padding(.leading, 6)
                 // Room for the lean, and drawn over the outlines after it, so nothing crosses its title.
-                .padding(.trailing, 10)
+                .padding(.trailing, gap ? 10 : 0)
                 .zIndex(1)
                 .accessibilityElement()
                 .accessibilityLabel("Reading now: \(book.title)")
@@ -239,8 +247,9 @@ private enum ShelfItem {
 }
 
 /// A book's title printed down its spine, top to bottom, in small serif lettering like a real
-/// spine: cream on dark covers, near-black on pale ones. A title too long for its spine is set a
-/// little smaller, then loses words from the end ("Tress of the Emerald"), and only then is cut.
+/// spine: cream on dark covers, near-black on pale ones. A title too long for its spine is set
+/// smaller first, the way a long title is on a real book, then loses words from the end ("Tress
+/// of the Emerald"), and only then is cut.
 private struct SpineTitle: View {
     let title: String
     /// The spine's colour, "#RRGGBB" (nil for the stand-in colour, which is always dark enough).
@@ -248,6 +257,8 @@ private struct SpineTitle: View {
 
     /// Above this lightness dark lettering reads better than cream (where their contrasts cross).
     static let paleFrom = 0.2
+    /// The lettering sizes tried for each form of the title, as a share of the spine's own size.
+    static let steps: [CGFloat] = [1, 0.88, 0.78]
 
     private var ink: Color {
         (WidgetSnapshot.luminance(hex: tint) ?? 0) > SpineTitle.paleFrom
@@ -262,10 +273,11 @@ private struct SpineTitle: View {
             // Laid out sideways at the spine's length, then turned; it starts under the top band.
             ViewThatFits(in: .horizontal) {
                 ForEach(Array(forms.enumerated()), id: \.offset) { _, form in
-                    Text(form).font(Self.font(size)).fixedSize()
-                    Text(form).font(Self.font(size * 0.88)).fixedSize()
+                    ForEach(Self.steps, id: \.self) { step in
+                        Text(form).font(Self.font(size * step)).fixedSize()
+                    }
                 }
-                Text(forms.last ?? title).font(Self.font(size * 0.88))
+                Text(forms.last ?? title).font(Self.font(size * (Self.steps.last ?? 1)))
             }
             .foregroundStyle(ink)
             .lineLimit(1)

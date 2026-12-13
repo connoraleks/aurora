@@ -212,7 +212,8 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// The spine title, then shorter and shorter forms that still end on a whole word, for spines
     /// too short for all of it: "Tress of the Emerald Sea", "Tress of the Emerald", "Tress".
-    /// A form never ends on a small word ("The Way of") and is never a small word alone ("The").
+    /// A form never ends on a small word ("The Way of") or a possessive ("Carl's"), which read as
+    /// a title cut mid-thought, and is never a small word alone ("The").
     static func spineTitles(_ title: String) -> [String] {
         let small: Set<String> = ["a", "an", "the", "of", "and", "in", "on", "to", "for", "at", "by", "with", "from", "or", "&"]
         let full = spineTitle(title)
@@ -223,6 +224,8 @@ struct WidgetSnapshot: Codable, Equatable {
             while words.count > 1, let last = words.last, small.contains(last.lowercased()) { words.removeLast() }
             if words.count == 1, small.contains(words[0].lowercased()) { break }
             let form = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:-–—"))
+            let lower = form.lowercased()
+            if ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix) { continue }
             if !form.isEmpty, form != forms.last { forms.append(form) }
         }
         return forms
