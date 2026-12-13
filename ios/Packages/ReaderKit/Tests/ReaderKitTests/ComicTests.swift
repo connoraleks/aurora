@@ -86,8 +86,11 @@ final class ComicTests: XCTestCase {
         XCTAssertEqual(strip.currentPage(top: 0, viewportHeight: 800), 0)
         XCTAssertEqual(strip.currentPage(top: 300, viewportHeight: 800), 0)
         XCTAssertEqual(strip.currentPage(top: 450, viewportHeight: 800), 1)
-        // A page opened at its top is that page.
-        XCTAssertEqual(strip.currentPage(top: 600, viewportHeight: 800), 1)
+        // A page opened at its top is that page (where the strip is long enough to scroll there).
+        let long = ComicStripLayout(aspects: [1.5, 1.5, 1.5], width: 400)
+        XCTAssertEqual(long.currentPage(top: 600, viewportHeight: 800), 1)
+        // Pulled past the end, it's still the last page.
+        XCTAssertEqual(strip.currentPage(top: 600, viewportHeight: 800), 2)
         // The short last page never gets that far up the screen, but the end counts.
         XCTAssertEqual(strip.currentPage(top: 500, viewportHeight: 800), 2)
     }
