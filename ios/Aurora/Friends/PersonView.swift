@@ -23,6 +23,7 @@ struct PersonView: View {
     @State private var layout: BookcaseLayout = .covers
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
+    @State private var challenging = false
 
     var body: some View {
         ScrollView {
@@ -67,6 +68,9 @@ struct PersonView: View {
             }
         }) {
             SettingsView(api: api)
+        }
+        .sheet(isPresented: $challenging) {
+            if let page { ChallengeSheet(api: api, friends: [page.person.summary], preselected: page.person.id) }
         }
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
@@ -257,20 +261,31 @@ struct PersonView: View {
 
     @ViewBuilder
     private func friendActions(_ page: PersonPage) -> some View {
-        HStack(spacing: 10) {
-            if let f = page.friendship {
-                if f.status == "pending" && f.incoming {
-                    Button("Accept request") { act { try await api.acceptFriend(friendshipId: f.id) } }
-                        .buttonStyle(.pill)
-                }
-                Button(f.status == "accepted" ? "Unfriend" : f.incoming ? "Decline" : "Cancel request") {
-                    act { try await api.removeFriendship(f.id) }
-                }
-                .buttonStyle(.pillSecondary)
-            } else if page.acceptsFriendRequests {
-                Button("Add friend") { act { try await api.addFriend(page.person.id) } }
+        // Two buttons can be wider than a folded Duo: stack them when they don't fit.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { friendButtons(page) }
+            VStack(alignment: .leading, spacing: 10) { friendButtons(page) }
+        }
+    }
+
+    @ViewBuilder
+    private func friendButtons(_ page: PersonPage) -> some View {
+        if let f = page.friendship {
+            if f.status == "pending" && f.incoming {
+                Button("Accept request") { act { try await api.acceptFriend(friendshipId: f.id) } }
                     .buttonStyle(.pill)
             }
+            if f.status == "accepted" {
+                Button("Challenge to a duel") { challenging = true }
+                    .buttonStyle(.pill)
+            }
+            Button(f.status == "accepted" ? "Unfriend" : f.incoming ? "Decline" : "Cancel request") {
+                act { try await api.removeFriendship(f.id) }
+            }
+            .buttonStyle(.pillSecondary)
+        } else if page.acceptsFriendRequests {
+            Button("Add friend") { act { try await api.addFriend(page.person.id) } }
+                .buttonStyle(.pill)
         }
     }
 

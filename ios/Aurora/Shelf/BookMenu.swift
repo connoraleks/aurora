@@ -60,11 +60,13 @@ final class BookActions {
             return
         }
         let previous = entry.status
+        // On screen at once; the save follows, and the reload after it puts things right if it failed.
+        withAnimation(.snappy) { shelf?.setStatus(status, for: [entry.id]) }
+        Haptics.success()
         Task {
             await perform(binding(\.error)) { try await self.api.setStatus(shelfEntryId: entry.id, status: status) }
             await shelf?.refresh()
             guard error == nil else { return }
-            Haptics.success()
             show("Moved to \(Self.statusLabel(status))") {
                 if previous == "finished" {
                     // Back to Read: the date sheet keeps the finish date honest.
@@ -80,11 +82,11 @@ final class BookActions {
     func finishToday(_ entry: ShelfEntry) {
         Task {
             await perform(binding(\.error)) { try await self.api.finishToday(entry) }
-            await shelf?.refresh()
             if error == nil {
                 Haptics.success()
                 show("Finished. Nice one!")
             }
+            await shelf?.refresh()
         }
     }
 
@@ -109,8 +111,9 @@ final class BookActions {
             if let library, let local = library.books.first(where: { $0.shelfEntryId == entry.id }) {
                 library.update(local.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil }
             }
-            await shelf?.refresh()
+            withAnimation(.snappy) { shelf?.removeEntries([entry.id]) }
             show("Removed \(entry.book.title)")
+            await shelf?.refresh()
         }
     }
 
@@ -327,6 +330,8 @@ struct UndoToast: View {
 extension BookActions {
     func move(_ entries: [ShelfEntry], to status: String) async {
         let changing = entries.filter { $0.status != status }
+        // On screen at once (a plain status; "Read" also needs the date the save sets).
+        if status != "finished" { withAnimation(.snappy) { shelf?.setStatus(status, for: changing.map(\.id)) } }
         await perform(binding(\.error)) {
             for entry in changing {
                 if status == "finished" {
@@ -378,8 +383,11 @@ extension BookActions {
                 library.update(local.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil }
             }
         }
+        if error == nil {
+            withAnimation(.snappy) { shelf?.removeEntries(entries.map(\.id)) }
+            show("Removed \(Bookcase.countLabel(entries.count))")
+        }
         await shelf?.refresh()
-        if error == nil { show("Removed \(Bookcase.countLabel(entries.count))") }
     }
 }
 
@@ -469,20 +477,26 @@ extension BookActions {
     func stack(_ entries: [ShelfEntry], into stack: UUID?) async {
         guard let first = entries.first else { return }
         let target = stack ?? shelf?.stackOf[first.id]
-        await perform(binding(\.error)) {
-            try await self.api.stackBooks(entries.map(\.id), name: target == nil ? Bookcase.stackName(entries) : nil, into: target)
+        let name = target == nil ? Bookcase.stackName(entries) : nil
+        let ids = entries.map(\.id)
+        var made: UUID?
+        await perform(binding(\.error)) { made = try await self.api.stackBooks(ids, name: name, into: target) }
+        if error == nil, let made {
+            // The stack shows as soon as it's saved; the reload (and its automatic name) follows.
+            withAnimation(.snappy) { shelf?.setStack(made, name: name, for: ids) }
+            Haptics.success()
+            show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack")
         }
         await shelf?.refresh()
-        guard error == nil else { return }
-        Haptics.success()
-        show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack")
     }
 
     func unstack(_ entries: [ShelfEntry]) {
+        // On screen at once; the reload after the save puts things right if it failed.
+        withAnimation(.snappy) { shelf?.clearStack(for: entries.map(\.id)) }
         Task {
             await perform(binding(\.error)) { try await self.api.unstack(entries.map(\.id)) }
-            await shelf?.refresh()
             if error == nil { show("Taken out of the stack") }
+            await shelf?.refresh()
         }
     }
 }

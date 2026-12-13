@@ -31,7 +31,8 @@ export const getNotifySettings = cache(async (): Promise<{ notify: unknown; time
   return { notify: data?.notify ?? {}, time_zone: (data?.time_zone as string | null) ?? null };
 });
 
-export async function getMyNotifications(limit = 60): Promise<NotificationRow[]> {
+/** Cached per request, so a page can start it early for a component further down (Home's New for you). */
+export const getMyNotifications = cache(async (limit = 60): Promise<NotificationRow[]> => {
   const viewer = await getViewer();
   if (!viewer) return [];
   const supabase = await createClient();
@@ -42,7 +43,7 @@ export async function getMyNotifications(limit = 60): Promise<NotificationRow[]>
     .limit(limit);
   if (error) throw error;
   return (data ?? []) as NotificationRow[];
-}
+});
 
 /** Mark notifications about a place read when someone opens it (best effort). */
 export async function markSeen(where: { club?: string; clubBook?: string; friends?: boolean }) {

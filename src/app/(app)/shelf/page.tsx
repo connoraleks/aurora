@@ -37,20 +37,29 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const status = parseStatus(params.status);
 
-  const [shelf, collections, settings, viewer, supabase, timeZone, stacks] = await Promise.all([
-    getMyShelf(),
+  // These three are local (session check, cookie), so nothing below waits on the network for them.
+  const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
+  // One round of requests for the whole page; only the series gaps need the shelf first.
+  const shelfLoad = getMyShelf();
+  const [shelf, collections, settings, stacks, stats, toCheck, gaps] = await Promise.all([
+    shelfLoad,
     getMyCollections(),
     getMySettings(),
-    getViewer(),
-    createClient(),
-    getViewerTimeZone(),
     getMyStacks(),
+    viewer ? loadReadingStats(supabase, viewer.id, timeZone) : null,
+    viewer
+      ? supabase
+          .from("user_books")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", viewer.id)
+          .eq("needs_check", true)
+          .then((res) => res.count ?? 0)
+      : 0,
+    // "+ Add" slots for books of your series you don't have yet.
+    sort === "series" && !shelfId ? shelfLoad.then(getMySeriesGaps) : undefined,
   ]);
   const openStack = stackParam && stacks[stackParam] != null ? { id: stackParam, name: stacks[stackParam] } : null;
-  const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
   await scheduleCoverRefresh(supabase, viewer?.id);
-  // "+ Add" slots for books of your series you don't have yet.
-  const gaps = sort === "series" && !shelfId ? await getMySeriesGaps(shelf) : undefined;
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const read = shelf.filter((e) => e.status === "finished").length;
   const addButton = <ButtonLink href="/books/add">Add a book</ButtonLink>;
@@ -59,9 +68,6 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
       Import from Goodreads
     </ButtonLink>
   );
-  const { count: toCheck } = viewer
-    ? await supabase.from("user_books").select("id", { count: "exact", head: true }).eq("user_id", viewer.id).eq("needs_check", true)
-    : { count: 0 };
 
   return (
     <>

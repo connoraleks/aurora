@@ -23,8 +23,10 @@ struct WidgetSnapshot: Codable, Equatable {
         /// The reader's copy: pages, or audiobook length in seconds (for the widget's log buttons).
         var totalPages: Int? = nil
         var totalSeconds: Int? = nil
-        /// The cover's average colour, "#RRGGBB" (for spines and glows).
+        /// The cover's average colour, "#RRGGBB" (for glows).
         var tint: String? = nil
+        /// The cover's main colour, "#RRGGBB" (for its spine on the bookshelf; see `SpineColour`).
+        var spineTint: String? = nil
 
         var authorLine: String { authors.joined(separator: ", ") }
 
@@ -112,8 +114,12 @@ struct WidgetSnapshot: Codable, Equatable {
     /// A book finished this year, for the bookshelf.
     struct Spine: Codable, Equatable {
         let title: String
-        /// "#RRGGBB".
+        /// The cover's main colour, "#RRGGBB" (see `SpineColour.dominant`).
         let tint: String?
+
+        /// The title as printed down the spine: the main title, without a subtitle or a series
+        /// note ("Mistborn: The Final Empire" is "Mistborn"; "Carl (Dungeon Crawler Carl, #1)" is "Carl").
+        var spineTitle: String { WidgetSnapshot.spineTitle(title) }
     }
 
     struct Goal: Codable, Equatable {
@@ -195,6 +201,38 @@ struct WidgetSnapshot: Codable, Equatable {
             seconds: sinceMonday.reduce(0) { $0 + $1.seconds },
             activeDays: sinceMonday.filter(\.isActive).count
         )
+    }
+
+    static func spineTitle(_ title: String) -> String {
+        var short = title
+        for separator in [": ", " (", " [", " - ", " – ", " — "] {
+            if let cut = short.range(of: separator) { short = String(short[..<cut.lowerBound]) }
+        }
+        short = short.trimmingCharacters(in: .whitespacesAndNewlines)
+        return short.isEmpty ? title.trimmingCharacters(in: .whitespacesAndNewlines) : short
+    }
+
+    /// The spine title, then shorter and shorter forms that still end on a whole word, for spines
+    /// too short for all of it: "Tress of the Emerald Sea", "Tress of the Emerald", "Tress".
+    /// A form never ends on a small word ("The Way of") and is never a small word alone ("The").
+    /// Forms that end on a possessive ("Carl's") read as a title cut mid-thought, so they come
+    /// last, for a spine that fits nothing better.
+    static func spineTitles(_ title: String) -> [String] {
+        let small: Set<String> = ["a", "an", "the", "of", "and", "in", "on", "to", "for", "at", "by", "with", "from", "or", "&"]
+        let full = spineTitle(title)
+        var words = full.split(separator: " ").map(String.init)
+        var forms = [full]
+        var lastResorts: [String] = []
+        while words.count > 1 {
+            words.removeLast()
+            while words.count > 1, let last = words.last, small.contains(last.lowercased()) { words.removeLast() }
+            if words.count == 1, small.contains(words[0].lowercased()) { break }
+            let form = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:-–—"))
+            if form.isEmpty || form == forms.last || form == lastResorts.last { continue }
+            let lower = form.lowercased()
+            if ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix) { lastResorts.append(form) } else { forms.append(form) }
+        }
+        return forms + lastResorts
     }
 
     /// "12h", "3h 20m", "45m" (the app's `DateFormatting.hours`).

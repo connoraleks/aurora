@@ -12,6 +12,7 @@ struct PhoneBooksView: View {
 
     @State private var openBook: LocalBook?
     @State private var linkingBook: LocalBook?
+    @State private var showsFolders = false
 
     var body: some View {
         ScrollView {
@@ -41,6 +42,14 @@ struct PhoneBooksView: View {
         .ambientBackground()
         .navigationTitle("On this \(DeviceName.casual)")
         .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Folders", systemImage: "folder") { showsFolders = true }
+            }
+        }
+        .sheet(isPresented: $showsFolders) {
+            FoldersSheet(api: api)
+        }
         .fullScreenCover(item: $openBook) { book in
             OpenBookView(book: book, library: library, sessions: sessions, api: api)
         }

@@ -7,13 +7,14 @@ import SwiftUI
 // says how each one reads, mirroring src/domain/achievements.ts.
 
 enum AchievementCategory: String, Decodable, CaseIterable {
-    case milestones, range, social, hidden
+    case milestones, range, social, competition, hidden
 
     var title: String {
         switch self {
         case .milestones: "Milestones"
         case .range: "Range"
         case .social: "Friends and clubs"
+        case .competition: "Competition"
         case .hidden: "Surprises"
         }
     }
@@ -58,6 +59,12 @@ enum Achievements {
         "recruiter": .init(name: "Recruiter", symbol: "envelope.open.fill") { _ in "Invite someone who joins your club and shelves a book" },
         "buddy_read": .init(name: "Buddy read", symbol: "person.2.fill") { _ in "Finish a book within a week of a friend" },
         "founding_member": .init(name: "Founding member", symbol: "house.fill") { _ in "Join a club in its first month and stay a year" },
+        "pace_setter": .init(name: "Pace setter", symbol: "figure.run") { _ in "Be furthest along in the club read when the meeting starts" },
+        "photo_finish": .init(name: "Photo finish", symbol: "camera.fill") { _ in "Finish a club read within an hour of another member" },
+        "league_champion": .init(name: "League champion", symbol: "trophy.fill") { $0 == 1 ? "Finish a week on top of your friend league" : "Top your friend league for \(Achievements.plural($0, "week"))" },
+        "duelist": .init(name: "Duelist", symbol: "bolt.fill") { $0 == 1 ? "Win a duel" : "Win \(Achievements.plural($0, "duel"))" },
+        "good_sport": .init(name: "Good sport", symbol: "hand.thumbsup.fill") { _ in "Lose 5 duels and challenge someone again" },
+        "quest_party": .init(name: "Quest party", symbol: "flag.2.crossed.fill") { $0 == 1 ? "Help your club complete a quest" : "Help your club complete \(Achievements.plural($0, "quest"))" },
         "critic": .init(name: "Critic", symbol: "pencil.line") { $0 == 1 ? "Write your first review" : "Write \(Achievements.plural($0, "review"))" },
         "night_owl": .init(name: "Night owl", symbol: "moon.stars.fill") { _ in "Read between midnight and 4 am" },
         "early_bird": .init(name: "Early bird", symbol: "sunrise.fill") { _ in "Read between 4 and 6 am" },

@@ -9,6 +9,10 @@ import SwiftUI
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default).
 ///
+/// It doubles as the timing harness: `-showcaseLatency 90,1000` makes every answer wait like
+/// a network would (database ms, website ms), `-showcaseBooks 250` fills the Library, and the
+/// `perf-log` / `perf-library` scripts write what happened when to showcase-requests.log.
+///
 /// Nothing leaves the simulator: `ShowcaseURLProtocol` answers every http(s) request the
 /// app makes, the Supabase client points at an `.invalid` host, and the session is a fake
 /// token kept in memory. Release builds don't contain any of this.
@@ -16,6 +20,27 @@ enum Showcase {
     static func screen(from mode: String) -> String? {
         mode.hasPrefix("showcase-") ? String(mode.dropFirst("showcase-".count)) : nil
     }
+
+    private static func argument(_ name: String) -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    /// `-showcaseLatency <database ms>,<website ms>`: how long each answer waits, standing in
+    /// for the network when timing interactions (requests straight to the database are much
+    /// quicker than the ones that go through the website). Off by default.
+    static let latency: (database: Double, website: Double) = {
+        let parts = (argument("-showcaseLatency") ?? "").split(separator: ",").compactMap { Double($0) }
+        return (parts.first ?? 0, parts.count > 1 ? parts[1] : parts.first ?? 0)
+    }()
+
+    static func delay(for request: URLRequest) -> TimeInterval {
+        (request.url?.host == "showcase.invalid" ? latency.database : latency.website) / 1000
+    }
+
+    /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
+    static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0
 
     static var theme: String {
         let args = ProcessInfo.processInfo.arguments
@@ -85,6 +110,8 @@ struct ShowcaseRoot: View {
             LogProgressSheet(api: AuroraAPI(client: client), entry: entry) {}
         }
         .task {
+            // Timing marks from the app (Perf.mark) go to the log beside the requests.
+            Perf.sink = { ShowcaseRouter.log("PERF \($0)") }
             if ShowcaseDriver.scriptName != nil { ShowcaseDriver.enableAccessibility() }
             let defaults = UserDefaults.standard
             defaults.set(Showcase.theme, forKey: AppearancePrefs.themeKey)
@@ -116,7 +143,23 @@ final class ShowcaseURLProtocol: URLProtocol {
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
+    private var stopped = false
+
     override func startLoading() {
+        let delay = Showcase.delay(for: request)
+        guard delay > 0 else { return deliver() }
+        ShowcaseRouter.log("START \(request.httpMethod ?? "GET") \(request.url?.path ?? "")")
+        // Answer later on this same thread's run loop, as URLProtocol expects, without
+        // holding the thread: requests made together still wait together, as on a network.
+        let runLoop = CFRunLoopGetCurrent()
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [weak self] in
+            CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue) { self?.deliver() }
+            CFRunLoopWakeUp(runLoop)
+        }
+    }
+
+    private func deliver() {
+        guard !stopped else { return }
         let (status, body, headers) = ShowcaseRouter.respond(to: request)
         var allHeaders = ["Content-Type": "application/json"]
         allHeaders.merge(headers) { _, new in new }
@@ -126,14 +169,18 @@ final class ShowcaseURLProtocol: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    override func stopLoading() {}
+    override func stopLoading() { stopped = true }
 }
 
 enum ShowcaseRouter {
     private static let lock = NSLock()
     private static var store = ShowcaseFixtures.tables()
 
-    static func log(_ line: String) {
+    private static let startedAt = ProcessInfo.processInfo.systemUptime
+
+    /// Each line starts with the milliseconds since the first one, for timing.
+    static func log(_ text: String) {
+        let line = String(format: "%7.0f ", (ProcessInfo.processInfo.systemUptime - startedAt) * 1000) + text
         NSLog("[showcase] %@", line)
         let url = FileManager.default.temporaryDirectory.appending(path: "showcase-requests.log")
         let data = Data((line + "\n").utf8)

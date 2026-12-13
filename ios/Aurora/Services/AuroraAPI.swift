@@ -5,7 +5,7 @@ import Supabase
 struct ShelfEntry: Codable, Identifiable, Hashable {
     let id: UUID
     let bookId: UUID
-    let status: String
+    var status: String
     let format: String?
     let progressPercent: Double
     /// Size of the reader's own copy, remembered from earlier logs.

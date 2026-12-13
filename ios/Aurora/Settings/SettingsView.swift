@@ -32,6 +32,8 @@ struct SettingsView: View {
     @State private var savedProfile: EditableProfile?
     @State private var settings = AccountSettings.defaults
     @State private var goal: Int?
+    /// The weekly friend league is opt in; nil until it has loaded.
+    @State private var leagueJoined: Bool?
     @State private var loadError: String?
     @State private var profileError: String?
     @State private var settingsStatus: String?
@@ -240,12 +242,16 @@ struct SettingsView: View {
                 Text("Nobody").tag("nobody")
             }
             Toggle("Show when I'm reading", isOn: setting(\.showReadingNow))
+            if let leagueJoined {
+                Toggle("Join the weekly friend league", isOn: Binding(get: { leagueJoined }, set: { setLeagueJoined($0) }))
+            }
         } header: {
             Text("Privacy")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(privacyHint)
                 Text("While a book is open here, people who can see your reading get a green ring on your photo.")
+                Text("In the league, friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you.")
                 if let settingsStatus { Text(settingsStatus).foregroundStyle(Theme.danger) }
             }
         }
@@ -394,8 +400,22 @@ struct SettingsView: View {
                 settings.theme = UserDefaults.standard.string(forKey: AppearancePrefs.themeKey) ?? "system"
             }
             goal = loadedGoal
+            leagueJoined = try? await api.leagueJoined()
         } catch {
             loadError = "Couldn't load your settings. Close this and try again."
+        }
+    }
+
+    private func setLeagueJoined(_ joined: Bool) {
+        leagueJoined = joined
+        Task {
+            do {
+                try await api.setLeagueJoined(joined)
+                settingsStatus = nil
+            } catch {
+                leagueJoined = !joined
+                settingsStatus = "Couldn't save your settings. Check your connection."
+            }
         }
     }
 

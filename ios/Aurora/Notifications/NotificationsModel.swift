@@ -54,7 +54,7 @@ final class NotificationsModel {
         markLocally { n in
             if let clubBook { return ["reply", "discussion"].contains(n.kind) && n.data.clubBookId == clubBook }
             if let club { return n.clubId == club && !["reply", "discussion"].contains(n.kind) }
-            return friends && ["friend_request", "friend_accepted"].contains(n.kind)
+            return friends && (["friend_request", "friend_accepted"].contains(n.kind) || n.kind.hasPrefix("duel_"))
         }
         Task {
             try? await api.markNotificationsSeen(club: club, clubBook: clubBook, friends: friends)

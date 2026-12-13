@@ -85,10 +85,31 @@ enum ShowcaseFixtures {
             "rating": rating ?? NSNull(), "review": review ?? NSNull(), "review_has_spoilers": false, "moods": moods,
             "pace": NSNull(), "finished_on": finished ?? NSNull(), "spoiler_shield": true,
             "updated_at": ago(minutes: updated), "cover_url": NSNull(), "own_series_name": NSNull(),
-            "own_series_position": NSNull(), "book": book(b), "started_on": started ?? NSNull(),
+            "own_series_position": NSNull(), "book": book(b), "started_on": started ?? NSNull(), "stack_id": NSNull(),
             // For the book page's reviews: only rows with a rating or review count as reviewed.
             "reviewed_at": rating != nil || review != nil ? ago(minutes: updated) : NSNull(), "profile": person(user),
         ]
+    }
+
+    /// `-showcaseBooks <n>`: more finished books, spread over the last years, for timing a big Library.
+    static func extraEntries(_ count: Int) -> [[String: Any]] {
+        let authors = ["Mara Lindqvist", "Tobias Reed", "Ines Okafor", "Hal Brannigan", "Suri Venkat", "Odile Marchetti"]
+        return (0 ..< count).map { i -> [String: Any] in
+            let bookId = s(id(10_000 + i)), daysAgo = 40 + i * 6
+            let book: [String: Any] = [
+                "id": bookId, "title": "Shelf Book \(i + 1)", "authors": [authors[i % authors.count]], "cover_url": NSNull(),
+                "isbn13": NSNull(), "subtitle": NSNull(), "series_name": NSNull(), "series_position": NSNull(),
+                "series_count": NSNull(), "hardcover_series_id": NSNull(),
+            ]
+            return [
+                "id": s(id(20_000 + i)), "user_id": s(me), "book_id": bookId, "status": "finished", "format": "ebook",
+                "progress_percent": 100.0, "total_pages": 300 + i % 200, "total_seconds": NSNull(),
+                "rating": i % 3 == 0 ? NSNull() as Any : (6 + i % 5) as Any, "review": NSNull(), "review_has_spoilers": false, "moods": [String](),
+                "pace": NSNull(), "finished_on": day(-daysAgo), "spoiler_shield": true,
+                "updated_at": ago(minutes: Double(daysAgo) * 1440), "cover_url": NSNull(), "own_series_name": NSNull(),
+                "own_series_position": NSNull(), "book": book, "started_on": NSNull(), "stack_id": NSNull(),
+            ] as [String: Any]
+        }
     }
 
     static func authUser() -> [String: Any] {
@@ -111,7 +132,7 @@ enum ShowcaseFixtures {
             entry(eEmber, book: ember, status: "want_to_read", format: "ebook", percent: 0, updated: 60 * 72),
             entry(ePines, book: pines, status: "finished", format: "physical", percent: 100, pages: 296, rating: 8, finished: day(-9), started: day(-20), updated: 60 * 24 * 9),
             entry(eSalt, book: salt, status: "finished", format: "ebook", percent: 100, pages: 352, rating: 10, finished: day(-30), updated: 60 * 24 * 30),
-        ]
+        ] + extraEntries(Showcase.extraBooks)
         t["profiles"] = people.map { p in
             var row = person(p.0)
             row["bio"] = p.0 == me ? "Mysteries on the train, fantasy before bed." : NSNull()
@@ -389,6 +410,7 @@ enum ShowcaseFixtures {
         switch path {
         case "/api/v1/stats": return stats()
         case "/api/v1/whats-new": return ["items": [Any]()]
+        case "/api/v1/stacks": return ["names": [String: String]()]
         default:
             // /api/v1/books/<id>/details and /ratings, for the book page.
             let parts = path.split(separator: "/").map(String.init)

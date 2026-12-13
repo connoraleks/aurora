@@ -14,6 +14,8 @@ import { describeProgress } from "@/domain/progress";
 import { PollCard, isPollOpen } from "@/components/poll-card";
 import { describeInMyFormat } from "@/domain/chapters";
 import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
+import { ClubQuestBars, ClubSeals } from "@/components/league";
+import { getClubQuests } from "@/lib/competition";
 import { countOpenReports, getBookChapters, getClub, getClubLeaderboard, getClubRace, getClubWishlists, getMembersProgress, getPolls, getReadingNow, getRounds, getWishlistOverlap } from "@/lib/data";
 import { getClubInviteOptions, getClubPendingInvites } from "@/lib/club-invites";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -35,7 +37,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
   // One round of queries once the club is known (these used to run in four steps).
-  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites] =
+  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites, quests] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -50,6 +52,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       isAdmin ? countOpenReports(club.id) : Promise.resolve(0),
       isAdmin ? getClubInviteOptions(club.id) : Promise.resolve([]),
       isAdmin ? getClubPendingInvites(club.id) : Promise.resolve([]),
+      getClubQuests(club.id),
     ]);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
   const chapters = chapterData?.chapters ?? [];
@@ -79,6 +82,11 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   return (
     <>
       <PageHeader eyebrow={`Club · ${club.members.length} ${club.members.length === 1 ? "member" : "members"}`} title={club.name} description={club.description} />
+      {quests.some((q) => q.completed_at) && (
+        <div className="pb-8">
+          <ClubSeals quests={quests} />
+        </div>
+      )}
 
       {/* Four sections in the order a club runs: the book, the meeting, what is next, the people. */}
       <div className="flex flex-col gap-10">
@@ -160,7 +168,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                 </div>
               </div>
             )}
-
+            <ClubQuestBars quests={quests} />
           </CardBody>
         </Card>
       </section>

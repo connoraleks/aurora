@@ -39,6 +39,14 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var subjectType: String?
         /// Cheers on an achievement carry its key instead of a book.
         var achievementKey: String?
+        /// Duels: what decides it, how long, and how it ended for the person being told.
+        var metric: String?
+        var lengthDays: Int?
+        var result: String?
+        /// Club quests.
+        var questKind: String?
+        var target: Int?
+        var month: String?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
@@ -48,6 +56,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case nominationsPerMember = "nominations_per_member", question, status
             case fromVote = "from_vote", emoji, achievementKey = "achievement_key"
             case reason, subjectType = "subject_type"
+            case metric, lengthDays = "length_days", result
+            case questKind = "quest_kind", target, month
         }
     }
 
@@ -124,6 +134,20 @@ struct AppNotification: Codable, Identifiable, Hashable {
                 title: people <= 1 ? "\(emoji)\(actor) cheered your reading" : "\(emoji)\(actor) and \(others(people - 1)) cheered your reading",
                 body: d.bookTitle
             )
+        case "duel_challenge", "duel_accepted":
+            let what = Competition.duelTitle(metric: DuelMetric(rawValue: d.metric ?? "") ?? .pages, lengthDays: d.lengthDays ?? 7, bookTitle: d.bookTitle)
+            return kind == "duel_challenge"
+                ? Text(title: "\(actor) challenged you to a duel", body: "\(what). Accept or decline in Friends.")
+                : Text(title: "\(actor) accepted your duel", body: "\(what). It starts now.")
+        case "duel_result":
+            let title = d.result == "won" ? "You won your duel with \(actor)"
+                : d.result == "draw" ? "Your duel with \(actor) ended in a draw" : "Your duel with \(actor) is over"
+            return Text(title: title, body: d.result == "lost" ? "\(actor) took this one. Rematch?" : nil)
+        case "club_quest":
+            return Text(
+                title: "\(club) completed a quest",
+                body: Competition.questTitle(kind: d.questKind ?? "pages", month: d.month, target: d.target ?? 0, bookTitle: d.bookTitle)
+            )
         case "report":
             // Only for the people who run Book Worms.
             let about = d.subjectType == "user" ? "a person" : d.subjectType.map { "a \($0)" } ?? "something"
@@ -187,6 +211,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if people <= 1, let username = d.username { return .person(username) }
         case "cheer":
             if let bookId = d.bookId { return .book(bookId) }
+        case "duel_challenge", "duel_accepted", "duel_result":
+            return .league
         case "report":
             return .web("reports")
         default:
@@ -202,6 +228,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case person(String)
         case book(UUID)
         case friends
+        /// League and duels, a page under the Friends tab.
+        case league
         /// The Clubs tab itself (a club invite waits there).
         case clubs
         case list
@@ -213,7 +241,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
     static func destination(forPath path: String) -> Destination? {
         let parts = path.split(separator: "#").first.map { $0.split(separator: "/").map(String.init) } ?? []
         switch parts.first {
-        case "friends": return .friends
+        case "friends": return parts.count > 1 && parts[1].hasPrefix("league") ? .league : .friends
         case "notifications": return .list
         case "reports": return .web("reports")
         case "people": return parts.count > 1 ? .person(parts[1]) : .friends
@@ -262,8 +290,8 @@ struct NotifyPrefs: Equatable {
         ("replies", "Replies to you", "When someone answers your comment."),
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and cancelled meetings, and a reminder the day before."),
-        ("clubs", "Club news", "Votes, polls, the next club read, and new members (for admins)."),
-        ("friends", "Friends and invites", "Friend requests, invites to join a club, and when someone accepts your request."),
+        ("clubs", "Club news", "Votes, polls, the next club read, finished quests, and new members (for admins)."),
+        ("friends", "Friends and invites", "Friend requests, duels, invites to join a club, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
     ]
 

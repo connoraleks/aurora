@@ -13,6 +13,7 @@ import {
   type UserSettings,
 } from "@/domain/settings";
 import { cn } from "@/lib/cn";
+import { saveLeagueJoinedAction } from "../friends/league/actions";
 import { saveProfanityFilterAction, saveSettingsAction } from "./actions";
 
 /** Settings save as you change them; this shows "Saving…/Saved/error" next to the section. */
@@ -235,6 +236,36 @@ export function PrivacySettings({ initial }: { initial: UserSettings }) {
       />
       <p className="text-sm text-ink-muted">Your name, username, photo and bio are visible to people signed in to Book Worms.</p>
       {indicator}
+    </div>
+  );
+}
+
+/** The weekly friend league is opt in: one switch, here and on the league page. */
+export function LeagueSetting({ initial }: { initial: boolean }) {
+  const [joined, setJoined] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="flex flex-col gap-2">
+      <Toggle
+        label="Join the weekly friend league"
+        hint="Friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you."
+        checked={joined}
+        onChange={(on) => {
+          setJoined(on);
+          setError(null);
+          startTransition(async () => {
+            const result = await saveLeagueJoinedAction(on);
+            if (result.error) {
+              setJoined(!on);
+              setError(result.error);
+            }
+          });
+        }}
+      />
+      <p aria-live="polite" className={cn("h-5 text-sm", error ? "text-danger" : "text-ink-faint")}>
+        {pending ? "Saving…" : (error ?? "")}
+      </p>
     </div>
   );
 }

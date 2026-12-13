@@ -5,6 +5,11 @@ import SwiftUI
 struct FriendsView: View {
     let api: AuroraAPI
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
+    @Environment(DeepLinks.self) private var links
+    @State private var path = NavigationPath()
+    /// Your place in this week's league and your duels, for the card that opens them.
+    @State private var league = League()
+    @State private var duels: [Duel] = []
     @State private var overview = FriendsOverview()
     @State private var activity: [FriendActivity] = []
     /// Friends' new achievements, shown in the same timeline as their progress.
@@ -18,7 +23,7 @@ struct FriendsView: View {
     @State private var error: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Friends see your library and progress, even outside a club.")
@@ -27,6 +32,7 @@ struct FriendsView: View {
                     ReadingNowStrip(rows: readingNow)
                     findPeople
                     if !overview.incoming.isEmpty { requests }
+                    if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
                     activityCard
                     friendsCard
                     if !overview.blocked.isEmpty { blockedCard }
@@ -46,6 +52,12 @@ struct FriendsView: View {
             .refreshable { await load() }
             .task { if !loaded { await load() } }
             .task { notificationsModel?.seen(friends: true) }
+            // A duel notification or a "What's new" button: open the league page.
+            .onChange(of: links.pending, initial: true) { _, route in
+                guard route == .league else { return }
+                links.pending = nil
+                path = NavigationPath([LeagueRoute()])
+            }
             .task(id: query) { await search() }
             .errorAlert($error)
         }
@@ -192,9 +204,13 @@ struct FriendsView: View {
             async let a = api.friendActivity(friendIds: ids)
             async let r = api.readingNow(userIds: ids)
             async let ach = api.achievementFeed(userIds: ids)
+            async let leagueTask = api.league()
+            async let duelsTask = api.myDuels()
             activity = (try? await a) ?? []
             readingNow = (try? await r) ?? []
             achievements = (try? await ach) ?? []
+            if let board = try? await leagueTask { league = board }
+            if let mine = try? await duelsTask { duels = mine }
         } catch {
             if !loaded { self.error = "Couldn't load your friends. Pull to try again." }
         }
@@ -334,6 +350,9 @@ extension View {
         }
         .navigationDestination(for: BookRoute.self) { route in
             BookRouteView(api: api, bookId: route.bookId)
+        }
+        .navigationDestination(for: LeagueRoute.self) { route in
+            LeagueView(api: api, startsOnLastWeek: route.lastWeek)
         }
         .navigationDestination(for: ClubRoute.self) { route in
             switch route {

@@ -36,6 +36,10 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// The shelf percent last compared with this file, so each new value counts once.
     var lastNotedShelfPercent: Double?
 
+    /// The file in a linked folder this was copied from ("<folder id>/<path in folder>"),
+    /// so the folder's list knows it's already on the phone.
+    var sourceKey: String?
+
     /// Set for comics (CBZ, CBR converted at import, or PDF), read as page images by the
     /// comic reader. Nil for EPUBs.
     var comic: LocalComic?
