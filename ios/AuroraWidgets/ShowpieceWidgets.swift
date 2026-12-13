@@ -1,0 +1,331 @@
+import SwiftUI
+import WidgetKit
+
+// Widgets made to be looked at: the cover as a poster, the year as a bookshelf, and the
+// aurora sky. Each still opens the book or the Stats page.
+
+// MARK: - A. Cover poster
+
+struct CoverPosterWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "CoverPoster", intent: SelectBookIntent.self, provider: ReadingProvider()) { entry in
+            CoverPosterView(entry: entry)
+                .containerBackground(for: .widget) { PosterBackground(book: entry.book) }
+        }
+        .configurationDisplayName("Cover poster")
+        .description("Your book's cover, with a ribbon bookmark that grows as you read.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+/// The cover filling the widget (blurred and widened on medium, with the sharp cover on the side).
+struct PosterBackground: View {
+    let book: WidgetSnapshot.Book?
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        ZStack {
+            WidgetTheme.bg
+            if let book {
+                if let image = WidgetStore.coverImage(book.coverFile) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .blur(radius: family == .systemMedium ? 18 : 0)
+                        .opacity(family == .systemMedium ? 0.75 : 1)
+                } else {
+                    LinearGradient(colors: [book.tintColor, book.tintColor.opacity(0.35), WidgetTheme.bg], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
+        }
+    }
+}
+
+/// A silk ribbon bookmark hanging from the top edge, notched at the end.
+struct Ribbon: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY - rect.width * 0.7))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+struct CoverPosterView: View {
+    let entry: SnapshotEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            if let book = entry.book {
+                GeometryReader { geo in
+                    ZStack(alignment: .topLeading) {
+                        if family == .systemMedium {
+                            HStack {
+                                Spacer()
+                                WidgetCover(book: book, width: 88)
+                                    .padding(.trailing, 18)
+                            }
+                            .frame(maxHeight: .infinity)
+                        }
+                        // The ribbon: a quarter of the height at the start, the whole height at the end.
+                        Ribbon()
+                            .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.39, blue: 0.35), Color(red: 0.62, green: 0.22, blue: 0.22)], startPoint: .top, endPoint: .bottom))
+                            .frame(width: family == .systemSmall ? 15 : 18,
+                                   height: geo.size.height * (0.18 + 0.72 * min(max(book.percent, 0), 100) / 100))
+                            .shadow(color: .black.opacity(0.45), radius: 3, y: 2)
+                            .padding(.leading, family == .systemSmall ? 18 : 24)
+                            .widgetAccentable()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Spacer()
+                            Text(book.title)
+                                .font(WidgetTheme.display(family == .systemSmall ? 16 : 21))
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.85)
+                            Text(caption(book))
+                                .font(.system(size: 11))
+                                .foregroundStyle(WidgetTheme.inkMuted)
+                                .lineLimit(1)
+                        }
+                        .padding(family == .systemSmall ? 14 : 18)
+                        .frame(maxWidth: family == .systemMedium ? geo.size.width * 0.62 : .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .background(alignment: .bottom) {
+                            LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: geo.size.height * 0.55)
+                                .frame(width: geo.size.width)
+                                .offset(x: family == .systemMedium ? geo.size.width * 0.19 : 0)
+                        }
+                    }
+                }
+            } else {
+                SetupNote(text: entry.isSetUp ? "Nothing on the go. Start a book in Book Worms." : "Open Book Worms to see your book here.")
+                    .padding()
+            }
+        }
+        .foregroundStyle(WidgetTheme.ink)
+        .widgetURL(entry.book.map { AuroraLink.book($0.bookId) } ?? AuroraLink.home)
+    }
+
+    private func caption(_ book: WidgetSnapshot.Book) -> String {
+        if family == .systemSmall { return book.percentText }
+        return [book.authorLine.isEmpty ? nil : book.authorLine, book.percentText].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+// MARK: - B. The year as a bookshelf
+
+struct YearShelfWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "YearShelf", provider: SnapshotProvider()) { entry in
+            YearShelfView(entry: entry)
+                .containerBackground(for: .widget) {
+                    LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
+                }
+        }
+        .configurationDisplayName("Year bookshelf")
+        .description("Every book you finish this year adds a spine in its cover's colour.")
+        .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+struct YearShelfView: View {
+    let entry: SnapshotEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var rows: Int { family == .systemLarge ? 3 : 1 }
+    private let perRow = 16
+
+    var body: some View {
+        let finished = entry.snapshot?.finished ?? []
+        let goal = entry.snapshot?.goal
+        let capacity = rows * perRow
+        let shown = Array(finished.suffix(capacity - 1))
+        let current = entry.snapshot?.reading.first
+        let left = max(0, (goal?.target ?? 0) - finished.count)
+        // Spines, then the book you're reading (leaning), then outlines for the rest of the goal.
+        var items: [ShelfItem] = shown.enumerated().map { .spine($0.offset, $0.element) }
+        if let current { items.append(.reading(current)) }
+        items += Array(repeating: .empty, count: min(left, max(0, capacity - items.count)))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(String(entry.snapshot?.goal?.year ?? Calendar.current.component(.year, from: entry.date))) shelf")
+                    .font(WidgetTheme.display(17))
+                Spacer()
+                Text(goal.map { "\(finished.count) of \($0.target)" } ?? "\(finished.count) finished")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(WidgetTheme.inkMuted)
+            }
+            ForEach(0 ..< rows, id: \.self) { row in
+                let slice = Array(items.dropFirst(row * perRow).prefix(perRow))
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: 2) {
+                        ForEach(Array(slice.enumerated()), id: \.offset) { _, item in
+                            item.view
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    Plank()
+                }
+            }
+        }
+        .foregroundStyle(WidgetTheme.ink)
+        .widgetURL(AuroraLink.stats)
+    }
+}
+
+private enum ShelfItem {
+    case spine(Int, WidgetSnapshot.Spine)
+    case reading(WidgetSnapshot.Book)
+    case empty
+
+    @ViewBuilder var view: some View {
+        switch self {
+        case .spine(let index, let spine):
+            let seed = Int(WidgetCover.hue(for: spine.title) * 360) % 7 + index
+            RoundedRectangle(cornerRadius: 2)
+                .fill(Color(hex: spine.tint) ?? Color(hue: WidgetCover.hue(for: spine.title), saturation: 0.45, brightness: 0.5))
+                .overlay(alignment: .trailing) { Rectangle().fill(.black.opacity(0.25)).frame(width: 2) }
+                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
+                .frame(width: CGFloat(12 + seed % 5), height: nil)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.top, CGFloat(seed % 4) * 4)
+                .widgetAccentable()
+        case .reading(let book):
+            RoundedRectangle(cornerRadius: 2)
+                .fill(book.tintColor)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -8)
+                }
+                .frame(width: 15)
+                .padding(.top, 6)
+                .rotationEffect(.degrees(10), anchor: .bottomLeading)
+                .padding(.leading, 6)
+        case .empty:
+            RoundedRectangle(cornerRadius: 2)
+                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                .foregroundStyle(WidgetTheme.ink.opacity(0.25))
+                .frame(width: 13)
+                .padding(.top, 18)
+        }
+    }
+}
+
+private struct Plank: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 2)
+            .fill(LinearGradient(colors: [Color(red: 0.42, green: 0.29, blue: 0.2), Color(red: 0.24, green: 0.16, blue: 0.11)], startPoint: .top, endPoint: .bottom))
+            .frame(height: 6)
+            .shadow(color: .black.opacity(0.6), radius: 4, y: 3)
+    }
+}
+
+// MARK: - D. Aurora sky
+
+struct AuroraSkyWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "AuroraSky", provider: SnapshotProvider()) { entry in
+            AuroraSkyView(entry: entry)
+                .containerBackground(for: .widget) {
+                    LinearGradient(colors: [Color(red: 0.02, green: 0.03, blue: 0.06), Color(red: 0.05, green: 0.08, blue: 0.14)], startPoint: .top, endPoint: .bottom)
+                }
+        }
+        .configurationDisplayName("Aurora sky")
+        .description("The lights grow brighter the more you read today. Every book you finish this year is a star.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
+    }
+}
+
+struct AuroraSkyView: View {
+    let entry: SnapshotEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        let today = entry.rings.first { $0.key == "today" }
+        let glow = 0.18 + 0.82 * (today?.fraction ?? 0)
+        let stars = min(entry.snapshot?.finished?.count ?? entry.snapshot?.goal?.finished ?? 0, 80)
+        GeometryReader { geo in
+            ZStack(alignment: .bottomLeading) {
+                ForEach(0 ..< stars, id: \.self) { i in
+                    let p = Self.starPosition(i, in: geo.size)
+                    Circle()
+                        .fill(.white)
+                        .frame(width: i % 4 == 0 ? 3 : 2, height: i % 4 == 0 ? 3 : 2)
+                        .opacity(0.55 + Double(i % 3) * 0.15)
+                        .position(p)
+                }
+                ZStack {
+                    Ellipse().fill(Color(red: 0.37, green: 0.83, blue: 0.54))
+                        .frame(width: geo.size.width * 0.9, height: geo.size.height * 0.38)
+                        .offset(x: -geo.size.width * 0.18, y: -geo.size.height * 0.08)
+                        .rotationEffect(.degrees(-8))
+                    Ellipse().fill(Color(red: 0.48, green: 0.37, blue: 0.65))
+                        .frame(width: geo.size.width * 0.8, height: geo.size.height * 0.34)
+                        .offset(x: geo.size.width * 0.2, y: -geo.size.height * 0.14)
+                        .rotationEffect(.degrees(6))
+                    Ellipse().fill(WidgetTheme.auroraColors[0])
+                        .frame(width: geo.size.width * 0.5, height: geo.size.height * 0.22)
+                        .offset(x: geo.size.width * 0.32, y: geo.size.height * 0.02)
+                }
+                .blur(radius: 22)
+                .opacity(glow)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .widgetAccentable()
+                LinearGradient(colors: [.clear, Color(red: 0.02, green: 0.03, blue: 0.06).opacity(0.9)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: geo.size.height * 0.4)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(family == .systemSmall ? "Tonight" : "Tonight's aurora")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(caption(today: today, stars: stars))
+                        .font(.system(size: 11))
+                        .foregroundStyle(WidgetTheme.inkMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .padding(14)
+            }
+        }
+        .foregroundStyle(WidgetTheme.ink)
+        .widgetURL(AuroraLink.stats)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func caption(today: WidgetSnapshot.Ring?, stars: Int) -> String {
+        let pages = today.map { "\($0.value) of \($0.target) pages" } ?? "Read to light it up"
+        let books = "\(stars) \(stars == 1 ? "book" : "books") this year"
+        return family == .systemSmall ? pages : "\(pages) · \(books)"
+    }
+
+    /// Stable, spread-out star positions in the upper part of the sky.
+    static func starPosition(_ i: Int, in size: CGSize) -> CGPoint {
+        var x = UInt64(i &+ 1) &* 2_654_435_761
+        x ^= x >> 13
+        let fx = Double(x % 1000) / 1000
+        let fy = Double((x / 1000) % 1000) / 1000
+        return CGPoint(x: 6 + fx * (size.width - 12), y: 6 + fy * (size.height * 0.62))
+    }
+}
+
+#Preview("Poster small", as: .systemSmall) {
+    CoverPosterWidget()
+} timeline: {
+    SnapshotEntry(date: .now, snapshot: .sample)
+}
+
+#Preview("Shelf large", as: .systemLarge) {
+    YearShelfWidget()
+} timeline: {
+    SnapshotEntry(date: .now, snapshot: .sample)
+}
+
+#Preview("Aurora medium", as: .systemMedium) {
+    AuroraSkyWidget()
+} timeline: {
+    SnapshotEntry(date: .now, snapshot: .sample)
+}

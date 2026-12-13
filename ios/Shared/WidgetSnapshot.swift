@@ -11,15 +11,46 @@ struct WidgetSnapshot: Codable, Equatable {
         let title: String
         let authors: [String]
         /// 0–100.
-        let percent: Double
+        var percent: Double
         /// "4h 30m left", "120 pages left" (from the stats API).
-        let remaining: String?
+        var remaining: String?
         /// "Done by Saturday at your pace".
-        let finishText: String?
+        var finishText: String?
         /// File name inside the App Group's covers folder.
         let coverFile: String?
+        /// "physical", "ebook", "audiobook" or "comic" (nil in snapshots from older builds).
+        var format: String? = nil
+        /// The reader's copy: pages, or audiobook length in seconds (for the widget's log buttons).
+        var totalPages: Int? = nil
+        var totalSeconds: Int? = nil
+        /// The cover's average colour, "#RRGGBB" (for spines and glows).
+        var tint: String? = nil
 
         var authorLine: String { authors.joined(separator: ", ") }
+
+        /// The page the reader is on, from their percent and the copy's length.
+        var currentPage: Int? { totalPages.map { Int((percent / 100 * Double($0)).rounded()) } }
+        var currentSeconds: Int? { totalSeconds.map { Int((percent / 100 * Double($0)).rounded()) } }
+        var isAudio: Bool { format == "audiobook" }
+    }
+
+    /// One of the three daily rings ("today" in pages, "week" in days, "streak" in days).
+    struct Ring: Codable, Equatable {
+        let key: String
+        let label: String
+        var value: Int
+        let target: Int
+        let caption: String
+
+        var fraction: Double { target > 0 ? min(1, max(0, Double(value) / Double(target))) : 0 }
+        var closed: Bool { value >= target }
+    }
+
+    /// A book finished this year, for the bookshelf.
+    struct Spine: Codable, Equatable {
+        let title: String
+        /// "#RRGGBB".
+        let tint: String?
     }
 
     struct Goal: Codable, Equatable {
@@ -67,8 +98,14 @@ struct WidgetSnapshot: Codable, Equatable {
     var goal: Goal?
     var streak: Streak?
     var updatedAt: Date
+    /// Today, this week and streak, as on the Stats page (nil in snapshots from older builds).
+    var rings: [Ring]? = nil
+    /// Books finished this year, oldest first.
+    var finished: [Spine]? = nil
 
     static let empty = WidgetSnapshot(reading: [], goal: nil, streak: nil, updatedAt: .distantPast)
+
+    func ring(_ key: String) -> Ring? { rings?.first { $0.key == key } }
 
     func book(id: UUID?) -> Book? {
         guard let id else { return reading.first }

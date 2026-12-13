@@ -41,7 +41,11 @@ struct ContinueReadingView: View {
 
     private func small(_ book: WidgetSnapshot.Book) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetCover(book: book, width: 54)
+            HStack(alignment: .top) {
+                WidgetCover(book: book, width: 54)
+                Spacer(minLength: 4)
+                LogButton(book: book, compact: true)
+            }
             Spacer(minLength: 6)
             Text(book.title)
                 .font(WidgetTheme.display(13))
@@ -62,8 +66,8 @@ struct ContinueReadingView: View {
 
     private func medium(_ book: WidgetSnapshot.Book) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            WidgetCover(book: book, width: 88)
-            details(book, titleSize: 19)
+            WidgetCover(book: book, width: 78)
+            details(book, titleSize: 18, titleLines: 1)
         }
     }
 
@@ -73,15 +77,18 @@ struct ContinueReadingView: View {
                 WidgetCover(book: book, width: 112)
                 details(book, titleSize: 22)
             }
-            .frame(height: 168)
+            .frame(height: 176)
             if !entry.otherBooks.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("ALSO READING")
                         .font(WidgetTheme.overline)
                         .tracking(1.2)
-                        .foregroundStyle(WidgetTheme.inkFaint)
+                        .foregroundStyle(WidgetTheme.inkMuted)
                     ForEach(entry.otherBooks.prefix(3)) { other in
-                        Link(destination: AuroraLink.book(other.bookId)) { row(other) }
+                        HStack(spacing: 10) {
+                            Link(destination: AuroraLink.book(other.bookId)) { row(other) }
+                            LogButton(book: other, compact: true)
+                        }
                     }
                 }
             }
@@ -89,15 +96,19 @@ struct ContinueReadingView: View {
         }
     }
 
-    private func details(_ book: WidgetSnapshot.Book, titleSize: CGFloat) -> some View {
+    private func details(_ book: WidgetSnapshot.Book, titleSize: CGFloat, titleLines: Int = 2) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("READING NOW")
-                .font(WidgetTheme.overline)
-                .tracking(1.2)
-                .foregroundStyle(WidgetTheme.inkFaint)
+            HStack {
+                Text("READING NOW")
+                    .font(WidgetTheme.overline)
+                    .tracking(1.2)
+                    .foregroundStyle(WidgetTheme.inkMuted)
+                Spacer(minLength: 4)
+                StreakChip(streak: entry.streak)
+            }
             Text(book.title)
                 .font(WidgetTheme.display(titleSize))
-                .lineLimit(2)
+                .lineLimit(titleLines)
                 .minimumScaleFactor(0.85)
             if !book.authorLine.isEmpty {
                 Text(book.authorLine)
@@ -105,7 +116,7 @@ struct ContinueReadingView: View {
                     .foregroundStyle(WidgetTheme.inkMuted)
                     .lineLimit(1)
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
             HStack {
                 Text(book.percentText).fontWeight(.semibold)
                 Spacer()
@@ -115,6 +126,17 @@ struct ContinueReadingView: View {
             }
             .font(.system(size: 11))
             AuroraBar(percent: book.percent).padding(.top, 2)
+            HStack(spacing: 6) {
+                LogButton(book: book)
+                Link(destination: AuroraLink.book(book.bookId)) {
+                    Text("Log…")
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                }
+            }
+            .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

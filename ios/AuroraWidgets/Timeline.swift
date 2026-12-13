@@ -114,7 +114,8 @@ extension WidgetSnapshot {
     static let sample = WidgetSnapshot(
         reading: [
             Book(id: UUID(), bookId: UUID(), title: "Saltwater Hymns", authors: ["Ada Okafor"], percent: 41,
-                 remaining: "4h 30m left", finishText: "Done by Saturday at your pace", coverFile: nil),
+                 remaining: "200 pages left", finishText: "Done by Saturday at your pace", coverFile: nil,
+                 format: "physical", totalPages: 340),
             Book(id: UUID(), bookId: UUID(), title: "The Long Quiet", authors: ["M. Hale"], percent: 64,
                  remaining: "2h 10m left", finishText: nil, coverFile: nil),
             Book(id: UUID(), bookId: UUID(), title: "Fern Country", authors: ["J. Ruiz"], percent: 12,
@@ -122,6 +123,15 @@ extension WidgetSnapshot {
         ],
         goal: Goal(year: 2026, target: 24, finished: 18, paceText: "Right on track"),
         streak: Streak(current: 12, atRisk: false, day: Streak.dayFormatter.string(from: Date())),
-        updatedAt: Date()
+        updatedAt: Date(),
+        rings: [
+            Ring(key: "today", label: "Today", value: 14, target: 20, caption: "14 of 20 pages"),
+            Ring(key: "week", label: "This week", value: 4, target: 5, caption: "4 of 5 days"),
+            Ring(key: "streak", label: "Streak", value: 12, target: 14, caption: "12 of 14 days"),
+        ],
+        finished: ["Night Orchard", "Iron Gardens", "Salt and Silver", "The Lantern Year", "Paper Moons", "Low Tide",
+                   "A House of Rooks", "Glasswork", "Field Notes", "The Quiet Engine", "Ember Street", "North of Here",
+                   "Small Hours", "Brightwater", "The Cartographer", "Wild Thyme", "Second Winter", "Ashes & Ink"]
+            .map { Spine(title: $0, tint: nil) }
     )
 }

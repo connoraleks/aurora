@@ -21,6 +21,8 @@ enum WidgetStore {
     static var isAvailable: Bool { container != nil }
 
     private static var snapshotURL: URL? { container?.appendingPathComponent("widget-snapshot.json") }
+    /// Logs made from a widget that haven't reached the server yet (see `WidgetActions`).
+    static var pendingURL: URL? { container?.appendingPathComponent("widget-pending-logs.json") }
     static var coversDirectory: URL? { container?.appendingPathComponent("WidgetCovers", isDirectory: true) }
 
     static func read() -> WidgetSnapshot? {
@@ -32,7 +34,8 @@ enum WidgetStore {
     @discardableResult
     static func write(_ snapshot: WidgetSnapshot) -> Bool {
         guard let url = snapshotURL else { return false }
-        if let current = read(), current.reading == snapshot.reading, current.goal == snapshot.goal, current.streak == snapshot.streak {
+        if let current = read(), current.reading == snapshot.reading, current.goal == snapshot.goal, current.streak == snapshot.streak,
+           current.rings == snapshot.rings, current.finished == snapshot.finished {
             return false
         }
         guard let data = try? encoder.encode(snapshot) else { return false }
@@ -45,13 +48,27 @@ enum WidgetStore {
         return UIImage(contentsOfFile: dir.appendingPathComponent(file).path)
     }
 
-    private static let encoder: JSONEncoder = {
+    static func readPending() -> [WidgetLog] {
+        guard let url = pendingURL, let data = try? Data(contentsOf: url) else { return [] }
+        return (try? decoder.decode([WidgetLog].self, from: data)) ?? []
+    }
+
+    static func writePending(_ logs: [WidgetLog]) {
+        guard let url = pendingURL else { return }
+        if logs.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+        } else if let data = try? encoder.encode(logs) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    static let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.dateEncodingStrategy = .iso8601
         return e
     }()
 
-    private static let decoder: JSONDecoder = {
+    static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601
         return d

@@ -52,7 +52,13 @@ struct MainTabView: View {
         .task(id: shelf.version) { await WidgetSync.update(shelf: shelf, library: library) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { Task { await WidgetSync.update(shelf: shelf, library: library) } }
-            if phase == .active { Task { await shelf.load() } }
+            if phase == .active {
+                Task {
+                    // Logs made from a widget while the app couldn't save them.
+                    await WidgetActions.flush()
+                    await shelf.load()
+                }
+            }
         }
         .onChange(of: links.pending, initial: true) { _, route in
             switch route {

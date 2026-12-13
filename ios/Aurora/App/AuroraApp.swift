@@ -54,7 +54,10 @@ struct AppServices {
                 auth: .init(redirectToURL: URL(string: "aurora://auth-callback"), emitLocalSessionAsInitialSession: true)
             )
         )
-        return AppServices(auth: AuthModel(client: client), library: LibraryStore(), sessions: SessionLog(), api: AuroraAPI(client: client))
+        let api = AuroraAPI(client: client)
+        // Widget + buttons run in the app (see WidgetActions); they save through this client.
+        WidgetSync.connect(api: api)
+        return AppServices(auth: AuthModel(client: client), library: LibraryStore(), sessions: SessionLog(), api: api)
     }
 }
 
