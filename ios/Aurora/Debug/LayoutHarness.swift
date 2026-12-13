@@ -9,6 +9,7 @@ import SwiftUI
 ///   push:    the profile pushed inside the account sheet (the fix)
 ///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
 ///            (one big day, two small ones, nothing today, behind on a yearly goal)
+///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -33,7 +34,13 @@ struct LayoutHarnessView: View {
     @State private var showsAccount = false
 
     var body: some View {
-        if mode == "week" { WeekHarness() } else { sheetHarness }
+        if let screen = Showcase.screen(from: mode) {
+            ShowcaseRoot(screen: screen)
+        } else if mode == "week" {
+            WeekHarness()
+        } else {
+            sheetHarness
+        }
     }
 
     private var sheetHarness: some View {

@@ -1,0 +1,283 @@
+#if DEBUG
+import Foundation
+import Supabase
+import SwiftUI
+
+/// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
+/// served in-process, for the website's showcase screenshots and clips. Launch with
+/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, reader)
+/// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
+/// and optionally `-showcaseTheme paper` (Night is the default).
+///
+/// Nothing leaves the simulator: `ShowcaseURLProtocol` answers every http(s) request the
+/// app makes, the Supabase client points at an `.invalid` host, and the session is a fake
+/// token kept in memory. Release builds don't contain any of this.
+enum Showcase {
+    static func screen(from mode: String) -> String? {
+        mode.hasPrefix("showcase-") ? String(mode.dropFirst("showcase-".count)) : nil
+    }
+
+    static var theme: String {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-showcaseTheme"), i + 1 < args.count else { return "night" }
+        return args[i + 1]
+    }
+
+    @MainActor
+    static func makeClient() -> SupabaseClient {
+        URLProtocol.registerClass(ShowcaseURLProtocol.self)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ShowcaseURLProtocol.self]
+        return SupabaseClient(
+            supabaseURL: URL(string: "https://showcase.invalid")!,
+            supabaseKey: "showcase",
+            options: SupabaseClientOptions(
+                auth: .init(storage: MemoryAuthStorage(), emitLocalSessionAsInitialSession: true),
+                global: .init(session: URLSession(configuration: config))
+            )
+        )
+    }
+
+    /// An unsigned token the client only reads the expiry from.
+    static var accessToken: String {
+        func b64(_ s: String) -> String {
+            Data(s.utf8).base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
+        let exp = Int(Date().timeIntervalSince1970) + 7 * 86_400
+        return b64(#"{"alg":"HS256","typ":"JWT"}"#) + "." +
+            b64(#"{"sub":"\#(ShowcaseFixtures.me.uuidString.lowercased())","exp":\#(exp),"role":"authenticated"}"#) + ".showcase"
+    }
+}
+
+private final class MemoryAuthStorage: AuthLocalStorage, @unchecked Sendable {
+    private var values: [String: Data] = [:]
+    private let lock = NSLock()
+    func store(key: String, value: Data) throws { lock.withLock { values[key] = value } }
+    func retrieve(key: String) throws -> Data? { lock.withLock { values[key] } }
+    func remove(key: String) throws { _ = lock.withLock { values.removeValue(forKey: key) } }
+}
+
+/// Signs in with the fake session, then shows the app's real root and opens the screen.
+struct ShowcaseRoot: View {
+    let screen: String
+    @State private var client = Showcase.makeClient()
+    @State private var auth: AuthModel?
+    @State private var library = LibraryStore()
+    @State private var sessions = SessionLog()
+    @State private var links = DeepLinks()
+    @State private var logEntry: ShelfEntry?
+
+    var body: some View {
+        Group {
+            if let auth {
+                RootView(api: AuroraAPI(client: client))
+                    .environment(auth)
+                    .environment(library)
+                    .environment(sessions)
+                    .environment(links)
+            } else {
+                Theme.bg.ignoresSafeArea()
+            }
+        }
+        // The log sheet on the audiobook, as Home's "Log progress" opens it.
+        .sheet(item: $logEntry) { entry in
+            LogProgressSheet(api: AuroraAPI(client: client), entry: entry) {}
+        }
+        .task {
+            if ShowcaseDriver.scriptName != nil { ShowcaseDriver.enableAccessibility() }
+            let defaults = UserDefaults.standard
+            defaults.set(Showcase.theme, forKey: AppearancePrefs.themeKey)
+            defaults.set(true, forKey: "onboarded.\(ShowcaseFixtures.me.uuidString)")
+            defaults.set(true, forKey: "aurora.push.promptDismissed")
+            defaults.set(true, forKey: "home.gettingStarted.dismissed")
+            ShowcaseBook.install(in: library, entryId: ShowcaseFixtures.eLantern, bookId: ShowcaseFixtures.lantern, percent: 42)
+            _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
+            auth = AuthModel(client: client)
+            try? await Task.sleep(for: .milliseconds(900))
+            if let route = ShowcaseFixtures.route(for: screen) { links.pending = route }
+            if screen == "log" {
+                try? await Task.sleep(for: .milliseconds(600))
+                logEntry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eOrchard)
+            }
+            if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.script(named: name)) }
+        }
+    }
+}
+
+/// Answers every request from the fixtures: a small PostgREST (eq / neq / in / is filters,
+/// order, limit, single-object reads), RPCs, the website's /api/v1 and Supabase auth.
+final class ShowcaseURLProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool {
+        guard let scheme = request.url?.scheme else { return false }
+        return scheme == "http" || scheme == "https"
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let (status, body, headers) = ShowcaseRouter.respond(to: request)
+        var allHeaders = ["Content-Type": "application/json"]
+        allHeaders.merge(headers) { _, new in new }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: allHeaders)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+enum ShowcaseRouter {
+    private static let lock = NSLock()
+    private static var store = ShowcaseFixtures.tables()
+
+    static func log(_ line: String) {
+        NSLog("[showcase] %@", line)
+        let url = FileManager.default.temporaryDirectory.appending(path: "showcase-requests.log")
+        let data = Data((line + "\n").utf8)
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: url)
+        }
+    }
+
+    static func respond(to request: URLRequest) -> (Int, Data, [String: String]) {
+        guard let url = request.url else { return (400, Data(), [:]) }
+        let method = request.httpMethod ?? "GET"
+        let path = url.path
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let body = request.httpBody ?? request.httpBodyStream.map(readStream)
+        let wantsObject = request.value(forHTTPHeaderField: "Accept")?.contains("vnd.pgrst.object") == true
+
+        if path.hasPrefix("/auth/v1/user") {
+            return (200, json(ShowcaseFixtures.authUser()), [:])
+        }
+        if path.hasPrefix("/auth/v1/") {
+            log("AUTH \(method) \(path)")
+            return (200, json([String: Any]()), [:])
+        }
+        if path.hasPrefix("/rest/v1/rpc/") {
+            let name = String(path.dropFirst("/rest/v1/rpc/".count))
+            let params = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            if let value = ShowcaseFixtures.rpc(name, params: params) {
+                log("RPC \(name) ok")
+                return (200, json(value), [:])
+            }
+            log("RPC \(name) MISSING params=\(params)")
+            return (200, Data("null".utf8), [:])
+        }
+        if path.hasPrefix("/rest/v1/") {
+            let table = String(path.dropFirst("/rest/v1/".count))
+            let select = items.first { $0.name == "select" }?.value ?? ""
+            if method != "GET" && method != "HEAD" {
+                return write(table: table, method: method, items: items, body: body, wantsObject: wantsObject)
+            }
+            let rows = query(table: table, items: items)
+            if method == "HEAD", let count = ShowcaseFixtures.headCount(table: table, items: items) {
+                return (200, Data(), ["Content-Range": "*/\(count)"])
+            }
+            log("GET \(table) -> \(rows.count) select=\(select) filters=\(filters(items))")
+            let headers = ["Content-Range": rows.isEmpty ? "*/0" : "0-\(rows.count - 1)/\(rows.count)"]
+            if wantsObject {
+                guard let first = rows.first else { return (406, json(["message": "no rows", "code": "PGRST116"]), headers) }
+                return (200, json(first), headers)
+            }
+            return (200, json(rows), headers)
+        }
+        if let value = ShowcaseFixtures.web(path: path, items: items, method: method) {
+            log("WEB \(method) \(path) ok")
+            return (200, json(value), [:])
+        }
+        log("UNHANDLED \(method) \(url.absoluteString)")
+        return (404, json(["error": "not in the showcase fixtures"]), [:])
+    }
+
+    private static func filters(_ items: [URLQueryItem]) -> String {
+        items.filter { !["select", "order", "limit", "offset"].contains($0.name) }.map { "\($0.name)=\($0.value ?? "")" }.joined(separator: "&")
+    }
+
+    static func query(table: String, items: [URLQueryItem]) -> [[String: Any]] {
+        var rows = lock.withLock { store[table] ?? [] }
+        for item in items {
+            guard let value = item.value, !["select", "order", "limit", "offset", "or", "and"].contains(item.name), !item.name.contains(".") else { continue }
+            rows = rows.filter { row in
+                guard let field = row[item.name] else { return true }
+                return matches(field, value)
+            }
+        }
+        if let order = items.first(where: { $0.name == "order" })?.value {
+            let parts = order.split(separator: ",").first.map { $0.split(separator: ".").map(String.init) } ?? []
+            if let key = parts.first, !key.contains("(") {
+                let descending = parts.contains("desc")
+                rows.sort { a, b in
+                    let x = string(a[key]), y = string(b[key])
+                    return descending ? x > y : x < y
+                }
+            }
+        }
+        if let limit = items.first(where: { $0.name == "limit" })?.value.flatMap(Int.init) { rows = Array(rows.prefix(limit)) }
+        return rows
+    }
+
+    private static func matches(_ field: Any, _ filter: String) -> Bool {
+        var f = filter
+        var negate = false
+        if f.hasPrefix("not.") { negate = true; f.removeFirst(4) }
+        let result: Bool
+        if f.hasPrefix("eq.") {
+            result = string(field).lowercased() == String(f.dropFirst(3)).lowercased()
+        } else if f.hasPrefix("neq.") {
+            result = string(field).lowercased() != String(f.dropFirst(4)).lowercased()
+        } else if f.hasPrefix("in.(") {
+            let list = f.dropFirst(4).dropLast().split(separator: ",").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")).lowercased() }
+            result = list.contains(string(field).lowercased())
+        } else if f == "is.null" {
+            result = field is NSNull
+        } else {
+            result = true
+        }
+        return negate ? !result : result
+    }
+
+    private static func string(_ value: Any?) -> String {
+        switch value {
+        case let s as String: s
+        case let n as NSNumber: n.stringValue
+        case let u as UUID: u.uuidString
+        default: ""
+        }
+    }
+
+    /// Inserts and updates change the fixtures, so a logged page shows up when the screen reloads.
+    private static func write(table: String, method: String, items: [URLQueryItem], body: Data?, wantsObject: Bool) -> (Int, Data, [String: String]) {
+        let object = body.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+        log("WRITE \(method) \(table) \(filters(items)) body=\(body.flatMap { String(data: $0, encoding: .utf8) } ?? "")")
+        let result: [[String: Any]] = lock.withLock {
+            ShowcaseFixtures.apply(method: method, table: table, filters: items, body: object, store: &store)
+        }
+        if wantsObject { return (result.isEmpty ? 201 : 200, json(result.first ?? [:]), [:]) }
+        return (201, json(result), [:])
+    }
+
+    private static func readStream(_ stream: InputStream) -> Data {
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let n = stream.read(&buffer, maxLength: buffer.count)
+            if n <= 0 { break }
+            data.append(buffer, count: n)
+        }
+        return data
+    }
+
+    static func json(_ value: Any) -> Data {
+        (try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])) ?? Data("null".utf8)
+    }
+}
+#endif
