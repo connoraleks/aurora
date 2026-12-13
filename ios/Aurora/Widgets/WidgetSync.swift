@@ -19,9 +19,10 @@ enum WidgetSync {
         for entry in shelf.reading.prefix(6) {
             let estimate = stats?.estimate(for: entry.id)
             let local = library.books.first { $0.shelfEntryId == entry.id }
-            let cover = await storeCover(for: entry, local: local, library: library)
-            let tint = await tint(for: entry, coverFile: cover)
-            let spineTint = await spineTint(for: entry, coverFile: cover)
+            let source = coverSource(own: entry.ownCoverUrl, localFile: local?.coverFileName, book: entry.book.coverUrl)
+            let cover = await storeCover(for: entry, source: source, local: local, library: library)
+            let tint = await tint(for: entry, source: source, coverFile: cover)
+            let spineTint = await spineTint(for: entry, source: source, coverFile: cover)
             books.append(.init(
                 id: entry.id,
                 bookId: entry.bookId,
@@ -52,7 +53,7 @@ enum WidgetSync {
             .sorted { ($0.finishedOn ?? "") < ($1.finishedOn ?? "") }
             .suffix(60)
         for entry in finishedThisYear {
-            finished.append(.init(title: entry.book.title, tint: await spineTint(for: entry, coverFile: nil)))
+            finished.append(.init(title: entry.book.title, tint: await spineTint(for: entry, source: entry.coverUrl, coverFile: nil)))
         }
         var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished)
         snapshot.days = stats?.lastSevenDays.map { .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent) }
@@ -98,20 +99,22 @@ enum WidgetSync {
 
     private static let tintsKey = "widgetCoverTints"
 
-    /// The cover's average colour as "#RRGGBB" (for glows), worked out once per book and remembered.
-    private static func tint(for entry: ShelfEntry, coverFile: String?) async -> String? {
-        await colour(for: entry, coverFile: coverFile, cacheKey: tintsKey, from: averageHex)
+    /// The cover's average colour as "#RRGGBB" (for glows), worked out once per cover and remembered.
+    private static func tint(for entry: ShelfEntry, source: String?, coverFile: String?) async -> String? {
+        await colour(for: entry, source: source, coverFile: coverFile, cacheKey: tintsKey, from: averageHex)
     }
 
     private static let spineTintsKey = "widgetSpineTints"
 
     /// The cover's main colour as "#RRGGBB" (for its spine on the bookshelf), remembered the same way.
-    private static func spineTint(for entry: ShelfEntry, coverFile: String?) async -> String? {
-        await colour(for: entry, coverFile: coverFile, cacheKey: spineTintsKey, from: spineHex)
+    private static func spineTint(for entry: ShelfEntry, source: String?, coverFile: String?) async -> String? {
+        await colour(for: entry, source: source, coverFile: coverFile, cacheKey: spineTintsKey, from: spineHex)
     }
 
-    private static func colour(for entry: ShelfEntry, coverFile: String?, cacheKey: String, from: (UIImage) -> String?) async -> String? {
-        let key = entry.bookId.uuidString.lowercased()
+    /// Remembered per book AND per picture, so choosing other cover art recolours its spine and glow.
+    private static func colour(for entry: ShelfEntry, source: String?, coverFile: String?, cacheKey: String, from: (UIImage) -> String?) async -> String? {
+        guard let source else { return nil }
+        let key = coverKey(bookId: entry.bookId, source: source)
         var cache = UserDefaults.standard.dictionary(forKey: cacheKey) as? [String: String] ?? [:]
         if let hex = cache[key] { return hex }
         var image = WidgetStore.coverImage(coverFile)
@@ -166,14 +169,36 @@ enum WidgetSync {
         return String(format: "#%02X%02X%02X", r, g, b)
     }
 
-    /// Saves a downsized cover for the book into the App Group, once. Returns its file name.
-    private static func storeCover(for entry: ShelfEntry, local: LocalBook?, library: LibraryStore) async -> String? {
-        guard let dir = WidgetStore.coversDirectory else { return nil }
-        let name = "\(entry.bookId.uuidString.lowercased()).jpg"
+    /// Which picture a copy's cover is, as the app shows it: the reader's own pick first, then the
+    /// book file's cover (an imported EPUB or comic), then the book's. Nil when there's none.
+    nonisolated static func coverSource(own: String?, localFile: String?, book: String?) -> String? {
+        if let own, !own.isEmpty { return own }
+        if let localFile, !localFile.isEmpty { return "file:" + localFile }
+        if let book, !book.isEmpty { return book }
+        return nil
+    }
+
+    /// A name for one book's one picture: a new picture (other cover art chosen, or a cover fixed
+    /// on the server) gets a new name, so the widgets never keep showing the old one.
+    nonisolated static func coverKey(bookId: UUID, source: String) -> String {
+        // FNV-1a: short, and the same on every launch (Swift's own hashValue isn't).
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in source.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
+        }
+        return "\(bookId.uuidString.lowercased())-\(String(hash, radix: 16))"
+    }
+
+    /// Saves a downsized copy of the cover into the App Group, once per picture. Returns its file name.
+    private static func storeCover(for entry: ShelfEntry, source: String?, local: LocalBook?, library: LibraryStore) async -> String? {
+        guard let dir = WidgetStore.coversDirectory, let source else { return nil }
+        let name = coverKey(bookId: entry.bookId, source: source) + ".jpg"
         let url = dir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) { return name }
-        var image = local.flatMap { library.coverImage(for: $0) }
-        if image == nil, let remote = entry.coverUrl.flatMap(URL.init) {
+        var image: UIImage?
+        if source.hasPrefix("file:") { image = local.flatMap { library.coverImage(for: $0) } }
+        if image == nil, let remote = (source.hasPrefix("file:") ? entry.book.coverUrl : source).flatMap(URL.init) {
             image = await CoverLoader.image(for: remote)
         }
         guard let image, let data = downsized(image).jpegData(compressionQuality: 0.82) else { return nil }

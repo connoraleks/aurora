@@ -260,6 +260,24 @@ final class SpineColourTests: XCTestCase {
     }
 }
 
+final class WidgetCoverTests: XCTestCase {
+    func testTheReadersOwnCoverWinsThenTheFilesThenTheBooks() {
+        XCTAssertEqual(WidgetSync.coverSource(own: "https://x/pick.jpg", localFile: "abc.jpg", book: "https://x/book.jpg"), "https://x/pick.jpg")
+        XCTAssertEqual(WidgetSync.coverSource(own: nil, localFile: "abc.jpg", book: "https://x/book.jpg"), "file:abc.jpg")
+        XCTAssertEqual(WidgetSync.coverSource(own: nil, localFile: nil, book: "https://x/book.jpg"), "https://x/book.jpg")
+        XCTAssertNil(WidgetSync.coverSource(own: "", localFile: nil, book: nil))
+    }
+
+    func testChoosingOtherCoverArtGivesTheWidgetANewFile() {
+        let book = UUID()
+        let old = WidgetSync.coverKey(bookId: book, source: "https://x/book.jpg")
+        XCTAssertEqual(old, WidgetSync.coverKey(bookId: book, source: "https://x/book.jpg"), "the same picture keeps its name")
+        XCTAssertNotEqual(old, WidgetSync.coverKey(bookId: book, source: "https://x/pick.jpg"))
+        XCTAssertNotEqual(old, WidgetSync.coverKey(bookId: UUID(), source: "https://x/book.jpg"))
+        XCTAssertTrue(old.hasPrefix(book.uuidString.lowercased() + "-"))
+    }
+}
+
 final class DeepLinkTests: XCTestCase {
     func testRoutesWidgetLinks() {
         let id = UUID()
