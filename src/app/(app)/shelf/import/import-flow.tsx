@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
-import { applyOptions, ImportFileError, parseExport, summarize, type ImportOptions, type ImportRow } from "@/domain/imports";
+import { applyOptions, ImportFileError, NOT_AN_EXPORT, parseExport, SOURCE_LABEL, summarize, type ImportOptions, type ImportRow, type ImportSource } from "@/domain/imports";
 import { finishImportAction, importChunkAction, startImportAction } from "./actions";
 
 const CHUNK = 20;
@@ -13,16 +13,58 @@ const MAX_BYTES = 20 * 1024 * 1024;
 
 type Stage =
   | { kind: "pick" }
-  | { kind: "ready"; fileName: string; rows: ImportRow[]; skipped: number }
+  | { kind: "ready"; source: ImportSource; fileName: string; rows: ImportRow[]; skipped: number }
   | { kind: "running"; done: number; total: number }
   | { kind: "done"; added: number; merged: number; unsure: number; failed: number };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-/** Goodreads export → summary and choices → import in small batches with a progress bar. */
-export function GoodreadsImport() {
+const SOURCES: ImportSource[] = ["goodreads", "storygraph", "hardcover"];
+
+const link = (href: string, text: string) => (
+  <a href={href} target="_blank" rel="noreferrer" className="underline hover:text-ink">
+    {text}
+  </a>
+);
+
+/** How to get the export file out of each site. */
+const STEPS: Record<ImportSource, ReactNode[]> = {
+  goodreads: [
+    <>
+      On a computer or your phone&apos;s browser, open {link("https://www.goodreads.com/review/import", "Goodreads' Import and export page")}.
+      (The Goodreads app can&apos;t export.)
+    </>,
+    <>
+      Choose <span className="text-ink">Export Library</span>. Goodreads can take a few minutes to make the file.
+    </>,
+    <>When the download link appears, save the file, then choose it below.</>,
+  ],
+  storygraph: [
+    <>
+      On {link("https://app.thestorygraph.com", "The StoryGraph")}, open your profile menu and choose{" "}
+      <span className="text-ink">Manage Account</span>.
+    </>,
+    <>
+      Near the bottom, choose <span className="text-ink">Export StoryGraph Library</span> and generate the export.
+    </>,
+    <>When the file is ready, save it, then choose it below.</>,
+  ],
+  hardcover: [
+    <>
+      Sign in to Hardcover and open {link("https://hardcover.app/account/exports", "your account's Exports page")}.
+    </>,
+    <>
+      Choose <span className="text-ink">CSV Export</span>, then <span className="text-ink">Generate Export</span>.
+    </>,
+    <>When the export is ready, download the file, then choose it below.</>,
+  ],
+};
+
+/** Pick a site → its export file → summary and choices → import in small batches with a progress bar. */
+export function ExportImport() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const [from, setFrom] = useState<ImportSource>("goodreads");
   const [stage, setStage] = useState<Stage>({ kind: "pick" });
   const [error, setError] = useState<string | null>(null);
   const [options, setOptions] = useState<ImportOptions>({ wantToRead: true, reviews: true });
@@ -32,20 +74,22 @@ export function GoodreadsImport() {
     event.target.value = "";
     if (!file) return;
     setError(null);
-    if (file.size > MAX_BYTES) return setError("That file is too big to be a Goodreads export.");
+    if (file.size > MAX_BYTES) return setError("That file is too big to be a library export.");
     try {
       const parsed = parseExport(await file.text());
       if (parsed.rows.length === 0) return setError("That export has no books in it.");
-      setStage({ kind: "ready", fileName: file.name, rows: parsed.rows, skipped: parsed.skipped });
+      // The file says where it's from, whichever site's steps were showing.
+      setFrom(parsed.source);
+      setStage({ kind: "ready", source: parsed.source, fileName: file.name, rows: parsed.rows, skipped: parsed.skipped });
     } catch (e) {
-      setError(e instanceof ImportFileError ? e.message : "Couldn't read that file. Choose the .csv file Goodreads gave you.");
+      setError(e instanceof ImportFileError ? e.message : NOT_AN_EXPORT);
     }
   }
 
-  async function run(rows: ImportRow[], fileName: string) {
+  async function run(source: ImportSource, rows: ImportRow[], fileName: string) {
     const chosen = applyOptions(rows, options);
     setError(null);
-    const started = await startImportAction("goodreads", fileName, chosen.length).catch(() => ({ error: "Couldn't reach Book Worms. Try again." }));
+    const started = await startImportAction(source, fileName, chosen.length).catch(() => ({ error: "Couldn't reach Book Worms. Try again." }));
     if ("error" in started) return setError(started.error);
 
     const totals = { added: 0, merged: 0, unsure: 0, failed: 0 };
@@ -111,7 +155,10 @@ export function GoodreadsImport() {
       <div className="flex flex-col gap-4">
         {error && <Alert tone="danger">{error}</Alert>}
         <div>
-          <p className="font-medium text-ink">{plural(s.total, "book")} in {stage.fileName}</p>
+          <p className="font-medium text-ink">
+            {plural(s.total, "book")} in your {SOURCE_LABEL[stage.source]} export
+          </p>
+          <p className="text-xs text-ink-faint">{stage.fileName}</p>
           <p className="text-sm text-ink-muted">
             {[
               s.finished && `${s.finished.toLocaleString()} read`,
@@ -147,7 +194,7 @@ export function GoodreadsImport() {
           your totals and yearly goal, not streaks or reading time. You can undo the import afterwards.
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => run(stage.rows, stage.fileName)} disabled={count === 0}>
+          <Button onClick={() => run(stage.source, stage.rows, stage.fileName)} disabled={count === 0}>
             Import {plural(count, "book")}
           </Button>
           <Button variant="ghost" onClick={() => setStage({ kind: "pick" })}>
@@ -161,22 +208,25 @@ export function GoodreadsImport() {
   return (
     <div className="flex flex-col gap-4">
       {error && <Alert tone="danger">{error}</Alert>}
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-muted">
-        <li>
-          On a computer or your phone&apos;s browser, open{" "}
-          <a href="https://www.goodreads.com/review/import" target="_blank" rel="noreferrer" className="underline hover:text-ink">
-            Goodreads&apos; Import and export page
-          </a>
-          . (The Goodreads app can&apos;t export.)
-        </li>
-        <li>Choose <span className="text-ink">Export Library</span>. Goodreads can take a few minutes to make the file.</li>
-        <li>When the download link appears, save the file, then choose it below.</li>
-      </ol>
-      <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" onChange={choose} aria-label="Goodreads export file" />
-      <div>
-        <Button onClick={() => input.current?.click()}>Choose your Goodreads file</Button>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Where your books are now">
+        {SOURCES.map((source) => (
+          <Button key={source} size="sm" variant={from === source ? "primary" : "secondary"} aria-pressed={from === source} onClick={() => setFrom(source)}>
+            {SOURCE_LABEL[source]}
+          </Button>
+        ))}
       </div>
-      <p className="text-xs text-ink-faint">The file is read on this page and never stored. Private notes are left behind.</p>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-muted">
+        {STEPS[from].map((step, i) => (
+          <li key={i}>{step}</li>
+        ))}
+      </ol>
+      <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" onChange={choose} aria-label={`${SOURCE_LABEL[from]} export file`} />
+      <div>
+        <Button onClick={() => input.current?.click()}>Choose your {SOURCE_LABEL[from]} file</Button>
+      </div>
+      <p className="text-xs text-ink-faint">
+        The file is read on this page and never stored. Private notes are left behind. We never ask for your password or an API key.
+      </p>
     </div>
   );
 }

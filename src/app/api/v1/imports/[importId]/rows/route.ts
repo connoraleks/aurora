@@ -16,7 +16,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/v1/imports/
   const body = importChunkSchema.safeParse(await request.json().catch(() => null));
   if (!id.success || !body.success) return NextResponse.json({ error: "Some books didn't come through." }, { status: 400 });
   const lang = preferredLanguage(request.headers.get("accept-language"));
-  const result = await importRows(auth.supabase, id.data, "goodreads", body.data.rows, lang, body.data.options);
+  const result = await importRows(auth.supabase, id.data, body.data.rows, lang, body.data.options);
   // Covers for the new books, once this response is sent.
   after(() => refreshShelfCovers(auth.supabase, auth.userId, lang, MAX_IMPORT_ROWS).then(() => undefined, () => undefined));
   return NextResponse.json(result);
