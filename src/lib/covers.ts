@@ -11,7 +11,10 @@ import {
   isoLanguage,
   parseEditions,
   coverUrlForId,
-  pickEdition,
+  rankEditions,
+  isPortraitCover,
+  type Edition,
+  type WorkCovers,
   preferredLanguage,
   titleInLanguage,
   titleKey,
@@ -93,12 +96,46 @@ async function loadWork(workId: string) {
   return { title, workCover, workCovers, editions: list };
 }
 
+/** A cover's pixel size from Open Library, or null when it can't say. */
+async function coverSize(coverId: number): Promise<{ width: number; height: number } | null> {
+  try {
+    const res = await fetch(`https://covers.openlibrary.org/b/id/${coverId}.json`, {
+      signal: AbortSignal.timeout(2500),
+      headers: HEADERS,
+      // A cover's size never changes.
+      next: { revalidate: 30 * 86_400 },
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { width?: unknown; height?: unknown };
+    return typeof json.width === "number" && typeof json.height === "number" ? { width: json.width, height: json.height } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * pickEdition, skipping covers that aren't book-shaped: a wraparound scan (front, spine and
+ * back in one wide image) looked broken on shelves (The Maze Runner). Checks the best few;
+ * a cover whose size Open Library can't tell us is kept.
+ */
+async function pickPortraitEdition(editions: Edition[], title: string, lang: string, workCovers: WorkCovers): Promise<Edition | null> {
+  for (const l of lang === "eng" ? ["eng"] : [lang, "eng"]) {
+    const ranked = rankEditions(editions, title, l, workCovers).filter((r) => r.score >= 0);
+    if (!ranked.length) continue;
+    for (const { e } of ranked.slice(0, 5)) {
+      if (isPortraitCover(await coverSize(e.coverId))) return e;
+    }
+    return null;
+  }
+  return null;
+}
+
 /** The work's title, cover and ISBN as a reader of `lang` should see them. */
 export async function workForReader(workId: string, lang: string, fallbackTitle: string) {
   const work = await loadWork(workId);
   const localTitle = titleInLanguage(work.editions, work.title || fallbackTitle, lang);
   const title = localTitle ?? (work.title || fallbackTitle);
-  const edition = pickEdition(work.editions, title, lang, work.workCovers);
+  const edition = await pickPortraitEdition(work.editions, title, lang, work.workCovers);
   return {
     work,
     title,

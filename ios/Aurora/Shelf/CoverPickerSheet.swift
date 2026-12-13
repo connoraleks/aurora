@@ -69,13 +69,17 @@ struct CoverPickerSheet: View {
             save(option.coverUrl)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                AsyncImage(url: option.thumbnailURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Theme.surfaceSunken
-                }
-                .aspectRatio(2 / 3, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                // The 2:3 frame first, the art laid over it, so wide scans can't widen the tile.
+                Color.clear
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay {
+                        AsyncImage(url: option.thumbnailURL) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Theme.surfaceSunken
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .strokeBorder(isCurrent ? Theme.accent : Color.clear, lineWidth: 2.5)

@@ -11,21 +11,26 @@ struct BookCoverView: View {
     var width: CGFloat?
 
     var body: some View {
-        ZStack {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else if let url {
-                RemoteCover(url: url, maxPixels: CoverImages.maxPixels(forWidth: width)) { placeholder }
-            } else {
-                placeholder
+        // The 2:3 frame comes first and the art is laid over it, so an image of any shape
+        // fills the frame and is clipped to it. (Sizing the image itself let a wide
+        // wraparound scan stretch the tile over the next book: The Maze Runner.)
+        Color.clear
+            .frame(width: width, height: width.map { $0 * 1.5 })
+            .aspectRatio(2.0 / 3.0, contentMode: .fit)
+            .overlay {
+                if let image {
+                    CoverFill(image: image)
+                } else if let url {
+                    RemoteCover(url: url, maxPixels: CoverImages.maxPixels(forWidth: width)) { placeholder }
+                } else {
+                    placeholder
+                }
             }
-        }
-        .frame(width: width, height: width.map { $0 * 1.5 })
-        .aspectRatio(2.0 / 3.0, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line))
-        .shadow(color: .black.opacity(0.35), radius: 16, y: 10)
-        .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line))
+            .shadow(color: .black.opacity(0.35), radius: 16, y: 10)
+            .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
     }
 
     private var placeholder: some View {
@@ -55,6 +60,20 @@ struct BookCoverView: View {
     }
 }
 
+/// Cover art filling its frame. A wide image is usually a wraparound scan (back, spine and
+/// front in one), so it shows the right-hand side: the front cover.
+struct CoverFill: View {
+    let image: UIImage
+
+    var body: some View {
+        let wide = image.size.width > image.size.height
+        Color.clear.overlay(alignment: wide ? .trailing : .center) {
+            Image(uiImage: image).resizable().scaledToFill()
+        }
+        .clipped()
+    }
+}
+
 /// A remote cover, drawn from memory on the first frame when it has been seen before.
 private struct RemoteCover<Placeholder: View>: View {
     let url: URL
@@ -72,7 +91,7 @@ private struct RemoteCover<Placeholder: View>: View {
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+                CoverFill(image: image)
             } else {
                 placeholder()
             }

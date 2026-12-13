@@ -8,6 +8,7 @@ import {
   pickEdition,
   publisherLine,
   isbn10to13,
+  isPortraitCover,
   titleInLanguage,
   titleKey,
   localTitle,
@@ -238,5 +239,13 @@ describe("covers", () => {
     expect(isbn10to13("0765350386")).toBe("9780765350381");
     expect(isbn10to13("076531178X")).toBe("9780765311788");
     expect(isbn10to13("123")).toBeNull();
+  });
+
+  it("treats wraparound and square images as not book-shaped", () => {
+    expect(isPortraitCover({ width: 323, height: 500 })).toBe(true);
+    // The Maze Runner's wraparound scan on Open Library.
+    expect(isPortraitCover({ width: 500, height: 402 })).toBe(false);
+    expect(isPortraitCover({ width: 500, height: 500 })).toBe(false);
+    expect(isPortraitCover(null)).toBe(true);
   });
 });
