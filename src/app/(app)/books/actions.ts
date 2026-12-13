@@ -206,6 +206,14 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
     )
     .select("id");
   if (error) return { error: "Couldn't add it to your library." };
+  // Already in the library: move it to the chosen status (Read to Reading now is a re-read)
+  // rather than doing nothing, and say so on the book page.
+  let was: string | null = null;
+  if (!added?.length) {
+    const moved = await moveExisting(supabase, bookId, place.data.status, finishedToday ? new Date().toISOString().slice(0, 10) : place.data.finishedOn || null);
+    if ("error" in moved) return { error: moved.error };
+    was = moved.was;
+  }
   // A graphic novel or manga volume found by title or ISBN: say so, where the catalog doesn't yet.
   const kind = z.enum(COMIC_KINDS).safeParse(formData.get("comicKind")).data;
   if (kind && !comicBookId) await supabase.rpc("set_book_comic_kind", { p_book: bookId, p_kind: kind });
@@ -220,7 +228,34 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
   }
   revalidatePath("/shelf");
   revalidatePath("/home");
-  redirect(`/books/${bookId}`);
+  redirect(was ? `/books/${bookId}?was=${was}` : `/books/${bookId}`);
+}
+
+/**
+ * Moves a book already in the reader's library to `status`, like dragging it there. Returns
+ * the status it had, so the page can say what happened.
+ */
+async function moveExisting(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  bookId: string,
+  status: "want_to_read" | "reading" | "finished" | "did_not_finish",
+  finishedOn: string | null,
+): Promise<{ was: string } | { error: string }> {
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return { error: "Sign in again to add books." };
+  const { data: entry } = await supabase.from("user_books").select("id, status").eq("user_id", userId).eq("book_id", bookId).maybeSingle();
+  if (!entry) return { error: "Couldn't add it to your library." };
+  if (entry.status === status) return { was: entry.status };
+  const { error } =
+    status === "finished"
+      ? await supabase.rpc("finish_book_earlier", { p_user_book: entry.id, p_finished_on: finishedOn })
+      : await supabase
+          .from("user_books")
+          .update({ status, ...(status === "want_to_read" ? { finished_on: null } : {}) })
+          .eq("id", entry.id);
+  if (error) return { error: "Couldn't move it in your library." };
+  return { was: entry.status };
 }
 
 /** Put a book you found (a club's, a friend's) on your own shelf: reading now, or want to read. */

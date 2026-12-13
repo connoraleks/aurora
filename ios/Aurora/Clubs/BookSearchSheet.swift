@@ -27,6 +27,7 @@ struct BookSearchSheet: View {
     @State private var manualAuthor = ""
     @State private var saving = false
     @State private var error: String?
+    @State private var notice: String?
     // Comics (Metron, through the website).
     @State private var mode = Mode.books
     @State private var comicSeries: [ComicSeries] = []
@@ -267,6 +268,9 @@ struct BookSearchSheet: View {
                 .pickerStyle(.segmented)
             }
             if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+            if let notice {
+                Label(notice, systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(Theme.ink)
+            }
             Button(saving ? "Saving…" : actionTitle) { save() }
                 .buttonStyle(.pillWide)
                 .disabled(saving)
@@ -318,22 +322,29 @@ struct BookSearchSheet: View {
         let comic = pickedComic
         let candidate = picked
         Task {
+            var outcome: ShelveOutcome?
             do {
                 if let comic {
                     let added = try await api.addComic(comic)
                     switch purpose {
                     case .club(let clubId): try await api.chooseClubBook(clubId: clubId, bookId: added.bookId, status: clubStatus)
                     case .nominate(let roundId): try await api.nominate(roundId: roundId, bookId: added.bookId, pitch: pitch)
-                    case .shelf: _ = try await api.shelve(bookId: added.bookId, status: shelfStatus, pages: added.pageCount)
+                    case .shelf: outcome = try await api.place(bookId: added.bookId, status: shelfStatus, pages: added.pageCount)
                     }
                 } else if let c = candidate {
                     switch purpose {
                     case .club(let clubId): try await api.chooseClubBook(clubId: clubId, candidate: c, status: clubStatus)
                     case .nominate(let roundId): try await api.nominate(roundId: roundId, candidate: c, pitch: pitch)
-                    case .shelf: _ = try await api.shelve(candidate: c, status: shelfStatus)
+                    case .shelf: outcome = try await api.shelve(candidate: c, status: shelfStatus)
                     }
                 }
                 await onDone()
+                // Already on the shelf: say what happened before closing, so it isn't silent.
+                if let note = outcome?.notice {
+                    notice = note
+                    Haptics.success()
+                    try? await Task.sleep(for: .seconds(1.6))
+                }
                 dismiss()
             } catch {
                 self.error = (error as? SocialError)?.errorDescription ?? "Couldn't save that book. Try again."

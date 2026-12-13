@@ -807,6 +807,32 @@ struct BookCandidate: Codable, Hashable, Identifiable {
     var id: String { [isbn13, openLibraryId, googleBooksId, title + authors.joined()].compactMap { $0 }.first ?? title }
 }
 
+/// What adding a book to your own shelf did: added it, moved it from another status (Read to
+/// Reading now starts a re-read), or nothing because it was already there.
+enum ShelveOutcome: Equatable {
+    case added(UUID)
+    case moved(UUID, from: String, to: String)
+    case alreadyThere(UUID, status: String)
+
+    var bookId: UUID {
+        switch self {
+        case .added(let id), .moved(let id, _, _), .alreadyThere(let id, _): id
+        }
+    }
+
+    /// A line for the reader, or nil for a plain add (the book shows up in the library).
+    var notice: String? {
+        let label = { (s: String) in Bookcase.statusTitles[s] ?? s }
+        switch self {
+        case .added: return nil
+        case .moved(_, let from, let to):
+            if from == "finished" && to == "reading" { return "You'd already read this. Moved it to Reading now for a re-read." }
+            return "It was in \(label(from)). Moved it to \(label(to))."
+        case .alreadyThere(_, let status): return "Already in \(label(status))."
+        }
+    }
+}
+
 /// What a report is about.
 enum ReportSubject: String {
     case user, comment, club, meeting
@@ -1591,10 +1617,37 @@ extension AuroraAPI {
         }
     }
 
-    /// Puts a book on the reader's own shelf (want to read, reading or finished today).
-    func shelve(candidate: BookCandidate, status: String) async throws -> UUID {
+    /// Puts a book on the reader's own shelf (want to read, reading or finished today). A book
+    /// that's already there moves to the chosen status instead of nothing happening.
+    func shelve(candidate: BookCandidate, status: String) async throws -> ShelveOutcome {
         let bookId = try await upsertBook(candidate)
-        return try await shelve(bookId: bookId, status: status, pages: candidate.pageCount)
+        return try await place(bookId: bookId, status: status, pages: candidate.pageCount)
+    }
+
+    /// Adds a book with this status, or moves it there when it's already on the shelf (Read to
+    /// Reading now is a re-read). Says which, so the screen can tell the reader.
+    func place(bookId: UUID, status: String, pages: Int? = nil) async throws -> ShelveOutcome {
+        struct Existing: Decodable { let id: UUID; let status: String }
+        let userId = try await currentUserId()
+        let existing: [Existing] = try await client
+            .from("user_books")
+            .select("id, status")
+            .eq("user_id", value: userId.uuidString)
+            .eq("book_id", value: bookId.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        guard let entry = existing.first else {
+            try await shelve(bookId: bookId, status: status, pages: pages)
+            return .added(bookId)
+        }
+        if entry.status == status { return .alreadyThere(bookId, status: status) }
+        if status == "finished" {
+            try await finishEarlier(shelfEntryId: entry.id, day: DateFormatting.day.string(from: Date()))
+        } else {
+            try await setStatus(shelfEntryId: entry.id, status: status)
+        }
+        return .moved(bookId, from: entry.status, to: status)
     }
 
     /// "Already read": shelves a book read before it was added, finished on `day` (YYYY-MM-DD)

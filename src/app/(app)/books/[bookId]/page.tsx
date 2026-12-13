@@ -17,6 +17,8 @@ import { ReportButton } from "@/components/report-button";
 import { Stars } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
 import { displayText } from "@/domain/moderation";
+import { shelveNotice } from "@/domain/shelve";
+import { Alert } from "@/components/ui/alert";
 import { averageStars, formatStars, topMoods } from "@/domain/reviews";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
@@ -110,8 +112,9 @@ function FriendsReviews({ reviews, filterProfanity }: { reviews: BookReview[]; f
   );
 }
 
-export default async function BookPage({ params }: PageProps<"/books/[bookId]">) {
+export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
+  const { was } = await searchParams;
   const [page, timeZone, me, settings, chapterData, collections] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
@@ -123,6 +126,8 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
   if (!page) notFound();
   const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic } = page;
   const filterProfanity = me?.filter_profanity ?? true;
+  // Added from search when it was already in the library: say where it moved.
+  const shelvedNotice = shelveNotice(typeof was === "string" ? was : null, shelf?.status);
 
   const today = dayKey(new Date(), timeZone);
   const estimate =
@@ -185,6 +190,11 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
         </div>
       </div>
 
+      {shelvedNotice && (
+        <Alert tone="success" className="mb-4">
+          {shelvedNotice}
+        </Alert>
+      )}
       {!shelf ? (
         <Card>
           <CardBody>
