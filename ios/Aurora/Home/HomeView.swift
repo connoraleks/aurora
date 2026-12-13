@@ -333,7 +333,8 @@ struct HomeView: View {
 
     private func go(to destination: AppNotification.Destination) {
         switch destination {
-        case .club(let route): path.append(route)
+        // Club screens open under the Clubs tab, so the tab bar shows where you are.
+        case .club(let route): links.pending = .club(route)
         case .person(let username): path.append(PersonRoute(username: username))
         case .book(let bookId):
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }

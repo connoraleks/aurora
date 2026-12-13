@@ -194,9 +194,12 @@ struct LeaderboardView: View {
                             Text(row.userId == me ? "You" : (club.name(of: row.userId).split(separator: " ").first.map(String.init) ?? "Member"))
                                 .lineLimit(1)
                         }
-                        Text("\(row.daysThisWeek)/7")
-                        Text(row.streak > 0 ? "🔥 \(row.streak)" : "–")
-                        Text("\(row.booksThisYear)")
+                        // The name column takes the spare width; the numbers keep theirs. (A
+                        // maxWidth: .infinity frame here made the Grid wider than the screen.)
+                        .layoutPriority(1)
+                        Text("\(row.daysThisWeek)/7").fixedSize()
+                        Text(row.streak > 0 ? "🔥 \(row.streak)" : "–").fixedSize()
+                        Text("\(row.booksThisYear)").fixedSize()
                     }
                     .font(.subheadline.monospacedDigit().weight(row.userId == me ? .semibold : .regular))
                     .foregroundStyle(Theme.ink)

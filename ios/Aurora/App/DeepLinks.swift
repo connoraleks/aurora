@@ -20,6 +20,9 @@ final class DeepLinks {
         case importBooks, findBook
         /// A club invite (bookworms.live/join/CODE): Clubs opens the join sheet with the code.
         case join(String)
+        /// A club screen: the app switches to the Clubs tab and ClubsView pushes it there, so the
+        /// tab bar shows where you are.
+        case club(ClubRoute)
         /// A notification tapped (push): a website path such as /clubs/<id>/books/<id>.
         /// Home opens the screen it points to.
         case notification(String)

@@ -71,10 +71,18 @@ struct ClubsView: View {
             .errorAlert($error)
             // An invite link opened the app: show that club's invite.
             .onChange(of: links.pending, initial: true) { _, route in
-                guard case .join(let code) = route else { return }
-                links.pending = nil
-                inviteCode = code
-                joining = true
+                switch route {
+                case .join(let code):
+                    links.pending = nil
+                    inviteCode = code
+                    joining = true
+                case .club(let clubRoute):
+                    // A notification or link to a club screen.
+                    links.pending = nil
+                    path = NavigationPath([clubRoute])
+                default:
+                    break
+                }
             }
             .onChange(of: joining) { _, open in if !open { inviteCode = "" } }
         }
