@@ -41,6 +41,8 @@ struct ShelfView: View {
     /// Search inside your own books, and an optional status to narrow to.
     @State private var searchText = ""
     @State private var statusFilter: String?
+    /// Only books or only comics (nil = both).
+    @State private var kindFilter: BookcaseKind?
     @State private var showsSearch = false
     @State private var discoverID = UUID()
     /// Books of your series that you don't have yet, for "+ Add" slots when sorting by series.
@@ -60,8 +62,13 @@ struct ShelfView: View {
 
     private var selectedShelf: ShelfCollection? { selected.flatMap { id in shelf.collections.first { $0.id == id } } }
 
-    private var isFiltering: Bool { statusFilter != nil || !Bookcase.searchKey(searchText).isEmpty }
-    private var visibleEntries: [ShelfEntry] { Bookcase.filter(shelf.entries, query: searchText, status: statusFilter) }
+    private var isSearching: Bool { statusFilter != nil || !Bookcase.searchKey(searchText).isEmpty }
+    /// Showing part of each section: nothing is arranged or stacked from here.
+    private var isFiltering: Bool { isSearching || kindFilter != nil }
+    private var visibleEntries: [ShelfEntry] { Bookcase.filter(shelf.entries, query: searchText, status: statusFilter, kind: kindFilter) }
+    private var kindBinding: Binding<BookcaseKind?>? {
+        Bookcase.offersKindFilter(shelf.entries, kind: kindFilter) ? $kindFilter : nil
+    }
 
     private var sections: [Bookcase.Section<ShelfEntry>] {
         if let c = selectedShelf {
@@ -89,19 +96,23 @@ struct ShelfView: View {
                     } else {
                         header
                         if checkCount > 0 { checkBanner }
+                        let ofKind = Bookcase.filter(shelf.entries, kind: kindFilter)
                         ShelfChips(
-                            total: shelf.entries.count,
+                            total: ofKind.count,
                             collections: shelf.collections,
-                            present: Set(shelf.entries.map(\.id)),
+                            present: Set(ofKind.map(\.id)),
                             selected: $selected,
                             onNew: { newShelf = true },
-                            acceptsDrops: true
+                            acceptsDrops: true,
+                            allLabel: kindFilter == .comics ? "All comics" : "All books"
                         )
                         if isFiltering { filterNote }
-                        if isFiltering {
+                        if isSearching {
                             if sections.isEmpty {
                                 EmptyNote("Nothing in your library matches.", detail: "Try fewer words, or another status.")
                             }
+                        } else if kindFilter != nil && selectedShelf == nil {
+                            if sections.isEmpty { EmptyNote("No \(kindFilter == .comics ? "comics" : "books") here yet.") }
                         } else if let c = selectedShelf {
                             if let d = c.description, !d.isEmpty {
                                 Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
@@ -355,9 +366,9 @@ struct ShelfView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if mode == .books {
                 if selectedShelf != nil {
-                    BookcaseOptionsMenu(sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter)
+                    BookcaseOptionsMenu(sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding)
                 } else {
-                    BookcaseOptionsMenu(sort: $sort, layout: $layout, allowsCustom: true, status: $statusFilter)
+                    BookcaseOptionsMenu(sort: $sort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding)
                 }
             }
             if mode == .books, let c = selectedShelf {
@@ -398,13 +409,16 @@ struct ShelfView: View {
     private var filterNote: some View {
         HStack(spacing: 10) {
             let count = sections.reduce(0) { $0 + $1.entries.count }
-            Text([statusFilter.flatMap { Bookcase.statusTitles[$0] }, "\(Bookcase.countLabel(count)) of \(shelf.entries.count)"]
+            let total = Bookcase.filter(shelf.entries, kind: kindFilter).count
+            let counted = Bookcase.countLabel(count, kind: kindFilter) + (isSearching ? " of \(total)" : "")
+            Text([statusFilter.flatMap { Bookcase.statusTitles[$0] }, counted]
                 .compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
             Spacer()
             Button("Clear") {
                 searchText = ""
                 statusFilter = nil
+                kindFilter = nil
                 showsSearch = false
             }
             .buttonStyle(.smallPill)

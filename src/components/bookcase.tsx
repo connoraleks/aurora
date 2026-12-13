@@ -20,6 +20,8 @@ import {
   defaultSort,
   SORT_LABELS,
   GENERAL_SORTS,
+  KIND_LABELS,
+  KINDS,
   SORTS,
   STATUS_FILTERS,
   STATUS_TITLES,
@@ -28,6 +30,7 @@ import {
   sectionTakesDrops,
   sortEntries,
   byLibraryOrder,
+  type BookcaseKind,
   type BookcaseSort,
   type BookcaseStatus,
   type BookcaseView,
@@ -64,6 +67,8 @@ export function Bookcase({
   search,
   stacks,
   stackId = null,
+  kind = null,
+  offerKinds = false,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -90,12 +95,19 @@ export function Bookcase({
   stacks?: Record<string, string>;
   /** One stack opened on its own (its books, in your order). */
   stackId?: string | null;
+  /** Only books or only comics; `entries` arrive already narrowed to it. */
+  kind?: BookcaseKind | null;
+  /** Show the All / Books / Comics switch (the bookcase holds both). */
+  offerKinds?: boolean;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
-  const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }) =>
-    bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search?.query, status: search?.status, own: menus, ...o });
-  const filtering = !!search && (search.query !== "" || search.status != null);
+  const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; kind?: BookcaseKind | null }) =>
+    bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search?.query, status: search?.status, kind, own: menus, ...o });
+  const searching = !!search && (search.query !== "" || search.status != null);
+  // Showing part of each section (a search, a status, or only books or comics): your own
+  // order and stacks can't be edited from there.
+  const filtering = searching || kind != null;
   const openStack = stackId && stacks?.[stackId] != null ? { id: stackId, name: stacks[stackId] } : null;
 
   // Custom order: drag a cover onto another in the same section (or shelf) to rearrange. A
@@ -170,7 +182,7 @@ export function Bookcase({
           className={cn(pill, !selected ? pillOn : pillOff)}
           aria-current={!selected ? "page" : undefined}
         >
-          All books <span className="opacity-60">{entries.length}</span>
+          {kind === "comics" ? "All comics" : "All books"} <span className="opacity-60">{entries.length}</span>
         </Link>
         {collections.map((c) => {
           const on = selected?.id === c.id;
@@ -200,6 +212,7 @@ export function Bookcase({
           <form action={base} role="search" className="flex gap-2">
             {selected && <input type="hidden" name="shelf" value={selected.id} />}
             {search.status && <input type="hidden" name="status" value={search.status} />}
+            {kind && <input type="hidden" name="type" value={kind} />}
             {sort !== defaultSort(!!selected || menus) && <input type="hidden" name="sort" value={sort} />}
             {view !== "covers" && <input type="hidden" name="view" value={view} />}
             <input
@@ -218,7 +231,7 @@ export function Bookcase({
           </form>
           <nav aria-label="Status" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             <Link
-              href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: null })}
+              href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: null, kind, own: menus })}
               className={cn(pill, !search.status ? pillOn : pillOff)}
               aria-current={!search.status ? "true" : undefined}
             >
@@ -227,7 +240,7 @@ export function Bookcase({
             {STATUS_FILTERS.map((s) => (
               <Link
                 key={s}
-                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: s })}
+                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: s, kind, own: menus })}
                 className={cn(pill, search.status === s ? pillOn : pillOff)}
                 aria-current={search.status === s ? "true" : undefined}
               >
@@ -235,10 +248,10 @@ export function Bookcase({
               </Link>
             ))}
           </nav>
-          {filtering && (
+          {searching && (
             <p className="text-sm text-ink-muted" role="status">
-              {entries.length === 0 ? "No books match." : `${countLabel(entries.length)} of ${search.total} match.`}{" "}
-              <Link href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null })} className="font-medium text-ink underline underline-offset-2">
+              {entries.length === 0 ? "No books match." : `${countLabel(entries.length, kind)} of ${search.total} match.`}{" "}
+              <Link href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, kind, own: menus })} className="font-medium text-ink underline underline-offset-2">
                 Clear
               </Link>
             </p>
@@ -251,7 +264,24 @@ export function Bookcase({
           <span className="text-ink-faint">Sort</span>
           <SortLinks current={sort} sorts={selected || menus ? SORTS : GENERAL_SORTS} hrefFor={(s) => href({ sort: s })} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {offerKinds && (
+            <div role="group" aria-label="Books or comics" className="glass inline-flex rounded-full border border-line p-0.5">
+              {([null, ...KINDS] as const).map((k) => (
+                <Link
+                  key={k ?? "all"}
+                  href={href({ kind: k })}
+                  aria-current={kind === k ? "true" : undefined}
+                  className={cn(
+                    "rounded-full px-3 py-1 font-medium transition-colors",
+                    kind === k ? "bg-surface-sunken text-ink" : "text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {k ? KIND_LABELS[k] : "All"}
+                </Link>
+              ))}
+            </div>
+          )}
           {menus && <SelectToggle />}
           <div role="group" aria-label="View" className="glass inline-flex rounded-full border border-line p-0.5">
             {(["covers", "list"] as const).map((v) => (
@@ -275,11 +305,11 @@ export function Bookcase({
 
       {sections.length === 0 || sections.every((s) => s.entries.length === 0) ? (
         <p className="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-sm text-ink-muted">
-          {filtering
+          {searching
             ? "Nothing in your library matches. Try fewer words, or another status."
             : selected
-              ? "No books on this shelf yet. Add them from a book's page."
-              : "No books here yet."}
+              ? `No ${kind === "comics" ? "comics" : "books"} on this shelf yet.${kind ? "" : " Add them from a book's page."}`
+              : `No ${kind === "comics" ? "comics" : "books"} here yet.`}
         </p>
       ) : (
         sections.map((section) => (
@@ -289,7 +319,7 @@ export function Bookcase({
                 {section.title}
               </h2>
               <span className={cn("text-sm", section.series ? "text-ink-muted" : "text-ink-faint")}>
-                {section.series ? section.series.summary : countLabel(section.entries.length)}
+                {section.series ? section.series.summary : countLabel(section.entries.length, kind)}
               </span>
             </header>
             {view === "list" ? (

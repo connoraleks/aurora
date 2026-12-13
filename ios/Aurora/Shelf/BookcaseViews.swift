@@ -512,11 +512,13 @@ struct ShelfChips: View {
     var onNew: (() -> Void)?
     /// Your own Library: shelf pills take dragged books.
     var acceptsDrops = false
+    /// "All comics" while only comics are showing.
+    var allLabel = "All books"
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("All books", count: total, on: selected == nil) { selected = nil }
+                chip(allLabel, count: total, on: selected == nil) { selected = nil }
                 ForEach(collections) { c in
                     if acceptsDrops {
                         chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
@@ -599,9 +601,19 @@ struct BookcaseOptionsMenu: View {
     var allowsCustom = false
     /// The owner's Library can also narrow to one status (nil = any).
     var status: Binding<String?>? = nil
+    /// Only books or only comics (nil = both); offered when the bookcase holds both.
+    var kind: Binding<BookcaseKind?>? = nil
+
+    private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil }
 
     var body: some View {
         Menu {
+            if let kind {
+                Picker("Show", selection: kind) {
+                    Text("Books and comics").tag(BookcaseKind?.none)
+                    ForEach(BookcaseKind.allCases) { Text("Only \($0.label.lowercased())").tag(BookcaseKind?.some($0)) }
+                }
+            }
             if let status {
                 Picker("Status", selection: status) {
                     Text("Any status").tag(String?.none)
@@ -619,7 +631,8 @@ struct BookcaseOptionsMenu: View {
                 ForEach(BookcaseSort.general) { Text($0.label).tag($0) }
             }
         } label: {
-            Image(systemName: "line.3.horizontal.decrease.circle").foregroundStyle(Theme.ink)
+            Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                .foregroundStyle(Theme.ink)
         }
         .accessibilityLabel("Sort and view")
     }

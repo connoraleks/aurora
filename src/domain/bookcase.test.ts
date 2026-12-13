@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, bookcaseSections, dropIntent, filterEntries, finishedByYear, parseSort, sectionDrop, sectionItems, sharedSeries, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, sectionItems, sharedSeries, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -278,5 +278,40 @@ describe("stack names", () => {
   it("falls back to the shared author, then Stack", () => {
     expect(stackName([book("A", ["Matt Dinniman"]), book("B", ["Matt Dinniman"])])).toBe("Matt Dinniman");
     expect(stackName([book("A", ["X"]), book("B", ["Y"])])).toBe("Stack");
+  });
+});
+
+describe("books or comics", () => {
+  const comic = (id: string, kind = "issue"): BookcaseEntry => ({ ...entry(id), book: { title: id, authors: [], comic_kind: kind } });
+  const list = [entry("novel"), comic("saga-1"), comic("maus", "graphic_novel"), entry("memoir")];
+
+  it("keeps only books or only comics", () => {
+    expect(filterKind(list, "books").map((e) => e.id)).toEqual(["novel", "memoir"]);
+    expect(filterKind(list, "comics").map((e) => e.id)).toEqual(["saga-1", "maus"]);
+    expect(filterKind(list, null)).toHaveLength(4);
+  });
+
+  it("combines with search and status", () => {
+    expect(filterEntries(list, { query: "saga", kind: "books" })).toEqual([]);
+    expect(filterEntries(list, { query: "saga", kind: "comics" }).map((e) => e.id)).toEqual(["saga-1"]);
+  });
+
+  it("offers the switch only when there are both, or one is picked", () => {
+    expect(offersKindFilter(list, null)).toBe(true);
+    expect(offersKindFilter([entry("a"), entry("b")], null)).toBe(false);
+    expect(offersKindFilter([comic("a")], null)).toBe(false);
+    expect(offersKindFilter([entry("a")], "comics")).toBe(true);
+  });
+
+  it("reads the URL and writes it back", () => {
+    expect(parseKind("comics")).toBe("comics");
+    expect(parseKind("films")).toBeNull();
+    expect(bookcaseHref("/shelf", { kind: "comics", own: true })).toBe("/shelf?type=comics");
+    expect(bookcaseHref("/people/ana", { kind: null })).toBe("/people/ana");
+  });
+
+  it("counts comics as comics", () => {
+    expect(countLabel(1, "comics")).toBe("1 comic");
+    expect(countLabel(3, "books")).toBe("3 books");
   });
 });

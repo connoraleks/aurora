@@ -241,6 +241,8 @@ export interface BookRow {
   series_position?: number | string | null;
   series_count?: number | null;
   hardcover_series_id?: string | number | null;
+  /** Set on comics; only loaded for bookcases (to show only books or only comics). */
+  comic_kind?: ComicKind | null;
 }
 
 export interface ShelfEntry {
@@ -322,6 +324,9 @@ export interface ProgressEventRow {
 const BOOK_COLUMNS =
   "id, title, subtitle, authors, cover_url, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
 
+/** A bookcase's books also carry their comic kind, for the Books / Comics filter. */
+const SHELF_BOOK_COLUMNS = `${BOOK_COLUMNS}, comic_kind`;
+
 /**
  * Books of the reader's series that are in the catalog but not in their library, by series
  * key, for the "+ Add" slots when sorting the Library by series.
@@ -389,7 +394,7 @@ export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow 
   // One round trip: the series fix, Library order and stack ride along with the row.
   const { data, error } = await supabase
     .from("user_books")
-    .select(`${SHELF_COLUMNS}, ${SHELF_OWN_COLUMNS}, book:books!inner(${BOOK_COLUMNS})`)
+    .select(`${SHELF_COLUMNS}, ${SHELF_OWN_COLUMNS}, book:books!inner(${SHELF_BOOK_COLUMNS})`)
     .eq("user_id", viewer.id)
     .order("updated_at", { ascending: false });
   if (error) throw error;
@@ -1182,7 +1187,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     supabase.from("club_memberships").select("club_id").eq("user_id", viewer.id),
     supabase
       .from("user_books")
-      .select(`${SHELF_COLUMNS}, own_series_name, own_series_position, book:books!inner(${BOOK_COLUMNS})`)
+      .select(`${SHELF_COLUMNS}, own_series_name, own_series_position, book:books!inner(${SHELF_BOOK_COLUMNS})`)
       .eq("user_id", person.id)
       .order("updated_at", { ascending: false })
       .limit(2000),
