@@ -113,6 +113,7 @@ struct StatsView: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 32)
+        .readableColumn()
     }
 
     /// Time spent in the app's reader, logged on this phone.

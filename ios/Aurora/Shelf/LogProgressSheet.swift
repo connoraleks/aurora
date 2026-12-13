@@ -137,6 +137,9 @@ struct LogProgressSheet: View {
                     }
                 }
             }
+            // On iPad the sheet is page-size: keep the form's sliders and fields readable.
+            .readableColumn()
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Log progress")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -160,6 +163,7 @@ struct LogProgressSheet: View {
             }
         }
         .presentationDetents([.large])
+        .tallSheetOnPad()
     }
 
     // MARK: - Inputs

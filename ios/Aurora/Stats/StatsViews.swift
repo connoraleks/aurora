@@ -194,6 +194,10 @@ struct MonthBars: View {
                             Capsule()
                                 .fill(n > 0 ? Theme.accent : Theme.surfaceSunken)
                                 .frame(height: n > 0 ? Swift.max(10, geo.size.height * Double(n) / Double(max)) : 4)
+                                // A fixed bar width, like the week bars: on a wide screen a
+                                // full-width capsule turned short months into ovals.
+                                .frame(maxWidth: 28)
+                                .frame(maxWidth: .infinity)
                                 .opacity(index > currentMonth ? 0.4 : 1)
                         }
                     }
