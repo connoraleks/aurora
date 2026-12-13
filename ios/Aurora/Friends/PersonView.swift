@@ -52,6 +52,14 @@ struct PersonView: View {
         }
         .task { await load() }
         .refreshable { await load() }
+        // Settings saved a change to your profile: show it now, not when Settings closes.
+        .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
+            guard page?.isMe == true, preview == nil else { return }
+            Task {
+                if let mine = try? await api.myProfile() { currentUsername = mine.username }
+                await load()
+            }
+        }
         .sheet(isPresented: $editingProfile, onDismiss: {
             Task {
                 if let mine = try? await api.myProfile() { currentUsername = mine.username }
