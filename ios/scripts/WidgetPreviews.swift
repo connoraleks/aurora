@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// Draws the Book and stats widget at every size into PNGs, for a look without Xcode's canvas
-/// or a phone. Built from the widget extension's own sources and run on a simulator by
+/// Draws the Book and stats and Year bookshelf widgets at every size into PNGs, for a look
+/// without Xcode's canvas or a phone. Built from the widget extension's own sources and run on a simulator by
 /// scripts/render-widgets.sh; not part of any Xcode target.
 @main
 enum WidgetPreviews {
@@ -29,6 +29,9 @@ enum WidgetPreviews {
         for (name, family, size) in [("small", WidgetFamily.systemSmall, Sizes.large.small), ("medium", .systemMedium, Sizes.large.medium),
                                      ("large", .systemLarge, Sizes.large.large)] {
             try png(HomeWidget(entry: reader, family: family, size: size), scale: 3).write(to: out.appendingPathComponent("book-stats-\(name).png"))
+        }
+        for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
+            try png(ShelfSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("year-shelf-\(name).png"))
         }
         print("Wrote previews to \(out.path)")
     }
@@ -79,6 +82,51 @@ struct LockWidget: View {
             .foregroundStyle(.white)
             .tint(.white)
             .frame(width: family == .accessoryInline ? 260 : size.width, height: family == .accessoryInline ? 22 : size.height, alignment: .leading)
+    }
+}
+
+/// The Year bookshelf as iOS frames it.
+struct ShelfWidget: View {
+    let entry: SnapshotEntry
+    let family: WidgetFamily
+    let size: CGSize
+
+    var body: some View {
+        YearShelfView(entry: entry, size: family)
+            .padding(16)
+            .frame(width: size.width, height: size.height)
+            .background(YearShelfBackground())
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// The Year bookshelf: a full year, and a year that has just begun.
+struct ShelfSheet: View {
+    let sizes: Sizes
+
+    var body: some View {
+        let full = SnapshotEntry(date: Date(), snapshot: Samples.reader)
+        let early = SnapshotEntry(date: Date(), snapshot: Samples.earlyYear)
+        VStack(alignment: .leading, spacing: 28) {
+            labelled("Medium") { ShelfWidget(entry: full, family: .systemMedium, size: sizes.medium) }
+            labelled("Large") { ShelfWidget(entry: full, family: .systemLarge, size: sizes.large) }
+            labelled("Medium, early in the year") { ShelfWidget(entry: early, family: .systemMedium, size: sizes.medium) }
+        }
+        .padding(32)
+        .background(
+            LinearGradient(colors: [Color(red: 0.16, green: 0.13, blue: 0.22), Color(red: 0.05, green: 0.06, blue: 0.1)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+    }
+
+    private func labelled(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.system(size: 10, weight: .semibold))
+                .tracking(1.2)
+                .foregroundStyle(.white.opacity(0.6))
+            content()
+        }
     }
 }
 
@@ -185,7 +233,27 @@ enum Samples {
         goal: .init(year: Calendar.current.component(.year, from: Date()), target: 24, finished: 18, paceText: "Right on track"),
         streak: .init(current: 12, atRisk: false, day: day(0), longest: 30),
         updatedAt: Date(),
+        finished: spines,
         days: days(pages: [22, 0, 35, 18, 41, 9, 14], minutes: [0, 25, 0, 0, 20, 0, 0])
+    )
+
+    /// A year of finished books: short and long titles, subtitles, dark and pale covers.
+    static let spines: [WidgetSnapshot.Spine] = [
+        ("Dungeon Crawler Carl", "#B8312F"), ("Carl's Doomsday Scenario", "#2E6F9E"), ("The Dungeon Anarchist's Cookbook", "#D9A441"),
+        ("Project Hail Mary", "#1B1B2F"), ("Piranesi", "#7A6A4F"), ("Dune", "#C8722A"), ("Circe", "#E3B23C"),
+        ("Babel: Or the Necessity of Violence", "#22252B"), ("Doctor Sleep", "#5B1A1A"), ("The Way of Kings", "#3C5A8C"),
+        ("Mistborn: The Final Empire", "#8A8F98"), ("Red Rising", "#A3201D"), ("Neuromancer", "#2A9D8F"),
+        ("Station Eleven", "#1F3A5F"), ("The Martian", "#D2552B"), ("Klara and the Sun", "#E9D8A6"),
+        ("Tress of the Emerald Sea", "#1E6B52"), ("Saltwater Hymns", nil),
+    ].map { WidgetSnapshot.Spine(title: $0.0, tint: $0.1) }
+
+    /// Three books in, with most of the goal still to go.
+    static let earlyYear = WidgetSnapshot(
+        reading: reader.reading,
+        goal: .init(year: Calendar.current.component(.year, from: Date()), target: 24, finished: 3, paceText: "Right on track"),
+        streak: .init(current: 4, atRisk: false, day: day(0), longest: 9),
+        updatedAt: Date(),
+        finished: Array(spines.prefix(3))
     )
 
     /// An audiobook listener who hasn't read today, with a long title and no yearly goal.

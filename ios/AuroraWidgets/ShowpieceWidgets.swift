@@ -123,20 +123,27 @@ struct YearShelfWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "YearShelf", provider: SnapshotProvider()) { entry in
             YearShelfView(entry: entry)
-                .containerBackground(for: .widget) {
-                    LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
-                }
+                .containerBackground(for: .widget) { YearShelfBackground() }
         }
         .configurationDisplayName("Year bookshelf")
-        .description("Every book you finish this year adds a spine in its cover's colour.")
+        .description("Every book you finish this year adds a spine in its cover's colour, with its title down the side.")
         .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+struct YearShelfBackground: View {
+    var body: some View {
+        LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
     }
 }
 
 struct YearShelfView: View {
     let entry: SnapshotEntry
-    @Environment(\.widgetFamily) private var family
+    /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
+    var size: WidgetFamily?
+    @Environment(\.widgetFamily) private var widgetFamily
 
+    private var family: WidgetFamily { size ?? widgetFamily }
     private var rows: Int { family == .systemLarge ? 3 : 1 }
     private let perRow = 16
 
@@ -197,13 +204,18 @@ private enum ShelfItem {
                 .fill(Color(hex: spine.tint) ?? Color(hue: WidgetCover.hue(for: spine.title), saturation: 0.45, brightness: 0.5))
                 .overlay(alignment: .trailing) { Rectangle().fill(.black.opacity(0.25)).frame(width: 2) }
                 .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
+                .widgetAccentable()
+                // The title goes on after the accent, so a tinted Home Screen keeps it readable.
+                .overlay { SpineTitle(text: spine.spineTitle, tint: spine.tint) }
                 .frame(width: CGFloat(12 + seed % 5), height: nil)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.top, CGFloat(seed % 4) * 4)
-                .widgetAccentable()
+                .accessibilityElement()
+                .accessibilityLabel(spine.title)
         case .reading(let book):
             RoundedRectangle(cornerRadius: 2)
                 .fill(book.tintColor)
+                .overlay { SpineTitle(text: WidgetSnapshot.spineTitle(book.title), tint: book.tint) }
                 .overlay(alignment: .top) {
                     Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -8)
                 }
@@ -218,6 +230,40 @@ private enum ShelfItem {
                 .frame(width: 13)
                 .padding(.top, 18)
         }
+    }
+}
+
+/// A book's title printed down its spine, top to bottom, in small serif capitals-and-lowercase
+/// like a real spine: cream on dark covers, near-black on pale ones. Long titles shrink a little,
+/// then end in an ellipsis.
+private struct SpineTitle: View {
+    let text: String
+    /// The spine's colour, "#RRGGBB" (nil for the stand-in colour, which is always dark enough).
+    let tint: String?
+
+    /// Above this lightness dark lettering reads better than cream (where their contrasts cross).
+    static let paleFrom = 0.2
+
+    private var ink: Color {
+        (WidgetSnapshot.luminance(hex: tint) ?? 0) > SpineTitle.paleFrom
+            ? Color(red: 0.1, green: 0.08, blue: 0.07).opacity(0.82)
+            : WidgetTheme.ink.opacity(0.9)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            // Laid out sideways at the spine's length, then turned; it starts under the top band.
+            Text(text)
+                .font(.system(size: min(8.5, max(6.5, geo.size.width * 0.56)), weight: .semibold, design: .serif))
+                .foregroundStyle(ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(width: max(0, geo.size.height - 18), alignment: .leading)
+                .rotationEffect(.degrees(90))
+                .frame(width: geo.size.width, height: geo.size.height)
+                .offset(x: -0.5, y: 3.5)
+        }
+        .accessibilityHidden(true)
     }
 }
 

@@ -114,6 +114,10 @@ struct WidgetSnapshot: Codable, Equatable {
         let title: String
         /// "#RRGGBB".
         let tint: String?
+
+        /// The title as printed down the spine: the main title, without a subtitle or a series
+        /// note ("Mistborn: The Final Empire" is "Mistborn"; "Carl (Dungeon Crawler Carl, #1)" is "Carl").
+        var spineTitle: String { WidgetSnapshot.spineTitle(title) }
     }
 
     struct Goal: Codable, Equatable {
@@ -195,6 +199,26 @@ struct WidgetSnapshot: Codable, Equatable {
             seconds: sinceMonday.reduce(0) { $0 + $1.seconds },
             activeDays: sinceMonday.filter(\.isActive).count
         )
+    }
+
+    static func spineTitle(_ title: String) -> String {
+        var short = title
+        for separator in [": ", " (", " [", " - ", " – ", " — "] {
+            if let cut = short.range(of: separator) { short = String(short[..<cut.lowerBound]) }
+        }
+        short = short.trimmingCharacters(in: .whitespacesAndNewlines)
+        return short.isEmpty ? title.trimmingCharacters(in: .whitespacesAndNewlines) : short
+    }
+
+    /// How light a "#RRGGBB" colour is, 0 (black) to 1 (white), as the eye sees it (WCAG relative
+    /// luminance). Nil when the text isn't a colour. Picks dark or light lettering for a spine.
+    static func luminance(hex: String?) -> Double? {
+        guard let hex, hex.hasPrefix("#"), hex.count == 7, let v = Int(hex.dropFirst(), radix: 16) else { return nil }
+        func linear(_ c: Int) -> Double {
+            let s = Double(c) / 255
+            return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear((v >> 16) & 0xFF) + 0.7152 * linear((v >> 8) & 0xFF) + 0.0722 * linear(v & 0xFF)
     }
 
     /// "12h", "3h 20m", "45m" (the app's `DateFormatting.hours`).

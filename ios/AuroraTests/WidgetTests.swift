@@ -142,6 +142,30 @@ final class WidgetWeekTests: XCTestCase {
     }
 }
 
+/// The Year bookshelf's spine lettering.
+final class WidgetSpineTests: XCTestCase {
+    func testSpineTitleDropsSubtitlesAndSeriesNotes() {
+        XCTAssertEqual(WidgetSnapshot.spineTitle("Mistborn: The Final Empire"), "Mistborn")
+        XCTAssertEqual(WidgetSnapshot.spineTitle("Dungeon Crawler Carl (Dungeon Crawler Carl, #1)"), "Dungeon Crawler Carl")
+        XCTAssertEqual(WidgetSnapshot.spineTitle("Normal People - A Novel"), "Normal People")
+        XCTAssertEqual(WidgetSnapshot.Spine(title: "  Piranesi ", tint: nil).spineTitle, "Piranesi")
+    }
+
+    func testSpineTitleKeepsHyphensAndTitlesThatAreAllSubtitle() {
+        XCTAssertEqual(WidgetSnapshot.spineTitle("Catch-22"), "Catch-22")
+        XCTAssertEqual(WidgetSnapshot.spineTitle(": A Memoir"), ": A Memoir")
+    }
+
+    func testLuminanceTellsPaleCoversFromDarkOnes() {
+        XCTAssertEqual(WidgetSnapshot.luminance(hex: "#000000") ?? -1, 0, accuracy: 0.001)
+        XCTAssertEqual(WidgetSnapshot.luminance(hex: "#FFFFFF") ?? -1, 1, accuracy: 0.001)
+        XCTAssertGreaterThan(WidgetSnapshot.luminance(hex: "#E9D8A6") ?? 0, 0.2, "a cream cover takes dark lettering")
+        XCTAssertLessThan(WidgetSnapshot.luminance(hex: "#1F3A5F") ?? 1, 0.2, "a navy cover takes light lettering")
+        XCTAssertNil(WidgetSnapshot.luminance(hex: nil))
+        XCTAssertNil(WidgetSnapshot.luminance(hex: "blue"))
+    }
+}
+
 final class DeepLinkTests: XCTestCase {
     func testRoutesWidgetLinks() {
         let id = UUID()
