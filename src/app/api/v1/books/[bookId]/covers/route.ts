@@ -23,14 +23,20 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/books/[bo
   ]);
   if (!book) return NextResponse.json({ error: "not found" }, { status: 404 });
 
+  // `current` marks what the reader sees now: their own pick, else the book's cover.
+  const load = () =>
+    listCoverOptions({ ...book, cover_url: mine?.cover_url ?? book.cover_url }, preferredLanguage(request.headers.get("accept-language")));
   try {
-    // `current` marks what the reader sees now: their own pick, else the book's cover.
-    const options = await listCoverOptions(
-      { ...book, cover_url: mine?.cover_url ?? book.cover_url },
-      preferredLanguage(request.headers.get("accept-language")),
-    );
+    // One more try before giving up: the lookups that worked are cached, so the second pass
+    // only repeats the one that failed.
+    const options = await load().catch(async (error) => {
+      console.warn("Cover options failed, trying again", book.open_library_id, (error as Error).message);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return load();
+    });
     return NextResponse.json({ options, custom: !!mine?.cover_url, defaultCoverUrl: book.cover_url }, { headers: { "Cache-Control": "private, max-age=300" } });
-  } catch {
+  } catch (error) {
+    console.warn("Cover options failed", book.open_library_id, (error as Error).message);
     return NextResponse.json({ error: "Open Library didn't answer. Try again in a minute." }, { status: 502 });
   }
 }

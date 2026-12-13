@@ -8,9 +8,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SOURCE_LABEL } from "@/domain/imports";
 import { importOverview } from "@/lib/imports";
 import { createClient, getViewer } from "@/lib/supabase/server";
-import { HardcoverImport } from "../../settings/hardcover-import";
 import { confirmMatchAction, undoImportAction, useOriginalAction } from "./actions";
-import { GoodreadsImport } from "./import-flow";
+import { ExportImport } from "./import-flow";
 
 export const metadata: Metadata = { title: "Import your books" };
 
@@ -26,7 +25,7 @@ export default async function ImportPage() {
       <PageHeader
         eyebrow="Library"
         title="Bring your books"
-        description="Bring your reading history from Goodreads, StoryGraph or Hardcover: what you've read, ratings, finish dates, reviews and shelves."
+        description="Bring your reading history from Goodreads, StoryGraph or Hardcover with the export file each one gives you: what you've read, ratings, dates, reviews and shelves."
       />
       <div className="flex flex-col gap-6">
         {toCheck.length > 0 && (
@@ -80,33 +79,12 @@ export default async function ImportPage() {
           </Card>
         )}
 
-        <Card id="goodreads" className="scroll-mt-24">
+        <Card id="import" className="scroll-mt-24">
           <CardHeader>
-            <CardTitle>From Goodreads</CardTitle>
+            <CardTitle>From Goodreads, StoryGraph or Hardcover</CardTitle>
           </CardHeader>
           <CardBody>
-            <GoodreadsImport />
-          </CardBody>
-        </Card>
-
-        <Card id="hardcover" className="scroll-mt-24">
-          <CardHeader>
-            <CardTitle>From Hardcover</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <HardcoverImport />
-          </CardBody>
-        </Card>
-
-        <Card id="storygraph" className="scroll-mt-24">
-          <CardHeader>
-            <CardTitle>From StoryGraph</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <p className="text-sm text-ink-muted">
-              Coming next, with your moods, pace and every date you read. Until then, you can import your StoryGraph export into
-              Hardcover and bring it from there.
-            </p>
+            <ExportImport />
           </CardBody>
         </Card>
 

@@ -27,7 +27,10 @@ enum WidgetStore {
     static var pendingUndosURL: URL? { container?.appendingPathComponent("widget-pending-undos.json") }
     /// The signed-in reader's access token for widget saves (see `WidgetAuth`).
     static var authURL: URL? { container?.appendingPathComponent("widget-auth.json") }
-    static var coversDirectory: URL? { container?.appendingPathComponent("WidgetCovers", isDirectory: true) }
+    /// Covers from a plain folder instead of the App Group: set only by the preview renderer
+    /// (scripts/render-widgets.sh), which runs outside the app and has no group.
+    static var coversOverride: URL?
+    static var coversDirectory: URL? { coversOverride ?? container?.appendingPathComponent("WidgetCovers", isDirectory: true) }
 
     static func read() -> WidgetSnapshot? {
         guard let url = snapshotURL, let data = try? Data(contentsOf: url) else { return nil }
@@ -39,7 +42,7 @@ enum WidgetStore {
     static func write(_ snapshot: WidgetSnapshot, force: Bool = false) -> Bool {
         guard let url = snapshotURL else { return false }
         if !force, let current = read(), current.reading == snapshot.reading, current.lastLog == snapshot.lastLog, current.goal == snapshot.goal, current.streak == snapshot.streak,
-           current.rings == snapshot.rings, current.finished == snapshot.finished {
+           current.rings == snapshot.rings, current.finished == snapshot.finished, current.days == snapshot.days {
             return false
         }
         guard let data = try? encoder.encode(snapshot) else { return false }

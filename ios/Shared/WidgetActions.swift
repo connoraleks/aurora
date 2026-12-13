@@ -93,7 +93,8 @@ enum WidgetActions {
         guard let move = next(step: step, for: before) else { return nil }
         let undo = WidgetSnapshot.LastLog(
             logId: UUID(), entryId: entryId, text: "Logged \(step.amountText)", at: now, eventId: nil,
-            before: before, beforeIndex: index, beforeStreak: snapshot.streak, beforeRings: snapshot.rings
+            before: before, beforeIndex: index, beforeStreak: snapshot.streak, beforeRings: snapshot.rings,
+            beforeDays: snapshot.days
         )
         var book = before
         book.percent = move.percent
@@ -103,6 +104,7 @@ enum WidgetActions {
         // The book you just logged becomes the current one.
         snapshot.reading.insert(book, at: 0)
         markReadToday(&snapshot, effort: step.effort, now: now, calendar: calendar)
+        addToToday(&snapshot, step: step, now: now)
         snapshot.updatedAt = now
         snapshot.lastLog = undo
         return WidgetLog(id: undo.logId, shelfEntryId: entryId, format: book.format ?? "physical", percent: move.percent,
@@ -117,6 +119,7 @@ enum WidgetActions {
         snapshot.reading.insert(last.before, at: min(last.beforeIndex, snapshot.reading.count))
         snapshot.streak = last.beforeStreak
         snapshot.rings = last.beforeRings
+        if let days = last.beforeDays { snapshot.days = days }
         snapshot.lastLog = nil
         return last
     }
@@ -128,7 +131,7 @@ enum WidgetActions {
         if let streak = snapshot.streak {
             let v = streak.value(on: now, calendar: calendar)
             let current = (v.atRisk || v.current == 0) ? v.current + 1 : v.current
-            snapshot.streak = .init(current: current, atRisk: false, day: today)
+            snapshot.streak = .init(current: current, atRisk: false, day: today, longest: streak.longest.map { max($0, current) })
         } else {
             snapshot.streak = .init(current: 1, atRisk: false, day: today)
         }
@@ -149,6 +152,21 @@ enum WidgetActions {
             }
         }
         snapshot.rings = rings
+    }
+
+    /// Adds one tap to today's totals, so "this week" on the Book and stats widget moves too.
+    static func addToToday(_ snapshot: inout WidgetSnapshot, step: WidgetLogStep, now: Date) {
+        guard var days = snapshot.days else { return }
+        let today = WidgetSnapshot.Streak.dayFormatter.string(from: now)
+        var day = days.first { $0.date == today } ?? .init(date: today, pages: 0, seconds: 0, percent: 0)
+        switch step.kind {
+        case .pages: day.pages += step.amount
+        case .minutes: day.seconds += step.amount * 60
+        case .percent: day.percent += Double(step.amount)
+        }
+        days.removeAll { $0.date == today }
+        days.append(day)
+        snapshot.days = Array(days.sorted { $0.date < $1.date }.suffix(7))
     }
 
     static func timeLeft(_ seconds: Int) -> String {

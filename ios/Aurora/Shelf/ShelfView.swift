@@ -318,7 +318,7 @@ struct ShelfView: View {
                 .foregroundStyle(Theme.inkMuted)
             Button("Find a book") { searchingBooks = true }
                 .buttonStyle(.pill)
-            Button("Import from Goodreads") { importingBooks = true }
+            Button("Import from Goodreads and more") { importingBooks = true }
                 .buttonStyle(.pillSecondary)
             Button("Import an EPUB or comic") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
@@ -371,7 +371,7 @@ struct ShelfView: View {
             Menu {
                 // Paper, Kindle or Audible books: put them on the shelf to log progress.
                 Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
-                Button("Import from Goodreads or Hardcover", systemImage: "square.and.arrow.down") { importingBooks = true }
+                Button("Import from Goodreads and more", systemImage: "square.and.arrow.down") { importingBooks = true }
                 Button("Import an EPUB or Comic", systemImage: "doc.badge.plus") { showsImporter = true }
                 Divider()
                 if !shelf.entries.isEmpty {

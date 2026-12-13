@@ -111,3 +111,95 @@ public enum ComicBorders {
         )
     }
 }
+
+/// Vertical scroll ("webtoon") reading: every page at the screen's width, stacked into
+/// one long strip. Positions are in the strip's own points, before any zoom.
+public struct ComicStripLayout: Equatable, Sendable {
+    public let width: CGFloat
+    /// Where each page starts, plus the strip's end: `pageCount + 1` values.
+    public let tops: [CGFloat]
+
+    /// A typical comic page (height over width), for pages whose size isn't known yet.
+    public static let typicalAspect: CGFloat = 1.5
+
+    /// `aspects` is each page's height over its width.
+    public init(aspects: [CGFloat], width: CGFloat, gap: CGFloat = 0) {
+        self.width = width
+        var tops: [CGFloat] = [0]
+        tops.reserveCapacity(aspects.count + 1)
+        var y: CGFloat = 0
+        for (index, aspect) in aspects.enumerated() {
+            let usable = aspect.isFinite && aspect > 0 ? aspect : Self.typicalAspect
+            // Whole points, so neighbouring pages meet without a hairline between them.
+            y += (width * usable).rounded()
+            tops.append(y)
+            if index < aspects.count - 1 { y += gap }
+        }
+        self.tops = tops
+        self.gap = gap
+    }
+
+    private let gap: CGFloat
+
+    public var pageCount: Int { tops.count - 1 }
+    public var height: CGFloat { tops.last ?? 0 }
+
+    public func frame(of page: Int) -> CGRect {
+        guard page >= 0, page < pageCount else { return .zero }
+        let trailingGap = page < pageCount - 1 ? gap : 0
+        return CGRect(x: 0, y: tops[page], width: width, height: tops[page + 1] - tops[page] - trailingGap)
+    }
+
+    /// The page at `y` (the nearest one when `y` is off either end).
+    public func page(at y: CGFloat) -> Int {
+        guard pageCount > 0 else { return 0 }
+        var low = 0
+        var high = pageCount - 1
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if tops[mid] <= y { low = mid } else { high = mid - 1 }
+        }
+        return low
+    }
+
+    /// The pages that touch `top ..< bottom`.
+    public func pages(from top: CGFloat, to bottom: CGFloat) -> Range<Int> {
+        guard pageCount > 0, bottom > top else { return 0 ..< 0 }
+        let first = page(at: max(0, top))
+        let last = page(at: min(height - 0.5, max(0, bottom - 0.5)))
+        return first ..< (max(first, last) + 1)
+    }
+
+    /// A place in the strip that survives a relayout: the page at `y` and how far down it.
+    public func position(at y: CGFloat) -> (page: Int, fraction: CGFloat) {
+        guard pageCount > 0 else { return (0, 0) }
+        let page = page(at: y)
+        let span = tops[page + 1] - tops[page]
+        guard span > 0 else { return (page, 0) }
+        return (page, min(1, max(0, (y - tops[page]) / span)))
+    }
+
+    public func offset(page: Int, fraction: CGFloat = 0) -> CGFloat {
+        guard pageCount > 0 else { return 0 }
+        let page = min(max(0, page), pageCount - 1)
+        return tops[page] + (tops[page + 1] - tops[page]) * min(1, max(0, fraction))
+    }
+
+    /// The page being read with the screen's top at `top`: the one a quarter of the way
+    /// down the screen (so a page opened at its top is that page, and the next one counts
+    /// once it has taken over most of the screen), or the last page at the strip's end.
+    public func currentPage(top: CGFloat, viewportHeight: CGFloat) -> Int {
+        guard pageCount > 0 else { return 0 }
+        if top + viewportHeight >= height - 1 { return pageCount - 1 }
+        if top <= 0 { return 0 }
+        return page(at: top + viewportHeight / 4)
+    }
+
+    /// Whether pages this shape are a webtoon's long strips, read by scrolling down:
+    /// most of them are at least twice as tall as wide.
+    public static func looksLikeWebtoon(sizes: [CGSize]) -> Bool {
+        let ratios = sizes.filter { $0.width > 0 && $0.height > 0 }.map { $0.height / $0.width }.sorted()
+        guard ratios.count >= 2 else { return false }
+        return ratios[ratios.count / 2] >= 2.0
+    }
+}

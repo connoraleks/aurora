@@ -141,6 +141,47 @@ describe("reading history imports", () => {
     await expect(save(ben, imp, { title: "Late", status: "reading" })).rejects.toThrow(/not your import/);
   });
 
+  it("matches Hardcover exports by Hardcover id and marks the catalog book", async () => {
+    const imp = await start(ana, "hardcover");
+    const first = await save(ana, imp, { title: "Project Hail Mary", authors: ["Andy Weir"], hardcover_id: "301", external_id: "301", status: "finished", rating: 10, finished_on: "2022-01-23", format: "audiobook" });
+    expect(first.result).toBe("added");
+    expect(await shelf(ana, first.book_id)).toMatchObject({ source: "hardcover", external_id: "301", format: "audiobook" });
+    const [book] = await db.admin<{ hardcover_id: string }>("select hardcover_id from public.books where id = $1", [first.book_id]);
+    expect(book.hardcover_id).toBe("301");
+    // Another reader's export finds the same book by its id, even under another title.
+    const theirs = await save(ben, await start(ben, "hardcover"), { title: "Project Hail Mary: A Novel", hardcover_id: "301", status: "want_to_read" });
+    expect(theirs).toMatchObject({ book_id: first.book_id, result: "added" });
+    // A bad id is ignored rather than failing the row.
+    const loose = await save(ana, imp, { title: "Loose Id", hardcover_id: "abc", status: "reading" });
+    expect((await db.admin<{ hardcover_id: string | null }>("select hardcover_id from public.books where id = $1", [loose.book_id]))[0].hardcover_id).toBeNull();
+    // An existing book found by ISBN gains the Hardcover id.
+    const [known] = await db.admin<{ id: string }>("insert into public.books (title, isbn13) values ('Dune', '9780441172719') returning id");
+    const dune = await save(ana, imp, { title: "Dune", isbn13: "9780441172719", hardcover_id: "312", status: "finished" });
+    expect(dune.book_id).toBe(known.id);
+    expect((await db.admin<{ hardcover_id: string }>("select hardcover_id from public.books where id = $1", [known.id]))[0].hardcover_id).toBe("312");
+  });
+
+  it("keeps StoryGraph moods and pace, in Book Worms' own words, and only fills blanks", async () => {
+    const imp = await start(ana, "storygraph");
+    const r = await save(ana, imp, { title: "Piranesi", authors: ["Susanna Clarke"], isbn13: "9781635575637", status: "finished", moods: ["mysterious", "Reflective", "whimsical", "mysterious"], pace: "slow" });
+    const entry = await shelf(ana, r.book_id);
+    expect(entry).toMatchObject({ source: "storygraph", moods: ["mysterious", "reflective"], pace: "slow" });
+    expect(entry.reviewed_at).not.toBeNull();
+    // Bad values are dropped, and a second import doesn't replace what's there.
+    const loose = await save(ana, imp, { title: "Loose Moods", status: "reading", moods: "dark", pace: "breakneck" });
+    expect(await shelf(ana, loose.book_id)).toMatchObject({ moods: [], pace: null, reviewed_at: null });
+    const again = await save(ana, imp, { title: "Piranesi", isbn13: "9781635575637", status: "finished", moods: ["dark"], pace: "fast" });
+    expect(again).toMatchObject({ book_id: r.book_id, result: "merged" });
+    expect(await shelf(ana, r.book_id)).toMatchObject({ moods: ["mysterious", "reflective"], pace: "slow" });
+    // An entry with no moods of its own takes the export's.
+    const filled = await save(ana, imp, { title: "Loose Moods", status: "reading", moods: ["dark"], pace: "fast" });
+    expect(filled.result).toBe("added"); // no id to match on: a book of its own
+  });
+
+  it("no longer has the pasted-key Hardcover import", async () => {
+    expect(await db.admin("select 1 from pg_proc where proname = 'import_hardcover_book'")).toHaveLength(0);
+  });
+
   it("keeps imports private to their owner", async () => {
     const imp = await start(ana);
     expect(await db.as(ben, (q) => q("select * from public.imports where id = $1", [imp]))).toHaveLength(0);

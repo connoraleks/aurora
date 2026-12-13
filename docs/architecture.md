@@ -74,8 +74,10 @@ their shelf, bookcase, book page, activity and "reading now". A club shows
 one the owner or an admin picked (`set_club_book_cover()`, `cover_chosen`); else the shared
 cover. Only `covers.openlibrary.org` images are accepted.
 
-Imports (Goodreads/StoryGraph CSV, Hardcover) write `user_books` + `progress_events` with
-`source` set accordingly; `external_id` de-duplicates re-imports.
+Imports read the CSV export Goodreads, StoryGraph or Hardcover gives a reader (parsed in
+`src/domain/imports.ts`, saved through `import_book()`); nobody is asked for a password or an
+API key. They write `user_books` with `source` set accordingly, and no `progress_events`.
+The app's own `HARDCOVER_API_TOKEN` is only for catalog lookups (search, covers, series).
 
 ## Spoiler gating
 

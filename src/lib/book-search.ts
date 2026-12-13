@@ -25,6 +25,7 @@ import {
   type Popularity,
 } from "@/domain/book-search";
 import { hardcoverBookSearch } from "@/lib/hardcover-search";
+import { catalogUserAgent, inBackground, openLibraryJson } from "@/lib/open-library";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const TIMEOUT_MS = 6000;
@@ -38,9 +39,11 @@ const OPEN_LIBRARY_FIELDS =
   "editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn,editions.publisher";
 
 async function getJson(url: string, timeoutMs = TIMEOUT_MS): Promise<unknown> {
+  // Open Library requests take their turn (see open-library.ts); Google Books has its own key.
+  if (new URL(url).host === "openlibrary.org") return openLibraryJson(url, { timeoutMs });
   const res = await fetch(url, {
     signal: AbortSignal.timeout(timeoutMs),
-    headers: { Accept: "application/json", "User-Agent": "Aurora/0.1 (book club app)" },
+    headers: { Accept: "application/json", "User-Agent": catalogUserAgent() },
     // Book metadata barely changes; cache identical searches for a day.
     next: { revalidate: 86_400 },
   });
@@ -184,18 +187,22 @@ export async function searchBooks(
   // Cleaned the same for everyone (so it can be saved); what this reader has is tagged on top.
   const list = cleanSearchResults(q, results, { popularity, limit });
   if (options.enrich === false) return tagged(list);
-  const picks = list.slice(0, ENRICH).map((c) => enrich(c, lang));
-  const [mine] = await Promise.all([tagged(list), ...picks.map((p) => p.shown)]);
-  // The cover picks finish after the answer is sent; then the whole answer is saved, so the
-  // next search for the same thing (by anyone) is instant and has the better covers.
-  const save = async () => {
-    await Promise.allSettled(picks.map((p) => p.finished));
-    if (cacheKey && !catalogDown && list.length) {
-      await writeSavedSearch(cacheKey, list);
+  const mine = await tagged(list);
+  // Nobody waits for what follows. The answer is saved for everyone, then the top results
+  // get the same cover and title pick as books on shelves and the answer is saved again, so
+  // the next search for the same thing is instant and has the better covers. One request at
+  // a time: a burst of lookups per search is what made Open Library throttle us.
+  const save = () =>
+    inBackground(async () => {
+      const keep = !!cacheKey && !catalogDown && list.length > 0;
+      if (keep) await writeSavedSearch(cacheKey!, list);
+      let changed = false;
+      for (const c of list.slice(0, ENRICH)) changed = (await enrich(c, lang)) || changed;
+      if (!keep) return;
+      if (changed) await writeSavedSearch(cacheKey!, list);
       await writeTitleIndex(titleIndexRows(list, popularity, lang));
       await seedTitleIndex(lang);
-    }
-  };
+    });
   if (options.refresh) await save();
   else {
     try {
@@ -204,8 +211,7 @@ export async function searchBooks(
       // Not in a request (a script or test): nothing to keep alive.
     }
   }
-  // The reader's copy was tagged before the picks landed; carry the picks over.
-  return mine.map((c, i) => ({ ...c, title: list[i].title, coverUrl: list[i].coverUrl, isbn13: list[i].isbn13 }));
+  return mine;
 }
 
 /**
@@ -261,11 +267,13 @@ async function writeTitleIndex(rows: ReturnType<typeof titleIndexRows>) {
 // page at a time after searches, so suggestions know the well-known books from the start.
 const SEED_KEY = "_seed|popular";
 const SEED_PAGES = 38;
+const SEED_EVERY_MS = 60_000;
 let seeding = false;
 let seeded = false;
+let lastSeedAt = 0;
 
 async function seedTitleIndex(lang: string) {
-  if (seeded || seeding || lang !== "eng") return;
+  if (seeded || seeding || lang !== "eng" || Date.now() - lastSeedAt < SEED_EVERY_MS) return;
   const admin = createAdminClient();
   if (!admin) return;
   seeding = true;
@@ -282,10 +290,12 @@ async function seedTitleIndex(lang: string) {
       sort: "readinglog",
       limit: "100",
       page: String(page),
-      fields: OPEN_LIBRARY_FIELDS,
+      // No editions: the plain work rows are a tenth of the size and this runs after searches.
+      fields: "key,title,subtitle,author_name,first_publish_year,cover_i,number_of_pages_median,edition_count,readinglog_count",
       lang: isoLanguage(lang),
     });
     const json = await getJson(`https://openlibrary.org/search.json?${params}`, 8000);
+    lastSeedAt = Date.now();
     const rows = titleIndexRows(
       parseOpenLibrary(json, lang).filter((c) => c.coverUrl),
       openLibraryPopularity(json),
@@ -390,20 +400,18 @@ export async function knownBooks(supabase: SupabaseClient, userId: string, candi
   return out;
 }
 
-// Search results get the same edition pick as books already on shelves, so the cover and
-// title you add are the ones you keep. Only the top few, and never slower than this: search
-// runs as you type, and a result a second sooner beats a better cover on the first look.
-const ENRICH = 6;
-const ENRICH_MS = 200;
+// The top few results of a search get the same edition pick as books already on shelves, so
+// the cover and title you add are the ones you keep. Done after the answer is sent.
+const ENRICH = 3;
 
-function enrich(c: BookCandidate, lang: string): { shown: Promise<void>; finished: Promise<unknown> } {
-  if (!c.openLibraryId) return { shown: Promise.resolve(), finished: Promise.resolve() };
-  const finished = workForReader(c.openLibraryId, lang, c.title).catch(() => null);
-  const shown = Promise.race([finished, new Promise<null>((resolve) => setTimeout(() => resolve(null), ENRICH_MS))]).then((r) => {
-    if (!r) return;
-    if (r.localTitle) c.title = r.localTitle.slice(0, 500);
-    if (r.coverUrl) c.coverUrl = r.coverUrl;
-    if (r.isbn13 && !c.isbn13) c.isbn13 = r.isbn13;
-  });
-  return { shown, finished };
+/** Apply the reader's-language title and best cover to a result. True when something changed. */
+async function enrich(c: BookCandidate, lang: string): Promise<boolean> {
+  if (!c.openLibraryId) return false;
+  const r = await workForReader(c.openLibraryId, lang, c.title).catch(() => null);
+  if (!r) return false;
+  const before = `${c.title}|${c.coverUrl}|${c.isbn13}`;
+  if (r.localTitle) c.title = r.localTitle.slice(0, 500);
+  if (r.coverUrl) c.coverUrl = r.coverUrl;
+  if (r.isbn13 && !c.isbn13) c.isbn13 = r.isbn13;
+  return before !== `${c.title}|${c.coverUrl}|${c.isbn13}`;
 }

@@ -128,7 +128,7 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardBody className="flex flex-col gap-3">
           <p className="text-sm text-ink-muted">
-            Bring your reading history from Goodreads or Hardcover, or take your library to Goodreads.
+            Bring your reading history from Goodreads, StoryGraph or Hardcover, or take your library to Goodreads.
           </p>
           <div>
             <ButtonLink href="/shelf/import" variant="secondary">

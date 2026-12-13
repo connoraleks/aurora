@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { importOverview, startImport } from "@/lib/imports";
+import { importOverview, importSourceSchema, startImport } from "@/lib/imports";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 /** GET /api/v1/imports — recent imports and the matches waiting for a check. */
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
 }
 
 const startSchema = z.object({
-  source: z.literal("goodreads"),
+  source: importSourceSchema,
   fileName: z.string().max(200).default(""),
   total: z.number().int().min(0).max(100_000),
 });
