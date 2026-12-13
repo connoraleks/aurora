@@ -4,9 +4,9 @@ import UIKit
 
 // Gets The Story So Far ready before the reader asks for it. While a book is open the
 // worker goes through the chapters already read, in order, and keeps up as the reader
-// goes, saving every piece on the phone. For each chapter it recaps the text knowing the
-// story before it (`StoryContext`), then notes the people and places the chapter names
-// for the who's who. It is only ever given the book's text up to the saved reading
+// goes, saving every piece on the phone. For each chapter it recaps the text knowing who
+// the people in it are (`StoryContext`), then notes the people the chapter names for the
+// who's who. It is only ever given the book's text up to the saved reading
 // position (`ReaderModel.storySource`), so it can't recap, or show, anything ahead.
 
 // MARK: - What a chapter needs
@@ -48,8 +48,8 @@ enum RecapPlan {
         // A recap that covers more text than the reader has read (their place was moved
         // back) would spoil what's ahead: never show it.
         let shown = entry.flatMap { $0.length <= length ? $0 : nil }
-        // A recap made on its own (before the story so far was known) shows, but is due
-        // to be made again with it.
+        // A recap made on its own (before who's who was known) shows, but is due to be
+        // made again with it.
         let fresh = shown.map {
             $0.informed == true && (complete ? $0.length == length : length - $0.length < refreshAfter)
         } ?? false
@@ -139,7 +139,7 @@ final class RecapWorker {
         /// A recap of the newest chapter on its own, so the reader has something at once.
         case quick(StorySource.Chapter)
         case narrator
-        /// A recap knowing the story before it.
+        /// A recap knowing who's who.
         case recap(StorySource.Chapter)
         /// Going through a finished chapter for the who's who.
         case index(StorySource.Chapter)
@@ -299,33 +299,46 @@ final class RecapWorker {
         while let task = runTask { await task.value }
     }
 
-    /// What the question box tells the model about the story: the digest of the earlier
-    /// chapters, the latest recaps, and who's who for the names the question mentions.
-    func notes(for question: String) async -> String {
+    /// What the question box tells the model about the story: the earlier chapters in
+    /// outline, the chapters that mention the names asked about, the latest recaps, and
+    /// who those names are.
+    func notes(for question: String) -> String {
         guard let source else { return "" }
         let narrator = teller
         let recaps = shownRecaps(in: source)
         var lines: [String] = []
         if let narrator { lines.append("The narrator, who says \"I\", is \(narrator).") }
         if !series.previously.isEmpty { lines.append("Earlier in the series: \(series.previously)") }
-        let older = recaps.dropLast(3).map { $0.summary }
+        let latest = recaps.suffix(3)
+        let older = recaps.dropLast(3)
         if !older.isEmpty {
-            // Only digests already made: the reader is waiting for an answer.
-            let digest = (try? await earlier(older, narrator: narrator, run: nil, make: false))
-                ?? StoryDigest.fit(top: [], rest: older, budget: StoryContext.earlierBudget)
-            lines.append("The story so far: \(digest)")
+            lines.append("The story so far: \(StoryDigest.outline(older.map { $0.summary }, budget: Self.outlineBudget))")
         }
-        let latest = recaps.suffix(3).map { "\($0.title): \(RecapText.trimmed($0.summary, to: StoryContext.beforeBudget))" }
-        if !latest.isEmpty { lines.append("The latest chapters:\n" + latest.joined(separator: "\n")) }
         // Descriptions come from finished chapters, which the reader is past.
         let limit = source.chapters.last.map { $0.complete ? $0.index + 1 : $0.index } ?? 0
         let who = whosWho(before: limit, in: source)
-        let asked = StoryNames.mentioned(in: question, known: Set(who.keys)).prefix(StoryContext.mostNames)
-        if !asked.isEmpty {
-            lines.append("Who's who:\n" + asked.compactMap { name in who[name].map { "- \(name): \($0)" } }.joined(separator: "\n"))
+        let asked = StoryNames.mentioned(in: question, known: Set(who.keys).union((cache.names ?? [:]).keys))
+        // The chapters where the people asked about appear, most recent last.
+        var theirs: Set<Int> = []
+        for name in asked {
+            for chapter in cache.names?[name]?.chapters ?? [] where chapter < limit { theirs.insert(chapter) }
         }
+        let relevant = older.filter { theirs.contains($0.index) }.suffix(3)
+        if !relevant.isEmpty {
+            lines.append("Chapters that mention \(asked.joined(separator: ", ")):\n"
+                + relevant.map { "\($0.title): \(RecapText.trimmed($0.summary, to: 350))" }.joined(separator: "\n"))
+        }
+        if !latest.isEmpty {
+            lines.append("The latest chapters:\n"
+                + latest.map { "\($0.title): \(RecapText.trimmed($0.summary, to: 450))" }.joined(separator: "\n"))
+        }
+        let known = asked.prefix(StoryContext.mostNames).compactMap { name in who[name].map { "- \(name): \($0)" } }
+        if !known.isEmpty { lines.append("Who's who:\n" + known.joined(separator: "\n")) }
         return lines.joined(separator: "\n")
     }
+
+    /// Room for the outline of the earlier chapters in the question box's notes.
+    private static let outlineBudget = 900
 
     // MARK: The run
 
@@ -482,7 +495,7 @@ final class RecapWorker {
         rebuildCards()
         if !informed { quickTried.insert(attempt(chapter)) }
         var story: StoryContext?
-        if informed { story = try await context(for: chapter, in: source, run: id) }
+        if informed { story = context(for: chapter, in: source) }
         let recap = try await Recapper.recap(
             chapter.text,
             chapterTitle: chapter.title,
@@ -520,68 +533,28 @@ final class RecapWorker {
         cache.save(bookKey: source.bookKey)
     }
 
-    /// Everything a chapter's recap is told about the story before it.
-    private func context(for chapter: StorySource.Chapter, in source: StorySource, run id: Int) async throws -> StoryContext {
-        let narrator = teller
-        let prior = shownRecaps(in: source, before: chapter.index)
-        var context = StoryContext(narrator: narrator)
-        context.previously = series.previously
-        if let last = prior.last {
+    /// What a chapter's recap is told: the narrator, who's who, and how the chapter before
+    /// went.
+    private func context(for chapter: StorySource.Chapter, in source: StorySource) -> StoryContext {
+        var context = StoryContext(narrator: teller)
+        if let last = shownRecaps(in: source, before: chapter.index).last {
             context.before = "\(last.title): \(RecapText.trimmed(last.summary, to: StoryContext.beforeBudget))"
         }
-        context.earlier = try await earlier(prior.dropLast().map { $0.summary }, narrator: narrator, run: id)
         context.names = whosWho(before: chapter.index, in: source)
         return context
     }
 
     /// The recaps that may be shown, oldest first, with the narrator called by name;
     /// only those of chapters before `limit` when one is given.
-    private func shownRecaps(in source: StorySource, before limit: Int? = nil) -> [(title: String, summary: String)] {
+    private func shownRecaps(in source: StorySource, before limit: Int? = nil) -> [(index: Int, title: String, summary: String)] {
         let narrator = teller
-        var result: [(title: String, summary: String)] = []
+        var result: [(index: Int, title: String, summary: String)] = []
         for chapter in source.chapters where worthy(chapter) {
             if let limit, chapter.index >= limit { break }
             guard let entry = status(of: chapter).shown else { continue }
-            result.append((title: chapter.title, summary: RecapText.naming(entry.summary, narrator: narrator)))
+            result.append((index: chapter.index, title: chapter.title, summary: RecapText.naming(entry.summary, narrator: narrator)))
         }
         return result
-    }
-
-    /// The story so far from the given recaps, oldest first: merged six at a time, layer
-    /// on layer, until a handful of digests cover the whole of it. Digests are kept, and
-    /// made again only when a recap under them has changed.
-    private func earlier(_ recaps: [String], narrator: String?, run id: Int?, make: Bool = true) async throws -> String {
-        let size = StoryDigest.blockSize
-        var items = recaps
-        var rest: [String] = []
-        var level = 1
-        while items.count > size {
-            let full = items.count / size
-            var next: [String] = []
-            for group in 0 ..< full {
-                let members = Array(items[group * size ..< (group + 1) * size])
-                next.append(try await digest(members, level: level, group: group, narrator: narrator, run: id, make: make))
-            }
-            rest = Array(items[(full * size)...]) + rest
-            items = next
-            level += 1
-        }
-        return StoryDigest.fit(top: items, rest: rest, budget: StoryContext.earlierBudget)
-    }
-
-    private func digest(_ members: [String], level: Int, group: Int, narrator: String?, run id: Int?, make: Bool) async throws -> String {
-        let key = StoryDigest.key(level: level, group: group)
-        let basis = StoryDigest.basis(members)
-        if let saved = cache.digests?[key], saved.basis == basis { return saved.summary }
-        guard make else { return StoryDigest.fallback(members) }
-        let summary = try await Recapper.digest(members, narrator: narrator, generate: generate)
-        try check(id)
-        guard let source else { return summary }
-        var digests = cache.digests ?? [:]
-        digests[key] = .init(summary: summary, basis: basis)
-        cache.digests = digests
-        cache.save(bookKey: source.bookKey)
-        return summary
     }
 
     /// How far apart two appearances are before the recap is told "not seen since".
@@ -607,8 +580,8 @@ final class RecapWorker {
     }
 
     /// Goes through a finished chapter for the who's who: which names appear in it (found
-    /// without the model), and for names that matter and aren't described yet, who they
-    /// are, asked of the model with the passage where each first appears.
+    /// without the model), and for the people who matter in it and aren't described yet,
+    /// who they are, asked of the model one at a time with the parts that mention them.
     private func index(_ chapter: StorySource.Chapter, in source: StorySource, run id: Int) async throws {
         note = "Noting who's who in \(chapter.title)\u{2026}"
         let found = await Self.names(in: chapter.text)
@@ -624,31 +597,32 @@ final class RecapWorker {
         }
         cache.names = names
 
+        // The narrator needs no line: every recap is told who "I" is.
+        let narrator = teller
         let newcomers = found
-            .filter { name, uses in
-                uses >= StoryNames.worthDescribing && names[name]?.about == nil
+            .filter { name, mention in
+                mention.uses >= StoryNames.worthDescribing && mention.acts >= StoryNames.actsToDescribe
+                    && name != narrator && names[name]?.about == nil
                     && (names[name]?.asked ?? 0) < StoryNames.mostAsks
             }
-            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
+            .sorted { ($0.value.acts, $0.value.uses, $1.key) > ($1.value.acts, $1.value.uses, $0.key) }
             .prefix(StoryNames.mostPerChapter)
             .map(\.key)
-        for debut in await Self.debuts(of: newcomers, in: chapter.text) {
+        for name in newcomers {
             try check(id)
+            let excerpt = await Self.excerpt(about: name, in: chapter.text)
             let about = try await Recapper.describe(
-                debut.names, in: debut.passage, bookTitle: source.bookTitle,
-                narrator: teller, generate: generate
+                name, excerpt: excerpt, bookTitle: source.bookTitle, narrator: narrator, generate: generate
             )
             try check(id)
             var all = cache.names ?? [:]
-            for name in debut.names {
-                var entry = all[name] ?? RecapCache.Name()
-                entry.asked = (entry.asked ?? 0) + 1
-                if entry.about == nil, let text = about[name] {
-                    entry.about = text
-                    entry.aboutFrom = chapter.index
-                }
-                all[name] = entry
+            var entry = all[name] ?? RecapCache.Name()
+            entry.asked = (entry.asked ?? 0) + 1
+            if entry.about == nil, let about {
+                entry.about = about
+                entry.aboutFrom = chapter.index
             }
+            all[name] = entry
             cache.names = all
             cache.save(bookKey: source.bookKey)
         }
@@ -659,20 +633,12 @@ final class RecapWorker {
         cache.save(bookKey: source.bookKey)
     }
 
-    private nonisolated static func names(in text: String) async -> [String: Int] {
+    private nonisolated static func names(in text: String) async -> [String: StoryNames.Mention] {
         StoryNames.find(in: text)
     }
 
-    /// The passages where the given names first appear, each with the names that do.
-    private nonisolated static func debuts(of names: [String], in text: String) async -> [(passage: String, names: [String])] {
-        guard !names.isEmpty else { return [] }
-        let pieces = RecapText.chunks(text)
-        var byPiece: [Int: [String]] = [:]
-        for name in names {
-            guard let at = pieces.firstIndex(where: { !StoryNames.present(in: $0, known: [name]).isEmpty }) else { continue }
-            byPiece[at, default: []].append(name)
-        }
-        return byPiece.keys.sorted().map { (pieces[$0], Array((byPiece[$0] ?? []).prefix(StoryNames.mostPerQuestion))) }
+    private nonisolated static func excerpt(about name: String, in text: String) async -> String {
+        StoryNames.excerpt(about: name, in: text)
     }
 
     /// Looks for the narrator's name in the most recent reading.

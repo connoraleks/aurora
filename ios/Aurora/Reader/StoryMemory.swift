@@ -1,21 +1,25 @@
 import Foundation
 
 // What a recap is told about the story before its own pages. The on-device model can take
-// in only a few pages at once, so a chapter can't be handed the book so far. Instead it
-// gets three small things, all made from pages the reader has already read:
+// in only a few pages at once, and what it is told about earlier events it tends to retell
+// as if they were in the passage. So a recap is given facts about who people are rather
+// than the story so far, all made from pages the reader has already read:
 //
-//   - who's who: the named people and places in the passage, each described from the
-//     chapter where they first mattered, and where they were last seen (so someone who
-//     comes back after thirty chapters is still known);
-//   - the story so far: a digest of the earlier chapters, built in layers from their recaps;
-//   - the recap of the chapter just before, and the narrator's name;
-//   - from earlier books of the same series read in the app: their who's who, their
-//     narrator, and how the last one went (`SeriesMemory`).
+//   - the narrator's name;
+//   - who's who: the people in the passage, each described from the chapter where they
+//     first mattered, and where they were last seen (so someone who comes back after
+//     thirty chapters is still known);
+//   - with a chapter's opening passage only, how the chapter before went;
+//   - from earlier books of the same series read in the app: their who's who and their
+//     narrator (`SeriesMemory`).
+//
+// The story so far as such (an outline of the earlier chapters, the chapters that mention
+// a name, how the last book went) goes to the question box, not into recaps.
 //
 // Guards against one mistake growing into many: every who's-who fact comes from a single
-// chapter's own text, never from another recap; the digest is rebuilt from the chapter
-// recaps whenever one of them changes, rather than edited in place; and the recap itself
-// is still told to report only what its own passage says.
+// chapter's own text, never from another recap; a sentence of a reply that retells the
+// background instead of the passage is dropped; and the outline is taken from the recaps
+// as they stand, not rewritten by the model.
 
 // MARK: - Text helpers
 
@@ -76,6 +80,64 @@ extension RecapText {
             text = text.replacingOccurrences(of: phrase, with: narrator)
         }
         return text
+    }
+
+    /// A reply as one paragraph, cut back to its last whole sentence when the model ran
+    /// out of room in the middle of one.
+    static func finished(_ reply: String) -> String {
+        let text = reply.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        guard let last = text.last, !".!?\u{201D}\"\u{2019}')".contains(last) else { return text }
+        guard let end = text.lastIndex(where: { $0 == "." || $0 == "!" || $0 == "?" }) else { return text }
+        let kept = text[...end]
+        // Only when most of it is whole sentences; otherwise it is one long sentence.
+        return kept.count * 2 >= text.count ? String(kept) : text
+    }
+
+    private static let abbreviations: Set<String> = ["mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "mt"]
+
+    /// The text's sentences, in order.
+    static func sentences(_ text: String) -> [String] {
+        var result: [String] = []
+        var current = ""
+        let characters = Array(text)
+        for (i, character) in characters.enumerated() {
+            current.append(character)
+            let next: Character = i + 1 < characters.count ? characters[i + 1] : " "
+            let previous: Character = i > 0 ? characters[i - 1] : " "
+            let stop = character == "." || character == "!" || character == "?"
+            // A closing quote after the full stop belongs to the sentence it closes.
+            let quoteAfterStop = (character == "\u{201D}" || character == "\"")
+                && (previous == "." || previous == "!" || previous == "?")
+            guard (stop && next.isWhitespace) || (quoteAfterStop && next.isWhitespace) else { continue }
+            if character == "." {
+                // "Mr. Smith" and "J. R." don't end a sentence.
+                let word = current.dropLast().split(whereSeparator: { !$0.isLetter }).last.map(String.init) ?? ""
+                if abbreviations.contains(word.lowercased()) { continue }
+                if word.count == 1, word != "I", word.first?.isUppercase == true { continue }
+            }
+            let sentence = current.trimmingCharacters(in: .whitespaces)
+            if !sentence.isEmpty { result.append(sentence) }
+            current = ""
+        }
+        let rest = current.trimmingCharacters(in: .whitespaces)
+        if !rest.isEmpty { result.append(rest) }
+        return result
+    }
+
+    /// The opening sentence of a recap, for an outline. A long one is cut at a clause.
+    static func lead(_ text: String, limit: Int = 200) -> String {
+        guard let first = sentences(text).first else { return "" }
+        guard first.count > limit else { return first }
+        let window = first.prefix(limit)
+        if let comma = window.lastIndex(where: { $0 == "," || $0 == ";" || $0 == "\u{2014}" }),
+           window.distance(from: window.startIndex, to: comma) >= limit / 2
+        {
+            return window[..<comma].trimmingCharacters(in: .whitespaces) + "."
+        }
+        return trimmed(first, to: limit)
     }
 }
 
@@ -280,14 +342,26 @@ enum Narrator {
 // MARK: - Who's who
 
 /// Finds the names in a chapter without the model, and reads the model's one-line
-/// descriptions of them.
+/// description of one.
 enum StoryNames {
-    /// A name needs this many uses in a chapter to be described.
+    /// A name needs this many uses in a chapter, and to act in it twice, to be described.
     static let worthDescribing = 3
-    static let mostPerChapter = 12
-    static let mostPerQuestion = 6
+    static let actsToDescribe = 2
+    static let mostPerChapter = 6
     /// Times the model is asked about a name it hasn't managed to describe.
     static let mostAsks = 2
+    /// How much of a chapter the model is shown when asked who someone is.
+    static let excerptCharacters = 2_400
+
+    /// How a name is used in a chapter.
+    struct Mention: Equatable {
+        /// Times it appears.
+        var uses = 0
+        /// Times it does something or is spoken to: "Mongo screeched", "said Zev",
+        /// "Run, Carl!". A book's capitalised terms (spells, classes, places) are named
+        /// just as often, but they don't act, so only names that do are described.
+        var acts = 0
+    }
 
     private static let notNames: Set<String> = [
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
@@ -296,32 +370,90 @@ enum StoryNames {
         "english", "american", "british", "french", "german", "spanish", "chapter",
     ]
 
-    /// Capitalised words used mid-sentence at least twice and never seen in lower case:
-    /// people, places and things with names, with how often each appears.
-    static func find(in text: String) -> [String: Int] {
+    /// Verbs after a name that show it acting. Any verb ending in "ed" counts too.
+    private static let actions: Set<String> = [
+        "said", "says", "asked", "ran", "went", "came", "took", "stood", "sat", "shook", "saw", "knew",
+        "thought", "told", "gave", "got", "made", "left", "held", "kept", "felt", "heard", "began",
+        "spoke", "woke", "fell", "threw", "grew", "led", "met", "shot", "hit", "bit", "leapt", "swung",
+        "flew", "drew", "rose", "wore", "brought", "caught", "let", "put", "cut", "lay", "slept",
+    ]
+
+    /// Verbs before a name that show it speaking: "said Zev".
+    private static let speaking: Set<String> = [
+        "said", "says", "asked", "asks", "replied", "shouted", "whispered", "yelled", "muttered", "cried",
+        "called", "answered", "growled", "snapped", "added", "continued",
+    ]
+
+    /// The names in a chapter: capitalised words that act, or that stand alone in the
+    /// middle of a sentence, at least twice, and aren't ordinary words (seen in lower case).
+    /// Words that only ever appear inside a longer title ("Artist Alley Mogul") don't count.
+    static func find(in text: String) -> [String: Mention] {
         guard let capitalised = Pattern.capitalised else { return [:] }
         let ns = text as NSString
         let all = NSRange(location: 0, length: ns.length)
-        var lower: Set<String> = []
+        var lower: [String: Int] = [:]
         Pattern.lowercase?.enumerateMatches(in: text, range: all) { match, _, _ in
-            if let match { lower.insert(ns.substring(with: match.range)) }
+            if let match { lower[ns.substring(with: match.range), default: 0] += 1 }
         }
+        let matches = capitalised.matches(in: text, range: all)
+        let words = matches.map { ns.substring(with: $0.range) }
+
         // A capital after these starts a sentence or a line of speech, which proves nothing.
         let openers = CharacterSet(charactersIn: ".!?\u{2026}\u{201C}\u{201D}\"\u{2018}(:\u{2014}\u{2013}").union(.newlines)
-        var total: [String: Int] = [:]
-        var inside: [String: Int] = [:]
-        capitalised.enumerateMatches(in: text, range: all) { match, _, _ in
-            guard let match else { return }
-            let word = ns.substring(with: match.range)
-            total[word, default: 0] += 1
+        let inside: [Bool] = matches.map { match in
             var i = match.range.location - 1
             while i >= 0, let scalar = UnicodeScalar(ns.character(at: i)), scalar == " " || scalar == "\u{00A0}" { i -= 1 }
-            guard i >= 0, let before = UnicodeScalar(ns.character(at: i)), !openers.contains(before) else { return }
-            inside[word, default: 0] += 1
+            guard i >= 0, let before = UnicodeScalar(ns.character(at: i)) else { return false }
+            return !openers.contains(before)
         }
-        return total.filter { name, _ in
-            (inside[name] ?? 0) >= 2 && !lower.contains(name.lowercased()) && !notNames.contains(name.lowercased())
+        func ordinary(_ word: String) -> Bool { lower[word.lowercased()] != nil }
+        /// Whether two capitalised words sit side by side with one space between.
+        func joined(_ a: Int, _ b: Int) -> Bool {
+            let end = matches[a].range.location + matches[a].range.length
+            return matches[b].range.location == end + 1 && ns.character(at: end) == 32
         }
+
+        var found: [String: Mention] = [:]
+        var evidence: [String: Int] = [:]
+        for (i, match) in matches.enumerated() {
+            let word = words[i]
+            found[word, default: Mention()].uses += 1
+            // Part of a longer title? A sentence's first word ("Then Mordecai") isn't one.
+            let titleBefore = i > 0 && joined(i - 1, i) && inside[i - 1] && !ordinary(words[i - 1])
+            let titleAfter = i + 1 < matches.count && joined(i, i + 1) && !ordinary(words[i + 1])
+            let after = Self.word(in: ns, after: match.range.location + match.range.length)
+            let before = Self.word(in: ns, before: match.range.location)
+            let acted = !titleAfter
+                && ((after.count >= 4 && after.hasSuffix("ed")) || actions.contains(after) || speaking.contains(before))
+            if acted { found[word, default: Mention()].acts += 1 }
+            if acted || (inside[i] && !titleBefore && !titleAfter) { evidence[word, default: 0] += 1 }
+        }
+        // Spoken to by name: "Get down, Carl!"
+        for name in Pattern.captures(Pattern.addressedInside, in: text) where found[name] != nil {
+            found[name, default: Mention()].acts += 1
+            evidence[name, default: 0] += 1
+        }
+        return found.filter { name, mention in
+            (evidence[name] ?? 0) >= 2
+                && (lower[name.lowercased()] ?? 0) * 4 <= mention.uses
+                && !notNames.contains(name.lowercased())
+        }
+    }
+
+    /// The lower-case word straight after `location` (one space on), or "".
+    private static func word(in text: NSString, after location: Int) -> String {
+        guard location + 1 < text.length, text.character(at: location) == 32 else { return "" }
+        var end = location + 1
+        while end < text.length, let scalar = UnicodeScalar(text.character(at: end)), CharacterSet.lowercaseLetters.contains(scalar) { end += 1 }
+        return text.substring(with: NSRange(location: location + 1, length: end - location - 1))
+    }
+
+    /// The lower-case word straight before `location` (one space back), or "".
+    private static func word(in text: NSString, before location: Int) -> String {
+        guard location >= 2, text.character(at: location - 1) == 32 else { return "" }
+        var start = location - 1
+        while start > 0, let scalar = UnicodeScalar(text.character(at: start - 1)), CharacterSet.lowercaseLetters.contains(scalar) { start -= 1 }
+        return text.substring(with: NSRange(location: start, length: location - 1 - start))
     }
 
     /// The names from `known` that appear in a passage, most used first.
@@ -339,86 +471,78 @@ enum StoryNames {
         return known.filter { Pattern.whole($0, caseInsensitive: true)?.firstMatch(in: question, range: range) != nil }.sorted()
     }
 
-    /// Reads "Name: who they are" lines from the model's reply, for the names asked about.
-    static func parseDescriptions(_ reply: String, names: [String]) -> [String: String] {
-        var result: [String: String] = [:]
-        // List marks the model may put in front: "- ", "1. ", "* ".
-        let marks = CharacterSet(charactersIn: " \t-*\u{2022}0123456789.)")
-        for raw in reply.split(whereSeparator: \.isNewline) {
-            let line = String(Substring(raw.unicodeScalars.drop(while: { marks.contains($0) })))
-                .replacingOccurrences(of: "**", with: "")
-            guard let separator = line.range(of: ": ") ?? line.range(of: " - ") ?? line.range(of: " \u{2013} ") ?? line.range(of: " \u{2014} ") else { continue }
-            let key = line[..<separator.lowerBound].trimmingCharacters(in: .whitespaces)
-            guard let name = names.first(where: { $0.caseInsensitiveCompare(key) == .orderedSame }), result[name] == nil else { continue }
-            let about = line[separator.upperBound...].trimmingCharacters(in: .whitespaces)
-            let lowered = about.lowercased()
-            guard about.count >= 3, !RecapText.looksLikeRefusal(about),
-                  !["not mentioned", "not shown", "unknown", "unclear", "no information", "not specified"].contains(where: { lowered.contains($0) })
-            else { continue }
-            result[name] = RecapText.trimmed(about, to: 160)
+    /// The paragraphs of a chapter that mention a name, from its first on, up to `limit`
+    /// characters: what the model reads to say who it is.
+    static func excerpt(about name: String, in text: String, limit: Int = excerptCharacters) -> String {
+        guard let regex = Pattern.whole(name) else { return "" }
+        var parts: [String] = []
+        var size = 0
+        for raw in text.split(whereSeparator: \.isNewline) where raw.contains(name) {
+            let paragraph = raw.trimmingCharacters(in: .whitespaces)
+            guard regex.firstMatch(in: paragraph, range: NSRange(paragraph.startIndex..., in: paragraph)) != nil else { continue }
+            if size + paragraph.count > limit {
+                if parts.isEmpty { parts.append(RecapText.trimmed(paragraph, to: limit)) }
+                break
+            }
+            parts.append(paragraph)
+            size += paragraph.count + 1
         }
-        return result
+        return parts.joined(separator: "\n")
+    }
+
+    /// The model's one line on who a name is, tidied; nil when it didn't say.
+    static func description(from reply: String, name: String) -> String? {
+        let first = reply.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t-*\u{2022}")) }
+            .first(where: { !$0.isEmpty })
+        guard var line = first?.replacingOccurrences(of: "**", with: "") else { return nil }
+        // "Donut: Carl's cat", "Donut is Carl's cat", "Donut - Carl's cat"
+        for lead in ["\(name): ", "\(name) is ", "\(name) was ", "\(name) - ", "\(name) \u{2013} ", "\(name) \u{2014} ", "\(name), "]
+            where line.lowercased().hasPrefix(lead.lowercased())
+        {
+            line = String(line.dropFirst(lead.count))
+            break
+        }
+        let lowered = line.lowercased()
+        let unsure = ["unknown", "not mentioned", "not shown", "unclear", "no information", "not specified", "not clear", "doesn't say", "does not say"]
+        guard line.count >= 3, !RecapText.looksLikeRefusal(line), !unsure.contains(where: { lowered.contains($0) }) else { return nil }
+        return RecapText.trimmed(line, to: 140)
     }
 }
 
-// MARK: - The story so far
+// MARK: - The story in outline
 
-/// The digest of earlier chapters is layered: every six chapter recaps are merged into one
-/// digest, every six of those into a wider one, and so on, so a long book still fits in a
-/// few sentences and each digest is made from the ones below it, not from the last digest.
+/// The story in outline: the opening sentence of each chapter's recap. Taken from the
+/// recaps as they stand rather than written by the model, which, asked to shorten several
+/// recaps into one, mostly copies them out.
 enum StoryDigest {
-    static let blockSize = 6
-
-    /// Names a digest in the cache: its layer and which group of that layer.
-    static func key(level: Int, group: Int) -> String { "\(level):\(group)" }
-
-    /// A fingerprint of what a digest was made from. When a recap under it is redone the
-    /// fingerprint changes and the digest is made again. (FNV-1a; Swift's own hashes change
-    /// from launch to launch.)
-    static func basis(_ members: [String]) -> String {
-        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
-        for member in members {
-            for byte in member.utf8 {
-                hash ^= UInt64(byte)
-                hash = hash &* 0x0000_0100_0000_01b3
-            }
-            hash ^= 0xff
-            hash = hash &* 0x0000_0100_0000_01b3
-        }
-        return String(hash, radix: 16)
-    }
-
-    /// When the model won't merge them: the first sentence of each.
-    static func fallback(_ members: [String]) -> String {
-        members.map { RecapText.trimmed($0, to: 140) }.joined(separator: " ")
-    }
-
-    /// Fits the digest into `budget` characters: the widest digests (`top`, the oldest
-    /// story) share what's left after a sentence each from the newer pieces (`rest`).
-    static func fit(top: [String], rest: [String], budget: Int) -> String {
-        let all = top + rest
-        if all.reduce(0, { $0 + $1.count + 1 }) <= budget { return all.joined(separator: " ") }
-        let restText = rest.map { RecapText.trimmed($0, to: 110) }
-        let left = budget - restText.reduce(0) { $0 + $1.count + 1 }
-        let cap = max(90, left / max(1, top.count))
-        return (top.map { RecapText.trimmed($0, to: cap) } + restText).joined(separator: " ")
+    static func outline(_ recaps: [String], budget: Int) -> String {
+        let leads = recaps.map { RecapText.lead($0) }.filter { !$0.isEmpty }
+        let size = leads.reduce(0) { $0 + $1.count + 1 }
+        guard size > budget, budget > 0 else { return leads.joined(separator: " ") }
+        // Too many for the room: keep every few, counted back from the newest.
+        let step = Int((Double(size) / Double(budget)).rounded(.up))
+        return leads.enumerated()
+            .filter { (leads.count - 1 - $0.offset) % step == 0 }
+            .map { $0.element }
+            .joined(separator: " ")
     }
 }
 
 // MARK: - Earlier books in the series
 
 /// What a book's recaps know from the earlier books of its series that were read in the
-/// app on this phone: who the people are, who tells the story, and how the last book left
-/// things. It is read from those books' saved recaps each time and never copied, so it
+/// app on this phone: who the people are, who tells the story, and how the last book
+/// went. It is read from those books' saved recaps each time and never copied, so it
 /// holds only what the reader read of them.
 struct SeriesMemory: Equatable {
-    static let previouslyBudget = 350
+    static let previouslyBudget = 600
 
     /// Who's who from the earlier books, each line saying which book it is known from.
     var names: [String: String] = [:]
     /// The narrator of the most recent earlier book that has one.
     var narrator: String?
-    /// How the book just before this one went.
+    /// How the book just before this one went, for the question box.
     var previously = ""
 
     /// - Parameter books: the earlier books, first in the series first.
@@ -439,58 +563,37 @@ struct SeriesMemory: Equatable {
         return memory
     }
 
-    /// A book in a few sentences: its widest digests, and its last chapter's recap.
+    /// A book in outline, from its chapter recaps.
     static func closing(of cache: RecapCache) -> String {
-        var top: [(group: Int, summary: String)] = []
-        var level = 0
-        for (key, digest) in cache.digests ?? [:] {
-            let parts = key.split(separator: ":").compactMap { Int($0) }
-            guard parts.count == 2 else { continue }
-            if parts[0] > level {
-                level = parts[0]
-                top = []
-            }
-            if parts[0] == level { top.append((parts[1], digest.summary)) }
-        }
-        let arc = top.sorted { $0.group < $1.group }.map { $0.summary }
-        let ending = cache.chapters.keys.max().flatMap { cache.chapters[$0]?.summary }
         let narrator = cache.cast?.narrator
-        return StoryDigest.fit(
-            top: arc.map { RecapText.naming($0, narrator: narrator) },
-            rest: ending.map { [RecapText.naming($0, narrator: narrator)] } ?? [],
-            budget: previouslyBudget
-        )
+        let recaps = cache.chapters.keys.sorted().compactMap { cache.chapters[$0]?.summary }
+        return StoryDigest.outline(recaps.map { RecapText.naming($0, narrator: narrator) }, budget: previouslyBudget)
     }
 }
 
-/// What one chapter's recap is told about everything before it.
+// MARK: - What a recap is told
+
+/// What one chapter's recap is told about what came before it.
 struct StoryContext: Equatable {
-    static let earlierBudget = 1_200
-    static let beforeBudget = 450
+    static let beforeBudget = 300
     static let namesBudget = 700
     static let mostNames = 8
 
     /// The first-person narrator's name, when known.
     var narrator: String?
-    /// How the book before this one in the series went, when it was read in the app.
-    var previously = ""
-    /// The digest of the chapters before the previous one.
-    var earlier = ""
-    /// The previous chapter's title and recap.
+    /// The previous chapter's title and how its recap begins. Only the chapter's opening
+    /// passage is given it.
     var before = ""
     /// Who's who: every known name and its line. Only those in the passage are used.
     var names: [String: String] = [:]
 
-    /// The background handed over with a passage: the story so far, and the people and
-    /// places that passage mentions. Empty at the start of a book.
-    func background(for passage: String) -> String {
+    /// The background handed over with a passage. Empty when nothing is known yet.
+    func background(for passage: String, opening: Bool) -> String {
         var lines: [String] = []
         if let narrator {
             lines.append("The narrator, who says \"I\", is \(narrator). Call the narrator \(narrator).")
         }
-        if !previously.isEmpty { lines.append("Earlier in the series: \(previously)") }
-        if !earlier.isEmpty { lines.append("The story so far: \(earlier)") }
-        if !before.isEmpty { lines.append("Just before this: \(before)") }
+        if opening, !before.isEmpty { lines.append("Just before this: \(before)") }
         var who: [String] = []
         var size = 0
         for name in StoryNames.present(in: passage, known: Set(names.keys)).prefix(Self.mostNames) {
@@ -500,5 +603,27 @@ struct StoryContext: Equatable {
         }
         if !who.isEmpty { lines.append("Who's who:\n" + who.joined(separator: "\n")) }
         return lines.joined(separator: "\n")
+    }
+
+    /// A reply without the sentences that retell "Just before this" instead of the
+    /// passage: ones made mostly of the background's words and hardly any of the passage's.
+    func withoutRetelling(_ reply: String, passage: String) -> String {
+        guard !before.isEmpty else { return reply }
+        let told = Self.words(before)
+        let here = Self.words(passage)
+        let sentences = RecapText.sentences(reply)
+        let kept = sentences.filter { sentence in
+            let words = Self.words(sentence)
+            guard words.count >= 4 else { return true }
+            let fromBackground = Double(words.intersection(told).count) / Double(words.count)
+            let fromPassage = Double(words.intersection(here).count) / Double(words.count)
+            return !(fromBackground >= 0.6 && fromPassage < 0.5)
+        }
+        return kept.isEmpty || kept.count == sentences.count ? reply : kept.joined(separator: " ")
+    }
+
+    /// The longer words of a text, which carry what it is about.
+    private static func words(_ text: String) -> Set<String> {
+        Set(text.lowercased().split(whereSeparator: { !$0.isLetter }).filter { $0.count >= 5 }.map(String.init))
     }
 }

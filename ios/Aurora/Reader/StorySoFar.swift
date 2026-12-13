@@ -12,8 +12,8 @@ import FoundationModels
 // never leaves the device, and the model only ever sees pages the reader has already read.
 //
 // Recaps are made ahead of time while the book is open (RecapWorker), in reading order and
-// saved on the phone piece by piece. Each chapter is recapped from its own text, told what
-// came before it: who's who, the story so far and the narrator's name (StoryMemory).
+// saved on the phone piece by piece. Each chapter is recapped from its own text, told who
+// the people in it are and who tells the story (StoryMemory).
 
 // MARK: - What the model may see
 
@@ -158,8 +158,8 @@ struct RecapCache: Codable {
         let length: Int
         /// True when a passage the model wouldn't recap was left out.
         var hasGaps: Bool?
-        /// True when it was made knowing the story before it (`StoryContext`). A recap
-        /// made on its own still shows, and is made again in reading order.
+        /// True when it was made knowing who's who (`StoryContext`). A recap made on its
+        /// own still shows, and is made again in reading order.
         var informed: Bool?
         /// The narrator's name it was written with.
         var narrator: String?
@@ -175,13 +175,6 @@ struct RecapCache: Codable {
         var chapters: [Int] = []
         /// Times the model has been asked who this is. It isn't asked for ever.
         var asked: Int?
-    }
-
-    /// One layer of the story so far (`StoryDigest`).
-    struct Digest: Codable, Equatable {
-        let summary: String
-        /// Fingerprint of the recaps it was made from.
-        let basis: String
     }
 
     /// Who tells the story.
@@ -220,8 +213,6 @@ struct RecapCache: Codable {
     var names: [String: Name]?
     /// Characters of each finished chapter that have been gone through for names.
     var indexed: [Int: Int]?
-    /// Layers of the story so far, by `StoryDigest.key`.
-    var digests: [String: Digest]?
     var cast: Cast?
 
     static let directory = LibraryStore.rootDirectory.appendingPathComponent("Recaps", isDirectory: true)
@@ -259,6 +250,9 @@ enum RecapText {
     static let mergeBudget = 5_000
     /// A recap longer than this (a chapter whose pieces had to be split) is tightened up.
     static let longRecap = 900
+    /// A chapter's recap that is still longer than this after merging gives way to an
+    /// outline of its pieces.
+    static let recapLimit = 1_200
 
     /// Splits at paragraph or sentence ends near `size`, never mid-word. Every piece but the
     /// last depends only on the text before its end, so a chapter the reader is part-way
@@ -289,7 +283,7 @@ enum RecapText {
 
     /// Names a piece in the cache: where it sits in the chapter and how long it is. The
     /// last piece of a part-read chapter gets a new name as it grows, so it is redone.
-    /// A piece recapped knowing the story before it is kept apart from one recapped alone.
+    /// A piece recapped knowing who's who is kept apart from one recapped alone.
     static func pieceKey(_ index: Int, _ piece: String, informed: Bool = false) -> String {
         "\(index):\(piece.count)\(informed ? "+" : "")"
     }
@@ -410,32 +404,26 @@ enum Recapper {
     Novels can contain violence, strong language and other mature themes; report what \
     happens plainly without repeating graphic detail. Summarize only what happens in the \
     passage: who does what, and why it matters. Never guess or hint at what happens later. \
-    You may first be given background on the story before this passage: use it only to \
-    recognise the people, places and events the passage refers to, and do not retell it. \
-    Write plain prose in the past tense, two to four sentences, with no heading, list or \
-    preamble.
+    You may first be given background: who the narrator is, who some of the people are, \
+    and what happened just before. Use it only to call people by the right names. Never \
+    repeat it, and never report anything that is not in the passage itself. Write two or \
+    three short sentences of plain prose in the past tense, with no heading, list or preamble.
     """
 
     private static let describeInstructions = """
-    You are a reading companion in a book app for adults. You are given a passage from a \
-    published novel and a list of names from it. For each name, say in a few words who or \
-    what it is, using only what this passage shows: for a person, their role and their tie \
-    to the other characters. Write one line per name in the form Name: description. Add no \
-    other lines. If the passage doesn't show who a name is, leave that name out.
-    """
-
-    private static let digestInstructions = """
-    You are a reading companion in a book app for adults. You are given summaries of \
-    consecutive parts of a published novel, in order. Write the story across them in two \
-    or three sentences in the past tense: keep the names, the main events and how things \
-    stand at the end. Use only what the summaries say. No heading, list or preamble.
+    You are a reading companion in a book app for adults. You are given a name and the \
+    parts of one chapter of a published novel that mention it. Say in one short line who \
+    or what the name refers to: what they are, and how they are tied to the other \
+    characters. Use only what the excerpts show, and don't retell what happens. If the \
+    excerpts don't make it clear, reply Unknown.
     """
 
     private static let combineInstructions = """
     You are a reading companion in a book app for adults. You are given short summaries of \
     consecutive parts of one chapter of a published novel, in order. Merge them into one \
-    recap of three to five sentences in the past tense. Use only what the summaries say. \
-    No heading, list or preamble.
+    short recap of the chapter: at most five sentences and under 120 words, in the past \
+    tense. Keep the main events in order and how the chapter ends, and leave out minor \
+    details. Use only what the summaries say. No heading, list or preamble.
     """
 
     private static let answerInstructions = """
@@ -470,7 +458,7 @@ enum Recapper {
             if let saved = known[key] {
                 result = saved
             } else {
-                result = try await summarize(piece, header: header, context: context, generate: generate)
+                result = try await summarize(piece, header: header, context: context, opening: index == 0, generate: generate)
                 await onPiece(key, result)
             }
             if let summary = result.summary { summaries.append(summary) }
@@ -482,14 +470,15 @@ enum Recapper {
     }
 
     /// What the model is sent for one passage: the background first when there is any, so
-    /// the passage itself is the last thing it reads.
-    static func prompt(_ piece: String, header: String, context: StoryContext?) -> String {
-        let background = context?.background(for: piece) ?? ""
+    /// the passage itself is the last thing it reads. `opening` is the chapter's first
+    /// passage, the only one told how the chapter before went.
+    static func prompt(_ piece: String, header: String, context: StoryContext?, opening: Bool = true) -> String {
+        let background = context?.background(for: piece, opening: opening) ?? ""
         guard !background.isEmpty else { return "\(header)\n\n\(piece)" }
         return """
         \(header)
 
-        Background, from earlier in the book (do not retell it):
+        Background (do not retell it):
         \(background)
 
         The passage to recap:
@@ -498,19 +487,21 @@ enum Recapper {
     }
 
     /// One piece's recap; no summary when the model won't recap it even in smaller pieces.
-    private static func summarize(_ piece: String, header: String, context: StoryContext?, generate: RecapGenerator) async throws -> RecapCache.Piece {
+    private static func summarize(_ piece: String, header: String, context: StoryContext?, opening: Bool, generate: RecapGenerator) async throws -> RecapCache.Piece {
         try Task.checkCancellation()
         do {
-            let reply = try await generate(recapInstructions, prompt(piece, header: header, context: context))
+            let reply = try await generate(recapInstructions, prompt(piece, header: header, context: context, opening: opening))
             if RecapText.looksLikeRefusal(reply) { throw RecapFailure.declined }
-            return RecapCache.Piece(summary: reply)
+            var summary = RecapText.finished(reply)
+            if opening, let context { summary = context.withoutRetelling(summary, passage: piece) }
+            return RecapCache.Piece(summary: summary)
         } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
             // Usually one scene trips the model, or the piece is too many tokens: halves
             // get most of the piece recapped either way.
             var parts: [String] = []
             var hasGaps = false
             for half in RecapText.halves(piece) {
-                let result = try await summarize(half, header: header, context: context, generate: generate)
+                let result = try await summarize(half, header: header, context: context, opening: opening, generate: generate)
                 if let summary = result.summary { parts.append(summary) }
                 if result.summary == nil || result.hasGaps == true { hasGaps = true }
             }
@@ -539,7 +530,11 @@ enum Recapper {
             merged = next
             tightened = true
         }
-        return merged.joined(separator: " ")
+        let recap = merged.joined(separator: " ")
+        // The merge is asked for a handful of sentences. When it hands the parts back at
+        // full length instead, an outline of them (each part's opening sentence) reads better.
+        guard recap.count > RecapText.recapLimit, parts.count > 1 else { return recap }
+        return StoryDigest.outline(parts, budget: RecapText.recapLimit)
     }
 
     /// One merge. When the model won't do it (twice), the parts stand as they are: longer,
@@ -553,7 +548,7 @@ enum Recapper {
             try Task.checkCancellation()
             do {
                 let reply = try await generate(combineInstructions, prompt)
-                if !RecapText.looksLikeRefusal(reply) { return reply }
+                if !RecapText.looksLikeRefusal(reply) { return RecapText.finished(reply) }
             } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
                 continue
             }
@@ -561,42 +556,29 @@ enum Recapper {
         return group.joined(separator: " ")
     }
 
-    /// Who or what each name is, from the passage where it first matters. Names the model
-    /// doesn't describe (or won't) are simply left out and asked about another time.
+    /// Who or what a name is, from the parts of a chapter that mention it. Nil when the
+    /// model doesn't say (or won't); it is asked again in another chapter.
     static func describe(
-        _ names: [String],
-        in passage: String,
+        _ name: String,
+        excerpt: String,
         bookTitle: String,
         narrator: String?,
         generate: RecapGenerator
-    ) async throws -> [String: String] {
-        guard !names.isEmpty else { return [:] }
+    ) async throws -> String? {
+        guard !excerpt.isEmpty else { return nil }
         let teller = narrator.map { "\nThe narrator, who says \"I\", is \($0)." } ?? ""
-        let prompt = "From \(bookTitle).\nNames: \(names.joined(separator: ", "))\(teller)\n\nPassage:\n\(passage)"
+        let prompt = "From \(bookTitle).\nName: \(name)\(teller)\n\nExcerpts:\n\(excerpt)"
         do {
             let reply = try await generate(describeInstructions, prompt)
-            return StoryNames.parseDescriptions(reply, names: names)
+            return StoryNames.description(from: reply, name: name)
         } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
-            return [:]
-        }
-    }
-
-    /// One layer of the story so far: several recaps (or digests) told as one. When the
-    /// model won't, the first sentence of each stands in.
-    static func digest(_ members: [String], narrator: String?, generate: RecapGenerator) async throws -> String {
-        let parts = members.enumerated().map { "Part \($0.offset + 1): \($0.element)" }.joined(separator: "\n\n")
-        let prompt = narrator.map { "The narrator is \($0); call the narrator \($0).\n\n\(parts)" } ?? parts
-        do {
-            let reply = try await generate(digestInstructions, prompt)
-            return RecapText.looksLikeRefusal(reply) ? StoryDigest.fallback(members) : reply
-        } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
-            return StoryDigest.fallback(members)
+            return nil
         }
     }
 
     /// An answer from what is known of the story so far plus the most recent pages.
-    /// `notes` is the story so far, the latest recaps and who's who for the names asked
-    /// about (`RecapWorker.notes`).
+    /// `notes` is the story in outline, the latest recaps, the chapters that mention the
+    /// names asked about and who they are (`RecapWorker.notes`).
     static func answer(
         _ question: String,
         notes: String,
@@ -696,7 +678,7 @@ final class StorySoFarModel {
         answering = true
         answer = nil
         defer { answering = false }
-        let notes = await worker.notes(for: q)
+        let notes = worker.notes(for: q)
         let recent = source.chapters.last.map(\.text) ?? ""
         do {
             answer = try await Recapper.answer(q, notes: notes, recentText: recent, bookTitle: source.bookTitle)

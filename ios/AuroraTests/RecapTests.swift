@@ -34,13 +34,12 @@ private final class Script: @unchecked Sendable {
     func prompts(_ kind: Kind) -> [String] { calls.filter { Script.kind($0.instructions) == kind }.map { $0.prompt } }
 
     /// What the model is being asked to do, told from its instructions.
-    enum Kind { case recap, merge, describe, digest, narrator, other }
+    enum Kind { case recap, merge, describe, narrator, other }
 
     static func kind(_ instructions: String) -> Kind {
         if instructions.contains("Summarize only what happens") { return .recap }
         if instructions.contains("Merge them") { return .merge }
-        if instructions.contains("Write one line per name") { return .describe }
-        if instructions.contains("Write the story across them") { return .digest }
+        if instructions.contains("Say in one short line") { return .describe }
         if instructions.contains("belongs to the narrator") { return .narrator }
         return .other
     }
@@ -49,13 +48,12 @@ private final class Script: @unchecked Sendable {
 
     /// Answers by what is asked: a recap per chapter ("Chapter 2 happened."), and fixed
     /// replies for the rest.
-    static func story(describe: String = "Nothing.", narrator: String = "None") -> Script {
+    static func story(describe: String = "Unknown", narrator: String = "None") -> Script {
         Script { instructions, prompt in
             switch kind(instructions) {
             case .recap: return "\(chapter(of: prompt)) happened."
             case .merge: return "Merged."
             case .describe: return describe
-            case .digest: return "Digest."
             case .narrator: return narrator
             case .other: return "Answer."
             }
@@ -156,6 +154,28 @@ final class RecapTextTests: XCTestCase {
         let parts = Array(repeating: String(repeating: "a", count: 2_000), count: 5)
         XCTAssertEqual(RecapText.groups(parts, budget: 5_000).map(\.count), [2, 2, 1])
         XCTAssertEqual(RecapText.groups(Array(repeating: "short", count: 10)).map(\.count), [8, 2])
+    }
+
+    func testAReplyCutOffMidSentenceEndsAtItsLastWholeOne() {
+        XCTAssertEqual(RecapText.finished("The first part went well. The second part went badly. And then the"),
+                       "The first part went well. The second part went badly.")
+        XCTAssertEqual(RecapText.finished("Para one.\n\nPara two."), "Para one. Para two.")
+        XCTAssertEqual(RecapText.finished("One long sentence that the model never got to the end of"),
+                       "One long sentence that the model never got to the end of")
+        XCTAssertEqual(RecapText.sentences("Mr. Smith left. He ran! \u{201C}Why?\u{201D} Done"),
+                       ["Mr. Smith left.", "He ran!", "\u{201C}Why?\u{201D}", "Done"])
+        XCTAssertEqual(RecapText.lead("Short one. Second."), "Short one.")
+        let long = String(repeating: "word ", count: 30) + "here, " + String(repeating: "more ", count: 30) + "end."
+        XCTAssertTrue(RecapText.lead(long).hasSuffix("word here."))
+        XCTAssertLessThan(RecapText.lead(long).count, 200)
+    }
+
+    func testTheStoryInOutlineIsTheOpeningSentenceOfEachRecap() {
+        XCTAssertEqual(StoryDigest.outline(["One. More.", "Two. More."], budget: 400), "One. Two.")
+        // Too many for the room: every few, counted back from the newest.
+        let recaps = (1 ... 10).map { "Chapter \($0) happened. Detail." }
+        XCTAssertEqual(StoryDigest.outline(recaps, budget: 60), "Chapter 2 happened. Chapter 6 happened. Chapter 10 happened.")
+        XCTAssertEqual(StoryDigest.outline([], budget: 60), "")
     }
 
     func testOldCacheFilesAndUnknownReasonsStillLoad() throws {
@@ -284,6 +304,20 @@ final class RecapperTests: XCTestCase {
         XCTAssertEqual(recap.summary, parts.joined(separator: " "))
     }
 
+    func testAMergeThatOnlyCopiesGivesWayToAnOutlineOfThePieces() async throws {
+        let script = Script { instructions, prompt in
+            if Script.isMerge(instructions) { return String(repeating: "Long merged text. ", count: 100) }
+            return "Opening of part \(prompt.count). " + String(repeating: "Detail after detail. ", count: 15)
+        }
+        let box = PieceBox()
+        let recap = try await makeRecap(prose(15_000), script, box: box)
+        let parts = recap.pieceKeys.compactMap { box.pieces[$0]?.summary }
+        XCTAssertEqual(parts.count, 3)
+        XCTAssertEqual(recap.summary, parts.map { RecapText.lead($0) }.joined(separator: " "))
+        XCTAssertTrue(recap.summary.hasPrefix("Opening of part"))
+        XCTAssertLessThan(recap.summary.count, RecapText.recapLimit)
+    }
+
     func testPatienceAsksABusyModelAgain() async throws {
         let script = Script()
         let tries = PieceBox()
@@ -352,22 +386,35 @@ final class StoryMemoryTests: XCTestCase {
         XCTAssertNil(Narrator.clean("   "))
     }
 
-    func testFindsNamesWithoutTheModelAndReadsTheirDescriptions() {
+    func testFindsThePeopleInAChapterWithoutTheModel() {
         let text = "We met Mordecai at the gate and Mordecai waved. Later Mordecai left. The gate was shut. Monday came."
-        XCTAssertEqual(StoryNames.find(in: text), ["Mordecai": 3])
+        XCTAssertEqual(StoryNames.find(in: text), ["Mordecai": .init(uses: 3, acts: 2)])
+
+        // A book's capitalised terms aren't people: they only appear inside a longer title.
+        let game = "Donut picked the Artist Alley Mogul class. The Artist Alley Mogul class was rare, and Donut smiled."
+        XCTAssertEqual(StoryNames.find(in: game), ["Donut": .init(uses: 2, acts: 2)])
+
+        // A speaker named straight after the closing quote still counts.
+        let speech = "\u{201C}Stay close,\u{201D} Zev said.\n\u{201C}Why?\u{201D} asked Zev. Nobody else spoke."
+        XCTAssertEqual(StoryNames.find(in: speech)["Zev"], .init(uses: 2, acts: 2))
+
         XCTAssertEqual(StoryNames.present(in: "Then Mordecai spoke to Zev.", known: ["Mordecai", "Donut"]), ["Mordecai"])
         XCTAssertEqual(StoryNames.mentioned(in: "who is mordecai again?", known: ["Mordecai", "Donut"]), ["Mordecai"])
+    }
 
-        let reply = """
-        Mordecai: the party's guide and manager.
-        - **Donut**: Carl's cat, a prize-winning Persian
-        2. Zev: unknown
-        Someone: else entirely
-        """
-        XCTAssertEqual(StoryNames.parseDescriptions(reply, names: ["Mordecai", "Donut", "Zev"]), [
-            "Mordecai": "the party's guide and manager.",
-            "Donut": "Carl's cat, a prize-winning Persian",
-        ])
+    func testReadsTheModelsLineOnWhoSomeoneIs() {
+        XCTAssertEqual(StoryNames.description(from: "Mordecai: the party's guide and manager.", name: "Mordecai"), "the party's guide and manager.")
+        XCTAssertEqual(StoryNames.description(from: "- **Donut** is Carl's cat, a prize-winning Persian\nMore.", name: "Donut"), "Carl's cat, a prize-winning Persian")
+        XCTAssertEqual(StoryNames.description(from: "A kua-tin who handles their publicity.", name: "Zev"), "A kua-tin who handles their publicity.")
+        XCTAssertNil(StoryNames.description(from: "Unknown", name: "Zev"))
+        XCTAssertNil(StoryNames.description(from: "Zev: not mentioned in the excerpts.", name: "Zev"))
+        XCTAssertNil(StoryNames.description(from: "I'm sorry, I can't help with that.", name: "Zev"))
+        XCTAssertNil(StoryNames.description(from: "\n", name: "Zev"))
+
+        let chapter = "Alpha line.\nZev walked in.\nZevon sang.\nNothing here.\nThen Zev left."
+        XCTAssertEqual(StoryNames.excerpt(about: "Zev", in: chapter), "Zev walked in.\nThen Zev left.")
+        XCTAssertEqual(StoryNames.excerpt(about: "Zev", in: chapter, limit: 20), "Zev walked in.")
+        XCTAssertEqual(StoryNames.excerpt(about: "Mongo", in: chapter), "")
     }
 
     func testTheNarratorIsCalledByName() {
@@ -377,32 +424,38 @@ final class StoryMemoryTests: XCTestCase {
         XCTAssertEqual(RecapText.trimmed("Short.", to: 30), "Short.")
     }
 
-    func testTheDigestChangesWhenARecapUnderItDoes() {
-        XCTAssertEqual(StoryDigest.basis(["a", "b"]), StoryDigest.basis(["a", "b"]))
-        XCTAssertNotEqual(StoryDigest.basis(["a", "b"]), StoryDigest.basis(["a", "c"]))
-        XCTAssertNotEqual(StoryDigest.basis(["ab", ""]), StoryDigest.basis(["a", "b"]))
+    func testAPassageIsToldWhoIsInItAndOnlyTheOpeningOneWhatCameBefore() {
+        var context = StoryContext(narrator: "Carl")
+        context.before = "Chapter 2: The lemurs chased everyone through burning alleys."
+        context.names = ["Mordecai": "the guide", "Zev": "their handler"]
+        let passage = "At dawn Mordecai poured drinks inside the quiet tavern while everyone rested."
 
-        let long = String(repeating: "The search went on through the night. ", count: 12)
-        let fitted = StoryDigest.fit(top: [long, long], rest: [long], budget: 400)
-        XCTAssertLessThan(fitted.count, 500)
-        XCTAssertEqual(StoryDigest.fit(top: ["One."], rest: ["Two."], budget: 400), "One. Two.")
+        let opening = context.background(for: passage, opening: true)
+        XCTAssertTrue(opening.contains("Call the narrator Carl."))
+        XCTAssertTrue(opening.contains("Just before this: Chapter 2: The lemurs chased"))
+        XCTAssertTrue(opening.contains("- Mordecai: the guide"))
+        XCTAssertFalse(opening.contains("Zev"))
+        let later = context.background(for: passage, opening: false)
+        XCTAssertFalse(later.contains("Just before this"))
+        XCTAssertTrue(later.contains("- Mordecai: the guide"))
+
+        XCTAssertEqual(StoryContext().background(for: passage, opening: true), "")
+        XCTAssertEqual(Recapper.prompt("Text.", header: "From B, C:", context: StoryContext()), "From B, C:\n\nText.")
+        XCTAssertTrue(Recapper.prompt(passage, header: "From B, C:", context: context).hasSuffix("The passage to recap:\n\(passage)"))
     }
 
-    func testAPassageIsOnlyToldAboutTheNamesInIt() {
-        var context = StoryContext(narrator: "Carl")
-        context.earlier = "They entered the dungeon."
-        context.before = "Chapter 2: They found a safe room."
-        context.names = ["Mordecai": "the guide", "Zev": "their handler"]
-        let background = context.background(for: "At dawn Mordecai woke them.")
-        XCTAssertTrue(background.contains("Call the narrator Carl."))
-        XCTAssertTrue(background.contains("The story so far: They entered the dungeon."))
-        XCTAssertTrue(background.contains("Just before this: Chapter 2: They found a safe room."))
-        XCTAssertTrue(background.contains("- Mordecai: the guide"))
-        XCTAssertFalse(background.contains("Zev"))
-
-        XCTAssertEqual(StoryContext().background(for: "At dawn Mordecai woke them."), "")
-        XCTAssertEqual(Recapper.prompt("Text.", header: "From B, C:", context: StoryContext()), "From B, C:\n\nText.")
-        XCTAssertTrue(Recapper.prompt("At dawn Mordecai woke them.", header: "From B, C:", context: context).hasSuffix("The passage to recap:\nAt dawn Mordecai woke them."))
+    func testASentenceThatRetellsTheChapterBeforeIsDropped() {
+        var context = StoryContext()
+        context.before = "Chapter 2: The lemurs chased everyone through burning alleys."
+        let passage = "At dawn Mordecai poured drinks inside the quiet tavern while everyone rested."
+        XCTAssertEqual(
+            context.withoutRetelling("The lemurs chased everyone through burning alleys. Mordecai poured drinks inside the tavern.", passage: passage),
+            "Mordecai poured drinks inside the tavern."
+        )
+        XCTAssertEqual(context.withoutRetelling("Mordecai poured drinks.", passage: passage), "Mordecai poured drinks.")
+        // If that would leave nothing, the reply stands.
+        XCTAssertEqual(context.withoutRetelling("The lemurs chased everyone through burning alleys.", passage: passage),
+                       "The lemurs chased everyone through burning alleys.")
     }
 }
 
@@ -443,8 +496,10 @@ final class SeriesMemoryTests: XCTestCase {
         one.cast = .init(narrator: "Carl")
         var two = RecapCache()
         two.names = ["Mordecai": .init(about: "the manager", aboutFrom: 1, chapters: [1])]
-        two.chapters = [4: .init(title: "Four", summary: "The narrator left the floor.", length: 10), 2: .init(title: "Two", summary: "Early.", length: 10)]
-        two.digests = ["1:0": .init(summary: "Low.", basis: "x"), "2:0": .init(summary: "They crossed the third floor.", basis: "y")]
+        two.chapters = [
+            4: .init(title: "Four", summary: "The narrator left the floor. More happened.", length: 10),
+            2: .init(title: "Two", summary: "They crossed the third floor.", length: 10),
+        ]
         two.cast = .init(narrator: "Carl")
 
         let memory = SeriesMemory.gather([(title: "Book One", cache: one), (title: "Book Two", cache: two)])
@@ -540,20 +595,21 @@ final class RecapWorkerTests: XCTestCase {
     }
 
     @MainActor
-    func testEachChapterIsToldTheStoryBeforeIt() async {
-        let book = source(newBookKey(), [(prose(1_000), true), (prose(1_000), true), (prose(1_000), false)])
+    func testAChaptersOpeningPassageIsToldHowTheOneBeforeWent() async {
+        let book = source(newBookKey(), [(prose(1_000), true), (prose(7_000), true), (prose(1_000), false)])
         let script = Script.story()
         let worker = makeWorker(script)
         worker.refresh(book, eager: false)
         await worker.idle()
 
-        XCTAssertEqual(chaptersRecapped(script), ["Chapter 1", "Chapter 2", "Chapter 3"])
+        XCTAssertEqual(chaptersRecapped(script), ["Chapter 1", "Chapter 2", "Chapter 2", "Chapter 3"])
         let prompts = script.recapPrompts
         XCTAssertFalse(prompts[0].contains("Background"), "nothing comes before the first chapter")
         XCTAssertTrue(prompts[1].contains("Just before this: Chapter 1: Chapter 1 happened."))
-        XCTAssertTrue(prompts[2].contains("The story so far: Chapter 1 happened."))
-        XCTAssertTrue(prompts[2].contains("Just before this: Chapter 2: Chapter 2 happened."))
-        XCTAssertEqual(worker.cards.map(\.summary), ["Chapter 1 happened.", "Chapter 2 happened.", "Chapter 3 happened."])
+        XCTAssertFalse(prompts[2].contains("Background"), "only a chapter's opening passage is told what came before")
+        XCTAssertTrue(prompts[3].contains("Just before this: Chapter 2: Merged."))
+        XCTAssertFalse(prompts[3].contains("Chapter 1 happened"), "the story so far is not retold to it")
+        XCTAssertEqual(worker.cards.map(\.summary), ["Chapter 1 happened.", "Merged.", "Chapter 3 happened."])
         XCTAssertEqual(worker.cards.map(\.state), [.ready, .ready, .ready])
     }
 
@@ -582,13 +638,14 @@ final class RecapWorkerTests: XCTestCase {
         for _ in 0 ..< 5 { chapters.append((text: prose(800), complete: true)) }
         chapters.append((text: last, complete: true))
         let book = source(key, chapters)
-        let script = Script.story(describe: "Mordecai: the guide who trains them.")
+        let script = Script.story(describe: "Mordecai is the guide who trains them.")
         let worker = makeWorker(script)
         worker.refresh(book, eager: false)
         await worker.idle()
 
         XCTAssertEqual(script.prompts(.describe).count, 1, "asked once, in the chapter where the name first matters")
-        XCTAssertTrue(script.prompts(.describe)[0].contains("Names: Mordecai"))
+        XCTAssertTrue(script.prompts(.describe)[0].contains("Name: Mordecai"))
+        XCTAssertTrue(script.prompts(.describe)[0].contains("We met Mordecai at the gate"))
         let prompts = script.recapPrompts
         XCTAssertEqual(prompts.count, 7)
         XCTAssertFalse(prompts[0].contains("Who's who"), "a chapter isn't told about itself")
@@ -596,8 +653,10 @@ final class RecapWorkerTests: XCTestCase {
         XCTAssertTrue(prompts[6].contains("- Mordecai: the guide who trains them. Not seen since Chapter 1."))
         XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"]?.chapters, [0, 6])
 
-        let notes = await worker.notes(for: "who is mordecai again?")
+        // The question box is told who he is and where he appears.
+        let notes = worker.notes(for: "who is mordecai again?")
         XCTAssertTrue(notes.contains("- Mordecai: the guide who trains them."))
+        XCTAssertTrue(notes.contains("Chapters that mention Mordecai:\nChapter 1: Chapter 1 happened."))
         XCTAssertTrue(notes.contains("The latest chapters:"))
     }
 
@@ -620,8 +679,10 @@ final class RecapWorkerTests: XCTestCase {
 
         let prompt = script.recapPrompts[0]
         XCTAssertTrue(prompt.contains("Call the narrator Carl."))
-        XCTAssertTrue(prompt.contains("Earlier in the series: In Book One: They reached the stairs."))
         XCTAssertTrue(prompt.contains("- Mordecai: the guide who trains them. Known from Book One."))
+        // How the last book went is for questions, not for recaps to retell.
+        XCTAssertFalse(prompt.contains("They reached the stairs"))
+        XCTAssertTrue(worker.notes(for: "who is Mordecai?").contains("Earlier in the series: In Book One: They reached the stairs."))
 
         // The reader's own word still wins.
         worker.setNarrator("")
@@ -631,30 +692,23 @@ final class RecapWorkerTests: XCTestCase {
     }
 
     @MainActor
-    func testTheStorySoFarIsDigestedInBlocksAndRedoneWhenARecapChanges() async {
-        let key = newBookKey()
-        func book(_ chapters: Int) -> StorySource { source(key, (0 ..< chapters).map { _ in (text: prose(800), complete: true) }) }
+    func testQuestionsGetTheStoryInOutlineStraightFromTheRecaps() async {
+        let book = source(newBookKey(), (0 ..< 9).map { _ in (text: prose(800), complete: true) })
         let script = Script.story()
         let changed = Script { _, _ in "Something else happened." }
         let worker = makeWorker(script, vary: changed)
-        worker.refresh(book(9), eager: false)
+        worker.refresh(book, eager: false)
         await worker.idle()
-        // Chapter nine is the first with more than six chapters behind the one before it.
-        XCTAssertEqual(script.prompts(.digest).count, 1)
-        XCTAssertTrue(script.recapPrompts[8].contains("The story so far: Digest."))
+        XCTAssertEqual(script.calls.count, 9, "one recap a chapter; the outline needs no call of its own")
 
-        worker.refresh(book(10), eager: false)
-        await worker.idle()
-        XCTAssertEqual(script.prompts(.digest).count, 1, "the digest of the first six chapters is kept")
-        XCTAssertTrue(script.recapPrompts[9].contains("The story so far: Digest."))
+        let outline = "The story so far: Chapter 1 happened. Chapter 2 happened. Chapter 3 happened. Chapter 4 happened. Chapter 5 happened. Chapter 6 happened."
+        XCTAssertTrue(worker.notes(for: "what happened?").contains(outline))
+        XCTAssertTrue(worker.notes(for: "what happened?").contains("The latest chapters:\nChapter 7: Chapter 7 happened."))
 
+        // A redone recap is in the outline at once: there is no digest to go stale.
         worker.redo(0)
         await worker.idle()
-        XCTAssertEqual(worker.cards[0].summary, "Something else happened.")
-        worker.refresh(book(11), eager: false)
-        await worker.idle()
-        XCTAssertEqual(script.prompts(.digest).count, 2, "a recap under it changed, so it is made again")
-        XCTAssertTrue(script.prompts(.digest)[1].contains("Part 1: Something else happened."))
+        XCTAssertTrue(worker.notes(for: "what happened?").contains("The story so far: Something else happened. Chapter 2 happened."))
     }
 
     @MainActor
@@ -665,6 +719,7 @@ final class RecapWorkerTests: XCTestCase {
             switch Script.kind(instructions) {
             case .narrator: return "Carl"
             case .recap: return "The narrator ran on."
+            case .describe: return "Unknown"
             default: return "Nothing."
             }
         }
