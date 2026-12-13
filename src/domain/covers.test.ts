@@ -6,6 +6,7 @@ import {
   parseEditions,
   pickCover,
   pickEdition,
+  publisherLine,
   titleInLanguage,
   titleKey,
   localTitle,
@@ -180,5 +181,37 @@ describe("covers", () => {
   it("shows the English edition's title in search results", () => {
     const doc = { title: "Пикник на обочине", cover_i: 1, editions: { docs: [{ title: "Roadside Picnic", cover_i: 2, language: ["eng"] }] } };
     expect(searchResultEdition(doc, "eng")).toMatchObject({ coverId: 2, title: "Roadside Picnic" });
+  });
+
+  // The Martian on Open Library (December 2026): the main work cover belongs to no edition,
+  // and the earliest English-labelled edition was a Polish one ("Marsjanin").
+  const martian = [
+    ed("The Martian", 15206857, "eng", "Akurat", "2014", "Paperback"),
+    ed("The Martian", 14641755, "eng", "Crown Publishers", "2014", "Hardcover"),
+    ed("The Martian", 12065533, "eng", "Broadway Books", "2014", "Paperback"),
+    ed("The Martian", 11446916, "eng", "Broadway Books", "2015", "Paperback"),
+    ed("The Martian", 8069657, "eng", "Broadway Books", "2017", "Ebook"),
+    ed("The Martian", 13832054, "", "Podium Publishing on Brilliance Audio", "Oct 28, 2014", "audio cd"),
+  ];
+
+  it("uses every cover the librarians set for the work, not only the first", () => {
+    expect(pickEdition(martian, "The Martian", "eng", [11447888, 10860735, 8223196, 8217493, 8069657])?.coverId).toBe(8069657);
+  });
+
+  it("prefers the publisher that keeps reprinting the book over a one-off edition", () => {
+    expect(pickEdition(martian, "The Martian", "eng", null)?.coverId).toBe(12065533);
+    expect(publisherLine("Tor Fantasy")).toBe(publisherLine("TOR Books"));
+    expect(publisherLine("The New American Library")).toBe(publisherLine("New American Library"));
+    expect(publisherLine(null)).toBeNull();
+  });
+
+  it("never lets a lesser work cover beat the main one", () => {
+    // Piranesi: the main cover is an unlabelled Bloomsbury edition; a later work cover is
+    // an English-labelled reprint.
+    const piranesi = [
+      ed("Piranesi", 10226290, "", "Bloomsbury Publishing", "Sep 15, 2020", "hardcover"),
+      ed("Piranesi", 13228480, "eng", "Amsterdam", "Sep 13, 2021", "paperback"),
+    ];
+    expect(pickEdition(piranesi, "Piranesi", "eng", [10226290, 13228480])?.coverId).toBe(10226290);
   });
 });
