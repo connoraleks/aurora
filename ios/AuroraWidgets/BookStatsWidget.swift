@@ -135,7 +135,6 @@ struct BookStatsView: View {
             }
         }
         .foregroundStyle(WidgetTheme.ink)
-        // Text inside a Link centres itself when it wraps; everything here reads from the left.
         .multilineTextAlignment(.leading)
         .widgetURL(bookLink)
     }
@@ -149,7 +148,7 @@ struct BookStatsView: View {
             GeometryReader { geo in
                 // The cover takes the height the title and bar leave, so the smallest phones keep
                 // room for the stats beside it.
-                let coverWidth = min(54, max(40, ((geo.size.height - 46) / 1.5).rounded(.down)))
+                let coverWidth = min(50, max(40, ((geo.size.height - 46) / 1.5).rounded(.down)))
                 let stats = entry.stats
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top, spacing: 8) {
@@ -164,7 +163,9 @@ struct BookStatsView: View {
                             }
                         }
                         .padding(.vertical, 2)
-                        .frame(maxWidth: .infinity, maxHeight: entry.book == nil ? nil : coverWidth * 1.5, alignment: .topLeading)
+                        // A set height, not a maximum: the Spacer below would otherwise take half.
+                        .frame(height: entry.book == nil ? nil : coverWidth * 1.5, alignment: .top)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Spacer(minLength: 6)
                     if let book = entry.book {
@@ -285,6 +286,8 @@ struct BookStatsView: View {
             .padding(.top, overline ? 0 : 5)
             AuroraBar(percent: book.percent).padding(.top, 2)
         }
+        // Set here, inside the Link: a Link centres the lines of wrapped text in its label.
+        .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
