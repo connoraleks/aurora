@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { AchievementFeedRow } from "@/components/achievement-feed-item";
+import { gainLabel } from "@/domain/friend-feed";
 import { getAchievementFeed, getFriendActivity, getFriendsOverview, getReadingNow, searchPeople } from "@/lib/data";
 import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
@@ -96,6 +97,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                       );
                     }
                     const a = entry.a;
+                    const gain = gainLabel(a.gain, a.percent);
                     return a.user && a.book ? (
                       <li key={a.id} className="flex items-start gap-3 py-3 text-sm">
                         <BookCover title={a.book.title} authors={a.book.authors} src={a.book.cover_url} className="w-8" />
@@ -109,6 +111,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                               {a.book.title}
                             </Link>
                             {a.percent >= 100 && " 🎉"}
+                            {gain && <span className="ml-1.5 text-xs font-medium text-ink-faint tabular-nums">{gain}</span>}
                           </span>
                           <CheerButtons eventId={a.id} cheers={a.cheers} viewerId={viewer?.id ?? null} />
                         </span>
