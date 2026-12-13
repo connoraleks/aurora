@@ -114,6 +114,9 @@ struct MainTabView: View {
                 if destination == .friends {
                     selection = .friends
                     links.pending = nil
+                } else if destination == .clubs {
+                    selection = .clubs
+                    links.pending = nil
                 } else if case .some(.club(let route)) = destination {
                     // Club screens open under the Clubs tab.
                     links.pending = .club(route)

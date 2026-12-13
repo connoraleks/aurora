@@ -15,6 +15,7 @@ import { PollCard, isPollOpen } from "@/components/poll-card";
 import { describeInMyFormat } from "@/domain/chapters";
 import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
 import { countOpenReports, getBookChapters, getClub, getClubLeaderboard, getClubRace, getClubWishlists, getMembersProgress, getPolls, getReadingNow, getRounds, getWishlistOverlap } from "@/lib/data";
+import { getClubInviteOptions, getClubPendingInvites } from "@/lib/club-invites";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
@@ -34,7 +35,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
   // One round of queries once the club is known (these used to run in four steps).
-  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports] =
+  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -47,6 +48,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getViewerTimeZone().then((tz) => getClubLeaderboard(club.id, tz)),
       getReadingNow(memberIds),
       isAdmin ? countOpenReports(club.id) : Promise.resolve(0),
+      isAdmin ? getClubInviteOptions(club.id) : Promise.resolve([]),
+      isAdmin ? getClubPendingInvites(club.id) : Promise.resolve([]),
     ]);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
   const chapters = chapterData?.chapters ?? [];
@@ -350,7 +353,15 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           </CardBody>
         </Card>
         </div>
-        {isAdmin && <InvitePanel clubId={club.id} invites={club.invites} canGrantAdmin={club.myRole === "owner"} />}
+        {isAdmin && (
+          <InvitePanel
+            clubId={club.id}
+            invites={club.invites}
+            canGrantAdmin={club.myRole === "owner"}
+            friends={inviteFriends}
+            pending={pendingInvites}
+          />
+        )}
         {isAdmin && (
         <ButtonLink href={`/clubs/${club.id}/reports`} variant="ghost" size="sm" className="self-start">
           Reports{openReports ? ` (${openReports})` : ""}

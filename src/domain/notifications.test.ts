@@ -37,6 +37,10 @@ describe("describeNotification", () => {
   it("links friend notifications to the right place", () => {
     expect(describeNotification({ ...base, club_id: null, kind: "friend_request", data: { actor_name: "Jo" } }).href).toBe("/friends");
     expect(describeNotification({ ...base, club_id: null, kind: "friend_accepted", data: { actor_name: "Jo", username: "jo" } }).href).toBe("/people/jo");
+    const invite = describeNotification({ ...base, kind: "club_invite", data: { actor_name: "Jo", club_name: "Night Owls" } });
+    expect(invite.title).toBe("Jo invited you to join Night Owls");
+    expect(invite.href).toBe("/clubs");
+    expect(categoryOf("club_invite")).toBe("friends");
   });
 });
 

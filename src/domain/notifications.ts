@@ -25,6 +25,7 @@ export const NOTIFICATION_KINDS = [
   "member_joined",
   "cheer",
   "report",
+  "club_invite",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -39,7 +40,7 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and cancelled meetings, and a reminder the day before." },
   clubs: { label: "Club news", hint: "Votes, polls, the next club read, and new members (for admins)." },
-  friends: { label: "Friends", hint: "Friend requests, and when someone accepts yours." },
+  friends: { label: "Friends and invites", hint: "Friend requests, invites to join a club, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
 };
 
@@ -60,7 +61,7 @@ export function categoryOf(kind: string): NotifyCategory {
   if (kind === "reply") return "replies";
   if (kind === "discussion") return "discussion";
   if (kind.startsWith("meeting_")) return "meetings";
-  if (kind === "friend_request" || kind === "friend_accepted") return "friends";
+  if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite") return "friends";
   if (kind === "cheer") return "cheers";
   return "clubs";
 }
@@ -187,6 +188,8 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return { title: `${actor} sent you a friend request`, body: null, href: "/friends" };
     case "friend_accepted":
       return { title: `${actor} accepted your friend request`, body: null, href: d.username ? `/people/${d.username}` : "/friends" };
+    case "club_invite":
+      return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Clubs.", href: "/clubs" };
     case "reply":
       return { title: `${actor} replied to you about ${book}`, body: snippet, href: commentPath };
     case "discussion": {

@@ -16,6 +16,7 @@ recipient into `notifications`:
 | `round_nominating`, `round_voting`, `poll`, `club_read` | club members | Club news |
 | `member_joined` | club owner and admins | Club news |
 | `friend_request`, `friend_accepted` | the other person | Friends |
+| `club_invite` | the person an admin invited (in-app invite, `club_member_invites`); accept or decline under Clubs | Friends |
 | `cheer` | whoever was cheered | Cheers |
 
 Rules: never yourself, never across a block, never a comment past your position (spoilers).

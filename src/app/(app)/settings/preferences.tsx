@@ -221,7 +221,7 @@ export function PrivacySettings({ initial }: { initial: UserSettings }) {
         hint={hint}
       />
       <Choice
-        label="Who can send me friend requests"
+        label="Who can send me friend requests and club invites"
         value={values.friend_requests_from}
         options={FRIEND_REQUESTS}
         labels={LABELS.friend_requests_from}
