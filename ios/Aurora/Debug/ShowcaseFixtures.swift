@@ -1,0 +1,371 @@
+#if DEBUG
+import Foundation
+
+/// The fictional reader, friends, books and club behind the showcase harness. All names,
+/// titles and numbers are made up; covers are left empty so the app draws its typographic
+/// placeholders.
+enum ShowcaseFixtures {
+    private static func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", n))! }
+    private static func s(_ u: UUID) -> String { u.uuidString.lowercased() }
+
+    // People
+    static let me = id(1)
+    static let priya = id(2), leo = id(3), ana = id(4)
+    static let people: [(UUID, String, String)] = [
+        (me, "samlee", "Sam Lee"), (priya, "priyashah", "Priya Shah"),
+        (leo, "leomartins", "Leo Martins"), (ana, "anareyes", "Ana Reyes"),
+    ]
+
+    // Books
+    static let lantern = id(101), orchard = id(102), rivers = id(103), pines = id(104), salt = id(105), ember = id(106)
+    static let books: [(UUID, String, String)] = [
+        (lantern, "The Lantern Keeper", "Mara Ellison"), (orchard, "The Glass Orchard", "Theo Vance"),
+        (rivers, "A Map of Quiet Rivers", "Ines Calder"), (pines, "Hollow Pines", "R. J. Okafor"),
+        (salt, "Salt and Starlight", "June Hartley"), (ember, "Ember Season", "Cal Whitmore"),
+    ]
+
+    // Sam's shelf entries
+    static let eLantern = id(201), eOrchard = id(202), eRivers = id(203), ePines = id(204), eSalt = id(205), eEmber = id(206)
+
+    // Club
+    static let club = id(301)
+    static let cbLantern = id(401), cbRivers = id(402), cbPines = id(403)
+    static let meeting = id(501)
+    static let round = id(551)
+
+    // MARK: Time
+
+    static func iso(_ date: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.string(from: date)
+    }
+    static func ago(minutes: Double) -> String { iso(Date().addingTimeInterval(-minutes * 60)) }
+    static func ahead(days: Double) -> String { iso(Date().addingTimeInterval(days * 86_400)) }
+    static func day(_ offset: Int) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Calendar.current.date(byAdding: .day, value: offset, to: Date())!)
+    }
+
+    // MARK: Building blocks
+
+    static func person(_ u: UUID) -> [String: Any] {
+        let p = people.first { $0.0 == u }!
+        return ["id": s(p.0), "username": p.1, "display_name": p.2, "avatar_url": NSNull()]
+    }
+
+    static func book(_ u: UUID) -> [String: Any] {
+        let b = books.first { $0.0 == u }!
+        return [
+            "id": s(b.0), "title": b.1, "authors": [b.2], "cover_url": NSNull(), "isbn13": NSNull(),
+            "subtitle": NSNull(), "series_name": NSNull(), "series_position": NSNull(), "series_count": NSNull(),
+            "hardcover_series_id": NSNull(),
+        ]
+    }
+
+    static func entry(_ e: UUID, user: UUID = me, book b: UUID, status: String, format: String, percent: Double,
+                      pages: Int? = nil, seconds: Int? = nil, rating: Int? = nil, finished: String? = nil,
+                      updated: Double) -> [String: Any] {
+        [
+            "id": s(e), "user_id": s(user), "book_id": s(b), "status": status, "format": format,
+            "progress_percent": percent, "total_pages": pages ?? NSNull(), "total_seconds": seconds ?? NSNull(),
+            "rating": rating ?? NSNull(), "review": NSNull(), "review_has_spoilers": false, "moods": [String](),
+            "pace": NSNull(), "finished_on": finished ?? NSNull(), "spoiler_shield": true,
+            "updated_at": ago(minutes: updated), "cover_url": NSNull(), "own_series_name": NSNull(),
+            "own_series_position": NSNull(), "book": book(b), "started_on": NSNull(),
+        ]
+    }
+
+    static func authUser() -> [String: Any] {
+        [
+            "id": s(me), "aud": "authenticated", "role": "authenticated", "email": "sam@example.com",
+            "created_at": ago(minutes: 60 * 24 * 300), "updated_at": ago(minutes: 60),
+            "app_metadata": ["provider": "email"], "user_metadata": ["has_password": true],
+            "identities": [Any](), "is_anonymous": false,
+        ]
+    }
+
+    // MARK: Tables
+
+    static func tables() -> [String: [[String: Any]]] {
+        var t: [String: [[String: Any]]] = [:]
+        t["user_books"] = [
+            entry(eLantern, book: lantern, status: "reading", format: "ebook", percent: 42, pages: 384, updated: 40),
+            entry(eOrchard, book: orchard, status: "reading", format: "audiobook", percent: 63, seconds: 11 * 3600 + 20 * 60, updated: 60 * 20),
+            entry(eRivers, book: rivers, status: "want_to_read", format: "physical", percent: 0, updated: 60 * 48),
+            entry(eEmber, book: ember, status: "want_to_read", format: "ebook", percent: 0, updated: 60 * 72),
+            entry(ePines, book: pines, status: "finished", format: "physical", percent: 100, pages: 296, rating: 8, finished: day(-9), updated: 60 * 24 * 9),
+            entry(eSalt, book: salt, status: "finished", format: "ebook", percent: 100, pages: 352, rating: 10, finished: day(-30), updated: 60 * 24 * 30),
+        ]
+        t["profiles"] = people.map { p in
+            var row = person(p.0)
+            row["bio"] = p.0 == me ? "Mysteries on the train, fantasy before bed." : NSNull()
+            row["favorite_genres"] = ["Fantasy", "Mystery"]
+            row["onboarded_at"] = ago(minutes: 60 * 24 * 200)
+            return row
+        }
+        t["reading_presence"] = [
+            ["user_id": s(priya), "started_at": ago(minutes: 18), "updated_at": ago(minutes: 1), "user": person(priya), "book": book(lantern)],
+            ["user_id": s(leo), "started_at": ago(minutes: 42), "updated_at": ago(minutes: 2), "user": person(leo), "book": book(pines)],
+        ]
+        t["cheers"] = [
+            ["id": s(id(701)), "emoji": "fire", "created_at": ago(minutes: 90), "to_user": s(me),
+             "from": person(priya), "event": ["percent": 42, "book": ["id": s(lantern), "title": "The Lantern Keeper"]]],
+            ["id": s(id(702)), "emoji": "clap", "created_at": ago(minutes: 300), "to_user": s(me),
+             "from": person(ana), "event": ["percent": 38, "book": ["id": s(lantern), "title": "The Lantern Keeper"]]],
+        ]
+        let clubRow: [String: Any] = [
+            "id": s(club), "name": "Thursday Night Readers", "description": "One book a month, Thursdays at 7.",
+            "club_memberships": [["count": 4]], "created_at": ago(minutes: 60 * 24 * 400),
+        ]
+        t["club_memberships"] = [(priya, "owner"), (me, "member"), (leo, "member"), (ana, "member")].map { u, role in
+            [
+                "user_id": s(u), "club_id": s(club), "role": role, "joined_at": ago(minutes: 60 * 24 * 300),
+                "clubs": clubRow, "club": clubRow, "profile": person(u),
+            ]
+        }
+        t["clubs"] = [clubRow]
+        t["friendships"] = [priya, leo, ana].enumerated().map { i, u in
+            [
+                "id": s(id(801 + i)), "requester_id": s(me), "addressee_id": s(u), "status": "accepted",
+                "created_at": ago(minutes: 60 * 24 * Double(100 + i)), "requester": person(me), "addressee": person(u),
+            ]
+        }
+        t["collections"] = [
+            ["id": s(id(901)), "user_id": s(me), "name": "Cozy winter", "description": NSNull(), "position": 0, "created_at": ago(minutes: 60 * 24 * 60),
+             "books": [["user_book_id": s(eLantern), "added_at": ago(minutes: 9000), "position": 0],
+                       ["user_book_id": s(eEmber), "added_at": ago(minutes: 8000), "position": 1]]],
+            ["id": s(id(902)), "user_id": s(me), "name": "Book club picks", "description": NSNull(), "position": 1, "created_at": ago(minutes: 60 * 24 * 50),
+             "books": [["user_book_id": s(eLantern), "added_at": ago(minutes: 7000), "position": 0],
+                       ["user_book_id": s(ePines), "added_at": ago(minutes: 6000), "position": 1],
+                       ["user_book_id": s(eRivers), "added_at": ago(minutes: 5000), "position": 2]]],
+        ]
+        // Clubmates' copies of the club book (the race line and member progress).
+        t["user_books"]! += [
+            entry(id(211), user: priya, book: lantern, status: "reading", format: "ebook", percent: 55, updated: 30),
+            entry(id(212), user: leo, book: lantern, status: "reading", format: "physical", percent: 38, updated: 200),
+            entry(id(213), user: ana, book: lantern, status: "reading", format: "audiobook", percent: 71, updated: 500),
+        ]
+        t["club_books"] = [
+            ["id": s(cbLantern), "club_id": s(club), "status": "current", "book_id": s(lantern), "finish_by": day(16),
+             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 12), "book": book(lantern)],
+            ["id": s(cbRivers), "club_id": s(club), "status": "upcoming", "book_id": s(rivers), "finish_by": NSNull(),
+             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 3), "book": book(rivers)],
+            ["id": s(cbPines), "club_id": s(club), "status": "finished", "book_id": s(pines), "finish_by": day(-10),
+             "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 45), "book": book(pines)],
+        ]
+        let thursday: Date = {
+            var c = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(5 * 86_400))
+            c.hour = 19
+            return Calendar.current.date(from: c)!
+        }()
+        t["meetings"] = [[
+            "id": s(meeting), "club_id": s(club), "club_book_id": s(cbLantern), "title": "The Lantern Keeper, part one",
+            "starts_at": iso(thursday), "ends_at": iso(thursday.addingTimeInterval(7200)), "timezone": TimeZone.current.identifier,
+            "location": "Priya's place", "video_url": NSNull(), "notes": "Up to chapter 14. Bring a snack!", "updated_at": ago(minutes: 600),
+            "rsvps": [(me, "going"), (priya, "going"), (leo, "going"), (ana, "maybe")].map { u, r in
+                ["user_id": s(u), "response": r, "profile": ["display_name": people.first { $0.0 == u }!.2]] as [String: Any]
+            },
+            "club_book": ["book": ["id": s(lantern), "title": "The Lantern Keeper"]],
+        ]]
+        t["book_rounds"] = [[
+            "id": s(round), "club_id": s(club), "title": "February pick", "status": "voting", "nominations_per_member": 1,
+            "winner_book_id": NSNull(), "created_at": ago(minutes: 60 * 24 * 4), "closed_at": NSNull(),
+        ]]
+        t["round_nominations"] = [(ember, leo, "Short chapters, big feelings. Perfect for February."),
+                                  (salt, ana, "A sea voyage and a mystery. I couldn't put it down."),
+                                  (orchard, priya, "The audiobook narrator is wonderful.")].enumerated().map { i, n in
+            [
+                "id": s(id(561 + i)), "round_id": s(round), "book_id": s(n.0), "nominated_by": s(n.1), "pitch": n.2,
+                "created_at": ago(minutes: Double(5000 - i * 100)), "book": book(n.0),
+                "nominator": ["display_name": people.first { $0.0 == n.1 }!.2],
+            ]
+        }
+        t["round_ballots"] = []
+        t["polls"] = [[
+            "id": s(id(571)), "club_id": s(club), "question": "Snack theme for Thursday?", "allow_multiple": false,
+            "closes_at": ahead(days: 3), "closed_at": NSNull(), "created_by": s(priya), "created_at": ago(minutes: 60 * 20),
+            "creator": ["display_name": "Priya Shah"],
+            "options": [["id": s(id(581)), "label": "Lighthouse cookies", "position": 0],
+                        ["id": s(id(582)), "label": "Harbor chowder", "position": 1],
+                        ["id": s(id(583)), "label": "Whatever Leo bakes", "position": 2]],
+            "votes": [["option_id": s(id(581)), "user_id": s(priya)], ["option_id": s(id(583)), "user_id": s(ana)],
+                      ["option_id": s(id(583)), "user_id": s(leo)]],
+        ]]
+        t["club_invites"] = []
+        t["club_wishlists"] = []
+        t["reports"] = []
+        func comment(_ n: Int, _ author: UUID, _ at: Double, _ label: String, _ body: String, parent: Int? = nil,
+                     minutes: Double, reactions: [(String, UUID)] = []) -> [String: Any] {
+            let p = people.first { $0.0 == author }!
+            return [
+                "id": s(id(n)), "club_book_id": s(cbLantern), "parent_id": parent.map { s(id($0)) } ?? NSNull(), "author_id": s(author),
+                "body": body, "anchor_percent": at, "anchor_label": label, "created_at": ago(minutes: minutes),
+                "edited_at": NSNull(), "deleted_at": NSNull(), "hidden_at": NSNull(),
+                "author": ["display_name": p.2, "username": p.1, "avatar_url": NSNull()],
+                "reactions": reactions.map { ["kind": $0.0, "user_id": s($0.1)] },
+            ]
+        }
+        t["comments"] = [
+            comment(601, priya, 9, "Chapter 3", "The map on the endpaper is doing a lot of work. Anyone else flipping back to it every few pages?",
+                    minutes: 60 * 24 * 6, reactions: [("heart", leo), ("heart", ana)]),
+            comment(602, leo, 9, "Chapter 3", "Every chapter. I'm convinced the island with no name matters.", parent: 601, minutes: 60 * 24 * 5),
+            comment(603, ana, 24, "Chapter 7", "Mara Ellison writes weather like it's a character. That first storm!",
+                    minutes: 60 * 24 * 3, reactions: [("fire", priya), ("fire", me)]),
+            comment(604, leo, 38, "Chapter 11", "I didn't trust the harbor master from the start, and now I really don't.",
+                    minutes: 60 * 26, reactions: [("laugh", priya)]),
+            comment(605, priya, 38, "Chapter 11", "Same. Why does he keep the lamp oil locked up?", parent: 604, minutes: 60 * 3),
+        ]
+        t["comment_reactions"] = []
+        t["reading_goals"] = [["user_id": s(me), "year": Calendar.current.component(.year, from: Date()), "books": 30]]
+        t["user_settings"] = []
+        t["notifications"] = []
+        t["achievements"] = []
+        t["blocks"] = []
+        t["progress_events"] = []
+        return t
+    }
+
+    // MARK: RPCs
+
+    static func rpc(_ name: String, params: [String: Any]) -> Any? {
+        switch name {
+        case "my_blocks": return [Any]()
+        case "notification_badges": return [String: Any]()
+        case "sync_achievements", "club_wishlist_overlap", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
+        case "discussion_summary":
+            return [["visible_count": 5, "locked_count": 4, "viewer_percent": 42, "next_locked_percent": 51]]
+        case "visit_discussion":
+            return [["new_since": ago(minutes: 60 * 30), "unlocked_from": 30]]
+        case "club_race":
+            return [(me, 42.0, "reading", 30.0), (priya, 55, "reading", 41), (leo, 38, "reading", 22), (ana, 71, "reading", 60)].map {
+                ["user_id": s($0.0), "progress_percent": $0.1, "status": $0.2, "week_ago_percent": $0.3] as [String: Any]
+            }
+        case "club_leaderboard":
+            return [(me, 6, 27, 12), (priya, 5, 31, 9), (leo, 4, 14, 3), (ana, 3, 22, 5)].map {
+                ["user_id": s($0.0), "days_this_week": $0.1, "books_this_year": $0.2, "streak": $0.3] as [String: Any]
+            }
+        case "profile_access": return [["can_see_shelf": true, "accepts_friend_requests": true]]
+        case "reader_summary": return [["books_this_year": 27, "books_all_time": 133, "streak": 12, "days_this_week": 6]]
+        case "achievement_board": return achievementBoard()
+        default: return nil
+        }
+    }
+
+    static func achievementBoard() -> [[String: Any]] {
+        let rows: [(String, String, [Int], Bool, Double, [Int], Double?)] = [
+            ("bookworm", "milestones", [1, 10, 25, 50, 100], false, 133, [1, 2, 3, 4, 5], 60 * 24 * 40),
+            ("page_turner", "milestones", [1000, 10000, 50000], false, 41200, [1, 2], 60 * 24 * 90),
+            ("on_a_roll", "milestones", [3, 7, 30, 100], false, 12, [1, 2], 60 * 24 * 5),
+            ("ring_closer", "milestones", [1, 7, 30, 100], false, 44, [1, 2, 3], 60 * 24 * 2),
+            ("goal_getter", "milestones", [1], true, 0, [2024, 2025], 60 * 24 * 300),
+            ("read_and_listen", "range", [1], false, 1, [1], 60 * 24 * 20),
+            ("every_which_way", "range", [1], false, 2, [], nil),
+            ("doorstopper", "range", [1], false, 0, [], nil),
+            ("night_owl", "hidden", [1], false, 1, [1], 60 * 24 * 12),
+            ("critic", "milestones", [1, 10, 50], false, 8, [1], 60 * 24 * 70),
+        ]
+        return rows.enumerated().map { i, r in
+            [
+                "key": r.0, "category": r.1, "position": i, "thresholds": r.2, "yearly": r.3, "hidden": r.1 == "hidden",
+                "value": r.4, "levels": r.5, "earned_at": r.6.map { ago(minutes: $0) } ?? NSNull(), "pinned": r.0 == "on_a_roll",
+            ]
+        }
+    }
+
+
+    /// Counts that stand for a fuller shelf than the fixtures list (books finished this year).
+    static func headCount(table: String, items: [URLQueryItem]) -> Int? {
+        table == "user_books" && items.contains { $0.name == "status" && $0.value == "eq.finished" } ? 27 : nil
+    }
+
+    // MARK: Website API
+
+    static func web(path: String, items: [URLQueryItem], method: String) -> Any? {
+        switch path {
+        case "/api/v1/stats": return stats()
+        case "/api/v1/whats-new": return ["items": [Any]()]
+        default: return nil
+        }
+    }
+
+    static func stats() -> [String: Any] {
+        let pages = [32, 18, 41, 0, 27, 35, 22]
+        let week = pages.enumerated().map { i, p in
+            ["date": day(i - 6), "pages": p, "seconds": i == 3 ? 2400 : 0, "percent": Double(p) / 4] as [String: Any]
+        }
+        return [
+            "timeZone": TimeZone.current.identifier, "today": day(0),
+            "streaks": ["current": 12, "longest": 31, "atRisk": false],
+            "thisWeek": ["pages": 175, "seconds": 2400, "activeDays": 6],
+            "lastSevenDays": week,
+            "year": ["year": Calendar.current.component(.year, from: Date()), "pages": 9120, "seconds": 162_000, "activeDays": 214,
+                     "booksFinished": 27, "issuesFinished": 0, "finishedPages": 8400, "finishedSeconds": 90000,
+                     "finishedByMonth": [2, 3, 2, 3, 2, 2, 3, 2, 2, 3, 2, 1], "didNotFinish": 1],
+            "heatmap": [Any](),
+            "allTime": ["pages": 41_200, "seconds": 520_000, "activeDays": 812, "booksFinished": 133, "issuesFinished": 0],
+            "hasActivity": true,
+            "goal": ["target": 30, "finished": 27, "percent": 90, "delta": 1, "status": "ahead", "perMonthNeeded": 3, "daysLeft": 19],
+            "estimates": [
+                s(eLantern): ["remaining": "4 h 10 min", "percentPerDay": 4.2, "daysLeft": 14, "finishDate": day(14)],
+                s(eOrchard): ["remaining": "4 h 12 min", "percentPerDay": 5.0, "daysLeft": 8, "finishDate": day(8)],
+            ],
+            "rings": [
+                ["key": "today", "label": "Today", "value": 22, "target": 30, "fraction": 0.73, "closed": false, "caption": "22 of 30 pages"],
+                ["key": "week", "label": "This week", "value": 6, "target": 5, "fraction": 1.0, "closed": true, "caption": "6 of 5 days"],
+                ["key": "streak", "label": "Streak", "value": 12, "target": 14, "fraction": 0.86, "closed": false, "caption": "12 days"],
+            ],
+            "dailyGoal": 30,
+        ]
+    }
+
+    static func shelfEntry(_ entryId: UUID) -> ShelfEntry? {
+        guard let row = tables()["user_books"]?.first(where: { ($0["id"] as? String) == s(entryId) }),
+              let data = try? JSONSerialization.data(withJSONObject: row) else { return nil }
+        return try? JSONDecoder().decode(ShelfEntry.self, from: data)
+    }
+
+    // MARK: Routes
+
+    @MainActor
+    static func route(for screen: String) -> DeepLinks.Route? {
+        switch screen {
+        case "stats": return .stats
+        case "reader": return .book(lantern)
+        case "library": return .shelf
+        case "club": return .notification("clubs/\(s(club))")
+        case "discussion": return .notification("clubs/\(s(club))/books/\(s(cbLantern))")
+        case "profile": return .notification("people/samlee")
+        default: return nil
+        }
+    }
+
+    // MARK: Writes
+
+    static func apply(method: String, table: String, filters: [URLQueryItem], body: Any?, store: inout [String: [[String: Any]]]) -> [[String: Any]] {
+        if table == "progress_events", method == "POST", let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first,
+           let entryId = row["user_book_id"] as? String, let percent = row["percent"] as? Double {
+            // The database's trigger moves the shelf entry along with each logged event.
+            if let i = store["user_books"]?.firstIndex(where: { ($0["id"] as? String)?.lowercased() == entryId.lowercased() }) {
+                store["user_books"]![i]["progress_percent"] = percent
+                store["user_books"]![i]["updated_at"] = ago(minutes: 0)
+            }
+            var saved = row
+            saved["id"] = Int.random(in: 1000 ... 9999)
+            saved["created_at"] = ago(minutes: 0)
+            return [saved]
+        }
+        if method == "PATCH" {
+            let changes = body as? [String: Any] ?? [:]
+            let ids = filters.filter { $0.name == "id" }.compactMap { $0.value?.replacingOccurrences(of: "eq.", with: "").lowercased() }
+            for i in (store[table] ?? []).indices where ids.contains((store[table]![i]["id"] as? String ?? "").lowercased()) {
+                store[table]![i].merge(changes) { _, new in new }
+            }
+        }
+        return []
+    }
+}
+#endif

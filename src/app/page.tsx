@@ -1,16 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Wordmark } from "@/components/brand";
-import {
-  ClubScene,
-  DiscussionScene,
-  HomeScene,
-  LogScene,
-  NotificationsScene,
-  ReaderScene,
-  StatsScene,
-  WidgetsScene,
-} from "@/components/showcase/scenes";
+import { AppShot } from "@/components/showcase/phone";
+import { NotificationsScene, WidgetsScene } from "@/components/showcase/scenes";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
@@ -122,8 +114,18 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           </div>
           <div className="relative flex min-h-[34rem] justify-center sm:min-h-[38rem] lg:justify-start">
             <span aria-hidden className="absolute top-1/4 left-1/2 size-80 -translate-x-1/2 rounded-full bg-aurora opacity-25 blur-3xl" />
-            <HomeScene className="relative z-10 -rotate-2" />
-            <ClubScene className="absolute top-16 right-0 hidden rotate-3 opacity-90 lg:block" />
+            <AppShot
+              name="iphone-home-night"
+              video="iphone-home"
+              priority
+              alt="The Book Worms home screen on iPhone: a greeting, friends reading now, and The Lantern Keeper to continue at 42 percent."
+              className="relative z-10 -rotate-2"
+            />
+            <AppShot
+              name="iphone-club-night"
+              alt="A club page on iPhone: this month's book and a race line showing where every member is."
+              className="absolute top-16 right-0 hidden rotate-3 opacity-90 lg:block"
+            />
           </div>
         </section>
 
@@ -156,8 +158,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             eyebrow="Progress"
             title={<>One tap to log. One sheet for every format.</>}
             body="Pages, percent, listening time or chapter: the same simple sheet for every book. Audiobook chapters line up with page counts, so a listener and a reader can see exactly where the other is."
-            points={["+10 and +20 buttons right on Home", "Time left in the chapter and the book", "A daily goal, where a minute of listening counts as a page"]}
-            art={<LogScene />}
+            points={["Quick +10, +25 and +50 page buttons", "Time left in the chapter and the book", "A daily goal, where a minute of listening counts as a page"]}
+            art={<AppShot name="iphone-log-night" video="iphone-log" alt="Logging progress on iPhone: switching to pages, adding ten pages twice and saving, and Home moves from 42 to 47 percent." />}
           />
           <Feature
             id="spoilers"
@@ -166,7 +168,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             title={<>Talk about the book without ruining it.</>}
             body="Every comment is pinned to where its writer was in the book. You only ever see the ones up to your page, and the rest unlock as you catch up."
             points={["Threads by chapter, pinned to progress", "Works the same for listeners and readers", "Turn the shield off once you’ve finished"]}
-            art={<DiscussionScene />}
+            art={<AppShot name="iphone-discussion-night" alt="Club discussion on iPhone showing comments up to 42 percent, with four comments further ahead locked until you keep reading." />}
           />
           <Feature
             id="clubs"
@@ -174,7 +176,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             title={<>Meetings that happen. Picks everyone voted for.</>}
             body="Set the date and how far to read, see who’s coming, and add it to your calendar. When it’s time to choose, everyone ranks the shortlist and the club wishlist shows what you all want to read."
             points={["RSVPs, reminders and calendar invites", "Ranked-choice votes and quick polls", "A race line of where every member is"]}
-            art={<ClubScene />}
+            art={<AppShot name="iphone-club-more-night" alt="A club page on iPhone: the next meeting with Going, Maybe and Can’t make it, the vote for the next book, and a poll." />}
           />
           <Feature
             id="stats"
@@ -183,7 +185,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             title={<>Watch your reading add up.</>}
             body="Daily rings, a reading streak, a yearly goal and a shelf of everything you finished. Earn achievement stamps as you go, and see how you stack up with friends."
             points={["Today, this week and streak rings", "Yearly goal with your covers on the shelf", "Achievements and friendly competition"]}
-            art={<StatsScene />}
+            art={<AppShot name="iphone-stats-night" alt="Stats on iPhone: daily rings, a 12-day streak, 27 books this year and pages read over the last seven days." />}
           />
         </div>
 
@@ -201,7 +203,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           </div>
           <div className="-mx-5 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
             {[
-              { art: <ReaderScene />, title: "Your own reader", body: "Open your EPUBs with a real page turn, typography you control and progress that logs itself." },
+              { art: <AppShot name="iphone-reader-night" video="iphone-reader" alt="The iPhone reader turning three pages of a novel with a page curl." />, title: "Your own reader", body: "Open your EPUBs with a real page turn, typography you control and progress that logs itself." },
               { art: <WidgetsScene />, title: "Widgets", body: "Log pages with a tap from the Home Screen, close your rings and keep the streak alive." },
               { art: <NotificationsScene />, title: "Notifications", body: "Meeting reminders, cheers from friends and vote results, on your phone or in your inbox." },
             ].map((c) => (
@@ -247,7 +249,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
       </main>
 
       <footer className="flex flex-wrap justify-between gap-3 border-t border-line py-8 text-sm text-ink-faint">
-        <span>Book Worms never stores or shares book files. Screens shown are illustrations.</span>
+        <span>Book Worms never stores or shares book files. iPhone screens show the real app with sample data; widgets and notifications are illustrations.</span>
         <Link href="/privacy" className="underline-offset-4 hover:underline">
           Privacy
         </Link>

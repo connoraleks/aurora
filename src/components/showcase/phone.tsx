@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 /**
@@ -52,17 +53,56 @@ export function Phone({
   );
 }
 
-/** The app's bottom tab bar, as drawn on the phone mockups. */
-export function TabBar({ active }: { active: "Home" | "Library" | "Clubs" | "Friends" }) {
-  const tabs = ["Home", "Library", "Clubs", "Friends"] as const;
+/**
+ * A real capture of the iPhone app (iPhone 17 Pro simulator, made-up showcase data; see
+ * ios/Aurora/Debug/ShowcaseHarness.swift) in a phone frame. With `video`, it plays a short muted
+ * loop, and the still stands in when the reader prefers reduced motion.
+ */
+export function AppShot({
+  name,
+  alt,
+  video = false,
+  priority = false,
+  className,
+}: {
+  /** File stem in public/showcase, e.g. "iphone-home-night". */
+  name: string;
+  alt: string;
+  /** Play public/showcase/<clip>.mp4 over the still. */
+  video?: string | false;
+  priority?: boolean;
+  className?: string;
+}) {
+  const still = `/showcase/${name}.png`;
   return (
-    <div className="mt-auto flex justify-around border-t border-line bg-surface px-2 pt-2 pb-5 text-[9px] font-medium">
-      {tabs.map((t) => (
-        <span key={t} className={cn("flex flex-col items-center gap-1", t === active ? "text-ink" : "text-ink-faint")}>
-          <span className={cn("size-4 rounded-md", t === active ? "bg-primary" : "bg-line-strong")} />
-          {t}
-        </span>
-      ))}
-    </div>
+    <figure
+      className={cn(
+        "relative w-[16.5rem] shrink-0 rounded-[2.75rem] border border-line-strong bg-surface-raised p-2 shadow-md sm:w-[18rem]",
+        className,
+      )}
+    >
+      <div className="relative aspect-[402/874] overflow-hidden rounded-[2.25rem] bg-bg">
+        {video ? (
+          <>
+            <video
+              src={`/showcase/${video}.mp4`}
+              poster={still}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-label={alt}
+              className="absolute inset-0 size-full object-cover motion-reduce:hidden"
+            />
+            <Image src={still} alt={alt} fill sizes="18rem" className="hidden object-cover motion-reduce:block" />
+          </>
+        ) : (
+          <Image src={still} alt={alt} fill sizes="(min-width: 640px) 18rem, 16.5rem" priority={priority} className="object-cover" />
+        )}
+        {/* Dynamic Island: the simulator capture leaves its spot empty. */}
+        <span aria-hidden className="absolute top-[1.3%] left-1/2 h-[4%] w-[31%] -translate-x-1/2 rounded-full bg-black" />
+      </div>
+    </figure>
   );
 }
