@@ -101,7 +101,9 @@ enum BookModeText {
     }
 }
 
-/// The closed book: its cover, where the reader is, and how to open it.
+/// The closed book: its cover filling the whole folded screen, edge to edge, like holding
+/// the book itself. Where the reader is and how to open it sit along the bottom for a few
+/// seconds; a tap brings them back.
 struct BookCoverScreen: View {
     let title: String
     let author: String?
@@ -113,66 +115,21 @@ struct BookCoverScreen: View {
     let onReadHere: () -> Void
     let onClose: () -> Void
 
+    @State private var showsDetails = true
+    @State private var hideTask: Task<Void, Never>?
+
     var body: some View {
-        GeometryReader { geo in
-            let coverWidth = min(geo.size.width * 0.62, (geo.size.height - 230) / 1.5, 300)
-            VStack(spacing: 0) {
-                Spacer(minLength: 12)
-                BookCoverView(title: title, author: author, image: cover, width: max(120, coverWidth))
-                    .shadow(color: .black.opacity(0.55), radius: 24, y: 16)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(Theme.display(21))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .padding(.top, 20)
-                Text(place)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .padding(.top, 4)
-                ProgressView(value: min(100, max(0, percent)), total: 100)
-                    .tint(Theme.accent)
-                    .frame(width: 200)
-                    .padding(.top, 10)
-                    .accessibilityHidden(true)
-                if let sittingText {
-                    Label(sittingText, systemImage: "checkmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.success)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Theme.success.opacity(0.14), in: Capsule())
-                        .padding(.top, 16)
-                }
-                HStack(spacing: 10) {
-                    if sittingText == nil {
-                        Label("Unfold to read", systemImage: "book")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.primaryInk)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 44)
-                            .background(Theme.primary, in: Capsule())
-                            .accessibilityHidden(true)
-                        Button("Read here", action: onReadHere)
-                            .buttonStyle(.pillSecondary)
-                    } else {
-                        Button("Keep reading here", action: onReadHere)
-                            .buttonStyle(.pillSecondary)
-                        Button("Done", action: onClose)
-                            .buttonStyle(.pillSecondary)
-                    }
-                }
-                .padding(.top, 18)
-                Spacer(minLength: 12)
+        ZStack(alignment: .bottom) {
+            FullBookCover(title: title, author: author, image: cover)
+                .ignoresSafeArea()
+                .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
+            if showsDetails {
+                details
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 16)
         }
-        .foregroundStyle(Theme.ink)
-        .background(AmbientBackground(cover: cover).ignoresSafeArea())
         .contentShape(Rectangle())
+        .onTapGesture { setDetails(!showsDetails) }
         // Swiping the cover aside opens the book here, like turning it over.
         .gesture(
             DragGesture(minimumDistance: 30).onEnded { value in
@@ -182,6 +139,118 @@ struct BookCoverScreen: View {
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Read here", onReadHere)
+        .onAppear { setDetails(true) }
+        .onDisappear { hideTask?.cancel() }
+    }
+
+    /// Shows the details, and hides them again after a few seconds (not with VoiceOver, and
+    /// not while the closed sitting's buttons are waiting).
+    private func setDetails(_ show: Bool) {
+        hideTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.25)) { showsDetails = show }
+        guard show, sittingText == nil, !UIAccessibility.isVoiceOverRunning else { return }
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.5)) { showsDetails = false }
+        }
+    }
+
+    private var details: some View {
+        VStack(spacing: 10) {
+            ProgressView(value: min(100, max(0, percent)), total: 100)
+                .tint(Theme.accent)
+                .accessibilityHidden(true)
+            Text(place)
+                .font(.footnote.weight(.medium))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            if let sittingText {
+                Label(sittingText, systemImage: "checkmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.success)
+            }
+            HStack(spacing: 10) {
+                if sittingText == nil {
+                    Label("Unfold to read", systemImage: "book")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    Button("Read here", action: onReadHere)
+                        .buttonStyle(.pillSecondary)
+                } else {
+                    Button("Keep reading here", action: onReadHere)
+                        .buttonStyle(.pillSecondary)
+                    Button("Done", action: onClose)
+                        .buttonStyle(.pillSecondary)
+                }
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+        .readerGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+        .frame(maxWidth: 420)
+    }
+}
+
+/// A book's cover filling the space it's given, with a soft spine shadow down the left
+/// edge so it reads as a closed book. Without cover art, a coloured cover with the title.
+struct FullBookCover: View {
+    let title: String
+    let author: String?
+    let image: UIImage?
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            if let image {
+                CoverFill(image: image)
+            } else {
+                placeholder
+            }
+            // The spine: a hinge crease and a little shade, as on a hardback.
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.38), location: 0),
+                    .init(color: .white.opacity(0.08), location: 0.035),
+                    .init(color: .black.opacity(0.12), location: 0.06),
+                    .init(color: .clear, location: 0.12),
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .allowsHitTesting(false)
+        }
+        .clipped()
+    }
+
+    private var placeholder: some View {
+        let hue = Double(title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % 360) / 360
+        return ZStack {
+            LinearGradient(
+                colors: [Color(hue: hue, saturation: 0.35, brightness: 0.45), Color(hue: hue, saturation: 0.45, brightness: 0.14)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            VStack(spacing: 14) {
+                Text(title)
+                    .font(Theme.display(34))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
+                if let author {
+                    Text(author.uppercased())
+                        .font(.system(size: 13, weight: .semibold))
+                        .tracking(2)
+                        .opacity(0.8)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(40)
+        }
     }
 }
 
@@ -204,9 +273,8 @@ struct BookCoverSwing: View {
             let height = geo.size.height
             ZStack(alignment: .topLeading) {
                 Color.black.opacity(open ? 0 : 0.35)
-                BookCoverView(title: title, author: author, image: cover, width: pageWidth)
+                FullBookCover(title: title, author: author, image: cover)
                     .frame(width: pageWidth, height: height)
-                    .clipped()
                     .overlay(Color.black.opacity(open ? 0.45 : 0))
                     .rotation3DEffect(
                         .degrees(open ? -100 : 0),
