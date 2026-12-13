@@ -9,6 +9,7 @@ import {
   StackDropTarget,
   type Arrange,
 } from "@/components/library-dnd";
+import { SectionFold } from "@/components/section-fold";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
@@ -27,6 +28,7 @@ import {
   STATUS_TITLES,
   librarySectionKey,
   sectionItems,
+  sectionsFold,
   sectionTakesDrops,
   sortEntries,
   byLibraryOrder,
@@ -69,6 +71,7 @@ export function Bookcase({
   stackId = null,
   kind = null,
   offerKinds = false,
+  collapsed,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -99,6 +102,11 @@ export function Bookcase({
   kind?: BookcaseKind | null;
   /** Show the All / Books / Comics switch (the bookcase holds both). */
   offerKinds?: boolean;
+  /**
+   * Your own Library: section keys folded shut on this device (from the cookie). Sections
+   * can be folded only when this is set.
+   */
+  collapsed?: readonly string[];
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
@@ -109,6 +117,9 @@ export function Bookcase({
   // order and stacks can't be edited from there.
   const filtering = searching || kind != null;
   const openStack = stackId && stacks?.[stackId] != null ? { id: stackId, name: stacks[stackId] } : null;
+  // Fold sections on the whole Library; a search shows every match, folded or not.
+  const foldable = !!collapsed && sectionsFold({ shelf: !!selected, stack: !!openStack, searching });
+  const folded = new Set(collapsed);
 
   // Custom order: drag a cover onto another in the same section (or shelf) to rearrange. A
   // search shows only part of a section, so its order can't be saved from there.
@@ -314,71 +325,72 @@ export function Bookcase({
       ) : (
         sections.map((section) => (
           <SectionBox key={section.key} drops={!!menus} sectionKey={section.key} title={section.title} aria-labelledby={`shelf-${section.key}`} className="flex flex-col gap-4">
-            <header className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
-              <h2 id={`shelf-${section.key}`} className="font-display text-2xl font-semibold tracking-tight">
-                {section.title}
-              </h2>
-              <span className={cn("text-sm", section.series ? "text-ink-muted" : "text-ink-faint")}>
-                {section.series ? section.series.summary : countLabel(section.entries.length, kind)}
-              </span>
-            </header>
-            {view === "list" ? (
-              <ul className="flex flex-col divide-y divide-line">
-                {itemsOf(section).map((item) =>
-                  item.kind === "stack" ? (
-                    <li key={item.id}>
-                      <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
-                        <StackRow href={stackHref(item.id)} name={item.name} entries={item.entries} />
-                      </StackDropTarget>
+            <SectionFold
+              sectionKey={section.key}
+              title={section.title}
+              count={section.series ? section.series.summary : countLabel(section.entries.length, kind)}
+              countMuted={!!section.series}
+              foldable={foldable}
+              initiallyCollapsed={folded.has(section.key)}
+            >
+              {view === "list" ? (
+                <ul className="flex flex-col divide-y divide-line">
+                  {itemsOf(section).map((item) =>
+                    item.kind === "stack" ? (
+                      <li key={item.id}>
+                        <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+                          <StackRow href={stackHref(item.id)} name={item.name} entries={item.entries} />
+                        </StackDropTarget>
+                      </li>
+                    ) : (
+                      <li key={item.entry.id}>
+                        {withMenu(
+                          item.entry,
+                          <ShelfItem entry={item.entry} estimate={estimates?.[item.entry.id]} today={today} />,
+                          arrangeFor(section),
+                        )}
+                      </li>
+                    ),
+                  )}
+                  {section.series?.missing.map((m) => (
+                    <li key={m.id}>
+                      <Link href={`/books/${m.id}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink-muted hover:text-ink">
+                        <span>
+                          {m.position != null && <span className="text-ink-faint">#{m.position} </span>}
+                          {m.title}
+                        </span>
+                        <span className="shrink-0 font-medium text-ink">+ Add</span>
+                      </Link>
                     </li>
-                  ) : (
-                    <li key={item.entry.id}>
-                      {withMenu(
-                        item.entry,
-                        <ShelfItem entry={item.entry} estimate={estimates?.[item.entry.id]} today={today} />,
-                        arrangeFor(section),
-                      )}
+                  ))}
+                </ul>
+              ) : (
+                <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                  {itemsOf(section).map((item) =>
+                    item.kind === "stack" ? (
+                      <li key={item.id}>
+                        <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+                          <StackTile href={stackHref(item.id)} name={item.name} entries={item.entries} />
+                        </StackDropTarget>
+                      </li>
+                    ) : (
+                      <li key={item.entry.id}>
+                        {withMenu(
+                          item.entry,
+                          <CoverTile entry={item.entry} position={section.series ? seriesNumber(item.entry) : null} />,
+                          arrangeFor(section),
+                        )}
+                      </li>
+                    ),
+                  )}
+                  {section.series?.missing.map((m) => (
+                    <li key={m.id}>
+                      <MissingTile book={m} />
                     </li>
-                  ),
-                )}
-                {section.series?.missing.map((m) => (
-                  <li key={m.id}>
-                    <Link href={`/books/${m.id}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink-muted hover:text-ink">
-                      <span>
-                        {m.position != null && <span className="text-ink-faint">#{m.position} </span>}
-                        {m.title}
-                      </span>
-                      <span className="shrink-0 font-medium text-ink">+ Add</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-                {itemsOf(section).map((item) =>
-                  item.kind === "stack" ? (
-                    <li key={item.id}>
-                      <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
-                        <StackTile href={stackHref(item.id)} name={item.name} entries={item.entries} />
-                      </StackDropTarget>
-                    </li>
-                  ) : (
-                    <li key={item.entry.id}>
-                      {withMenu(
-                        item.entry,
-                        <CoverTile entry={item.entry} position={section.series ? seriesNumber(item.entry) : null} />,
-                        arrangeFor(section),
-                      )}
-                    </li>
-                  ),
-                )}
-                {section.series?.missing.map((m) => (
-                  <li key={m.id}>
-                    <MissingTile book={m} />
-                  </li>
-                ))}
-              </ul>
-            )}
+                  ))}
+                </ul>
+              )}
+            </SectionFold>
           </SectionBox>
         ))
       )}

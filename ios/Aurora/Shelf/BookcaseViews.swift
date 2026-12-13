@@ -34,6 +34,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     var selection: Binding<Set<UUID>>?
     /// Your own Library: a book dropped on a status or year section moves there.
     var sectionDrops = false
+    /// Your own Library: section ids folded shut on this phone. When set, a tap on a section's
+    /// title folds it to just its title and count. A folded status or year section still
+    /// takes dropped books. Matches the website (SectionFold).
+    var folded: Binding<[String]>?
     /// iPad (and other regular-width windows): bigger covers, so a wide shelf isn't a row of
     /// thumbnails in one corner.
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -50,20 +54,16 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
 
     private var sectionViews: some View {
         ForEach(sections) { section in
+            let isFolded = folded?.wrappedValue.contains(section.id) == true
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(section.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    Spacer()
-                    if section.summary == nil {
-                        Text(Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                sectionHeader(section, isFolded: isFolded)
                 if let summary = section.summary {
                     Text(summary).font(.footnote).foregroundStyle(Theme.inkMuted).padding(.top, -8)
                 }
-                if layout == .covers {
+                if isFolded {
+                    // Folded: the title and count stand on an empty shelf.
+                    Capsule().fill(Theme.line).frame(height: 1).padding(.top, -6)
+                } else if layout == .covers {
                     coverGrid(section, numbered: section.summary != nil)
                         // The shelf the covers stand on.
                         .padding(.bottom, 6)
@@ -102,6 +102,44 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 }
             }
             .modifier(SectionDropTarget(id: section.id, title: section.title, enabled: sectionDrops && selection == nil))
+        }
+    }
+
+    /// A section's title and count; with `folded` set, a button that folds or unfolds it.
+    @ViewBuilder
+    private func sectionHeader(_ section: Bookcase.Section<Item>, isFolded: Bool) -> some View {
+        let row = HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(section.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
+            if folded != nil {
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.inkFaint)
+                    .rotationEffect(.degrees(isFolded ? -90 : 0))
+                    .accessibilityHidden(true)
+            }
+            Spacer()
+            if section.summary == nil {
+                Text(Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
+            }
+        }
+        if let folded {
+            Button {
+                UISelectionFeedbackGenerator().selectionChanged()
+                withAnimation(.snappy(duration: 0.25)) {
+                    folded.wrappedValue = Bookcase.toggleCollapsed(folded.wrappedValue, section.id, collapsed: !isFolded)
+                }
+            } label: {
+                row.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(isFolded ? "Collapsed" : "Expanded")
+            .accessibilityHint(isFolded ? "Shows this section's books" : "Hides this section's books")
+        } else {
+            row
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
         }
     }
 

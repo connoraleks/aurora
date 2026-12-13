@@ -170,4 +170,29 @@ final class BookcaseTests: XCTestCase {
         XCTAssertEqual(Bookcase.librarySectionKey(status: "finished", finishedOn: "2026-03-01"), "finished-2026")
         XCTAssertEqual(Bookcase.librarySectionKey(status: "finished", finishedOn: nil), "finished-undated")
     }
+
+    /// Mirrors the "folded sections" tests in src/domain/bookcase.test.ts.
+    func testFoldedSections() {
+        let keys = ["reading", "finished-2024", "series-dungeon crawler carl"]
+        XCTAssertEqual(Bookcase.parseCollapsed(Bookcase.serializeCollapsed(keys)), keys)
+        XCTAssertEqual(Bookcase.parseCollapsed(""), [])
+        XCTAssertEqual(Bookcase.parseCollapsed("{not json"), [])
+        XCTAssertEqual(Bookcase.parseCollapsed("{\"a\":1}"), [])
+        XCTAssertEqual(Bookcase.parseCollapsed("[\"reading\", 3, \"\", \"reading\"]"), ["reading"])
+
+        XCTAssertEqual(Bookcase.toggleCollapsed(["reading"], "finished-2023", collapsed: true), ["reading", "finished-2023"])
+        XCTAssertEqual(Bookcase.toggleCollapsed(["reading", "finished-2023"], "reading", collapsed: false), ["finished-2023"])
+        XCTAssertEqual(Bookcase.toggleCollapsed(["reading"], "reading", collapsed: true), ["reading"])
+
+        let many = (0..<Bookcase.maxCollapsed).map { "finished-\(1900 + $0)" }
+        let next = Bookcase.toggleCollapsed(many, "reading", collapsed: true)
+        XCTAssertEqual(next.count, Bookcase.maxCollapsed)
+        XCTAssertEqual(next.first, "finished-1901")
+        XCTAssertEqual(next.last, "reading")
+
+        XCTAssertTrue(Bookcase.sectionsFold(shelf: false, stack: false, searching: false))
+        XCTAssertFalse(Bookcase.sectionsFold(shelf: true, stack: false, searching: false))
+        XCTAssertFalse(Bookcase.sectionsFold(shelf: false, stack: true, searching: false))
+        XCTAssertFalse(Bookcase.sectionsFold(shelf: false, stack: false, searching: true))
+    }
 }

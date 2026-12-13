@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { Bookcase } from "@/components/bookcase";
 import { LibraryTabs } from "@/components/library-tabs";
@@ -8,7 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { countLabel, filterEntries, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView } from "@/domain/bookcase";
+import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView } from "@/domain/bookcase";
 import { getMyCollections, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
@@ -39,7 +40,9 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const kind = parseKind(params.type);
 
   // These three are local (session check, cookie), so nothing below waits on the network for them.
-  const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
+  const [viewer, supabase, timeZone, cookieStore] = await Promise.all([getViewer(), createClient(), getViewerTimeZone(), cookies()]);
+  // Sections folded shut on this device (SectionFold keeps the cookie).
+  const collapsed = parseCollapsed(cookieStore.get(COLLAPSED_COOKIE)?.value);
   // One round of requests for the whole page; only the series gaps need the shelf first.
   const shelfLoad = getMyShelf();
   const [shelf, collections, settings, stacks, stats, toCheck, gaps] = await Promise.all([
@@ -133,6 +136,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             missing={gaps}
             stacks={stacks}
             stackId={openStack?.id ?? null}
+            collapsed={collapsed}
           />
           {openStack && (
             <Card>

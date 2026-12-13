@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, sectionItems, sharedSeries, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, parseCollapsed, serializeCollapsed, toggleCollapsed, sectionsFold, MAX_COLLAPSED, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, sectionItems, sharedSeries, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -327,5 +327,41 @@ describe("books or comics", () => {
   it("counts comics as comics", () => {
     expect(countLabel(1, "comics")).toBe("1 comic");
     expect(countLabel(3, "books")).toBe("3 books");
+  });
+});
+
+describe("folded sections", () => {
+  it("round-trips through the cookie value", () => {
+    const keys = ["reading", "finished-2024", "series-dungeon crawler carl"];
+    expect(parseCollapsed(serializeCollapsed(keys))).toEqual(keys);
+  });
+
+  it("treats a missing or broken cookie as nothing folded", () => {
+    expect(parseCollapsed(undefined)).toEqual([]);
+    expect(parseCollapsed("")).toEqual([]);
+    expect(parseCollapsed("%7Bnot-json")).toEqual([]);
+    expect(parseCollapsed(encodeURIComponent('{"a":1}'))).toEqual([]);
+    expect(parseCollapsed(encodeURIComponent('["reading", 3, "", "reading"]'))).toEqual(["reading"]);
+  });
+
+  it("folds and unfolds one section without touching the others", () => {
+    expect(toggleCollapsed(["reading"], "finished-2023", true)).toEqual(["reading", "finished-2023"]);
+    expect(toggleCollapsed(["reading", "finished-2023"], "reading", false)).toEqual(["finished-2023"]);
+    expect(toggleCollapsed(["reading"], "reading", true)).toEqual(["reading"]);
+  });
+
+  it("keeps only the most recently folded sections", () => {
+    const many = Array.from({ length: MAX_COLLAPSED }, (_, i) => `finished-${1900 + i}`);
+    const next = toggleCollapsed(many, "reading", true);
+    expect(next).toHaveLength(MAX_COLLAPSED);
+    expect(next[0]).toBe("finished-1901");
+    expect(next.at(-1)).toBe("reading");
+  });
+
+  it("folds only the whole Library, not a shelf, a stack or a search", () => {
+    expect(sectionsFold({ shelf: false, stack: false, searching: false })).toBe(true);
+    expect(sectionsFold({ shelf: true, stack: false, searching: false })).toBe(false);
+    expect(sectionsFold({ shelf: false, stack: true, searching: false })).toBe(false);
+    expect(sectionsFold({ shelf: false, stack: false, searching: true })).toBe(false);
   });
 });
