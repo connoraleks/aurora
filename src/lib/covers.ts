@@ -17,6 +17,7 @@ import {
   titleKey,
   type CoverOption,
 } from "@/domain/covers";
+import { addEditionReaders } from "@/lib/cover-popularity";
 
 const TIMEOUT_MS = 6000;
 const EDITIONS_PAGE = 200;
@@ -74,9 +75,13 @@ async function loadWork(workId: string) {
     getJson(`https://openlibrary.org/works/${workId}.json`) as Promise<{ title?: string; covers?: unknown[] }>,
     getJson(`https://openlibrary.org/works/${workId}/editions.json?limit=${EDITIONS_PAGE}`),
   ]);
-  const workCover = Array.isArray(work.covers) ? work.covers.find((c): c is number => typeof c === "number" && c > 0) ?? null : null;
+  // Every cover the librarians set for the work, main one first.
+  const workCovers = Array.isArray(work.covers) ? work.covers.filter((c): c is number => typeof c === "number" && c > 0).slice(0, 20) : [];
+  const workCover = workCovers[0] ?? null;
   const title = typeof work.title === "string" ? work.title : "";
   const list = parseEditions(editions);
+  // The edition most readers shelved on Hardcover leads (when the app has a Hardcover key).
+  await addEditionReaders(list);
   // Classics have more editions than one page holds. When the work's own cover belongs to
   // one we didn't see, keep it in the running as an edition of the work's title.
   const total = (editions as { size?: unknown }).size;
@@ -85,7 +90,7 @@ async function loadWork(workId: string) {
   }
   // Works are filed under their original title; use the reader's-language title to judge
   // editions and to show ("Roadside Picnic", not "Пикник на обочине").
-  return { title, workCover, editions: list };
+  return { title, workCover, workCovers, editions: list };
 }
 
 /** The work's title, cover and ISBN as a reader of `lang` should see them. */
@@ -93,7 +98,7 @@ export async function workForReader(workId: string, lang: string, fallbackTitle:
   const work = await loadWork(workId);
   const localTitle = titleInLanguage(work.editions, work.title || fallbackTitle, lang);
   const title = localTitle ?? (work.title || fallbackTitle);
-  const edition = pickEdition(work.editions, title, lang, work.workCover);
+  const edition = pickEdition(work.editions, title, lang, work.workCovers);
   return {
     work,
     title,
@@ -126,7 +131,7 @@ export async function listCoverOptions(book: CoverBook, lang: string): Promise<C
   const workId = await findWork(book, lang);
   if (!workId) return [];
   const { work, title } = await workForReader(workId, lang, book.title);
-  const options = coverOptions(work.editions, title, lang, work.workCover);
+  const options = coverOptions(work.editions, title, lang, work.workCovers);
   const current = coverIdFromUrl(book.cover_url);
   return options.map((o) => ({ ...o, current: current !== null && coverIdFromUrl(o.coverUrl) === current }));
 }

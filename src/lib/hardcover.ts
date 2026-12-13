@@ -30,7 +30,7 @@ const LIBRARY_QUERY = `query Library($userId: Int!, $offset: Int!, $limit: Int!)
   }
 }`;
 
-async function call<T>(token: string, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+export async function call<T>(token: string, query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const key = token.trim().replace(/^bearer\s+/i, "");
   let response: Response;
   try {

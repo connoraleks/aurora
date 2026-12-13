@@ -49,6 +49,8 @@ export interface Edition {
   publishDate: string | null;
   format: string | null;
   isbn13: string | null;
+  /** Readers who shelved this edition on Hardcover, when we asked (see src/lib/covers.ts). */
+  readers?: number;
 }
 
 export interface CoverOption {
@@ -78,7 +80,9 @@ export function parseEditions(json: unknown): Edition[] {
           return typeof key === "string" ? [key.replace("/languages/", "")] : [];
         })
       : [];
-    const isbn = Array.isArray(e.isbn_13) ? str(e.isbn_13[0])?.replace(/[^0-9]/g, "") : null;
+    const isbn =
+      (Array.isArray(e.isbn_13) ? str(e.isbn_13[0])?.replace(/[^0-9]/g, "") : null) ??
+      (Array.isArray(e.isbn_10) ? isbn10to13(str(e.isbn_10[0])) : null);
     return [
       {
         key: e.key.replace("/books/", ""),
@@ -92,6 +96,15 @@ export function parseEditions(json: unknown): Edition[] {
       },
     ];
   });
+}
+
+/** ISBN-10 to ISBN-13 (978 prefix, new check digit), or null. */
+export function isbn10to13(isbn10: string | null | undefined): string | null {
+  const digits = (isbn10 ?? "").replace(/[^0-9Xx]/g, "");
+  if (!/^\d{9}[\dXx]$/.test(digits)) return null;
+  const body = `978${digits.slice(0, 9)}`;
+  const sum = [...body].reduce((acc, d, i) => acc + Number(d) * (i % 2 ? 3 : 1), 0);
+  return body + ((10 - (sum % 10)) % 10);
 }
 
 /** Lowercase, accents and punctuation stripped, so "Carl’s" matches "Carl's". */
@@ -123,10 +136,29 @@ export function editionTime(date: string | null): number {
 }
 
 /**
+ * The work's covers as Open Library's librarians ordered them (first = the main one). Older
+ * callers pass the single main cover id.
+ */
+export type WorkCovers = readonly number[] | number | null;
+const coverList = (w: WorkCovers): readonly number[] => (w === null ? [] : typeof w === "number" ? [w] : w);
+
+/**
+ * Bonus for an edition whose cover is one the librarians set for the work: the main cover
+ * most, the others in their order. Those lists hold the covers people know, where the
+ * editions list is whatever got scanned.
+ */
+function workCoverBonus(coverId: number, workCovers: readonly number[]): number {
+  const i = workCovers.indexOf(coverId);
+  if (i < 0) return 0;
+  // Small for the others: enough to break a tie, never enough to beat the main cover.
+  return i === 0 ? 50 : Math.max(1, 10 - i);
+}
+
+/**
  * How good an edition's cover is for this reader. Below zero means "never pick it
  * automatically" (wrong language, audiobook tile, large print, study guide).
  */
-export function scoreEdition(e: Edition, workTitle: string, lang: string, workCoverId: number | null): number {
+export function scoreEdition(e: Edition, workTitle: string, lang: string, workCovers: WorkCovers): number {
   const label = [e.title, e.publisher, e.format].filter(Boolean).join(" ");
   if (AUDIO.test(label) || LARGE_PRINT.test(label) || STUDY.test(e.title)) return -1;
 
@@ -145,31 +177,62 @@ export function scoreEdition(e: Edition, workTitle: string, lang: string, workCo
     if (lang !== "eng" || !sameTitle || (e.format && FOREIGN_FORMAT.test(e.format))) return -1;
     score = 60;
   }
-  // The cover Open Library's librarians set for the work, when it passes the checks above.
-  if (workCoverId !== null && e.coverId === workCoverId) score += 50;
-  return score;
+  return score + workCoverBonus(e.coverId, coverList(workCovers));
 }
 
-/** Editions with a usable cover, best first: score, then the earliest (original art). */
-export function rankEditions(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null) {
+const PUBLISHER_NOISE = /\b(the|books?|publishing|publishers?|group|inc|llc|ltd|co|company|press|fantasy|classics?|paperbacks?)\b/g;
+
+/** "Tor Fantasy", "Tor Books" and "TOR" are one publisher line: its first real word. */
+export function publisherLine(publisher: string | null): string | null {
+  if (!publisher) return null;
+  const words = titleKey(publisher).replace(PUBLISHER_NOISE, " ").trim().split(/\s+/);
+  return words[0] || null;
+}
+
+/** Fewer Hardcover readers than this is noise (one person's odd copy), not popularity. */
+export const MIN_READERS = 3;
+const readersOf = (e: Edition) => ((e.readers ?? 0) >= MIN_READERS ? e.readers ?? 0 : 0);
+
+/**
+ * Editions with a usable cover, best first. Among the editions that pass the checks: the one
+ * the most readers shelved on Hardcover (the cover people know); then the score (the
+ * librarians' work covers); then the publisher line with the most editions (a book's
+ * mainstream publisher reprints it again and again, where a one-off edition doesn't); then
+ * the earliest (original art).
+ */
+export function rankEditions(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers) {
+  const scored = editions.map((e) => ({ e, score: scoreEdition(e, workTitle, lang, workCovers), time: editionTime(e.publishDate) }));
+  const lines = new Map<string, number>();
+  for (const { e, score } of scored) {
+    const line = publisherLine(e.publisher);
+    if (score >= 0 && line) lines.set(line, (lines.get(line) ?? 0) + 1);
+  }
+  const lineSize = (e: Edition) => lines.get(publisherLine(e.publisher) ?? "") ?? 0;
   const seen = new Set<number>();
-  return editions
-    .map((e) => ({ e, score: scoreEdition(e, workTitle, lang, workCoverId), time: editionTime(e.publishDate) }))
+  return scored
     .filter(({ e }) => (seen.has(e.coverId) ? false : (seen.add(e.coverId), true)))
-    .sort((a, b) => b.score - a.score || a.time - b.time);
+    .map((r) => ({ ...r, line: lineSize(r.e) }))
+    .sort(
+      (a, b) =>
+        Number(b.score >= 0) - Number(a.score >= 0) ||
+        readersOf(b.e) - readersOf(a.e) ||
+        b.score - a.score ||
+        b.line - a.line ||
+        a.time - b.time,
+    );
 }
 
 /** The edition whose cover to use automatically, or null when none is safe to pick. */
-export function pickEdition(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null): Edition | null {
-  const best = rankEditions(editions, workTitle, lang, workCoverId)[0];
+export function pickEdition(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers): Edition | null {
+  const best = rankEditions(editions, workTitle, lang, workCovers)[0];
   if (best && best.score >= 0) return best.e;
   // No edition in the reader's language: the English one beats a random translation.
-  return lang === "eng" ? null : pickEdition(editions, workTitle, "eng", workCoverId);
+  return lang === "eng" ? null : pickEdition(editions, workTitle, "eng", workCovers);
 }
 
 /** The cover to use automatically, or null when no edition is safe to pick. */
-export function pickCover(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null): string | null {
-  const e = pickEdition(editions, workTitle, lang, workCoverId);
+export function pickCover(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers): string | null {
+  const e = pickEdition(editions, workTitle, lang, workCovers);
   return e ? coverUrlForId(e.coverId) : null;
 }
 
@@ -198,13 +261,22 @@ export function titleInLanguage(editions: Edition[], workTitle: string, lang: st
  * Every cover a reader can choose from: their language first (recommended pick on top),
  * then other languages and formats, so they can still pick anything that's theirs.
  */
-export function coverOptions(editions: Edition[], workTitle: string, lang: string, workCoverId: number | null): CoverOption[] {
-  const ranked = rankEditions(editions, workTitle, lang, workCoverId);
+export function coverOptions(editions: Edition[], workTitle: string, lang: string, workCovers: WorkCovers): CoverOption[] {
+  const ranked = rankEditions(editions, workTitle, lang, workCovers);
   const good = ranked.filter((r) => r.score >= 0);
   const rest = ranked.filter((r) => r.score < 0);
   return [...good, ...rest].slice(0, 60).map(({ e }, i) => ({
     coverUrl: coverUrlForId(e.coverId),
-    label: [e.publisher, e.publishDate && /\d{4}/.exec(e.publishDate)?.[0], e.format].filter(Boolean).join(" · ") || e.title,
+    label:
+      [
+        e.publisher,
+        e.publishDate && /\d{4}/.exec(e.publishDate)?.[0],
+        e.format,
+        // Hardcover's data, credited where it's shown.
+        readersOf(e) ? `${readersOf(e).toLocaleString("en-US")} readers on Hardcover` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || e.title,
     language: e.languages[0] ?? null,
     recommended: i === 0 && good.length > 0,
   }));
