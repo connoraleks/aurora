@@ -286,7 +286,8 @@ final class RecapWorker {
                     cache.pieces?[index] = nil
                 } else {
                     let keep = Set(recap.pieceKeys)
-                    cache.pieces?[index] = cache.pieces?[index]?.filter { keep.contains($0.key) }
+                    let kept = cache.pieces?[index]?.filter { keep.contains($0.key) }
+                    cache.pieces?[index] = kept
                 }
                 cache.save(bookKey: source.bookKey)
             case .failure(let error):
@@ -313,7 +314,8 @@ final class RecapWorker {
                     failures[index] = .init(length: chapter.length, attempts: attempts, reason: failure)
                     cache.failures = failures
                     // Forget the pieces it wouldn't take, so the next try asks again.
-                    cache.pieces?[index] = cache.pieces?[index]?.filter { $0.value.summary != nil }
+                    let taken = cache.pieces?[index]?.filter { $0.value.summary != nil }
+                    cache.pieces?[index] = taken
                     cache.save(bookKey: source.bookKey)
                     attempted.insert(Attempt(index: index, length: chapter.length))
                 }

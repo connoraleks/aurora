@@ -68,6 +68,10 @@ final class RecapTextTests: XCTestCase {
         XCTAssertEqual(RecapFailure.named("FoundationModels.LanguageModelError.contextSizeExceeded(x)"), .tooLong)
         XCTAssertEqual(RecapFailure.named("timeout(Timeout())"), .busy)
         XCTAssertEqual(RecapFailure.named("somethingNew(Context(debugDescription: \"guardrail\"))"), .unknown)
+        // What the iOS 27 error really prints (it has no case name in it).
+        XCTAssertEqual(RecapFailure.named("May contain unsafe content"), .declined)
+        XCTAssertEqual(RecapFailure.named("Response may contain sensitive or unsafe content"), .declined)
+        XCTAssertEqual(RecapFailure.named("Content contains 11451 tokens, which exceeds the maximum allowed context size of 8192."), .tooLong)
         XCTAssertEqual(RecapFailure.classify(RecapFailure.busy), .busy)
     }
 

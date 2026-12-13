@@ -75,7 +75,8 @@ enum RecapFailure: String, Codable, Error, Equatable {
     /// Sorts an error by the name of its case. The framework has one error type on iOS 26
     /// (`LanguageModelSession.GenerationError`) and another from iOS 27
     /// (`LanguageModelError`); their case names say the same things in slightly different
-    /// words, so this reads the name and works with both.
+    /// words, so this reads the name and works with both. The model call sorts both types
+    /// by case first; this is for whatever is left.
     static func named(_ description: String) -> RecapFailure {
         // "guardrailViolation(Context(debugDescription: ...))": only the part before the
         // payload is the case name; the payload's wording can be anything.
@@ -85,6 +86,11 @@ enum RecapFailure: String, Codable, Error, Equatable {
         if name.contains("ratelimited") || name.contains("timeout") || name.contains("concurrentrequests")
             || name.contains("assetsunavailable") { return .busy }
         if name.contains("unsupportedlanguage") { return .language }
+        // The iOS 27 error describes itself with a sentence and no case name ("May contain
+        // unsafe content", "Content contains 11451 tokens, which exceeds the maximum allowed
+        // context size of 8192."), so its wording is the last thing to go on.
+        if name.contains("unsafe content") { return .declined }
+        if name.contains("context size") { return .tooLong }
         return .unknown
     }
 
@@ -114,6 +120,18 @@ extension RecapFailure {
         case .guardrailViolation, .refusal: self = .declined
         case .exceededContextWindowSize: self = .tooLong
         case .rateLimited, .concurrentRequests, .assetsUnavailable: self = .busy
+        case .unsupportedLanguageOrLocale: self = .language
+        default: self = RecapFailure.named(String(reflecting: error))
+        }
+    }
+
+    /// The errors the framework throws from iOS 27.
+    @available(iOS 27.0, *)
+    init(_ error: LanguageModelError) {
+        switch error {
+        case .guardrailViolation, .refusal: self = .declined
+        case .contextSizeExceeded: self = .tooLong
+        case .rateLimited, .timeout: self = .busy
         case .unsupportedLanguageOrLocale: self = .language
         default: self = RecapFailure.named(String(reflecting: error))
         }
@@ -520,6 +538,11 @@ enum Recapper {
             } catch let error as LanguageModelSession.GenerationError {
                 throw RecapFailure(error)
             } catch {
+                if #available(iOS 27.0, *) {
+                    if let error = error as? LanguageModelError { throw RecapFailure(error) }
+                    // A second request on a session, or the model's files not being ready.
+                    if error is LanguageModelSession.Error || error is SystemLanguageModel.Error { throw RecapFailure.busy }
+                }
                 throw RecapFailure.classify(error)
             }
         }
