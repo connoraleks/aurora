@@ -102,22 +102,12 @@ struct ReaderView: View {
         // Book mode: the closed book, over everything else.
         .overlay { bookCoverOverlay }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { _ in foldChanged() }
-        .onChange(of: bookCover) { _, cover in
-            model.isBookClosed = cover != nil && cover != .opening
-        }
+        .onChange(of: bookCover) { _, cover in bookCoverChanged(cover) }
         .statusBarHidden(!showsChrome)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
         .task { await model.keepPresence() }
-        .onAppear {
-            model.setSystemAppearance(isDark: colorScheme == .dark)
-            // Opened folded: show the cover first, like picking up a closed book.
-            fold = FoldDetector.current()
-            if fold == .folded, model.preferences.bookMode {
-                bookCover = .opened
-                model.isBookClosed = true
-            }
-        }
+        .onAppear(perform: appeared)
         .onChange(of: colorScheme) { _, scheme in model.setSystemAppearance(isDark: scheme == .dark) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.resume() } else { model.flush() }
@@ -131,7 +121,21 @@ struct ReaderView: View {
         }
     }
 
+    private func appeared() {
+        model.setSystemAppearance(isDark: colorScheme == .dark)
+        // Opened folded: show the cover first, like picking up a closed book.
+        fold = FoldDetector.current()
+        if fold == .folded, model.preferences.bookMode {
+            bookCover = .opened
+            model.isBookClosed = true
+        }
+    }
+
     // MARK: - Book mode (foldables)
+
+    private func bookCoverChanged(_ cover: BookCoverState?) {
+        model.isBookClosed = cover != nil && cover != .opening
+    }
 
     @ViewBuilder
     private var bookCoverOverlay: some View {
