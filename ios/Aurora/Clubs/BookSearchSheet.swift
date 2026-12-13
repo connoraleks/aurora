@@ -19,6 +19,8 @@ struct BookSearchSheet: View {
     @State private var query = ""
     @State private var results: [BookCandidate] = []
     @State private var searching = false
+    /// The last book search didn't get an answer (offline, or the catalogs are down).
+    @State private var searchFailed = false
     @State private var picked: BookCandidate?
     @State private var clubStatus = "current"
     @State private var shelfStatus = "reading"
@@ -108,7 +110,10 @@ struct BookSearchSheet: View {
                 }
                 .glassPanel(padding: 14)
             } else if !searching && query.trimmingCharacters(in: .whitespaces).count >= 2 {
-                Text("No matches. Try fewer words, or add it by hand below.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                Text(searchFailed
+                    ? "Search isn't responding. Try again in a moment, or add the book by hand below."
+                    : "No matches. Try fewer words, or add it by hand below.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             DisclosureGroup("Can't find it? Add it by hand") {
                 VStack(spacing: 10) {
@@ -311,9 +316,17 @@ struct BookSearchSheet: View {
             }
             return
         }
-        let found = (try? await api.searchBooks(q)) ?? []
-        guard !Task.isCancelled else { return }
-        results = found
+        do {
+            let found = try await api.searchBooks(q)
+            guard !Task.isCancelled else { return }
+            results = found
+            searchFailed = false
+        } catch {
+            // Typing on cancels the request in flight; that isn't a failure.
+            guard !Task.isCancelled else { return }
+            results = []
+            searchFailed = true
+        }
     }
 
     private func save() {

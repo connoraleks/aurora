@@ -1,15 +1,20 @@
 import "server-only";
 
+import { after } from "next/server";
 import { isoLanguage } from "@/domain/covers";
 import { workForReader } from "@/lib/covers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   addHardcoverReaders,
+  anyMatch,
   cleanSearchResults,
   correctedQuery,
+  interleaveCandidates,
   openLibraryPopularity,
   parseGoogleBooks,
   parseOpenLibrary,
+  prefixQuery,
+  toIsbn13,
   type BookCandidate,
   type KnownBook,
   type Popularity,
@@ -17,15 +22,18 @@ import {
 import { hardcoverBookSearch } from "@/lib/hardcover-search";
 
 const TIMEOUT_MS = 6000;
+// Not the work's `isbn` field: it lists every ISBN of every edition (40 KB for 24 results) and
+// made a search for "doctor" take 4.9s instead of 1.8s. The edition's own ISBN is enough,
+// except when an ISBN is what was typed.
 const OPEN_LIBRARY_FIELDS =
-  "key,title,subtitle,author_name,first_publish_year,isbn,cover_i,number_of_pages_median," +
+  "key,title,subtitle,author_name,first_publish_year,cover_i,number_of_pages_median," +
   // How many readers shelved the work: ranks the well-known book first and spots stray copies.
   "edition_count,readinglog_count," +
   "editions,editions.key,editions.title,editions.cover_i,editions.language,editions.isbn,editions.publisher";
 
-async function getJson(url: string): Promise<unknown> {
+async function getJson(url: string, timeoutMs = TIMEOUT_MS): Promise<unknown> {
   const res = await fetch(url, {
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { Accept: "application/json", "User-Agent": "Aurora/0.1 (book club app)" },
     // Book metadata barely changes; cache identical searches for a day.
     next: { revalidate: 86_400 },
@@ -37,12 +45,20 @@ async function getJson(url: string): Promise<unknown> {
 /** Looks up which raw results are already in Book Worms (see knownBooks). */
 type KnownLookup = (candidates: readonly BookCandidate[]) => Promise<Map<string, KnownBook>>;
 
-async function openLibrarySearch(q: string, limit: number, lang: string) {
+async function openLibrarySearch(q: string, limit: number, lang: string, timeoutMs = TIMEOUT_MS) {
   // Ask for more than we show: summaries and stray copies are removed before the cut.
-  const params = new URLSearchParams({ q, limit: String(Math.min(24, limit * 2)), fields: OPEN_LIBRARY_FIELDS, lang: isoLanguage(lang) });
-  const json = await getJson(`https://openlibrary.org/search.json?${params}`);
+  const fields = toIsbn13(q) ? `${OPEN_LIBRARY_FIELDS},isbn` : OPEN_LIBRARY_FIELDS;
+  const params = new URLSearchParams({ q, limit: String(Math.min(24, limit * 2)), fields, lang: isoLanguage(lang) });
+  const json = await getJson(`https://openlibrary.org/search.json?${params}`, timeoutMs);
   return { results: parseOpenLibrary(json, lang), popularity: openLibraryPopularity(json) };
 }
+
+/** Every catalog failed, so "no results" would be a lie: the caller should say search is down. */
+export class SearchUnavailableError extends Error {}
+
+// The as-you-type search runs beside the exact one and may not hold the answer up for long.
+const PREFIX_MS = 3500;
+const PREFIX_GRACE_MS = 700;
 
 /**
  * Search Open Library first (free, no key) and fall back to Google Books, as the old app did.
@@ -65,12 +81,28 @@ export async function searchBooks(
   // Alongside the catalog search, not after it.
   const hardcover = options.crossCheck === false ? Promise.resolve([]) : hardcoverBookSearch(q);
 
+  // Catalogs match whole words, so a half-typed last word ("doctor slee") finds nothing. Ask
+  // again with it as the start of a word, alongside the exact search.
+  const wild = options.crossCheck === false ? null : prefixQuery(query.slice(0, 200));
+  const asTyped = wild ? openLibrarySearch(wild, limit, lang, PREFIX_MS).catch(() => null) : Promise.resolve(null);
+
   let results: BookCandidate[] = [];
   let popularity = new Map<string, Popularity>();
+  let catalogDown = false;
   try {
     ({ results, popularity } = await openLibrarySearch(q, limit, lang));
   } catch (error) {
+    catalogDown = true;
     console.warn("Open Library search failed", error);
+  }
+  // With real matches in hand, the as-you-type search only gets a moment more.
+  const prefixed = anyMatch(q, results, popularity)
+    ? await Promise.race([asTyped, new Promise<null>((resolve) => setTimeout(() => resolve(null), PREFIX_GRACE_MS))])
+    : await asTyped;
+  if (prefixed?.results.length) {
+    catalogDown = false;
+    results = interleaveCandidates(results, prefixed.results);
+    popularity = new Map([...prefixed.popularity, ...popularity]);
   }
 
   const hits = await hardcover;
@@ -101,6 +133,7 @@ export async function searchBooks(
       results.push(...parseGoogleBooks(await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`), lang));
     } catch (error) {
       console.warn("Google Books search failed", error);
+      if (catalogDown && !results.length) throw new SearchUnavailableError("book catalogs are not responding");
     }
   }
 
@@ -108,7 +141,15 @@ export async function searchBooks(
   const known = options.known ? await options.known(results).catch(() => new Map<string, KnownBook>()) : undefined;
   const list = cleanSearchResults(q, results, { popularity, known, limit });
   if (options.enrich === false) return list;
-  await Promise.all(list.slice(0, ENRICH).map((c) => enrich(c, lang)));
+  const picks = list.slice(0, ENRICH).map((c) => enrich(c, lang));
+  await Promise.all(picks.map((p) => p.shown));
+  // A pick that missed the cut-off still finishes after the answer is sent, so its lookups are
+  // cached and the next search for that book shows it.
+  try {
+    after(() => Promise.allSettled(picks.map((p) => p.finished)));
+  } catch {
+    // Not in a request (a script or test): nothing to keep alive.
+  }
   return list;
 }
 
@@ -150,22 +191,19 @@ export async function knownBooks(supabase: SupabaseClient, userId: string, candi
 }
 
 // Search results get the same edition pick as books already on shelves, so the cover and
-// title you add are the ones you keep. Only the top few, and never slower than this.
+// title you add are the ones you keep. Only the top few, and never slower than this: search
+// runs as you type, and a result a second sooner beats a better cover on the first look.
 const ENRICH = 6;
-const ENRICH_MS = 3500;
+const ENRICH_MS = 1500;
 
-async function enrich(c: BookCandidate, lang: string) {
-  if (!c.openLibraryId) return;
-  try {
-    const r = await Promise.race([
-      workForReader(c.openLibraryId, lang, c.title),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), ENRICH_MS)),
-    ]);
+function enrich(c: BookCandidate, lang: string): { shown: Promise<void>; finished: Promise<unknown> } {
+  if (!c.openLibraryId) return { shown: Promise.resolve(), finished: Promise.resolve() };
+  const finished = workForReader(c.openLibraryId, lang, c.title).catch(() => null);
+  const shown = Promise.race([finished, new Promise<null>((resolve) => setTimeout(() => resolve(null), ENRICH_MS))]).then((r) => {
     if (!r) return;
     if (r.localTitle) c.title = r.localTitle.slice(0, 500);
     if (r.coverUrl) c.coverUrl = r.coverUrl;
     if (r.isbn13 && !c.isbn13) c.isbn13 = r.isbn13;
-  } catch {
-    // Keep what search returned.
-  }
+  });
+  return { shown, finished };
 }

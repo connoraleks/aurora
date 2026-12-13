@@ -11,6 +11,8 @@ import {
   parseGoogleBooks,
   parseHardcoverSearch,
   parseOpenLibrary,
+  prefixQuery,
+  interleaveCandidates,
   toIsbn13,
 } from "./book-search";
 import {
@@ -320,6 +322,25 @@ describe("book search", () => {
       expect(run("hary poter", [{ ...hits[0], readers: 3 }])).toBeNull();
       expect(run("9781635575637")).toBeNull();
       expect(run("hary poter", [])).toBeNull();
+    });
+
+    it("searches for a half-typed last word as the start of a word", () => {
+      expect(prefixQuery("Doctor slee")).toBe("title:(doctor slee*)");
+      expect(prefixQuery("docto")).toBe("title:(docto*)");
+      expect(prefixQuery("carl's doom")).toBe("title:(carl s doom*)");
+      // Only letters and digits reach the catalog's query syntax.
+      expect(prefixQuery('dune) OR "xyz')).toBe("title:(dune or xyz*)");
+      expect(prefixQuery("doctor sl")).toBe("doctor");
+      expect(prefixQuery("do")).toBeNull();
+      expect(prefixQuery("doctor sleep ")).toBeNull();
+      expect(prefixQuery("9781635575637")).toBeNull();
+      expect(prefixQuery("1984")).toBeNull();
+    });
+
+    it("merges the exact and as-you-type results without repeats", () => {
+      const [a, b, c] = parseOpenLibrary({ docs: [doc("a", "A", "X", 1), doc("b", "B", "X", 1), doc("c", "C", "X", 1)] });
+      expect(interleaveCandidates([a, b], [b, c]).map((x) => x.title)).toEqual(["A", "B", "C"]);
+      expect(interleaveCandidates([], [c]).map((x) => x.title)).toEqual(["C"]);
     });
 
     it("leaves an ISBN search alone", () => {

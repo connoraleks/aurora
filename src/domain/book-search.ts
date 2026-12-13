@@ -234,6 +234,45 @@ function matchesQuery(tokens: readonly string[], c: BookCandidate, workTitle = "
   return tokens.length > 0 && tokens.every((t) => haystack.includes(` ${t}`));
 }
 
+/**
+ * The same search with its last word treated as the start of a word, for search-as-you-type:
+ * catalogs match whole words only, so "doctor slee" finds nothing until "sleep" is finished.
+ * Null when the last word is complete (a trailing space), when it's all there is and too short,
+ * or the search is an ISBN. Open Library (Solr) syntax, built only from letters and digits.
+ */
+export function prefixQuery(query: string): string | null {
+  if (toIsbn13(query) || /\s$/.test(query)) return null;
+  const words = titleKey(query).split(" ").filter(Boolean);
+  const last = words[words.length - 1];
+  if (!last || !/\p{L}/u.test(last)) return null;
+  // One or two letters are too few for the catalog to expand ("doctor sl*" times out): search
+  // the finished words, and let cleanSearchResults keep the titles with a word starting "sl".
+  if (last.length < 3) return words.length > 1 ? words.slice(0, -1).join(" ") : null;
+  return `title:(${[...words.slice(0, -1), `${last}*`].join(" ")})`;
+}
+
+/** Two result lists as one, taking turns, without repeating a work. */
+export function interleaveCandidates(a: readonly BookCandidate[], b: readonly BookCandidate[]): BookCandidate[] {
+  const out: BookCandidate[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    for (const c of [a[i], b[i]]) {
+      if (!c) continue;
+      const key = c.openLibraryId ?? c.googleBooksId ?? `${c.title}|${c.authors[0] ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(c);
+    }
+  }
+  return out;
+}
+
+/** Whether any result contains every word that was typed. */
+export function anyMatch(query: string, candidates: readonly BookCandidate[], popularity: ReadonlyMap<string, Popularity> = new Map()): boolean {
+  const tokens = queryTokens(query);
+  return candidates.some((c) => matchesQuery(tokens, c, c.openLibraryId ? popularity.get(c.openLibraryId)?.title : ""));
+}
+
 /** A book from Hardcover's search: used to cross-check, never shown as a result itself. */
 export interface HardcoverHit {
   title: string;
@@ -304,8 +343,7 @@ const CORRECTION_READERS = 20;
  */
 export function correctedQuery(query: string, candidates: readonly BookCandidate[], popularity: ReadonlyMap<string, Popularity>, hits: readonly HardcoverHit[]): string | null {
   if (toIsbn13(query)) return null;
-  const tokens = queryTokens(query);
-  if (candidates.some((c) => matchesQuery(tokens, c, c.openLibraryId ? popularity.get(c.openLibraryId)?.title : ""))) return null;
+  if (anyMatch(query, candidates, popularity)) return null;
   const top = hits[0];
   if (!top || top.readers < CORRECTION_READERS) return null;
   const fixed = `${top.title} ${top.authors[0] ?? ""}`.trim();

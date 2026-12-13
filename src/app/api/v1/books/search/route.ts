@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { preferredLanguage } from "@/domain/covers";
-import { knownBooks, searchBooks } from "@/lib/book-search";
+import { knownBooks, searchBooks, SearchUnavailableError } from "@/lib/book-search";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
@@ -17,8 +17,15 @@ export async function GET(request: Request) {
   // Covers and ISBNs come from an edition in the reader's language (browser or iPhone setting).
   // Books the reader, their friends or clubs already have are tagged and kept as the one
   // copy of their title, so everyone lands on the same book.
-  const results = await searchBooks(q, 12, preferredLanguage(request.headers.get("accept-language")), {
-    known: (candidates) => knownBooks(auth.supabase, auth.userId, candidates),
-  });
+  let results;
+  try {
+    results = await searchBooks(q, 12, preferredLanguage(request.headers.get("accept-language")), {
+      known: (candidates) => knownBooks(auth.supabase, auth.userId, candidates),
+    });
+  } catch (error) {
+    // The catalogs are down: say so, rather than "no matches".
+    if (error instanceof SearchUnavailableError) return NextResponse.json({ error: "search_unavailable" }, { status: 503 });
+    throw error;
+  }
   return NextResponse.json({ results }, { headers: { "Cache-Control": "private, max-age=60" } });
 }
