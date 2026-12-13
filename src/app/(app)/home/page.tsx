@@ -16,7 +16,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ClubCardView } from "@/components/club-card";
 import { HOME_CLUB_CARDS } from "@/domain/club-cards";
-import { byLibraryOrder } from "@/domain/bookcase";
+import { byRecentActivity } from "@/domain/bookcase";
 import { GettingStarted } from "@/components/getting-started";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
@@ -83,8 +83,8 @@ export default async function HomePage() {
   // The achievement closest to its next level, for the This week card.
   const almost = nearest(achievements.map(describe), 0.5);
   await scheduleCoverRefresh(supabase, viewer?.id);
-  // In your own order (drag in the Library); the first is the book Home leads with.
-  const reading = byLibraryOrder(shelf.filter((e) => e.status === "reading"));
+  // The book you were last in (read in the app, logged, started) leads, on the iPhone too.
+  const reading = byRecentActivity(shelf.filter((e) => e.status === "reading"));
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
   const [current, ...otherReading] = reading;
   const firstName = profile?.display_name.split(" ")[0] ?? "reader";

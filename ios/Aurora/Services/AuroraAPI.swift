@@ -30,6 +30,9 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
     /// The reader's series fix for this copy: nil = the book's, "" = not in a series.
     var seriesName: String?
     var seriesPosition: Double?
+    /// When the reader was last in it (read in the app, logged, started); Home leads with the
+    /// latest (Bookcase.byRecentActivity). Nil: never, or an import they haven't touched.
+    var lastActiveAt: String? = nil
 
     /// The cover to show for this copy: the reader's pick, else the book's.
     var coverUrl: String? { ownCoverUrl ?? book.coverUrl }
@@ -79,6 +82,7 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         case ownCoverUrl = "cover_url"
         case seriesName = "own_series_name"
         case seriesPosition = "own_series_position"
+        case lastActiveAt = "last_active_at"
     }
 }
 
@@ -159,7 +163,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, started_on, spoiler_shield, updated_at, cover_url, own_series_name, own_series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id, comic_kind)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, started_on, spoiler_shield, updated_at, last_active_at, cover_url, own_series_name, own_series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id, comic_kind)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id

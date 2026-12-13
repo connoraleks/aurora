@@ -290,6 +290,26 @@ extension Bookcase {
 }
 
 extension Bookcase {
+    /// Home's order for the Reading books: the one the reader was last in first (read in the
+    /// app, logged progress on, or started), then by last update. The first is Home's main
+    /// book, its backdrop and the widgets' book. Mirrors byRecentActivity in src/domain/bookcase.ts.
+    /// Compared to the second: the server's timestamps differ only in fractional digits after that.
+    static func byRecentActivity(_ list: [ShelfEntry]) -> [ShelfEntry] {
+        byRecentActivity(list, lastActive: \.lastActiveAt, updated: \.updatedAt)
+    }
+
+    static func byRecentActivity<T>(_ list: [T], lastActive: (T) -> String?, updated: (T) -> String) -> [T] {
+        func second(_ s: String?) -> String { s.map { String($0.prefix(19)) } ?? "" }
+        return list.enumerated()
+            .sorted { a, b in
+                let la = second(lastActive(a.element)), lb = second(lastActive(b.element))
+                if la != lb { return la > lb }
+                let ua = second(updated(a.element)), ub = second(updated(b.element))
+                return ua != ub ? ua > ub : a.offset < b.offset
+            }
+            .map(\.element)
+    }
+
     /// Placed books (by place) after unplaced ones, each group keeping `list`'s order.
     static func inLibraryOrder<T: Identifiable>(_ list: [T], _ order: [UUID: Int]) -> [T] where T.ID == UUID {
         guard !order.isEmpty else { return list }

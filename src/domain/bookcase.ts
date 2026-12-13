@@ -68,6 +68,17 @@ export function byLibraryOrder<T extends { library_position?: number | null }>(l
   return [...list].sort((a, b) => (a.library_position ?? 0) - (b.library_position ?? 0));
 }
 
+/**
+ * Home's order for your Reading books: the one you were last in first (read in the app,
+ * logged progress on, or started; see last_active_at), then by last update. The first is
+ * Home's main book, its backdrop and the widgets' book. Mirrored by Bookcase.byRecentActivity
+ * in ios/Aurora/Shelf/Bookcase.swift.
+ */
+export function byRecentActivity<T extends { last_active_at?: string | null; updated_at: string }>(list: readonly T[]): T[] {
+  const at = (s: string | null | undefined) => (s ? Date.parse(s) : Number.NEGATIVE_INFINITY);
+  return [...list].sort((a, b) => at(b.last_active_at) - at(a.last_active_at) || at(b.updated_at) - at(a.updated_at));
+}
+
 /** "Le Guin" from "Ursula K. Le Guin" is too clever; sort by the last word of the first author. */
 function authorKey(e: BookcaseEntry): string {
   const name = e.book.authors[0]?.trim() ?? "";

@@ -42,8 +42,9 @@ final class ShelfModel {
         restoreSnapshot()
     }
 
-    /// In your own order (drag in the Library); Home and the widgets lead with the first.
-    var reading: [ShelfEntry] { Bookcase.inLibraryOrder(entries.filter { $0.status == "reading" }, libraryOrder) }
+    /// The book you were last in first (read in the app, logged, started); Home and the
+    /// widgets lead with it. The Library keeps your own order (Bookcase.sections).
+    var reading: [ShelfEntry] { Bookcase.byRecentActivity(entries.filter { $0.status == "reading" }) }
     var upNext: [ShelfEntry] { entries.filter { $0.status == "want_to_read" } }
     var finished: [ShelfEntry] { entries.filter { $0.status == "finished" } }
 
@@ -214,9 +215,12 @@ final class ShelfModel {
     func setStatus(_ status: String, for ids: [UUID]) {
         loadGeneration += 1
         let moving = Set(ids)
+        // Starting a book makes it Home's main book, as the database will (last_active_at).
+        let now = ISO8601DateFormatter().string(from: Date())
         for i in entries.indices where moving.contains(entries[i].id) && entries[i].status != status {
             entries[i].status = status
             libraryOrder[entries[i].id] = nil
+            if status == "reading" { entries[i].lastActiveAt = now }
         }
         leaveStacks(moving)
     }

@@ -37,6 +37,21 @@ final class BookcaseTests: XCTestCase {
         XCTAssertEqual(Bookcase.countLabel(3, kind: .books), "3 books")
     }
 
+    /// Same cases as "byRecentActivity" in src/domain/bookcase.test.ts.
+    func testHomeLeadsWithTheBookYouWereLastIn() {
+        struct R { let id: String; let updated: String; var active: String? = nil }
+        func order(_ list: [R]) -> [String] { Bookcase.byRecentActivity(list, lastActive: \.active, updated: \.updated).map(\.id) }
+        XCTAssertEqual(order([
+            R(id: "logged", updated: "2026-12-10T10:00:00+00:00", active: "2026-12-10T10:00:00.5+00:00"),
+            R(id: "opened", updated: "2026-12-01T10:00:00+00:00", active: "2026-12-12T08:00:00.123456+00:00"),
+        ]), ["opened", "logged"])
+        XCTAssertEqual(order([
+            R(id: "imported", updated: "2026-12-12T00:00:00+00:00"),
+            R(id: "older", updated: "2026-11-01T00:00:00+00:00"),
+            R(id: "active", updated: "2026-01-01T00:00:00+00:00", active: "2026-02-01T00:00:00+00:00"),
+        ]), ["active", "imported", "older"])
+    }
+
     func testTitleSortIgnoresArticles() {
         let items = [Item(status: "finished", bookcaseTitle: "The Wind"), Item(status: "finished", bookcaseTitle: "Anathem"), Item(status: "finished", bookcaseTitle: "A Memory")]
         XCTAssertEqual(Bookcase.sort(items, by: .title).map(\.bookcaseTitle), ["Anathem", "A Memory", "The Wind"])
