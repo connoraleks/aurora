@@ -6,7 +6,10 @@ import { z } from "zod";
 import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, sameAudioEdition } from "@/domain/chapters";
 import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode } from "@/domain/progress";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
+import { COMIC_KINDS } from "@/domain/comics";
 import { getBookChapters } from "@/lib/data";
+import { addComicIssue, catchUpSeries } from "@/lib/comics";
+import { MetronError } from "@/lib/metron";
 import { createClient } from "@/lib/supabase/server";
 
 export interface FormState {
@@ -29,6 +32,18 @@ const candidateSchema = z.object({
   isbn13: z.string().regex(/^\d{13}$/).nullable(),
   openLibraryId: z.string().max(40).nullable(),
   googleBooksId: z.string().max(40).nullable(),
+});
+
+const comicSchema = z.object({
+  metronId: z.string().regex(/^\d{1,12}$/),
+  metronSeriesId: z.string().regex(/^\d{1,12}$/),
+  seriesName: z.string().trim().min(1).max(300),
+  number: z.string().trim().min(1).max(20),
+  position: z.number().min(0).max(9999.99).nullable(),
+  title: z.string().trim().min(1).max(500),
+  coverUrl: httpsOrNull,
+  publishedYear: z.number().int().min(1).max(3000).nullable(),
+  kind: z.enum(COMIC_KINDS),
 });
 
 const manualSchema = z.object({
@@ -70,8 +85,35 @@ async function upsertBook(c: z.infer<typeof candidateSchema>) {
 /** Add a book from search results (or typed in by hand) to your shelf or a club's list. */
 export async function addBookAction(_prev: FormState, formData: FormData): Promise<FormState> {
   let candidate: z.infer<typeof candidateSchema>;
+  let comicBookId: string | null = null;
   const raw = formData.get("candidate");
-  if (typeof raw === "string" && raw) {
+  const rawComic = formData.get("comic");
+  if (typeof rawComic === "string" && rawComic) {
+    // An issue from Metron: saved with its details, then placed like any book.
+    let json: unknown;
+    try {
+      json = JSON.parse(rawComic);
+    } catch {
+      return { error: "That comic didn't come through. Try again." };
+    }
+    const parsed = comicSchema.safeParse(json);
+    if (!parsed.success) return { error: "That comic is missing details. Try another issue." };
+    const supabase = await createClient();
+    const added = await addComicIssue(supabase, { ...parsed.data, storeDate: null, pageCount: null, authors: [], isbn13: null });
+    if (!added) return { error: "Couldn't save that comic. Try again." };
+    comicBookId = added.bookId;
+    candidate = {
+      title: parsed.data.title,
+      subtitle: null,
+      authors: [],
+      coverUrl: parsed.data.coverUrl,
+      publishedYear: parsed.data.publishedYear,
+      pageCount: added.pageCount,
+      isbn13: null,
+      openLibraryId: null,
+      googleBooksId: null,
+    };
+  } else if (typeof raw === "string" && raw) {
     let json: unknown;
     try {
       json = JSON.parse(raw);
@@ -112,8 +154,9 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
   });
   if (!place.success) return { error: "Invalid choice." };
 
-  const bookId = await upsertBook(candidate);
+  const bookId = comicBookId ?? (await upsertBook(candidate));
   if (!bookId) return { error: "Couldn't save that book. Try again." };
+
   const supabase = await createClient();
 
   if (place.data.roundId && place.data.clubId) {
@@ -162,6 +205,9 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
     )
     .select("id");
   if (error) return { error: "Couldn't add it to your library." };
+  // A graphic novel or manga volume found by title or ISBN: say so, where the catalog doesn't yet.
+  const kind = z.enum(COMIC_KINDS).safeParse(formData.get("comicKind")).data;
+  if (kind && !comicBookId) await supabase.rpc("set_book_comic_kind", { p_book: bookId, p_kind: kind });
   // Read before it was shelved: give it the real finish date (or none), not today.
   const newShelfId = added?.[0]?.id as string | undefined;
   if (newShelfId && place.data.status === "finished" && !finishedToday) {
@@ -427,4 +473,56 @@ export async function saveReviewAction(_prev: FormState, formData: FormData): Pr
   revalidatePath(`/books/${r.bookId}`);
   revalidatePath("/shelf");
   return { ok: "Saved." };
+}
+
+const catchUpSchema = z.object({
+  bookId: z.uuid(),
+  through: z.coerce.number().min(0).max(9999.99),
+  finishedWhen: z.enum(["earlier", "date"]).default("earlier"),
+  finishedOn: z.union([z.literal(""), z.iso.date()]).default(""),
+});
+
+/**
+ * Catching up on a series: from an issue's page, mark every issue of its series up to the
+ * chosen number read (they're added to the library as past reads).
+ */
+export async function catchUpSeriesAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = catchUpSchema.safeParse({
+    bookId: formData.get("bookId"),
+    through: formData.get("through"),
+    finishedWhen: formData.get("finishedWhen") || undefined,
+    finishedOn: formData.get("finishedOn") || undefined,
+  });
+  if (!parsed.success) return { error: "Pick an issue number." };
+  const supabase = await createClient();
+  const { data: book } = await supabase
+    .from("books")
+    .select("metron_series_id, series_name, comic_kind")
+    .eq("id", parsed.data.bookId)
+    .maybeSingle();
+  if (!book?.metron_series_id || !book.series_name) return { error: "This comic isn't linked to a series." };
+  try {
+    const { marked } = await catchUpSeries(
+      supabase,
+      { metronSeriesId: book.metron_series_id, name: book.series_name, kind: book.comic_kind ?? "issue" },
+      parsed.data.through,
+      parsed.data.finishedWhen === "date" && parsed.data.finishedOn ? parsed.data.finishedOn : null,
+    );
+    revalidatePath(`/books/${parsed.data.bookId}`);
+    revalidatePath("/shelf");
+    revalidatePath("/home");
+    return { ok: marked === 0 ? "You'd already read all of those." : `Marked ${marked} ${marked === 1 ? "issue" : "issues"} read.` };
+  } catch (error) {
+    return { error: error instanceof MetronError ? error.message : "Couldn't mark those issues read. Try again." };
+  }
+}
+
+/** Say what kind of comic a book is: a graphic novel, a manga volume, a collected edition. */
+export async function setComicKindAction(formData: FormData) {
+  const bookId = z.uuid().parse(formData.get("bookId"));
+  const kind = z.enum(COMIC_KINDS).parse(formData.get("kind"));
+  const supabase = await createClient();
+  await supabase.rpc("set_book_comic_kind", { p_book: bookId, p_kind: kind });
+  revalidatePath(`/books/${bookId}`);
+  revalidatePath("/shelf");
 }

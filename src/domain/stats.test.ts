@@ -182,6 +182,20 @@ describe("yearSummary", () => {
     expect(totalsBetween(days, "2026-01-01", "2027-12-31").activeDays).toBe(2);
   });
 
+  it("counts comic issues apart from books, keeping their pages", () => {
+    const s = yearSummary(
+      [
+        { status: "finished", format: "physical", finishedOn: "2027-02-01", pages: 300, seconds: null },
+        { status: "finished", format: "ebook", finishedOn: "2027-02-02", pages: 24, seconds: null, isIssue: true },
+        { status: "finished", format: "ebook", finishedOn: "2027-02-03", pages: 24, seconds: null, isIssue: true },
+      ],
+      new Map(),
+      2027,
+    );
+    expect(s).toMatchObject({ booksFinished: 1, issuesFinished: 2, finishedPages: 348 });
+    expect(s.finishedByMonth[1]).toBe(1);
+  });
+
   it("formats listening time", () => {
     expect(formatHours(45 * 60)).toBe("45m");
     expect(formatHours(200 * 60)).toBe("3h 20m");

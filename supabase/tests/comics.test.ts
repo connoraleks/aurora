@@ -1,0 +1,98 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createTestDb, type TestDb } from "./harness";
+
+let db: TestDb;
+let reader: string;
+let other: string;
+
+beforeAll(async () => {
+  db = await createTestDb();
+  reader = await db.createUser("comics@example.com");
+  other = await db.createUser("comics-other@example.com");
+});
+
+afterAll(async () => {
+  await db?.close();
+});
+
+const addIssue = (user: string, metronId: string, number: string, position: number) =>
+  db.as(user, async (q) => {
+    const [row] = await q<{ id: string }>(
+      "select public.upsert_comic($1, 'issue', $2, '77', 'Saga', $3, $4, null, '{Brian K. Vaughan}', null, 2012, 24) as id",
+      [`Saga #${number}`, metronId, number, position],
+    );
+    return row.id;
+  });
+
+describe("upsert_comic", () => {
+  it("matches on the Metron id and keeps issue details", async () => {
+    const first = await addIssue(reader, "1001", "1", 1);
+    const again = await addIssue(other, "1001", "1", 1);
+    expect(again).toBe(first);
+    const [book] = await db.admin<{ comic_kind: string; issue_number: string; series_name: string; metron_series_id: string }>(
+      "select comic_kind, issue_number, series_name, metron_series_id from public.books where id = $1",
+      [first],
+    );
+    expect(book).toEqual({ comic_kind: "issue", issue_number: "1", series_name: "Saga", metron_series_id: "77" });
+  });
+});
+
+describe("mark_books_read", () => {
+  it("shelves and finishes a run of issues, skipping ones already read", async () => {
+    const ids = [await addIssue(reader, "1002", "2", 2), await addIssue(reader, "1003", "3", 3)];
+    const done = await db.as(reader, async (q) => {
+      const [row] = await q<{ n: number }>("select public.mark_books_read($1::uuid[], '2026-03-01') as n", [ids]);
+      return row.n;
+    });
+    expect(done).toBe(2);
+    const again = await db.as(reader, async (q) => {
+      const [row] = await q<{ n: number }>("select public.mark_books_read($1::uuid[]) as n", [ids]);
+      return row.n;
+    });
+    expect(again).toBe(0);
+    const rows = await db.admin<{ status: string; finished_on: string }>(
+      "select status, to_char(finished_on, 'YYYY-MM-DD') as finished_on from public.user_books where user_id = $1 and book_id = any($2::uuid[])",
+      [reader, ids],
+    );
+    expect(rows).toEqual([
+      { status: "finished", finished_on: "2026-03-01" },
+      { status: "finished", finished_on: "2026-03-01" },
+    ]);
+  });
+
+  it("only touches the caller's own shelf", async () => {
+    const id = await addIssue(other, "1004", "4", 4);
+    await db.as(other, (q) => q("select public.mark_books_read($1::uuid[])", [[id]]));
+    const rows = await db.admin("select 1 from public.user_books where user_id = $1 and book_id = $2", [reader, id]);
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe("issues and book counts", () => {
+  it("leaves single issues out of the profile's books count", async () => {
+    const novel = await db.as(reader, async (q) => (await q<{ id: string }>("select public.upsert_book('Saga Vol. 1') as id"))[0].id);
+    await db.as(reader, (q) => q("select public.mark_books_read($1::uuid[], current_date)", [[novel]]));
+    const [summary] = await db.as(reader, (q) =>
+      q<{ books_all_time: number }>("select books_all_time from public.reader_summary($1)", [reader]),
+    );
+    // Three issues and one book finished: only the book counts.
+    expect(summary.books_all_time).toBe(1);
+  });
+});
+
+describe("set_book_comic_kind", () => {
+  it("lets a reader with the book say it's a graphic novel, once", async () => {
+    const book = await db.as(other, async (q) => (await q<{ id: string }>("select public.upsert_book('Maus') as id"))[0].id);
+    await expect(db.as(reader, (q) => q("select public.set_book_comic_kind($1, 'graphic_novel')", [book]))).rejects.toThrow(
+      /library first/,
+    );
+    await db.as(reader, (q) => q("insert into public.user_books (book_id) values ($1)", [book]));
+    await db.as(reader, (q) => q("select public.set_book_comic_kind($1, 'graphic_novel')", [book]));
+    await expect(db.as(reader, (q) => q("select public.set_book_comic_kind($1, 'manga')", [book]))).rejects.toThrow(/already set/);
+    // Whoever added it can still fix it.
+    await db.as(other, (q) => q("insert into public.user_books (book_id) values ($1)", [book]));
+    await db.as(other, (q) => q("select public.set_book_comic_kind($1, 'manga')", [book]));
+    const [row] = await db.admin<{ comic_kind: string }>("select comic_kind from public.books where id = $1", [book]);
+    expect(row.comic_kind).toBe("manga");
+  });
+});

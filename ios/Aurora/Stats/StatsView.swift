@@ -59,7 +59,7 @@ struct StatsView: View {
                 StatTile(label: "Streak", value: "\(stats.streaks.current)", hint: "Longest \(stats.streaks.longest)")
                 StatTile(label: "This week", value: stats.thisWeek.pages > 0 ? stats.thisWeek.pages.formatted() : DateFormatting.hours(stats.thisWeek.seconds),
                          hint: stats.thisWeek.pages > 0 ? "pages" : "listened")
-                StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: stats.year.booksFinished == 1 ? "book" : "books")
+                StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: (stats.year.booksFinished == 1 ? "book" : "books") + ((stats.year.issuesFinished ?? 0) > 0 ? " + \(stats.year.issuesFinished!) issues" : ""))
             }
 
             VStack(alignment: .leading, spacing: 14) {
@@ -106,7 +106,7 @@ struct StatsView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Overline("All time")
-                Text("\(stats.allTime.booksFinished) books · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(stats.allTime.activeDays) days")
+                Text("\(stats.allTime.booksFinished) books\((stats.allTime.issuesFinished ?? 0) > 0 ? " · \(stats.allTime.issuesFinished!) comic issues" : "") · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(stats.allTime.activeDays) days")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             .padding(.horizontal, 4)

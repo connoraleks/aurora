@@ -35,7 +35,7 @@ export interface ReadingStats {
   year: YearSummary;
   heatmap: HeatmapCell[][];
   /** Totals since the first logged entry. */
-  allTime: PeriodTotals & { booksFinished: number };
+  allTime: PeriodTotals & { booksFinished: number; issuesFinished: number };
   hasActivity: boolean;
   /** This year's goal, if the reader set one. */
   goal: GoalPace | null;
@@ -122,7 +122,7 @@ export async function loadReadingStats(
     supabase
       .from("user_books")
       .select(
-        "id, status, format, total_pages, total_seconds, progress_percent, started_on, finished_on, book:books!inner(page_count)",
+        "id, book_id, status, format, total_pages, total_seconds, progress_percent, started_on, finished_on, book:books!inner(page_count)",
       )
       .eq("user_id", userId),
     supabase.from("reading_goals").select("books").eq("user_id", userId).eq("year", year).maybeSingle(),
@@ -133,6 +133,7 @@ export async function loadReadingStats(
 
   type ShelfRow = {
     id: string;
+    book_id: string;
     status: ShelfStat["status"];
     format: ShelfStat["format"];
     total_pages: number | null;
@@ -143,6 +144,7 @@ export async function loadReadingStats(
     book: { page_count: number | null };
   };
   const shelf = (shelfRes.data ?? []) as unknown as ShelfRow[];
+  const issues = await issueBookIds(supabase, shelf.map((row) => row.book_id));
 
   const copies = new Map<string, StatCopy>();
   const shelfStats: ShelfStat[] = [];
@@ -155,6 +157,7 @@ export async function loadReadingStats(
       finishedOn: row.finished_on,
       pages,
       seconds: row.total_seconds,
+      isIssue: issues.has(row.book_id),
     });
   }
 
@@ -187,7 +190,8 @@ export async function loadReadingStats(
     heatmap: heatmap(days, today),
     allTime: {
       ...totalsBetween(days, "0000-01-01", "9999-12-31"),
-      booksFinished: shelfStats.filter((s) => s.status === "finished").length,
+      booksFinished: shelfStats.filter((s) => s.status === "finished" && !s.isIssue).length,
+      issuesFinished: shelfStats.filter((s) => s.status === "finished" && s.isIssue).length,
     },
     hasActivity: days.size > 0,
     goal: target ? goalPace(target, yearStats.booksFinished, today) : null,
@@ -208,4 +212,18 @@ export async function loadReadingStats(
         }),
     ),
   };
+}
+
+/**
+ * Which of these books are single comic issues. Its own query, so stats still load (counting
+ * everything as books) before the comics migration has run.
+ */
+async function issueBookIds(supabase: SupabaseClient, bookIds: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let i = 0; i < bookIds.length; i += 300) {
+    const { data, error } = await supabase.from("books").select("id").eq("comic_kind", "issue").in("id", bookIds.slice(i, i + 300));
+    if (error) return out;
+    for (const row of (data ?? []) as { id: string }[]) out.add(row.id);
+  }
+  return out;
 }

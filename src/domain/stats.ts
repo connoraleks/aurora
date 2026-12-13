@@ -195,6 +195,8 @@ export interface ShelfStat {
   finishedOn: string | null;
   pages: number | null;
   seconds: number | null;
+  /** A single comic issue: its pages count, but it isn't a book toward the goal. */
+  isIssue?: boolean;
 }
 
 export interface PeriodTotals {
@@ -217,6 +219,8 @@ export function totalsBetween(days: ReadonlyMap<string, DayActivity>, from: stri
 export interface YearSummary extends PeriodTotals {
   year: number;
   booksFinished: number;
+  /** Single comic issues read, counted apart from books. */
+  issuesFinished: number;
   /** Pages in finished paper and ebook copies, and hours in finished audiobooks. */
   finishedPages: number;
   finishedSeconds: number;
@@ -236,6 +240,7 @@ export function yearSummary(
     year,
     ...totalsBetween(days, from, to),
     booksFinished: 0,
+    issuesFinished: 0,
     finishedPages: 0,
     finishedSeconds: 0,
     finishedByMonth: Array.from({ length: 12 }, () => 0),
@@ -249,6 +254,11 @@ export function yearSummary(
       continue;
     }
     if (s.status !== "finished") continue;
+    if (s.isIssue) {
+      summary.issuesFinished++;
+      summary.finishedPages += s.pages ?? 0;
+      continue;
+    }
     summary.booksFinished++;
     summary.finishedByMonth[Number(s.finishedOn.slice(5, 7)) - 1]++;
     summary.finishedByFormat[s.format ?? "unknown"]++;
