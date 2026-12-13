@@ -462,7 +462,11 @@ struct ChapterRecap: Equatable {
 enum Recapper {
     // Saying whose text it is and that it's fiction keeps the model from treating a violent
     // or foul-mouthed scene as something the reader is asking it to produce.
-    private static let recapInstructions = """
+    /// The examples are made up, not from any book. Each shows one misreading to avoid: a
+    /// comparison taken as fact, a plan that was overruled told as done, and words given to
+    /// the wrong person. They fixed those misreadings where they were measured, but did no
+    /// better than the plain instructions on chapters they were not written against.
+    static let recapInstructions = """
     You are a reading companion in a book app for adults. The reader gives you a passage \
     from a published novel they have already read, so they can keep track of the story. \
     Novels can contain violence, strong language and other mature themes; report what \
@@ -472,6 +476,14 @@ enum Recapper {
     and what happened just before. Use it only to call people by the right names. Never \
     repeat it, and never report anything that is not in the passage itself. Write two or \
     three short sentences of plain prose in the past tense, with no heading, list or preamble.
+
+    Three examples of doing it right:
+    Passage: The clerk's room smelled of chalk. "Feels like detention," Mara joked. The clerk stamped her permit.
+    Recap: Mara joked that the clerk's room felt like detention, and the clerk stamped her permit.
+    Passage: "We leave tonight," Tom said. Ana shook her head. "No. We wait for the others." Tom sat back down.
+    Recap: Tom wanted to leave that night, but Ana refused and they stayed to wait for the others.
+    Passage: Pip sat on Lena's shoulder. "Jon told the guards about us," Pip said. Lena swore.
+    Recap: Pip, sitting on Lena's shoulder, told her that Jon had told the guards about them.
     """
 
     static let describeInstructions = """

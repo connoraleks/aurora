@@ -218,6 +218,23 @@ final class RecapTextTests: XCTestCase {
 }
 
 final class RecapperTests: XCTestCase {
+    func testTheRecapInstructionsCarryWorkedExamplesAndLeaveRoomForThePassage() {
+        let instructions = Recapper.recapInstructions
+        XCTAssertTrue(instructions.contains("Summarize only what happens"))
+        XCTAssertEqual(instructions.components(separatedBy: "\nPassage: ").count - 1, 3)
+        XCTAssertEqual(instructions.components(separatedBy: "\nRecap: ").count - 1, 3)
+        // A comparison stays a comparison, an overruled plan is not told as done, and the
+        // words stay with whoever said them.
+        XCTAssertTrue(instructions.contains("joked that the clerk's room felt like detention"))
+        XCTAssertTrue(instructions.contains("Tom wanted to leave that night, but Ana refused"))
+        XCTAssertTrue(instructions.contains("Pip, sitting on Lena's shoulder, told her"))
+        // The phone's model reads 4,096 tokens in all. A full piece measured up to about
+        // 1,600 and the reply may take 400; these instructions measured 321 at about 1,350
+        // characters, so 2,000 characters keeps them well under a quarter of the window.
+        XCTAssertLessThanOrEqual(instructions.count, 2_000)
+        XCTAssertLessThanOrEqual(RecapText.chunkCharacters, 6_000)
+    }
+
     private func makeRecap(_ text: String, known: [String: RecapCache.Piece] = [:], _ script: Script, box: PieceBox = PieceBox()) async throws -> ChapterRecap {
         try await Recapper.recap(text, chapterTitle: "Chapter 4", bookTitle: "The Book", known: known, generate: script.generate) { key, piece in
             box.put(key, piece)
