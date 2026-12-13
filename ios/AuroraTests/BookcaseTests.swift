@@ -81,4 +81,21 @@ final class BookcaseTests: XCTestCase {
         XCTAssertTrue(Bookcase.sectionTakesDrops("finished-2024"))
         XCTAssertNil(drop("series-dune", "finished", nil))
     }
+
+    /// Mirrors the "custom order" tests in src/domain/bookcase.test.ts.
+    func testLibraryOrder() {
+        let new = Item(status: "reading", updatedAt: "2026-03-01", bookcaseTitle: "new")
+        let x = Item(status: "reading", updatedAt: "2026-02-01", bookcaseTitle: "x")
+        let y = Item(status: "reading", updatedAt: "2026-01-01", bookcaseTitle: "y")
+        let order = [x.id: 2, y.id: 1]
+        XCTAssertEqual(Bookcase.sections([y, x, new], sort: .custom, order: order)[0].entries.map(\.bookcaseTitle), ["new", "y", "x"])
+        XCTAssertEqual(Bookcase.sections([y, x, new], sort: .recent, order: order)[0].entries.map(\.bookcaseTitle), ["new", "x", "y"])
+        XCTAssertEqual(Bookcase.sections([y, x, new], sort: .custom)[0].entries.map(\.bookcaseTitle), ["new", "x", "y"])
+
+        let old = Item(status: "finished", finishedOn: "2026-01-05", bookcaseTitle: "old")
+        let late = Item(status: "finished", finishedOn: "2026-06-01", bookcaseTitle: "late")
+        let pinned = Item(status: "finished", finishedOn: "2026-02-01", bookcaseTitle: "pinned")
+        XCTAssertEqual(Bookcase.sections([old, late, pinned], sort: .custom, order: [pinned.id: 1])[0].entries.map(\.bookcaseTitle),
+                       ["late", "old", "pinned"])
+    }
 }

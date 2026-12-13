@@ -31,7 +31,7 @@ const VISIBILITY_NOTE: Record<string, string> = {
 export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const params = await searchParams;
   const shelfId = typeof params.shelf === "string" ? params.shelf : null;
-  const sort = parseSort(params.sort, !!shelfId);
+  const sort = parseSort(params.sort, true);
   const view = parseView(params.view);
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const status = parseStatus(params.status);

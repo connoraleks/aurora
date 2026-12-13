@@ -15,6 +15,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ClubCardView } from "@/components/club-card";
 import { HOME_CLUB_CARDS } from "@/domain/club-cards";
+import { byLibraryOrder } from "@/domain/bookcase";
 import { GettingStarted } from "@/components/getting-started";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
@@ -67,7 +68,8 @@ export default async function HomePage() {
       : null,
   ]);
   await scheduleCoverRefresh(supabase, viewer?.id);
-  const reading = shelf.filter((e) => e.status === "reading");
+  // In your own order (drag in the Library); the first is the book Home leads with.
+  const reading = byLibraryOrder(shelf.filter((e) => e.status === "reading"));
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
   const [current, ...otherReading] = reading;
   const firstName = profile?.display_name.split(" ")[0] ?? "reader";

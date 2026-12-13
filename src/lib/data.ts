@@ -264,6 +264,8 @@ export interface ShelfEntry {
   /** The reader's series fix for their copy: null = the book's, '' = not in a series. */
   series_name?: string | null;
   series_position?: number | null;
+  /** Your own place for it within its Library section (0 = not placed). */
+  library_position?: number;
 }
 
 /** Shows a club's cover art (club_books.cover_url) in place of the book's. */
@@ -390,7 +392,27 @@ export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> 
   const rows = ((data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((row) =>
     withOwnCover({ ...row, progress_percent: Number(row.progress_percent) }),
   );
-  return withSeriesFixes(supabase, viewer.id, rows);
+  return withLibraryOrder(supabase, viewer.id, await withSeriesFixes(supabase, viewer.id, rows));
+}
+
+/**
+ * Overlay your own Library order (user_books.library_position). A separate query, so the
+ * shelf still loads if the column isn't deployed yet.
+ */
+async function withLibraryOrder<T extends { id: string }>(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  rows: T[],
+): Promise<(T & { library_position?: number })[]> {
+  if (!rows.length) return rows;
+  const { data, error } = await supabase
+    .from("user_books")
+    .select("id, library_position")
+    .eq("user_id", userId)
+    .gt("library_position", 0);
+  if (error || !data?.length) return rows;
+  const placed = new Map(data.map((r) => [r.id as string, Number(r.library_position)]));
+  return rows.map((r) => (placed.has(r.id) ? { ...r, library_position: placed.get(r.id) } : r));
 }
 
 /** A reader's own named shelf ("Favorites", "Cozy fantasy"). entryIds are user_books ids. */

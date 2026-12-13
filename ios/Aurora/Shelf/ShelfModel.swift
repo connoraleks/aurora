@@ -13,6 +13,8 @@ final class ShelfModel {
     /// Full name and photo for the account button and sheet.
     private(set) var displayName: String?
     private(set) var avatarUrl: String?
+    /// Your own order within each Library section: entry id -> place (unplaced books absent).
+    private(set) var libraryOrder: [UUID: Int] = [:]
     /// The reader's custom shelves ("Favorites", "Cozy fantasy").
     private(set) var collections: [ShelfCollection] = []
     private(set) var isLoading = false
@@ -30,7 +32,8 @@ final class ShelfModel {
         restoreSnapshot()
     }
 
-    var reading: [ShelfEntry] { entries.filter { $0.status == "reading" } }
+    /// In your own order (drag in the Library); Home and the widgets lead with the first.
+    var reading: [ShelfEntry] { Bookcase.inLibraryOrder(entries.filter { $0.status == "reading" }, libraryOrder) }
     var upNext: [ShelfEntry] { entries.filter { $0.status == "want_to_read" } }
     var finished: [ShelfEntry] { entries.filter { $0.status == "finished" } }
 
@@ -47,6 +50,7 @@ final class ShelfModel {
         async let profile = api.myProfile()
         async let stats = api.stats()
         async let collections = api.myCollections()
+        async let order = api.libraryOrder()
         do {
             entries = try await shelf
             let me = try await profile
@@ -62,6 +66,8 @@ final class ShelfModel {
         }
         // Before the custom shelves migration is deployed this fails; carry on without them.
         self.collections = (try? await collections) ?? self.collections
+        // Likewise before the Library order migration.
+        self.libraryOrder = (try? await order) ?? self.libraryOrder
         // Keep the last stats on a failed refresh (offline) rather than blanking them.
         if let fresh = try? await stats { self.stats = fresh }
         isLoading = false
@@ -80,6 +86,7 @@ final class ShelfModel {
         var username: String?
         var displayName: String?
         var avatarUrl: String?
+        var libraryOrder: [UUID: Int]?
     }
 
     nonisolated private static let snapshotDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -101,11 +108,12 @@ final class ShelfModel {
         username = snapshot.username
         displayName = snapshot.displayName
         avatarUrl = snapshot.avatarUrl
+        libraryOrder = snapshot.libraryOrder ?? [:]
     }
 
     private func saveSnapshot() {
         guard let url = snapshotURL else { return }
-        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl)
+        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder)
         Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
             try? FileManager.default.createDirectory(at: Self.snapshotDirectory, withIntermediateDirectories: true)
@@ -149,6 +157,12 @@ final class ShelfModel {
         guard let i = collections.firstIndex(where: { $0.id == collectionId }) else { return }
         let c = collections[i]
         collections[i] = ShelfCollection(id: c.id, name: c.name, description: c.description, entryIds: entryIds)
+    }
+
+    /// Shows a Library section's new order at once (saved separately): places 1, 2, 3…
+    func setLibraryOrder(_ ids: [UUID]) {
+        for (i, id) in ids.enumerated() { libraryOrder[id] = i + 1 }
+        saveSnapshot()
     }
 
     func setCollectionOrder(_ ids: [UUID]) {

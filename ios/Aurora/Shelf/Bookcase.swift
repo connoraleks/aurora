@@ -32,7 +32,8 @@ enum BookcaseSort: String, CaseIterable, Identifiable {
     case recent, title, author, series, rating, finished, custom
     var id: String { rawValue }
 
-    /// Sorts that make sense everywhere; Custom order only applies on a custom shelf.
+    /// Sorts for someone else's bookcase; Custom order (your own arrangement) is for your
+    /// Library and custom shelves.
     static let general: [BookcaseSort] = [.recent, .title, .author, .series, .rating, .finished]
 
     var label: String {
@@ -150,9 +151,13 @@ enum Bookcase {
 
     /// Reading now, then what they've read (by year when sorting by date), want to read,
     /// and didn't finish. Empty sections are left out.
-    static func sections<T: BookcaseItem>(_ entries: [T], sort requested: BookcaseSort, missing: [String: [MissingSeriesBook]] = [:]) -> [Section<T>] {
-        // Custom order belongs to custom shelves; a whole bookcase shows it as Recently updated.
+    /// `order` is your own place for books within their section (Custom order): placed books
+    /// by place, the rest first in the sort's order, so it reads as Recently updated (finished
+    /// years by date) until you arrange. Mirrors bookcaseSections in src/domain/bookcase.ts.
+    static func sections<T: BookcaseItem>(_ entries: [T], sort requested: BookcaseSort, missing: [String: [MissingSeriesBook]] = [:],
+                                          order: [UUID: Int] = [:]) -> [Section<T>] {
         let sort: BookcaseSort = requested == .custom ? .recent : requested
+        func own(_ list: [T]) -> [T] { requested == .custom ? inLibraryOrder(list, order) : list }
         if sort == .series {
             // One shelf per series in reading order, then everything else, so no book is hidden.
             let (series, standalone) = SeriesShelf.shelves(entries, missing: missing)
@@ -163,7 +168,7 @@ enum Bookcase {
             return sections
         }
         func of(_ status: String) -> [T] { self.sort(entries.filter { $0.status == status }, by: sort) }
-        var sections = [Section(id: "reading", title: statusTitles["reading"]!, entries: of("reading"))]
+        var sections = [Section(id: "reading", title: statusTitles["reading"]!, entries: own(of("reading")))]
         if sort == .recent || sort == .finished {
             let finished = entries.filter { $0.status == "finished" }
             let groups = Dictionary(grouping: finished) { $0.finishedOn.flatMap { Int($0.prefix(4)) } }
@@ -178,14 +183,14 @@ enum Bookcase {
                 sections.append(Section(
                     id: "finished-\(year.map(String.init) ?? "undated")",
                     title: year.map { "Read in \(String($0))" } ?? "Read, date unknown",
-                    entries: self.sort(groups[year] ?? [], by: .finished)
+                    entries: own(self.sort(groups[year] ?? [], by: .finished))
                 ))
             }
         } else {
             sections.append(Section(id: "finished", title: statusTitles["finished"]!, entries: of("finished")))
         }
-        sections.append(Section(id: "want_to_read", title: statusTitles["want_to_read"]!, entries: of("want_to_read")))
-        sections.append(Section(id: "did_not_finish", title: statusTitles["did_not_finish"]!, entries: of("did_not_finish")))
+        sections.append(Section(id: "want_to_read", title: statusTitles["want_to_read"]!, entries: own(of("want_to_read"))))
+        sections.append(Section(id: "did_not_finish", title: statusTitles["did_not_finish"]!, entries: own(of("did_not_finish"))))
         return sections.filter { !$0.entries.isEmpty }
     }
 
@@ -254,5 +259,18 @@ extension Bookcase {
             if monthDay == "-02-29" && yearNumber % 4 != 0 { return .pickDate("\(year)-02-28") }
             return .pickDate(year + (monthDay ?? "-12-31"))
         }
+    }
+}
+
+extension Bookcase {
+    /// Placed books (by place) after unplaced ones, each group keeping `list`'s order.
+    static func inLibraryOrder<T: Identifiable>(_ list: [T], _ order: [UUID: Int]) -> [T] where T.ID == UUID {
+        guard !order.isEmpty else { return list }
+        return list.enumerated()
+            .sorted { a, b in
+                let pa = order[a.element.id] ?? 0, pb = order[b.element.id] ?? 0
+                return pa != pb ? pa < pb : a.offset < b.offset
+            }
+            .map(\.element)
     }
 }
