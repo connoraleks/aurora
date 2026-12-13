@@ -99,6 +99,44 @@ final class ComicRunTests: XCTestCase {
     }
 }
 
+final class FolderScanTests: XCTestCase {
+    func testReadsICloudPlaceholderNames() {
+        XCTAssertEqual(FolderScan.realName(".Saga 012 (2013).cbz.icloud"), "Saga 012 (2013).cbz")
+        XCTAssertEqual(FolderScan.realName("Saga 012.cbz"), "Saga 012.cbz")
+        XCTAssertTrue(FolderScan.isPlaceholder(".Dune.epub.icloud"))
+        XCTAssertFalse(FolderScan.isPlaceholder("Dune.epub"))
+    }
+
+    func testPicksOutBooks() {
+        XCTAssertTrue(FolderScan.isBook("Saga 012.CBZ"))
+        XCTAssertTrue(FolderScan.isBook("Akira v1.cbr"))
+        XCTAssertTrue(FolderScan.isBook("Dune.epub"))
+        XCTAssertTrue(FolderScan.isBook("scan.pdf"))
+        XCTAssertTrue(FolderScan.isBook(".Saga 013.cbz.icloud"))
+        XCTAssertFalse(FolderScan.isBook("._Saga 012.cbz"))
+        XCTAssertFalse(FolderScan.isBook(".DS_Store"))
+        XCTAssertFalse(FolderScan.isBook("notes.txt"))
+        XCTAssertFalse(FolderScan.isBook("cover.jpg"))
+    }
+
+    func testListsAFolderInReadingOrder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("folder-scan-\(UUID().uuidString)")
+        let saga = root.appendingPathComponent("Saga")
+        try FileManager.default.createDirectory(at: saga, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["Saga/Saga 010.cbz", "Saga/Saga 002.cbz", "Dune.epub", "notes.txt", "Saga/.Saga 011.cbz.icloud", "Saga/._Saga 002.cbz"] {
+            try Data("x".utf8).write(to: root.appendingPathComponent(name))
+        }
+        let id = UUID()
+        let files = FolderScan.files(in: root, folderId: id)
+        XCTAssertEqual(files.map(\.relativePath), ["Dune.epub", "Saga/Saga 002.cbz", "Saga/Saga 010.cbz", "Saga/Saga 011.cbz"])
+        XCTAssertEqual(files.map(\.isDownloaded), [true, true, true, false])
+        XCTAssertEqual(files[1].title, "Saga #2")
+        XCTAssertEqual(files[0].title, "Dune")
+        XCTAssertEqual(files[1].id, "\(id.uuidString)/Saga/Saga 002.cbz")
+    }
+}
+
 final class ComicNameTests: XCTestCase {
     func testCleansScannerFileNames() {
         let name = ComicName(parsing: "Absolute Martian Manhunter v02 - The Agency (2026) (digital) (Son of Ultron-Empire).cbz")

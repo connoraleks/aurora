@@ -27,6 +27,7 @@ struct ShelfView: View {
     /// Imported books matched by title, waiting for a check.
     @State private var checkCount = 0
     @State private var showsImporter = false
+    @State private var showsFolders = false
     @State private var isImporting = false
     @State private var importError: String?
     @State private var openBook: LocalBook?
@@ -192,6 +193,9 @@ struct ShelfView: View {
         }
         .sheet(isPresented: $importingBooks, onDismiss: { Task { await loadCheckCount() } }) {
             ImportBooksView(api: api) { await shelf.refresh() }
+        }
+        .sheet(isPresented: $showsFolders) {
+            FoldersSheet(api: api)
         }
         .sheet(isPresented: $newShelf) {
             ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
@@ -373,6 +377,7 @@ struct ShelfView: View {
                 Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
                 Button("Import from Goodreads and more", systemImage: "square.and.arrow.down") { importingBooks = true }
                 Button("Import an EPUB or Comic", systemImage: "doc.badge.plus") { showsImporter = true }
+                Button("Read from a Folder", systemImage: "folder") { showsFolders = true }
                 Divider()
                 if !shelf.entries.isEmpty {
                     Button("Select books", systemImage: "checkmark.circle") { selecting = [] }
