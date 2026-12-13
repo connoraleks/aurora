@@ -716,6 +716,7 @@ struct AccountSheet: View {
         // out under its own top edge on the iPhone Duo.
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .followsAppTheme()
         .sheet(isPresented: $showsSettings, onDismiss: {
             // A new photo or name shows on the account button straight away.
             Task { await shelf?.load(force: true) }

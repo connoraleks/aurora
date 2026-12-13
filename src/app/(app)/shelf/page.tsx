@@ -9,7 +9,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { countLabel, filterEntries, parseSort, parseStatus, parseView } from "@/domain/bookcase";
-import { getMyCollections, getMyProfile, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
+import { getMyCollections, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -37,10 +37,9 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const status = parseStatus(params.status);
 
-  const [shelf, collections, me, settings, viewer, supabase, timeZone, stacks] = await Promise.all([
+  const [shelf, collections, settings, viewer, supabase, timeZone, stacks] = await Promise.all([
     getMyShelf(),
     getMyCollections(),
-    getMyProfile(),
     getMySettings(),
     getViewer(),
     createClient(),
@@ -77,11 +76,6 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
         }
         actions={
           <>
-            {me && shelf.length > 0 && (
-              <ButtonLink href={`/people/${me.username}`} variant="secondary">
-                See it as friends do
-              </ButtonLink>
-            )}
             {shelf.length > 0 && (
               <ButtonLink href="/shelf/import" variant="secondary">
                 Import

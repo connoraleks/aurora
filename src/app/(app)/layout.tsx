@@ -41,7 +41,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
           <Wordmark href="/home" />
           <nav aria-label="Main" className="hidden sm:block">
-            <NavLinks />
+            <NavLinks me={profile.username} />
           </nav>
           {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
           <div className="col-start-3 flex items-center justify-end gap-1">
@@ -59,7 +59,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32 sm:pt-10 sm:pb-16">{children}</main>
 
       <nav aria-label="Main" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 sm:hidden">
-        <NavLinks mobile />
+        <NavLinks mobile me={profile.username} />
       </nav>
     </div>
     </NotificationBadgesProvider>

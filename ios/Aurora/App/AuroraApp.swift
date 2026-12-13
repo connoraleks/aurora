@@ -35,6 +35,8 @@ struct AuroraApp: App {
             .tint(Theme.accent)
             // Settings → Appearance (Night / Paper / Match device), synced with the website.
             .preferredColorScheme(AppearancePrefs.colorScheme(for: theme))
+            // Open sheets follow too (see applyToWindows).
+            .onChange(of: theme, initial: true) { _, new in AppearancePrefs.applyToWindows(theme: new) }
         }
     }
 }

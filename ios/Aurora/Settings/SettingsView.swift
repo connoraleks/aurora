@@ -102,6 +102,7 @@ struct SettingsView: View {
                 DeleteAccountSheet(api: api, username: savedProfile?.username ?? "")
             }
         }
+        .followsAppTheme()
     }
 
     // MARK: Sections

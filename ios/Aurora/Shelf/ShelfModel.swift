@@ -8,7 +8,7 @@ final class ShelfModel {
     private(set) var entries: [ShelfEntry] = []
     private(set) var stats: ReadingStats?
     private(set) var firstName = "reader"
-    /// For "See it as friends do" and sharing the profile link.
+    /// For sharing the profile link.
     private(set) var username: String?
     /// Full name and photo for the account button and sheet.
     private(set) var displayName: String?

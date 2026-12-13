@@ -7,6 +7,8 @@ import SwiftUI
 /// by itself, so `xcrun simctl io booted screenshot` can capture the result.
 ///   current: the profile as its own sheet over the account sheet (PRs 80-82)
 ///   push:    the profile pushed inside the account sheet (the fix)
+///   theme:   a sheet over a sheet, Night at launch, switched to Paper after 3s; each layer
+///            logs its colour scheme ("[theme] ..."). Add -noSheetTheme for the old behaviour.
 ///   account: the photo button's sheet today: your profile at the root, gear menu top right
 ///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
 ///            (one big day, two small ones, nothing today, behind on a yearly goal)
@@ -37,6 +39,8 @@ struct LayoutHarnessView: View {
     var body: some View {
         if let screen = Showcase.screen(from: mode) {
             ShowcaseRoot(screen: screen)
+        } else if mode == "theme" {
+            ThemeHarness()
         } else if mode == "week" {
             WeekHarness()
         } else {
@@ -96,6 +100,49 @@ private struct WeekHarness: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .preferredColorScheme(.dark)
+    }
+}
+
+/// Checks that open sheets follow a theme change (Connor, 2026-12-13: Settings stayed dark
+/// after picking Paper).
+private struct ThemeHarness: View {
+    @State private var showsA = false
+    @State private var showsB = false
+
+    var body: some View {
+        SchemeProbe(name: "root")
+            .task {
+                UserDefaults.standard.set("night", forKey: AppearancePrefs.themeKey)
+                try? await Task.sleep(for: .milliseconds(600))
+                showsA = true
+                try? await Task.sleep(for: .milliseconds(900))
+                showsB = true
+                try? await Task.sleep(for: .seconds(3))
+                print("[theme] switching to paper")
+                UserDefaults.standard.set("paper", forKey: AppearancePrefs.themeKey)
+            }
+            .sheet(isPresented: $showsA) {
+                NavigationStack { SchemeProbe(name: "sheet A (profile)") }
+                    .followsAppTheme()
+                    .sheet(isPresented: $showsB) {
+                        NavigationStack { SchemeProbe(name: "sheet B (settings)") }
+                            .followsAppTheme()
+                    }
+            }
+    }
+}
+
+private struct SchemeProbe: View {
+    let name: String
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        List {
+            Text(name).font(.headline)
+            Text("Scheme: \(scheme == .dark ? "dark" : "light")").foregroundStyle(Theme.ink)
+        }
+        .onAppear { print("[theme] \(name) appeared: \(scheme == .dark ? "dark" : "light")") }
+        .onChange(of: scheme) { _, new in print("[theme] \(name) changed: \(new == .dark ? "dark" : "light")") }
     }
 }
 
