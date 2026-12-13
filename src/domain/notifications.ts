@@ -5,6 +5,7 @@
  * into words for the in-app list, push and email, in the reader's own time zone and with
  * their profanity filter. The iPhone app mirrors this in ios/Aurora/Notifications/AppNotification.swift.
  */
+import { ACHIEVEMENTS } from "./achievements";
 import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
 
@@ -116,6 +117,8 @@ export interface NotificationData {
   status?: string;
   from_vote?: boolean;
   emoji?: string;
+  /** Cheers on an achievement carry its key instead of a book. */
+  achievement_key?: string | null;
 }
 
 export interface DescribeOptions {
@@ -233,6 +236,14 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
     case "cheer": {
       const who = people(d);
       const emoji = d.emoji ? `${CHEER_EMOJI[d.emoji] ?? ""} ` : "";
+      if (d.achievement_key) {
+        const name = ACHIEVEMENTS[d.achievement_key]?.name ?? "achievement";
+        return {
+          title: who <= 1 ? `${emoji}${actor} cheered your ${name} stamp` : `${emoji}${actor} and ${others(who - 1)} cheered your ${name} stamp`,
+          body: null,
+          href: "/home",
+        };
+      }
       return {
         title: who <= 1 ? `${emoji}${actor} cheered your reading` : `${emoji}${actor} and ${others(who - 1)} cheered your reading`,
         body: d.book_title ?? null,
