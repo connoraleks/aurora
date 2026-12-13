@@ -23,8 +23,10 @@ struct WidgetSnapshot: Codable, Equatable {
         /// The reader's copy: pages, or audiobook length in seconds (for the widget's log buttons).
         var totalPages: Int? = nil
         var totalSeconds: Int? = nil
-        /// The cover's average colour, "#RRGGBB" (for spines and glows).
+        /// The cover's average colour, "#RRGGBB" (for glows).
         var tint: String? = nil
+        /// The cover's main colour, "#RRGGBB" (for its spine on the bookshelf; see `SpineColour`).
+        var spineTint: String? = nil
 
         var authorLine: String { authors.joined(separator: ", ") }
 
@@ -112,7 +114,7 @@ struct WidgetSnapshot: Codable, Equatable {
     /// A book finished this year, for the bookshelf.
     struct Spine: Codable, Equatable {
         let title: String
-        /// "#RRGGBB".
+        /// The cover's main colour, "#RRGGBB" (see `SpineColour.dominant`).
         let tint: String?
 
         /// The title as printed down the spine: the main title, without a subtitle or a series
@@ -231,17 +233,6 @@ struct WidgetSnapshot: Codable, Equatable {
             if ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix) { lastResorts.append(form) } else { forms.append(form) }
         }
         return forms + lastResorts
-    }
-
-    /// How light a "#RRGGBB" colour is, 0 (black) to 1 (white), as the eye sees it (WCAG relative
-    /// luminance). Nil when the text isn't a colour. Picks dark or light lettering for a spine.
-    static func luminance(hex: String?) -> Double? {
-        guard let hex, hex.hasPrefix("#"), hex.count == 7, let v = Int(hex.dropFirst(), radix: 16) else { return nil }
-        func linear(_ c: Int) -> Double {
-            let s = Double(c) / 255
-            return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * linear((v >> 16) & 0xFF) + 0.7152 * linear((v >> 8) & 0xFF) + 0.0722 * linear(v & 0xFF)
     }
 
     /// "12h", "3h 20m", "45m" (the app's `DateFormatting.hours`).

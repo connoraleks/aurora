@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import Aurora
 
@@ -168,14 +169,93 @@ final class WidgetSpineTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot.spineTitles("The Martian"), ["The Martian"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("Eleanor, Park and Me"), ["Eleanor, Park and Me", "Eleanor, Park", "Eleanor"])
     }
+}
 
-    func testLuminanceTellsPaleCoversFromDarkOnes() {
-        XCTAssertEqual(WidgetSnapshot.luminance(hex: "#000000") ?? -1, 0, accuracy: 0.001)
-        XCTAssertEqual(WidgetSnapshot.luminance(hex: "#FFFFFF") ?? -1, 1, accuracy: 0.001)
-        XCTAssertGreaterThan(WidgetSnapshot.luminance(hex: "#E9D8A6") ?? 0, 0.2, "a cream cover takes dark lettering")
-        XCTAssertLessThan(WidgetSnapshot.luminance(hex: "#1F3A5F") ?? 1, 0.2, "a navy cover takes light lettering")
-        XCTAssertNil(WidgetSnapshot.luminance(hex: nil))
-        XCTAssertNil(WidgetSnapshot.luminance(hex: "blue"))
+final class SpineColourTests: XCTestCase {
+    private typealias RGB = SpineColour.RGB
+
+    /// A cover as R, G, B, A bytes: each colour fills its share of 100 pixels.
+    private func cover(_ parts: [(hex: String, share: Int)]) -> [UInt8] {
+        parts.flatMap { part -> [UInt8] in
+            let c = RGB(hex: part.hex)!
+            let pixel = [UInt8((c.r * 255).rounded()), UInt8((c.g * 255).rounded()), UInt8((c.b * 255).rounded()), 255]
+            return Array(repeating: pixel, count: part.share).flatMap { $0 }
+        }
+    }
+
+    func testHexAndHueRoundTrip() {
+        XCTAssertEqual(RGB(hex: "#1F3A5F")?.hex, "#1F3A5F")
+        XCTAssertNil(RGB(hex: "blue"))
+        XCTAssertNil(RGB(hex: nil))
+        let c = RGB(hex: "#2A9D8F")!
+        let (h, s, b) = c.hsb
+        XCTAssertEqual(RGB(h: h, s: s, b: b).hex, "#2A9D8F")
+        XCTAssertEqual(RGB(hex: "#000000")!.luminance, 0, accuracy: 0.001)
+        XCTAssertEqual(RGB(hex: "#FFFFFF")!.luminance, 1, accuracy: 0.001)
+    }
+
+    func testACoverIsItsBiggestPatchOfColourNotItsAverage() {
+        // Navy with an orange sun and white lettering: the average is a dull grey-brown.
+        XCTAssertEqual(SpineColour.dominant(rgba: cover([("#1F3A5F", 60), ("#D2552B", 25), ("#FFFFFF", 15)])), "#1F3A5F")
+        // Two different covers with much the same average still come out different.
+        let teal = SpineColour.dominant(rgba: cover([("#2A9D8F", 55), ("#B8312F", 45)]))
+        let red = SpineColour.dominant(rgba: cover([("#B8312F", 55), ("#2A9D8F", 45)]))
+        XCTAssertEqual(teal, "#2A9D8F")
+        XCTAssertEqual(red, "#B8312F")
+    }
+
+    func testABlackOrWhiteCoverTakesItsPatchOfColour() {
+        XCTAssertEqual(SpineColour.dominant(rgba: cover([("#0A0A0A", 85), ("#E3B23C", 15)])), "#E3B23C")
+        XCTAssertEqual(SpineColour.dominant(rgba: cover([("#F5F5F5", 88), ("#A3201D", 12)])), "#A3201D")
+    }
+
+    func testACoverWithNoColourKeepsItsNeutral() {
+        XCTAssertEqual(SpineColour.dominant(rgba: cover([("#0A0A0A", 96), ("#E3B23C", 4)])), "#0A0A0A")
+        XCTAssertEqual(SpineColour.dominant(rgba: cover([("#F5F5F5", 70), ("#0A0A0A", 30)])), "#F5F5F5")
+        XCTAssertNil(SpineColour.dominant(rgba: []))
+        XCTAssertNil(SpineColour.dominant(rgba: [10, 10, 10, 0]), "see-through pixels don't count")
+    }
+
+    func testTheAppReadsACoverImageInTheRightChannelOrder() throws {
+        let size = CGSize(width: 60, height: 90)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(red: 0x1F / 255.0, green: 0x3A / 255.0, blue: 0x5F / 255.0, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor(red: 0xD2 / 255.0, green: 0x55 / 255.0, blue: 0x2B / 255.0, alpha: 1).setFill()
+            context.fill(CGRect(x: 12, y: 12, width: 30, height: 30))
+        }
+        let colour = try XCTUnwrap(RGB(hex: WidgetSync.spineHex(image)))
+        // Navy, not the orange patch, and not navy with red and blue swapped.
+        XCTAssertEqual(colour.r, 0x1F / 255.0, accuracy: 0.04)
+        XCTAssertEqual(colour.g, 0x3A / 255.0, accuracy: 0.04)
+        XCTAssertEqual(colour.b, 0x5F / 255.0, accuracy: 0.04)
+    }
+
+    func testShelfToneKeepsTheHueAndLiftsColoursOutOfTheShadow() {
+        let ink = RGB(hex: "#1B1B2F")!
+        let toned = SpineColour.shelf(ink)
+        XCTAssertEqual(toned.hsb.h, ink.hsb.h, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(toned.hsb.b, 0.36 - 0.001)
+        XCTAssertEqual(SpineColour.shelf(RGB(hex: "#3C5A8C")!).hex, "#3C5A8C", "a mid-tone colour is left alone")
+        XCTAssertGreaterThanOrEqual(SpineColour.shelf(RGB(hex: "#000000")!).hsb.b, 0.26 - 0.001)
+        XCTAssertLessThanOrEqual(SpineColour.shelf(RGB(hex: "#FFFFFF")!).hsb.b, 0.84 + 0.001)
+    }
+
+    func testLetteringIsATonedSpineColourThatStillReads() {
+        for hex in ["#B8312F", "#2E6F9E", "#D9A441", "#1B1B2F", "#7A6A4F", "#5B1A1A", "#8A8F98", "#2A9D8F", "#E9D8A6", "#6E8048", "#000000", "#FFFFFF"] {
+            let spine = SpineColour.shelf(RGB(hex: hex)!)
+            let ink = SpineColour.lettering(on: spine)
+            XCTAssertGreaterThanOrEqual(ink.contrast(with: spine), 3.4, "\(hex) reads")
+            XCTAssertLessThan(ink.contrast(with: spine), 4.6, "\(hex) isn't stark")
+        }
+        // Light lettering on a dark spine, dark on a pale one.
+        let navy = RGB(hex: "#1F3A5F")!, creamCover = SpineColour.shelf(RGB(hex: "#E9D8A6")!)
+        XCTAssertGreaterThan(SpineColour.lettering(on: navy).luminance, navy.luminance)
+        XCTAssertLessThan(SpineColour.lettering(on: creamCover).luminance, creamCover.luminance)
     }
 }
 

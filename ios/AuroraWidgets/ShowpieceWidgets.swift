@@ -205,26 +205,34 @@ private enum ShelfItem {
     case reading(WidgetSnapshot.Book, gap: Bool)
     case empty
 
+    /// The spine's colour on the shelf: the cover's main colour (else the stable hue the
+    /// placeholder cover uses), toned so it neither sinks into the shadow nor glares.
+    static func colour(_ hex: String?, title: String) -> SpineColour.RGB {
+        SpineColour.shelf(SpineColour.RGB(hex: hex) ?? SpineColour.RGB(h: WidgetCover.hue(for: title), s: 0.45, b: 0.5))
+    }
+
     @ViewBuilder var view: some View {
         switch self {
         case .spine(let index, let spine):
             let seed = Int(WidgetCover.hue(for: spine.title) * 360) % 7 + index
+            let colour = ShelfItem.colour(spine.tint, title: spine.title)
             RoundedRectangle(cornerRadius: 2)
-                .fill(Color(hex: spine.tint) ?? Color(hue: WidgetCover.hue(for: spine.title), saturation: 0.45, brightness: 0.5))
+                .fill(Color(colour))
                 .overlay(alignment: .trailing) { Rectangle().fill(.black.opacity(0.25)).frame(width: 2) }
                 .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
                 .widgetAccentable()
                 // The title goes on after the accent, so a tinted Home Screen keeps it readable.
-                .overlay { SpineTitle(title: spine.title, tint: spine.tint) }
+                .overlay { SpineTitle(title: spine.title, spine: colour) }
                 .frame(width: CGFloat(12 + seed % 5), height: nil)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.top, CGFloat(seed % 4) * 4)
                 .accessibilityElement()
                 .accessibilityLabel(spine.title)
         case .reading(let book, let gap):
+            let colour = ShelfItem.colour(book.spineTint ?? book.tint, title: book.title)
             RoundedRectangle(cornerRadius: 2)
-                .fill(book.tintColor)
-                .overlay { SpineTitle(title: book.title, tint: book.tint) }
+                .fill(Color(colour))
+                .overlay { SpineTitle(title: book.title, spine: colour) }
                 .overlay(alignment: .top) {
                     Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -8)
                 }
@@ -248,24 +256,19 @@ private enum ShelfItem {
 }
 
 /// A book's title printed down its spine, top to bottom, in small serif lettering like a real
-/// spine: cream on dark covers, near-black on pale ones. A title too long for its spine is set
-/// smaller first, the way a long title is on a real book, then loses words from the end ("Tress
-/// of the Emerald"), and is cut only when not even its first word fits.
+/// spine, in a soft tone of the spine's own colour (see `SpineColour.lettering`) so it looks
+/// stamped into the cloth. A title too long for its spine is set smaller first, the way a long
+/// title is on a real book, then loses words from the end ("Tress of the Emerald"), and is cut
+/// only when not even its first word fits.
 private struct SpineTitle: View {
     let title: String
-    /// The spine's colour, "#RRGGBB" (nil for the stand-in colour, which is always dark enough).
-    let tint: String?
+    /// The spine's colour as drawn on the shelf.
+    let spine: SpineColour.RGB
 
-    /// Above this lightness dark lettering reads better than cream (where their contrasts cross).
-    static let paleFrom = 0.2
     /// The lettering sizes tried for each form of the title, as a share of the spine's own size.
     static let steps: [CGFloat] = [1, 0.88, 0.78]
 
-    private var ink: Color {
-        (WidgetSnapshot.luminance(hex: tint) ?? 0) > SpineTitle.paleFrom
-            ? Color(red: 0.1, green: 0.08, blue: 0.07).opacity(0.82)
-            : WidgetTheme.ink.opacity(0.9)
-    }
+    private var ink: Color { Color(SpineColour.lettering(on: spine)) }
 
     var body: some View {
         let forms = WidgetSnapshot.spineTitles(title)
