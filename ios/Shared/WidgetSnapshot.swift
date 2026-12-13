@@ -212,23 +212,25 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// The spine title, then shorter and shorter forms that still end on a whole word, for spines
     /// too short for all of it: "Tress of the Emerald Sea", "Tress of the Emerald", "Tress".
-    /// A form never ends on a small word ("The Way of") or a possessive ("Carl's"), which read as
-    /// a title cut mid-thought, and is never a small word alone ("The").
+    /// A form never ends on a small word ("The Way of") and is never a small word alone ("The").
+    /// Forms that end on a possessive ("Carl's") read as a title cut mid-thought, so they come
+    /// last, for a spine that fits nothing better.
     static func spineTitles(_ title: String) -> [String] {
         let small: Set<String> = ["a", "an", "the", "of", "and", "in", "on", "to", "for", "at", "by", "with", "from", "or", "&"]
         let full = spineTitle(title)
         var words = full.split(separator: " ").map(String.init)
         var forms = [full]
+        var lastResorts: [String] = []
         while words.count > 1 {
             words.removeLast()
             while words.count > 1, let last = words.last, small.contains(last.lowercased()) { words.removeLast() }
             if words.count == 1, small.contains(words[0].lowercased()) { break }
             let form = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:-–—"))
+            if form.isEmpty || form == forms.last || form == lastResorts.last { continue }
             let lower = form.lowercased()
-            if ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix) { continue }
-            if !form.isEmpty, form != forms.last { forms.append(form) }
+            if ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix) { lastResorts.append(form) } else { forms.append(form) }
         }
-        return forms
+        return forms + lastResorts
     }
 
     /// How light a "#RRGGBB" colour is, 0 (black) to 1 (white), as the eye sees it (WCAG relative

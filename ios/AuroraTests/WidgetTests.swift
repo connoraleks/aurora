@@ -156,13 +156,13 @@ final class WidgetSpineTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot.spineTitle(": A Memoir"), ": A Memoir")
     }
 
-    func testShorterFormsEndOnAWholeWordAndNeverOnASmallOneOrAPossessive() {
+    func testShorterFormsEndOnAWholeWordAndPossessivesComeLast() {
         XCTAssertEqual(WidgetSnapshot.spineTitles("Tress of the Emerald Sea"), ["Tress of the Emerald Sea", "Tress of the Emerald", "Tress"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("The Way of Kings"), ["The Way of Kings", "The Way"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("The Dungeon Anarchist's Cookbook"),
-                       ["The Dungeon Anarchist's Cookbook", "The Dungeon"])
-        XCTAssertEqual(WidgetSnapshot.spineTitles("Carl's Doomsday Scenario"), ["Carl's Doomsday Scenario", "Carl's Doomsday"])
-        XCTAssertEqual(WidgetSnapshot.spineTitles("The Handmaid’s Tale"), ["The Handmaid’s Tale"])
+                       ["The Dungeon Anarchist's Cookbook", "The Dungeon", "The Dungeon Anarchist's"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("Carl's Doomsday Scenario"), ["Carl's Doomsday Scenario", "Carl's Doomsday", "Carl's"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("The Handmaid’s Tale"), ["The Handmaid’s Tale", "The Handmaid’s"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("Dungeon Crawler Carl"), ["Dungeon Crawler Carl", "Dungeon Crawler", "Dungeon"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("Mistborn: The Final Empire"), ["Mistborn"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("The Martian"), ["The Martian"])

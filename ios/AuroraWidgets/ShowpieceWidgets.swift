@@ -170,8 +170,9 @@ struct YearShelfView: View {
                         Spacer(minLength: 0)
                     }
                     // A full row of wide spines on the narrowest phones runs off the right end of
-                    // the shelf, never off both ends (which also pushed the heading sideways).
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // the shelf, never off both ends. The zero minimum keeps the row at the shelf's
+                    // width, so a wide row can't push the heading and the other shelves sideways.
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     Plank()
                 }
@@ -249,7 +250,7 @@ private enum ShelfItem {
 /// A book's title printed down its spine, top to bottom, in small serif lettering like a real
 /// spine: cream on dark covers, near-black on pale ones. A title too long for its spine is set
 /// smaller first, the way a long title is on a real book, then loses words from the end ("Tress
-/// of the Emerald"), and only then is cut.
+/// of the Emerald"), and is cut only when not even its first word fits.
 private struct SpineTitle: View {
     let title: String
     /// The spine's colour, "#RRGGBB" (nil for the stand-in colour, which is always dark enough).
