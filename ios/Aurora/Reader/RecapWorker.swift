@@ -3,9 +3,11 @@ import Observation
 import UIKit
 
 // Gets The Story So Far ready before the reader asks for it. While a book is open the
-// worker recaps the chapters already read (newest first) and keeps up as the reader goes,
-// saving every piece on the phone. It is only ever given the book's text up to the saved
-// reading position (`ReaderModel.storySource`), so it can't recap, or show, anything ahead.
+// worker goes through the chapters already read, in order, and keeps up as the reader
+// goes, saving every piece on the phone. For each chapter it recaps the text knowing the
+// story before it (`StoryContext`), then notes the people and places the chapter names
+// for the who's who. It is only ever given the book's text up to the saved reading
+// position (`ReaderModel.storySource`), so it can't recap, or show, anything ahead.
 
 // MARK: - What a chapter needs
 
@@ -46,7 +48,11 @@ enum RecapPlan {
         // A recap that covers more text than the reader has read (their place was moved
         // back) would spoil what's ahead: never show it.
         let shown = entry.flatMap { $0.length <= length ? $0 : nil }
-        let fresh = shown.map { complete ? $0.length == length : length - $0.length < refreshAfter } ?? false
+        // A recap made on its own (before the story so far was known) shows, but is due
+        // to be made again with it.
+        let fresh = shown.map {
+            $0.informed == true && (complete ? $0.length == length : length - $0.length < refreshAfter)
+        } ?? false
         if fresh { return Status(shown: shown, need: .nothing) }
         if let failure, failure.length == length,
            failure.attempts >= maxAttempts || failure.reason == .language
@@ -87,8 +93,14 @@ final class RecapWorker {
     private(set) var limitLabel = ""
     /// The chapter being recapped right now.
     private(set) var workingIndex: Int?
+    /// What else is going on when no chapter is being recapped ("Noting who's who…").
+    private(set) var note: String?
     /// Why work stopped with chapters still to do (the model is busy or unavailable).
     private(set) var stalled: RecapFailure?
+    /// The first-person narrator's name, once found or given by the reader.
+    private(set) var narrator: String?
+    /// Whether the book is told as "I" (so there is a narrator to name).
+    private(set) var firstPerson = false
 
     /// The text the recaps may draw on: the book up to the reader's saved place.
     @ObservationIgnored private(set) var source: StorySource?
@@ -102,8 +114,15 @@ final class RecapWorker {
     /// Chapters (at a given length) that failed since the book was opened or the sheet was
     /// last shown, so one bad chapter isn't hammered in a loop.
     @ObservationIgnored private var attempted: Set<Attempt> = []
+    /// The same for the quick stand-alone recap and for going through a chapter's names.
+    @ObservationIgnored private var quickTried: Set<Attempt> = []
+    @ObservationIgnored private var unindexable: Set<Int> = []
+    @ObservationIgnored private var lookedForNarrator = false
+    /// Chapters the reader asked to have made again.
+    @ObservationIgnored private var redoing: Set<Int> = []
 
     @ObservationIgnored private let generate: RecapGenerator
+    @ObservationIgnored private let vary: RecapGenerator
     @ObservationIgnored private let mayWorkQuietly: @MainActor () -> Bool
     @ObservationIgnored private let quietPause: Duration
     @ObservationIgnored private let busyPause: Duration
@@ -113,21 +132,39 @@ final class RecapWorker {
         let length: Int
     }
 
+    private enum Step {
+        /// A recap of the newest chapter on its own, so the reader has something at once.
+        case quick(StorySource.Chapter)
+        case narrator
+        /// A recap knowing the story before it.
+        case recap(StorySource.Chapter)
+        /// Going through a finished chapter for the who's who.
+        case index(StorySource.Chapter)
+    }
+
     /// - Parameters:
-    ///   - generate: the model (a stand-in in tests).
+    ///   - generate: the model (a stand-in in tests). The same text gives the same recap.
+    ///   - vary: the model with some chance in it, for "Redo". Defaults to `generate`.
     ///   - mayWorkQuietly: whether background work is welcome right now.
-    ///   - quietPause: a breather between chapters in the background, so page turns stay smooth.
+    ///   - quietPause: a breather between steps in the background, so page turns stay smooth.
     ///   - busyPause: how long to wait when the model is busy while the sheet is open.
     init(
-        generate: @escaping RecapGenerator = Recapper.patient(),
+        generate: @escaping RecapGenerator,
+        vary: RecapGenerator? = nil,
         mayWorkQuietly: @escaping @MainActor () -> Bool = RecapWorker.deviceIsRelaxed,
         quietPause: Duration = .milliseconds(800),
         busyPause: Duration = .seconds(30)
     ) {
         self.generate = generate
+        self.vary = vary ?? generate
         self.mayWorkQuietly = mayWorkQuietly
         self.quietPause = quietPause
         self.busyPause = busyPause
+    }
+
+    /// The worker the reader uses: the on-device model.
+    static func onDevice() -> RecapWorker {
+        RecapWorker(generate: Recapper.patient(Recapper.model), vary: Recapper.patient(Recapper.varied))
     }
 
     /// Background recaps wait while the phone is saving power, running hot, or the app
@@ -148,6 +185,10 @@ final class RecapWorker {
             stop()
             cache = RecapCache.load(bookKey: source.bookKey)
             attempted = []
+            quickTried = []
+            unindexable = []
+            redoing = []
+            publishCast()
         }
         // If the reader's place moved back behind the text in hand, drop that work.
         if let workingIndex {
@@ -156,9 +197,12 @@ final class RecapWorker {
         }
         self.source = source
         limitLabel = source.limitLabel
+        lookedForNarrator = false
         if eager {
             self.eager = true
             attempted = []
+            quickTried = []
+            unindexable = []
         }
         stalled = nil
         rebuildCards()
@@ -180,19 +224,50 @@ final class RecapWorker {
     func resume() {
         stalled = nil
         attempted = []
+        quickTried = []
+        unindexable = []
+        lookedForNarrator = false
         rebuildCards()
         start()
     }
 
-    /// Throws a chapter's recap away and makes it again (the reader's "Redo" or "Try again").
+    /// Throws a chapter's recap away and makes it again, differently (the reader's "Redo"
+    /// or "Try again"). The story so far picks the new recap up the next time it's needed.
     func redo(_ index: Int) {
         guard let source else { return }
-        if workingIndex == index { stop() }
+        stop()
         cache.chapters[index] = nil
         cache.pieces?[index] = nil
         cache.failures?[index] = nil
         cache.save(bookKey: source.bookKey)
         attempted = attempted.filter { $0.index != index }
+        quickTried = quickTried.filter { $0.index != index }
+        redoing.insert(index)
+        stalled = nil
+        eager = true
+        rebuildCards()
+        start()
+    }
+
+    /// The reader says who tells the story (or, with an empty name, that no one person
+    /// does). Recaps written with a different name are made again.
+    func setNarrator(_ raw: String) {
+        guard let source else { return }
+        let name = Narrator.clean(raw)
+        stop()
+        var cast = cache.cast ?? RecapCache.Cast()
+        cast.narrator = name
+        cast.chosenByReader = true
+        if name != nil { cast.firstPerson = true }
+        cache.cast = cast
+        for (index, entry) in cache.chapters where entry.narrator != nil && entry.narrator != name {
+            cache.chapters[index] = nil
+        }
+        cache.pieces = nil
+        cache.save(bookKey: source.bookKey)
+        publishCast()
+        attempted = []
+        quickTried = []
         stalled = nil
         eager = true
         rebuildCards()
@@ -214,10 +289,37 @@ final class RecapWorker {
         while let task = runTask { await task.value }
     }
 
+    /// What the question box tells the model about the story: the digest of the earlier
+    /// chapters, the latest recaps, and who's who for the names the question mentions.
+    func notes(for question: String) async -> String {
+        guard let source else { return "" }
+        let narrator = cache.cast?.narrator
+        let recaps = shownRecaps(in: source)
+        var lines: [String] = []
+        if let narrator { lines.append("The narrator, who says \"I\", is \(narrator).") }
+        let older = recaps.dropLast(3).map { $0.summary }
+        if !older.isEmpty {
+            // Only digests already made: the reader is waiting for an answer.
+            let digest = (try? await earlier(older, narrator: narrator, run: nil, make: false))
+                ?? StoryDigest.fit(top: [], rest: older, budget: StoryContext.earlierBudget)
+            lines.append("The story so far: \(digest)")
+        }
+        let latest = recaps.suffix(3).map { "\($0.title): \(RecapText.trimmed($0.summary, to: StoryContext.beforeBudget))" }
+        if !latest.isEmpty { lines.append("The latest chapters:\n" + latest.joined(separator: "\n")) }
+        // Descriptions come from finished chapters, which the reader is past.
+        let limit = source.chapters.last.map { $0.complete ? $0.index + 1 : $0.index } ?? 0
+        let who = whosWho(before: limit, in: source)
+        let asked = StoryNames.mentioned(in: question, known: Set(who.keys)).prefix(StoryContext.mostNames)
+        if !asked.isEmpty {
+            lines.append("Who's who:\n" + asked.compactMap { name in who[name].map { "- \(name): \($0)" } }.joined(separator: "\n"))
+        }
+        return lines.joined(separator: "\n")
+    }
+
     // MARK: The run
 
     private func start() {
-        guard runTask == nil, source != nil, nextChapter() != nil else { return }
+        guard runTask == nil, source != nil, nextStep() != nil else { return }
         runID += 1
         let id = runID
         runTask = Task(priority: eager ? .userInitiated : .utility) { [weak self] in
@@ -231,10 +333,18 @@ final class RecapWorker {
         runTask = nil
         runID += 1
         workingIndex = nil
+        note = nil
     }
 
-    /// Recaps chapters one at a time, newest first (what the reader needs most), until
-    /// there's nothing left, the model stalls, or the run is replaced.
+    /// Throws when this run has been stopped or replaced, so a step that was waiting on
+    /// the model doesn't write its result over newer state.
+    private func check(_ id: Int?) throws {
+        guard let id else { return }
+        if id != runID || Task.isCancelled { throw CancellationError() }
+    }
+
+    /// Takes one step at a time until there's nothing left, the model stalls, or the run
+    /// is replaced.
     private func work(_ id: Int) async {
         var stalls = 0
         var first = true
@@ -247,51 +357,26 @@ final class RecapWorker {
                 }
             }
             first = false
-            guard let source, let chapter = nextChapter() else { break }
-            let index = chapter.index
-            workingIndex = index
-            workingLength = chapter.length
-            rebuildCards()
-
-            let outcome: Result<ChapterRecap, Error>
+            guard let source, let step = nextStep() else { break }
             do {
-                let recap = try await Recapper.recap(
-                    chapter.text,
-                    chapterTitle: chapter.title,
-                    bookTitle: source.bookTitle,
-                    known: cache.pieces?[index] ?? [:],
-                    generate: generate
-                ) { [weak self] key, piece in
-                    await self?.store(piece, key: key, chapter: index, run: id)
+                switch step {
+                case .narrator:
+                    try await findNarrator(in: source, run: id)
+                case .quick(let chapter):
+                    try await recap(chapter, in: source, informed: false, run: id)
+                case .recap(let chapter):
+                    try await recap(chapter, in: source, informed: true, run: id)
+                case .index(let chapter):
+                    try await index(chapter, in: source, run: id)
                 }
-                outcome = .success(recap)
-            } catch {
-                outcome = .failure(error)
-            }
-            // Replaced or stopped while the model was thinking: that run's result is void.
-            guard id == runID, !Task.isCancelled else { return }
-            workingIndex = nil
-
-            switch outcome {
-            case .success(let recap):
+                guard id == runID, !Task.isCancelled else { return }
                 stalls = 0
                 stalled = nil
-                cache.chapters[index] = .init(
-                    title: chapter.title, summary: recap.summary, length: chapter.length,
-                    hasGaps: recap.hasGaps ? true : nil
-                )
-                cache.failures?[index] = nil
-                if chapter.complete {
-                    // The chapter's recap is final; its pieces aren't needed again.
-                    cache.pieces?[index] = nil
-                } else {
-                    let keep = Set(recap.pieceKeys)
-                    let kept = cache.pieces?[index]?.filter { keep.contains($0.key) }
-                    cache.pieces?[index] = kept
-                }
-                cache.save(bookKey: source.bookKey)
-            case .failure(let error):
-                if error is CancellationError { return }
+            } catch {
+                // Replaced or stopped while the model was thinking: that run's work is void.
+                guard id == runID, !Task.isCancelled, !(error is CancellationError) else { return }
+                workingIndex = nil
+                note = nil
                 let failure = RecapFailure.classify(error)
                 switch failure {
                 case .unavailable:
@@ -308,24 +393,111 @@ final class RecapWorker {
                     guard id == runID, !Task.isCancelled else { return }
                     stalled = nil
                 default:
-                    let before = cache.failures?[index]
-                    let attempts = (before?.length == chapter.length ? before?.attempts ?? 0 : 0) + 1
-                    var failures = cache.failures ?? [:]
-                    failures[index] = .init(length: chapter.length, attempts: attempts, reason: failure)
-                    cache.failures = failures
-                    // Forget the pieces it wouldn't take, so the next try asks again.
-                    let taken = cache.pieces?[index]?.filter { $0.value.summary != nil }
-                    cache.pieces?[index] = taken
-                    cache.save(bookKey: source.bookKey)
-                    attempted.insert(Attempt(index: index, length: chapter.length))
+                    fail(step, failure, in: source)
                 }
             }
+            workingIndex = nil
+            note = nil
             rebuildCards()
         }
         guard id == runID else { return }
         runTask = nil
         workingIndex = nil
+        note = nil
         rebuildCards()
+    }
+
+    /// What to do next. Chapters are taken oldest first, because each recap draws on the
+    /// ones before it; a chapter's names are gone through before the next chapter starts.
+    private func nextStep() -> Step? {
+        guard let source else { return nil }
+        let chapters = source.chapters.filter(worthy)
+        func due(_ chapter: StorySource.Chapter) -> Bool {
+            status(of: chapter).need == .make && !attempted.contains(attempt(chapter))
+        }
+        if let again = chapters.first(where: { redoing.contains($0.index) && due($0) }) { return .recap(again) }
+        // With the sheet open and nothing to show for the newest chapter, recap it on its
+        // own first; it is made again with the story so far when its turn comes.
+        if eager, let newest = chapters.last, status(of: newest).shown == nil, due(newest),
+           !quickTried.contains(attempt(newest)), chapters.first(where: due)?.index != newest.index,
+           cache.failures?[newest.index]?.length != newest.length
+        {
+            return .quick(newest)
+        }
+        if narratorDue { return .narrator }
+        for chapter in chapters {
+            if due(chapter) { return .recap(chapter) }
+            if chapter.complete, cache.indexed?[chapter.index] != chapter.length, !unindexable.contains(chapter.index) {
+                return .index(chapter)
+            }
+        }
+        return nil
+    }
+
+    private func fail(_ step: Step, _ failure: RecapFailure, in source: StorySource) {
+        switch step {
+        case .narrator:
+            // Count it as a look, so a book the model can't read isn't scanned on every page.
+            var cast = cache.cast ?? RecapCache.Cast()
+            cast.scanned = source.chapters.reduce(0) { $0 + $1.length }
+            cast.tries += 1
+            cache.cast = cast
+            cache.save(bookKey: source.bookKey)
+        case .quick(let chapter):
+            quickTried.insert(attempt(chapter))
+        case .index(let chapter):
+            unindexable.insert(chapter.index)
+        case .recap(let chapter):
+            let index = chapter.index
+            let before = cache.failures?[index]
+            let attempts = (before?.length == chapter.length ? before?.attempts ?? 0 : 0) + 1
+            var failures = cache.failures ?? [:]
+            failures[index] = .init(length: chapter.length, attempts: attempts, reason: failure)
+            cache.failures = failures
+            // Forget the pieces it wouldn't take, so the next try asks again.
+            let taken = cache.pieces?[index]?.filter { $0.value.summary != nil }
+            cache.pieces?[index] = taken
+            cache.save(bookKey: source.bookKey)
+            attempted.insert(attempt(chapter))
+        }
+    }
+
+    // MARK: The steps
+
+    private func recap(_ chapter: StorySource.Chapter, in source: StorySource, informed: Bool, run id: Int) async throws {
+        let index = chapter.index
+        workingIndex = index
+        workingLength = chapter.length
+        rebuildCards()
+        if !informed { quickTried.insert(attempt(chapter)) }
+        var story: StoryContext?
+        if informed { story = try await context(for: chapter, in: source, run: id) }
+        let recap = try await Recapper.recap(
+            chapter.text,
+            chapterTitle: chapter.title,
+            bookTitle: source.bookTitle,
+            context: story,
+            known: cache.pieces?[index] ?? [:],
+            generate: redoing.contains(index) ? vary : generate
+        ) { [weak self] key, piece in
+            await self?.store(piece, key: key, chapter: index, run: id)
+        }
+        try check(id)
+        redoing.remove(index)
+        cache.chapters[index] = .init(
+            title: chapter.title, summary: recap.summary, length: chapter.length,
+            hasGaps: recap.hasGaps ? true : nil, informed: informed ? true : nil, narrator: story?.narrator
+        )
+        cache.failures?[index] = nil
+        if chapter.complete {
+            // The chapter's recap is final; its pieces aren't needed again.
+            cache.pieces?[index] = nil
+        } else {
+            let keep = Set(recap.pieceKeys)
+            let kept = cache.pieces?[index]?.filter { keep.contains($0.key) }
+            cache.pieces?[index] = kept
+        }
+        cache.save(bookKey: source.bookKey)
     }
 
     /// Saves a piece the moment it's made, so closing the book mid-chapter keeps it.
@@ -335,6 +507,197 @@ final class RecapWorker {
         pieces[chapter, default: [:]][key] = piece
         cache.pieces = pieces
         cache.save(bookKey: source.bookKey)
+    }
+
+    /// Everything a chapter's recap is told about the story before it.
+    private func context(for chapter: StorySource.Chapter, in source: StorySource, run id: Int) async throws -> StoryContext {
+        let narrator = cache.cast?.narrator
+        let prior = shownRecaps(in: source, before: chapter.index)
+        var context = StoryContext(narrator: narrator)
+        if let last = prior.last {
+            context.before = "\(last.title): \(RecapText.trimmed(last.summary, to: StoryContext.beforeBudget))"
+        }
+        context.earlier = try await earlier(prior.dropLast().map { $0.summary }, narrator: narrator, run: id)
+        context.names = whosWho(before: chapter.index, in: source)
+        return context
+    }
+
+    /// The recaps that may be shown, oldest first, with the narrator called by name;
+    /// only those of chapters before `limit` when one is given.
+    private func shownRecaps(in source: StorySource, before limit: Int? = nil) -> [(title: String, summary: String)] {
+        let narrator = cache.cast?.narrator
+        var result: [(title: String, summary: String)] = []
+        for chapter in source.chapters where worthy(chapter) {
+            if let limit, chapter.index >= limit { break }
+            guard let entry = status(of: chapter).shown else { continue }
+            result.append((title: chapter.title, summary: RecapText.naming(entry.summary, narrator: narrator)))
+        }
+        return result
+    }
+
+    /// The story so far from the given recaps, oldest first: merged six at a time, layer
+    /// on layer, until a handful of digests cover the whole of it. Digests are kept, and
+    /// made again only when a recap under them has changed.
+    private func earlier(_ recaps: [String], narrator: String?, run id: Int?, make: Bool = true) async throws -> String {
+        let size = StoryDigest.blockSize
+        var items = recaps
+        var rest: [String] = []
+        var level = 1
+        while items.count > size {
+            let full = items.count / size
+            var next: [String] = []
+            for group in 0 ..< full {
+                let members = Array(items[group * size ..< (group + 1) * size])
+                next.append(try await digest(members, level: level, group: group, narrator: narrator, run: id, make: make))
+            }
+            rest = Array(items[(full * size)...]) + rest
+            items = next
+            level += 1
+        }
+        return StoryDigest.fit(top: items, rest: rest, budget: StoryContext.earlierBudget)
+    }
+
+    private func digest(_ members: [String], level: Int, group: Int, narrator: String?, run id: Int?, make: Bool) async throws -> String {
+        let key = StoryDigest.key(level: level, group: group)
+        let basis = StoryDigest.basis(members)
+        if let saved = cache.digests?[key], saved.basis == basis { return saved.summary }
+        guard make else { return StoryDigest.fallback(members) }
+        let summary = try await Recapper.digest(members, narrator: narrator, generate: generate)
+        try check(id)
+        guard let source else { return summary }
+        var digests = cache.digests ?? [:]
+        digests[key] = .init(summary: summary, basis: basis)
+        cache.digests = digests
+        cache.save(bookKey: source.bookKey)
+        return summary
+    }
+
+    /// How far apart two appearances are before the recap is told "not seen since".
+    private static let absence = 5
+
+    /// The who's who as it stood before a chapter: each name's description (only when it
+    /// comes from an earlier chapter) and, after a long gap, where it was last seen.
+    private func whosWho(before index: Int, in source: StorySource) -> [String: String] {
+        guard let names = cache.names else { return [:] }
+        var titles: [Int: String] = [:]
+        for chapter in source.chapters { titles[chapter.index] = chapter.title }
+        var result: [String: String] = [:]
+        for (name, entry) in names {
+            guard let about = entry.about, let from = entry.aboutFrom, from < index else { continue }
+            var line = about
+            if let last = entry.chapters.last(where: { $0 < index }), index - last >= Self.absence, let title = titles[last] {
+                line += (line.hasSuffix(".") ? "" : ".") + " Not seen since \(title)."
+            }
+            result[name] = line
+        }
+        return result
+    }
+
+    /// Goes through a finished chapter for the who's who: which names appear in it (found
+    /// without the model), and for names that matter and aren't described yet, who they
+    /// are, asked of the model with the passage where each first appears.
+    private func index(_ chapter: StorySource.Chapter, in source: StorySource, run id: Int) async throws {
+        note = "Noting who's who in \(chapter.title)\u{2026}"
+        let found = await Self.names(in: chapter.text)
+        try check(id)
+        var names = cache.names ?? [:]
+        for name in found.keys {
+            var entry = names[name] ?? RecapCache.Name()
+            if !entry.chapters.contains(chapter.index) {
+                entry.chapters.append(chapter.index)
+                entry.chapters.sort()
+            }
+            names[name] = entry
+        }
+        cache.names = names
+
+        let newcomers = found
+            .filter { name, uses in
+                uses >= StoryNames.worthDescribing && names[name]?.about == nil
+                    && (names[name]?.asked ?? 0) < StoryNames.mostAsks
+            }
+            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
+            .prefix(StoryNames.mostPerChapter)
+            .map(\.key)
+        for debut in await Self.debuts(of: newcomers, in: chapter.text) {
+            try check(id)
+            let about = try await Recapper.describe(
+                debut.names, in: debut.passage, bookTitle: source.bookTitle,
+                narrator: cache.cast?.narrator, generate: generate
+            )
+            try check(id)
+            var all = cache.names ?? [:]
+            for name in debut.names {
+                var entry = all[name] ?? RecapCache.Name()
+                entry.asked = (entry.asked ?? 0) + 1
+                if entry.about == nil, let text = about[name] {
+                    entry.about = text
+                    entry.aboutFrom = chapter.index
+                }
+                all[name] = entry
+            }
+            cache.names = all
+            cache.save(bookKey: source.bookKey)
+        }
+
+        var indexed = cache.indexed ?? [:]
+        indexed[chapter.index] = chapter.length
+        cache.indexed = indexed
+        cache.save(bookKey: source.bookKey)
+    }
+
+    private nonisolated static func names(in text: String) async -> [String: Int] {
+        StoryNames.find(in: text)
+    }
+
+    /// The passages where the given names first appear, each with the names that do.
+    private nonisolated static func debuts(of names: [String], in text: String) async -> [(passage: String, names: [String])] {
+        guard !names.isEmpty else { return [] }
+        let pieces = RecapText.chunks(text)
+        var byPiece: [Int: [String]] = [:]
+        for name in names {
+            guard let at = pieces.firstIndex(where: { !StoryNames.present(in: $0, known: [name]).isEmpty }) else { continue }
+            byPiece[at, default: []].append(name)
+        }
+        return byPiece.keys.sorted().map { (pieces[$0], Array((byPiece[$0] ?? []).prefix(StoryNames.mostPerQuestion))) }
+    }
+
+    /// Looks for the narrator's name in the most recent reading.
+    private func findNarrator(in source: StorySource, run id: Int) async throws {
+        lookedForNarrator = true
+        note = "Working out who tells the story\u{2026}"
+        let read = source.chapters.reduce(0) { $0 + $1.length }
+        var parts: [String] = []
+        var size = 0
+        for chapter in source.chapters.reversed() {
+            parts.insert(chapter.text, at: 0)
+            size += chapter.length
+            if size >= Narrator.scanCharacters { break }
+        }
+        let finding = try await Narrator.find(in: parts.joined(separator: "\n"), generate: generate)
+        try check(id)
+        guard cache.cast?.chosenByReader != true else { return }
+        var cast = cache.cast ?? RecapCache.Cast()
+        cast.firstPerson = finding.firstPerson
+        cast.narrator = finding.narrator
+        cast.scanned = read
+        cast.tries += 1
+        cache.cast = cast
+        cache.save(bookKey: source.bookKey)
+        publishCast()
+    }
+
+    private var narratorDue: Bool {
+        guard let source, !lookedForNarrator else { return false }
+        let cast = cache.cast ?? RecapCache.Cast()
+        let read = source.chapters.reduce(0) { $0 + $1.length }
+        return cast.chosenByReader != true && cast.narrator == nil && cast.tries < Narrator.maxTries
+            && read >= Narrator.minimumRead && (cast.tries == 0 || read - cast.scanned >= Narrator.lookAgainAfter)
+    }
+
+    private func publishCast() {
+        narrator = cache.cast?.narrator
+        firstPerson = cache.cast?.firstPerson ?? false
     }
 
     // MARK: Reading the cache
@@ -355,12 +718,8 @@ final class RecapWorker {
         chapter.length >= RecapText.minimumCharacters
     }
 
-    private func nextChapter() -> StorySource.Chapter? {
-        guard let source else { return nil }
-        return source.chapters.reversed().first { chapter in
-            worthy(chapter) && status(of: chapter).need == .make
-                && !attempted.contains(Attempt(index: chapter.index, length: chapter.length))
-        }
+    private func attempt(_ chapter: StorySource.Chapter) -> Attempt {
+        Attempt(index: chapter.index, length: chapter.length)
     }
 
     private func rebuildCards() {
@@ -368,6 +727,7 @@ final class RecapWorker {
             cards = []
             return
         }
+        let narrator = cache.cast?.narrator
         cards = source.chapters.filter(worthy).map { chapter in
             let status = status(of: chapter)
             let state: Card.State
@@ -380,7 +740,7 @@ final class RecapWorker {
                 case .blocked(let why):
                     state = .failed(why)
                 case .make:
-                    if attempted.contains(Attempt(index: chapter.index, length: chapter.length)) {
+                    if attempted.contains(attempt(chapter)) {
                         state = .failed(cache.failures?[chapter.index]?.reason ?? .unknown)
                     } else {
                         state = status.shown == nil ? .waiting : .updating
@@ -391,7 +751,7 @@ final class RecapWorker {
                 index: chapter.index,
                 title: chapter.title,
                 complete: chapter.complete,
-                summary: status.shown?.summary,
+                summary: status.shown.map { RecapText.naming($0.summary, narrator: narrator) },
                 hasGaps: status.shown?.hasGaps ?? false,
                 state: state
             )

@@ -77,7 +77,7 @@ final class ReaderModel {
     @ObservationIgnored private var reading: ReadingSession?
     @ObservationIgnored private var lastActivity = Date()
     /// Makes The Story So Far ahead of time, from the pages read so far.
-    @ObservationIgnored let recaps = RecapWorker()
+    @ObservationIgnored let recaps = RecapWorker.onDevice()
     /// Where the reader's saved place was when recaps were last brought up to date.
     @ObservationIgnored private var recapMark: Position?
     /// Character counts of whole chapters, for `storySource()`.
