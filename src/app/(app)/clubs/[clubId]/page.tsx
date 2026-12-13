@@ -113,7 +113,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                       <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
                         Discussion
                       </ButtonLink>
-                      <ButtonLink href={`/books/${current.book.id}`} size="sm" variant="secondary">
+                      <ButtonLink href={`/books/${current.book.id}#log`} size="sm" variant="secondary">
                         {myProgress ? "Log progress" : "Start reading"}
                       </ButtonLink>
                       {isAdmin && (

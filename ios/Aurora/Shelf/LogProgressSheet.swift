@@ -128,6 +128,14 @@ struct LogProgressSheet: View {
                     Text("Your clubs see discussion up to this point.")
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                if entry.status != "finished" {
+                    Section {
+                        Button("I finished the book", systemImage: "checkmark.circle", action: finish)
+                            .disabled(isSaving)
+                    } footer: {
+                        Text("Marks it read today. No page or time needed.")
+                    }
+                }
             }
             .navigationTitle("Log progress")
             .navigationBarTitleDisplayMode(.inline)
@@ -156,24 +164,64 @@ struct LogProgressSheet: View {
 
     // MARK: - Inputs
 
+    /// The percent as typed digits, kept between 0 and 100.
+    private var percentText: Binding<String> {
+        Binding(
+            get: { percent > 0 ? String(Int(percent.rounded())) : "" },
+            set: { percent = min(100, max(0, Double($0.filter(\.isNumber).prefix(3)) ?? 0)) }
+        )
+    }
+
+    /// Where page logging counts on from: the reader's last position in pages of their copy.
+    private var fromPage: Int? {
+        guard let total = Int(totalPagesText.trimmingCharacters(in: .whitespaces)) ?? entry.totalPages, total > 0, entry.progressPercent > 0 else { return nil }
+        return Int((entry.progressPercent / 100 * Double(total)).rounded())
+    }
+
+    private func addPages(_ step: Int) {
+        let typed = Int(pageText.trimmingCharacters(in: .whitespaces))
+        var next = (typed ?? fromPage ?? 0) + step
+        if let total = Int(totalPagesText.trimmingCharacters(in: .whitespaces)), total > 0 { next = min(total, next) }
+        pageText = String(next)
+    }
+
     @ViewBuilder private var inputs: some View {
         switch mode {
         case .percent:
             Section {
-                HStack {
-                    Text("\(Int(percent.rounded()))%").font(Theme.display(28)).monospacedDigit()
-                    Slider(value: $percent, in: 0 ... 100, step: 1)
+                HStack(spacing: 4) {
+                    // Type the number your e-reader shows, or drag.
+                    TextField("0", text: percentText)
+                        .keyboardType(.numberPad)
+                        .font(Theme.display(28))
+                        .monospacedDigit()
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 64)
+                        .accessibilityLabel("Percent read")
+                    Text("%").font(Theme.display(28)).foregroundStyle(Theme.inkMuted)
+                    Slider(value: $percent, in: 0 ... 100, step: 1).padding(.leading, 8)
                 }
+            } footer: {
+                Text("Type the percent your e-reader shows, or drag.")
             }
         case .page:
             Section {
                 HStack {
-                    TextField("Page", text: $pageText).keyboardType(.numberPad)
+                    TextField(fromPage.map(String.init) ?? "Page", text: $pageText).keyboardType(.numberPad)
                     Text("of").foregroundStyle(Theme.inkMuted)
                     TextField("Pages", text: $totalPagesText).keyboardType(.numberPad)
                 }
+                HStack(spacing: 8) {
+                    ForEach([10, 25, 50], id: \.self) { step in
+                        Button("+\(step)") { addPages(step) }
+                            .buttonStyle(.smallPill)
+                            .accessibilityLabel("Add \(step) pages")
+                    }
+                    Spacer(minLength: 0)
+                }
             } footer: {
-                Text("The page you're on, and how many pages your copy has.")
+                Text(fromPage.map { "You were on page \($0). Type the page you're on now, or add to it." }
+                    ?? "The page you're on, and how many pages your copy has.")
             }
         case .timeLeft, .timeListened:
             Section {
@@ -394,6 +442,21 @@ struct LogProgressSheet: View {
                 }
                 isSaving = false
             }
+        }
+    }
+
+    private func finish() {
+        isSaving = true
+        error = nil
+        Task {
+            do {
+                try await api.finishToday(entry)
+                await onSaved()
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+            }
+            isSaving = false
         }
     }
 

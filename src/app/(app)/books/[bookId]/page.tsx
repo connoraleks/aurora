@@ -241,6 +241,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                   progressUnit={settings.progress_unit}
                   chapters={chapterData.chapters}
                   bookAudioSeconds={chapterData.lists.audioSeconds}
+                  lastPage={events.find((e) => e.page != null)?.page ?? null}
                 />
               </CardBody>
             </Card>

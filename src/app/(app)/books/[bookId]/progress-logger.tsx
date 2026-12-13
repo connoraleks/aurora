@@ -10,7 +10,7 @@ import { formatDuration, toClock, type ProgressMode, type ReadingFormat } from "
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
-import { logProgressAction, type FormState } from "../actions";
+import { logProgressAction, updateShelfAction, type FormState } from "../actions";
 
 const FORMATS: { value: ReadingFormat; label: string }[] = [
   { value: "physical", label: "Paper" },
@@ -90,6 +90,7 @@ export function ProgressLogger({
   progressUnit = "page",
   chapters = [],
   bookAudioSeconds = null,
+  lastPage = null,
 }: {
   shelf: ShelfEntry;
   bookPageCount: number | null;
@@ -99,6 +100,8 @@ export function ProgressLogger({
   chapters?: Chapter[];
   /** Runtime of the audiobook edition the chapter times belong to. */
   bookAudioSeconds?: number | null;
+  /** The page of the reader's latest log, to count on from. */
+  lastPage?: number | null;
 }) {
   const [format, setFormat] = useState<ReadingFormat>(shelf.format ?? "physical");
   const [mode, setMode] = useState<LogMode>(preferredProgressMode(shelf.format, progressUnit));
@@ -107,6 +110,7 @@ export function ProgressLogger({
   const [prefillKey, setPrefillKey] = useState(0);
   const [reading, setReading] = useState<"idle" | "busy" | string>("idle");
   const fileRef = useRef<HTMLInputElement>(null);
+  const [pageText, setPageText] = useState("");
   const [chapterIndex, setChapterIndex] = useState<number>(prefill?.chapterIndex ?? 0);
   const [chapterTimeKind, setChapterTimeKind] = useState<"in" | "left">("in");
 
@@ -117,6 +121,14 @@ export function ProgressLogger({
   }
 
   const totalPages = shelf.total_pages ?? bookPageCount;
+  // Where page logging counts on from: the last logged page, else worked out from the percent.
+  const fromPage = lastPage ?? (totalPages && shelf.progress_percent > 0 ? Math.round((shelf.progress_percent / 100) * totalPages) : null);
+
+  function addPages(step: number) {
+    const typed = Number.parseInt(pageText, 10);
+    const next = (Number.isFinite(typed) ? typed : (fromPage ?? 0)) + step;
+    setPageText(String(totalPages ? Math.min(totalPages, next) : next));
+  }
   const totalSeconds = shelf.total_seconds ?? bookAudioSeconds;
   const modes = chapters.length ? [...MODES_FOR[format], { value: "chapter" as const, label: "Chapter" }] : MODES_FOR[format];
   const chapter = chapters[chapterIndex];
@@ -228,12 +240,31 @@ export function ProgressLogger({
       )}
 
       {mode === "page" && (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-          <label htmlFor="position">Page</label>
-          <Input id="position" name="position" inputMode="numeric" required className="w-24" key={`p-${format}`} />
-          <label htmlFor="total">of</label>
-          <Input id="total" name="total" inputMode="numeric" required className="w-24" defaultValue={totalPages ?? ""} />
-          <span>pages in your copy</span>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            <label htmlFor="position">Page</label>
+            <Input
+              id="position"
+              name="position"
+              inputMode="numeric"
+              required
+              className="w-24"
+              value={pageText}
+              onChange={(e) => setPageText(e.target.value)}
+              placeholder={fromPage ? String(fromPage) : undefined}
+            />
+            <label htmlFor="total">of</label>
+            <Input id="total" name="total" inputMode="numeric" required className="w-24" defaultValue={totalPages ?? ""} />
+            <span>pages in your copy</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            {fromPage != null && <span>You were on page {fromPage}.</span>}
+            {[10, 25, 50].map((step) => (
+              <Button key={step} type="button" size="sm" variant="secondary" onClick={() => addPages(step)} aria-label={`Add ${step} pages`}>
+                +{step}
+              </Button>
+            ))}
+          </div>
         </div>
       )}
       {mode === "percent" && (
@@ -376,10 +407,16 @@ export function ProgressLogger({
       {state.error && <Alert tone="danger">{state.error}</Alert>}
       {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
 
-      <div>
-        <Button type="submit" disabled={pending}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" name="intent" value="log" disabled={pending}>
           {pending ? "Saving…" : "Log progress"}
         </Button>
+        {shelf.status !== "finished" && (
+          // Skips the fields above: finishing needs no page or time.
+          <Button type="submit" variant="secondary" name="status" value="finished" formAction={updateShelfAction} formNoValidate>
+            I finished it
+          </Button>
+        )}
       </div>
     </form>
   );

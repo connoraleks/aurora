@@ -270,7 +270,26 @@ struct BookDetailView: View {
                     Button("Log progress") { showsLog = true }
                         .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary))
                 }
-                Chip(text: statusLabel(entry.status))
+                // The status is also where you change it: finished, want to read, didn't finish.
+                Menu {
+                    statusButtons(entry)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(statusLabel(entry.status))
+                        Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Theme.surface))
+                    .overlay(Capsule().stroke(Theme.line))
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    .padding(.vertical, -6)
+                }
+                .accessibilityLabel("Status: \(statusLabel(entry.status))")
+                .accessibilityHint("Changes the status")
             }
             if entry.status == "finished" {
                 Text(FinishDateSheet.describe(entry.finishedOn))
@@ -301,6 +320,13 @@ struct BookDetailView: View {
                 ? "Log pages, percent, audiobook time or a chapter."
                 : "Reading in the app logs itself. Listening or reading a paper copy too? Log it here, and the book opens at the furthest spot.")
                 .font(.caption).foregroundStyle(Theme.inkFaint)
+            Button("I finished it", systemImage: "checkmark") {
+                Task {
+                    await perform($error) { try await api.finishToday(entry) }
+                    await shelf.refresh()
+                }
+            }
+            .buttonStyle(.smallPill)
         }
         .glassPanel()
     }

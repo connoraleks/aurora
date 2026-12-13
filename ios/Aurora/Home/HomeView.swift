@@ -190,7 +190,7 @@ struct HomeView: View {
             Overline("Nothing on the go")
             Text("Add what you're reading now. Paper, Kindle and audiobooks all count; you log progress as you go.")
                 .foregroundStyle(Theme.inkMuted)
-            Button("Add a book") { links.pending = .shelf }
+            Button("Add a book") { links.pending = .findBook }
                 .buttonStyle(.pill)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
