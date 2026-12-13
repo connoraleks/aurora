@@ -18,10 +18,16 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// The reader's own shelf entry behind an item, for the long-press book menu (nil on
     /// someone else's bookcase: no menu).
     var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
-    /// Custom order (your Library or a custom shelf): a book dropped on another takes its
-    /// place. Gets the section it was dropped in; nil for a section that can't be arranged.
-    var reorder: ((Item, Bookcase.Section<Item>, [URL]) -> Bool)?
-    var canArrange: (Bookcase.Section<Item>) -> Bool = { _ in true }
+    /// A book dropped on another (your Library): rearrange (Custom order), stack (`held`: it
+    /// hovered there a moment first, like iPhone folders) or move to that section.
+    var dropOnBook: ((_ target: Item, _ section: Bookcase.Section<Item>, _ urls: [URL], _ held: Bool) -> Bool)?
+    /// Which sections' books take drops, and whether holding over one stacks.
+    var takesBookDrops: (Bookcase.Section<Item>) -> Bool = { _ in true }
+    var holdToStack: (Bookcase.Section<Item>) -> Bool = { _ in false }
+    /// Your Library: a section's tiles with stacks folded in (nil: books only).
+    var stackItems: ((Bookcase.Section<Item>) -> [Bookcase.SectionItem<Item>])?
+    /// A book dropped on a stack tile: add it.
+    var dropOnStack: ((_ stack: UUID, _ urls: [URL]) -> Bool)?
     /// Select mode: taps pick books (by id) instead of opening them.
     var selection: Binding<Set<UUID>>?
     /// Your own Library: a book dropped on a status or year section moves there.
@@ -59,10 +65,16 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         }
                 } else {
                     VStack(spacing: 0) {
-                        ForEach(section.entries) { item in
-                            bookLink(item, in: section) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
-                                .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
-                            if item.id != section.entries.last?.id || !section.missing.isEmpty { RowDivider() }
+                        let tiles = items(section)
+                        ForEach(tiles) { tile in
+                            switch tile {
+                            case .book(let item):
+                                bookLink(item, in: section) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
+                                    .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
+                            case .stack(let id, let name, let entries):
+                                stackLink(id) { StackRow(name: name, entries: entries, image: localCover) }
+                            }
+                            if tile.id != tiles.last?.id || !section.missing.isEmpty { RowDivider() }
                         }
                         ForEach(section.missing) { book in
                             NavigationLink(value: BookRoute(bookId: book.id)) {
@@ -107,17 +119,40 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 .buttonStyle(.plain)
                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
-                .modifier(ReorderDropTarget(enabled: reorder != nil && canArrange(section)) { urls in reorder?(item, section, urls) ?? false })
+                .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), holdToStack: holdToStack(section)) { urls, held in
+                    dropOnBook?(item, section, urls, held) ?? false
+                })
+        }
+    }
+
+    private func items(_ section: Bookcase.Section<Item>) -> [Bookcase.SectionItem<Item>] {
+        stackItems?(section) ?? section.entries.map { .book($0) }
+    }
+
+    /// A stack tile: opens the stack; takes a book from its section dropped on it.
+    @ViewBuilder
+    private func stackLink<Content: View>(_ id: UUID, @ViewBuilder label: () -> Content) -> some View {
+        if selection != nil {
+            label().opacity(0.4)
+        } else {
+            NavigationLink(value: StackRoute(id: id)) { label() }
+                .buttonStyle(.plain)
+                .modifier(StackDropTarget(enabled: dropOnStack != nil) { urls in dropOnStack?(id, urls) ?? false })
         }
     }
 
     @ViewBuilder
     private func coverGrid(_ section: Bookcase.Section<Item>, numbered: Bool = false) -> some View {
         let tiles = Group {
-            ForEach(section.entries) { item in
-                bookLink(item, in: section) {
-                    CoverTile(item: item, image: localCover(item), inApp: inApp(item),
-                              number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil)
+            ForEach(items(section)) { tile in
+                switch tile {
+                case .book(let item):
+                    bookLink(item, in: section) {
+                        CoverTile(item: item, image: localCover(item), inApp: inApp(item),
+                                  number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil)
+                    }
+                case .stack(let id, let name, let entries):
+                    stackLink(id) { StackTile(name: name, entries: entries, image: localCover) }
                 }
             }
             ForEach(section.missing) { book in
@@ -146,9 +181,79 @@ private struct SelectionMark: View {
     }
 }
 
-/// A cover (or row) that takes another book dropped on it, to arrange a custom shelf. Shows
-/// a bar on its leading edge while a book hovers over it.
-private struct ReorderDropTarget: ViewModifier {
+/// Opens one stack of your Library (StackView).
+struct StackRoute: Hashable { let id: UUID }
+
+/// How long a cover must hover over another before letting go stacks them (iPhone folders).
+private let holdToStackDelay: Duration = .milliseconds(700)
+
+/// A cover (or row) that takes another book dropped on it: a quick drop rearranges (a bar
+/// on its leading edge); holding there a moment lifts it to stack the two.
+private struct BookDropTarget: ViewModifier {
+    let enabled: Bool
+    let holdToStack: Bool
+    let drop: ([URL], _ held: Bool) -> Bool
+    @State private var targeted = false
+    @State private var held = false
+    @State private var holdTask: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .overlay(alignment: .leading) {
+                    if targeted && !held {
+                        Capsule().fill(Theme.accent).frame(width: 4).offset(x: -9).padding(.vertical, 4)
+                            .transition(.opacity)
+                    }
+                }
+                .overlay {
+                    if held {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(Theme.accent, lineWidth: 3)
+                            .padding(-4)
+                            .transition(.opacity)
+                    }
+                }
+                .scaleEffect(held ? 1.08 : targeted ? 0.96 : 1)
+                .animation(.snappy(duration: 0.18), value: targeted)
+                .animation(.snappy(duration: 0.18), value: held)
+                .dropDestination(for: URL.self) { urls, _ in
+                    let wasHeld = held
+                    stopHold()
+                    return drop(urls, wasHeld)
+                } isTargeted: { on in
+                    targeted = on
+                    if on {
+                        UISelectionFeedbackGenerator().selectionChanged()
+                        if holdToStack { startHold() }
+                    } else {
+                        stopHold()
+                    }
+                }
+        } else {
+            content
+        }
+    }
+
+    private func startHold() {
+        holdTask?.cancel()
+        holdTask = Task { @MainActor in
+            try? await Task.sleep(for: holdToStackDelay)
+            guard !Task.isCancelled, targeted else { return }
+            held = true
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
+    }
+
+    private func stopHold() {
+        holdTask?.cancel()
+        holdTask = nil
+        held = false
+    }
+}
+
+/// A stack tile that takes a book dropped on it.
+private struct StackDropTarget: ViewModifier {
     let enabled: Bool
     let drop: ([URL]) -> Bool
     @State private var targeted = false
@@ -156,13 +261,7 @@ private struct ReorderDropTarget: ViewModifier {
     func body(content: Content) -> some View {
         if enabled {
             content
-                .overlay(alignment: .leading) {
-                    if targeted {
-                        Capsule().fill(Theme.accent).frame(width: 4).offset(x: -9).padding(.vertical, 4)
-                            .transition(.opacity)
-                    }
-                }
-                .scaleEffect(targeted ? 0.96 : 1)
+                .scaleEffect(targeted ? 1.08 : 1)
                 .animation(.snappy(duration: 0.18), value: targeted)
                 .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { on in
                     targeted = on
@@ -171,6 +270,66 @@ private struct ReorderDropTarget: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// A stack in the Library: its first covers fanned out, its name and how many books.
+private struct StackTile<Item: BookcaseItem>: View {
+    let name: String
+    let entries: [Item]
+    let image: (Item) -> UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack {
+                let shown = Array(entries.prefix(3))
+                ForEach(Array(shown.enumerated().reversed()), id: \.element.id) { i, item in
+                    let back = CGFloat(i)
+                    BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image(item), url: item.bookcaseCoverURL)
+                        .scaleEffect(1 - back * 0.05)
+                        .rotationEffect(.degrees(Double(back) * 4))
+                        .offset(x: back * 6, y: back * -5)
+                        .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                }
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 4)
+                Text("\(entries.count)").font(.caption2).foregroundStyle(Theme.inkFaint)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Stack \(name), \(Bookcase.countLabel(entries.count))")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+private struct StackRow<Item: BookcaseItem>: View {
+    let name: String
+    let entries: [Item]
+    let image: (Item) -> UIImage?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack(alignment: .leading) {
+                ForEach(Array(entries.prefix(3).enumerated().reversed()), id: \.element.id) { i, item in
+                    BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image(item), url: item.bookcaseCoverURL, width: 40)
+                        .rotationEffect(.degrees(Double(i - 1) * 4))
+                        .offset(x: CGFloat(i) * 6)
+                }
+            }
+            .frame(width: 56, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(Theme.display(17)).foregroundStyle(Theme.ink).lineLimit(2)
+                Text("Stack of \(Bookcase.countLabel(entries.count))").font(.caption).foregroundStyle(Theme.inkMuted)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.inkFaint)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

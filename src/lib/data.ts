@@ -266,6 +266,8 @@ export interface ShelfEntry {
   series_position?: number | null;
   /** Your own place for it within its Library section (0 = not placed). */
   library_position?: number;
+  /** The stack it's grouped into in your Library, if any. */
+  stack_id?: string | null;
 }
 
 /** Shows a club's cover art (club_books.cover_url) in place of the book's. */
@@ -392,7 +394,34 @@ export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> 
   const rows = ((data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((row) =>
     withOwnCover({ ...row, progress_percent: Number(row.progress_percent) }),
   );
-  return withLibraryOrder(supabase, viewer.id, await withSeriesFixes(supabase, viewer.id, rows));
+  return withStackIds(
+    supabase,
+    viewer.id,
+    await withLibraryOrder(supabase, viewer.id, await withSeriesFixes(supabase, viewer.id, rows)),
+  );
+}
+
+/** Which stack each of your books is in (a separate query, safe before the column exists). */
+async function withStackIds<T extends { id: string }>(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  rows: T[],
+): Promise<(T & { stack_id?: string | null })[]> {
+  if (!rows.length) return rows;
+  const { data, error } = await supabase.from("user_books").select("id, stack_id").eq("user_id", userId).not("stack_id", "is", null);
+  if (error || !data?.length) return rows;
+  const stacked = new Map(data.map((r) => [r.id as string, r.stack_id as string]));
+  return rows.map((r) => (stacked.has(r.id) ? { ...r, stack_id: stacked.get(r.id) } : r));
+}
+
+/** Your stacks' names by id (books grouped like iPhone folders in your Library). */
+export async function getMyStacks(): Promise<Record<string, string>> {
+  const viewer = await getViewer();
+  if (!viewer) return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("book_stacks").select("id, name").eq("user_id", viewer.id);
+  if (error) return {};
+  return Object.fromEntries((data ?? []).map((r) => [r.id as string, r.name as string]));
 }
 
 /**

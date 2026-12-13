@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   addBooksToShelfAction,
   moveBooksAction,
@@ -8,6 +8,7 @@ import {
   reorderLibraryAction,
   reorderShelfBooksAction,
   reorderShelvesAction,
+  stackBooksAction,
   toggleShelfBookAction,
 } from "@/app/(app)/shelf/actions";
 import { sectionDrop, type BookcaseStatus, type SectionDrop } from "@/domain/bookcase";
@@ -26,6 +27,8 @@ export interface DragBook {
   bookId: string;
   status: string;
   finishedOn?: string | null;
+  /** The stack it's in (a lone member shows as a book), if any. */
+  stackId?: string | null;
 }
 
 interface LibraryState {
@@ -38,6 +41,8 @@ interface LibraryState {
   toast: (text: string) => void;
   /** Ask for the day a dropped book was read. */
   pickDate: (book: DragBook, suggested: string) => void;
+  /** Library section of each book shown (entry id -> section key), for stacking. */
+  sectionOf: Record<string, string>;
 }
 
 const Ctx = createContext<LibraryState | null>(null);
@@ -69,8 +74,10 @@ export function readDrag(event: React.DragEvent): DragBook | null {
 export function LibraryProvider({
   children,
   shelves,
+  sectionOf = {},
 }: {
   children: React.ReactNode;
+  sectionOf?: Record<string, string>;
   shelves: { id: string; name: string }[];
 }) {
   const [dragging, setDragging] = useState<DragBook | null>(null);
@@ -116,8 +123,9 @@ export function LibraryProvider({
         }),
       toast: setMessage,
       pickDate: (book, suggested) => setDating({ book, suggested }),
+      sectionOf,
     }),
-    [dragging, selecting, selected],
+    [dragging, selecting, selected, sectionOf],
   );
 
   return (
@@ -213,7 +221,18 @@ export interface Arrange {
   shelfId: string | null;
 }
 
-/** Wraps one book tile: makes it draggable, a reorder target (Custom order), and selectable. */
+/** How long a cover must hover over another before letting go stacks them (iPhone folders). */
+const HOLD_TO_STACK_MS = 700;
+
+/** Whether two books sit in the same Library section, so they can be stacked. */
+function sameSection(lib: LibraryState, a: string | undefined, b: string): boolean {
+  return !!a && a !== b && lib.sectionOf[a] != null && lib.sectionOf[a] === lib.sectionOf[b];
+}
+
+/**
+ * Wraps one book tile: makes it draggable, a reorder target (Custom order), a stack target
+ * (hold another cover over it, then let go), and selectable.
+ */
 export function LibraryBook({
   book,
   arrange,
@@ -225,16 +244,29 @@ export function LibraryBook({
 }) {
   const lib = useLibrary();
   const [over, setOver] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [, start] = useTransition();
   if (!lib) return <>{children}</>;
   const on = lib.selected.has(book.entryId);
-  // Only a book from the same section (or shelf) is rearranged here; one from another
-  // section passes through to this section, which moves it.
+  // Only a book from the same section (or shelf) is rearranged or stacked here; one from
+  // another section passes through to this section, which moves it.
   const arranging = (entryId: string | undefined) => !!arrange && !!entryId && arrange.ids.includes(entryId);
+  const stacking = (entryId: string | undefined) => sameSection(lib, entryId, book.entryId);
+  const stopHold = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setHolding(false);
+  };
 
   return (
     <div
-      className={cn("relative transition", over && "scale-95", lib.selecting && !on && "opacity-60")}
+      className={cn(
+        "relative transition",
+        over && !holding && "scale-95",
+        holding && "scale-110 rounded-xl ring-4 ring-accent/60",
+        lib.selecting && !on && "opacity-60",
+      )}
       onDragStart={(e) => {
         if (lib.selecting) return e.preventDefault();
         e.dataTransfer.setData(MIME, JSON.stringify(book));
@@ -243,19 +275,43 @@ export function LibraryBook({
       }}
       onDragEnd={() => lib.setDragging(null)}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(MIME) && arranging(lib.dragging?.entryId) && lib.dragging?.entryId !== book.entryId) {
-          e.preventDefault();
-          setOver(true);
-        }
+        const id = lib.dragging?.entryId;
+        if (!e.dataTransfer.types.includes(MIME) || id === book.entryId) return;
+        const canStack = stacking(id);
+        if (!arranging(id) && !canStack) return;
+        e.preventDefault();
+        setOver(true);
+        if (canStack && !timer.current && !holding) timer.current = setTimeout(() => setHolding(true), HOLD_TO_STACK_MS);
       }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
         setOver(false);
+        stopHold();
+      }}
+      onDrop={(e) => {
+        const held = holding;
+        setOver(false);
+        stopHold();
         const moved = readDrag(e);
-        if (!arrange || !moved || !arranging(moved.entryId)) return;
+        if (!moved || moved.entryId === book.entryId) return;
+        if (held && stacking(moved.entryId)) {
+          e.preventDefault();
+          lib.setDragging(null);
+          start(async () => {
+            const { ok } = await stackBooksAction(
+              form({ entryIds: JSON.stringify([book.entryId, moved.entryId]), stackId: book.stackId ?? "" }),
+            );
+            lib.toast(ok ? "Stacked" : "Couldn't stack those. Try again.");
+          });
+          return;
+        }
+        if (!arrange || !arranging(moved.entryId)) {
+          // Same section but no Custom order: nothing to do (and nothing for the section to do).
+          if (stacking(moved.entryId)) e.preventDefault();
+          return;
+        }
         e.preventDefault();
         lib.setDragging(null);
-        if (moved.entryId === book.entryId) return;
         const order = arrange.ids;
         const from = order.indexOf(moved.entryId);
         const target = order.indexOf(book.entryId);
@@ -277,7 +333,7 @@ export function LibraryBook({
         lib.toggle(book.entryId);
       }}
     >
-      {over && <span aria-hidden className="absolute -left-2 top-1 bottom-1 w-1 rounded-full bg-accent" />}
+      {over && !holding && <span aria-hidden className="absolute -left-2 top-1 bottom-1 w-1 rounded-full bg-accent" />}
       {children}
       {lib.selecting && (
         <span
@@ -290,6 +346,50 @@ export function LibraryBook({
           {on ? "✓" : ""}
         </span>
       )}
+    </div>
+  );
+}
+
+/** A stack tile in your Library: drop a cover from the same section on it to add it. */
+export function StackDropTarget({
+  stackId,
+  memberId,
+  children,
+}: {
+  stackId: string;
+  /** Any book in the stack, to tell its section. */
+  memberId: string;
+  children: React.ReactNode;
+}) {
+  const lib = useLibrary();
+  const [over, setOver] = useState(false);
+  const [, start] = useTransition();
+  if (!lib) return <>{children}</>;
+  return (
+    <div
+      className={cn("relative transition", over && "scale-105 rounded-xl ring-4 ring-accent/60")}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes(MIME) || !sameSection(lib, lib.dragging?.entryId, memberId)) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        setOver(false);
+        const moved = readDrag(e);
+        if (!moved || !sameSection(lib, moved.entryId, memberId)) return;
+        e.preventDefault();
+        lib.setDragging(null);
+        if (moved.stackId === stackId) return;
+        start(async () => {
+          const { ok } = await stackBooksAction(form({ entryIds: JSON.stringify([moved.entryId]), stackId }));
+          lib.toast(ok ? "Added to the stack" : "Couldn't add it. Try again.");
+        });
+      }}
+    >
+      {children}
     </div>
   );
 }
@@ -370,6 +470,21 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
           ))}
         </select>
       )}
+      <button
+        type="button"
+        disabled={count < 2 || pending}
+        onClick={() => {
+          const sections = new Set(ids.map((id) => lib.sectionOf[id]));
+          if (sections.size !== 1 || sections.has(undefined as never)) {
+            lib.toast("Pick books from one section to stack them.");
+            return;
+          }
+          run(stackBooksAction, {}, `Stacked ${n}`);
+        }}
+        className="h-10 rounded-full px-3 text-sm font-medium text-ink disabled:opacity-50"
+      >
+        Stack
+      </button>
       {confirm ? (
         <button
           type="button"

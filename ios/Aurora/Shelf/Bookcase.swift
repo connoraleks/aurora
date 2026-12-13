@@ -274,3 +274,52 @@ extension Bookcase {
             .map(\.element)
     }
 }
+
+// MARK: - Stacks (mirrors sectionItems, stackName, librarySectionKey in src/domain/bookcase.ts)
+
+extension Bookcase {
+    /// One tile of a Library section: a book, or a stack of books grouped like an iPhone folder.
+    enum SectionItem<T: BookcaseItem>: Identifiable {
+        case book(T)
+        case stack(id: UUID, name: String, entries: [T])
+        var id: UUID {
+            switch self {
+            case .book(let e): return e.id
+            case .stack(let id, _, _): return id
+            }
+        }
+    }
+
+    /// A section's books with stacks folded in: a stack of two or more of these books shows as
+    /// one tile where its first book would be. A stack with one book here shows that book.
+    static func sectionItems<T: BookcaseItem>(_ entries: [T], stackOf: [UUID: UUID], names: [UUID: String]) -> [SectionItem<T>] {
+        var members: [UUID: [T]] = [:]
+        for e in entries {
+            if let s = stackOf[e.id], names[s] != nil { members[s, default: []].append(e) }
+        }
+        var items: [SectionItem<T>] = []
+        var placed = Set<UUID>()
+        for e in entries {
+            guard let s = stackOf[e.id], let stack = members[s], stack.count >= 2, let name = names[s] else {
+                items.append(.book(e))
+                continue
+            }
+            if placed.insert(s).inserted { items.append(.stack(id: s, name: name, entries: stack)) }
+        }
+        return items
+    }
+
+    /// A name for a new stack: the series they share, else the author they share, else "Stack".
+    static func stackName<T: BookcaseItem>(_ entries: [T]) -> String {
+        let series = entries.map { SeriesShelf.placement($0.bookcaseSeries)?.name }
+        if let first = series.first, let name = first, series.allSatisfy({ $0 == name }) { return name }
+        let authors = entries.map { $0.bookcaseAuthors.first?.trimmingCharacters(in: .whitespaces) }
+        if let first = authors.first, let name = first, !name.isEmpty, authors.allSatisfy({ $0 == name }) { return name }
+        return "Stack"
+    }
+
+    /// The Library section a book belongs to by status (finished books by year): stacks stay within one.
+    static func librarySectionKey(status: String, finishedOn: String?) -> String {
+        status == "finished" ? "finished-\(finishedOn.map { String($0.prefix(4)) } ?? "undated")" : status
+    }
+}

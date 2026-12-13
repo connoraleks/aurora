@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { validateShelfName } from "@/domain/bookcase";
+import { stackName, validateShelfName, type BookcaseEntry } from "@/domain/bookcase";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface ShelfFormState {
@@ -137,6 +137,58 @@ export async function removeBooksAction(formData: FormData): Promise<{ ok: boole
   refresh();
   revalidatePath("/home");
   return { ok: !error };
+}
+
+/**
+ * Stack books together (drag a cover onto another and hold, or Select → Stack). Into the
+ * stack named by stackId, else the stack the first book (the one dropped on) is already in,
+ * else a new stack named after the series or author they share.
+ */
+export async function stackBooksAction(formData: FormData): Promise<{ ok: boolean; stackId?: string }> {
+  const entryIds = ids(formData);
+  if (entryIds.length < 1) return { ok: false };
+  const supabase = await createClient();
+  let stackId = z.union([z.literal(""), z.uuid()]).catch("").parse(formData.get("stackId") ?? "") || null;
+  let name: string | null = null;
+  if (!stackId) {
+    const { data } = await supabase
+      .from("user_books")
+      .select("id, stack_id, status, rating, finished_on, updated_at, book:books!inner(title, authors, series_name, series_position)")
+      .in("id", entryIds);
+    const rows = (data ?? []) as unknown as (BookcaseEntry & { id: string; stack_id: string | null })[];
+    stackId = rows.find((r) => r.id === entryIds[0])?.stack_id ?? null;
+    name = stackName(rows);
+  }
+  const { data, error } = await supabase.rpc("stack_books", { p_entries: entryIds, p_name: name, p_stack: stackId });
+  refresh();
+  return error ? { ok: false } : { ok: true, stackId: data as string };
+}
+
+/** Take books out of their stack (a stack left with one book comes apart on its own). */
+export async function unstackBooksAction(formData: FormData): Promise<{ ok: boolean }> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("user_books").update({ stack_id: null }).in("id", ids(formData));
+  refresh();
+  return { ok: !error };
+}
+
+/** Rename a stack (from its page). */
+export async function renameStackAction(formData: FormData) {
+  const stackId = z.uuid().parse(formData.get("stackId"));
+  const name = String(formData.get("name") ?? "").trim().slice(0, 60);
+  if (!name) return;
+  const supabase = await createClient();
+  await supabase.from("book_stacks").update({ name }).eq("id", stackId);
+  refresh();
+}
+
+/** Take a whole stack apart; its books stay in your Library. */
+export async function deleteStackAction(formData: FormData) {
+  const stackId = z.uuid().parse(formData.get("stackId"));
+  const supabase = await createClient();
+  await supabase.from("book_stacks").delete().eq("id", stackId);
+  refresh();
+  redirect("/shelf");
 }
 
 /** Save your own order of the books in one Library section (drag a cover onto another). */

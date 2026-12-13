@@ -9,12 +9,12 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { countLabel, filterEntries, parseSort, parseStatus, parseView } from "@/domain/bookcase";
-import { getMyCollections, getMyProfile, getMySeriesGaps, getMySettings, getMyShelf } from "@/lib/data";
+import { getMyCollections, getMyProfile, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { deleteShelfAction } from "./actions";
+import { deleteShelfAction, deleteStackAction, renameStackAction } from "./actions";
 
 // Room for the cover check that runs after the page is sent (see scheduleCoverRefresh).
 export const maxDuration = 60;
@@ -31,12 +31,13 @@ const VISIBILITY_NOTE: Record<string, string> = {
 export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const params = await searchParams;
   const shelfId = typeof params.shelf === "string" ? params.shelf : null;
+  const stackParam = typeof params.stack === "string" ? params.stack : null;
   const sort = parseSort(params.sort, true);
   const view = parseView(params.view);
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const status = parseStatus(params.status);
 
-  const [shelf, collections, me, settings, viewer, supabase, timeZone] = await Promise.all([
+  const [shelf, collections, me, settings, viewer, supabase, timeZone, stacks] = await Promise.all([
     getMyShelf(),
     getMyCollections(),
     getMyProfile(),
@@ -44,7 +45,9 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     getViewer(),
     createClient(),
     getViewerTimeZone(),
+    getMyStacks(),
   ]);
+  const openStack = stackParam && stacks[stackParam] != null ? { id: stackParam, name: stacks[stackParam] } : null;
   const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
   await scheduleCoverRefresh(supabase, viewer?.id);
   // "+ Add" slots for books of your series you don't have yet.
@@ -125,7 +128,46 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             toolbarExtra={<NewShelfForm />}
             menus
             missing={gaps}
+            stacks={stacks}
+            stackId={openStack?.id ?? null}
           />
+          {openStack && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Stack “{openStack.name}”</CardTitle>
+              </CardHeader>
+              <CardBody className="flex flex-col gap-4">
+                <p className="text-sm text-ink-muted">
+                  Drag a cover onto another to rearrange the stack. To take a book out, right-click it (or tap ⋯) and choose
+                  Take out of stack. <Link href="/shelf" className="font-medium text-ink underline underline-offset-2">Back to your library</Link>
+                </p>
+                <form action={renameStackAction} className="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="stackId" value={openStack.id} />
+                  <label className="flex flex-col gap-1 text-sm">
+                    <span className="text-ink-muted">Name</span>
+                    <input
+                      key={openStack.name}
+                      name="name"
+                      defaultValue={openStack.name}
+                      maxLength={60}
+                      required
+                      className="h-10 rounded-xl border border-line bg-transparent px-3 text-base text-ink"
+                    />
+                  </label>
+                  <Button type="submit" size="sm" variant="secondary">
+                    Rename
+                  </Button>
+                </form>
+                <form action={deleteStackAction} className="border-t border-line pt-4">
+                  <input type="hidden" name="stackId" value={openStack.id} />
+                  <p className="mb-2 text-sm text-ink-muted">Unstacking keeps every book in your library.</p>
+                  <Button type="submit" size="sm" variant="ghost">
+                    Unstack all
+                  </Button>
+                </form>
+              </CardBody>
+            </Card>
+          )}
           {selected && (
             <Card>
               <CardHeader>
