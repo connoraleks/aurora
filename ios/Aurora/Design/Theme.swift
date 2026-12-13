@@ -130,7 +130,7 @@ extension View {
     /// is only as wide as the spinner, which left a thin strip of backdrop while pages loaded.
     func ambientBackground(cover: UIImage? = nil) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ambientBackground(cover: cover)
+            .background(AmbientBackground(cover: cover))
     }
 }
 

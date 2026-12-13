@@ -116,25 +116,33 @@ export async function resolveReportAction(formData: FormData) {
   revalidatePath(`/clubs/${p.clubId}/reports`);
 }
 
-const cheerSchema = z.object({
-  eventId: z.coerce.number().int().positive(),
-  cheer: z.enum(CHEERS),
-  on: z.enum(["true", "false"]),
-});
+const cheerSchema = z
+  .object({
+    eventId: z.coerce.number().int().positive().optional(),
+    achievementId: z.coerce.number().int().positive().optional(),
+    cheer: z.enum(CHEERS),
+    on: z.enum(["true", "false"]),
+  })
+  .refine((v) => (v.eventId === undefined) !== (v.achievementId === undefined));
 
-/** Gives or takes back a cheer on a friend's progress. RLS decides whose progress you can cheer. */
+/**
+ * Gives or takes back a cheer on a friend's progress or new achievement. RLS decides whose
+ * you can cheer.
+ */
 export async function toggleCheerAction(formData: FormData) {
-  const { eventId, cheer, on } = cheerSchema.parse(Object.fromEntries(formData));
+  const { eventId, achievementId, cheer, on } = cheerSchema.parse(Object.fromEntries(formData));
+  const column = eventId !== undefined ? "progress_event_id" : "user_achievement_id";
+  const subject = eventId ?? achievementId!;
   const supabase = await createClient();
   if (on === "true") {
-    const { error } = await supabase.from("cheers").insert({ progress_event_id: eventId, emoji: cheer });
+    const { error } = await supabase.from("cheers").insert({ [column]: subject, emoji: cheer });
     // Already cheered (double tap) is fine.
     if (error && error.code !== "23505") throw new Error("Couldn't send that cheer.");
   } else {
     const { data: claims } = await supabase.auth.getClaims();
     const me = claims?.claims?.sub;
     if (!me) return;
-    await supabase.from("cheers").delete().eq("progress_event_id", eventId).eq("emoji", cheer).eq("from_user", me);
+    await supabase.from("cheers").delete().eq(column, subject).eq("emoji", cheer).eq("from_user", me);
   }
   refresh();
 }

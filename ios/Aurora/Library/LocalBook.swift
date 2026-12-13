@@ -36,9 +36,38 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// The shelf percent last compared with this file, so each new value counts once.
     var lastNotedShelfPercent: Double?
 
+    /// Set for comics (CBZ, CBR converted at import, or PDF), read as page images by the
+    /// comic reader. Nil for EPUBs.
+    var comic: LocalComic?
+
+    var isComic: Bool { comic != nil }
+
     var authorLine: String {
         authors.isEmpty ? "Unknown author" : authors.joined(separator: ", ")
     }
 
     var isLinked: Bool { shelfEntryId != nil }
+}
+
+/// A comic file's own facts and where the reader is in it.
+struct LocalComic: Codable, Hashable {
+    var pageCount: Int
+    /// The page showing (0-based); with two pages side by side, the later one.
+    var page: Int = 0
+    /// Read right to left (manga). From the file's ComicInfo, or the reader's choice.
+    var rightToLeft = false
+    /// "pdf" or "zip".
+    var format: String
+    var series: String?
+    var number: String?
+
+    /// A PDF can be anything; a comic archive is a comic.
+    var isComicArchive: Bool { format != "pdf" }
+
+    /// The Book Worms kind to give it when it's added from the file.
+    var suggestedKind: ComicKind? {
+        guard isComicArchive else { return nil }
+        if rightToLeft { return .manga }
+        return number == nil ? .collected : .issue
+    }
 }

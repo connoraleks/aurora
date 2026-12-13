@@ -4,7 +4,7 @@
  * file only says how each one reads. The iPhone app mirrors it in Achievements.swift.
  */
 
-export type AchievementCategory = "milestones" | "range" | "hidden";
+export type AchievementCategory = "milestones" | "range" | "social" | "hidden";
 
 export interface AchievementCopy {
   name: string;
@@ -33,7 +33,22 @@ export const ACHIEVEMENTS: Record<string, AchievementCopy> = {
   time_traveller: { name: "Time traveller", glyph: "∞", goal: () => "Finish a book first published before 1900" },
   series_finisher: { name: "Series finisher", glyph: "≡", goal: () => "Finish every book in a series" },
   back_for_more: { name: "Back for more", glyph: "↺", goal: () => "Read a book again, start to finish" },
+  explorer: { name: "Explorer", glyph: "✈", goal: (t) => `Finish books in ${n(t)} different genres` },
   critic: { name: "Critic", glyph: "✎", goal: (t) => (t === 1 ? "Write your first review" : `Write ${plural(t, "review")}`) },
+  cheerleader: { name: "Cheerleader", glyph: "♥", goal: (t) => `Cheer your friends on ${plural(t, "time")}` },
+  crowd_favourite: { name: "Crowd favourite", glyph: "❀", goal: (t) => `Get ${plural(t, "cheer")} from friends` },
+  ready_for_book_club: { name: "Ready for book club", glyph: "☕", goal: () => "Finish the club read before the meeting" },
+  perfect_attendance: {
+    name: "Perfect attendance",
+    glyph: "✓",
+    goal: (t) => `Say you're going and finish the club read for ${plural(t, "meeting")}`,
+  },
+  conversation_starter: { name: "Conversation starter", glyph: "❝", goal: (t) => `Start ${plural(t, "discussion")} that get a reply` },
+  matchmaker: { name: "Matchmaker", glyph: "⚭", goal: () => "A book from your club's wishlist overlap wins the vote" },
+  kingmaker: { name: "Kingmaker", glyph: "♛", goal: () => "Nominate the book that wins a club vote" },
+  recruiter: { name: "Recruiter", glyph: "✉", goal: () => "Invite someone who joins your club and shelves a book" },
+  buddy_read: { name: "Buddy read", glyph: "⚯", goal: () => "Finish a book within a week of a friend" },
+  founding_member: { name: "Founding member", glyph: "⌂", goal: () => "Join a club in its first month and stay a year" },
   night_owl: { name: "Night owl", glyph: "☾", goal: () => "Read between midnight and 4 am" },
   early_bird: { name: "Early bird", glyph: "☀", goal: () => "Read between 4 and 6 am" },
   weekend_binge: { name: "Weekend binge", glyph: "✺", goal: (t) => `Read ${n(t)} pages over one weekend` },
@@ -45,6 +60,7 @@ export const ACHIEVEMENTS: Record<string, AchievementCopy> = {
 export const CATEGORY_TITLES: Record<AchievementCategory, string> = {
   milestones: "Milestones",
   range: "Range",
+  social: "Friends and clubs",
   hidden: "Surprises",
 };
 
@@ -144,11 +160,14 @@ export function showcase(views: readonly AchievementView[], count = 3): Achievem
     .slice(0, count);
 }
 
-/** The achievement closest to its next level, for an "almost there" nudge. */
-export function nearest(views: readonly AchievementView[]): AchievementView | null {
+/**
+ * The achievement closest to its next level, for an "almost there" nudge. Only counts ones at
+ * least `minFraction` of the way, so the nudge means something.
+ */
+export function nearest(views: readonly AchievementView[], minFraction = 0): AchievementView | null {
   let best: AchievementView | null = null;
   for (const v of views) {
-    if (!v.next || v.next.fraction <= 0 || v.next.fraction >= 1 || v.category === "hidden") continue;
+    if (!v.next || v.next.fraction <= 0 || v.next.fraction < minFraction || v.next.fraction >= 1 || v.category === "hidden") continue;
     if (!best || v.next.fraction > best.next!.fraction) best = v;
   }
   return best;

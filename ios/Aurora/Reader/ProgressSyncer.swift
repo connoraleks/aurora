@@ -36,7 +36,7 @@ final class ProgressSyncer {
     func setPlace() async throws {
         guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
         let percent = book.percent
-        try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: book.chapter)
+        try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: book.chapter, page: Self.page(book))
         lastError = nil
         library.update(bookId) {
             $0.lastSyncedPercent = percent
@@ -45,16 +45,22 @@ final class ProgressSyncer {
         }
     }
 
+    /// Comics send the page too (1-based), so "page 12 of 24" shows on the website.
+    private static func page(_ book: LocalBook) -> Int? {
+        book.comic.map { $0.page + 1 }
+    }
+
     private func send() {
         guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
 
         let percent = book.percent
         let chapter = book.chapter
+        let page = Self.page(book)
         inFlight = true
         Task {
             defer { inFlight = false }
             do {
-                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter)
+                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page)
                 lastError = nil
                 library.update(bookId) {
                     $0.lastSyncedPercent = percent

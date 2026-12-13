@@ -350,3 +350,62 @@ extension View {
         modifier(AchievementUnlockOverlay(api: api, trigger: trigger))
     }
 }
+
+/// "Ana earned Doorstopper" in the friends timeline, with cheers underneath.
+struct AchievementActivityRow<Below: View>: View {
+    let item: AchievementFeedItem
+    @ViewBuilder var below: () -> Below
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            AchievementStamp(symbol: Achievements.copy(for: item.key).symbol, tone: item.tone, size: 34)
+            VStack(alignment: .leading, spacing: 8) {
+                NavigationLink(value: PersonRoute(username: item.user.username)) {
+                    (Text(item.user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
+                        + Text(" earned ").foregroundColor(Theme.inkMuted)
+                        + Text(item.title).fontWeight(.semibold).foregroundColor(Theme.ink))
+                        .font(.subheadline)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                below()
+            }
+            Text(Timestamp.short(item.earnedAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+        }
+        .padding(.vertical, 8)
+    }
+}
+
+/// Home's nudge: the achievement closest to its next level, once you're halfway there.
+struct AlmostThereCard: View {
+    let entry: AchievementBoardEntry
+
+    var body: some View {
+        if let next = entry.next {
+            HStack(spacing: 12) {
+                AchievementStamp(symbol: entry.copy.symbol, tone: .locked, size: 44)
+                VStack(alignment: .leading, spacing: 5) {
+                    (Text("Almost there: ").fontWeight(.semibold) + Text(entry.copy.name + (entry.levelCount > 1 && entry.level > 0 ? ", level \(entry.level + 1)" : "")))
+                        .font(.subheadline).foregroundStyle(Theme.ink)
+                    Text("\(next.goal) · \(Int(next.value).formatted()) of \(next.target.formatted())")
+                        .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                    ProgressView(value: next.fraction).tint(Theme.accent)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel(padding: 16)
+        }
+    }
+
+    /// The entry closest to its next level, at least halfway; hidden ones never nudge.
+    static func pick(_ entries: [AchievementBoardEntry]) -> AchievementBoardEntry? {
+        entries
+            .filter { $0.category != .hidden }
+            .compactMap { e -> (AchievementBoardEntry, Double)? in
+                guard let next = e.next, next.fraction >= 0.5, next.fraction < 1 else { return nil }
+                return (e, next.fraction)
+            }
+            .max { $0.1 < $1.1 }?.0
+    }
+}

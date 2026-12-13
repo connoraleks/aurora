@@ -215,7 +215,7 @@ struct ShelfView: View {
         } message: {
             Text("Its books stay in your library.")
         }
-        .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.epub], allowsMultipleSelection: false) { result in
+        .fileImporter(isPresented: $showsImporter, allowedContentTypes: BookImporter.contentTypes, allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first { importBook(url) }
         }
         .onChange(of: incomingFile, initial: true) { _, url in
@@ -225,7 +225,7 @@ struct ShelfView: View {
             }
         }
         .fullScreenCover(item: $openBook) { book in
-            ReaderView(book: book, library: library, sessions: sessions, api: api)
+            OpenBookView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
         }
         .sheet(item: $linkingBook) { book in
@@ -269,11 +269,11 @@ struct ShelfView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Not tracked yet").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    Text("EPUBs on this phone. Track one to log progress and share it with friends.")
+                    Text("EPUBs and comics on this phone. Track one to log progress and share it with friends.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
                 Spacer()
-                NavigationLink("All EPUBs", value: PhoneBooksRoute())
+                NavigationLink("See all", value: PhoneBooksRoute())
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
             }
             ScrollView(.horizontal, showsIndicators: false) {
@@ -305,14 +305,14 @@ struct ShelfView: View {
             (Text("Your library is ") + Text("empty.").italic().fontWeight(.regular))
                 .font(Theme.display(30))
                 .foregroundStyle(Theme.ink)
-            Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs can be read right here.")
+            Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs and comics (CBZ, CBR, PDF) can be read right here.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.inkMuted)
             Button("Find a book") { searchingBooks = true }
                 .buttonStyle(.pill)
             Button("Import from Goodreads") { importingBooks = true }
                 .buttonStyle(.pillSecondary)
-            Button("Import an EPUB") { showsImporter = true }
+            Button("Import an EPUB or comic") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
         }
         .padding(28)
@@ -364,7 +364,7 @@ struct ShelfView: View {
                 // Paper, Kindle or Audible books: put them on the shelf to log progress.
                 Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
                 Button("Import from Goodreads or Hardcover", systemImage: "square.and.arrow.down") { importingBooks = true }
-                Button("Import an EPUB", systemImage: "doc.badge.plus") { showsImporter = true }
+                Button("Import an EPUB or Comic", systemImage: "doc.badge.plus") { showsImporter = true }
                 Divider()
                 if !shelf.entries.isEmpty {
                     Button("Select books", systemImage: "checkmark.circle") { selecting = [] }

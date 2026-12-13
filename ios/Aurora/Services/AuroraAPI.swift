@@ -325,18 +325,19 @@ struct AuroraAPI {
 
     /// Appends a progress event. The database moves the shelf position (and so the
     /// reader's spoiler gate) to match.
-    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, format: String = "ebook", source: String = "in_app") async throws {
+    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, format: String = "ebook", source: String = "in_app") async throws {
         struct Event: Encodable {
             let user_book_id: UUID
             let format: String
             let percent: Double
+            let page: Int?
             let chapter_label: String?
             let source: String
         }
         let label = chapter.map { String($0.prefix(200)) }
         try await client
             .from("progress_events")
-            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, chapter_label: label, source: source))
+            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, chapter_label: label, source: source))
             .execute()
     }
 }

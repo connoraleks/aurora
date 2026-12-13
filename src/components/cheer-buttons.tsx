@@ -2,13 +2,27 @@ import { toggleCheerAction } from "@/app/(app)/friends/actions";
 import { CHEER_EMOJI, CHEER_LABEL, tallyCheers, type CheerRow } from "@/domain/social";
 import { cn } from "@/lib/cn";
 
-/** 👏 🔥 🎉 under a friend's progress. Tapping gives the cheer; tapping again takes it back. */
-export function CheerButtons({ eventId, cheers, viewerId }: { eventId: number; cheers: CheerRow[]; viewerId: string | null }) {
+/**
+ * 👏 🔥 🎉 under a friend's progress or a new achievement. Tapping gives the cheer; tapping
+ * again takes it back.
+ */
+export function CheerButtons({
+  eventId,
+  achievementId,
+  cheers,
+  viewerId,
+}: {
+  eventId?: number;
+  achievementId?: number;
+  cheers: CheerRow[];
+  viewerId: string | null;
+}) {
   return (
     <div className="flex gap-1.5">
       {tallyCheers(cheers, viewerId).map(({ cheer, count, mine }) => (
         <form key={cheer} action={toggleCheerAction}>
-          <input type="hidden" name="eventId" value={eventId} />
+          {eventId !== undefined && <input type="hidden" name="eventId" value={eventId} />}
+          {achievementId !== undefined && <input type="hidden" name="achievementId" value={achievementId} />}
           <input type="hidden" name="cheer" value={cheer} />
           <input type="hidden" name="on" value={mine ? "false" : "true"} />
           <button

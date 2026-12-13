@@ -7,6 +7,8 @@ struct FriendsView: View {
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @State private var overview = FriendsOverview()
     @State private var activity: [FriendActivity] = []
+    /// Friends' new achievements, shown in the same timeline as their progress.
+    @State private var achievements: [AchievementFeedItem] = []
     @State private var readingNow: [ReadingNow] = []
     @State private var me: UUID?
     @State private var loaded = false
@@ -104,19 +106,28 @@ struct FriendsView: View {
 
     private var activityCard: some View {
         SectionCard(title: "What friends are reading") {
-            if activity.isEmpty {
+            if feed.isEmpty {
                 EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress, it shows up here." : nil)
             } else {
                 VStack(spacing: 0) {
-                    ForEach(activity) { a in
-                        if let user = a.user, let book = a.book {
-                            ActivityRow(user: user, book: book, percent: a.percent, createdAt: a.createdAt) {
-                                CheerBar(counts: CheerCount.tally(a.cheers, viewer: me)) { cheer, give in
-                                    toggleCheer(cheer, on: a.id, give: give)
+                    ForEach(feed) { entry in
+                        switch entry {
+                        case .progress(let a):
+                            if let user = a.user, let book = a.book {
+                                ActivityRow(user: user, book: book, percent: a.percent, createdAt: a.createdAt) {
+                                    CheerBar(counts: CheerCount.tally(a.cheers, viewer: me)) { cheer, give in
+                                        toggleCheer(cheer, on: a.id, give: give)
+                                    }
                                 }
                             }
-                            if a.id != activity.last?.id { RowDivider() }
+                        case .achievement(let item):
+                            AchievementActivityRow(item: item) {
+                                CheerBar(counts: CheerCount.tally(item.cheers, viewer: me)) { cheer, give in
+                                    toggleAchievementCheer(cheer, on: item.id, give: give)
+                                }
+                            }
                         }
+                        if entry.id != feed.last?.id { RowDivider() }
                     }
                 }
             }
@@ -179,8 +190,10 @@ struct FriendsView: View {
             let ids = o.friends.map(\.person.id)
             async let a = api.friendActivity(friendIds: ids)
             async let r = api.readingNow(userIds: ids)
+            async let ach = api.achievementFeed(userIds: ids)
             activity = (try? await a) ?? []
             readingNow = (try? await r) ?? []
+            achievements = (try? await ach) ?? []
         } catch {
             if !loaded { self.error = "Couldn't load your friends. Pull to try again." }
         }
@@ -201,6 +214,29 @@ struct FriendsView: View {
         guard !Task.isCancelled else { return }
         results = found
         searching = false
+    }
+
+    /// Progress and new achievements in one timeline, newest first.
+    private var feed: [FeedEntry] {
+        (activity.map(FeedEntry.progress) + achievements.map(FeedEntry.achievement))
+            .sorted { $0.date > $1.date }
+    }
+
+    private func toggleAchievementCheer(_ cheer: Cheer, on achievementId: Int, give: Bool) {
+        guard let me, let index = achievements.firstIndex(where: { $0.id == achievementId }) else { return }
+        if give {
+            achievements[index].cheers.append(CheerRow(emoji: cheer.rawValue, fromUser: me))
+        } else {
+            achievements[index].cheers.removeAll { $0.emoji == cheer.rawValue && $0.fromUser == me }
+        }
+        Task {
+            do {
+                try await api.setAchievementCheer(cheer, on: achievementId, given: give)
+            } catch {
+                self.error = "Couldn't send that cheer."
+                await load()
+            }
+        }
     }
 
     /// Updates the row right away, then saves; reloads only if saving fails.
@@ -225,6 +261,27 @@ struct FriendsView: View {
         Task {
             await perform($error, work)
             await load()
+        }
+    }
+}
+
+/// One line of the friends timeline.
+enum FeedEntry: Identifiable {
+    case progress(FriendActivity)
+    case achievement(AchievementFeedItem)
+
+    var id: String {
+        switch self {
+        case .progress(let a): "p\(a.id)"
+        case .achievement(let item): "a\(item.id)"
+        }
+    }
+
+    /// ISO 8601 timestamps from Postgres sort as text.
+    var date: String {
+        switch self {
+        case .progress(let a): a.createdAt
+        case .achievement(let item): item.earnedAt
         }
     }
 }

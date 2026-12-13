@@ -1,0 +1,358 @@
+import ReaderKit
+import UIKit
+
+/// Decodes and caches page images off the main thread, at the size they're drawn.
+final class ComicPageCache: @unchecked Sendable {
+    private let document: ComicDocument
+    private let cache = NSCache<NSString, UIImage>()
+    private let queue = DispatchQueue(label: "comic.pages", qos: .userInitiated, attributes: .concurrent)
+    private let crops = NSCache<NSNumber, NSValue>()
+
+    init(document: ComicDocument, countLimit: Int = 12) {
+        self.document = document
+        cache.countLimit = countLimit
+    }
+
+    /// Calls back on the main thread. `crop` trims plain margins.
+    func image(page: Int, maxPixels: Int, crop: Bool, completion: @escaping @MainActor (UIImage?) -> Void) {
+        let key = "\(page)-\(maxPixels)-\(crop)" as NSString
+        if let hit = cache.object(forKey: key) {
+            MainActor.assumeIsolated { completion(hit) }
+            return
+        }
+        queue.async { [self] in
+            let image = decode(page: page, maxPixels: maxPixels, crop: crop)
+            if let image { cache.setObject(image, forKey: key) }
+            Task { @MainActor in completion(image) }
+        }
+    }
+
+    /// Decodes neighbours ahead of time so turning the page shows them at once.
+    func prefetch(pages: [Int], maxPixels: Int, crop: Bool) {
+        for page in pages where page >= 0 && page < document.pageCount {
+            let key = "\(page)-\(maxPixels)-\(crop)" as NSString
+            guard cache.object(forKey: key) == nil else { continue }
+            queue.async { [self] in
+                if let image = decode(page: page, maxPixels: maxPixels, crop: crop) { cache.setObject(image, forKey: key) }
+            }
+        }
+    }
+
+    func pageSize(_ page: Int) -> CGSize? { document.pageSize(at: page) }
+
+    private func decode(page: Int, maxPixels: Int, crop: Bool) -> UIImage? {
+        guard var cg = document.image(at: page, maxPixels: maxPixels) else { return nil }
+        if crop {
+            let unit: CGRect
+            if let known = crops.object(forKey: page as NSNumber) {
+                unit = known.cgRectValue
+            } else {
+                unit = ComicBorders.contentRect(of: cg)
+                crops.setObject(NSValue(cgRect: unit), forKey: page as NSNumber)
+            }
+            let rect = CGRect(
+                x: unit.minX * CGFloat(cg.width), y: unit.minY * CGFloat(cg.height),
+                width: unit.width * CGFloat(cg.width), height: unit.height * CGFloat(cg.height)
+            ).integral
+            if let cropped = cg.cropping(to: rect) { cg = cropped }
+        }
+        return UIImage(cgImage: cg)
+    }
+}
+
+/// Pages through a comic one spread at a time, by swipe or by tapping the sides, with
+/// pinch and double-tap zoom. Right-to-left comics turn the other way.
+final class ComicPagesController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+    var onShowSpread: ((Int) -> Void)?
+    var onTapCenter: (() -> Void)?
+
+    private let cache: ComicPageCache
+    private var spreads: [[Int]]
+    private var rightToLeft: Bool
+    private var crop: Bool
+    private var current = 0
+    private let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 16])
+
+    init(cache: ComicPageCache, spreads: [[Int]], startSpread: Int, rightToLeft: Bool, crop: Bool) {
+        self.cache = cache
+        self.spreads = spreads
+        self.rightToLeft = rightToLeft
+        self.crop = crop
+        current = max(0, min(startSpread, spreads.count - 1))
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        addChild(pager)
+        pager.view.frame = view.bounds
+        pager.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(pager.view)
+        pager.didMove(toParent: self)
+        pager.dataSource = self
+        pager.delegate = self
+        show(spread: current, animated: false, forward: true)
+
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        view.addGestureRecognizer(doubleTap)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
+        tap.require(toFail: doubleTap)
+        view.addGestureRecognizer(tap)
+    }
+
+    /// The size to decode pages at: the screen's pixels, with room to zoom in a little.
+    private var maxPixels: Int {
+        let scale = view.window?.screen.scale ?? 3
+        let longest = max(view.bounds.width, view.bounds.height) * scale
+        return min(4096, max(1200, Int(longest * 1.5)))
+    }
+
+    // MARK: - Updates from SwiftUI
+
+    /// New spreads (the layout changed), direction or crop. Keeps the page showing.
+    func update(spreads newSpreads: [[Int]], page: Int, rightToLeft rtl: Bool, crop newCrop: Bool) {
+        let layoutChanged = newSpreads != spreads || rtl != rightToLeft || newCrop != crop
+        guard layoutChanged, !newSpreads.isEmpty else { return }
+        spreads = newSpreads
+        rightToLeft = rtl
+        crop = newCrop
+        current = ComicLayout.spreadIndex(of: page, in: spreads)
+        show(spread: current, animated: false, forward: true)
+    }
+
+    func jump(toPage page: Int) {
+        let target = ComicLayout.spreadIndex(of: page, in: spreads)
+        guard target != current else { return }
+        let forward = target > current
+        current = target
+        show(spread: target, animated: false, forward: forward)
+        onShowSpread?(target)
+    }
+
+    // MARK: - Turning
+
+    private func show(spread index: Int, animated: Bool, forward: Bool) {
+        guard spreads.indices.contains(index), isViewLoaded else { return }
+        let page = makePage(index)
+        // In a right-to-left comic the next page comes in from the left.
+        let direction: UIPageViewController.NavigationDirection = (forward != rightToLeft) ? .forward : .reverse
+        pager.setViewControllers([page], direction: direction, animated: animated)
+        prefetch(around: index)
+    }
+
+    private func turn(by delta: Int) {
+        let target = current + delta
+        guard spreads.indices.contains(target) else { return }
+        current = target
+        show(spread: target, animated: !UIAccessibility.isReduceMotionEnabled, forward: delta > 0)
+        onShowSpread?(target)
+    }
+
+    private func makePage(_ index: Int) -> ComicSpreadController {
+        ComicSpreadController(index: index, pages: spreads[index], cache: cache, maxPixels: maxPixels, crop: crop, rightToLeft: rightToLeft)
+    }
+
+    private func prefetch(around index: Int) {
+        let nearby = [index + 1, index + 2, index - 1].filter(spreads.indices.contains).flatMap { spreads[$0] }
+        cache.prefetch(pages: nearby, maxPixels: maxPixels, crop: crop)
+    }
+
+    // The pager's "after" is to the right; in a right-to-left comic that's the page before.
+    func pageViewController(_ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController) -> UIViewController? {
+        neighbour(of: viewController, step: rightToLeft ? -1 : 1)
+    }
+
+    func pageViewController(_ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController) -> UIViewController? {
+        neighbour(of: viewController, step: rightToLeft ? 1 : -1)
+    }
+
+    private func neighbour(of viewController: UIViewController, step: Int) -> UIViewController? {
+        guard let page = viewController as? ComicSpreadController else { return nil }
+        let index = page.index + step
+        return spreads.indices.contains(index) ? makePage(index) : nil
+    }
+
+    func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+        guard completed, let page = pageViewController.viewControllers?.first as? ComicSpreadController else { return }
+        current = page.index
+        prefetch(around: current)
+        onShowSpread?(current)
+    }
+
+    // MARK: - Taps
+
+    /// The outer thirds turn the page (the left side goes forward in a right-to-left
+    /// comic); the middle shows the controls. While zoomed in, taps only toggle controls.
+    @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
+        let x = gesture.location(in: view).x
+        let width = view.bounds.width
+        let zoomed = (pager.viewControllers?.first as? ComicSpreadController)?.isZoomed ?? false
+        if zoomed || (x > width * 0.3 && x < width * 0.7) {
+            onTapCenter?()
+            return
+        }
+        let tappedRight = x >= width * 0.7
+        turn(by: tappedRight != rightToLeft ? 1 : -1)
+    }
+
+    @objc private func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
+        (pager.viewControllers?.first as? ComicSpreadController)?.toggleZoom(at: gesture.location(in: view))
+    }
+
+    // MARK: - Keyboard and accessibility
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override var keyCommands: [UIKeyCommand]? {
+        [
+            UIKeyCommand(input: UIKeyCommand.inputRightArrow, modifierFlags: [], action: #selector(keyRight)),
+            UIKeyCommand(input: UIKeyCommand.inputLeftArrow, modifierFlags: [], action: #selector(keyLeft)),
+            UIKeyCommand(input: " ", modifierFlags: [], action: #selector(keyNext)),
+        ]
+    }
+
+    @objc private func keyRight() { turn(by: rightToLeft ? -1 : 1) }
+    @objc private func keyLeft() { turn(by: rightToLeft ? 1 : -1) }
+    @objc private func keyNext() { turn(by: 1) }
+
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        switch direction {
+        case .left, .next: turn(by: 1)
+        case .right, .previous: turn(by: -1)
+        default: return false
+        }
+        return true
+    }
+}
+
+/// One spread: one page, or two side by side, in a zoomable scroll view.
+final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
+    let index: Int
+    private let pages: [Int]
+    private let cache: ComicPageCache
+    private let maxPixels: Int
+    private let crop: Bool
+    private let rightToLeft: Bool
+    private let scrollView = UIScrollView()
+    private let content = UIView()
+    private var imageViews: [UIImageView] = []
+    private var images: [UIImage?]
+
+    init(index: Int, pages: [Int], cache: ComicPageCache, maxPixels: Int, crop: Bool, rightToLeft: Bool) {
+        self.index = index
+        self.pages = pages
+        self.cache = cache
+        self.maxPixels = maxPixels
+        self.crop = crop
+        self.rightToLeft = rightToLeft
+        images = Array(repeating: nil, count: pages.count)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    var isZoomed: Bool { scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        scrollView.frame = view.bounds
+        scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        scrollView.delegate = self
+        scrollView.minimumZoomScale = 1
+        scrollView.maximumZoomScale = 4
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.decelerationRate = .fast
+        view.addSubview(scrollView)
+        scrollView.addSubview(content)
+
+        // Left to right on screen: a right-to-left comic shows its later page on the left.
+        let onScreen = rightToLeft ? Array(pages.enumerated().reversed()) : Array(pages.enumerated())
+        for (slot, page) in onScreen {
+            let imageView = UIImageView()
+            imageView.contentMode = .scaleAspectFit
+            imageView.backgroundColor = UIColor(white: 0.08, alpha: 1)
+            imageView.tag = slot
+            imageView.isAccessibilityElement = true
+            imageView.accessibilityLabel = "Page \(page + 1)"
+            content.addSubview(imageView)
+            imageViews.append(imageView)
+            cache.image(page: page, maxPixels: maxPixels, crop: crop) { [weak self] image in
+                guard let self else { return }
+                images[slot] = image
+                imageView.image = image
+                imageView.backgroundColor = .clear
+                view.setNeedsLayout()
+            }
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard scrollView.zoomScale == 1 else { return }
+        layoutPages()
+    }
+
+    /// Fits the pages to the screen at the same height, side by side, centred.
+    private func layoutPages() {
+        let bounds = scrollView.bounds.size
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        // Each page's shape: its image once decoded, else its size, else a typical page.
+        let aspects: [CGFloat] = imageViews.map { view in
+            let slot = view.tag
+            if let image = images[slot], image.size.height > 0 { return image.size.width / image.size.height }
+            if let size = cache.pageSize(pages[slot]), size.height > 0 { return size.width / size.height }
+            return 0.65
+        }
+        let totalAspect = aspects.reduce(0, +)
+        var height = bounds.height
+        var width = height * totalAspect
+        if width > bounds.width {
+            width = bounds.width
+            height = width / totalAspect
+        }
+        content.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        var x: CGFloat = 0
+        for (view, aspect) in zip(imageViews, aspects) {
+            let pageWidth = height * aspect
+            view.frame = CGRect(x: x, y: 0, width: pageWidth, height: height)
+            x += pageWidth
+        }
+        scrollView.contentSize = content.frame.size
+        centre()
+    }
+
+    private func centre() {
+        let bounds = scrollView.bounds.size
+        let size = scrollView.contentSize
+        scrollView.contentInset = UIEdgeInsets(
+            top: max(0, (bounds.height - size.height) / 2),
+            left: max(0, (bounds.width - size.width) / 2),
+            bottom: 0,
+            right: 0
+        )
+    }
+
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? { content }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) { centre() }
+
+    func toggleZoom(at point: CGPoint) {
+        if isZoomed {
+            scrollView.setZoomScale(1, animated: true)
+            return
+        }
+        let inContent = content.convert(point, from: view)
+        let scale: CGFloat = 2.5
+        let size = CGSize(width: scrollView.bounds.width / scale, height: scrollView.bounds.height / scale)
+        scrollView.zoom(to: CGRect(x: inContent.x - size.width / 2, y: inContent.y - size.height / 2, width: size.width, height: size.height), animated: true)
+    }
+}
