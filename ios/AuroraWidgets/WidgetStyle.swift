@@ -159,12 +159,6 @@ extension Color {
     }
 }
 
-extension Color {
-    init(_ colour: SpineColour.RGB) {
-        self.init(red: colour.r, green: colour.g, blue: colour.b)
-    }
-}
-
 extension WidgetSnapshot.Book {
     /// The cover's colour, else the same stable hue the placeholder cover uses.
     var tintColor: Color {

@@ -216,6 +216,7 @@ final class SpineColourTests: XCTestCase {
         XCTAssertNil(SpineColour.dominant(rgba: [10, 10, 10, 0]), "see-through pixels don't count")
     }
 
+    @MainActor
     func testTheAppReadsACoverImageInTheRightChannelOrder() throws {
         let size = CGSize(width: 60, height: 90)
         let format = UIGraphicsImageRendererFormat()
