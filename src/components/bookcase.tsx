@@ -124,6 +124,7 @@ export function Bookcase({
       <LibraryBook
         book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on, stackId: entry.stack_id }}
         arrange={arrange}
+        vertical={view === "list"}
       >
         <BookMenu
           entryId={entry.id}
@@ -451,8 +452,10 @@ function StackTile({ href, name, entries }: { href: string; name: string; entrie
           .map((e, i) => (
             <span
               key={e.id}
-              className="absolute inset-0 transition-transform duration-200 group-hover:-translate-y-1"
-              style={{ transform: `translate(${(shown.length - 1 - i) * 7}%, ${(shown.length - 1 - i) * -4}%) rotate(${(shown.length - 1 - i) * 4}deg) scale(${1 - (shown.length - 1 - i) * 0.04})` }}
+              className="absolute inset-0 origin-bottom-left transition-transform duration-200 group-hover:-translate-y-1"
+              // The front cover sits smaller in the corner so the fan stays inside the stack's
+              // own cell instead of reaching over its neighbours.
+              style={{ transform: `translate(${(shown.length - 1 - i) * 7}%, ${(shown.length - 1 - i) * -5}%) rotate(${(shown.length - 1 - i) * 3}deg) scale(${0.84 - (shown.length - 1 - i) * 0.03})` }}
             >
               <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-full shadow-lg" />
             </span>

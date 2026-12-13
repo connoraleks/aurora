@@ -100,6 +100,17 @@ final class BookcaseTests: XCTestCase {
     }
 
     /// Mirrors the "stacks" tests in src/domain/bookcase.test.ts.
+    func testDropIntent() {
+        XCTAssertEqual(BookDropIntent.at(x: 0.5, y: 0.5, vertical: false, canStack: true), .stack)
+        XCTAssertEqual(BookDropIntent.at(x: 0.3, y: 0.5, vertical: false, canStack: true), .before)
+        XCTAssertEqual(BookDropIntent.at(x: 0.7, y: 0.5, vertical: false, canStack: true), .after)
+        XCTAssertEqual(BookDropIntent.at(x: 0.55, y: 0.1, vertical: false, canStack: true), .after)
+        XCTAssertEqual(BookDropIntent.at(x: 0.5, y: 0.5, vertical: false, canStack: false), .after)
+        XCTAssertEqual(BookDropIntent.at(x: 0.9, y: 0.2, vertical: true, canStack: true), .before)
+        XCTAssertEqual(BookDropIntent.at(x: 0.1, y: 0.5, vertical: true, canStack: true), .stack)
+        XCTAssertEqual(BookDropIntent.at(x: 0.1, y: 0.8, vertical: true, canStack: true), .after)
+    }
+
     func testStacks() {
         let a = Item(status: "want_to_read", bookcaseTitle: "a")
         let b = Item(status: "want_to_read", bookcaseTitle: "b")

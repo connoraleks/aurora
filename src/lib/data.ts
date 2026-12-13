@@ -11,6 +11,7 @@ import type { ClubCard } from "@/domain/club-cards";
 import type { DiscussionNews } from "@/domain/discussion";
 import { seriesKey } from "@/domain/discovery";
 import type { MissingBook } from "@/domain/series-shelf";
+import { nameStacks } from "@/lib/stack-names";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -325,7 +326,7 @@ const BOOK_COLUMNS =
  * Overlay readers' own series fixes (user_books.own_series_name/position) on shelf rows. A
  * separate query, so shelves still load if the column isn't deployed yet.
  */
-async function withSeriesFixes<T extends { id: string }>(
+export async function withSeriesFixes<T extends { id: string }>(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   rows: T[],
@@ -415,14 +416,11 @@ async function withStackIds<T extends { id: string }>(
   return rows.map((r) => (stacked.has(r.id) ? { ...r, stack_id: stacked.get(r.id) } : r));
 }
 
-/** Your stacks' names by id (books grouped like iPhone folders in your Library). */
+/** Your stacks' names by id (books grouped like iPhone folders in your Library); see nameStacks. */
 export async function getMyStacks(): Promise<Record<string, string>> {
   const viewer = await getViewer();
   if (!viewer) return {};
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("book_stacks").select("id, name").eq("user_id", viewer.id);
-  if (error) return {};
-  return Object.fromEntries((data ?? []).map((r) => [r.id as string, r.name as string]));
+  return nameStacks(await createClient(), viewer.id);
 }
 
 /**

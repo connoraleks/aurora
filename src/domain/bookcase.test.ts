@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, bookcaseSections, filterEntries, finishedByYear, parseSort, sectionDrop, sectionItems, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, bookcaseSections, dropIntent, filterEntries, finishedByYear, parseSort, sectionDrop, sectionItems, sharedSeries, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -246,5 +246,37 @@ describe("stacks", () => {
     expect(stackName([e("a", null, ["X"], "Dune"), e("b", null, ["Y"], "Dune")])).toBe("Dune");
     expect(stackName([e("a", null, ["Ursula K. Le Guin"]), e("b", null, ["Ursula K. Le Guin"])])).toBe("Ursula K. Le Guin");
     expect(stackName([e("a", null, ["X"]), e("b", null, ["Y"])])).toBe("Stack");
+  });
+});
+
+describe("dropIntent", () => {
+  it("stacks only on the center of a cover", () => {
+    expect(dropIntent(0.5, 0.5, false, true)).toBe("stack");
+    expect(dropIntent(0.3, 0.5, false, true)).toBe("before");
+    expect(dropIntent(0.7, 0.5, false, true)).toBe("after");
+    expect(dropIntent(0.55, 0.1, false, true)).toBe("after");
+    expect(dropIntent(0.45, 0.9, false, true)).toBe("before");
+  });
+  it("never stacks where stacking doesn't apply", () => {
+    expect(dropIntent(0.5, 0.5, false, false)).toBe("after");
+    expect(dropIntent(0.5, 0.5, true, false)).toBe("after");
+  });
+  it("splits list rows top and bottom", () => {
+    expect(dropIntent(0.9, 0.2, true, true)).toBe("before");
+    expect(dropIntent(0.1, 0.5, true, true)).toBe("stack");
+    expect(dropIntent(0.1, 0.8, true, true)).toBe("after");
+  });
+});
+
+describe("stack names", () => {
+  const book = (title: string, authors: string[], series?: string) =>
+    ({ id: title, status: "finished", rating: null, finished_on: null, updated_at: "", book: { title, authors, series_name: series ?? null, series_position: null } }) as unknown as BookcaseEntry;
+  it("prefers the series the books share", () => {
+    expect(stackName([book("Dungeon Crawler Carl", ["Matt Dinniman"], "Dungeon Crawler Carl"), book("Carl's Doomsday Scenario", ["Matt Dinniman"], "Dungeon Crawler Carl")])).toBe("Dungeon Crawler Carl");
+    expect(sharedSeries([book("A", ["X"], "Saga"), book("B", ["X"])])).toBeNull();
+  });
+  it("falls back to the shared author, then Stack", () => {
+    expect(stackName([book("A", ["Matt Dinniman"]), book("B", ["Matt Dinniman"])])).toBe("Matt Dinniman");
+    expect(stackName([book("A", ["X"]), book("B", ["Y"])])).toBe("Stack");
   });
 });

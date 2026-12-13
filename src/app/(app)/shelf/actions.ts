@@ -172,13 +172,17 @@ export async function unstackBooksAction(formData: FormData): Promise<{ ok: bool
   return { ok: !error };
 }
 
-/** Rename a stack (from its page). */
+/** Rename a stack (from its page); a name typed here sticks, an empty one names it after its books again. */
 export async function renameStackAction(formData: FormData) {
   const stackId = z.uuid().parse(formData.get("stackId"));
   const name = String(formData.get("name") ?? "").trim().slice(0, 60);
-  if (!name) return;
   const supabase = await createClient();
-  await supabase.from("book_stacks").update({ name }).eq("id", stackId);
+  // An empty name goes back to naming the stack after its books (series, else author).
+  const { error } = await supabase
+    .from("book_stacks")
+    .update(name ? { name, auto_name: false } : { auto_name: true })
+    .eq("id", stackId);
+  if (error && name) await supabase.from("book_stacks").update({ name }).eq("id", stackId);
   refresh();
 }
 
