@@ -40,6 +40,7 @@ struct ClubsView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)], spacing: 16) {
                         ForEach(clubs) { club in
                             ClubCardView(club: club, card: cards[club.id]) { route in path.append(route) }
+                                .hoverEffect(.lift)
                         }
                     }
                     HStack(spacing: 10) {
@@ -56,6 +57,7 @@ struct ClubsView: View {
             .ambientBackground()
             .scrollContentBackground(.hidden)
             .navigationTitle("Clubs")
+            .wideTitleInline()
             .toolbarBackground(.hidden, for: .navigationBar)
             .socialDestinations(api: api)
             .refreshable { await load() }

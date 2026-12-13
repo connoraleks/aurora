@@ -7,7 +7,20 @@ enum WideLayout {
     static let readableWidth: CGFloat = 720
 }
 
+/// A tab's big title is drawn at the window's left edge, which on a wide iPad sits far
+/// outside the centered column below it. In a regular-width window, use the small centered
+/// title instead; phones keep the large title.
+private struct WideTitleInline: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    func body(content: Content) -> some View {
+        content.navigationBarTitleDisplayMode(sizeClass == .regular ? .inline : .automatic)
+    }
+}
+
 extension View {
+    /// Small centered navigation title in regular-width windows (iPad); unchanged on phones.
+    func wideTitleInline() -> some View { modifier(WideTitleInline()) }
+
     /// Caps the content at a readable width and centers it in a wider window. Phones are
     /// narrower than the cap, so nothing changes there.
     func readableColumn(_ width: CGFloat = WideLayout.readableWidth) -> some View {

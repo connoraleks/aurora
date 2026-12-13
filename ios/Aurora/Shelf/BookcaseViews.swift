@@ -406,6 +406,8 @@ private struct CoverTile<Item: BookcaseItem>: View {
             }
         }
         .contentShape(Rectangle())
+        // A pointer (iPad trackpad or mouse) lifts the cover it's over.
+        .hoverEffect(.lift)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibility)
         .accessibilityAddTraits(.isButton)

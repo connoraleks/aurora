@@ -141,6 +141,7 @@ struct ShelfView: View {
             .animation(.snappy, value: selecting == nil)
             .ambientBackground()
             .navigationTitle(mode == .discover ? "Discover" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? selectedShelf?.name ?? "Library")
+            .wideTitleInline()
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { toolbar }
             .searchable(text: $searchText, isPresented: $showsSearch, prompt: "Title, author or series")
