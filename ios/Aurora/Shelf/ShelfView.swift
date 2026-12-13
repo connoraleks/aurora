@@ -134,9 +134,21 @@ struct ShelfView: View {
                 if let gaps = try? await api.seriesGaps(for: shelf.entries) { seriesGaps = gaps }
             }
             .onChange(of: links.pending, initial: true) {
-                if links.pending == .discover {
+                switch links.pending {
+                case .discover:
                     mode = .discover
                     links.pending = nil
+                case .importBooks, .findBook:
+                    let route = links.pending
+                    links.pending = nil
+                    Task {
+                        // A sheet that was just closed (What's new, Account) has to finish
+                        // sliding away before another can open.
+                        try? await Task.sleep(for: .milliseconds(450))
+                        if route == .importBooks { importingBooks = true } else { searchingBooks = true }
+                    }
+                default:
+                    break
                 }
             }
             .navigationDestination(for: ShelfEntry.self) { entry in BookDetailView(api: api, entryId: entry.id) }

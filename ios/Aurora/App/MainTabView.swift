@@ -37,6 +37,8 @@ struct MainTabView: View {
         .environment(\.auroraAPI, api)
         // New achievements are stamped on screen when the app opens or comes back.
         .achievementUnlocks(api: api, trigger: shelf.version)
+        // Once after an update with new features (the list comes from the website).
+        .whatsNewOnUpdate(api: api)
         // Pick up appearance changed on the website (theme, background).
         .task {
             if let settings = try? await api.accountSettings() { AppearancePrefs.store(settings) }
@@ -63,8 +65,8 @@ struct MainTabView: View {
             case .shelf:
                 selection = .shelf
                 links.pending = nil
-            case .discover:
-                // ShelfView switches to Discover and clears the link.
+            case .discover, .importBooks, .findBook:
+                // ShelfView switches to Discover or opens the sheet, and clears the link.
                 selection = .shelf
             case .clubs:
                 selection = .clubs

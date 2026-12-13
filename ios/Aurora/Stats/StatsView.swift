@@ -35,7 +35,7 @@ struct StatsView: View {
 
     private func content(_ stats: ReadingStats) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(StatsCopy.streak(stats.streaks)).font(.subheadline).foregroundStyle(Theme.inkMuted)
+            Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
 
             if let rings = stats.rings, !rings.isEmpty {
                 DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20) { await shelf.refresh() }
