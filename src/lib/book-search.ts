@@ -59,6 +59,9 @@ export class SearchUnavailableError extends Error {}
 // The as-you-type search runs beside the exact one and may not hold the answer up for long.
 const PREFIX_MS = 3500;
 const PREFIX_GRACE_MS = 700;
+// One more try at the exact search when it failed quickly.
+const RETRY_WITHIN_MS = 2500;
+const RETRY_MS = 4000;
 
 /**
  * Search Open Library first (free, no key) and fall back to Google Books, as the old app did.
@@ -89,11 +92,20 @@ export async function searchBooks(
   let results: BookCandidate[] = [];
   let popularity = new Map<string, Popularity>();
   let catalogDown = false;
+  const started = Date.now();
   try {
     ({ results, popularity } = await openLibrarySearch(q, limit, lang));
   } catch (error) {
-    catalogDown = true;
-    console.warn("Open Library search failed", error);
+    console.warn("Open Library search failed", q, error);
+    try {
+      // A refusal or a dropped connection comes back fast and usually works the second time;
+      // after a slow failure there's no time left to ask again.
+      if (Date.now() - started > RETRY_WITHIN_MS) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      ({ results, popularity } = await openLibrarySearch(q, limit, lang, RETRY_MS));
+    } catch {
+      catalogDown = true;
+    }
   }
   // With real matches in hand, the as-you-type search only gets a moment more.
   const prefixed = anyMatch(q, results, popularity)
