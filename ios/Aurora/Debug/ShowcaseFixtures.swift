@@ -235,7 +235,7 @@ enum ShowcaseFixtures {
         switch name {
         case "my_blocks": return [Any]()
         case "notification_badges": return [String: Any]()
-        case "sync_achievements", "club_wishlist_overlap", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
+        case "sync_achievements", "achievement_feed", "club_wishlist_overlap", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
         case "discussion_summary":
             return [["visible_count": 5, "locked_count": 4, "viewer_percent": 42, "next_locked_percent": 51]]
         case "visit_discussion":

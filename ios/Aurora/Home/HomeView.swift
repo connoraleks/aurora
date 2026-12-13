@@ -10,6 +10,8 @@ struct HomeView: View {
     @State private var path = NavigationPath()
     @State private var readingNow: [ReadingNow] = []
     @State private var cheers: [CheerReceived] = []
+    /// The achievement you're closest to, for the "Almost there" card.
+    @State private var almost: AchievementBoardEntry?
     @State private var logging: ShelfEntry?
     @State private var clubs: [ClubSummary]?
     @State private var clubCards: [UUID: ClubCard] = [:]
@@ -130,12 +132,19 @@ struct HomeView: View {
         async let cl = api.myClubs()
         async let f = api.friendsOverview()
         async let cards = api.clubCards()
+        async let board = myAchievements()
         readingNow = (try? await r) ?? []
         cheers = (try? await c) ?? []
         // Left nil on failure, so the getting-started card doesn't nag about steps already done.
         if let list = try? await cl { clubs = list }
         if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
         clubCards = await cards
+        almost = AlmostThereCard.pick(await board)
+    }
+
+    private func myAchievements() async -> [AchievementBoardEntry] {
+        guard let me = try? await api.currentUserId() else { return [] }
+        return (try? await api.achievementBoard(userId: me)) ?? []
     }
 
     private var cheersList: some View {
@@ -157,6 +166,7 @@ struct HomeView: View {
     }
 
     private func cheerSubject(_ c: CheerReceived) -> String {
+        if let achievement = c.achievement { return "your \(Achievements.copy(for: achievement.key).name) stamp" }
         guard let event = c.event, let book = event.book else { return "your reading" }
         return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
     }
@@ -226,6 +236,10 @@ struct HomeView: View {
     @ViewBuilder private var thisWeek: some View {
         if let stats = shelf.stats {
             NavigationLink(value: HomeRoute.stats) { ThisWeekCard(stats: stats, showsLink: true) }
+                .buttonStyle(.plain)
+        }
+        if let almost, let username = shelf.username {
+            NavigationLink(value: PersonRoute(username: username)) { AlmostThereCard(entry: almost) }
                 .buttonStyle(.plain)
         }
     }
