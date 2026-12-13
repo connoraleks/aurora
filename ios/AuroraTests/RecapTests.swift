@@ -1193,6 +1193,40 @@ final class RecapWorkerTests: XCTestCase {
     }
 
     @MainActor
+    func testRecapsSavedTheOldWayStayUpWhileEachIsMadeAgainOldestFirst() async {
+        let key = newBookKey()
+        let texts = [prose(1_000, about: "harbour"), prose(1_000, about: "mountain"), prose(1_000, about: "desert")]
+        let book = source(key, texts.map { ($0, true) })
+        // As a phone saved them before recaps recorded how they were made.
+        var saved = RecapCache()
+        for (index, text) in texts.enumerated() {
+            saved.chapters[index] = .init(title: "Chapter \(index + 1)", summary: "Old \(index + 1).", length: text.count, informed: true)
+            saved.pieces = (saved.pieces ?? [:]).merging([index: ["0:\(text.count)+": .init(summary: "Old piece.")]]) { $1 }
+        }
+        saved.save(bookKey: key)
+
+        let script = Script()
+        let worker = makeWorker(script)
+        worker.refresh(book, eager: false)
+        XCTAssertEqual(worker.cards.map(\.summary), ["Old 1.", "Old 2.", "Old 3."], "the old ones show meanwhile")
+        await worker.idle()
+
+        XCTAssertEqual(script.recapPrompts.map { $0.contains("desert") ? "desert" : $0.contains("mountain") ? "mountain" : "harbour" },
+                       ["harbour", "mountain", "desert"], "every chapter is asked for again, oldest first, old pieces unused")
+        XCTAssertEqual(worker.cards.map(\.state), [.ready, .ready, .ready])
+        XCTAssertFalse(worker.cards.contains { $0.summary?.hasPrefix("Old") ?? true })
+        let cache = RecapCache.load(bookKey: key)
+        XCTAssertEqual((0 ..< 3).map { cache.chapters[$0]?.recipe }, [RecapText.recipe, RecapText.recipe, RecapText.recipe])
+
+        // And only once: the next time the book opens nothing is asked.
+        let silent = Script { _, _ in throw RecapFailure.unknown }
+        let reopened = makeWorker(silent)
+        reopened.refresh(book, eager: true)
+        await reopened.idle()
+        XCTAssertEqual(silent.calls.count, 0)
+    }
+
+    @MainActor
     func testRecapsEveryChapterReadInOrderAndKeepsThemForNextTime() async {
         let key = newBookKey()
         let book = source(key, [
