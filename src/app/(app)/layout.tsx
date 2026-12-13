@@ -10,17 +10,15 @@ import { WhatsNewPopup } from "@/components/whats-new";
 import { releasesFor } from "@/domain/whats-new";
 import { backdropScale } from "@/domain/settings";
 import { getMyProfile, getMySettings } from "@/lib/data";
-import { getViewer } from "@/lib/supabase/server";
 import { NotificationBadgesProvider, NotificationBell } from "@/components/notification-badges";
 import { getNotificationBadges, getNotifySettings } from "@/lib/notifications";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // In parallel: these were two back-to-back trips to the database on every page.
-  const [profile, settings, viewer, badges, notify] = await Promise.all([
+  const [profile, settings, badges, notify] = await Promise.all([
     getMyProfile(),
     getMySettings(),
-    getViewer(),
     getNotificationBadges(),
     getNotifySettings(),
   ]);
@@ -52,7 +50,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               displayName={profile.display_name}
               username={profile.username}
               avatarUrl={profile.avatar_url}
-              email={viewer?.email ?? null}
             />
           </div>
         </div>
