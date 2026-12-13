@@ -105,6 +105,9 @@ final class RecapWorker {
     /// The text the recaps may draw on: the book up to the reader's saved place.
     @ObservationIgnored private(set) var source: StorySource?
     @ObservationIgnored private var cache = RecapCache()
+    /// What is known from earlier books of the series, and which books that came from.
+    @ObservationIgnored private var series = SeriesMemory()
+    @ObservationIgnored private var seriesBooks: [StorySource.EarlierBook] = []
     /// True while the sheet is open: work regardless of battery, and keep trying.
     @ObservationIgnored private var eager = false
     @ObservationIgnored private var runTask: Task<Void, Never>?
@@ -181,13 +184,20 @@ final class RecapWorker {
     /// Hands over the book's text up to the reader's place and starts on whatever isn't
     /// recapped yet. `eager` is the sheet being open; otherwise this is quiet preparation.
     func refresh(_ source: StorySource, eager: Bool) {
-        if self.source?.bookKey != source.bookKey {
+        let newBook = self.source?.bookKey != source.bookKey
+        if newBook {
             stop()
             cache = RecapCache.load(bookKey: source.bookKey)
             attempted = []
             quickTried = []
             unindexable = []
             redoing = []
+        }
+        if newBook || source.earlierBooks != seriesBooks {
+            // Read afresh from the earlier books' saved recaps, never copied into this
+            // book's, so it holds exactly what the reader has read of them.
+            seriesBooks = source.earlierBooks
+            series = SeriesMemory.gather(seriesBooks.map { (title: $0.title, cache: RecapCache.load(bookKey: $0.bookKey)) })
             publishCast()
         }
         // If the reader's place moved back behind the text in hand, drop that work.
@@ -293,10 +303,11 @@ final class RecapWorker {
     /// chapters, the latest recaps, and who's who for the names the question mentions.
     func notes(for question: String) async -> String {
         guard let source else { return "" }
-        let narrator = cache.cast?.narrator
+        let narrator = teller
         let recaps = shownRecaps(in: source)
         var lines: [String] = []
         if let narrator { lines.append("The narrator, who says \"I\", is \(narrator).") }
+        if !series.previously.isEmpty { lines.append("Earlier in the series: \(series.previously)") }
         let older = recaps.dropLast(3).map { $0.summary }
         if !older.isEmpty {
             // Only digests already made: the reader is waiting for an answer.
@@ -511,9 +522,10 @@ final class RecapWorker {
 
     /// Everything a chapter's recap is told about the story before it.
     private func context(for chapter: StorySource.Chapter, in source: StorySource, run id: Int) async throws -> StoryContext {
-        let narrator = cache.cast?.narrator
+        let narrator = teller
         let prior = shownRecaps(in: source, before: chapter.index)
         var context = StoryContext(narrator: narrator)
+        context.previously = series.previously
         if let last = prior.last {
             context.before = "\(last.title): \(RecapText.trimmed(last.summary, to: StoryContext.beforeBudget))"
         }
@@ -525,7 +537,7 @@ final class RecapWorker {
     /// The recaps that may be shown, oldest first, with the narrator called by name;
     /// only those of chapters before `limit` when one is given.
     private func shownRecaps(in source: StorySource, before limit: Int? = nil) -> [(title: String, summary: String)] {
-        let narrator = cache.cast?.narrator
+        let narrator = teller
         var result: [(title: String, summary: String)] = []
         for chapter in source.chapters where worthy(chapter) {
             if let limit, chapter.index >= limit { break }
@@ -576,13 +588,14 @@ final class RecapWorker {
     private static let absence = 5
 
     /// The who's who as it stood before a chapter: each name's description (only when it
-    /// comes from an earlier chapter) and, after a long gap, where it was last seen.
+    /// comes from an earlier chapter, or an earlier book of the series) and, after a long
+    /// gap, where it was last seen.
     private func whosWho(before index: Int, in source: StorySource) -> [String: String] {
-        guard let names = cache.names else { return [:] }
         var titles: [Int: String] = [:]
         for chapter in source.chapters { titles[chapter.index] = chapter.title }
-        var result: [String: String] = [:]
-        for (name, entry) in names {
+        // People known from earlier books, until this book has its own word on them.
+        var result = series.names
+        for (name, entry) in cache.names ?? [:] {
             guard let about = entry.about, let from = entry.aboutFrom, from < index else { continue }
             var line = about
             if let last = entry.chapters.last(where: { $0 < index }), index - last >= Self.absence, let title = titles[last] {
@@ -623,7 +636,7 @@ final class RecapWorker {
             try check(id)
             let about = try await Recapper.describe(
                 debut.names, in: debut.passage, bookTitle: source.bookTitle,
-                narrator: cache.cast?.narrator, generate: generate
+                narrator: teller, generate: generate
             )
             try check(id)
             var all = cache.names ?? [:]
@@ -695,9 +708,18 @@ final class RecapWorker {
             && read >= Narrator.minimumRead && (cast.tries == 0 || read - cast.scanned >= Narrator.lookAgainAfter)
     }
 
+    /// Who the recaps call the narrator: this book's own, else (until the reader says
+    /// otherwise) the narrator of the earlier books in the series.
+    private var teller: String? {
+        if let own = cache.cast?.narrator { return own }
+        // The reader said there isn't one, or this book turned out not to be told as "I".
+        if cache.cast?.chosenByReader == true || cache.cast?.firstPerson == false { return nil }
+        return series.narrator
+    }
+
     private func publishCast() {
-        narrator = cache.cast?.narrator
-        firstPerson = cache.cast?.firstPerson ?? false
+        narrator = teller
+        firstPerson = cache.cast?.firstPerson ?? (teller != nil)
     }
 
     // MARK: Reading the cache
@@ -727,7 +749,7 @@ final class RecapWorker {
             cards = []
             return
         }
-        let narrator = cache.cast?.narrator
+        let narrator = teller
         cards = source.chapters.filter(worthy).map { chapter in
             let status = status(of: chapter)
             let state: Card.State

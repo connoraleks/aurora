@@ -399,6 +399,58 @@ final class StoryMemoryTests: XCTestCase {
     }
 }
 
+final class SeriesMemoryTests: XCTestCase {
+    private func book(_ title: String, series: LocalSeries? = nil, key: String? = nil) -> LocalBook {
+        var book = LocalBook(id: UUID(), fileName: "\(title).epub", title: title, authors: [], addedAt: Date())
+        book.bookKey = key ?? title
+        book.series = series
+        return book
+    }
+
+    func testEarlierBooksOfTheSeriesComeInReadingOrder() {
+        let one = book("Dungeon Crawler Carl", series: .init(key: "dungeoncrawlercarl", position: 1))
+        let two = book("Carl's Doomsday Scenario", series: .init(key: "dungeoncrawlercarl", position: 2))
+        let three = book("The Dungeon Anarchist's Cookbook", series: .init(key: "dungeoncrawlercarl", position: 3))
+        let other = book("Mistborn", series: .init(key: "mistborn", position: 1))
+        let unnumbered = book("A Side Story", series: .init(key: "dungeoncrawlercarl", position: nil))
+        let all = [three, other, two, unnumbered, one]
+
+        XCTAssertEqual(LibraryStore.earlier(in: all, than: three).map(\.title), ["Dungeon Crawler Carl", "Carl's Doomsday Scenario"])
+        XCTAssertEqual(LibraryStore.earlier(in: all, than: one), [])
+        XCTAssertEqual(LibraryStore.earlier(in: all, than: unnumbered), [], "no number, no telling what comes before it")
+        XCTAssertEqual(LibraryStore.earlier(in: all, than: other), [])
+
+        // A file that isn't linked to the shelf goes by its title.
+        let first = book("The Final Empire (Mistborn #1)")
+        let second = book("The Well of Ascension (Mistborn #2)")
+        XCTAssertEqual(LibraryStore.earlier(in: [second, first], than: second).map(\.title), ["The Final Empire (Mistborn #1)"])
+    }
+
+    func testGathersWhoIsWhoTheNarratorAndHowTheLastBookWent() {
+        var one = RecapCache()
+        one.names = [
+            "Mordecai": .init(about: "the guide", aboutFrom: 3, chapters: [3]),
+            "Zev": .init(about: "their handler.", aboutFrom: 5, chapters: [5]),
+            "Nobody": .init(about: nil, aboutFrom: nil, chapters: [1]),
+        ]
+        one.cast = .init(narrator: "Carl")
+        var two = RecapCache()
+        two.names = ["Mordecai": .init(about: "the manager", aboutFrom: 1, chapters: [1])]
+        two.chapters = [4: .init(title: "Four", summary: "The narrator left the floor.", length: 10), 2: .init(title: "Two", summary: "Early.", length: 10)]
+        two.digests = ["1:0": .init(summary: "Low.", basis: "x"), "2:0": .init(summary: "They crossed the third floor.", basis: "y")]
+        two.cast = .init(narrator: "Carl")
+
+        let memory = SeriesMemory.gather([(title: "Book One", cache: one), (title: "Book Two", cache: two)])
+        XCTAssertEqual(memory.names, [
+            "Mordecai": "the manager. Known from Book Two.",
+            "Zev": "their handler. Known from Book One.",
+        ])
+        XCTAssertEqual(memory.narrator, "Carl")
+        XCTAssertEqual(memory.previously, "In Book Two: They crossed the third floor. Carl left the floor.")
+        XCTAssertEqual(SeriesMemory.gather([]), SeriesMemory())
+    }
+}
+
 final class RecapPlanTests: XCTestCase {
     private func entry(_ length: Int, informed: Bool? = true) -> RecapCache.Entry {
         .init(title: "T", summary: "S", length: length, informed: informed)
@@ -540,6 +592,35 @@ final class RecapWorkerTests: XCTestCase {
         let notes = await worker.notes(for: "who is mordecai again?")
         XCTAssertTrue(notes.contains("- Mordecai: the guide who trains them."))
         XCTAssertTrue(notes.contains("The latest chapters:"))
+    }
+
+    @MainActor
+    func testALaterBookKnowsThePeopleAndNarratorOfTheEarlierOnes() async {
+        let earlierKey = newBookKey()
+        var earlier = RecapCache()
+        earlier.names = ["Mordecai": .init(about: "the guide who trains them", aboutFrom: 3, chapters: [3])]
+        earlier.cast = .init(narrator: "Carl")
+        earlier.chapters = [9: .init(title: "Last", summary: "They reached the stairs.", length: 10)]
+        earlier.save(bookKey: earlierKey)
+
+        var book = source(newBookKey(), [(prose(500) + "At last Mordecai came back and we thanked Mordecai. " + prose(200), true)])
+        book.earlierBooks = [.init(bookKey: earlierKey, title: "Book One")]
+        let script = Script.story()
+        let worker = makeWorker(script)
+        worker.refresh(book, eager: false)
+        XCTAssertEqual(worker.narrator, "Carl", "known before a page of this book is recapped")
+        await worker.idle()
+
+        let prompt = script.recapPrompts[0]
+        XCTAssertTrue(prompt.contains("Call the narrator Carl."))
+        XCTAssertTrue(prompt.contains("Earlier in the series: In Book One: They reached the stairs."))
+        XCTAssertTrue(prompt.contains("- Mordecai: the guide who trains them. Known from Book One."))
+
+        // The reader's own word still wins.
+        worker.setNarrator("")
+        XCTAssertNil(worker.narrator)
+        await worker.idle()
+        XCTAssertFalse(script.recapPrompts.last?.contains("Call the narrator") ?? true)
     }
 
     @MainActor

@@ -308,12 +308,14 @@ final class ReaderModel {
         } else {
             label = "Only from the \(Int(readPercent.rounded(.down)))% you've read"
         }
+        let earlier = library.book(id: bookId).map { library.earlierInSeries(than: $0) } ?? []
         return StorySource(
             bookKey: library.book(id: bookId)?.bookKey ?? session.document.bookKey,
             bookTitle: title,
             chapters: chapters,
             readPercent: readPercent,
-            limitLabel: label
+            limitLabel: label,
+            earlierBooks: earlier.compactMap { book in book.bookKey.map { StorySource.EarlierBook(bookKey: $0, title: book.title) } }
         )
     }
 

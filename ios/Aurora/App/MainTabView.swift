@@ -53,7 +53,10 @@ struct MainTabView: View {
             if let settings = try? await api.accountSettings() { AppearancePrefs.store(settings) }
         }
         // Progress logged as an audiobook or paper copy moves the in-app book along too.
-        .onChange(of: shelf.version) { _, _ in library.noteShelfProgress(shelf.entries) }
+        .onChange(of: shelf.version) { _, _ in
+            library.noteShelfProgress(shelf.entries)
+            library.noteSeries(shelf.entries)
+        }
         .onChange(of: incomingFile) { _, url in
             if url != nil { selection = .shelf }
         }

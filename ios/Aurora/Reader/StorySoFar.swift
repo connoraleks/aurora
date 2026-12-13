@@ -45,6 +45,14 @@ struct StorySource {
     let readPercent: Double
     /// "Only from the 112 pages you've read", or a percent when pages aren't known.
     let limitLabel: String
+    /// Earlier books of the same series that are on this phone, first in the series first.
+    /// Their saved recaps tell this book's recaps who people are (`SeriesMemory`).
+    var earlierBooks: [EarlierBook] = []
+
+    struct EarlierBook: Equatable {
+        let bookKey: String
+        let title: String
+    }
 }
 
 // MARK: - Why a recap didn't happen

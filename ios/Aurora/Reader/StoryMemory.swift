@@ -8,7 +8,9 @@ import Foundation
 //     chapter where they first mattered, and where they were last seen (so someone who
 //     comes back after thirty chapters is still known);
 //   - the story so far: a digest of the earlier chapters, built in layers from their recaps;
-//   - the recap of the chapter just before, and the narrator's name.
+//   - the recap of the chapter just before, and the narrator's name;
+//   - from earlier books of the same series read in the app: their who's who, their
+//     narrator, and how the last one went (`SeriesMemory`).
 //
 // Guards against one mistake growing into many: every who's-who fact comes from a single
 // chapter's own text, never from another recap; the digest is rebuilt from the chapter
@@ -400,6 +402,64 @@ enum StoryDigest {
     }
 }
 
+// MARK: - Earlier books in the series
+
+/// What a book's recaps know from the earlier books of its series that were read in the
+/// app on this phone: who the people are, who tells the story, and how the last book left
+/// things. It is read from those books' saved recaps each time and never copied, so it
+/// holds only what the reader read of them.
+struct SeriesMemory: Equatable {
+    static let previouslyBudget = 350
+
+    /// Who's who from the earlier books, each line saying which book it is known from.
+    var names: [String: String] = [:]
+    /// The narrator of the most recent earlier book that has one.
+    var narrator: String?
+    /// How the book just before this one went.
+    var previously = ""
+
+    /// - Parameter books: the earlier books, first in the series first.
+    static func gather(_ books: [(title: String, cache: RecapCache)]) -> SeriesMemory {
+        var memory = SeriesMemory()
+        for (title, cache) in books {
+            for (name, entry) in cache.names ?? [:] {
+                guard let about = entry.about, !about.isEmpty else { continue }
+                // A later book's word on someone replaces an earlier book's.
+                memory.names[name] = about + (about.hasSuffix(".") ? "" : ".") + " Known from \(title)."
+            }
+            if let narrator = cache.cast?.narrator { memory.narrator = narrator }
+        }
+        if let last = books.last {
+            let story = closing(of: last.cache)
+            if !story.isEmpty { memory.previously = "In \(last.title): \(story)" }
+        }
+        return memory
+    }
+
+    /// A book in a few sentences: its widest digests, and its last chapter's recap.
+    static func closing(of cache: RecapCache) -> String {
+        var top: [(group: Int, summary: String)] = []
+        var level = 0
+        for (key, digest) in cache.digests ?? [:] {
+            let parts = key.split(separator: ":").compactMap { Int($0) }
+            guard parts.count == 2 else { continue }
+            if parts[0] > level {
+                level = parts[0]
+                top = []
+            }
+            if parts[0] == level { top.append((parts[1], digest.summary)) }
+        }
+        let arc = top.sorted { $0.group < $1.group }.map { $0.summary }
+        let ending = cache.chapters.keys.max().flatMap { cache.chapters[$0]?.summary }
+        let narrator = cache.cast?.narrator
+        return StoryDigest.fit(
+            top: arc.map { RecapText.naming($0, narrator: narrator) },
+            rest: ending.map { [RecapText.naming($0, narrator: narrator)] } ?? [],
+            budget: previouslyBudget
+        )
+    }
+}
+
 /// What one chapter's recap is told about everything before it.
 struct StoryContext: Equatable {
     static let earlierBudget = 1_200
@@ -409,6 +469,8 @@ struct StoryContext: Equatable {
 
     /// The first-person narrator's name, when known.
     var narrator: String?
+    /// How the book before this one in the series went, when it was read in the app.
+    var previously = ""
     /// The digest of the chapters before the previous one.
     var earlier = ""
     /// The previous chapter's title and recap.
@@ -423,6 +485,7 @@ struct StoryContext: Equatable {
         if let narrator {
             lines.append("The narrator, who says \"I\", is \(narrator). Call the narrator \(narrator).")
         }
+        if !previously.isEmpty { lines.append("Earlier in the series: \(previously)") }
         if !earlier.isEmpty { lines.append("The story so far: \(earlier)") }
         if !before.isEmpty { lines.append("Just before this: \(before)") }
         var who: [String] = []
