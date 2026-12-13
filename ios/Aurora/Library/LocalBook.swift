@@ -29,9 +29,10 @@ struct LocalBook: Codable, Identifiable, Hashable {
     var auroraBookId: UUID?
     var lastSyncedPercent: Double?
     var lastSyncedAt: Date?
-    /// Aurora progress logged another way (an audiobook, say) that is ahead of this file.
-    /// The reader jumps there once on the next open, then clears it.
-    var syncedAheadPercent: Double?
+    /// Aurora progress logged another way that this file should open at: ahead of it (an
+    /// audiobook, say) or behind it (the reader set their place back by hand). The reader
+    /// jumps there once on the next open, offers the way back, then clears it.
+    var pendingShelfPercent: Double?
     /// The shelf percent last compared with this file, so each new value counts once.
     var lastNotedShelfPercent: Double?
 

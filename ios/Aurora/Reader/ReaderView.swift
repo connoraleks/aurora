@@ -151,6 +151,7 @@ struct ReaderView: View {
     /// and the menu (contents, themes and settings, the story so far).
     private var bottomBar: some View {
         VStack(alignment: .leading, spacing: 10) {
+            placeNoticeView
             if model.jumpBack.title != nil { jumpBackPill }
             HStack(alignment: .center, spacing: 10) {
                 progressCard
@@ -167,6 +168,7 @@ struct ReaderView: View {
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
         .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
+        .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -231,6 +233,14 @@ struct ReaderView: View {
                     Label("The Story So Far", systemImage: "sparkles")
                 }
             }
+            if model.canSetPlace {
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    model.setPlaceHere()
+                } label: {
+                    Label("Set My Place Here", systemImage: "mappin.and.ellipse")
+                }
+            }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
@@ -271,6 +281,21 @@ struct ReaderView: View {
         ) {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
+        }
+    }
+
+    /// "Your place is now Chapter 51", after Set My Place Here.
+    @ViewBuilder
+    private var placeNoticeView: some View {
+        if let notice = model.placeNotice {
+            Label(notice, systemImage: "mappin.and.ellipse")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(2)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .readerGlass(in: Capsule())
+                .transition(.opacity)
+                .accessibilityAddTraits(.updatesFrequently)
         }
     }
 
@@ -377,6 +402,12 @@ struct ReaderView: View {
                             }
                             railTool("list.bullet", label: "Contents and bookmarks") { showsContents = true }
                             railTool("textformat.size", label: "Themes and settings") { showsSettings = true }
+                            if model.canSetPlace {
+                                railTool("mappin.and.ellipse", label: "Set my place here") {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    model.setPlaceHere()
+                                }
+                            }
                         }
                         .padding(.vertical, 6)
                         .readerGlass(in: Capsule())
@@ -394,6 +425,7 @@ struct ReaderView: View {
             if isReady {
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
+                    placeNoticeView
                     if model.jumpBack.title != nil { jumpBackPill }
                     VStack(spacing: 4) {
                         scrubber
@@ -409,6 +441,7 @@ struct ReaderView: View {
                 .padding(.horizontal, 70)
                 .padding(.bottom, insets.bottom + 2)
                 .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
+                .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
