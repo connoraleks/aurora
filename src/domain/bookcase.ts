@@ -16,6 +16,8 @@ export interface BookcaseEntry {
   finished_on: string | null;
   updated_at: string;
   progress_percent?: number | null;
+  /** The reader's own place for it within its Library section (0 = not placed: newest first). */
+  library_position?: number | null;
   /** The reader's own series fix for this copy ('' = not in a series). */
   series_name?: string | null;
   series_position?: number | string | null;
@@ -31,7 +33,7 @@ export interface BookcaseEntry {
 
 export const SORTS = ["recent", "title", "author", "series", "rating", "finished", "custom"] as const;
 export type BookcaseSort = (typeof SORTS)[number];
-/** Sorts for a whole bookcase; "custom" (the reader's own arrangement) only applies on a custom shelf. */
+/** Sorts for someone else's bookcase; "custom" (your own arrangement) is for your Library and shelves. */
 export const GENERAL_SORTS = SORTS.filter((s) => s !== "custom");
 
 export const SORT_LABELS: Record<BookcaseSort, string> = {
@@ -44,14 +46,22 @@ export const SORT_LABELS: Record<BookcaseSort, string> = {
   custom: "Custom order",
 };
 
-/** A custom shelf opens in the reader's own order; a whole bookcase in recently updated. */
-export function defaultSort(onShelf: boolean): BookcaseSort {
-  return onShelf ? "custom" : "recent";
+/**
+ * Your own Library and custom shelves open in your own order (drag to arrange); someone
+ * else's bookcase in recently updated. `arrangeable` = your Library, or a custom shelf.
+ */
+export function defaultSort(arrangeable: boolean): BookcaseSort {
+  return arrangeable ? "custom" : "recent";
 }
 
-export function parseSort(value: unknown, onShelf = false): BookcaseSort {
-  if (value === "custom" && !onShelf) return "recent";
-  return SORTS.includes(value as BookcaseSort) ? (value as BookcaseSort) : defaultSort(onShelf);
+export function parseSort(value: unknown, arrangeable = false): BookcaseSort {
+  if (value === "custom" && !arrangeable) return "recent";
+  return SORTS.includes(value as BookcaseSort) ? (value as BookcaseSort) : defaultSort(arrangeable);
+}
+
+/** Your own order within a Library section: placed books by place, the rest keep `list`'s order (stable). */
+export function byLibraryOrder<T extends { library_position?: number | null }>(list: readonly T[]): T[] {
+  return [...list].sort((a, b) => (a.library_position ?? 0) - (b.library_position ?? 0));
 }
 
 /** "Le Guin" from "Ursula K. Le Guin" is too clever; sort by the last word of the first author. */
@@ -196,8 +206,10 @@ export function bookcaseSections<T extends BookcaseEntry>(
   requested: BookcaseSort,
   missing: Record<string, MissingBook[]> = {},
 ): BookcaseSection<T>[] {
-  // Custom order belongs to custom shelves; a whole bookcase shows it as Recently updated.
+  // Custom order on a whole bookcase: each section in your own order, unplaced books by
+  // recently updated (finished years by date), so it reads as Recently updated until you arrange.
   const sort: BookcaseSort = requested === "custom" ? "recent" : requested;
+  const own = (list: T[]) => (requested === "custom" ? byLibraryOrder(list) : list);
   if (sort === "series") {
     // One shelf per series in reading order, then everything else, so no book is hidden.
     const { series, standalone } = seriesShelves(entries, missing);
@@ -213,34 +225,43 @@ export function bookcaseSections<T extends BookcaseEntry>(
     return sections;
   }
   const of = (status: BookcaseStatus) => sortEntries(entries.filter((e) => e.status === status), sort);
-  const sections: BookcaseSection<T>[] = [{ key: "reading", title: STATUS_TITLES.reading, entries: of("reading") }];
+  const sections: BookcaseSection<T>[] = [{ key: "reading", title: STATUS_TITLES.reading, entries: own(of("reading")) }];
   if (sort === "recent" || sort === "finished") {
     for (const group of finishedByYear(entries, "finished")) {
       sections.push({
         key: `finished-${group.year ?? "undated"}`,
         title: group.year == null ? "Read, date unknown" : `Read in ${group.year}`,
-        entries: group.entries,
+        entries: own(group.entries),
       });
     }
   } else {
     sections.push({ key: "finished", title: STATUS_TITLES.finished, entries: of("finished") });
   }
-  sections.push({ key: "want_to_read", title: STATUS_TITLES.want_to_read, entries: of("want_to_read") });
-  sections.push({ key: "did_not_finish", title: STATUS_TITLES.did_not_finish, entries: of("did_not_finish") });
+  sections.push({ key: "want_to_read", title: STATUS_TITLES.want_to_read, entries: own(of("want_to_read")) });
+  sections.push({ key: "did_not_finish", title: STATUS_TITLES.did_not_finish, entries: own(of("did_not_finish")) });
   return sections.filter((s) => s.entries.length > 0);
 }
 
 /** Link to a bookcase with the given options, leaving defaults out of the URL. */
 export function bookcaseHref(
   base: string,
-  opts: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; query?: string | null; status?: BookcaseStatus | null },
+  opts: {
+    view?: BookcaseView;
+    sort?: BookcaseSort;
+    shelf?: string | null;
+    query?: string | null;
+    status?: BookcaseStatus | null;
+    /** Your own Library (custom order applies), not a friend's. */
+    own?: boolean;
+  },
 ): string {
   const q = new URLSearchParams();
   if (opts.query?.trim()) q.set("q", opts.query.trim());
   if (opts.status) q.set("status", opts.status);
   if (opts.shelf) q.set("shelf", opts.shelf);
-  const sort = opts.sort === "custom" && !opts.shelf ? "recent" : opts.sort;
-  if (sort && sort !== defaultSort(!!opts.shelf)) q.set("sort", sort);
+  const arrangeable = !!opts.shelf || !!opts.own;
+  const sort = opts.sort === "custom" && !arrangeable ? "recent" : opts.sort;
+  if (sort && sort !== defaultSort(arrangeable)) q.set("sort", sort);
   if (opts.view && opts.view !== "covers") q.set("view", opts.view);
   const s = q.toString();
   return s ? `${base}?${s}` : base;

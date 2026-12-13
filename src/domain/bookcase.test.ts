@@ -141,18 +141,43 @@ describe("custom order", () => {
     expect(sortEntries(list, "custom").map((x) => x.id)).toEqual(["b", "a"]);
   });
 
-  it("is the default only on a custom shelf", () => {
+  it("is the default on your own Library and custom shelves, not a friend's bookcase", () => {
     expect(parseSort(undefined, true)).toBe("custom");
     expect(parseSort(undefined, false)).toBe("recent");
     expect(parseSort("custom", false)).toBe("recent");
     expect(bookcaseHref("/shelf", { shelf: "s1", sort: "custom" })).toBe("/shelf?shelf=s1");
     expect(bookcaseHref("/shelf", { shelf: "s1", sort: "recent" })).toBe("/shelf?shelf=s1&sort=recent");
     expect(bookcaseHref("/shelf", { sort: "custom" })).toBe("/shelf");
+    expect(bookcaseHref("/shelf", { own: true, sort: "custom" })).toBe("/shelf");
+    expect(bookcaseHref("/shelf", { own: true, sort: "recent" })).toBe("/shelf?sort=recent");
   });
 
-  it("falls back to recent for a whole bookcase", () => {
+  it("reads as recently updated until you arrange a section", () => {
     const list = [e("b", "Zed", "2026-01-01"), e("a", "Alpha", "2026-02-01")];
     expect(bookcaseSections(list, "custom")[0].entries.map((x) => x.id)).toEqual(["a", "b"]);
+  });
+
+  it("puts arranged books in your order, new ones first", () => {
+    const reading = (id: string, updated: string, library_position: number): BookcaseEntry => ({
+      ...e(id, id, updated),
+      status: "reading",
+      library_position,
+    });
+    const list = [reading("new", "2026-03-01", 0), reading("x", "2026-02-01", 2), reading("y", "2026-01-01", 1)];
+    expect(bookcaseSections(list, "custom")[0].entries.map((x) => x.id)).toEqual(["new", "y", "x"]);
+    // Other sorts ignore it.
+    expect(bookcaseSections(list, "recent")[0].entries.map((x) => x.id)).toEqual(["new", "x", "y"]);
+  });
+
+  it("keeps finished years by date until arranged", () => {
+    const read = (id: string, finished_on: string, library_position = 0): BookcaseEntry => ({
+      ...e(id, id, "2026-01-01"),
+      status: "finished",
+      finished_on,
+      library_position,
+    });
+    const list = [read("old", "2026-01-05"), read("late", "2026-06-01"), read("pinned", "2026-02-01", 1)];
+    expect(bookcaseSections(list, "custom")[0].entries.map((x) => x.id)).toEqual(["late", "old", "pinned"]);
   });
 });
 
