@@ -97,6 +97,15 @@ final class PageViewController: UIViewController {
         )
     }
 
+    /// The box of the line holding a canonical offset, in this page's view, when that line
+    /// is on this page.
+    func lineRect(atCanonical offset: Int) -> CGRect? {
+        guard let pageView else { return nil }
+        let rendered = layout.text.offsetMap.rendered(fromCanonical: offset)
+        guard let line = pageView.lineRect(forCharacter: rendered) else { return nil }
+        return pageView.convert(line, to: view)
+    }
+
     // Selection comes in phase C (for example a UITextView swapped in on long press); until
     // then pages have none, and taps always turn pages or follow links.
     var hasSelection: Bool { false }
@@ -159,6 +168,25 @@ final class PageTextView: UIView {
         let wordGlyphs = manager.glyphRange(forCharacterRange: found.range, actualCharacterRange: nil)
         let rect = manager.boundingRect(forGlyphRange: NSIntersectionRange(wordGlyphs, range), in: container)
         return (found.word, found.range, found.sentence, rect)
+    }
+
+    /// The used box of the line holding a character (a storage offset), if it's on this page.
+    /// Skips ahead past blank lines (a paragraph break at the top of a page) to the first
+    /// line with text.
+    func lineRect(forCharacter index: Int) -> CGRect? {
+        guard let storage = manager.textStorage, storage.length > 0 else { return nil }
+        let range = glyphRange
+        guard range.length > 0 else { return nil }
+        let character = min(max(0, index), storage.length - 1)
+        var glyph = manager.glyphIndexForCharacter(at: character)
+        guard NSLocationInRange(glyph, range) else { return nil }
+        while NSLocationInRange(glyph, range) {
+            var lineRange = NSRange()
+            let used = manager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: &lineRange)
+            if used.width > 4 { return used.intersection(bounds).isNull ? nil : used }
+            glyph = NSMaxRange(lineRange)
+        }
+        return nil
     }
 
     /// The link under a point in this view, if any.

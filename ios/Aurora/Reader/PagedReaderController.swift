@@ -68,6 +68,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private var deferredShow: (position: Position, animated: Bool, isJump: Bool)?
     /// Chapters being laid out because the reader reached their edge.
     private var awaitedChapters: Set<Int> = []
+    /// The page size changed (a fold, unfold or rotation): once the new pages are in, mark
+    /// the line the reader was at, since the text has moved.
+    private var marksPlaceAfterRelayout = false
+    /// The "you were here" marker on screen, if any.
+    private var placeMarker: UIView?
 
     /// Draws curl turns (nil where Metal isn't available: UIKit's curl is used instead).
     private var curlView: PageCurlView?
@@ -193,6 +198,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // are stale even when the stored size is current.
         let stale = !isShowing && visiblePages().map { $0.first.layout.pageSize != size } == true
         guard force || stale || newMode != mode || size != pageSize || newInsets != insets else { return }
+        // Only a change of page size moves the text: not the first layout, and not new insets.
+        if pageSize != .zero, size != pageSize { marksPlaceAfterRelayout = true }
         pageSize = size
         insets = newInsets
         if newMode != mode { buildPager(newMode) }
@@ -333,6 +340,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // Tapping again mid-turn lands that turn at once and starts the next, so pages can
         // be flipped through as fast as the reader taps.
         finishAnimatedCurl()
+        clearPlaceMarker()
         guard !isTransitioning, let pager, let mode, let shown = pager.viewControllers, !shown.isEmpty else { return }
         guard let next = neighbours(of: shown, forward: forward) else {
             // The next chapter isn't laid out yet: wait for it once, then turn.
@@ -401,14 +409,71 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             let first = mode.spread ? page - page % 2 : page
             let controllers = sheet(chapter: position.index, firstPage: first, layout: layout)
             let backwards = current.map { (position.index, first) < ($0.chapter, $0.page) } ?? false
+            clearPlaceMarker()
             pager.setViewControllers(controllers, direction: backwards ? .reverse : .forward, animated: animated)
             if pager.delegate == nil { pager.delegate = self }
             settle(chapter: position.index, firstPage: first, layout: layout, exact: position, isJump: isJump)
+            if marksPlaceAfterRelayout, !animated, !isJump {
+                marksPlaceAfterRelayout = false
+                markPlace(position)
+            }
         }
+    }
+
+    // MARK: - You were here
+
+    /// Puts a soft accent marker on the line holding `position` for a couple of seconds, so
+    /// the reader finds their place after the text reflows (folding, unfolding, rotating).
+    /// It sits over the pager, not in a page, so pictures taken of pages for the curl never
+    /// include it.
+    private func markPlace(_ position: Position) {
+        guard let pager, let shown = visiblePages() else { return }
+        pager.view.layoutIfNeeded()
+        for page in [shown.first, shown.last] where page.ref.chapter == position.index {
+            guard let line = page.lineRect(atCanonical: position.offset) else { continue }
+            let frame = page.view.convert(line, to: view).insetBy(dx: -8, dy: -2)
+            guard view.bounds.intersects(frame) else { continue }
+            let marker = UIView(frame: frame)
+            marker.isUserInteractionEnabled = false
+            let accent = Self.placeMarkerColour(dark: theme.isDark)
+            marker.backgroundColor = accent.withAlphaComponent(theme.isDark ? 0.22 : 0.2)
+            marker.layer.cornerRadius = 4
+            let bar = UIView(frame: CGRect(x: 0, y: 0, width: 3, height: frame.height))
+            bar.backgroundColor = accent
+            bar.layer.cornerRadius = 1.5
+            marker.addSubview(bar)
+            marker.alpha = 0
+            view.insertSubview(marker, aboveSubview: pager.view)
+            placeMarker = marker
+            UIView.animate(withDuration: 0.25) { marker.alpha = 1 }
+            UIView.animate(withDuration: 0.6, delay: 2.6, options: [.allowUserInteraction, .beginFromCurrentState]) {
+                marker.alpha = 0
+            } completion: { _ in
+                marker.removeFromSuperview()
+            }
+            accessibilityAnnouncePlace(page: page)
+            return
+        }
+    }
+
+    private func accessibilityAnnouncePlace(page: PageViewController) {
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .layoutChanged, argument: page.pageView)
+    }
+
+    private func clearPlaceMarker() {
+        placeMarker?.removeFromSuperview()
+        placeMarker = nil
+    }
+
+    /// The app's accent for the page colour: amber on dark pages, terracotta on light ones.
+    private static func placeMarkerColour(dark: Bool) -> UIColor {
+        dark ? .hex(0xF0B768) : .hex(0xB4532A)
     }
 
     /// After a completed turn, records the pages now showing.
     private func didLand() {
+        clearPlaceMarker()
         target = nil
         guard let shown = visiblePages() else { return }
         settle(chapter: shown.first.ref.chapter, firstPage: shown.first.ref.page, layout: shown.first.layout, exact: nil, isJump: false)
@@ -919,6 +984,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         switch gesture.state {
         case .began:
             finishAnimatedCurl()
+            clearPlaceMarker()
             guard activeTurn == nil, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
             let velocity = gesture.velocity(in: view)
             let translation = gesture.translation(in: view)

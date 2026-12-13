@@ -102,6 +102,16 @@ final class ReaderModel {
 
     var isLinked: Bool { library.book(id: bookId)?.isLinked ?? false }
 
+    /// The book's cover and author, for the closed book (book mode on a foldable).
+    /// The book is closed on its cover (book mode): page changes from re-layouts under the
+    /// cover don't start a sitting. Opening it starts one.
+    var isBookClosed = false {
+        didSet { if oldValue, !isBookClosed, case .ready = loadState { touchSession(at: Date()) } }
+    }
+
+    var coverImage: UIImage? { library.book(id: bookId).flatMap { library.coverImage(for: $0) } }
+    var author: String? { library.book(id: bookId)?.authors.first }
+
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
         do {
@@ -172,7 +182,7 @@ final class ReaderModel {
         if let progress = session?.progress { percent = progress.percent(at: position) }
         chapter = chapterTitle(for: position) ?? chapter
         updatePages(info)
-        touchSession(at: now)
+        if !isBookClosed { touchSession(at: now) }
 
         // A peek elsewhere in the book (contents, a link) isn't saved or synced until the
         // reader settles in there; closing the book returns them to their place.
@@ -241,13 +251,16 @@ final class ReaderModel {
         }
     }
 
-    /// Sends any unsynced position and closes the sitting (on close or backgrounding).
-    func flush() {
+    /// Sends any unsynced position and closes the sitting (on close or backgrounding, or
+    /// folding the phone in book mode). Returns the sitting it closed.
+    @discardableResult
+    func flush() -> ReadingSession? {
         syncer?.positionChanged(force: true)
-        endSession()
+        let sitting = endSession()
         endPresence()
         recaps.pause()
         UIApplication.shared.isIdleTimerDisabled = false
+        return sitting
     }
 
     /// Resumes keep-awake when the app comes back to the foreground.
@@ -620,14 +633,16 @@ final class ReaderModel {
         }
     }
 
-    private func endSession() {
-        guard var current = reading else { return }
+    @discardableResult
+    private func endSession() -> ReadingSession? {
+        guard var current = reading else { return nil }
         // Count the time since the last page turn too, capped so a forgotten tab doesn't inflate it.
         let tail = min(Date().timeIntervalSince(lastActivity), 5 * 60)
         current.endedAt = lastActivity.addingTimeInterval(tail)
         current.endPercent = percent
         sessions.upsert(current)
         reading = nil
+        return current
     }
 }
 

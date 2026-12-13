@@ -62,6 +62,8 @@ struct ReaderPreferences: Codable, Equatable {
     var keepAwake = true
     /// Make The Story So Far ahead of time while reading (phones with Apple Intelligence).
     var prepareRecaps = true
+    /// Book mode on a foldable: the cover when folded, the page when unfolded.
+    var bookMode = true
 
     static let fontSizeRange = 0.7 ... 2.5
     static let lineHeightRange = 1.0 ... 2.0
@@ -86,6 +88,7 @@ struct ReaderPreferences: Codable, Equatable {
         scroll = try c.decodeIfPresent(Bool.self, forKey: .scroll) ?? defaults.scroll
         keepAwake = try c.decodeIfPresent(Bool.self, forKey: .keepAwake) ?? defaults.keepAwake
         prepareRecaps = try c.decodeIfPresent(Bool.self, forKey: .prepareRecaps) ?? defaults.prepareRecaps
+        bookMode = try c.decodeIfPresent(Bool.self, forKey: .bookMode) ?? defaults.bookMode
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ReaderPreferences {

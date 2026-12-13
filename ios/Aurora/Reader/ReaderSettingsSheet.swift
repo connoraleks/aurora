@@ -38,6 +38,13 @@ struct ReaderSettingsSheet: View {
                 } footer: {
                     Text("Two pages show side by side when the screen is wider than it is tall, like the Duo unfolded and turned sideways.")
                 }
+                if FoldDetector.deviceFolds {
+                    Section {
+                        Toggle("Book mode", isOn: $model.preferences.bookMode)
+                    } footer: {
+                        Text("Open a book folded to see its cover, and unfold to open it at your page. Folding while you read closes the book and saves your place.")
+                    }
+                }
                 Section("Text") {
                     Picker("Typeface", selection: $model.preferences.typeface) {
                         ForEach(ReaderPreferences.Typeface.allCases) { Text($0.label).tag($0) }

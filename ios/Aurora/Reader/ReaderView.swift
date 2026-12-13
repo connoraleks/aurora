@@ -14,6 +14,10 @@ struct ReaderView: View {
     /// The screen's safe-area insets. Read from the reader itself: a view that ignores the
     /// safe area (like the controls' overlay) is told the insets are zero.
     @State private var safeInsets = EdgeInsets()
+    /// Book mode on a foldable: the closed book shown over the pages, if any.
+    @State private var bookCover: BookCoverState?
+    @State private var fold: FoldState = .unknown
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -95,11 +99,25 @@ struct ReaderView: View {
             }
             .ignoresSafeArea()
         }
+        // Book mode: the closed book, over everything else.
+        .overlay { bookCoverOverlay }
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { _ in foldChanged() }
+        .onChange(of: bookCover) { _, cover in
+            model.isBookClosed = cover != nil && cover != .opening
+        }
         .statusBarHidden(!showsChrome)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
         .task { await model.keepPresence() }
-        .onAppear { model.setSystemAppearance(isDark: colorScheme == .dark) }
+        .onAppear {
+            model.setSystemAppearance(isDark: colorScheme == .dark)
+            // Opened folded: show the cover first, like picking up a closed book.
+            fold = FoldDetector.current()
+            if fold == .folded, model.preferences.bookMode {
+                bookCover = .opened
+                model.isBookClosed = true
+            }
+        }
         .onChange(of: colorScheme) { _, scheme in model.setSystemAppearance(isDark: scheme == .dark) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.resume() } else { model.flush() }
@@ -111,6 +129,70 @@ struct ReaderView: View {
         .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
             WordSheet(model: model, picked: picked)
         }
+    }
+
+    // MARK: - Book mode (foldables)
+
+    @ViewBuilder
+    private var bookCoverOverlay: some View {
+        switch bookCover {
+        case nil:
+            EmptyView()
+        case .opening:
+            BookCoverSwing(cover: model.coverImage, title: model.title, author: model.author) {
+                bookCover = nil
+            }
+        case .opened, .closed:
+            BookCoverScreen(
+                title: model.title,
+                author: model.author,
+                cover: model.coverImage,
+                place: BookModeText.place(
+                    chapter: model.chapter,
+                    bookPage: model.bookPage,
+                    bookPageCount: model.bookPageCount,
+                    percent: model.percent
+                ),
+                percent: model.percent,
+                sittingText: closedSittingText,
+                onReadHere: readFolded,
+                onClose: { dismiss() }
+            )
+            .transition(.opacity)
+        }
+    }
+
+    private var closedSittingText: String? {
+        guard case .closed(let sitting) = bookCover else { return nil }
+        return BookModeText.sitting(sitting, bookPageCount: model.bookPageCount)
+    }
+
+    /// Unfolding opens the closed book onto the page; folding while reading closes it.
+    private func foldChanged() {
+        let now = FoldDetector.current()
+        guard now != fold else { return }
+        let was = fold
+        fold = now
+        guard model.preferences.bookMode else { return }
+        if now == .unfolded, let cover = bookCover, cover != .opening {
+            if case .closed = cover { model.resume() }
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
+            } else {
+                bookCover = .opening
+            }
+        } else if now == .folded, was == .unfolded, bookCover == nil, isReady {
+            showsChrome = false
+            model.isBookClosed = true
+            let sitting = model.flush()
+            withAnimation(.easeInOut(duration: 0.25)) { bookCover = .closed(sitting) }
+        }
+    }
+
+    /// "Read here": keep reading on the folded screen.
+    private func readFolded() {
+        if case .closed = bookCover { model.resume() }
+        withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
     }
 
     /// Floating glass controls, laid out like Apple Books': close top left, the book and
