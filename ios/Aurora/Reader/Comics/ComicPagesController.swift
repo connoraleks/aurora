@@ -14,6 +14,7 @@ final class ComicPageCache: @unchecked Sendable {
     private let queue = DispatchQueue(label: "comic.pages", qos: .userInitiated, attributes: .concurrent)
     private let crops = NSCache<NSNumber, NSValue>()
     private let sizeQueue = DispatchQueue(label: "comic.sizes", qos: .utility)
+    private let panelCache = NSCache<NSString, NSArray>()
 
     init(document: ComicDocument, countLimit: Int = 12) {
         self.document = document
@@ -71,6 +72,26 @@ final class ComicPageCache: @unchecked Sendable {
 
     func pageSize(_ page: Int) -> CGSize? { document.pageSize(at: page) }
 
+    /// The panels on a page as it's drawn (so after any margin crop), in reading order
+    /// and unit coordinates. Empty when the page has no clear panels. Calls back on the
+    /// main thread.
+    func panels(in image: UIImage, page: Int, crop: Bool, rightToLeft: Bool, completion: @escaping @MainActor ([CGRect]) -> Void) {
+        let key = "\(page)-\(crop)-\(rightToLeft)" as NSString
+        if let hit = panelCache.object(forKey: key) as? [NSValue] {
+            MainActor.assumeIsolated { completion(hit.map(\.cgRectValue)) }
+            return
+        }
+        guard let cg = image.cgImage else {
+            MainActor.assumeIsolated { completion([]) }
+            return
+        }
+        queue.async { [panelCache] in
+            let found = ComicPanels.detect(in: cg, rightToLeft: rightToLeft)
+            panelCache.setObject(found.map { NSValue(cgRect: $0) } as NSArray, forKey: key)
+            Task { @MainActor in completion(found) }
+        }
+    }
+
     private static func cost(of image: UIImage) -> Int {
         guard let cg = image.cgImage else { return 0 }
         return cg.bytesPerRow * cg.height
@@ -106,13 +127,16 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
     private var spreads: [[Int]]
     private var rightToLeft: Bool
     private var crop: Bool
+    /// Panel View: taps step through each page's panels.
+    private var guided: Bool
     /// The spread showing; `spreads.count` on the Next Up page after the last one.
     private var current = 0
     private let nextUp: ComicNextUp?
     private let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 16])
 
-    init(cache: ComicPageCache, spreads: [[Int]], startSpread: Int, rightToLeft: Bool, crop: Bool, nextUp: ComicNextUp? = nil) {
+    init(cache: ComicPageCache, spreads: [[Int]], startSpread: Int, rightToLeft: Bool, crop: Bool, guided: Bool = false, nextUp: ComicNextUp? = nil) {
         self.cache = cache
+        self.guided = guided
         self.nextUp = nextUp
         self.spreads = spreads
         self.rightToLeft = rightToLeft
@@ -165,12 +189,13 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
     // MARK: - Updates from SwiftUI
 
     /// New spreads (the layout changed), direction or crop. Keeps the page showing.
-    func update(spreads newSpreads: [[Int]], page: Int, rightToLeft rtl: Bool, crop newCrop: Bool) {
-        let layoutChanged = newSpreads != spreads || rtl != rightToLeft || newCrop != crop
+    func update(spreads newSpreads: [[Int]], page: Int, rightToLeft rtl: Bool, crop newCrop: Bool, guided newGuided: Bool = false) {
+        let layoutChanged = newSpreads != spreads || rtl != rightToLeft || newCrop != crop || newGuided != guided
         guard layoutChanged, !newSpreads.isEmpty else { return }
         spreads = newSpreads
         rightToLeft = rtl
         crop = newCrop
+        guided = newGuided
         current = ComicLayout.spreadIndex(of: page, in: spreads)
         show(spread: current, animated: false, forward: true)
     }
@@ -188,11 +213,17 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
 
     private func show(spread index: Int, animated: Bool, forward: Bool) {
         guard index >= 0, index < slotCount, isViewLoaded else { return }
-        let page = makePage(index)
+        let page = makePage(index, arriving: forward ? .first : .last)
         // In a right-to-left comic the next page comes in from the left.
         let direction: UIPageViewController.NavigationDirection = (forward != rightToLeft) ? .forward : .reverse
         pager.setViewControllers([page], direction: direction, animated: animated)
         prefetch(around: index)
+    }
+
+    /// Forward or back one step: the next panel in Panel View, else the next page.
+    private func step(forward: Bool) {
+        if guided, let page = pager.viewControllers?.first as? ComicSpreadController, page.stepPanel(forward: forward) { return }
+        turn(by: forward ? 1 : -1)
     }
 
     private func turn(by delta: Int) {
@@ -203,9 +234,14 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
         if spreads.indices.contains(target) { onShowSpread?(target) }
     }
 
-    private func makePage(_ index: Int) -> UIViewController {
+    /// `arriving` is the panel Panel View opens the page on: the first when reading
+    /// forward, the last when coming back.
+    private func makePage(_ index: Int, arriving: ComicPanelArrival) -> UIViewController {
         if index == spreads.count, let nextUp { return ComicEndController(next: nextUp) }
-        return ComicSpreadController(index: index, pages: spreads[index], cache: cache, maxPixels: maxPixels, crop: crop, rightToLeft: rightToLeft)
+        return ComicSpreadController(
+            index: index, pages: spreads[index], cache: cache, maxPixels: maxPixels, crop: crop, rightToLeft: rightToLeft,
+            panels: guided && spreads[index].count == 1 ? arriving : nil
+        )
     }
 
     private func prefetch(around index: Int) {
@@ -225,7 +261,7 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
     private func neighbour(of viewController: UIViewController, step: Int) -> UIViewController? {
         guard let shown = slot(of: viewController) else { return nil }
         let index = shown + step
-        return index >= 0 && index < slotCount ? makePage(index) : nil
+        return index >= 0 && index < slotCount ? makePage(index, arriving: index > shown ? .first : .last) : nil
     }
 
     private func slot(of viewController: UIViewController?) -> Int? {
@@ -248,13 +284,15 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
         let x = gesture.location(in: view).x
         let width = view.bounds.width
-        let zoomed = (pager.viewControllers?.first as? ComicSpreadController)?.isZoomed ?? false
+        let page = pager.viewControllers?.first as? ComicSpreadController
+        // Zoomed onto a panel by Panel View isn't "zoomed in": the sides still step.
+        let zoomed = (page?.isZoomed ?? false) && !(guided && page?.isOnPanel == true)
         if zoomed || (x > width * 0.3 && x < width * 0.7) {
             onTapCenter?()
             return
         }
         let tappedRight = x >= width * 0.7
-        turn(by: tappedRight != rightToLeft ? 1 : -1)
+        step(forward: tappedRight != rightToLeft)
     }
 
     @objc private func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
@@ -273,18 +311,24 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
         ]
     }
 
-    @objc private func keyRight() { turn(by: rightToLeft ? -1 : 1) }
-    @objc private func keyLeft() { turn(by: rightToLeft ? 1 : -1) }
-    @objc private func keyNext() { turn(by: 1) }
+    @objc private func keyRight() { step(forward: !rightToLeft) }
+    @objc private func keyLeft() { step(forward: rightToLeft) }
+    @objc private func keyNext() { step(forward: true) }
 
     override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
         switch direction {
-        case .left, .next: turn(by: 1)
-        case .right, .previous: turn(by: -1)
+        case .left, .next: step(forward: true)
+        case .right, .previous: step(forward: false)
         default: return false
         }
         return true
     }
+}
+
+/// Which panel Panel View opens a page on.
+enum ComicPanelArrival {
+    case first
+    case last
 }
 
 /// One spread: one page, or two side by side, in a zoomable scroll view.
@@ -299,8 +343,15 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
     private let content = UIView()
     private var imageViews: [UIImageView] = []
     private var images: [UIImage?]
+    /// Panel View: set when this page should be read panel by panel.
+    private let arrival: ComicPanelArrival?
+    private var panels: [CGRect] = []
+    private var panelIndex: Int?
+    /// Darkens everything but the panel being read.
+    private let dim = CAShapeLayer()
 
-    init(index: Int, pages: [Int], cache: ComicPageCache, maxPixels: Int, crop: Bool, rightToLeft: Bool) {
+    init(index: Int, pages: [Int], cache: ComicPageCache, maxPixels: Int, crop: Bool, rightToLeft: Bool, panels arrival: ComicPanelArrival? = nil) {
+        self.arrival = arrival
         self.index = index
         self.pages = pages
         self.cache = cache
@@ -315,6 +366,8 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
     required init?(coder: NSCoder) { fatalError() }
 
     var isZoomed: Bool { scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 }
+    /// Showing one of the page's panels (Panel View found some).
+    var isOnPanel: Bool { panelIndex != nil }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -323,13 +376,18 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
         scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         scrollView.delegate = self
         scrollView.minimumZoomScale = 1
-        scrollView.maximumZoomScale = 4
+        // A small panel needs more zoom than pinching usually does.
+        scrollView.maximumZoomScale = arrival == nil ? 4 : 8
         scrollView.showsHorizontalScrollIndicator = false
         scrollView.showsVerticalScrollIndicator = false
         scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.decelerationRate = .fast
         view.addSubview(scrollView)
         scrollView.addSubview(content)
+        dim.fillRule = .evenOdd
+        dim.fillColor = UIColor.black.withAlphaComponent(0.88).cgColor
+        dim.zPosition = 1
+        content.layer.addSublayer(dim)
 
         // Left to right on screen: a right-to-left comic shows its later page on the left.
         let onScreen = rightToLeft ? Array(pages.enumerated().reversed()) : Array(pages.enumerated())
@@ -348,6 +406,7 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
                 imageView.image = image
                 imageView.backgroundColor = .clear
                 view.setNeedsLayout()
+                if let image { findPanels(in: image, page: page) }
             }
         }
     }
@@ -402,9 +461,67 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) { centre() }
 
+    // MARK: - Panel View
+
+    private func findPanels(in image: UIImage, page: Int) {
+        guard let arrival, pages.count == 1 else { return }
+        cache.panels(in: image, page: page, crop: crop, rightToLeft: rightToLeft) { [weak self] found in
+            guard let self, !found.isEmpty, panelIndex == nil else { return }
+            panels = found
+            // The page has to be laid out at its real shape before zooming onto part of it.
+            view.layoutIfNeeded()
+            showPanel(arrival == .first ? 0 : found.count - 1, animated: !UIAccessibility.isReduceMotionEnabled)
+        }
+    }
+
+    /// Moves to the next or previous panel. False at the page's last (or first) panel,
+    /// or when the page has none: time to turn the page.
+    func stepPanel(forward: Bool) -> Bool {
+        guard let index = panelIndex else { return false }
+        let next = index + (forward ? 1 : -1)
+        guard panels.indices.contains(next) else { return false }
+        showPanel(next, animated: !UIAccessibility.isReduceMotionEnabled)
+        return true
+    }
+
+    private func showPanel(_ index: Int, animated: Bool) {
+        let size = content.bounds.size
+        let bounds = scrollView.bounds.size
+        guard panels.indices.contains(index), size.width > 0, size.height > 0, bounds.width > 0, bounds.height > 0 else { return }
+        panelIndex = index
+        let unit = panels[index]
+        let panel = CGRect(x: unit.minX * size.width, y: unit.minY * size.height, width: unit.width * size.width, height: unit.height * size.height)
+
+        let path = UIBezierPath(rect: CGRect(origin: .zero, size: size).insetBy(dx: -2000, dy: -2000))
+        path.append(UIBezierPath(rect: panel))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dim.frame = CGRect(origin: .zero, size: size)
+        dim.path = path.cgPath
+        CATransaction.commit()
+
+        // Fill the screen with the panel, a little air around it, centred.
+        let margin: CGFloat = 10
+        let fit = min((bounds.width - 2 * margin) / panel.width, (bounds.height - 2 * margin) / panel.height)
+        let scale = min(scrollView.maximumZoomScale, max(scrollView.minimumZoomScale, fit))
+        let visible = CGSize(width: bounds.width / scale, height: bounds.height / scale)
+        let target = CGRect(x: panel.midX - visible.width / 2, y: panel.midY - visible.height / 2, width: visible.width, height: visible.height)
+        scrollView.zoom(to: target, animated: animated)
+    }
+
+    /// Back to the whole page (a double tap in Panel View); the next step carries on
+    /// from the panel that was showing.
+    private func showWholePage() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dim.path = nil
+        CATransaction.commit()
+        scrollView.setZoomScale(1, animated: true)
+    }
+
     func toggleZoom(at point: CGPoint) {
         if isZoomed {
-            scrollView.setZoomScale(1, animated: true)
+            showWholePage()
             return
         }
         let inContent = content.convert(point, from: view)
