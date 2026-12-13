@@ -201,6 +201,7 @@ private struct BookDropTarget: ViewModifier {
     @State private var targeted = false
     @State private var held = false
     @State private var holdTask: Task<Void, Never>?
+    @State private var releaseTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         if enabled {
@@ -229,10 +230,15 @@ private struct BookDropTarget: ViewModifier {
                 } isTargeted: { on in
                     targeted = on
                     if on {
+                        releaseTask?.cancel()
                         UISelectionFeedbackGenerator().selectionChanged()
-                        if holdToStack { startHold() }
+                        if holdToStack && !held { startHold() }
                     } else {
-                        stopHold()
+                        // iOS reports the drag leaving just before it calls the drop action, so a
+                        // held cover stays held a moment longer, or every drop would rearrange.
+                        holdTask?.cancel()
+                        holdTask = nil
+                        releaseSoon()
                     }
                 }
         } else {
@@ -250,9 +256,20 @@ private struct BookDropTarget: ViewModifier {
         }
     }
 
+    private func releaseSoon() {
+        releaseTask?.cancel()
+        releaseTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            held = false
+        }
+    }
+
     private func stopHold() {
         holdTask?.cancel()
         holdTask = nil
+        releaseTask?.cancel()
+        releaseTask = nil
         held = false
     }
 }
