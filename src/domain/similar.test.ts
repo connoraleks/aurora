@@ -16,6 +16,7 @@ import {
   tidySubject,
   titleList,
 } from "./similar";
+import { isOddEdition } from "./discovery";
 
 const doc = (key: string, title: string, author: string, subject: string[], rating = 4.2, count = 300) => ({
   key: `/works/${key}`,
@@ -155,6 +156,38 @@ describe("words on the card", () => {
     expect(isCollection("The Expanse Box Set: Books 1-3")).toBe(true);
     expect(isCollection("The Complete Sherlock Holmes")).toBe(true);
     expect(isCollection("The Martian")).toBe(false);
+  });
+
+  it("spots odd editions: several titles in one, bilingual copies, study guides", () => {
+    expect(
+      isCollection(
+        "Works (Hitch Hiker's Guide to the Galaxy / Restaurant at the End of the Universe / Life, the Universe and Everything / So Long, and Thanks for All the Fish / Mostly Harmless / Young Zaphod Plays it Safe)",
+      ),
+    ).toBe(true);
+    expect(isCollection("The Ultimate Hitchhiker's Guide")).toBe(true);
+    expect(isCollection("Le Petit Prince / The Little Prince")).toBe(true);
+    expect(isCollection("Dune", "Books 1-3")).toBe(true);
+    expect(isCollection("Mistborn", "3-in-1 Edition")).toBe(true);
+    expect(isCollection("SparkNotes: 1984")).toBe(true);
+    expect(isCollection("Three Novels")).toBe(true);
+    for (const real of [
+      "The Hitchhiker's Guide to the Galaxy",
+      "Life, the Universe and Everything",
+      "The Three-Body Problem",
+      "Six of Crows",
+      "The Selection",
+      "Works of Love",
+      "S/Z",
+      "The Collector",
+    ]) {
+      expect(isCollection(real), real).toBe(false);
+    }
+  });
+
+  it("keeps comics' collected editions and omnibuses", () => {
+    expect(isOddEdition("Saga: Compendium One", null, ["graphic-novels"])).toBe(false);
+    expect(isOddEdition("Saga Deluxe Edition Volumes 1-3", null, [], true)).toBe(false);
+    expect(isOddEdition("The Expanse Box Set: Books 1-3", null, ["science-fiction"])).toBe(true);
   });
 });
 

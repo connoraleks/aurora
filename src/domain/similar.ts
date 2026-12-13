@@ -1,5 +1,15 @@
 import { genresFromSubjects } from "./genres";
-import { bayesianScore, parseOpenLibraryWorks, seriesHint, type OpenLibraryWork } from "./discovery";
+import {
+  bayesianScore,
+  isCollection,
+  isOddEdition,
+  parseOpenLibraryWorks,
+  seriesHint,
+  type OpenLibraryWork,
+} from "./discovery";
+
+// Kept here too, where the similar-books guards were first written.
+export { isCollection };
 
 /**
  * "Similar books": matches books on the specific things Open Library says they're about
@@ -291,13 +301,6 @@ export function genreConflict(seed: string[], candidate: string[]): boolean {
   return candidate.some((g) => DEFINING.includes(g) && !seed.includes(g));
 }
 
-/** Box sets, omnibuses and "Works (…)": not a book anyone starts with. */
-export function isCollection(title: string): boolean {
-  return /^(the\s+)?(complete|collected)\b|\b(box(ed)? set|omnibus|collection|complete (series|works|novels)|books? \d+\s*(-|–|to|&)\s*\d+|trilogy\b.*\(|\bworks\s*\(|\d+ books in \d+|novels? in one)/i.test(
-    title,
-  );
-}
-
 /** A series number in Open Library's own subject tags ("series:Skyward"), when it's there. */
 export function seriesTag(subjects: unknown): string | null {
   if (!Array.isArray(subjects)) return null;
@@ -353,7 +356,7 @@ export function rankSimilar(seed: SubjectProfile, works: SimilarWork[], opts: Si
   for (const w of works) {
     const id = w.candidate.openLibraryId;
     if (id && opts.exclude?.has(id)) continue;
-    if (isCollection(w.candidate.title)) continue;
+    if (isOddEdition(w.candidate.title, w.candidate.subtitle, w.genres)) continue;
     const p = subjectProfile(w.subjects);
     if (seed.fiction && !p.fiction) continue;
     if (!seed.fiction && p.fiction) continue;
