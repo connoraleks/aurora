@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
 import { NewForYou } from "@/components/new-for-you";
+import { getMyNotifications } from "@/lib/notifications";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
@@ -56,6 +57,8 @@ function Chip({ children, href }: { children: React.ReactNode; href?: string }) 
 
 export default async function HomePage() {
   const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
+  // New for you renders further down the page; start its query now so it rides with the rest.
+  void getMyNotifications(20).catch(() => undefined);
   // Stats are the slowest part, so they load alongside everything else, not after it.
   const when = partOfDay(timeZone);
   const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships, achievements, lastWeek] = await Promise.all([

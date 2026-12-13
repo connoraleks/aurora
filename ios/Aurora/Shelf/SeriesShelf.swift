@@ -380,8 +380,8 @@ struct SeriesFixSheet: View {
         Task {
             do {
                 try await api.setSeries(shelfEntryId: entry.id, name: name, position: position)
-                await onSaved()
                 dismiss()
+                await onSaved()
             } catch {
                 self.error = "Couldn't save that. \(error.localizedDescription)"
             }

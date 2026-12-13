@@ -202,27 +202,27 @@ extension AuroraAPI {
 
     // MARK: Stacks (books grouped like iPhone folders; mirrors src/app/(app)/shelf/actions.ts)
 
-    /// Your stacks' names by id, and which stack each stacked book is in. Fails before the
-    /// stacks migration is deployed; callers carry on without stacks.
+    /// Your stacks' names by id, and which stack each stacked book is in, straight from the
+    /// database (both at once). Fails before the stacks migration is deployed; callers carry
+    /// on without stacks. The names are the saved ones: see automaticStackNames.
     func stacks() async throws -> (names: [UUID: String], stackOf: [UUID: UUID]) {
         struct Stack: Decodable { let id: UUID; let name: String }
         struct Member: Decodable { let id: UUID; let stack_id: UUID }
         let userId = try await currentUserId()
-        let stacks: [Stack] = try await client.from("book_stacks").select("id, name")
+        async let stackRows: [Stack] = try await client.from("book_stacks").select("id, name")
             .eq("user_id", value: userId.uuidString).execute().value
-        let members: [Member] = try await client.from("user_books").select("id, stack_id")
+        async let memberRows: [Member] = try await client.from("user_books").select("id, stack_id")
             .eq("user_id", value: userId.uuidString).not("stack_id", operator: .is, value: "null").execute().value
-        var names = Dictionary(stacks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
-        // Stacks not renamed by hand are named after their books (series, looked up if
-        // missing, else author) by the website, so both apps agree. Offline: stored names.
-        if let named = try? await automaticStackNames() {
-            for (id, name) in named where names[id] != nil { names[id] = name }
-        }
+        let (stacks, members) = try await (stackRows, memberRows)
+        let names = Dictionary(stacks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         let stackOf = Dictionary(members.map { ($0.id, $0.stack_id) }, uniquingKeysWith: { a, _ in a })
         return (names, stackOf)
     }
 
-    private func automaticStackNames() async throws -> [UUID: String] {
+    /// Stacks not renamed by hand are named after their books (series, looked up if missing,
+    /// else author) by the website, which also saves the names, so both apps agree. It is the
+    /// slow part, so the shelf shows the saved names first and takes these when they arrive.
+    func automaticStackNames() async throws -> [UUID: String] {
         struct Answer: Decodable { let names: [String: String] }
         let token = try await client.auth.session.accessToken
         var request = URLRequest(url: AppConfig.webURL.appending(path: "api/v1/stacks"))

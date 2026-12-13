@@ -57,8 +57,9 @@ struct MainTabView: View {
         .onChange(of: incomingFile) { _, url in
             if url != nil { selection = .shelf }
         }
-        // Widgets: refresh their snapshot whenever the shelf reloads, and on the way out.
-        .task(id: shelf.version) { await WidgetSync.update(shelf: shelf, library: library) }
+        // Widgets: refresh their snapshot whenever the shelf reloads (once its stats are in
+        // too: they show the streak and time left), and on the way out.
+        .task(id: shelf.settledVersion) { await WidgetSync.update(shelf: shelf, library: library) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { Task { await WidgetSync.update(shelf: shelf, library: library) } }
             if phase == .active {

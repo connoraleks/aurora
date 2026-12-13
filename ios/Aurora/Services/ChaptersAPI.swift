@@ -162,11 +162,18 @@ extension AuroraAPI {
             let note: String?
             let source: String
         }
-        try await client
-            .from("user_books")
-            .update(ShelfUpdate(format: format, total_pages: totalPages, total_seconds: totalSeconds))
-            .eq("id", value: entry.id.uuidString)
-            .execute()
+        // Only when the format or the copy's size changed: usually nothing did, and the
+        // save is then one request (the insert below moves the shelf row along itself).
+        let sameCopy = format == entry.format
+            && (totalPages == nil || totalPages == entry.totalPages)
+            && (totalSeconds == nil || totalSeconds == entry.totalSeconds)
+        if !sameCopy {
+            try await client
+                .from("user_books")
+                .update(ShelfUpdate(format: format, total_pages: totalPages, total_seconds: totalSeconds))
+                .eq("id", value: entry.id.uuidString)
+                .execute()
+        }
         try await client
             .from("progress_events")
             .insert(Event(

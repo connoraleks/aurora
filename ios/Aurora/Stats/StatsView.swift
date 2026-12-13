@@ -22,12 +22,12 @@ struct StatsView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("Stats")
         .toolbarBackground(.hidden, for: .navigationBar)
-        .refreshable { await shelf.refresh() }
+        .refreshable { await shelf.refreshEverything() }
         .task { await shelf.load() }
         .sheet(isPresented: $showsGoalEditor) {
             if let stats = shelf.stats {
                 GoalEditor(api: api, year: stats.year.year, current: stats.goal?.target) {
-                    await shelf.refresh()
+                    await shelf.refreshEverything()
                 }
             }
         }
@@ -38,7 +38,7 @@ struct StatsView: View {
             Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
 
             if let rings = stats.rings, !rings.isEmpty {
-                DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20) { await shelf.refresh() }
+                DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20) { await shelf.refreshEverything() }
             }
 
             NavigationLink {

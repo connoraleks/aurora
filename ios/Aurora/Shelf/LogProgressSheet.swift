@@ -439,8 +439,10 @@ struct LogProgressSheet: View {
                         positionSeconds: r.positionSeconds, totalPages: r.totalPages, totalSeconds: r.totalSeconds, chapter: r.chapter,
                         note: noteText
                     )
-                    await onSaved()
+                    // Saved: close now; the shelf catches up behind the sheet.
+                    Perf.mark("log.saved")
                     dismiss()
+                    await onSaved()
                 } catch {
                     self.error = error.localizedDescription
                 }
@@ -455,8 +457,8 @@ struct LogProgressSheet: View {
         Task {
             do {
                 try await api.finishToday(entry)
-                await onSaved()
                 dismiss()
+                await onSaved()
             } catch {
                 self.error = error.localizedDescription
             }
