@@ -1,10 +1,11 @@
 import ReaderKit
+import SwiftUI
 import UIKit
 
 /// Vertical scroll ("webtoon") reading: every page at the screen's width in one long
 /// strip, scrolled like a web page, with pinch and double-tap zoom. Only the pages near
 /// the screen are decoded and on screen at a time.
-final class ComicStripController: UIViewController, UIScrollViewDelegate, ComicPageJumping {
+final class ComicStripController: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate, ComicPageJumping {
     var onShowPage: ((Int) -> Void)?
     var onTapCenter: (() -> Void)?
 
@@ -20,9 +21,13 @@ final class ComicStripController: UIViewController, UIScrollViewDelegate, ComicP
     private var hasLaidOut = false
     private var relayoutPending = false
     private let sizing = Cancellation()
+    /// The Next Up card below the last page, when there's a next issue.
+    private let footer: UIHostingController<ComicNextUpCard>?
+    private var footerSpace: CGFloat = 0
 
-    init(cache: ComicPageCache, startPage: Int) {
+    init(cache: ComicPageCache, startPage: Int, nextUp: ComicNextUp? = nil) {
         self.cache = cache
+        footer = nextUp.map { ComicNextUpHost.make($0) }
         pageCount = cache.pageCount
         aspects = Array(repeating: ComicStripLayout.typicalAspect, count: cache.pageCount)
         current = max(0, min(startPage, cache.pageCount - 1))
@@ -49,12 +54,19 @@ final class ComicStripController: UIViewController, UIScrollViewDelegate, ComicP
         scrollView.scrollsToTop = false
         view.addSubview(scrollView)
         scrollView.addSubview(content)
+        if let footer {
+            addChild(footer)
+            content.addSubview(footer.view)
+            footer.didMove(toParent: self)
+        }
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
         doubleTap.numberOfTapsRequired = 2
+        doubleTap.delegate = self
         view.addGestureRecognizer(doubleTap)
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.require(toFail: doubleTap)
+        tap.delegate = self
         view.addGestureRecognizer(tap)
 
         learnSizes()
@@ -84,10 +96,19 @@ final class ComicStripController: UIViewController, UIScrollViewDelegate, ComicP
         hasLaidOut = true
         layout = ComicStripLayout(aspects: aspects, width: width)
 
+        // Room under the last page for the Next Up card, clear of the home indicator.
+        if let footer {
+            let cardWidth = min(layout.width, 420)
+            let cardHeight = ComicNextUpHost.height(of: footer, width: cardWidth)
+            footer.view.frame = CGRect(x: (layout.width - cardWidth) / 2, y: layout.height + 36, width: cardWidth, height: cardHeight).integral
+            footerSpace = 36 + cardHeight + 36 + view.safeAreaInsets.bottom
+        }
+        let height = layout.height + footerSpace
+
         let zoom = scrollView.zoomScale
-        content.bounds = CGRect(x: 0, y: 0, width: layout.width, height: layout.height)
-        content.center = CGPoint(x: layout.width * zoom / 2, y: layout.height * zoom / 2)
-        scrollView.contentSize = CGSize(width: layout.width * zoom, height: layout.height * zoom)
+        content.bounds = CGRect(x: 0, y: 0, width: layout.width, height: height)
+        content.center = CGPoint(x: layout.width * zoom / 2, y: height * zoom / 2)
+        scrollView.contentSize = CGSize(width: layout.width * zoom, height: height * zoom)
         let maxOffset = max(0, scrollView.contentSize.height - scrollView.bounds.height)
         let wanted = layout.offset(page: place.page, fraction: place.fraction) * zoom
         scrollView.contentOffset.y = min(maxOffset, max(0, wanted))
@@ -205,6 +226,12 @@ final class ComicStripController: UIViewController, UIScrollViewDelegate, ComicP
     }
 
     // MARK: - Taps
+
+    /// Taps on the Next Up card are the card's own.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let card = footer?.view else { return true }
+        return !card.bounds.contains(touch.location(in: card))
+    }
 
     /// The top and bottom quarters scroll most of a screen up or down; the middle shows
     /// the controls. While zoomed in, taps only toggle the controls.

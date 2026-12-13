@@ -74,6 +74,8 @@ final class ComicReaderModel {
     private(set) var rightToLeft: Bool
     /// Vertical scroll: pages stacked in one long strip instead of turned one at a time.
     private(set) var vertical: Bool
+    /// The next issue of this series on the phone, offered after the last page.
+    private(set) var nextUp: LocalBook?
     var preferences = ComicPreferences.load() {
         didSet {
             preferences.save()
@@ -162,6 +164,7 @@ final class ComicReaderModel {
                 $0.pendingShelfPercent = nil
             }
             relayout()
+            nextUp = ComicRun.next(after: book, in: library.books)
             loadState = .ready(document)
             UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
             // Find the wide (two-page) spreads without holding up the first page.
@@ -231,6 +234,20 @@ final class ComicReaderModel {
             $0.chapter = nil
         }
         syncer?.positionChanged()
+    }
+
+    /// What the card after the last page shows for the next issue.
+    func nextUpCard(open: @escaping (LocalBook) -> Void) -> ComicNextUp? {
+        guard let next = nextUp else { return nil }
+        let detail: String
+        if next.percent > 0.5, !ComicRun.isFinished(next) {
+            detail = "Continue at \(Int(next.percent.rounded()))%"
+        } else if let pages = next.comic?.pageCount, pages > 0 {
+            detail = "\(pages) pages"
+        } else {
+            detail = "On this \(DeviceName.casual)"
+        }
+        return ComicNextUp(title: next.title, detail: detail, cover: library.coverImage(for: next)) { open(next) }
     }
 
     func setVertical(_ on: Bool) {

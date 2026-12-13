@@ -98,7 +98,7 @@ final class ComicPageCache: @unchecked Sendable {
 
 /// Pages through a comic one spread at a time, by swipe or by tapping the sides, with
 /// pinch and double-tap zoom. Right-to-left comics turn the other way.
-final class ComicPagesController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, ComicPageJumping {
+final class ComicPagesController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate, ComicPageJumping {
     var onShowSpread: ((Int) -> Void)?
     var onTapCenter: (() -> Void)?
 
@@ -106,11 +106,14 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
     private var spreads: [[Int]]
     private var rightToLeft: Bool
     private var crop: Bool
+    /// The spread showing; `spreads.count` on the Next Up page after the last one.
     private var current = 0
+    private let nextUp: ComicNextUp?
     private let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 16])
 
-    init(cache: ComicPageCache, spreads: [[Int]], startSpread: Int, rightToLeft: Bool, crop: Bool) {
+    init(cache: ComicPageCache, spreads: [[Int]], startSpread: Int, rightToLeft: Bool, crop: Bool, nextUp: ComicNextUp? = nil) {
         self.cache = cache
+        self.nextUp = nextUp
         self.spreads = spreads
         self.rightToLeft = rightToLeft
         self.crop = crop
@@ -135,11 +138,22 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
         doubleTap.numberOfTapsRequired = 2
+        doubleTap.delegate = self
         view.addGestureRecognizer(doubleTap)
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
         tap.require(toFail: doubleTap)
+        tap.delegate = self
         view.addGestureRecognizer(tap)
     }
+
+    /// Taps on the Next Up card are the card's own.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let end = pager.viewControllers?.first as? ComicEndController else { return true }
+        return !end.isOnCard(touch)
+    }
+
+    /// Spreads, plus the Next Up page when there's a next issue.
+    private var slotCount: Int { spreads.count + (nextUp == nil ? 0 : 1) }
 
     /// The size to decode pages at: the screen's pixels, with room to zoom in a little.
     private var maxPixels: Int {
@@ -173,7 +187,7 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
     // MARK: - Turning
 
     private func show(spread index: Int, animated: Bool, forward: Bool) {
-        guard spreads.indices.contains(index), isViewLoaded else { return }
+        guard index >= 0, index < slotCount, isViewLoaded else { return }
         let page = makePage(index)
         // In a right-to-left comic the next page comes in from the left.
         let direction: UIPageViewController.NavigationDirection = (forward != rightToLeft) ? .forward : .reverse
@@ -183,14 +197,15 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
 
     private func turn(by delta: Int) {
         let target = current + delta
-        guard spreads.indices.contains(target) else { return }
+        guard target >= 0, target < slotCount else { return }
         current = target
         show(spread: target, animated: !UIAccessibility.isReduceMotionEnabled, forward: delta > 0)
-        onShowSpread?(target)
+        if spreads.indices.contains(target) { onShowSpread?(target) }
     }
 
-    private func makePage(_ index: Int) -> ComicSpreadController {
-        ComicSpreadController(index: index, pages: spreads[index], cache: cache, maxPixels: maxPixels, crop: crop, rightToLeft: rightToLeft)
+    private func makePage(_ index: Int) -> UIViewController {
+        if index == spreads.count, let nextUp { return ComicEndController(next: nextUp) }
+        return ComicSpreadController(index: index, pages: spreads[index], cache: cache, maxPixels: maxPixels, crop: crop, rightToLeft: rightToLeft)
     }
 
     private func prefetch(around index: Int) {
@@ -208,14 +223,20 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
     }
 
     private func neighbour(of viewController: UIViewController, step: Int) -> UIViewController? {
-        guard let page = viewController as? ComicSpreadController else { return nil }
-        let index = page.index + step
-        return spreads.indices.contains(index) ? makePage(index) : nil
+        guard let shown = slot(of: viewController) else { return nil }
+        let index = shown + step
+        return index >= 0 && index < slotCount ? makePage(index) : nil
+    }
+
+    private func slot(of viewController: UIViewController?) -> Int? {
+        if let page = viewController as? ComicSpreadController { return page.index }
+        return viewController is ComicEndController ? spreads.count : nil
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
-        guard completed, let page = pageViewController.viewControllers?.first as? ComicSpreadController else { return }
-        current = page.index
+        guard completed, let shown = slot(of: pageViewController.viewControllers?.first) else { return }
+        current = shown
+        guard spreads.indices.contains(shown) else { return }
         prefetch(around: current)
         onShowSpread?(current)
     }

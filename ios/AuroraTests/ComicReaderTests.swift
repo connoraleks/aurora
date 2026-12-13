@@ -44,6 +44,61 @@ final class ComicReaderTests: XCTestCase {
     }
 }
 
+final class ComicRunTests: XCTestCase {
+    private func issue(_ series: String, _ number: String?, volume: Int? = nil, percent: Double = 0, opened: TimeInterval? = nil) -> LocalBook {
+        var book = LocalBook(id: UUID(), fileName: "x.cbz", title: "\(series) \(number ?? "")", authors: [], addedAt: Date(timeIntervalSince1970: 0))
+        book.percent = percent
+        book.lastOpenedAt = opened.map(Date.init(timeIntervalSince1970:))
+        book.comic = LocalComic(pageCount: 24, format: "zip", series: series, number: number, volume: volume)
+        return book
+    }
+
+    func testNextIssueInTheSeries() {
+        let saga12 = issue("Saga", "12")
+        let saga13 = issue("Saga", "13")
+        let saga15 = issue("Saga", "15")
+        let sagaVol2 = issue("Saga", nil, volume: 2)
+        let other = issue("Monstress", "13")
+        let books = [saga15, other, sagaVol2, saga13, saga12]
+        XCTAssertEqual(ComicRun.next(after: saga12, in: books)?.id, saga13.id)
+        // A gap in the run: the nearest later issue.
+        XCTAssertEqual(ComicRun.next(after: saga13, in: books)?.id, saga15.id)
+        XCTAssertNil(ComicRun.next(after: saga15, in: books))
+        // Collected volumes are their own run.
+        XCTAssertNil(ComicRun.next(after: sagaVol2, in: books))
+        XCTAssertEqual(ComicRun.next(after: issue("Saga", nil, volume: 1), in: books)?.id, sagaVol2.id)
+    }
+
+    func testSeriesNamesMatchLoosely() {
+        let first = issue("Spider-Man", "1")
+        let second = issue("spider man", "2")
+        let half = issue("Spider-Man", "1.5")
+        XCTAssertEqual(ComicRun.next(after: first, in: [first, second])?.id, second.id)
+        XCTAssertEqual(ComicRun.next(after: first, in: [first, second, half])?.id, half.id)
+        // No series or number: nothing follows it.
+        var loose = issue("Watchmen", nil)
+        XCTAssertNil(ComicRun.next(after: loose, in: [loose, first]))
+        loose.comic = nil
+        XCTAssertNil(ComicRun.next(after: loose, in: [loose, first]))
+    }
+
+    func testUpNextFollowsTheLatestFinishedIssue() {
+        let saga1 = issue("Saga", "1", percent: 100, opened: 100)
+        let saga2 = issue("Saga", "2", percent: 100, opened: 200)
+        let saga3 = issue("Saga", "3", percent: 30)
+        let saga4 = issue("Saga", "4")
+        let akira1 = issue("Akira", nil, volume: 1, percent: 100, opened: 300)
+        let akira2 = issue("Akira", nil, volume: 2)
+        // Finished to the end of what's here: nothing up next.
+        let done1 = issue("Paper Girls", "1", percent: 100, opened: 400)
+        // Not started: nothing up next either.
+        let fresh1 = issue("Monstress", "1")
+        let fresh2 = issue("Monstress", "2")
+        let books = [saga4, saga3, saga2, saga1, akira2, akira1, done1, fresh1, fresh2]
+        XCTAssertEqual(ComicRun.upNext(in: books).map(\.id), [akira2.id, saga3.id])
+    }
+}
+
 final class ComicNameTests: XCTestCase {
     func testCleansScannerFileNames() {
         let name = ComicName(parsing: "Absolute Martian Manhunter v02 - The Agency (2026) (digital) (Son of Ultron-Empire).cbz")

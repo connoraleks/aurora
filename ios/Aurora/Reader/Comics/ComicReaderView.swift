@@ -13,8 +13,21 @@ struct ComicReaderView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
-    init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?) {
+    /// Opens another comic in place of this one (the next issue).
+    private let onOpen: ((LocalBook) -> Void)?
+
+    init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?, onOpen: ((LocalBook) -> Void)? = nil) {
+        self.onOpen = onOpen
         _model = State(initialValue: ComicReaderModel(book: book, library: library, sessions: sessions, api: api))
+    }
+
+    /// The next issue's card, when there is one and this reader can hand over to it.
+    private var nextUp: ComicNextUp? {
+        guard let onOpen else { return nil }
+        return model.nextUpCard { next in
+            model.flush()
+            onOpen(next)
+        }
     }
 
     private var isReady: Bool {
@@ -33,12 +46,12 @@ struct ComicReaderView: View {
                     .foregroundStyle(.white)
             case .ready:
                 if let cache = model.pageCache, model.vertical {
-                    ComicStripHost(model: model, cache: cache) {
+                    ComicStripHost(model: model, cache: cache, nextUp: nextUp) {
                         withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                     }
                     .ignoresSafeArea()
                 } else if let cache = model.pageCache, !model.spreads.isEmpty {
-                    ComicPagesHost(model: model, cache: cache) {
+                    ComicPagesHost(model: model, cache: cache, nextUp: nextUp) {
                         withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                     }
                     .ignoresSafeArea()
@@ -287,10 +300,11 @@ private struct ComicThumbnail: View {
 struct ComicStripHost: UIViewControllerRepresentable {
     let model: ComicReaderModel
     let cache: ComicPageCache
+    let nextUp: ComicNextUp?
     let onTapCenter: () -> Void
 
     func makeUIViewController(context: Context) -> ComicStripController {
-        let controller = ComicStripController(cache: cache, startPage: model.page)
+        let controller = ComicStripController(cache: cache, startPage: model.page, nextUp: nextUp)
         controller.onShowPage = { [weak model] page in model?.showing(page: page) }
         controller.onTapCenter = onTapCenter
         model.controller = controller
@@ -306,6 +320,7 @@ struct ComicStripHost: UIViewControllerRepresentable {
 struct ComicPagesHost: UIViewControllerRepresentable {
     let model: ComicReaderModel
     let cache: ComicPageCache
+    let nextUp: ComicNextUp?
     let onTapCenter: () -> Void
 
     func makeUIViewController(context: Context) -> ComicPagesController {
@@ -314,7 +329,8 @@ struct ComicPagesHost: UIViewControllerRepresentable {
             spreads: model.spreads,
             startSpread: ComicLayout.spreadIndex(of: model.page, in: model.spreads),
             rightToLeft: model.rightToLeft,
-            crop: model.preferences.cropBorders
+            crop: model.preferences.cropBorders,
+            nextUp: nextUp
         )
         controller.onShowSpread = { [weak model] index in model?.showing(spread: index) }
         controller.onTapCenter = onTapCenter
