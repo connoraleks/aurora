@@ -14,12 +14,15 @@ import {
   parseGoogleBooks,
   parseOpenLibrary,
   prefixQuery,
+  searchCacheKey,
+  tagKnownBooks,
   toIsbn13,
   type BookCandidate,
   type KnownBook,
   type Popularity,
 } from "@/domain/book-search";
 import { hardcoverBookSearch } from "@/lib/hardcover-search";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const TIMEOUT_MS = 6000;
 // Not the work's `isbn` field: it lists every ISBN of every edition (40 KB for 24 results) and
@@ -58,7 +61,7 @@ export class SearchUnavailableError extends Error {}
 
 // The as-you-type search runs beside the exact one and may not hold the answer up for long.
 const PREFIX_MS = 3500;
-const PREFIX_GRACE_MS = 700;
+const PREFIX_GRACE_MS = 150;
 // One more try at the exact search when it failed quickly.
 const RETRY_WITHIN_MS = 2500;
 const RETRY_MS = 4000;
@@ -76,10 +79,30 @@ export async function searchBooks(
   query: string,
   limit = 12,
   lang = "eng",
-  options: { enrich?: boolean; crossCheck?: boolean; known?: KnownLookup } = {},
+  options: { enrich?: boolean; crossCheck?: boolean; known?: KnownLookup; saved?: boolean; refresh?: boolean } = {},
 ): Promise<BookCandidate[]> {
   let q = query.trim().slice(0, 200);
   if (q.length < 2) return [];
+
+  // Answered before (by anyone): show that at once. The catalog takes a second or more.
+  const tagged = async (list: BookCandidate[]) => {
+    if (!options.known || !list.length) return list;
+    return tagKnownBooks(list, await options.known(list).catch(() => new Map<string, KnownBook>()));
+  };
+  const cacheKey = options.saved && !toIsbn13(q) ? searchCacheKey(query, lang) : null;
+  if (cacheKey && !options.refresh) {
+    const hit = await readSavedSearch(cacheKey);
+    if (hit) {
+      if (hit.stale) {
+        try {
+          after(() => searchBooks(query, limit, lang, { saved: true, refresh: true }).catch(() => null));
+        } catch {
+          // Not in a request.
+        }
+      }
+      return tagged(hit.results.slice(0, limit));
+    }
+  }
 
   // Alongside the catalog search, not after it.
   const hardcover = options.crossCheck === false ? Promise.resolve([]) : hardcoverBookSearch(q);
@@ -150,19 +173,79 @@ export async function searchBooks(
   }
 
   addHardcoverReaders(results, popularity, hits);
-  const known = options.known ? await options.known(results).catch(() => new Map<string, KnownBook>()) : undefined;
-  const list = cleanSearchResults(q, results, { popularity, known, limit });
-  if (options.enrich === false) return list;
+  // Cleaned the same for everyone (so it can be saved); what this reader has is tagged on top.
+  const list = cleanSearchResults(q, results, { popularity, limit });
+  if (options.enrich === false) return tagged(list);
   const picks = list.slice(0, ENRICH).map((c) => enrich(c, lang));
-  await Promise.all(picks.map((p) => p.shown));
-  // A pick that missed the cut-off still finishes after the answer is sent, so its lookups are
-  // cached and the next search for that book shows it.
-  try {
-    after(() => Promise.allSettled(picks.map((p) => p.finished)));
-  } catch {
-    // Not in a request (a script or test): nothing to keep alive.
+  const [mine] = await Promise.all([tagged(list), ...picks.map((p) => p.shown)]);
+  // The cover picks finish after the answer is sent; then the whole answer is saved, so the
+  // next search for the same thing (by anyone) is instant and has the better covers.
+  const save = async () => {
+    await Promise.allSettled(picks.map((p) => p.finished));
+    if (cacheKey && !catalogDown && list.length) await writeSavedSearch(cacheKey, list);
+  };
+  if (options.refresh) await save();
+  else {
+    try {
+      after(save);
+    } catch {
+      // Not in a request (a script or test): nothing to keep alive.
+    }
   }
-  return list;
+  // The reader's copy was tagged before the picks landed; carry the picks over.
+  return mine.map((c, i) => ({ ...c, title: list[i].title, coverUrl: list[i].coverUrl, isbn13: list[i].isbn13 }));
+}
+
+// Saved answers: fresh for a week, then shown once more while a new one is fetched.
+const SAVED_FRESH_MS = 7 * 86_400_000;
+const SAVED_MAX_MS = 30 * 86_400_000;
+const RECENT_MS = 10 * 60_000;
+const recent = new Map<string, { at: number; results: BookCandidate[] }>();
+
+function isCandidateList(value: unknown): value is BookCandidate[] {
+  return Array.isArray(value) && value.every((c) => c && typeof c === "object" && typeof (c as BookCandidate).title === "string" && Array.isArray((c as BookCandidate).authors));
+}
+
+async function readSavedSearch(key: string): Promise<{ results: BookCandidate[]; stale: boolean } | null> {
+  const local = recent.get(key);
+  if (local && Date.now() - local.at < RECENT_MS) return { results: local.results.map((c) => ({ ...c })), stale: false };
+  const admin = createAdminClient();
+  if (!admin) return null;
+  try {
+    const { data } = await admin
+      .from("book_search_cache")
+      .select("results, fetched_at")
+      .eq("key", key)
+      .abortSignal(AbortSignal.timeout(800))
+      .maybeSingle();
+    if (!data || !isCandidateList(data.results) || !data.results.length) return null;
+    const age = Date.now() - new Date(data.fetched_at as string).getTime();
+    if (!(age < SAVED_MAX_MS)) return null;
+    if (age < SAVED_FRESH_MS) remember(key, data.results);
+    return { results: data.results, stale: age >= SAVED_FRESH_MS };
+  } catch {
+    return null;
+  }
+}
+
+function remember(key: string, results: BookCandidate[]) {
+  if (recent.size > 500) recent.clear();
+  recent.set(key, { at: Date.now(), results: results.map((c) => ({ ...c })) });
+}
+
+async function writeSavedSearch(key: string, results: BookCandidate[]) {
+  remember(key, results);
+  const admin = createAdminClient();
+  if (!admin) {
+    console.warn("Book searches aren't being saved: SUPABASE_SECRET_KEY is not set");
+    return;
+  }
+  const { error } = await admin.from("book_search_cache").upsert({ key, results, fetched_at: new Date().toISOString() });
+  if (error) console.warn("Saving a book search failed", error.message);
+  // Now and then, clear out answers too old to show.
+  if (Math.random() < 0.02) {
+    await admin.from("book_search_cache").delete().lt("fetched_at", new Date(Date.now() - SAVED_MAX_MS).toISOString());
+  }
 }
 
 /**
@@ -206,7 +289,7 @@ export async function knownBooks(supabase: SupabaseClient, userId: string, candi
 // title you add are the ones you keep. Only the top few, and never slower than this: search
 // runs as you type, and a result a second sooner beats a better cover on the first look.
 const ENRICH = 6;
-const ENRICH_MS = 1500;
+const ENRICH_MS = 200;
 
 function enrich(c: BookCandidate, lang: string): { shown: Promise<void>; finished: Promise<unknown> } {
   if (!c.openLibraryId) return { shown: Promise.resolve(), finished: Promise.resolve() };

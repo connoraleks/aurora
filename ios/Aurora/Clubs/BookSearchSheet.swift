@@ -300,7 +300,7 @@ struct BookSearchSheet: View {
         }
         searching = true
         defer { if !Task.isCancelled { searching = false } }
-        try? await Task.sleep(for: .milliseconds(mode == .comics ? 500 : 400))
+        try? await Task.sleep(for: .milliseconds(mode == .comics ? 500 : 250))
         guard !Task.isCancelled else { return }
         if mode == .comics {
             do {

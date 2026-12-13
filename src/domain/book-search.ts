@@ -350,6 +350,24 @@ export function correctedQuery(query: string, candidates: readonly BookCandidate
   return titleKey(fixed) === titleKey(query) ? null : fixed;
 }
 
+/** Tag results with what the reader and the people they know already have (see KnownBook). */
+export function tagKnownBooks(results: readonly BookCandidate[], known: ReadonlyMap<string, KnownBook>): BookCandidate[] {
+  return results.map((c) => {
+    for (const key of candidateKeys(c)) {
+      const k = known.get(key);
+      if (k) return { ...c, shelf: k.shelf, knownReaders: k.readers };
+    }
+    return c;
+  });
+}
+
+/** The key a search is saved under: what was typed, tidied, per language. Null when not worth saving. */
+export function searchCacheKey(query: string, lang: string): string | null {
+  const q = query.toLowerCase().replace(/\s+/g, " ").trimStart().slice(0, 120);
+  if (q.trim().length < 2) return null;
+  return `${lang}|${q}`;
+}
+
 /**
  * Turn raw catalog results into a list a reader can pick from:
  * - books about a book (summaries, study guides) are left out unless that's what was typed;

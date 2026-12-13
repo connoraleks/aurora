@@ -13,6 +13,8 @@ import {
   parseOpenLibrary,
   prefixQuery,
   interleaveCandidates,
+  searchCacheKey,
+  tagKnownBooks,
   toIsbn13,
 } from "./book-search";
 import {
@@ -347,5 +349,26 @@ describe("book search", () => {
       const found = search("9781635575637", [doc("a", "Summary of Piranesi", "Someone", 0, 0)]);
       expect(found).toEqual(["Summary of Piranesi / Someone"]);
     });
+  });
+});
+
+describe("saved book searches", () => {
+  it("keys a search by what was typed, tidied, per language", () => {
+    expect(searchCacheKey("  Doctor   Sleep", "eng")).toBe("eng|doctor sleep");
+    // A trailing space means the last word is finished, which searches differently.
+    expect(searchCacheKey("doctor ", "eng")).toBe("eng|doctor ");
+    expect(searchCacheKey("doctor", "fre")).toBe("fre|doctor");
+    expect(searchCacheKey(" d ", "eng")).toBeNull();
+  });
+
+  it("tags a saved answer with what this reader has, without changing the saved copy", () => {
+    const saved = [
+      { title: "Doctor Sleep", subtitle: null, authors: ["Stephen King"], coverUrl: null, publishedYear: 2013, pageCount: 531, isbn13: null, openLibraryId: "OL1W", googleBooksId: null },
+      { title: "The Shining", subtitle: null, authors: ["Stephen King"], coverUrl: null, publishedYear: 1977, pageCount: 447, isbn13: null, openLibraryId: "OL2W", googleBooksId: null },
+    ];
+    const tagged = tagKnownBooks(saved, new Map([["ol:OL1W", { shelf: "reading", readers: 2 }]]));
+    expect(tagged[0]).toMatchObject({ shelf: "reading", knownReaders: 2 });
+    expect(tagged[1]).toBe(saved[1]);
+    expect(saved[0]).not.toHaveProperty("shelf");
   });
 });
