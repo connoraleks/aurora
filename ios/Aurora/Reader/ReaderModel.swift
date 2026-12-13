@@ -113,6 +113,12 @@ final class ReaderModel {
     var author: String? { library.book(id: bookId)?.authors.first }
     var shelfEntryId: UUID? { library.book(id: bookId)?.shelfEntryId }
 
+    /// The file's own cover at full screen size, for book mode.
+    func fullCoverImage() async -> UIImage? {
+        guard let book = library.book(id: bookId) else { return nil }
+        return await library.fullCoverImage(for: book)
+    }
+
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
         do {

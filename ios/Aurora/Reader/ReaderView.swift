@@ -173,12 +173,17 @@ struct ReaderView: View {
     /// The cover the reader sees everywhere else: their pick for this copy, else the file's.
     private var bookModeCover: UIImage? { chosenCover ?? model.coverImage }
 
+    /// The full-screen cover: the reader's pick for this copy, else the file's own, decoded
+    /// at screen size (list covers are decoded at 900 px, which looks soft full screen).
     private func loadChosenCover() async {
-        guard chosenCover == nil,
-              let entryId = model.shelfEntryId,
-              let url = shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
-        else { return }
-        chosenCover = await CoverLoader.image(for: url)
+        guard chosenCover == nil else { return }
+        if let entryId = model.shelfEntryId,
+           let url = shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
+        {
+            chosenCover = await CoverImages.image(for: url, maxPixels: 2400)
+        } else {
+            chosenCover = await model.fullCoverImage()
+        }
     }
 
     private var closedSittingText: String? {

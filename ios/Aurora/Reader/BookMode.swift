@@ -102,8 +102,8 @@ enum BookModeText {
 }
 
 /// The closed book: its cover filling the whole folded screen, edge to edge, like holding
-/// the book itself. Where the reader is and how to open it sit along the bottom for a few
-/// seconds; a tap brings them back.
+/// the book itself. A tap shows where the reader is and how to open it along the bottom,
+/// for a few seconds.
 struct BookCoverScreen: View {
     let title: String
     let author: String?
@@ -115,14 +115,18 @@ struct BookCoverScreen: View {
     let onReadHere: () -> Void
     let onClose: () -> Void
 
-    @State private var showsDetails = true
+    /// Just the cover until a tap (or with VoiceOver, so its controls can be found).
+    @State private var showsDetails = UIAccessibility.isVoiceOverRunning
     @State private var hideTask: Task<Void, Never>?
     /// Pinch out to fill the screen (cropping the edges), pinch in to see the whole cover.
     @AppStorage("reader.bookModeCoverFills") private var fills = false
+    /// The pinch in progress: the cover follows the fingers, then settles on whole or filled.
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.35, dampingFraction: 0.85)))
+    private var pinch: CGFloat = 1
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            FullBookCover(title: title, author: author, image: cover, fills: fills)
+            FullBookCover(title: title, author: author, image: cover, fills: fills, liveScale: pinch)
                 .ignoresSafeArea()
                 .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
                 .accessibilityAction(named: fills ? "Show the whole cover" : "Fill the screen") {
@@ -136,11 +140,17 @@ struct BookCoverScreen: View {
         .contentShape(Rectangle())
         .onTapGesture { setDetails(!showsDetails) }
         .simultaneousGesture(
-            MagnifyGesture().onEnded { value in
-                let fill = value.magnification > 1.08 ? true : value.magnification < 0.92 ? false : fills
-                guard fill != fills else { return }
-                withAnimation(.spring(duration: 0.35)) { fills = fill }
-            }
+            MagnifyGesture()
+                .updating($pinch) { value, state, _ in
+                    // Follow the fingers, with resistance past the useful range.
+                    let m = value.magnification
+                    state = m > 1 ? 1 + min(m - 1, 0.6) * 0.6 : 1 - min(1 - m, 0.4) * 0.6
+                }
+                .onEnded { value in
+                    let fill = value.magnification > 1.06 ? true : value.magnification < 0.94 ? false : fills
+                    guard fill != fills else { return }
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fills = fill }
+                }
         )
         // Swiping the cover aside opens the book here, like turning it over.
         .gesture(
@@ -151,18 +161,16 @@ struct BookCoverScreen: View {
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Read here", onReadHere)
-        .onAppear { setDetails(true) }
         .onDisappear { hideTask?.cancel() }
     }
 
-    /// Shows the details, and hides them again after a few seconds (not with VoiceOver, and
-    /// not while the closed sitting's buttons are waiting).
+    /// Shows the details, and hides them again after a few seconds (not with VoiceOver).
     private func setDetails(_ show: Bool) {
         hideTask?.cancel()
         withAnimation(.easeInOut(duration: 0.25)) { showsDetails = show }
-        guard show, sittingText == nil, !UIAccessibility.isVoiceOverRunning else { return }
+        guard show, !UIAccessibility.isVoiceOverRunning else { return }
         hideTask = Task {
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(6))
             guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: 0.5)) { showsDetails = false }
         }
@@ -219,23 +227,25 @@ struct FullBookCover: View {
     let author: String?
     let image: UIImage?
     var fills = true
+    /// A pinch in progress, scaling the cover live.
+    var liveScale: CGFloat = 1
 
     var body: some View {
         ZStack(alignment: .leading) {
             if let image {
-                if fills {
+                // One image whose fit changes, so switching animates as a smooth zoom.
+                ZStack {
                     CoverFill(image: image)
-                } else {
-                    ZStack {
-                        CoverFill(image: image)
-                            .blur(radius: 40)
-                            .overlay(Color.black.opacity(0.35))
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFit()
-                    }
-                    .clipped()
+                        .blur(radius: 40)
+                        .overlay(Color.black.opacity(0.35))
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: fills ? .fill : .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .scaleEffect(liveScale)
                 }
+                .clipped()
             } else {
                 placeholder
             }
