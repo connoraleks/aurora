@@ -178,6 +178,28 @@ extension AuroraAPI {
         try await client.rpc("reorder_collections", params: Params(p_ids: ids)).execute()
     }
 
+    /// Your own Library order: entry id -> place within its section, for placed books only
+    /// (mirrors withLibraryOrder in src/lib/data.ts). Separate from the shelf query so the
+    /// shelf still loads before the column is deployed.
+    func libraryOrder() async throws -> [UUID: Int] {
+        struct Row: Decodable { let id: UUID; let library_position: Int }
+        let userId = try await currentUserId()
+        let rows: [Row] = try await client
+            .from("user_books")
+            .select("id, library_position")
+            .eq("user_id", value: userId.uuidString)
+            .gt("library_position", value: 0)
+            .execute()
+            .value
+        return Dictionary(rows.map { ($0.id, $0.library_position) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Saves your order of the books in one Library section (rpc reorder_library).
+    func reorderLibrary(entryIds: [UUID]) async throws {
+        struct Params: Encodable { let p_entries: [UUID] }
+        try await client.rpc("reorder_library", params: Params(p_entries: entryIds)).execute()
+    }
+
     /// Deletes the shelf only; its books stay on the reader's shelf.
     func deleteCollection(_ id: UUID) async throws {
         try await client.from("collections").delete(returning: .minimal).eq("id", value: id.uuidString).execute()

@@ -7,12 +7,13 @@ import SwiftUI
 // says how each one reads, mirroring src/domain/achievements.ts.
 
 enum AchievementCategory: String, Decodable, CaseIterable {
-    case milestones, range, hidden
+    case milestones, range, social, hidden
 
     var title: String {
         switch self {
         case .milestones: "Milestones"
         case .range: "Range"
+        case .social: "Friends and clubs"
         case .hidden: "Surprises"
         }
     }
@@ -46,6 +47,17 @@ enum Achievements {
         "time_traveller": .init(name: "Time traveller", symbol: "hourglass") { _ in "Finish a book first published before 1900" },
         "series_finisher": .init(name: "Series finisher", symbol: "list.number") { _ in "Finish every book in a series" },
         "back_for_more": .init(name: "Back for more", symbol: "arrow.counterclockwise") { _ in "Read a book again, start to finish" },
+        "explorer": .init(name: "Explorer", symbol: "safari.fill") { "Finish books in \(Achievements.n($0)) different genres" },
+        "cheerleader": .init(name: "Cheerleader", symbol: "hands.clap.fill") { "Cheer your friends on \(Achievements.plural($0, "time"))" },
+        "crowd_favourite": .init(name: "Crowd favourite", symbol: "heart.fill") { "Get \(Achievements.plural($0, "cheer")) from friends" },
+        "ready_for_book_club": .init(name: "Ready for book club", symbol: "cup.and.saucer.fill") { _ in "Finish the club read before the meeting" },
+        "perfect_attendance": .init(name: "Perfect attendance", symbol: "checkmark.seal.fill") { "Say you're going and finish the club read for \(Achievements.plural($0, "meeting"))" },
+        "conversation_starter": .init(name: "Conversation starter", symbol: "bubble.left.and.bubble.right.fill") { "Start \(Achievements.plural($0, "discussion")) that get a reply" },
+        "matchmaker": .init(name: "Matchmaker", symbol: "link") { _ in "A book from your club's wishlist overlap wins the vote" },
+        "kingmaker": .init(name: "Kingmaker", symbol: "crown.fill") { _ in "Nominate the book that wins a club vote" },
+        "recruiter": .init(name: "Recruiter", symbol: "envelope.open.fill") { _ in "Invite someone who joins your club and shelves a book" },
+        "buddy_read": .init(name: "Buddy read", symbol: "person.2.fill") { _ in "Finish a book within a week of a friend" },
+        "founding_member": .init(name: "Founding member", symbol: "house.fill") { _ in "Join a club in its first month and stay a year" },
         "critic": .init(name: "Critic", symbol: "pencil.line") { $0 == 1 ? "Write your first review" : "Write \(Achievements.plural($0, "review"))" },
         "night_owl": .init(name: "Night owl", symbol: "moon.stars.fill") { _ in "Read between midnight and 4 am" },
         "early_bird": .init(name: "Early bird", symbol: "sunrise.fill") { _ in "Read between 4 and 6 am" },
@@ -178,8 +190,78 @@ struct AchievementUnlock: Decodable, Identifiable, Hashable {
     var id: String { "\(key)-\(level)" }
 }
 
-/// Mirrors src/app/(app)/achievement-actions.ts.
+/// A friend's new achievement, for the friends feed (public.achievement_feed()).
+struct AchievementFeedItem: Identifiable {
+    let id: Int
+    let user: Person
+    let key: String
+    let level: Int
+    let levelCount: Int
+    let yearly: Bool
+    let earnedAt: String
+    var cheers: [CheerRow]
+
+    var title: String { Achievements.unlockTitle(key: key, level: level, levelCount: levelCount, yearly: yearly) }
+    var tone: StampTone { yearly ? .gold : Achievements.tone(level: level, of: levelCount) }
+}
+
+/// Mirrors src/app/(app)/achievement-actions.ts and getAchievementFeed in src/lib/data.ts.
 extension AuroraAPI {
+    /// Achievements friends earned in the last two weeks (never the first-day backfill).
+    func achievementFeed(userIds: [UUID], limit: Int = 20) async throws -> [AchievementFeedItem] {
+        guard !userIds.isEmpty else { return [] }
+        struct Params: Encodable { let p_users: [UUID]; let p_days: Int; let p_limit: Int }
+        struct Row: Decodable {
+            let id: Int
+            let user_id: UUID
+            let key: String
+            let level: Int
+            let level_count: Int
+            let yearly: Bool
+            let earned_at: String
+            let cheers: [CheerRow]?
+        }
+        let rows: [Row] = try await client
+            .rpc("achievement_feed", params: Params(p_users: userIds, p_days: 14, p_limit: limit))
+            .execute()
+            .value
+        guard !rows.isEmpty else { return [] }
+        let people: [Person] = try await client
+            .from("profiles")
+            .select("id, username, display_name, avatar_url")
+            .in("id", values: Array(Set(rows.map(\.user_id))).map(\.uuidString))
+            .execute()
+            .value
+        let byId = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return rows.compactMap { r in
+            guard let user = byId[r.user_id] else { return nil }
+            return AchievementFeedItem(
+                id: r.id, user: user, key: r.key, level: r.level, levelCount: r.level_count,
+                yearly: r.yearly, earnedAt: r.earned_at, cheers: r.cheers ?? []
+            )
+        }
+    }
+
+    func setAchievementCheer(_ cheer: Cheer, on achievementId: Int, given: Bool) async throws {
+        if given {
+            struct New: Encodable { let user_achievement_id: Int; let emoji: String }
+            do {
+                try await client.from("cheers").insert(New(user_achievement_id: achievementId, emoji: cheer.rawValue)).execute()
+            } catch let error as PostgrestError where error.code == "23505" {
+                // Already cheered (double tap).
+            }
+        } else {
+            let me = try await currentUserId()
+            try await client
+                .from("cheers")
+                .delete()
+                .eq("user_achievement_id", value: achievementId)
+                .eq("emoji", value: cheer.rawValue)
+                .eq("from_user", value: me.uuidString)
+                .execute()
+        }
+    }
+
     func achievementBoard(userId: UUID) async throws -> [AchievementBoardEntry] {
         struct Params: Encodable { let p_user: UUID; let p_tz: String }
         return try await client

@@ -37,6 +37,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var emoji: String?
         var reason: String?
         var subjectType: String?
+        /// Cheers on an achievement carry its key instead of a book.
+        var achievementKey: String?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
@@ -44,7 +46,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case commentId = "comment_id", snippet, meetingId = "meeting_id", title
             case startsAt = "starts_at", timezone, location, roundTitle = "round_title"
             case nominationsPerMember = "nominations_per_member", question, status
-            case fromVote = "from_vote", emoji, reason, subjectType = "subject_type"
+            case fromVote = "from_vote", emoji, achievementKey = "achievement_key"
+            case reason, subjectType = "subject_type"
         }
     }
 
@@ -108,6 +111,13 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: people <= 1 ? "\(actor) joined \(club)" : "\(actor) and \(others(people - 1)) joined \(club)", body: nil)
         case "cheer":
             let emoji = ["clap": "👏 ", "fire": "🔥 ", "party": "🎉 "][d.emoji ?? ""] ?? ""
+            if let key = d.achievementKey {
+                let name = Achievements.copy(for: key).name
+                return Text(
+                    title: people <= 1 ? "\(emoji)\(actor) cheered your \(name) stamp" : "\(emoji)\(actor) and \(others(people - 1)) cheered your \(name) stamp",
+                    body: nil
+                )
+            }
             return Text(
                 title: people <= 1 ? "\(emoji)\(actor) cheered your reading" : "\(emoji)\(actor) and \(others(people - 1)) cheered your reading",
                 body: d.bookTitle

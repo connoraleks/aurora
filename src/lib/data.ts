@@ -264,6 +264,8 @@ export interface ShelfEntry {
   /** The reader's series fix for their copy: null = the book's, '' = not in a series. */
   series_name?: string | null;
   series_position?: number | null;
+  /** Your own place for it within its Library section (0 = not placed). */
+  library_position?: number;
 }
 
 /** Shows a club's cover art (club_books.cover_url) in place of the book's. */
@@ -390,7 +392,27 @@ export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> 
   const rows = ((data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((row) =>
     withOwnCover({ ...row, progress_percent: Number(row.progress_percent) }),
   );
-  return withSeriesFixes(supabase, viewer.id, rows);
+  return withLibraryOrder(supabase, viewer.id, await withSeriesFixes(supabase, viewer.id, rows));
+}
+
+/**
+ * Overlay your own Library order (user_books.library_position). A separate query, so the
+ * shelf still loads if the column isn't deployed yet.
+ */
+async function withLibraryOrder<T extends { id: string }>(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  rows: T[],
+): Promise<(T & { library_position?: number })[]> {
+  if (!rows.length) return rows;
+  const { data, error } = await supabase
+    .from("user_books")
+    .select("id, library_position")
+    .eq("user_id", userId)
+    .gt("library_position", 0);
+  if (error || !data?.length) return rows;
+  const placed = new Map(data.map((r) => [r.id as string, Number(r.library_position)]));
+  return rows.map((r) => (placed.has(r.id) ? { ...r, library_position: placed.get(r.id) } : r));
 }
 
 /** A reader's own named shelf ("Favorites", "Cozy fantasy"). entryIds are user_books ids. */
@@ -1007,6 +1029,45 @@ export async function getFriendActivity(friendIds: string[], limit = 20): Promis
   return withPeoplesCovers(supabase, rows);
 }
 
+export interface AchievementFeedItem {
+  id: number;
+  user: PersonSummary;
+  key: string;
+  level: number;
+  level_count: number;
+  yearly: boolean;
+  earned_at: string;
+  cheers: CheerRow[];
+}
+
+/** Achievements friends earned lately (never the first-day backfill), with their cheers. */
+export async function getAchievementFeed(userIds: string[], limit = 20): Promise<AchievementFeedItem[]> {
+  if (userIds.length === 0) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("achievement_feed", { p_users: userIds, p_days: 14, p_limit: limit });
+  type Row = Omit<AchievementFeedItem, "user"> & { user_id: string };
+  const rows = (data ?? []) as Row[];
+  if (rows.length === 0) return [];
+  const { data: people } = await supabase
+    .from("profiles")
+    .select(PERSON)
+    .in("id", [...new Set(rows.map((r) => r.user_id))]);
+  const byId = new Map(((people ?? []) as PersonSummary[]).map((p) => [p.id, p]));
+  return rows.flatMap(({ user_id, ...r }) => {
+    const user = byId.get(user_id);
+    return user ? [{ ...r, id: Number(r.id), user, cheers: r.cheers ?? [] }] : [];
+  });
+}
+
+/** Your own trophy case, for Home's "almost there" nudge. */
+export async function getMyAchievements(): Promise<BoardEntry[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("achievement_board", { p_user: viewer.id, p_tz: await getViewerTimeZone() });
+  return ((data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) }));
+}
+
 export interface ReadingNowRow {
   user: PersonSummary;
   book: Pick<BookRow, "id" | "title" | "authors" | "cover_url">;
@@ -1042,6 +1103,8 @@ export interface CheerReceived {
   created_at: string;
   from: PersonSummary | null;
   event: { percent: number; book: Pick<BookRow, "id" | "title"> | null } | null;
+  /** Set instead of event when the cheer is on one of your achievements. */
+  achievement: { key: string; level: number } | null;
 }
 
 /** Cheers other people gave your progress lately, newest first. */
@@ -1052,7 +1115,9 @@ export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceiv
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   const { data } = await supabase
     .from("cheers")
-    .select(`id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(percent, book:books(id, title))`)
+    .select(
+      `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(percent, book:books(id, title)), achievement:user_achievements(key, level)`,
+    )
     .eq("to_user", viewer.id)
     .gte("created_at", since)
     .order("created_at", { ascending: false })

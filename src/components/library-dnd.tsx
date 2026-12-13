@@ -5,6 +5,7 @@ import {
   addBooksToShelfAction,
   moveBooksAction,
   removeBooksAction,
+  reorderLibraryAction,
   reorderShelfBooksAction,
   reorderShelvesAction,
   toggleShelfBookAction,
@@ -16,7 +17,7 @@ import { cn } from "@/lib/cn";
  * Drag and drop and select mode for your own Library on the website, matching the iPhone
  * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf pill
  * or onto another section (Want to read, Read in 2024, Read, date unknown…) to move it there;
- * on a custom shelf in Custom order, drop a cover
+ * in Custom order, drop a cover on another in the same section (or on a custom shelf)
  * on another to move it there; drag shelf pills to arrange them; Select to act on several.
  */
 
@@ -34,9 +35,6 @@ interface LibraryState {
   setSelecting: (on: boolean) => void;
   selected: Set<string>;
   toggle: (entryId: string) => void;
-  /** Entry ids of the custom shelf being shown in Custom order, else null. */
-  order: string[] | null;
-  shelfId: string | null;
   toast: (text: string) => void;
   /** Ask for the day a dropped book was read. */
   pickDate: (book: DragBook, suggested: string) => void;
@@ -70,13 +68,9 @@ export function readDrag(event: React.DragEvent): DragBook | null {
 
 export function LibraryProvider({
   children,
-  order,
-  shelfId,
   shelves,
 }: {
   children: React.ReactNode;
-  order: string[] | null;
-  shelfId: string | null;
   shelves: { id: string; name: string }[];
 }) {
   const [dragging, setDragging] = useState<DragBook | null>(null);
@@ -120,12 +114,10 @@ export function LibraryProvider({
           else next.add(id);
           return next;
         }),
-      order,
-      shelfId,
       toast: setMessage,
       pickDate: (book, suggested) => setDating({ book, suggested }),
     }),
-    [dragging, selecting, selected, order, shelfId],
+    [dragging, selecting, selected],
   );
 
   return (
@@ -214,14 +206,31 @@ export function ShelfPillTarget({
   );
 }
 
-/** Wraps one book tile: makes it draggable, a reorder target, and selectable. */
-export function LibraryBook({ book, children }: { book: DragBook; children: React.ReactNode }) {
+/** The books a tile can be rearranged among: its Library section, or a custom shelf. */
+export interface Arrange {
+  ids: string[];
+  /** The custom shelf being arranged; null = your Library section. */
+  shelfId: string | null;
+}
+
+/** Wraps one book tile: makes it draggable, a reorder target (Custom order), and selectable. */
+export function LibraryBook({
+  book,
+  arrange,
+  children,
+}: {
+  book: DragBook;
+  arrange?: Arrange | null;
+  children: React.ReactNode;
+}) {
   const lib = useLibrary();
   const [over, setOver] = useState(false);
   const [, start] = useTransition();
   if (!lib) return <>{children}</>;
   const on = lib.selected.has(book.entryId);
-  const order = lib.order;
+  // Only a book from the same section (or shelf) is rearranged here; one from another
+  // section passes through to this section, which moves it.
+  const arranging = (entryId: string | undefined) => !!arrange && !!entryId && arrange.ids.includes(entryId);
 
   return (
     <div
@@ -234,26 +243,30 @@ export function LibraryBook({ book, children }: { book: DragBook; children: Reac
       }}
       onDragEnd={() => lib.setDragging(null)}
       onDragOver={(e) => {
-        if (order && e.dataTransfer.types.includes(MIME)) {
+        if (e.dataTransfer.types.includes(MIME) && arranging(lib.dragging?.entryId) && lib.dragging?.entryId !== book.entryId) {
           e.preventDefault();
           setOver(true);
         }
       }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
-        if (!order || !lib.shelfId) return;
-        e.preventDefault();
         setOver(false);
         const moved = readDrag(e);
+        if (!arrange || !moved || !arranging(moved.entryId)) return;
+        e.preventDefault();
         lib.setDragging(null);
-        if (!moved || moved.entryId === book.entryId || !order.includes(moved.entryId)) return;
+        if (moved.entryId === book.entryId) return;
+        const order = arrange.ids;
         const from = order.indexOf(moved.entryId);
         const target = order.indexOf(book.entryId);
         const next = order.filter((id) => id !== moved.entryId);
         const at = next.indexOf(book.entryId);
+        // Moving later lands after the book dropped on; moving earlier, before it.
         next.splice(from < target ? at + 1 : at, 0, moved.entryId);
         start(async () => {
-          const { ok } = await reorderShelfBooksAction(form({ shelfId: lib.shelfId!, entryIds: JSON.stringify(next) }));
+          const { ok } = arrange.shelfId
+            ? await reorderShelfBooksAction(form({ shelfId: arrange.shelfId, entryIds: JSON.stringify(next) }))
+            : await reorderLibraryAction(form({ entryIds: JSON.stringify(next) }));
           if (!ok) lib.toast("Couldn't save that order. Try again.");
         });
       }}

@@ -15,10 +15,14 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ClubCardView } from "@/components/club-card";
 import { HOME_CLUB_CARDS } from "@/domain/club-cards";
+import { byLibraryOrder } from "@/domain/bookcase";
 import { GettingStarted } from "@/components/getting-started";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
-import { getCheersForMe, getClubCards, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
+import { AchievementStamp } from "@/components/achievement-stamp";
+import { ProgressBar } from "@/components/ui/progress";
+import { ACHIEVEMENTS, describe, nearest } from "@/domain/achievements";
+import { getCheersForMe, getClubCards, getMyAchievements, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -50,7 +54,7 @@ function Chip({ children, href }: { children: React.ReactNode; href?: string }) 
 export default async function HomePage() {
   const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
   // Stats are the slowest part, so they load alongside everything else, not after it.
-  const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships] = await Promise.all([
+  const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships, achievements] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
     getClubCards(),
@@ -65,9 +69,13 @@ export default async function HomePage() {
           .select("id", { count: "exact", head: true })
           .or(`requester_id.eq.${viewer.id},and(addressee_id.eq.${viewer.id},status.eq.accepted)`)
       : null,
+    getMyAchievements(),
   ]);
+  // The achievement closest to its next level, for the This week card.
+  const almost = nearest(achievements.map(describe), 0.5);
   await scheduleCoverRefresh(supabase, viewer?.id);
-  const reading = shelf.filter((e) => e.status === "reading");
+  // In your own order (drag in the Library); the first is the book Home leads with.
+  const reading = byLibraryOrder(shelf.filter((e) => e.status === "reading"));
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
   const [current, ...otherReading] = reading;
   const firstName = profile?.display_name.split(" ")[0] ?? "reader";
@@ -107,6 +115,14 @@ export default async function HomePage() {
                     <Link href={`/books/${c.event.book.id}`} className="font-medium text-ink hover:text-accent">
                       {c.event.book.title}
                     </Link>
+                  </>
+                ) : c.achievement ? (
+                  <>
+                    your{" "}
+                    <Link href={`/people/${profile?.username}`} className="font-medium text-ink hover:text-accent">
+                      {ACHIEVEMENTS[c.achievement.key]?.name ?? "achievement"}
+                    </Link>{" "}
+                    stamp
                   </>
                 ) : (
                   "your reading"
@@ -152,6 +168,24 @@ export default async function HomePage() {
               <div className="border-t border-line pt-5">
                 <ReadingGoal year={stats.year.year} pace={stats.goal} compact />
               </div>
+              {almost?.next && profile && (
+                <Link
+                  href={`/people/${profile.username}`}
+                  className="-mx-2 flex items-center gap-3 rounded-xl border-t border-line px-2 pt-5 hover:bg-surface-sunken"
+                >
+                  <AchievementStamp glyph={almost.glyph} tone="locked" size={40} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <span className="text-sm text-ink">
+                      <span className="font-semibold">Almost there:</span> {almost.name}
+                      {almost.levelCount > 1 && almost.level > 0 && `, level ${almost.level + 1}`}
+                    </span>
+                    <span className="truncate text-xs text-ink-muted">
+                      {almost.next.goal} · {Math.floor(almost.next.value).toLocaleString()} of {almost.next.target.toLocaleString()}
+                    </span>
+                    <ProgressBar value={almost.next.fraction * 100} label={`${almost.name} progress`} className="h-1" />
+                  </span>
+                </Link>
+              )}
             </CardBody>
           </Card>
         )}

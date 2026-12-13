@@ -7,6 +7,8 @@ struct PersonView: View {
     let username: String
     /// Debug layout harness only: show this page instead of loading one.
     var preview: PersonPage? = nil
+    /// Off in the account sheet, whose gear menu has Settings (profile included).
+    var showsEditButton = true
     @Environment(\.dismiss) private var dismiss
     @State private var page: PersonPage?
     @State private var loaded = false
@@ -76,10 +78,12 @@ struct PersonView: View {
             BookcaseOptionsMenu(sort: $sort, layout: $layout)
         }
         if page.isMe {
-            Button { editingProfile = true } label: {
-                Image(systemName: "pencil").foregroundStyle(Theme.ink)
+            if showsEditButton {
+                Button { editingProfile = true } label: {
+                    Image(systemName: "pencil").foregroundStyle(Theme.ink)
+                }
+                .accessibilityLabel("Edit profile")
             }
-            .accessibilityLabel("Edit profile")
             ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
                 Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
             }

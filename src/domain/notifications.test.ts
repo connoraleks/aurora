@@ -16,6 +16,11 @@ describe("describeNotification", () => {
     expect(same.title).toBe("Ben posted 3 times about Dune");
   });
 
+  it("names the achievement a cheer was for", () => {
+    const n = describeNotification({ ...base, kind: "cheer", data: { actor_name: "Ana", emoji: "party", achievement_key: "doorstopper", actor_ids: ["a"] } });
+    expect(n.title).toBe("🎉 Ana cheered your Doorstopper stamp");
+  });
+
   it("masks strong language when the reader filters it", () => {
     const n = { ...base, kind: "reply", data: { actor_name: "Ana", book_title: "Dune", snippet: "holy shit" } };
     expect(describeNotification(n, { filterProfanity: true }).body).toBe("holy s•••");

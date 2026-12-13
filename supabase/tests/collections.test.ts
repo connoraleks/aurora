@@ -114,3 +114,42 @@ describe("custom order", () => {
     expect(shelvesAfter.map((r) => r.id)).toEqual([b, a]);
   });
 });
+
+describe("library order", () => {
+  it("saves your order within a section without touching updated_at, and resets on a move", async () => {
+    const [b1] = await db.admin<{ id: string }>("insert into public.books (title) values ('Lib One') returning id");
+    const [b2] = await db.admin<{ id: string }>("insert into public.books (title) values ('Lib Two') returning id");
+    const [{ id: one }] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [b1.id]),
+    );
+    const [{ id: two }] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [b2.id]),
+    );
+    const stamp = async (id: string) =>
+      new Date((await db.admin<{ updated_at: Date }>("select updated_at from public.user_books where id = $1", [id]))[0].updated_at).getTime();
+    const before = await stamp(two);
+
+    await db.as(reader, (q) => q("select public.reorder_library($1)", [[two, one]]));
+    const rows = await db.admin<{ id: string; library_position: number }>(
+      "select id, library_position from public.user_books where id = any($1) order by library_position",
+      [[one, two]],
+    );
+    expect(rows.map((r) => r.id)).toEqual([two, one]);
+    expect(rows.map((r) => r.library_position)).toEqual([1, 2]);
+    expect(await stamp(two)).toBe(before);
+
+    // Someone else's reorder changes nothing.
+    await db.as(friend, (q) => q("select public.reorder_library($1)", [[one, two]]));
+    const [{ library_position }] = await db.admin<{ library_position: number }>(
+      "select library_position from public.user_books where id = $1",
+      [two],
+    );
+    expect(library_position).toBe(1);
+
+    // Moving to another section starts it unplaced there, and is a real update.
+    await db.as(reader, (q) => q("update public.user_books set status = 'want_to_read' where id = $1", [two]));
+    const [moved] = await db.admin<{ library_position: number }>("select library_position from public.user_books where id = $1", [two]);
+    expect(moved.library_position).toBe(0);
+    expect(await stamp(two)).toBeGreaterThan(before);
+  });
+});

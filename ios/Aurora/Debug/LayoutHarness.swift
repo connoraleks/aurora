@@ -7,6 +7,7 @@ import SwiftUI
 /// by itself, so `xcrun simctl io booted screenshot` can capture the result.
 ///   current: the profile as its own sheet over the account sheet (PRs 80-82)
 ///   push:    the profile pushed inside the account sheet (the fix)
+///   account: the photo button's sheet today: your profile at the root, gear menu top right
 ///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
 ///            (one big day, two small ones, nothing today, behind on a yearly goal)
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
@@ -49,7 +50,9 @@ struct LayoutHarnessView: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 showsAccount = true
             }
-            .sheet(isPresented: $showsAccount) { HarnessAccountSheet(mode: mode) }
+            .sheet(isPresented: $showsAccount) {
+                if mode == "account" { HarnessProfileSheet() } else { HarnessAccountSheet(mode: mode) }
+            }
     }
 }
 
@@ -93,6 +96,26 @@ private struct WeekHarness: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .preferredColorScheme(.dark)
+    }
+}
+
+/// Mirrors AccountSheet: the profile is the sheet's root, account actions in a gear menu.
+private struct HarnessProfileSheet: View {
+    var body: some View {
+        NavigationStack {
+            PersonView(api: LayoutHarness.api, username: "connoraleks", preview: LayoutHarness.page, showsEditButton: false)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("Done") {} }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("Settings", systemImage: "gearshape") {}
+                            Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {}
+                        } label: { Image(systemName: "gearshape").foregroundStyle(Theme.ink) }
+                    }
+                }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 }
 

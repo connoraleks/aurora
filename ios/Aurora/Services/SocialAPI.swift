@@ -149,6 +149,13 @@ struct CheerReceived: Decodable, Identifiable {
     let createdAt: String
     let from: Person?
     let event: Event?
+    /// Set instead of event when the cheer is on one of your achievements.
+    let achievement: Achievement?
+
+    struct Achievement: Decodable {
+        let key: String
+        let level: Int
+    }
 
     struct Event: Decodable {
         let percent: Double
@@ -160,7 +167,7 @@ struct CheerReceived: Decodable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, emoji, from, event
+        case id, emoji, from, event, achievement
         case createdAt = "created_at"
     }
 
@@ -1211,7 +1218,7 @@ extension AuroraAPI {
         let since = Timestamp.string(Date().addingTimeInterval(-Double(days) * 86_400))
         let rows: [CheerReceived] = try await client
             .from("cheers")
-            .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(percent, book:books(id, title))")
+            .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(percent, book:books(id, title)), achievement:user_achievements(key, level)")
             .eq("to_user", value: me.uuidString)
             .gte("created_at", value: since)
             .order("created_at", ascending: false)

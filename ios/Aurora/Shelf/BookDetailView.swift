@@ -110,7 +110,7 @@ struct BookDetailView: View {
             }
         }
         .fullScreenCover(item: $openBook) { book in
-            ReaderView(book: book, library: library, sessions: sessions, api: api)
+            OpenBookView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
         }
         // History reloads whenever the shelf does (after logging, finishing, undoing).

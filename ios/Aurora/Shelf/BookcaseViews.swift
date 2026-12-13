@@ -18,8 +18,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// The reader's own shelf entry behind an item, for the long-press book menu (nil on
     /// someone else's bookcase: no menu).
     var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
-    /// On a custom shelf in Custom order: a book dropped on another takes its place.
-    var reorder: ((Item, [URL]) -> Bool)?
+    /// Custom order (your Library or a custom shelf): a book dropped on another takes its
+    /// place. Gets the section it was dropped in; nil for a section that can't be arranged.
+    var reorder: ((Item, Bookcase.Section<Item>, [URL]) -> Bool)?
+    var canArrange: (Bookcase.Section<Item>) -> Bool = { _ in true }
     /// Select mode: taps pick books (by id) instead of opening them.
     var selection: Binding<Set<UUID>>?
     /// Your own Library: a book dropped on a status or year section moves there.
@@ -49,7 +51,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     Text(summary).font(.footnote).foregroundStyle(Theme.inkMuted).padding(.top, -8)
                 }
                 if layout == .covers {
-                    coverGrid(section.entries, missing: section.missing, numbered: section.summary != nil)
+                    coverGrid(section, numbered: section.summary != nil)
                         // The shelf the covers stand on.
                         .padding(.bottom, 6)
                         .overlay(alignment: .bottom) {
@@ -58,7 +60,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(section.entries) { item in
-                            bookLink(item) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
+                            bookLink(item, in: section) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
                                 .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
                             if item.id != section.entries.last?.id || !section.missing.isEmpty { RowDivider() }
                         }
@@ -87,7 +89,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// A book that opens its page; on your own Library it also has the long-press menu, can
     /// be dragged, and (custom order) takes drops. While selecting, a tap picks it instead.
     @ViewBuilder
-    private func bookLink<Content: View>(_ item: Item, @ViewBuilder label: () -> Content) -> some View {
+    private func bookLink<Content: View>(_ item: Item, in section: Bookcase.Section<Item>, @ViewBuilder label: () -> Content) -> some View {
         if let selection {
             let on = selection.wrappedValue.contains(item.id)
             Button {
@@ -105,20 +107,20 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 .buttonStyle(.plain)
                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
-                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
+                .modifier(ReorderDropTarget(enabled: reorder != nil && canArrange(section)) { urls in reorder?(item, section, urls) ?? false })
         }
     }
 
     @ViewBuilder
-    private func coverGrid(_ entries: [Item], missing: [MissingSeriesBook] = [], numbered: Bool = false) -> some View {
+    private func coverGrid(_ section: Bookcase.Section<Item>, numbered: Bool = false) -> some View {
         let tiles = Group {
-            ForEach(entries) { item in
-                bookLink(item) {
+            ForEach(section.entries) { item in
+                bookLink(item, in: section) {
                     CoverTile(item: item, image: localCover(item), inApp: inApp(item),
                               number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil)
                 }
             }
-            ForEach(missing) { book in
+            ForEach(section.missing) { book in
                 NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
                     .buttonStyle(.plain)
             }

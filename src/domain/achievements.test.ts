@@ -69,3 +69,12 @@ group("showcase and nearest", () => {
     expect(unlockTitle("goal_getter", 2026, 1, true)).toBe("Goal getter 2026");
   });
 });
+
+group("friends and clubs", () => {
+  it("has copy for the new achievements and skips weak nudges", () => {
+    expect(ACHIEVEMENTS.perfect_attendance.goal(3)).toBe("Say you're going and finish the club read for 3 meetings");
+    const half = describe(entry({ key: "cheerleader", category: "social", thresholds: [10, 100, 500], value: 4 }));
+    expect(nearest([half], 0.5)).toBeNull();
+    expect(nearest([half])?.key).toBe("cheerleader");
+  });
+});

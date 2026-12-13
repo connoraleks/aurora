@@ -9,7 +9,8 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { getFriendActivity, getFriendsOverview, getReadingNow, searchPeople } from "@/lib/data";
+import { AchievementFeedRow } from "@/components/achievement-feed-item";
+import { getAchievementFeed, getFriendActivity, getFriendsOverview, getReadingNow, searchPeople } from "@/lib/data";
 import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "./actions";
@@ -36,7 +37,16 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const seen = markSeen({ friends: true });
   const [overview, results, viewer] = await Promise.all([getFriendsOverview(), searchPeople(query), getViewer()]);
   const friendIds = overview.friends.map((f) => f.id);
-  const [activity, readingNow] = await Promise.all([getFriendActivity(friendIds), getReadingNow(friendIds)]);
+  const [activity, readingNow, achievements] = await Promise.all([
+    getFriendActivity(friendIds),
+    getReadingNow(friendIds),
+    getAchievementFeed(friendIds),
+  ]);
+  // Progress and new achievements in one timeline, newest first.
+  const feed = [
+    ...activity.map((a) => ({ kind: "progress" as const, at: a.created_at, a })),
+    ...achievements.map((item) => ({ kind: "achievement" as const, at: item.earned_at, item })),
+  ].sort((x, y) => y.at.localeCompare(x.at));
   const readingIds = new Set(readingNow.map((r) => r.user.id));
   const known = new Set([...overview.friends, ...overview.incoming, ...overview.outgoing].map((p) => p.id));
 
@@ -70,12 +80,23 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
               <CardTitle>What friends are reading</CardTitle>
             </CardHeader>
             <CardBody className="pt-1">
-              {activity.length === 0 ? (
+              {feed.length === 0 ? (
                 <EmptyState title="Quiet for now">When friends log progress, it shows up here.</EmptyState>
               ) : (
                 <ul className="flex flex-col divide-y divide-line">
-                  {activity.map((a) =>
-                    a.user && a.book ? (
+                  {feed.map((entry) => {
+                    if (entry.kind === "achievement") {
+                      return (
+                        <AchievementFeedRow
+                          key={`a${entry.item.id}`}
+                          item={entry.item}
+                          viewerId={viewer?.id ?? null}
+                          time={when.format(new Date(entry.item.earned_at))}
+                        />
+                      );
+                    }
+                    const a = entry.a;
+                    return a.user && a.book ? (
                       <li key={a.id} className="flex items-start gap-3 py-3 text-sm">
                         <BookCover title={a.book.title} authors={a.book.authors} src={a.book.cover_url} className="w-8" />
                         <span className="flex min-w-0 flex-1 flex-col gap-2">
@@ -95,8 +116,8 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                           {when.format(new Date(a.created_at))}
                         </time>
                       </li>
-                    ) : null,
-                  )}
+                    ) : null;
+                  })}
                 </ul>
               )}
             </CardBody>

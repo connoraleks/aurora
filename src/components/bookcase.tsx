@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BookMenu } from "@/components/book-menu";
-import { LibraryBook, LibraryProvider, SectionDropTarget, SelectToggle, ShelfPillTarget } from "@/components/library-dnd";
+import { LibraryBook, LibraryProvider, SectionDropTarget, SelectToggle, ShelfPillTarget, type Arrange } from "@/components/library-dnd";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
@@ -77,12 +77,26 @@ export function Bookcase({
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }) =>
-    bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search?.query, status: search?.status, ...o });
+    bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search?.query, status: search?.status, own: menus, ...o });
   const filtering = !!search && (search.query !== "" || search.status != null);
 
-  const withMenu = (entry: Entry, child: React.ReactNode) =>
+  // Custom order: drag a cover onto another in the same section (or shelf) to rearrange. A
+  // search shows only part of a section, so its order can't be saved from there.
+  const arrangeFor = (section: { key: string; entries: Entry[] }): Arrange | null =>
+    !menus || sort !== "custom" || filtering
+      ? null
+      : selected
+        ? { ids: selected.entryIds.filter((id) => byId.has(id)), shelfId: selected.id }
+        : sectionTakesDrops(section.key)
+          ? { ids: section.entries.map((e) => e.id), shelfId: null }
+          : null;
+
+  const withMenu = (entry: Entry, child: React.ReactNode, arrange: Arrange | null) =>
     menus ? (
-      <LibraryBook book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on }}>
+      <LibraryBook
+        book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on }}
+        arrange={arrange}
+      >
         <BookMenu
           entryId={entry.id}
           bookId={entry.book.id}
@@ -148,7 +162,7 @@ export function Bookcase({
           <form action={base} role="search" className="flex gap-2">
             {selected && <input type="hidden" name="shelf" value={selected.id} />}
             {search.status && <input type="hidden" name="status" value={search.status} />}
-            {sort !== defaultSort(!!selected) && <input type="hidden" name="sort" value={sort} />}
+            {sort !== defaultSort(!!selected || menus) && <input type="hidden" name="sort" value={sort} />}
             {view !== "covers" && <input type="hidden" name="view" value={view} />}
             <input
               type="search"
@@ -197,7 +211,7 @@ export function Bookcase({
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <div className="flex items-center gap-2">
           <span className="text-ink-faint">Sort</span>
-          <SortLinks current={sort} sorts={selected ? SORTS : GENERAL_SORTS} hrefFor={(s) => href({ sort: s })} />
+          <SortLinks current={sort} sorts={selected || menus ? SORTS : GENERAL_SORTS} hrefFor={(s) => href({ sort: s })} />
         </div>
         <div className="flex items-center gap-2">
           {menus && <SelectToggle />}
@@ -244,7 +258,7 @@ export function Bookcase({
               <ul className="flex flex-col divide-y divide-line">
                 {section.entries.map((entry) => (
                   <li key={entry.id}>
-                    {withMenu(entry, <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />)}
+                    {withMenu(entry, <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />, arrangeFor(section))}
                   </li>
                 ))}
                 {section.series?.missing.map((m) => (
@@ -263,7 +277,7 @@ export function Bookcase({
               <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
                 {section.entries.map((entry) => (
                   <li key={entry.id}>
-                    {withMenu(entry, <CoverTile entry={entry} position={section.series ? seriesNumber(entry) : null} />)}
+                    {withMenu(entry, <CoverTile entry={entry} position={section.series ? seriesNumber(entry) : null} />, arrangeFor(section))}
                   </li>
                 ))}
                 {section.series?.missing.map((m) => (
@@ -281,9 +295,6 @@ export function Bookcase({
 
   return menus ? (
     <LibraryProvider
-      // A search shows only part of the shelf, so its order can't be saved from here.
-      order={selected && sort === "custom" && !filtering ? selected.entryIds.filter((id) => byId.has(id)) : null}
-      shelfId={selected?.id ?? null}
       shelves={collections.map((c) => ({ id: c.id, name: c.name }))}
     >
       {body}

@@ -12,7 +12,9 @@ struct ShelfView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
 
-    @AppStorage("shelf.sort") private var sort: BookcaseSort = .recent
+    /// Your Library opens in your own order (a new key: everyone starts there once, since it
+    /// reads as Recently updated until you arrange a section).
+    @AppStorage("library.sort") private var sort: BookcaseSort = .custom
     @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
     /// Custom shelves have their own sort, Custom order by default (drag covers to arrange).
     @AppStorage("shelf.collectionSort") private var shelfSort: BookcaseSort = .custom
@@ -67,7 +69,7 @@ struct ShelfView: View {
             return entries.isEmpty ? [] : [Bookcase.Section(id: c.id.uuidString, title: c.name, entries: entries)]
         }
         // "+ Add" slots for missing series books would be noise in search results.
-        return Bookcase.sections(visibleEntries, sort: sort, missing: isFiltering ? [:] : seriesGaps)
+        return Bookcase.sections(visibleEntries, sort: sort, missing: isFiltering ? [:] : seriesGaps, order: shelf.libraryOrder)
     }
 
     var body: some View {
@@ -112,7 +114,9 @@ struct ShelfView: View {
                         // Laid out up front (exact height) unless the library is very large.
                         BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
                                              eager: shelf.entries.count <= 200, ownEntry: { $0 },
-                                             reorder: selectedShelf != nil && shelfSort == .custom ? reorder(onto:_:) : nil,
+                                             // A search shows only part of a section, so its order can't be saved from there.
+                                             reorder: !isFiltering && (selectedShelf != nil ? shelfSort : sort) == .custom ? reorder(onto:in:_:) : nil,
+                                             canArrange: { selectedShelf != nil || Bookcase.sectionTakesDrops($0.id) },
                                              selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
                                              sectionDrops: true)
                     }
@@ -211,7 +215,7 @@ struct ShelfView: View {
         } message: {
             Text("Its books stay in your library.")
         }
-        .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.epub], allowsMultipleSelection: false) { result in
+        .fileImporter(isPresented: $showsImporter, allowedContentTypes: BookImporter.contentTypes, allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first { importBook(url) }
         }
         .onChange(of: incomingFile, initial: true) { _, url in
@@ -221,7 +225,7 @@ struct ShelfView: View {
             }
         }
         .fullScreenCover(item: $openBook) { book in
-            ReaderView(book: book, library: library, sessions: sessions, api: api)
+            OpenBookView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
         }
         .sheet(item: $linkingBook) { book in
@@ -265,11 +269,11 @@ struct ShelfView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Not tracked yet").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    Text("EPUBs on this phone. Track one to log progress and share it with friends.")
+                    Text("EPUBs and comics on this phone. Track one to log progress and share it with friends.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
                 Spacer()
-                NavigationLink("All EPUBs", value: PhoneBooksRoute())
+                NavigationLink("See all", value: PhoneBooksRoute())
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
             }
             ScrollView(.horizontal, showsIndicators: false) {
@@ -301,14 +305,14 @@ struct ShelfView: View {
             (Text("Your library is ") + Text("empty.").italic().fontWeight(.regular))
                 .font(Theme.display(30))
                 .foregroundStyle(Theme.ink)
-            Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs can be read right here.")
+            Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs and comics (CBZ, CBR, PDF) can be read right here.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.inkMuted)
             Button("Find a book") { searchingBooks = true }
                 .buttonStyle(.pill)
             Button("Import from Goodreads") { importingBooks = true }
                 .buttonStyle(.pillSecondary)
-            Button("Import an EPUB") { showsImporter = true }
+            Button("Import an EPUB or comic") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
         }
         .padding(28)
@@ -341,7 +345,7 @@ struct ShelfView: View {
                 if selectedShelf != nil {
                     BookcaseOptionsMenu(sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter)
                 } else {
-                    BookcaseOptionsMenu(sort: generalSort, layout: $layout, status: $statusFilter)
+                    BookcaseOptionsMenu(sort: $sort, layout: $layout, allowsCustom: true, status: $statusFilter)
                 }
             }
             if mode == .books, let c = selectedShelf {
@@ -360,7 +364,7 @@ struct ShelfView: View {
                 // Paper, Kindle or Audible books: put them on the shelf to log progress.
                 Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
                 Button("Import from Goodreads or Hardcover", systemImage: "square.and.arrow.down") { importingBooks = true }
-                Button("Import an EPUB", systemImage: "doc.badge.plus") { showsImporter = true }
+                Button("Import an EPUB or Comic", systemImage: "doc.badge.plus") { showsImporter = true }
                 Divider()
                 if !shelf.entries.isEmpty {
                     Button("Select books", systemImage: "checkmark.circle") { selecting = [] }
@@ -415,29 +419,45 @@ struct ShelfView: View {
 
     // MARK: Actions
 
-    /// Library-wide sort; an old "Custom order" from before shelves had their own reads as Recent.
-    private var generalSort: Binding<BookcaseSort> {
-        Binding(get: { sort == .custom ? .recent : sort }, set: { sort = $0 })
-    }
-
-    /// A book dropped on another on a custom shelf in Custom order takes that book's place.
-    private func reorder(onto target: ShelfEntry, _ urls: [URL]) -> Bool {
+    /// Custom order: a book dropped on another in the same section (or on a custom shelf)
+    /// takes that book's place. Dropped on a book in another Library section, it moves there.
+    private func reorder(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL]) -> Bool {
+        guard let moved = bookActions.entry(dropped: urls), moved.id != target.id else {
+            bookActions.endDrag()
+            return false
+        }
+        let current = selectedShelf?.entryIds ?? section.entries.map(\.id)
+        guard current.contains(moved.id) else {
+            return selectedShelf == nil && bookActions.drop(urls, onSection: section.id, title: section.title)
+        }
         bookActions.endDrag()
-        guard let c = selectedShelf, let moved = bookActions.entry(dropped: urls), moved.id != target.id,
-              let from = c.entryIds.firstIndex(of: moved.id), let targetIndex = c.entryIds.firstIndex(of: target.id)
-        else { return false }
-        var ids = c.entryIds
-        ids.remove(at: from)
-        let at = ids.firstIndex(of: target.id) ?? ids.count
-        // Moving later in the shelf lands after the book dropped on; moving earlier, before it.
-        ids.insert(moved.id, at: from < targetIndex ? at + 1 : at)
-        withAnimation(.snappy) { shelf.setOrder(of: c.id, entryIds: ids) }
-        Haptics.success()
-        Task {
-            await perform($error) { try await api.reorderCollectionBooks(c.id, entryIds: ids) }
-            if error != nil { await shelf.reloadCollections() }
+        let ids = Self.moving(moved.id, onto: target.id, in: current)
+        if let c = selectedShelf {
+            withAnimation(.snappy) { shelf.setOrder(of: c.id, entryIds: ids) }
+            Haptics.success()
+            Task {
+                await perform($error) { try await api.reorderCollectionBooks(c.id, entryIds: ids) }
+                if error != nil { await shelf.reloadCollections() }
+            }
+        } else {
+            withAnimation(.snappy) { shelf.setLibraryOrder(ids) }
+            Haptics.success()
+            Task {
+                await perform($error) { try await api.reorderLibrary(entryIds: ids) }
+                if error != nil { await shelf.refresh() }
+            }
         }
         return true
+    }
+
+    /// Moving later lands after the book dropped on; moving earlier, before it.
+    static func moving(_ moved: UUID, onto target: UUID, in order: [UUID]) -> [UUID] {
+        guard let from = order.firstIndex(of: moved), let targetIndex = order.firstIndex(of: target) else { return order }
+        var ids = order
+        ids.remove(at: from)
+        let at = ids.firstIndex(of: target) ?? ids.count
+        ids.insert(moved, at: from < targetIndex ? at + 1 : at)
+        return ids
     }
 
     private func isInApp(_ entry: ShelfEntry) -> Bool {
