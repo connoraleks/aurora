@@ -1394,7 +1394,10 @@ extension AuroraAPI {
 
     /// Admins set the club's book: reading now (finishing the old one) or up next.
     func chooseClubBook(clubId: UUID, candidate: BookCandidate, status: String) async throws {
-        let bookId = try await upsertBook(candidate)
+        try await chooseClubBook(clubId: clubId, bookId: try await upsertBook(candidate), status: status)
+    }
+
+    func chooseClubBook(clubId: UUID, bookId: UUID, status: String) async throws {
         struct Status: Encodable { let status: String }
         if status == "current" {
             try await client.from("club_books").update(Status(status: "finished"), returning: .minimal)
@@ -1727,7 +1730,10 @@ extension AuroraAPI {
     }
 
     func nominate(roundId: UUID, candidate: BookCandidate, pitch: String?) async throws {
-        let bookId = try await upsertBook(candidate)
+        try await nominate(roundId: roundId, bookId: try await upsertBook(candidate), pitch: pitch)
+    }
+
+    func nominate(roundId: UUID, bookId: UUID, pitch: String?) async throws {
         struct New: Encodable {
             let round_id: UUID
             let book_id: UUID

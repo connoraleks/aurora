@@ -11,21 +11,30 @@ import { releasesFor } from "@/domain/whats-new";
 import { backdropScale } from "@/domain/settings";
 import { getMyProfile, getMySettings } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
+import { NotificationBadgesProvider, NotificationBell } from "@/components/notification-badges";
+import { getNotificationBadges, getNotifySettings } from "@/lib/notifications";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // In parallel: these were two back-to-back trips to the database on every page.
-  const [profile, settings, viewer] = await Promise.all([getMyProfile(), getMySettings(), getViewer()]);
+  const [profile, settings, viewer, badges, notify] = await Promise.all([
+    getMyProfile(),
+    getMySettings(),
+    getViewer(),
+    getNotificationBadges(),
+    getNotifySettings(),
+  ]);
   if (!profile) redirect("/sign-in");
   if (!profile.onboarded_at) redirect("/welcome");
 
   return (
+    <NotificationBadgesProvider initial={badges}>
     <div
       className="flex min-h-dvh flex-col"
       data-backdrop={settings.backdrop_style}
       style={{ "--backdrop-scale": backdropScale(settings) } as CSSProperties}
     >
-      <TimeZoneSync />
+      <TimeZoneSync saved={notify.time_zone} />
       <AchievementUnlocks />
       <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
@@ -37,6 +46,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </nav>
           {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
           <div className="col-start-3 flex items-center justify-end gap-1">
+            <NotificationBell />
             <AccountThemeButton />
             <AccountMenu
               displayName={profile.display_name}
@@ -54,5 +64,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <NavLinks mobile />
       </nav>
     </div>
+    </NotificationBadgesProvider>
   );
 }

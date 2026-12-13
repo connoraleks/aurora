@@ -7,7 +7,7 @@ enum WidgetTheme {
     static let bg = Color(red: 14 / 255, green: 12 / 255, blue: 11 / 255)
     static let ink = Color(red: 244 / 255, green: 239 / 255, blue: 228 / 255)
     static let inkMuted = ink.opacity(0.66)
-    static let inkFaint = ink.opacity(0.42)
+    static let inkFaint = ink.opacity(0.56)  // same as the app (4.5:1 on bg)
     static let accent = Color(red: 240 / 255, green: 183 / 255, blue: 104 / 255)
     static let track = Color.white.opacity(0.12)
     static let auroraColors = [

@@ -9,11 +9,15 @@ import {
   bookcaseHref,
   bookcaseSections,
   countLabel,
+  defaultSort,
   SORT_LABELS,
   GENERAL_SORTS,
   SORTS,
+  STATUS_FILTERS,
+  STATUS_TITLES,
   sortEntries,
   type BookcaseSort,
+  type BookcaseStatus,
   type BookcaseView,
 } from "@/domain/bookcase";
 import { seriesOf, type MissingBook } from "@/domain/series-shelf";
@@ -45,6 +49,7 @@ export function Bookcase({
   toolbarExtra,
   menus = false,
   missing,
+  search,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -62,11 +67,17 @@ export function Bookcase({
   menus?: boolean;
   /** Catalog books of the reader's series they don't have yet, shown as "+ Add" slots when sorting by series. */
   missing?: Record<string, MissingBook[]>;
+  /**
+   * Search and status filter for the owner's Library. `entries` arrive already filtered;
+   * `total` is how many books there are before filtering.
+   */
+  search?: { query: string; status: BookcaseStatus | null; total: number };
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }) =>
-    bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, ...o });
+    bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search?.query, status: search?.status, ...o });
+  const filtering = !!search && (search.query !== "" || search.status != null);
 
   const withMenu = (entry: Entry, child: React.ReactNode) =>
     menus ? (
@@ -131,6 +142,57 @@ export function Bookcase({
         {toolbarExtra}
       </nav>
 
+      {search && (
+        <div className="flex flex-col gap-3">
+          <form action={base} role="search" className="flex gap-2">
+            {selected && <input type="hidden" name="shelf" value={selected.id} />}
+            {search.status && <input type="hidden" name="status" value={search.status} />}
+            {sort !== defaultSort(!!selected) && <input type="hidden" name="sort" value={sort} />}
+            {view !== "covers" && <input type="hidden" name="view" value={view} />}
+            <input
+              type="search"
+              name="q"
+              defaultValue={search.query}
+              key={search.query}
+              placeholder="Search your books by title, author or series"
+              aria-label="Search your books"
+              enterKeyHint="search"
+              className="h-11 w-full min-w-0 rounded-full border border-line bg-surface-sunken px-4 text-base text-ink placeholder:text-ink-faint hover:border-line-strong focus:border-focus focus:outline-none sm:h-10 sm:max-w-md sm:text-[15px]"
+            />
+            <button type="submit" className={cn(pill, pillOff, "h-11 sm:h-10")}>
+              Search
+            </button>
+          </form>
+          <nav aria-label="Status" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <Link
+              href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: null })}
+              className={cn(pill, !search.status ? pillOn : pillOff)}
+              aria-current={!search.status ? "true" : undefined}
+            >
+              Any status
+            </Link>
+            {STATUS_FILTERS.map((s) => (
+              <Link
+                key={s}
+                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: s })}
+                className={cn(pill, search.status === s ? pillOn : pillOff)}
+                aria-current={search.status === s ? "true" : undefined}
+              >
+                {STATUS_TITLES[s]}
+              </Link>
+            ))}
+          </nav>
+          {filtering && (
+            <p className="text-sm text-ink-muted" role="status">
+              {entries.length === 0 ? "No books match." : `${countLabel(entries.length)} of ${search.total} match.`}{" "}
+              <Link href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null })} className="font-medium text-ink underline underline-offset-2">
+                Clear
+              </Link>
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <div className="flex items-center gap-2">
           <span className="text-ink-faint">Sort</span>
@@ -160,7 +222,11 @@ export function Bookcase({
 
       {sections.length === 0 || sections.every((s) => s.entries.length === 0) ? (
         <p className="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-sm text-ink-muted">
-          {selected ? "No books on this shelf yet. Add them from a book's page." : "No books here yet."}
+          {filtering
+            ? "Nothing in your library matches. Try fewer words, or another status."
+            : selected
+              ? "No books on this shelf yet. Add them from a book's page."
+              : "No books here yet."}
         </p>
       ) : (
         sections.map((section) => (
@@ -214,7 +280,8 @@ export function Bookcase({
 
   return menus ? (
     <LibraryProvider
-      order={selected && sort === "custom" ? selected.entryIds.filter((id) => byId.has(id)) : null}
+      // A search shows only part of the shelf, so its order can't be saved from here.
+      order={selected && sort === "custom" && !filtering ? selected.entryIds.filter((id) => byId.has(id)) : null}
       shelfId={selected?.id ?? null}
       shelves={collections.map((c) => ({ id: c.id, name: c.name }))}
     >

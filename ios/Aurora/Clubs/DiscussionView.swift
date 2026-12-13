@@ -7,6 +7,7 @@ struct DiscussionView: View {
     let api: AuroraAPI
     let clubId: UUID
     let clubBookId: UUID
+    @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @Environment(ShelfModel.self) private var shelf
     @State private var discussion: Discussion?
     @State private var isAdmin = false
@@ -20,6 +21,8 @@ struct DiscussionView: View {
     @State private var backdrop: UIImage?
     @State private var choosingCover = false
     @State private var clubName = ""
+    /// The log sheet, opened straight from here: logging unlocks more of the discussion.
+    @State private var logging: ShelfEntry?
 
     struct ComposeTarget: Identifiable {
         let parent: DiscussionComment?
@@ -57,6 +60,7 @@ struct DiscussionView: View {
             }
         }
         .task { await load() }
+        .task { notificationsModel?.seen(clubBook: clubBookId) }
         .refreshable { await load() }
         .sheet(item: $composing) { target in
             if let discussion {
@@ -89,6 +93,12 @@ struct DiscussionView: View {
         .sheet(item: $reporting) { comment in
             ReportSheet(api: api, subject: .comment, subjectId: comment.id, title: "Report comment")
         }
+        .sheet(item: $logging) { entry in
+            LogProgressSheet(api: api, entry: entry) {
+                await shelf.refresh()
+                await load()
+            }
+        }
         .errorAlert($error)
     }
 
@@ -118,7 +128,7 @@ struct DiscussionView: View {
                     Text(positionText(mine, viewerPercent: d.summary.viewerPercent)).font(.subheadline).foregroundStyle(Theme.ink)
                     AuroraProgressBar(fraction: d.summary.viewerPercent / 100, height: 6)
                     if let entry = shelf.entry(id: mine.id) {
-                        NavigationLink { BookDetailView(api: api, entryId: entry.id) } label: { Text("Log progress") }
+                        Button("Log progress") { logging = entry }
                             .buttonStyle(.smallPill)
                     }
                 } else {

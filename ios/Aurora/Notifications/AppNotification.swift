@@ -1,0 +1,256 @@
+import Foundation
+
+/// One row of `notifications`, and how it reads. Mirrors src/domain/notifications.ts:
+/// keep the wording, links and defaults in step.
+struct AppNotification: Codable, Identifiable, Hashable {
+    let id: UUID
+    let kind: String
+    let clubId: UUID?
+    let data: Payload
+    let createdAt: String
+    let updatedAt: String
+    let readAt: String?
+
+    var unread: Bool { readAt == nil }
+
+    struct Payload: Codable, Hashable {
+        var actorName: String?
+        var actorIds: [String]?
+        var count: Int?
+        var username: String?
+        var clubName: String?
+        var bookTitle: String?
+        var bookId: UUID?
+        var clubBookId: UUID?
+        var commentId: UUID?
+        var snippet: String?
+        var meetingId: UUID?
+        var title: String?
+        var startsAt: String?
+        var timezone: String?
+        var location: String?
+        var roundTitle: String?
+        var nominationsPerMember: Int?
+        var question: String?
+        var status: String?
+        var fromVote: Bool?
+        var emoji: String?
+
+        enum CodingKeys: String, CodingKey {
+            case actorName = "actor_name", actorIds = "actor_ids", count, username
+            case clubName = "club_name", bookTitle = "book_title", bookId = "book_id", clubBookId = "club_book_id"
+            case commentId = "comment_id", snippet, meetingId = "meeting_id", title
+            case startsAt = "starts_at", timezone, location, roundTitle = "round_title"
+            case nominationsPerMember = "nominations_per_member", question, status
+            case fromVote = "from_vote", emoji
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, data
+        case clubId = "club_id"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case readAt = "read_at"
+    }
+
+    // MARK: Words
+
+    struct Text: Hashable {
+        let title: String
+        let body: String?
+    }
+
+    func text(filterProfanity: Bool = true) -> Text {
+        let d = data
+        let actor = d.actorName ?? "Someone"
+        let club = d.clubName ?? "your club"
+        let book = d.bookTitle ?? "the book"
+        let count = d.count ?? 1
+        let people = max(1, d.actorIds?.count ?? 1)
+        let snippet = d.snippet.map { DiscussionCopy.display($0, filter: filterProfanity) }
+        func others(_ n: Int) -> String { n == 1 ? "1 other" : "\(n) others" }
+
+        switch kind {
+        case "friend_request":
+            return Text(title: "\(actor) sent you a friend request", body: nil)
+        case "friend_accepted":
+            return Text(title: "\(actor) accepted your friend request", body: nil)
+        case "reply":
+            return Text(title: "\(actor) replied to you about \(book)", body: snippet)
+        case "discussion":
+            let title = count <= 1 ? "\(actor) posted about \(book)"
+                : people == 1 ? "\(actor) posted \(count) times about \(book)"
+                : "\(actor) and \(others(people - 1)) posted about \(book)"
+            return Text(title: title, body: snippet.map { "\(club): \($0)" } ?? club)
+        case "meeting_new", "meeting_changed", "meeting_reminder":
+            let name = d.title ?? "Meeting"
+            let title = kind == "meeting_new" ? "New meeting in \(club): \(name)"
+                : kind == "meeting_changed" ? "\(name) has changed" : "Coming up: \(name)"
+            let when = meetingWhen.map { $0 + (d.location.map { " · \($0)" } ?? "") }
+            return Text(title: title, body: when ?? club)
+        case "meeting_cancelled":
+            return Text(title: "\(d.title ?? "A meeting") was cancelled", body: meetingWhen.map { "\(club) · was \($0)" } ?? club)
+        case "round_nominating":
+            let per = d.nominationsPerMember.map { ": suggest up to \($0) book\($0 == 1 ? "" : "s")" } ?? ""
+            return Text(title: "Nominations are open in \(club)", body: (d.roundTitle ?? "Next book") + per)
+        case "round_voting":
+            return Text(title: "Voting is open in \(club)", body: d.roundTitle)
+        case "poll":
+            return Text(title: "\(actor) started a poll in \(club)", body: d.question.map { DiscussionCopy.display($0, filter: filterProfanity) })
+        case "club_read":
+            let title = d.fromVote == true ? "\(book) won the vote in \(club)"
+                : d.status == "current" ? "\(club) is now reading \(book)" : "\(club) added \(book) to its reading list"
+            return Text(title: title, body: nil)
+        case "member_joined":
+            return Text(title: people <= 1 ? "\(actor) joined \(club)" : "\(actor) and \(others(people - 1)) joined \(club)", body: nil)
+        case "cheer":
+            let emoji = ["clap": "👏 ", "fire": "🔥 ", "party": "🎉 "][d.emoji ?? ""] ?? ""
+            return Text(
+                title: people <= 1 ? "\(emoji)\(actor) cheered your reading" : "\(emoji)\(actor) and \(others(people - 1)) cheered your reading",
+                body: d.bookTitle
+            )
+        default:
+            return Text(title: "Something new in Book Worms", body: nil)
+        }
+    }
+
+    /// Meeting time in this phone's zone.
+    private var meetingWhen: String? {
+        guard let raw = data.startsAt, let date = ISO8601.parse(raw) else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.dateFormat = "EEE, MMM d, h:mm a"
+        return f.string(from: date)
+    }
+
+    /// "now", "5m", "2h", "3d", "4w".
+    func age(now: Date = Date()) -> String {
+        guard let date = ISO8601.parse(updatedAt) else { return "" }
+        let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+        if minutes < 1 { return "now" }
+        if minutes < 60 { return "\(minutes)m" }
+        let hours = minutes / 60
+        if hours < 24 { return "\(hours)h" }
+        let days = hours / 24
+        return days < 7 ? "\(days)d" : "\(days / 7)w"
+    }
+
+    // MARK: Where it goes
+
+    var destination: Destination {
+        let d = data
+        switch kind {
+        case "friend_request":
+            return .friends
+        case "friend_accepted":
+            return d.username.map { .person($0) } ?? .friends
+        case "reply", "discussion", "club_read":
+            if let clubId, let clubBookId = d.clubBookId { return .club(.discussion(clubId: clubId, clubBookId: clubBookId)) }
+        case "meeting_new", "meeting_changed", "meeting_reminder":
+            if let clubId, let meetingId = d.meetingId { return .club(.meeting(clubId: clubId, meetingId: meetingId)) }
+        case "meeting_cancelled":
+            if let clubId { return .club(.meetings(clubId)) }
+        case "round_nominating", "round_voting":
+            if let clubId { return .club(.vote(clubId)) }
+        case "poll":
+            if let clubId { return .club(.polls(clubId)) }
+        case "member_joined":
+            if people <= 1, let username = d.username { return .person(username) }
+        case "cheer":
+            if let bookId = d.bookId { return .book(bookId) }
+        default:
+            break
+        }
+        return clubId.map { .club(.club($0)) } ?? .list
+    }
+
+    private var people: Int { max(1, data.actorIds?.count ?? 1) }
+
+    enum Destination: Hashable {
+        case club(ClubRoute)
+        case person(String)
+        case book(UUID)
+        case friends
+        case list
+    }
+
+    /// The same places from a website path (a push's `href`, or a bookworms.live link).
+    static func destination(forPath path: String) -> Destination? {
+        let parts = path.split(separator: "#").first.map { $0.split(separator: "/").map(String.init) } ?? []
+        switch parts.first {
+        case "friends": return .friends
+        case "notifications": return .list
+        case "people": return parts.count > 1 ? .person(parts[1]) : .friends
+        case "books": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.book) : nil
+        case "clubs":
+            guard parts.count > 1, let clubId = UUID(uuidString: parts[1]) else { return nil }
+            guard parts.count > 2 else { return .club(.club(clubId)) }
+            switch parts[2] {
+            case "books": return parts.count > 3 ? UUID(uuidString: parts[3]).map { .club(.discussion(clubId: clubId, clubBookId: $0)) } : nil
+            case "meetings":
+                if parts.count > 3, let id = UUID(uuidString: parts[3]) { return .club(.meeting(clubId: clubId, meetingId: id)) }
+                return .club(.meetings(clubId))
+            case "vote": return .club(.vote(clubId))
+            case "polls": return .club(.polls(clubId))
+            default: return .club(.club(clubId))
+            }
+        default:
+            return nil
+        }
+    }
+}
+
+/// Postgres timestamps come with or without fractional seconds.
+enum ISO8601 {
+    private static let fractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let plain = ISO8601DateFormatter()
+
+    static func parse(_ s: String) -> Date? {
+        fractional.date(from: s) ?? plain.date(from: s)
+    }
+}
+
+/// Settings → Notifications: which groups go to push and email. Mirrors DEFAULT_NOTIFY_PREFS.
+struct NotifyPrefs: Equatable {
+    struct Channels: Equatable, Codable {
+        var push: Bool
+        var email: Bool
+    }
+
+    static let categories: [(key: String, label: String, hint: String)] = [
+        ("replies", "Replies to you", "When someone answers your comment."),
+        ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
+        ("meetings", "Meetings", "New, moved and cancelled meetings, and a reminder the day before."),
+        ("clubs", "Club news", "Votes, polls, the next club read, and new members (for admins)."),
+        ("friends", "Friends", "Friend requests, and when someone accepts yours."),
+        ("cheers", "Cheers", "When friends cheer your reading."),
+    ]
+
+    static let defaults: [String: Channels] = [
+        "replies": .init(push: true, email: true),
+        "discussion": .init(push: true, email: false),
+        "meetings": .init(push: true, email: true),
+        "clubs": .init(push: true, email: false),
+        "friends": .init(push: true, email: true),
+        "cheers": .init(push: false, email: false),
+    ]
+
+    var values: [String: Channels] = Self.defaults
+
+    init(stored: [String: PartialChannels]? = nil) {
+        for (key, partial) in stored ?? [:] where values[key] != nil {
+            if let push = partial.push { values[key]?.push = push }
+            if let email = partial.email { values[key]?.email = email }
+        }
+    }
+
+    struct PartialChannels: Codable {
+        var push: Bool?
+        var email: Bool?
+    }
+}

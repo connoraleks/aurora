@@ -6,6 +6,7 @@ import SwiftUI
 struct ClubView: View {
     let api: AuroraAPI
     let clubId: UUID
+    @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @Environment(ShelfModel.self) private var shelf
     @State private var club: AuroraAPI.ClubDetail?
     @State private var progress: [MemberProgress] = []
@@ -29,6 +30,8 @@ struct ClubView: View {
     @State private var leftClub = false
     @Environment(\.dismiss) private var dismiss
     @State private var backdrop: UIImage?
+    /// The current book's log sheet, opened straight from this page.
+    @State private var logging: ShelfEntry?
 
     var body: some View {
         ScrollView {
@@ -74,6 +77,7 @@ struct ClubView: View {
             }
         }
         .task { await load() }
+        .task { notificationsModel?.seen(club: clubId) }
         .refreshable { await load() }
         .sheet(isPresented: $choosingBook) {
             BookSearchSheet(api: api, purpose: .club(clubId)) { await load() }
@@ -91,6 +95,12 @@ struct ClubView: View {
         }
         .sheet(isPresented: $reporting) {
             ReportSheet(api: api, subject: .club, subjectId: clubId, title: "Report club")
+        }
+        .sheet(item: $logging) { entry in
+            LogProgressSheet(api: api, entry: entry) {
+                await shelf.refresh()
+                await load()
+            }
         }
         .errorAlert($error)
     }
@@ -154,7 +164,7 @@ struct ClubView: View {
         NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: current.id)) { Text("Discussion") }
             .buttonStyle(.smallPill(selected: true))
         if let mine {
-            NavigationLink { BookDetailView(api: api, entryId: mine.id) } label: { Text("Log progress") }
+            Button("Log progress") { logging = mine }
                 .buttonStyle(.smallPill)
         } else {
             Button("Start reading") { act { try await api.shelve(bookId: current.bookId); await shelf.refresh() } }

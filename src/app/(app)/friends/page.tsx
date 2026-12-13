@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFriendActivity, getFriendsOverview, getReadingNow, searchPeople } from "@/lib/data";
+import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "./actions";
 
@@ -32,12 +33,14 @@ function FriendshipButton({ id, op, label, variant = "ghost" }: { id: string; op
 export default async function FriendsPage({ searchParams }: PageProps<"/friends">) {
   const { q } = await searchParams;
   const query = typeof q === "string" ? q : "";
+  const seen = markSeen({ friends: true });
   const [overview, results, viewer] = await Promise.all([getFriendsOverview(), searchPeople(query), getViewer()]);
   const friendIds = overview.friends.map((f) => f.id);
   const [activity, readingNow] = await Promise.all([getFriendActivity(friendIds), getReadingNow(friendIds)]);
   const readingIds = new Set(readingNow.map((r) => r.user.id));
   const known = new Set([...overview.friends, ...overview.incoming, ...overview.outgoing].map((p) => p.id));
 
+  await seen;
   return (
     <>
       <PageHeader eyebrow="Friends" title="Your reading friends" description="Friends see your library and progress, even outside a club." />

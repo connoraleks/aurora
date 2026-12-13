@@ -1,0 +1,202 @@
+/**
+ * Comics: issue numbers, kinds, and Metron (https://metron.cloud) responses turned into the
+ * shapes the app uses. Pure functions, so they're unit-tested without the network.
+ * Mirrored in ios/Aurora/Domain/Comics.swift.
+ */
+
+export const COMIC_KINDS = ["issue", "collected", "graphic_novel", "manga"] as const;
+export type ComicKind = (typeof COMIC_KINDS)[number];
+
+export const COMIC_KIND_LABEL: Record<ComicKind, string> = {
+  issue: "Single issue",
+  collected: "Collected edition",
+  graphic_novel: "Graphic novel",
+  manga: "Manga volume",
+};
+
+/** A Metron series as the search list shows it. */
+export interface ComicSeries {
+  metronSeriesId: string;
+  /** "Saga (2012)": the year keeps two runs of the same name apart. */
+  name: string;
+  publisher: string | null;
+  yearBegan: number | null;
+  yearEnd: number | null;
+  issueCount: number | null;
+  /** What adding from this series makes: a single issue, or a trade/hardcover/graphic novel. */
+  kind: ComicKind;
+  seriesType: string | null;
+}
+
+/** One issue (or collected volume) of a series, ready to add like a book. */
+export interface ComicIssue {
+  metronId: string;
+  metronSeriesId: string;
+  seriesName: string;
+  number: string;
+  /** Sort position from the number: "12" → 12, "1.5" → 1.5, "Annual 1" → null. */
+  position: number | null;
+  title: string;
+  coverUrl: string | null;
+  publishedYear: number | null;
+  storeDate: string | null;
+  kind: ComicKind;
+  pageCount: number | null;
+  authors: string[];
+  isbn13: string | null;
+}
+
+const clean = (value: unknown, max: number): string | null => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.replace(/\s+/g, " ").trim();
+  return trimmed ? trimmed.slice(0, max) : null;
+};
+
+const id = (value: unknown): string | null =>
+  typeof value === "number" && Number.isInteger(value) && value > 0 ? String(value) : null;
+
+const year = (value: unknown): number | null =>
+  typeof value === "number" && Number.isInteger(value) && value > 0 && value < 3000 ? value : null;
+
+const https = (value: unknown): string | null =>
+  typeof value === "string" && /^https:\/\/[^\s]+$/.test(value) ? value.slice(0, 1000) : null;
+
+/** Where an issue sorts in its series. Numbers below zero and over 9999 don't sort. */
+export function issuePosition(number: string | null | undefined): number | null {
+  const match = /^\s*#?(\d{1,4}(?:\.\d{1,2})?)/.exec(number ?? "");
+  if (!match) return null;
+  return Number(match[1]);
+}
+
+/** "#12", "Vol. 3" or "TPB": the small label on a comic's cover. Null for prose books. */
+export function comicLabel(kind: ComicKind | null | undefined, number: string | null | undefined): string | null {
+  if (!kind) return null;
+  const n = number?.trim();
+  switch (kind) {
+    case "issue":
+      return n ? `#${n.replace(/^#/, "")}` : "Issue";
+    case "collected":
+      return n ? `Vol. ${n}` : "TPB";
+    case "manga":
+      return n ? `Vol. ${n}` : "Manga";
+    case "graphic_novel":
+      return "GN";
+  }
+}
+
+/** "Saga (2012)" → "Saga". */
+export function seriesTitle(name: string): string {
+  return name.replace(/\s*\(\d{4}\)\s*$/, "").trim() || name;
+}
+
+/** "Saga 12", "saga #12", "Saga" → the series words and an issue number, if typed. */
+export function parseComicQuery(query: string): { series: string; number: string | null } {
+  const q = query.replace(/\s+/g, " ").trim();
+  const match = /^(.*?)\s*#?\s*(\d{1,4}(?:\.\d{1,2})?)$/.exec(q);
+  if (match && match[1].length >= 2) return { series: match[1].replace(/[#\s]+$/, ""), number: match[2] };
+  return { series: q, number: null };
+}
+
+/** Metron series types that are books rather than single issues. */
+export function kindForSeriesType(type: string | null | undefined): ComicKind {
+  const t = (type ?? "").toLowerCase();
+  if (t.includes("graphic novel")) return "graphic_novel";
+  if (t.includes("trade") || t.includes("hard cover") || t.includes("hardcover") || t.includes("omnibus")) return "collected";
+  return "issue";
+}
+
+const results = (json: unknown): unknown[] => {
+  const list = (json as { results?: unknown })?.results;
+  return Array.isArray(list) ? list : [];
+};
+
+/** GET /api/series/?name=… */
+export function parseMetronSeriesList(json: unknown): ComicSeries[] {
+  const out: ComicSeries[] = [];
+  for (const raw of results(json)) {
+    const s = raw as Record<string, unknown>;
+    const metronSeriesId = id(s.id);
+    const name = clean(s.series ?? s.name, 300);
+    if (!metronSeriesId || !name) continue;
+    const seriesType = clean((s.series_type as { name?: unknown } | undefined)?.name, 60);
+    out.push({
+      metronSeriesId,
+      name,
+      publisher: clean((s.publisher as { name?: unknown } | undefined)?.name, 120),
+      yearBegan: year(s.year_began),
+      yearEnd: year(s.year_end),
+      issueCount: typeof s.issue_count === "number" && s.issue_count >= 0 ? s.issue_count : null,
+      kind: kindForSeriesType(seriesType),
+      seriesType,
+    });
+  }
+  return out;
+}
+
+/** GET /api/series/{id}/issue_list/ or /api/issue/?series_id=… */
+export function parseMetronIssueList(json: unknown, series: Pick<ComicSeries, "name" | "kind" | "metronSeriesId">): ComicIssue[] {
+  const out: ComicIssue[] = [];
+  for (const raw of results(json)) {
+    const issue = parseIssue(raw as Record<string, unknown>, series);
+    if (issue) out.push(issue);
+  }
+  return out.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.number.localeCompare(b.number));
+}
+
+/** GET /api/issue/{id}/: adds page count, writers and ISBN. */
+export function parseMetronIssue(json: unknown, kind?: ComicKind): ComicIssue | null {
+  const raw = json as Record<string, unknown>;
+  const s = (raw?.series ?? {}) as Record<string, unknown>;
+  const name = clean(s.name, 300);
+  const yearBegan = year(s.year_began);
+  const seriesName = name ? (yearBegan && !/\(\d{4}\)$/.test(name) ? `${name} (${yearBegan})` : name) : null;
+  if (!seriesName) return null;
+  const seriesType = clean((s.series_type as { name?: unknown } | undefined)?.name, 60);
+  const issue = parseIssue(raw, { name: seriesName, kind: kind ?? kindForSeriesType(seriesType) });
+  if (!issue) return null;
+  const page = raw.page;
+  issue.pageCount = typeof page === "number" && Number.isInteger(page) && page > 0 && page < 5000 ? page : null;
+  const credits = Array.isArray(raw.credits) ? (raw.credits as Record<string, unknown>[]) : [];
+  issue.authors = credits
+    .filter((c) => Array.isArray(c.role) && (c.role as { name?: unknown }[]).some((r) => /writer|story/i.test(String(r?.name ?? ""))))
+    .map((c) => clean(c.creator, 200))
+    .filter((name): name is string => !!name)
+    .slice(0, 5);
+  const isbn = typeof raw.isbn === "string" ? raw.isbn.replace(/[^0-9]/g, "") : "";
+  issue.isbn13 = /^97[89]\d{10}$/.test(isbn) ? isbn : null;
+  return issue;
+}
+
+function parseIssue(
+  raw: Record<string, unknown>,
+  series: Pick<ComicSeries, "name" | "kind"> & { metronSeriesId?: string },
+): ComicIssue | null {
+  const metronId = id(raw.id);
+  const seriesInfo = (raw.series ?? {}) as Record<string, unknown>;
+  const metronSeriesId = id(seriesInfo.id) ?? series.metronSeriesId ?? null;
+  const number = clean(raw.number, 20);
+  if (!metronId || !metronSeriesId || !number) return null;
+  const date = typeof raw.store_date === "string" ? raw.store_date : typeof raw.cover_date === "string" ? raw.cover_date : null;
+  const published = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+  const label = comicLabel(series.kind, number);
+  return {
+    metronId,
+    metronSeriesId,
+    seriesName: series.name,
+    number,
+    position: issuePosition(number),
+    title: `${seriesTitle(series.name)} ${label ?? `#${number}`}`.slice(0, 500),
+    coverUrl: https(raw.image),
+    publishedYear: published ? Number(published.slice(0, 4)) : null,
+    storeDate: published,
+    kind: series.kind,
+    pageCount: null,
+    authors: [],
+    isbn13: null,
+  };
+}
+
+/** The issues to mark read when catching up to `through` (its position or earlier). */
+export function issuesThrough(issues: readonly ComicIssue[], through: number): ComicIssue[] {
+  return issues.filter((i) => i.position != null && i.position <= through);
+}

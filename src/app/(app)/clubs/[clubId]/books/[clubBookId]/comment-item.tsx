@@ -85,7 +85,7 @@ export function CommentItem({
   }
 
   return (
-    <article className="flex gap-3">
+    <article id={`comment-${comment.id}`} className="flex scroll-mt-28 gap-3">
       <Avatar name={name} src={comment.author?.avatar_url} size="sm" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">

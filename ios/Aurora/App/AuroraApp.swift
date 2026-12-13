@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct AuroraApp: App {
+    /// Push tokens and notification taps.
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var services = AppServices.make()
     @State private var links = DeepLinks()
     @AppStorage(AppearancePrefs.themeKey) private var theme = "system"

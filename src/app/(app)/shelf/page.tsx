@@ -8,7 +8,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { countLabel, parseSort, parseView } from "@/domain/bookcase";
+import { countLabel, filterEntries, parseSort, parseStatus, parseView } from "@/domain/bookcase";
 import { getMyCollections, getMyProfile, getMySeriesGaps, getMySettings, getMyShelf } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
@@ -30,6 +30,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const shelfId = typeof params.shelf === "string" ? params.shelf : null;
   const sort = parseSort(params.sort, !!shelfId);
   const view = parseView(params.view);
+  const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const status = parseStatus(params.status);
 
   const [shelf, collections, me, settings, viewer, supabase, timeZone] = await Promise.all([
     getMyShelf(),
@@ -108,7 +110,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
       ) : (
         <div className="flex flex-col gap-8">
           <Bookcase
-            entries={shelf}
+            entries={filterEntries(shelf, { query, status })}
+            search={{ query, status, total: shelf.length }}
             collections={collections}
             base="/shelf"
             view={view}

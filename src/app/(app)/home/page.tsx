@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
+import { NewForYou } from "@/components/new-for-you";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
@@ -121,6 +122,8 @@ export default async function HomePage() {
         )}
       </header>
 
+      <NewForYou />
+
       <ReadingNowStrip rows={readingNow} />
 
       <GettingStarted hasBook={shelf.length > 0} hasClub={clubs.length > 0} hasFriend={(friendships?.count ?? 0) > 0} />
@@ -231,7 +234,7 @@ export default async function HomePage() {
               Up next
             </h2>
             <Link href="/shelf" className="text-sm text-ink-muted hover:text-ink">
-              Shelf →
+              Library →
             </Link>
           </div>
           <ul className="grid grid-cols-3 gap-4 sm:grid-cols-6">

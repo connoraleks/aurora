@@ -9,6 +9,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { buildThreads } from "@/domain/discussion";
 import { lockedMessage } from "@/domain/spoilers";
 import { getClub, getDiscussion, getMyProfile, getBookChapters } from "@/lib/data";
+import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
 import { CommentItem, type CommentContext } from "./comment-item";
@@ -18,6 +19,7 @@ export const metadata: Metadata = { title: "Discussion" };
 
 export default async function DiscussionPage({ params }: PageProps<"/clubs/[clubId]/books/[clubBookId]">) {
   const { clubId, clubBookId } = await params;
+  const seen = markSeen({ clubBook: clubBookId });
   const [club, discussion, viewer, profile] = await Promise.all([
     getClub(clubId),
     getDiscussion(clubBookId),
@@ -42,6 +44,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
     filterProfanity: profile?.filter_profanity ?? true,
   };
 
+  await seen;
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <header className="flex gap-5">
@@ -87,7 +90,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
                       ? "You've finished, so everything is visible."
                       : "Spoiler shield is off: you see everything."}
                 </span>
-                <ButtonLink href={`/books/${book.id}`} size="sm" variant="secondary">
+                <ButtonLink href={`/books/${book.id}#log`} size="sm" variant="secondary">
                   Log progress
                 </ButtonLink>
               </div>

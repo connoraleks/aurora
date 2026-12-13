@@ -25,7 +25,7 @@ export function HardcoverImport() {
     const extra = [result.skipped && `${result.skipped} skipped`, result.failed && `${result.failed} couldn't be added`].filter(Boolean).join(", ");
     setStatus({
       tone: "success",
-      text: `Brought in ${result.added} book${result.added === 1 ? "" : "s"}${result.username ? ` from @${result.username}` : ""}${extra ? ` (${extra})` : ""}. Books already on your shelf kept their status and progress.`,
+      text: `Brought in ${result.added} book${result.added === 1 ? "" : "s"}${result.username ? ` from @${result.username}` : ""}${extra ? ` (${extra})` : ""}. Books already in your library kept their status and progress.`,
     });
   }
 

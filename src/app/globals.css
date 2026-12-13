@@ -20,7 +20,7 @@
   --line-strong: rgb(255 255 255 / 0.2);
   --ink: #f4efe4;
   --ink-muted: rgb(244 239 228 / 0.66);
-  --ink-faint: rgb(244 239 228 / 0.42);
+  --ink-faint: rgb(244 239 228 / 0.56);
 
   /* Primary actions are cream pills with dark text */
   --primary: #f4efe4;
@@ -70,7 +70,7 @@
   --line-strong: rgb(33 29 24 / 0.2);
   --ink: #211d18;
   --ink-muted: #6b6156;
-  --ink-faint: #9a8f82;
+  --ink-faint: #776d62;
 
   --primary: #211d18;
   --primary-hover: #3a332b;
@@ -118,7 +118,7 @@
     --line-strong: rgb(33 29 24 / 0.2);
     --ink: #211d18;
     --ink-muted: #6b6156;
-    --ink-faint: #9a8f82;
+    --ink-faint: #776d62;
 
     --primary: #211d18;
     --primary-hover: #3a332b;
