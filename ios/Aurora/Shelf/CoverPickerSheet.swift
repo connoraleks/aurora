@@ -8,6 +8,12 @@ struct CoverPickerSheet: View {
     let title: String
     /// Set to choose a club's cover art (owner and admins) instead of the reader's own.
     var club: (clubBookId: UUID, name: String, currentUrl: String?)? = nil
+    /// Called as soon as the pick is saved, to show it right away (nil: the standard cover).
+    var onPicked: ((String?) -> Void)? = nil
+    /// The cover inside the reader's own EPUB, when they uploaded one. With no pick it's what
+    /// their library shows, so it's offered as a tile and marked current (not the book's cover).
+    var epubCover: UIImage? = nil
+    /// Called after the sheet closes, to reload in the background.
     let onChosen: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +23,7 @@ struct CoverPickerSheet: View {
     @State private var error: String?
 
     private let columns = [GridItem(.adaptive(minimum: 96), spacing: 14)]
+    private static let thumbPixels = 280
 
     var body: some View {
         NavigationStack {
@@ -26,7 +33,7 @@ struct CoverPickerSheet: View {
                         ?? "Show off the edition you own. Your pick appears in your library, on your profile and in what friends see you reading.")
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
-                    if custom || club != nil {
+                    if (custom && epubCover == nil) || club != nil {
                         Button(club == nil ? "Go back to the standard cover" : "Follow the owner's cover art") { save(nil) }
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.accent)
@@ -41,6 +48,7 @@ struct CoverPickerSheet: View {
                                 .padding(.vertical, 40)
                         } else {
                             LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+                                if club == nil, let epubCover { epubTile(epubCover) }
                                 ForEach(options) { option in tile(option) }
                             }
                         }
@@ -64,7 +72,9 @@ struct CoverPickerSheet: View {
     }
 
     private func tile(_ option: CoverOption) -> some View {
-        let isCurrent = club.map { $0.currentUrl == option.coverUrl } ?? (option.current == true)
+        // With an EPUB and no pick, the EPUB's cover is what shows, not the book's cover.
+        let isCurrent = club.map { $0.currentUrl == option.coverUrl }
+            ?? (option.current == true && (custom || epubCover == nil))
         return Button {
             save(option.coverUrl)
         } label: {
@@ -73,9 +83,11 @@ struct CoverPickerSheet: View {
                 Color.clear
                     .aspectRatio(2 / 3, contentMode: .fit)
                     .overlay {
-                        AsyncImage(url: option.thumbnailURL) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
+                        if let thumb = option.thumbnailURL {
+                            // Through the cover cache, so the tapped thumbnail can stand in
+                            // on the shelf at once (see save).
+                            RemoteCover(url: thumb, maxPixels: Self.thumbPixels) { Theme.surfaceSunken }
+                        } else {
                             Theme.surfaceSunken
                         }
                     }
@@ -104,6 +116,37 @@ struct CoverPickerSheet: View {
         .accessibilityLabel("Use the \(option.label) cover")
     }
 
+    /// The uploaded EPUB's own cover. Choosing it clears the pick; friends still see the
+    /// book's cover, since the file never leaves this phone.
+    private func epubTile(_ image: UIImage) -> some View {
+        let isCurrent = !custom
+        return Button {
+            save(nil)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Color.clear
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay { CoverFill(image: image) }
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(isCurrent ? Theme.accent : Color.clear, lineWidth: 2.5)
+                    }
+                Group {
+                    if isCurrent {
+                        Text("Current").fontWeight(.semibold).foregroundStyle(Theme.ink)
+                    }
+                    Text("Your EPUB's cover · friends see the standard one").foregroundStyle(Theme.inkMuted)
+                }
+                .font(.caption2)
+                .lineLimit(3)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(isCurrent || saving != nil)
+        .accessibilityLabel("Use your EPUB's cover")
+    }
+
     private func languageSuffix(_ code: String?) -> String {
         guard let code, code != "eng" else { return "" }
         let names = ["spa": "Spanish", "fre": "French", "ger": "German", "ita": "Italian", "por": "Portuguese", "dut": "Dutch", "jpn": "Japanese"]
@@ -119,21 +162,31 @@ struct CoverPickerSheet: View {
     }
 
     private func save(_ coverUrl: String?) {
-        saving = coverUrl ?? "standard"
-        error = nil
+        // Show the pick everywhere straight away and close; the save and the full-size art
+        // follow in the background. The tapped thumbnail stands in until the art arrives.
+        if let coverUrl, let url = URL(string: coverUrl),
+           let thumb = options?.first(where: { $0.coverUrl == coverUrl })?.thumbnailURL,
+           let image = CoverImages.cached(thumb, maxPixels: Self.thumbPixels) {
+            CoverImages.seed(url, with: image)
+        }
+        if club == nil { onPicked?(coverUrl) }
+        let api = api, bookId = bookId, club = club, reload = onChosen, picked = onPicked
+        dismiss()
         Task {
+            if let url = coverUrl.flatMap(URL.init(string:)) {
+                Task { _ = await CoverImages.image(for: url, maxPixels: CoverImages.maxPixels(forWidth: nil)) }
+            }
             do {
                 if let club {
                     try await api.chooseClubCover(clubBookId: club.clubBookId, coverUrl: coverUrl)
+                    picked?(coverUrl)
                 } else {
                     try await api.chooseCover(bookId: bookId, coverUrl: coverUrl)
                 }
-                await onChosen()
-                dismiss()
             } catch {
-                self.error = "Couldn't save your cover art. Try again."
+                // Not saved: the reload below puts the shelf back as the server has it.
             }
-            saving = nil
+            await reload()
         }
     }
 }

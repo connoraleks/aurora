@@ -79,7 +79,7 @@ struct CoverFill: View {
 }
 
 /// A remote cover, drawn from memory on the first frame when it has been seen before.
-private struct RemoteCover<Placeholder: View>: View {
+struct RemoteCover<Placeholder: View>: View {
     let url: URL
     let maxPixels: Int
     @ViewBuilder var placeholder: () -> Placeholder
@@ -101,8 +101,13 @@ private struct RemoteCover<Placeholder: View>: View {
             }
         }
         .task(id: url) {
-            if image == nil || CoverImages.cached(url, maxPixels: maxPixels) == nil {
-                image = await CoverImages.image(for: url, maxPixels: maxPixels)
+            // @State keeps the previous cover when the URL changes (a new pick), so always
+            // swap in this URL's art: from memory at once when it's there, else once loaded.
+            if let hit = CoverImages.cached(url, maxPixels: maxPixels) { image = hit }
+            // A stand-in (the picker's thumbnail) shows until the full art has loaded.
+            if !CoverImages.isLoaded(url, maxPixels: maxPixels),
+               let full = await CoverImages.image(for: url, maxPixels: maxPixels) {
+                image = full
             }
         }
     }

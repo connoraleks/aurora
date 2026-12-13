@@ -270,7 +270,7 @@ struct HomeView: View {
                         ShelfRow(entry: entry, local: localBook(for: entry), estimate: shelf.stats?.estimate(for: entry.id), today: shelf.stats?.today)
                     }
                     .buttonStyle(.plain)
-                    .bookMenu(entry, image: localBook(for: entry).flatMap(library.coverImage))
+                    .bookMenu(entry, image: (entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil))
                     Divider().overlay(Theme.line)
                 }
             }
@@ -289,7 +289,7 @@ struct HomeView: View {
                                 BookCoverView(
                                     title: entry.book.title,
                                     author: entry.book.authors.first,
-                                    image: localBook(for: entry).flatMap(library.coverImage),
+                                    image: (entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil),
                                     url: entry.coverUrl.flatMap(URL.init),
                                     width: 110
                                 )
@@ -301,7 +301,7 @@ struct HomeView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .bookMenu(entry, image: localBook(for: entry).flatMap(library.coverImage))
+                        .bookMenu(entry, image: (entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil))
                     }
                 }
                 .padding(.vertical, 12)
@@ -357,7 +357,7 @@ struct HomeView: View {
             backdrop = nil
             return
         }
-        if let local = localBook(for: current), let image = library.coverImage(for: local) {
+        if current.ownCoverUrl == nil, let local = localBook(for: current), let image = library.coverImage(for: local) {
             withAnimation { backdrop = image }
         } else if let url = current.coverUrl.flatMap(URL.init) {
             let image = await CoverLoader.image(for: url)
@@ -441,7 +441,7 @@ struct ContinueReadingCard: View {
                 BookCoverView(
                     title: entry.book.title,
                     author: entry.book.authors.first,
-                    image: local.flatMap(library.coverImage),
+                    image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
                     url: entry.coverUrl.flatMap(URL.init),
                     width: 96
                 )
@@ -519,7 +519,7 @@ struct ShelfRow: View {
             BookCoverView(
                 title: entry.book.title,
                 author: entry.book.authors.first,
-                image: local.flatMap(library.coverImage),
+                image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
                 url: entry.coverUrl.flatMap(URL.init),
                 width: 44
             )

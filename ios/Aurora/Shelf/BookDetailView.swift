@@ -93,7 +93,9 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $showsCoverPicker) {
             if let entry {
-                CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title) {
+                CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title,
+                                 onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
+                                 epubCover: local.flatMap(library.coverImage)) {
                     await shelf.refresh()
                     if let url = shelf.entry(id: entry.id)?.coverUrl.flatMap(URL.init) {
                         backdrop = await CoverLoader.image(for: url)

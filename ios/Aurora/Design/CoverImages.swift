@@ -46,13 +46,27 @@ enum CoverImages {
         "\(url.absoluteString)#\(maxPixels)" as NSString
     }
 
+    /// Stand-ins for covers still downloading: the small thumbnail the reader just tapped in
+    /// Choose cover art, shown at once until the full-size art arrives.
+    @MainActor private static var provisional: [URL: UIImage] = [:]
+
+    /// Shows `image` for `url` everywhere until the real art for it has loaded.
+    @MainActor static func seed(_ url: URL, with image: UIImage) {
+        provisional[url] = image
+    }
+
+    /// Whether the real art for `url` at this size is in memory (not just a stand-in).
+    static func isLoaded(_ url: URL, maxPixels: Int) -> Bool {
+        memory.object(forKey: key(url, maxPixels)) != nil
+    }
+
     /// A cover already in memory, for drawing it on the first frame.
-    static func cached(_ url: URL, maxPixels: Int) -> UIImage? {
-        memory.object(forKey: key(url, maxPixels))
+    @MainActor static func cached(_ url: URL, maxPixels: Int) -> UIImage? {
+        memory.object(forKey: key(url, maxPixels)) ?? provisional[url]
     }
 
     static func image(for url: URL, maxPixels: Int) async -> UIImage? {
-        if let hit = cached(url, maxPixels: maxPixels) { return hit }
+        if let hit = memory.object(forKey: key(url, maxPixels)) { return hit }
         guard let (data, _) = try? await session.data(from: sourceURL(url, maxPixels: maxPixels)) else { return nil }
         let image = await Task.detached(priority: .userInitiated) { downsample(data, maxPixels: maxPixels) }.value
         if let image {
