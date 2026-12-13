@@ -260,7 +260,10 @@ private struct BookActionsHost: ViewModifier {
                     FinishDateSheet(api: actions.api, entry: entry, suggested: day) { await shelf.refresh() }
                 case .cover(let entry):
                     CoverPickerSheet(api: actions.api, bookId: entry.bookId, title: entry.book.title,
-                                     onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) }) { await shelf.refresh() }
+                                     onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
+                                     epubCover: library.books.first { $0.shelfEntryId == entry.id }.flatMap(library.coverImage)) {
+                        await shelf.refresh()
+                    }
                 case .newShelf(let entry):
                     ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
                         try await actions.api.createCollection(name: name, entryId: entry.id)
