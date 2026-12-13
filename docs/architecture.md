@@ -74,6 +74,15 @@ their shelf, bookcase, book page, activity and "reading now". A club shows
 one the owner or an admin picked (`set_club_book_cover()`, `cover_chosen`); else the shared
 cover. Only `covers.openlibrary.org` images are accepted.
 
+The book page (`/books/:id`; `BookDetailView` and `BookPreviewView` on iPhone) is one scroll
+under a compact header: where you are and what to do next, your people, about the book, what
+readers say, your copy, your reading log. What it says about the book comes from
+`loadBookDetails()` in `src/lib/book-details.ts` (`GET /api/v1/books/:id/details` for the app):
+the first visit looks the description up from the Open Library work, then Google Books, and
+saves it with `set_book_details()` (`books.description_source`, `details_checked_at`); later
+visits read the row. `book_people()` lists the friends and clubmates who have the book (any
+edition of it), limited to readers `app.visible_readers()` lets the viewer see.
+
 Imports read the CSV export Goodreads, StoryGraph or Hardcover gives a reader (parsed in
 `src/domain/imports.ts`, saved through `import_book()`); nobody is asked for a password or an
 API key. They write `user_books` with `source` set accordingly, and no `progress_events`.

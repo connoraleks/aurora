@@ -320,19 +320,23 @@ struct BookDetailView: View {
         let detail = finished
             ? (span ?? (isIssue ? "In your read comics" : "In your read books"))
             : (percent > 0 ? "Stopped at \(percent)%" : "Set aside")
-        return HStack(alignment: .top, spacing: 12) {
-            Image(systemName: finished ? "checkmark" : "minus")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(finished ? Theme.success : Theme.inkMuted)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(finished ? Theme.success.opacity(0.16) : Theme.surfaceSunken))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+        // The detail line sits under the whole row, so the status menu never squeezes it onto two lines.
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: finished ? "checkmark" : "minus")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(finished ? Theme.success : Theme.inkMuted)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(finished ? Theme.success.opacity(0.16) : Theme.surfaceSunken))
+                    .accessibilityHidden(true)
                 Text(title).font(Theme.display(20)).foregroundStyle(Theme.ink)
-                Text(detail).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                Spacer(minLength: 0)
+                statusMenu(entry)
             }
-            Spacer(minLength: 0)
-            statusMenu(entry)
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(Theme.inkMuted)
+                .padding(.leading, 48)
         }
     }
 
@@ -579,7 +583,8 @@ struct BookDetailView: View {
                 entry: entry,
                 onSaved: {
                     await shelf.refresh()
-                    await model.reloadPeople(api: api, bookId: entry.bookId)
+                    // Ratings come from the website: the sheet must not wait on them.
+                    Task { await model.reloadPeople(api: api, bookId: entry.bookId) }
                 },
                 // "Never read it?" only makes sense for a book marked read.
                 onRemoveBook: entry.status == "finished" ? { confirmRemove = true } : nil
@@ -587,7 +592,7 @@ struct BookDetailView: View {
         case .log:
             LogProgressSheet(api: api, entry: entry) {
                 await shelf.refresh()
-                await model.reloadPeople(api: api, bookId: entry.bookId)
+                Task { await model.reloadPeople(api: api, bookId: entry.bookId) }
             }
         case .finishDate:
             FinishDateSheet(api: api, entry: entry) { await shelf.refresh() }

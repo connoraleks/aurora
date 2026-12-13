@@ -130,7 +130,8 @@ struct BookPageHero: View {
         let art = BookCoverView(title: title, author: authors.first, image: coverImage, url: coverURL, width: wide ? 140 : 112)
         if let onCover {
             Button(action: onCover) {
-                art.overlay(alignment: .bottomTrailing) {
+                // Top corner: a cover drawn from the title keeps its title and author along the bottom.
+                art.overlay(alignment: .topTrailing) {
                     Image(systemName: "pencil")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Theme.ink)
