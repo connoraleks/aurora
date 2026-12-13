@@ -699,6 +699,30 @@ final class RecapWorkerTests: XCTestCase {
     }
 
     @MainActor
+    func testAPassingMentionCountsAsSeeingSomeoneAgain() async {
+        let key = newBookKey()
+        let first = prose(500) + "We met Mordecai at the gate and Mordecai waved. Then Mordecai left with us. "
+            + "Later Mordecai laughed, and Mordecai sang. " + prose(300)
+        var chapters: [(text: String, complete: Bool)] = [(text: first, complete: true)]
+        for _ in 0 ..< 3 { chapters.append((text: prose(800), complete: true)) }
+        // Only talked about, once a chapter: not enough to find the name afresh.
+        chapters.append((text: prose(400) + "That night I thought of Mordecai for a while. " + prose(300), complete: true))
+        chapters.append((text: prose(400) + "Nobody had word of Mordecai yet. " + prose(300), complete: true))
+        let book = source(key, chapters)
+        let script = Script.story(describe: "Mordecai is the guide who trains them.")
+        let worker = makeWorker(script)
+        worker.refresh(book, eager: false)
+        await worker.idle()
+
+        let prompts = script.recapPrompts
+        XCTAssertEqual(prompts.count, 6)
+        XCTAssertTrue(prompts[4].contains("- Mordecai: the guide who trains them. Not seen since Chapter 1."))
+        XCTAssertTrue(prompts[5].contains("word of Mordecai"))
+        XCTAssertFalse(prompts[5].contains("Who's who"), "he was mentioned a chapter ago: no reminder again")
+        XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"]?.chapters, [0, 4, 5])
+    }
+
+    @MainActor
     func testALaterBookKnowsThePeopleAndNarratorOfTheEarlierOnes() async {
         let earlierKey = newBookKey()
         var earlier = RecapCache()

@@ -601,7 +601,13 @@ final class RecapWorker {
         let found = await Self.names(in: chapter.text)
         try check(id)
         var names = cache.names ?? [:]
-        for name in found.keys {
+        // Someone already known counts as seen here even when they are only mentioned in
+        // passing, so a recap isn't reminded of them chapter after chapter as if they
+        // had just come back.
+        let known = Set(names.keys).union(series.names.keys)
+        let passing = await Self.present(in: chapter.text, known: known)
+        try check(id)
+        for name in Set(found.keys).union(passing) {
             var entry = names[name] ?? RecapCache.Name()
             if !entry.chapters.contains(chapter.index) {
                 entry.chapters.append(chapter.index)
@@ -649,6 +655,10 @@ final class RecapWorker {
 
     private nonisolated static func names(in text: String) async -> [String: StoryNames.Mention] {
         StoryNames.find(in: text)
+    }
+
+    private nonisolated static func present(in text: String, known: Set<String>) async -> [String] {
+        known.isEmpty ? [] : StoryNames.present(in: text, known: known)
     }
 
     private nonisolated static func excerpt(about name: String, in text: String) async -> String {
