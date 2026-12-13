@@ -2,10 +2,12 @@ import SwiftUI
 
 /// Library → Discover: genre and length chips, "Tune your picks", and rows of suggestions,
 /// each saying why it's here. Matches the website's /shelf/discover. With `like` set it shows
-/// "More like this" for that book instead (the website's /shelf/discover/like).
+/// "More like this" for that book instead (the website's /shelf/discover/like); `embedded`
+/// is the quiet version at the foot of a book's page (the website's MoreLikeBook).
 struct DiscoverSection: View {
     let api: AuroraAPI
-    var like: Suggestion?
+    var like: MoreLikeRef?
+    var embedded = false
     @Environment(ShelfModel.self) private var shelf
     @State private var rows: [SuggestionRow]?
     @State private var failed = false
@@ -36,7 +38,7 @@ struct DiscoverSection: View {
             if like == nil {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .top) {
-                        Text("Picks from your friends and clubs, the next book in your series, more of what you loved, and what's trending.")
+                        Text("Picks made for you, the next book in your series, what your friends loved, and more of what you love.")
                             .font(.subheadline)
                             .foregroundStyle(Theme.inkMuted)
                         Spacer(minLength: 8)
@@ -45,8 +47,8 @@ struct DiscoverSection: View {
                     }
                     filters
                 }
-            } else {
-                Text("The same author first, then well-rated books in the same genre.")
+            } else if !embedded {
+                Text("Books about the same things, then more by the same author.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
             }
@@ -58,7 +60,14 @@ struct DiscoverSection: View {
                     .transition(.opacity)
             }
 
-            if let rows {
+            if embedded {
+                // On a book's page: just the rows, or nothing at all.
+                ForEach(Array((rows ?? []).enumerated()), id: \.element.rowKey) { i, row in
+                    rowView(i == 0 && !row.title.hasPrefix("More by")
+                        ? SuggestionRow(id: row.id, title: "More like this", note: row.note, items: row.items)
+                        : row)
+                }
+            } else if let rows {
                 if rows.isEmpty {
                     if genre != nil || length != nil {
                         EmptyNote("Nothing matches yet", detail: "Try another genre or length.").glassPanel()
@@ -70,7 +79,7 @@ struct DiscoverSection: View {
                     }
                 } else {
                     ForEach(rows, id: \.rowKey) { row in rowView(row) }
-                    Text("Ratings and trending books come from Open Library. Friends' picks only include people whose library you can already see.")
+                    Text("Ratings and popular books come from Open Library. Friends' picks only include people whose library you can already see.")
                         .font(.caption)
                         .foregroundStyle(Theme.inkFaint)
                 }
@@ -115,9 +124,10 @@ struct DiscoverSection: View {
                         chip(Genres.label(g), on: genre == g) { genre = genre == g ? nil : g }
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.leading, 20)
             }
-            .padding(.horizontal, -20)
+            // Bleeds to the left edge only: on the iPhone Duo the right side is the status column.
+            .padding(.leading, -20)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     chip("Any length", on: length == nil) { length = nil }
@@ -126,9 +136,10 @@ struct DiscoverSection: View {
                             .accessibilityHint(l.note)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.leading, 20)
             }
-            .padding(.horizontal, -20)
+            // Bleeds to the left edge only: on the iPhone Duo the right side is the status column.
+            .padding(.leading, -20)
         }
         .onChange(of: genre) { Task { await reload() } }
         .onChange(of: length) { Task { await reload() } }
@@ -192,11 +203,12 @@ struct DiscoverSection: View {
                         )
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.leading, 20)
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.viewAligned)
-            .padding(.horizontal, -20)
+            // Bleeds to the left edge only: on the iPhone Duo the right side is the status column.
+            .padding(.leading, -20)
         }
     }
 
@@ -279,7 +291,7 @@ struct MoreLikeView: View {
 
     var body: some View {
         ScrollView {
-            DiscoverSection(api: api, like: item)
+            DiscoverSection(api: api, like: MoreLikeRef(item))
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
                 .frame(maxWidth: 900)

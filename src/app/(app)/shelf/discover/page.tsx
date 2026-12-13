@@ -122,7 +122,7 @@ async function Rows({ filters }: { filters: DiscoverFilters }) {
         <SuggestionRowView key={`${row.id}-${row.title}`} row={row} rounds={rounds} />
       ))}
       <p className="text-xs text-ink-faint">
-        Ratings and trending books come from{" "}
+        Ratings and popular books come from{" "}
         <a href="https://openlibrary.org" className="underline hover:text-ink" target="_blank" rel="noreferrer">
           Open Library
         </a>
@@ -163,7 +163,7 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/shelf/d
       <PageHeader
         eyebrow="Library"
         title="Find your next read"
-        description="Picks from your friends and clubs, the next book in your series, more of what you loved, and what's trending."
+        description="Picks made for you, the next book in your series, what your friends loved, and more of what you love."
         actions={
           <ButtonLink href="/shelf/discover/tune" variant="secondary" size="sm">
             Tune your picks

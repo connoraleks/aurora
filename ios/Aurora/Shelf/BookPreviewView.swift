@@ -36,7 +36,18 @@ struct BookPreviewView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 if let book, width > 0 {
-                    page(book, proxy: proxy)
+                    VStack(alignment: .leading, spacing: 0) {
+                        page(book, proxy: proxy)
+                        // "More like this" and "More by <author>" at the foot (not for comics).
+                        if comic == nil {
+                            DiscoverSection(
+                                api: api,
+                                like: MoreLikeRef(bookId: book.id, title: book.title, authors: book.authors),
+                                embedded: true
+                            )
+                            .padding(.top, 32)
+                        }
+                    }
                         .padding(.horizontal, 20)
                         .padding(.top, 8)
                         .padding(.bottom, 40)

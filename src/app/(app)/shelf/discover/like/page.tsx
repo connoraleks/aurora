@@ -60,7 +60,7 @@ export default async function MoreLikePage({ searchParams }: PageProps<"/shelf/d
       <PageHeader
         eyebrow="Discover"
         title={title ? `More like ${title}` : "More like this"}
-        description="The same author first, then well-rated books in the same genre."
+        description="Books about the same things, then more by the same author."
         actions={
           <ButtonLink href="/shelf/discover" variant="secondary" size="sm">
             Back

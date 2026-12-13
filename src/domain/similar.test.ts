@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  bestBlend,
+  blendProfiles,
+  closestSeed,
   isCollection,
   parseEditionSeries,
   parseSimilarWorks,
@@ -11,6 +14,7 @@ import {
   similarReason,
   subjectProfile,
   tidySubject,
+  titleList,
 } from "./similar";
 
 const doc = (key: string, title: string, author: string, subject: string[], rating = 4.2, count = 300) => ({
@@ -151,5 +155,46 @@ describe("words on the card", () => {
     expect(isCollection("The Expanse Box Set: Books 1-3")).toBe(true);
     expect(isCollection("The Complete Sherlock Holmes")).toBe(true);
     expect(isCollection("The Martian")).toBe(false);
+  });
+});
+
+describe("several favourites at once", () => {
+  const martian = subjectProfile(["Science fiction", "Space flight", "Survival", "Mars", "Astronauts"]);
+  const hailMary = subjectProfile(HAIL_MARY);
+  const circe = subjectProfile(["Fiction", "Fantasy", "Witches", "Greek mythology", "Islands"]);
+
+  it("keeps what two or more of them share", () => {
+    const blend = blendProfiles([martian, hailMary, circe]);
+    expect(blend?.specific).toEqual(["space flight", "survival", "astronauts"]);
+    expect(blend?.fiction).toBe(true);
+    expect(blendProfiles([martian, circe])).toBeNull();
+    expect(blendProfiles([martian])).toBeNull();
+  });
+
+  it("falls back to the closest pair, then the best-known single favourite", () => {
+    const gone = subjectProfile(["Fiction", "Marriage", "Missing persons", "Psychological fiction"]);
+    expect(bestBlend([martian, hailMary, circe])?.members).toEqual([0, 1]);
+    expect(bestBlend([circe, martian, gone, hailMary])?.members).toEqual([1, 3]);
+    expect(bestBlend([gone, circe])?.members).toEqual([1]);
+    expect(bestBlend([subjectProfile(["Fiction"])])).toBeNull();
+  });
+
+  it("names the favourite each match is most like", () => {
+    const seeds = [
+      { title: "The Martian", profile: martian },
+      { title: "Circe", profile: circe },
+    ];
+    expect(closestSeed(["witches", "islands", "survival"], seeds)).toEqual({
+      seed: seeds[1],
+      shared: ["witches", "islands"],
+    });
+    expect(closestSeed(["dragons"], seeds)).toBeNull();
+  });
+
+  it("lists titles briefly", () => {
+    expect(titleList(["Piranesi"])).toBe("Piranesi");
+    expect(titleList(["Piranesi", "Circe: A Novel"])).toBe("Piranesi and Circe");
+    expect(titleList(["A", "B", "C"])).toBe("A, B and C");
+    expect(titleList(["A", "B", "C", "D"])).toBe("A, B and 2 more");
   });
 });
