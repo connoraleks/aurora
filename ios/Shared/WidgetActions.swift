@@ -184,7 +184,9 @@ enum WidgetActions {
         // Undone logs that may have been saved, including any undone while we were saving.
         var deleted: [WidgetUndo] = []
         for undo in WidgetStore.readPendingUndos() {
-            if undo.createdAt <= cutoff || (try? await WidgetServer.delete(entryId: undo.shelfEntryId, createdAt: undo.createdAt, auth: auth)) != nil {
+            if undo.createdAt <= cutoff {
+                deleted.append(undo)
+            } else if (try? await WidgetServer.delete(entryId: undo.shelfEntryId, createdAt: undo.createdAt, auth: auth)) != nil {
                 deleted.append(undo)
             }
         }
