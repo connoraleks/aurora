@@ -56,6 +56,9 @@ struct LocalComic: Codable, Hashable {
     var page: Int = 0
     /// Read right to left (manga). From the file's ComicInfo, or the reader's choice.
     var rightToLeft = false
+    /// Read by scrolling down one long strip (webtoons). Nil until the reader chooses:
+    /// then it's on for files whose pages are long strips, off for the rest.
+    var vertical: Bool?
     /// "pdf" or "zip".
     var format: String
     var series: String?

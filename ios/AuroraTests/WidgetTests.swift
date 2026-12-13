@@ -50,6 +50,98 @@ final class WidgetSnapshotTests: XCTestCase {
     }
 }
 
+/// The Book and stats widget's "this week" numbers.
+final class WidgetWeekTests: XCTestCase {
+    private let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = .current
+        return c
+    }()
+
+    private func date(_ day: String) -> Date {
+        calendar.date(byAdding: .hour, value: 12, to: WidgetSnapshot.Streak.dayFormatter.date(from: day)!)!
+    }
+
+    /// Seven days ending Thursday 2026-12-10: 5 pages a day, plus listening on the Sunday.
+    private func snapshot() -> WidgetSnapshot {
+        var s = WidgetSnapshot(reading: [], goal: nil, streak: .init(current: 7, atRisk: false, day: "2026-12-10"), updatedAt: .distantPast)
+        s.days = (4 ... 10).map { .init(date: String(format: "2026-12-%02d", $0), pages: 5, seconds: $0 == 6 ? 1800 : 0, percent: 0) }
+        return s
+    }
+
+    func testWeekCountsFromMonday() {
+        let week = snapshot().week(on: date("2026-12-10"), calendar: calendar)
+        XCTAssertEqual(week?.days.map(\.date).first, "2026-12-04")
+        XCTAssertEqual(week?.days.count, 7)
+        // Monday the 7th to Thursday the 10th: four days, and Sunday's listening is last week's.
+        XCTAssertEqual(week?.pages, 20)
+        XCTAssertEqual(week?.seconds, 0)
+        XCTAssertEqual(week?.activeDays, 4)
+        XCTAssertEqual(week?.summary, "20 pages")
+    }
+
+    func testDaysTheSnapshotHasNotSeenAreEmpty() {
+        // Two days on with the app not opened: the bars slide along and the new days are empty.
+        let week = snapshot().week(on: date("2026-12-12"), calendar: calendar)
+        XCTAssertEqual(week?.days.map(\.pages), [5, 5, 5, 5, 5, 0, 0])
+        XCTAssertEqual(week?.pages, 20)
+    }
+
+    func testANewWeekStartsFromZero() {
+        let week = snapshot().week(on: date("2026-12-14"), calendar: calendar) // the next Monday
+        XCTAssertEqual(week?.pages, 0)
+        XCTAssertEqual(week?.activeDays, 0)
+        XCTAssertEqual(week?.summary, "Nothing logged yet")
+        XCTAssertEqual(week?.days.map(\.pages), [5, 5, 5, 0, 0, 0, 0])
+    }
+
+    func testSundayStillBelongsToTheWeekThatStartedOnMonday() {
+        var s = snapshot()
+        s.days = (7 ... 13).map { .init(date: String(format: "2026-12-%02d", $0), pages: 10, seconds: 0, percent: 0) }
+        XCTAssertEqual(s.week(on: date("2026-12-13"), calendar: calendar)?.pages, 70)
+    }
+
+    func testOlderSnapshotsHaveNoWeek() {
+        var s = snapshot()
+        s.days = nil
+        XCTAssertNil(s.week(on: date("2026-12-10"), calendar: calendar))
+    }
+
+    func testHeadlinePrefersPagesThenListeningThenDays() {
+        func week(pages: Int, seconds: Int, days: Int) -> WidgetSnapshot.Week { .init(days: [], pages: pages, seconds: seconds, activeDays: days) }
+        XCTAssertTrue(week(pages: 84, seconds: 7800, days: 4).headline == ("84", "pages"))
+        XCTAssertTrue(week(pages: 1, seconds: 0, days: 1).headline == ("1", "page"))
+        XCTAssertTrue(week(pages: 0, seconds: 7800, days: 2).headline == ("2h 10m", "listened"))
+        XCTAssertTrue(week(pages: 0, seconds: 0, days: 3).headline == ("3", "days"))
+        XCTAssertEqual(week(pages: 84, seconds: 7800, days: 4).summary, "84 pages · 2h 10m listened")
+        XCTAssertEqual(week(pages: 0, seconds: 0, days: 3).summary, "3 days read")
+    }
+
+    func testAWidgetLogCountsTowardTheWeekAndUndoTakesItBack() {
+        let today = WidgetSnapshot.Streak.dayFormatter.string(from: Date())
+        let book = WidgetSnapshot.Book(id: UUID(), bookId: UUID(), title: "Book", authors: [], percent: 50, remaining: nil, finishText: nil,
+                                       coverFile: nil, format: "physical", totalPages: 300)
+        var s = WidgetSnapshot(reading: [book], goal: nil, streak: .init(current: 3, atRisk: true, day: today, longest: 3), updatedAt: .distantPast)
+        s.days = [.init(date: today, pages: 4, seconds: 0, percent: 0)]
+        let before = s.days
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: book.id, in: &s)
+        XCTAssertEqual(s.days?.last?.pages, 14)
+        XCTAssertEqual(s.week(on: Date())?.days.last?.pages, 14)
+        XCTAssertEqual(s.streak?.longest, 4, "a streak that passes the longest carries it along")
+        XCTAssertNotNil(WidgetActions.undo(log!.id, in: &s))
+        XCTAssertEqual(s.days, before)
+        XCTAssertEqual(s.streak?.longest, 3)
+    }
+
+    func testReadsSnapshotsFromOlderBuilds() throws {
+        let json = #"{"reading":[],"updatedAt":"2026-12-10T10:00:00Z","streak":{"current":2,"atRisk":false,"day":"2026-12-10"}}"#
+        let s = try WidgetStore.decoder.decode(WidgetSnapshot.self, from: Data(json.utf8))
+        XCTAssertNil(s.days)
+        XCTAssertNil(s.streak?.longest)
+        XCTAssertEqual(s.streak?.current, 2)
+    }
+}
+
 final class DeepLinkTests: XCTestCase {
     func testRoutesWidgetLinks() {
         let id = UUID()

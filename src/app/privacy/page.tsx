@@ -67,7 +67,8 @@ export default function PrivacyPage() {
             for a book, comic or audiobook, so they can send back matching titles. They aren&rsquo;t told who you are.
           </li>
           <li>
-            If you import from Hardcover, the key you paste is used once to fetch your library and is not stored.
+            If you import from Goodreads, StoryGraph or Hardcover, the export file you choose is read to add your
+            books and is not stored. We never ask for your password or an API key for those sites.
           </li>
         </ul>
         These services process data only to provide their part of the app.

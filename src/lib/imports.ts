@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { applyOptions, pickMatch, toImportPayload, type ImportOptions, type ImportRow, type ImportSource, type MatchKind } from "@/domain/imports";
+import { applyOptions, MOODS, pickMatch, toImportPayload, type ImportOptions, type ImportRow, type ImportSource, type MatchKind } from "@/domain/imports";
 import { searchBooks } from "@/lib/book-search";
 
 const date = z.iso.date().nullable();
@@ -26,7 +26,11 @@ export const importRowSchema = z.object({
   review: z.string().max(5000).nullable(),
   reviewHasSpoilers: z.boolean(),
   shelves: z.array(z.string().trim().min(1).max(60)).max(20),
+  moods: z.array(z.enum(MOODS)).max(5).optional(),
+  pace: z.enum(["slow", "medium", "fast"]).nullable().optional(),
 }) satisfies z.ZodType<ImportRow>;
+
+export const importSourceSchema = z.enum(["goodreads", "storygraph", "hardcover"]);
 
 /** Rows per request: small enough to finish well inside a request's time limit. */
 export const MAX_IMPORT_ROWS = 25;
@@ -50,7 +54,7 @@ export async function startImport(supabase: SupabaseClient, source: ImportSource
 
 export interface ImportRecord {
   id: string;
-  source: "goodreads" | "storygraph" | "hardcover";
+  source: ImportSource;
   file_name: string | null;
   added: number;
   merged: number;
@@ -110,8 +114,8 @@ export async function swapToOriginal(supabase: SupabaseClient, entryId: string):
   return !error;
 }
 
-// Matching and saving one batch of import rows. Rows with an ISBN (or a Goodreads id we
-// already know) go straight in: the database matches them exactly, and the cover pass fills
+// Matching and saving one batch of import rows. Rows with an ISBN (or a Goodreads or
+// Hardcover id we already know) go straight in: the database matches them exactly, and the cover pass fills
 // in covers afterwards. Only the rest are looked up by title and author.
 
 const SEARCH_CONCURRENCY = 4;
@@ -123,11 +127,14 @@ export interface ChunkResult {
   failed: number;
 }
 
-async function knownGoodreadsIds(supabase: SupabaseClient, rows: readonly ImportRow[]): Promise<Set<string>> {
+/** The rows' own book ids (Goodreads or Hardcover) that the catalog already knows. */
+async function knownSourceIds(supabase: SupabaseClient, source: ImportSource, rows: readonly ImportRow[]): Promise<Set<string>> {
+  if (source === "storygraph") return new Set();
+  const column = source === "goodreads" ? "goodreads_id" : "hardcover_id";
   const ids = rows.flatMap((r) => (r.sourceId && !r.isbn13 ? [r.sourceId] : []));
   if (!ids.length) return new Set();
-  const { data } = await supabase.from("books").select("goodreads_id").in("goodreads_id", ids);
-  return new Set((data ?? []).map((b) => b.goodreads_id as string));
+  const { data } = await supabase.from("books").select(column).in(column, ids);
+  return new Set(((data ?? []) as unknown as Record<string, string>[]).map((b) => b[column]));
 }
 
 async function matchRow(row: ImportRow, known: Set<string>, lang: string) {
@@ -156,16 +163,23 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) 
   return out;
 }
 
+/** `source` comes from the import itself (set when it started), never from the batch. */
 export async function importRows(
   supabase: SupabaseClient,
   importId: string,
-  source: ImportSource,
   allRows: readonly ImportRow[],
   lang: string,
   options?: ImportOptions,
 ): Promise<ChunkResult> {
   const rows = options ? applyOptions(allRows, options) : allRows;
-  const known = source === "goodreads" ? await knownGoodreadsIds(supabase, rows) : new Set<string>();
+  const { data: started } = await supabase.from("imports").select("source").eq("id", importId).maybeSingle();
+  const source = importSourceSchema.safeParse(started?.source);
+  if (!source.success) return { added: 0, merged: 0, unsure: 0, failed: rows.length };
+  return saveRows(supabase, importId, source.data, rows, lang);
+}
+
+async function saveRows(supabase: SupabaseClient, importId: string, source: ImportSource, rows: readonly ImportRow[], lang: string): Promise<ChunkResult> {
+  const known = await knownSourceIds(supabase, source, rows);
   const matches = await mapLimit(rows, SEARCH_CONCURRENCY, (row) => matchRow(row, known, lang));
   const result: ChunkResult = { added: 0, merged: 0, unsure: 0, failed: 0 };
   // One at a time: two rows can be the same book, and the second should merge into the first.

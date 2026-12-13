@@ -392,7 +392,7 @@ struct GettingStartedCard: View {
     let hasBook: Bool
     let hasClub: Bool
     let hasFriend: Bool
-    /// Opens the Goodreads/Hardcover import.
+    /// Opens the Goodreads/StoryGraph/Hardcover import.
     var onImport: (() -> Void)?
     @Environment(DeepLinks.self) private var links
     @AppStorage("home.gettingStarted.dismissed") private var dismissed = false
@@ -411,7 +411,7 @@ struct GettingStartedCard: View {
                 step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .shelf }
                 if !hasBook, let onImport {
                     Button(action: onImport) {
-                        Label("Or bring your library from Goodreads", systemImage: "square.and.arrow.down")
+                        Label("Or bring your library from Goodreads, StoryGraph or Hardcover", systemImage: "square.and.arrow.down")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(Theme.accent)
                     }
