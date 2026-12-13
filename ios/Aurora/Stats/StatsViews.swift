@@ -1,41 +1,88 @@
 import SwiftUI
 
 enum StatsCopy {
-    /// "5-day streak. Read today to keep it going.", mirroring `streakText`.
-    static func streak(_ s: ReadingStats.Streaks) -> String {
-        if s.current == 0 { return "Log some reading today to start a streak." }
+    /// "5-day streak. Read today to keep it going.", mirroring `streakText`. With no streak,
+    /// says when you last read so it doesn't sound like nothing was logged at all.
+    static func streak(_ s: ReadingStats.Streaks, lastSevenDays: [ReadingStats.DayActivity] = []) -> String {
+        if s.current == 0 {
+            if let last = lastSevenDays.last(where: { $0.effort > 0 }) {
+                return "Last read \(DateFormatting.weekdayName(last.date)). Read today to start a new streak."
+            }
+            return "Log some reading today to start a streak."
+        }
         let days = "\(s.current)-day streak"
         return s.atRisk ? "\(days). Read today to keep it going." : "\(days). Nice."
     }
+
+    /// What a day's bar is labelled with: "412", "1.2k", "45m" or "5%", mirroring `shortAmount`.
+    static func shortAmount(_ day: ReadingStats.DayActivity) -> String {
+        if day.pages >= 1000 {
+            let k = (Double(day.pages) / 100).rounded() / 10
+            return k == k.rounded() ? "\(Int(k))k" : String(format: "%.1fk", k)
+        }
+        if day.pages > 0 { return "\(day.pages)" }
+        if day.seconds > 0 { return DateFormatting.hours(day.seconds) }
+        return day.percent > 0 ? "\(Swift.max(1, Int(day.percent.rounded())))%" : ""
+    }
 }
 
-/// Seven bars for the last week, in the aurora gradient.
+/// Seven bars for the last week. Bars keep a fixed width and small corner radius at any
+/// card size (the Duo runs from 466 to 951pt wide), any day with reading gets a visible
+/// bar, each bar is labelled with its amount, and today's column is highlighted. The
+/// aurora gradient spans the chart's full height, so short bars stay purple and only
+/// the biggest day reaches the gold.
 struct WeekBars: View {
     let days: [ReadingStats.DayActivity]
     let today: String
 
+    private let barWidth: CGFloat = 28
+    private let labelSpace: CGFloat = 18
+    private let minBar: CGFloat = 6
+
     var body: some View {
         let max = Swift.max(1, days.map(\.effort).max() ?? 1)
-        HStack(alignment: .bottom, spacing: 8) {
+        HStack(alignment: .bottom, spacing: 6) {
             ForEach(days) { day in
-                VStack(spacing: 6) {
+                let isToday = day.date == today
+                VStack(spacing: 8) {
                     GeometryReader { geo in
-                        VStack {
+                        let usable = Swift.max(0, geo.size.height - labelSpace)
+                        let fraction = day.effort / max
+                        let height = Swift.max(minBar, usable * fraction)
+                        VStack(spacing: 4) {
                             Spacer(minLength: 0)
-                            Capsule()
-                                .fill(day.effort > 0 ? AnyShapeStyle(Theme.auroraVertical) : AnyShapeStyle(Theme.surfaceSunken))
-                                .frame(height: day.effort > 0 ? Swift.max(10, geo.size.height * day.effort / max) : 5)
+                            if day.effort > 0 {
+                                Text(StatsCopy.shortAmount(day))
+                                    .font(.system(size: 11, weight: isToday ? .semibold : .regular).monospacedDigit())
+                                    .foregroundStyle(isToday ? Theme.ink : Theme.inkMuted)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 6)
+                                    .fill(LinearGradient(colors: Theme.auroraColors.reversed(),
+                                                         startPoint: .bottom,
+                                                         endPoint: UnitPoint(x: 0.5, y: 1 - 1 / Swift.max(fraction, 0.01))))
+                                    .frame(width: barWidth, height: height)
+                            } else {
+                                Capsule().fill(Theme.surfaceSunken).frame(width: barWidth, height: 4)
+                            }
                         }
+                        .frame(maxWidth: .infinity)
                     }
                     Text(DateFormatting.weekdayLetter(day.date))
-                        .font(.caption2.weight(day.date == today ? .semibold : .regular))
-                        .foregroundStyle(day.date == today ? Theme.ink : Theme.inkFaint)
+                        .font(.caption2.weight(isToday ? .bold : .regular))
+                        .foregroundStyle(isToday ? Theme.accent : Theme.inkFaint)
+                }
+                .padding(.top, 4)
+                .padding(.bottom, 6)
+                .frame(maxWidth: .infinity)
+                .background {
+                    if isToday { RoundedRectangle(cornerRadius: 12).fill(Theme.surfaceSunken.opacity(0.6)).frame(maxWidth: 52) }
                 }
                 .accessibilityElement()
-                .accessibilityLabel("\(day.date): \(DateFormatting.amount(pages: day.pages, seconds: day.seconds))")
+                .accessibilityLabel("\(DateFormatting.weekdayName(day.date)): \(DateFormatting.amount(pages: day.pages, seconds: day.seconds))")
             }
         }
-        .frame(height: 120)
+        .frame(height: 140)
     }
 }
 

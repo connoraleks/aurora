@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { dayEffort, formatCount, formatHours, type DayActivity, type HeatmapCell } from "@/domain/stats";
+import { dayEffort, formatCount, formatHours, shortAmount, type DayActivity, type HeatmapCell } from "@/domain/stats";
 
 export function StatTile({
   label,
@@ -76,23 +76,66 @@ export function ActivityHeatmap({ weeks }: { weeks: HeatmapCell[][] }) {
   );
 }
 
-/** Seven small bars for the last week. */
+/**
+ * A bar's height, with the aurora gradient spanning the chart's full height so short bars
+ * stay purple and only the biggest day reaches the gold.
+ */
+function barStyle(fraction: number): CSSProperties {
+  return {
+    height: `${Math.max(6, fraction * 100)}%`,
+    minHeight: 6,
+    backgroundImage: "linear-gradient(to top, #7b5ea7, #d9645a 52%, #e8a44a)",
+    backgroundSize: `100% ${100 / Math.max(fraction, 0.01)}%`,
+    backgroundPosition: "bottom",
+  };
+}
+
+/**
+ * Seven bars for the last week. Bars keep a fixed width and small corner radius at any
+ * card size, any day with reading gets a visible bar, and each bar is labelled with its
+ * amount. Today's column is highlighted.
+ */
 export function WeekBars({ days, today }: { days: DayActivity[]; today: string }) {
   const max = Math.max(1, ...days.map((d) => dayEffort(d)));
   return (
-    <ul className="grid h-32 grid-cols-7 items-end gap-2" aria-label="Reading over the last 7 days">
+    <ul className="grid h-36 grid-cols-7 gap-1.5" aria-label="Reading over the last 7 days">
       {days.map((d) => {
         const effort = dayEffort(d);
+        const isToday = d.date === today;
         return (
-          <li key={d.date} className="flex h-full flex-col items-center justify-end gap-1.5" title={describeAmount(d)}>
-            <span
-              className={cn("w-full max-w-9 rounded-full", effort > 0 ? "bg-aurora" : "bg-surface-sunken")}
-              style={{ height: `${effort > 0 ? Math.max(8, (effort / max) * 100) : 4}%` }}
-            />
-            <span className={cn("text-xs", d.date === today ? "font-semibold text-ink" : "text-ink-faint")}>
+          <li
+            key={d.date}
+            className={cn(
+              "flex h-full w-full max-w-13 flex-col items-center gap-2 justify-self-center rounded-xl pt-1 pb-1.5",
+              isToday && "bg-surface-sunken/60",
+            )}
+            title={`${dateLabel(d.date, { weekday: "long" })}: ${describeAmount(d)}`}
+          >
+            <div className="flex w-full flex-1 flex-col items-center justify-end pt-5">
+              <span
+                className={cn(
+                  "relative w-full max-w-7",
+                  effort > 0 ? "rounded-t-md rounded-b-[3px]" : "h-1 rounded-full bg-surface-sunken",
+                )}
+                style={effort > 0 ? barStyle(effort / max) : undefined}
+              >
+                {effort > 0 && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-[11px] whitespace-nowrap tabular-nums",
+                      isToday ? "font-semibold text-ink" : "text-ink-muted",
+                    )}
+                  >
+                    {shortAmount(d)}
+                  </span>
+                )}
+              </span>
+            </div>
+            <span className={cn("text-xs", isToday ? "font-semibold text-accent" : "text-ink-faint")}>
               {dateLabel(d.date, { weekday: "narrow" })}
             </span>
-            <span className="sr-only">{describeAmount(d)}</span>
+            <span className="sr-only">{`${dateLabel(d.date, { weekday: "long" })}: ${describeAmount(d)}`}</span>
           </li>
         );
       })}
@@ -128,9 +171,16 @@ export function MonthBars({ counts, currentMonth }: { counts: number[]; currentM
   );
 }
 
-/** "🔥 5-day streak" style line, without the emoji. */
-export function streakText(current: number, atRisk: boolean): string {
-  if (current === 0) return "Log some reading today to start a streak.";
+/**
+ * "5-day streak. Nice." style line. With no streak, says when you last read (from the
+ * last seven days) so it doesn't sound like nothing was logged at all.
+ */
+export function streakText(current: number, atRisk: boolean, lastSevenDays: DayActivity[] = []): string {
+  if (current === 0) {
+    const last = lastSevenDays.filter((d) => dayEffort(d) > 0).at(-1);
+    if (last) return `Last read ${dateLabel(last.date, { weekday: "long" })}. Read today to start a new streak.`;
+    return "Log some reading today to start a streak.";
+  }
   const days = `${current}-day streak`;
   return atRisk ? `${days}. Read today to keep it going.` : `${days}. Nice.`;
 }

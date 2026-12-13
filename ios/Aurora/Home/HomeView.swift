@@ -513,7 +513,7 @@ struct ThisWeekCard: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.accent)
             }
-            Text(StatsCopy.streak(stats.streaks)).font(.footnote).foregroundStyle(Theme.inkMuted)
+            Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.footnote).foregroundStyle(Theme.inkMuted)
             WeekBars(days: stats.lastSevenDays, today: stats.today)
             if let goal = stats.goal {
                 Divider().overlay(Theme.line)

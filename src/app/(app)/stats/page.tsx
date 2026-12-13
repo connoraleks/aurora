@@ -56,7 +56,7 @@ export default async function StatsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Stats" title="Your reading" description={streakText(streaks.current, streaks.atRisk)} />
+      <PageHeader eyebrow="Stats" title="Your reading" description={streakText(streaks.current, streaks.atRisk, stats.lastSevenDays)} />
 
       <div className="flex flex-col gap-6">
         <Card>

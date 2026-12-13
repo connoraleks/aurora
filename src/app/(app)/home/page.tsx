@@ -148,7 +148,7 @@ export default async function HomePage() {
               </Link>
             </CardHeader>
             <CardBody className="flex flex-col gap-5 pt-4">
-              <p className="text-sm text-ink-muted">{streakText(stats.streaks.current, stats.streaks.atRisk)}</p>
+              <p className="text-sm text-ink-muted">{streakText(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays)}</p>
               <WeekBars days={stats.lastSevenDays} today={stats.today} />
               <div className="border-t border-line pt-5">
                 <ReadingGoal year={stats.year.year} pace={stats.goal} compact />
