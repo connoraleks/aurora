@@ -25,6 +25,9 @@ const extras = [
   { title: "Find the next one", body: "Suggestions from what you and your friends love, and a club wishlist that shows what everyone wants to read." },
 ];
 
+/** Public link for the External TestFlight group. */
+const TESTFLIGHT_URL = "https://testflight.apple.com/join/NC51s9KG";
+
 function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="text-aurora text-xs font-semibold tracking-[0.16em] uppercase">{children}</p>;
 }
@@ -110,7 +113,13 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
                 See what it does
               </ButtonLink>
             </div>
-            <p className="text-sm text-ink-faint">On the web today. The iPhone app is in beta.</p>
+            <p className="text-sm text-ink-faint">
+              On the web today. The iPhone app is in beta:{" "}
+              <Link href="#get-the-app" className="text-ink-muted underline underline-offset-4 hover:text-ink">
+                get it with TestFlight
+              </Link>
+              .
+            </p>
           </div>
           <div className="relative flex min-h-[34rem] justify-center sm:min-h-[38rem] lg:justify-start">
             <span aria-hidden className="absolute top-1/4 left-1/2 size-80 -translate-x-1/2 rounded-full bg-aurora opacity-25 blur-3xl" />
@@ -216,6 +225,44 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
               </div>
             ))}
           </div>
+        </section>
+
+        {/* Get the iPhone app (TestFlight public beta) */}
+        <section id="get-the-app" aria-labelledby="get-the-app-title" className="glass grid scroll-mt-8 gap-8 rounded-[2rem] p-6 sm:p-10 md:grid-cols-[1fr_1.1fr] md:items-center">
+          <div className="flex flex-col gap-4">
+            <Eyebrow>iPhone beta</Eyebrow>
+            <h2 id="get-the-app-title" className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+              Get the iPhone app
+            </h2>
+            <p className="text-lg text-ink-muted">
+              The app is in beta through TestFlight, Apple&rsquo;s free app for testing new apps. Sign in with
+              the same account you use on this website.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <ButtonLink href={TESTFLIGHT_URL} size="lg">
+                Join the beta on TestFlight
+              </ButtonLink>
+            </div>
+            <p className="text-sm text-ink-faint">Needs an iPhone. On a computer, open this page on your phone instead.</p>
+          </div>
+          <ol className="flex flex-col gap-3">
+            {[
+              { title: "Install TestFlight", body: "Get Apple’s free TestFlight app from the App Store." },
+              { title: "Open the invite on your iPhone", body: "Tap “Join the beta on TestFlight” above, then tap Accept in TestFlight." },
+              { title: "Install Book Worms", body: "Tap Install, open the app and sign in with your Book Worms account." },
+              { title: "Turn on Automatic Updates", body: "On Book Worms’ page in TestFlight, switch on Automatic Updates so new versions install on their own." },
+            ].map((step, i) => (
+              <li key={step.title} className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary font-display text-sm font-semibold text-primary-ink">
+                  {i + 1}
+                </span>
+                <div className="flex flex-col gap-1">
+                  <h3 className="font-semibold text-ink">{step.title}</h3>
+                  <p className="text-sm text-ink-muted">{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
 
         {/* Everything else */}
