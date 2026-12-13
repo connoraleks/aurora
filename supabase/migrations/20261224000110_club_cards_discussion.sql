@@ -1,3 +1,14 @@
+-- Production note: this migration first shipped as 20261224000100, a version the cover
+-- re-check migration already used. Supabase ran its statements, then failed to record it
+-- (duplicate version), so production already has everything below. The guard skips it
+-- there and runs it everywhere else (fresh databases, tests, previews).
+do $guard$
+begin
+  if to_regclass('public.discussion_visits') is not null then
+    raise notice 'club cards migration already applied; skipping';
+    return;
+  end if;
+  execute $sql$
 -- Club cards that show what is going on, "New" markers in a discussion, and reactions.
 --
 -- 1. discussion_visits: when a member last opened a club book's discussion and where they were
@@ -239,3 +250,7 @@ $$;
 
 revoke execute on function public.club_cards() from public, anon;
 grant execute on function public.club_cards() to authenticated;
+
+$sql$;
+end
+$guard$;
