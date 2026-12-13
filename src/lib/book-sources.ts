@@ -2,11 +2,21 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
-import { getACopy, NO_SOURCES, sameTitle, sourcesFromOpenLibrary, type BookSources, type GetACopy } from "@/domain/get-a-copy";
+import {
+  appleBooksIdFrom,
+  appleBooksSearch,
+  getACopy,
+  NO_SOURCES,
+  sameTitle,
+  sourcesFromOpenLibrary,
+  type BookSources,
+  type GetACopy,
+} from "@/domain/get-a-copy";
 import { openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
 
 const TIMEOUT_MS = 5000;
+const APPLE_TIMEOUT_MS = 4000;
 const FIELDS = "key,title,publisher,id_project_gutenberg,id_standard_ebooks,id_librivox,editions,editions.publisher";
 
 interface SourcesRow {
@@ -21,9 +31,13 @@ interface SourcesRow {
   standard_ebooks_id?: string | null;
   librivox_id?: string | null;
   sources_checked_at?: string | null;
+  apple_books_id?: string | null;
+  apple_books_checked_at?: string | null;
 }
 
 const BASE = "id, title, authors, isbn13, open_library_id";
+const SOURCES = `${BASE}, comic_kind, publishers, gutenberg_id, standard_ebooks_id, librivox_id, sources_checked_at`;
+const APPLE = `${SOURCES}, apple_books_id, apple_books_checked_at`;
 
 async function firstResult(q: string): Promise<Record<string, unknown> | null> {
   const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&fields=${FIELDS}&limit=1`;
@@ -55,54 +69,104 @@ async function lookUp(book: SourcesRow): Promise<BookSources> {
   return NO_SOURCES;
 }
 
+/**
+ * Apple Books has no search page to link to, so its link needs the book's id there. Apple's
+ * search (the one it offers sites for linking to its stores) finds it by title and author.
+ * Throws when Apple can't be reached, so the next visit asks again.
+ */
+async function lookUpAppleBooks(book: SourcesRow): Promise<string | null> {
+  const res = await fetch(appleBooksSearch(book.title, book.authors), {
+    signal: AbortSignal.timeout(APPLE_TIMEOUT_MS),
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Apple's search responded ${res.status}`);
+  return appleBooksIdFrom(await res.json(), book);
+}
+
 export interface GetACopyResult {
   card: GetACopy | null;
-  /** False while Open Library hasn't answered for this book yet: the next visit asks again. */
+  /** False while an outside catalog hasn't answered for this book yet: the next visit asks again. */
   settled: boolean;
+}
+
+/** Reads the book with as many of the card's columns as the database has so far. */
+async function readBook(supabase: SupabaseClient, bookId: string) {
+  for (const [columns, level] of [
+    [APPLE, 2],
+    [SOURCES, 1],
+    [BASE, 0],
+  ] as const) {
+    const { data, error } = await supabase.from("books").select(columns).eq("id", bookId).maybeSingle<SourcesRow>();
+    // An error here means a migration hasn't run yet: the stores still work without its columns.
+    if (!error) return { book: data, level };
+  }
+  return { book: null, level: 0 };
 }
 
 /**
  * The "Get a copy" card for a book. The first visit asks Open Library for the book's free
- * editions and publisher and saves them on the catalog row; later visits read the row.
- * Never throws: with Open Library unreachable the card still lists the stores.
+ * editions and publisher, and Apple for its Apple Books page, and saves the answers on the
+ * catalog row; later visits read the row. Never throws: with both unreachable the card
+ * still lists the stores it can link to by search.
  */
 export async function loadGetACopy(supabase: SupabaseClient, bookId: string): Promise<GetACopyResult | null> {
-  let { data: book, error } = await supabase
-    .from("books")
-    .select(`${BASE}, comic_kind, publishers, gutenberg_id, standard_ebooks_id, librivox_id, sources_checked_at`)
-    .eq("id", bookId)
-    .maybeSingle<SourcesRow>();
-  // Before the migration has run there are no source columns: the stores still work.
-  const migrated = !error;
-  if (error) ({ data: book, error } = await supabase.from("books").select(BASE).eq("id", bookId).maybeSingle<SourcesRow>());
+  const { book, level } = await readBook(supabase, bookId);
   if (!book) return null;
   if (book.comic_kind) return { card: null, settled: true };
 
-  let sources: BookSources = {
+  const saved: BookSources = {
     publishers: book.publishers ?? [],
     gutenbergId: book.gutenberg_id ?? null,
     standardEbooksId: book.standard_ebooks_id ?? null,
     librivoxId: book.librivox_id ?? null,
+    appleBooksId: book.apple_books_id ?? null,
   };
-  let settled = !migrated || !!book.sources_checked_at;
+  const askOpenLibrary = level >= 1 && !book.sources_checked_at;
+  const askApple = level >= 2 && !book.apple_books_checked_at;
 
-  if (migrated && !book.sources_checked_at) {
-    try {
-      sources = await lookUp(book);
-      settled = true;
-      await supabase.rpc("set_book_sources", {
-        p_book: book.id,
-        p_publishers: sources.publishers,
-        p_gutenberg: sources.gutenbergId,
-        p_standard_ebooks: sources.standardEbooksId,
-        p_librivox: sources.librivoxId,
-      });
-    } catch (error) {
-      console.warn("Get a copy: Open Library lookup failed", error);
-    }
-  }
+  // Both at once: a reader is waiting, and neither needs the other's answer.
+  const [found, appleBooksId] = await Promise.all([
+    askOpenLibrary ? findSources(supabase, book) : null,
+    askApple ? findAppleBooks(supabase, book) : undefined,
+  ]);
+  const sources: BookSources = {
+    ...(found ?? saved),
+    appleBooksId: appleBooksId === undefined ? saved.appleBooksId : appleBooksId,
+  };
+  const settled = (!askOpenLibrary || found !== null) && (!askApple || appleBooksId !== undefined);
 
   return { card: getACopy({ title: book.title, authors: book.authors }, sources), settled };
+}
+
+/** Looks the book up on Open Library and saves what it found. Null when it couldn't be reached. */
+async function findSources(supabase: SupabaseClient, book: SourcesRow): Promise<BookSources | null> {
+  try {
+    const sources = await lookUp(book);
+    await supabase.rpc("set_book_sources", {
+      p_book: book.id,
+      p_publishers: sources.publishers,
+      p_gutenberg: sources.gutenbergId,
+      p_standard_ebooks: sources.standardEbooksId,
+      p_librivox: sources.librivoxId,
+    });
+    return sources;
+  } catch (error) {
+    console.warn("Get a copy: Open Library lookup failed", error);
+    return null;
+  }
+}
+
+/** The book's Apple Books id (null when Apple doesn't have it), saved. Undefined when Apple couldn't be reached. */
+async function findAppleBooks(supabase: SupabaseClient, book: SourcesRow): Promise<string | null | undefined> {
+  try {
+    const id = await lookUpAppleBooks(book);
+    await supabase.rpc("set_book_apple_books", { p_book: book.id, p_apple_books: id });
+    return id;
+  } catch (error) {
+    console.warn("Get a copy: Apple Books lookup failed", error);
+    return undefined;
+  }
 }
 
 /** One lookup per request for the book page's card. */

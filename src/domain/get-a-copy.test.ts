@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   NO_SOURCES,
+  appleBooksIdFrom,
+  appleBooksSearch,
   drmFreePublisher,
   FREE_EBOOK_HOSTS,
   getACopy,
@@ -34,6 +36,7 @@ describe("sourcesFromOpenLibrary", () => {
       gutenbergId: "1342",
       standardEbooksId: "jane-austen/pride-and-prejudice",
       librivoxId: "253",
+      appleBooksId: null,
     });
   });
 
@@ -104,6 +107,7 @@ describe("getACopy", () => {
       ["free", "Also free", false],
       ["ebook", "Ebook", true],
       ["audiobook", "Audiobook", true],
+      ["apps", "Popular stores", true],
     ]);
     expect(classic.groups[0].links.map((l) => l.url)).toEqual(["https://www.gutenberg.org/ebooks/1342", "https://librivox.org/253"]);
     // Tor prints classics too; that says nothing about a public-domain book.
@@ -133,7 +137,7 @@ describe("getACopy", () => {
     expect(tor.note!.text).toContain("Tor sells its ebooks without DRM");
     expect(tor.freeEbook).toBeNull();
     expect(tor.foldPurchases).toBe(false);
-    expect(tor.groups.map((g) => g.key)).toEqual(["ebook", "audiobook"]);
+    expect(tor.groups.map((g) => g.key)).toEqual(["ebook", "audiobook", "apps"]);
     expect(tor.groups[0].links.map((l) => [l.id, l.tagLabel])).toEqual([
       ["bookshop", "Usually DRM-free"],
       ["kobo", "Usually DRM-free"],
@@ -143,7 +147,7 @@ describe("getACopy", () => {
 
   it("doesn't guess for other books: the audiobook leads and ebooks say to check", () => {
     expect(unknown.note).toBeNull();
-    expect(unknown.groups.map((g) => g.key)).toEqual(["audiobook", "ebook"]);
+    expect(unknown.groups.map((g) => g.key)).toEqual(["audiobook", "ebook", "apps"]);
     expect(unknown.groups[0].links[0]).toMatchObject({ id: "libro_fm", tag: "drm_free", url: "https://libro.fm/search?q=The%20Tidewater%20Almanac%20Noor%20Haddad" });
     expect(unknown.groups[1].note?.tone).toBe("warn");
     expect(unknown.groups[1].links.map((l) => l.url)).toEqual([
@@ -154,7 +158,63 @@ describe("getACopy", () => {
     expect(unknown.groups.every((g) => g.purchase)).toBe(true);
   });
 
+  it("lists Kindle and Audible last, marked as locked to their own apps", () => {
+    const apps = unknown.groups[2];
+    expect(apps.note).toMatchObject({ tone: "plain", purchase: true });
+    expect(apps.note!.text).toContain("won't open in Book Worms");
+    expect(apps.links.map((l) => [l.id, l.tagLabel, l.tagTone, l.allowedEverywhere, l.url])).toEqual([
+      ["kindle", "Has DRM", "plain", false, "https://www.amazon.com/s?k=The%20Tidewater%20Almanac%20Noor%20Haddad&i=digital-text"],
+      ["audible", "Has DRM", "plain", false, "https://www.audible.com/search?keywords=The%20Tidewater%20Almanac%20Noor%20Haddad"],
+    ]);
+    // The stores we can vouch for keep their colours.
+    expect(unknown.groups[0].links[0].tagTone).toBe("good");
+    expect(unknown.groups[1].links[0].tagTone).toBe("warn");
+  });
+
+  it("adds Apple Books only when Apple's search found the book, as a link every App Store allows", () => {
+    const card = getACopy({ title: "The Tidewater Almanac", authors: ["Noor Haddad"] }, { ...NO_SOURCES, appleBooksId: "597682312" })!;
+    expect(card.groups[2].links[2]).toMatchObject({
+      id: "apple_books",
+      url: "https://books.apple.com/us/book/id597682312",
+      tag: "locked",
+      allowedEverywhere: true,
+    });
+    const odd = getACopy({ title: "X Book", authors: [] }, { ...NO_SOURCES, appleBooksId: "12/../x" })!;
+    expect(odd.groups[2].links.map((l) => l.id)).toEqual(["kindle", "audible"]);
+  });
+
   it("has no card for comics", () => {
     expect(getACopy({ title: "Saga #1", authors: ["Brian K. Vaughan"], isComic: true }, NO_SOURCES)).toBeNull();
+  });
+});
+
+describe("appleBooksIdFrom", () => {
+  const book = { title: "The Way of Kings (The Stormlight Archive, #1)", authors: ["Brandon Sanderson"] };
+  const results = {
+    resultCount: 3,
+    results: [
+      { kind: "ebook", trackId: 111, trackName: "Summary of The Way of Kings", artistName: "Quick Reads" },
+      { kind: "ebook", trackId: 222, trackName: "The Way of Kings", artistName: "Some Other Writer" },
+      { kind: "ebook", trackId: 357659358, trackName: "The Way of Kings: Book One of the Stormlight Archive", artistName: "Brandon Sanderson" },
+    ],
+  };
+
+  it("takes the ebook with this title and this author", () => {
+    expect(appleBooksIdFrom(results, book)).toBe("357659358");
+    expect(appleBooksIdFrom(results, { title: "The Way of Kings", authors: ["Jane Austen"] })).toBeNull();
+    expect(appleBooksIdFrom(results, { title: "The Way of Kings", authors: ["Brandon Sandérson"] })).toBe("357659358");
+  });
+
+  it("goes by title alone when we have no author, and finds nothing in anything else", () => {
+    expect(appleBooksIdFrom(results, { title: "The Way of Kings", authors: [] })).toBe("222");
+    expect(appleBooksIdFrom(results, { title: "Words of Radiance", authors: ["Brandon Sanderson"] })).toBeNull();
+    expect(appleBooksIdFrom({ results: [{ trackId: "1/../2", trackName: "The Way of Kings", artistName: "Brandon Sanderson" }] }, book)).toBeNull();
+    for (const junk of [null, {}, { results: "x" }, { results: [null, 3, {}] }]) expect(appleBooksIdFrom(junk, book)).toBeNull();
+  });
+
+  it("searches Apple's US ebook store by title and first author", () => {
+    expect(appleBooksSearch(book.title, book.authors)).toBe(
+      "https://itunes.apple.com/search?term=The%20Way%20of%20Kings%20Brandon%20Sanderson&media=ebook&entity=ebook&country=us&limit=8",
+    );
   });
 });

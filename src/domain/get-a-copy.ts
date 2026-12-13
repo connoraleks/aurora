@@ -1,6 +1,8 @@
 /**
  * "Get a copy" on the book page: where a book can be had as a file the reader owns and can
- * open in Book Worms. Free public-domain editions first, then stores that sell without DRM.
+ * open in Book Worms. Free public-domain editions first, then stores that sell without DRM,
+ * then the big stores most people already use (Kindle, Audible, Apple Books), plainly marked
+ * as locked to their own apps.
  *
  * No store tells apps which of its books are DRM-free, so the card only says a copy will
  * work where that is certain (free editions, stores that never lock files) or likely (a
@@ -17,14 +19,19 @@ export interface BookSources {
   gutenbergId: string | null;
   standardEbooksId: string | null;
   librivoxId: string | null;
+  /** The ebook's id on Apple Books (books.apple_books_id), found through Apple's own search. */
+  appleBooksId: string | null;
 }
 
-export const NO_SOURCES: BookSources = { publishers: [], gutenbergId: null, standardEbooksId: null, librivoxId: null };
+export const NO_SOURCES: BookSources = { publishers: [], gutenbergId: null, standardEbooksId: null, librivoxId: null, appleBooksId: null };
 
-export type CopyTag = "free" | "drm_free" | "usually_drm_free" | "check";
+export type CopyTag = "free" | "drm_free" | "usually_drm_free" | "check" | "locked";
+
+/** Green for a copy that will open here, amber for "check first", grey for a plain fact. */
+export type CopyTone = "good" | "warn" | "plain";
 
 export interface CopyNote {
-  tone: "good" | "warn";
+  tone: CopyTone;
   /** The bold opening words, when the note has them. */
   lead: string | null;
   text: string;
@@ -41,10 +48,16 @@ export interface CopyLink {
   url: string;
   tag: CopyTag;
   tagLabel: string;
+  tagTone: CopyTone;
+  /**
+   * Apple's own store. The iPhone app may show this link on every App Store, where the
+   * other shops only show on the US one.
+   */
+  allowedEverywhere: boolean;
 }
 
 export interface CopyGroup {
-  key: "free" | "ebook" | "audiobook";
+  key: "free" | "ebook" | "audiobook" | "apps";
   title: string;
   /** True when the links lead to a shop. The iPhone app hides these outside the US App Store. */
   purchase: boolean;
@@ -124,6 +137,7 @@ export function sourcesFromOpenLibrary(doc: unknown): BookSources {
     gutenbergId: lowestId(d.id_project_gutenberg),
     standardEbooksId: standardEbooks ?? null,
     librivoxId: lowestId(d.id_librivox),
+    appleBooksId: null,
   };
 }
 
@@ -227,9 +241,18 @@ const TAG_LABEL: Record<CopyTag, string> = {
   drm_free: "DRM-free",
   usually_drm_free: "Usually DRM-free",
   check: "Check store",
+  locked: "Has DRM",
 };
 
-const link = (id: string, name: string, monogram: string, detail: string, url: string, tag: CopyTag): CopyLink => ({
+const TAG_TONE: Record<CopyTag, CopyTone> = {
+  free: "good",
+  drm_free: "good",
+  usually_drm_free: "good",
+  check: "warn",
+  locked: "plain",
+};
+
+const link = (id: string, name: string, monogram: string, detail: string, url: string, tag: CopyTag, allowedEverywhere = false): CopyLink => ({
   id,
   name,
   monogram,
@@ -237,6 +260,8 @@ const link = (id: string, name: string, monogram: string, detail: string, url: s
   url,
   tag,
   tagLabel: TAG_LABEL[tag],
+  tagTone: TAG_TONE[tag],
+  allowedEverywhere,
 });
 
 export const standardEbooksPage = (id: string) => `https://standardebooks.org/ebooks/${id}`;
@@ -245,6 +270,41 @@ export const standardEbooksEpub = (id: string) => `${standardEbooksPage(id)}/dow
 export const gutenbergPage = (id: string) => `https://www.gutenberg.org/ebooks/${id}`;
 export const gutenbergEpub = (id: string) => `${gutenbergPage(id)}.epub3.images`;
 export const librivoxPage = (id: string) => `https://librivox.org/${id}`;
+export const appleBooksPage = (id: string) => `https://books.apple.com/us/book/id${id}`;
+
+const APPLE_ID = /^[1-9]\d{0,14}$/;
+
+const plain = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** The Apple search that finds a book's ebook: https://itunes.apple.com/search with these parameters. */
+export const appleBooksSearch = (title: string, authors: readonly string[]) =>
+  `https://itunes.apple.com/search?term=${encodeURIComponent(storeQuery(title, authors))}&media=ebook&entity=ebook&country=us&limit=8`;
+
+/**
+ * Picks this book out of Apple's search results: the first ebook with the same title whose
+ * author line has our author's surname. Apple Books has no search page to link to, so a
+ * book gets an Apple Books link only when this finds it.
+ */
+export function appleBooksIdFrom(json: unknown, book: { title: string; authors: readonly string[] }): string | null {
+  const results = (json as { results?: unknown } | null)?.results;
+  if (!Array.isArray(results)) return null;
+  const surname = plain(book.authors[0] ?? "").split(" ").pop() ?? "";
+  for (const result of results) {
+    if (!result || typeof result !== "object") continue;
+    const r = result as Record<string, unknown>;
+    const id = typeof r.trackId === "number" ? String(r.trackId) : typeof r.trackId === "string" ? r.trackId : "";
+    if (!APPLE_ID.test(id) || typeof r.trackName !== "string" || !sameTitle(r.trackName, book.title)) continue;
+    if (surname && !plain(typeof r.artistName === "string" ? r.artistName : "").split(" ").includes(surname)) continue;
+    return id;
+  }
+  return null;
+}
 
 /** The only places the iPhone app will download a free ebook from. */
 export const FREE_EBOOK_HOSTS = ["standardebooks.org", "www.gutenberg.org"] as const;
@@ -259,8 +319,15 @@ const UNSURE_NOTE: CopyNote = {
   text: "Many ebooks are locked to the store's app. Look for “DRM-free” on the store page before buying if you want to read it here.",
 };
 
+const LOCKED_NOTE: CopyNote = {
+  tone: "plain",
+  lead: null,
+  purchase: true,
+  text: "These stores lock books to their own apps, so they won't open in Book Worms. Read or listen there and log your progress here.",
+};
+
 export const PURCHASE_FOOTNOTE =
-  "Bought an ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store.";
+  `Bought a ${DRM_FREE} ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store.`;
 
 /**
  * Everything the card shows for one book. Comics get no card: none of these stores sell
@@ -273,6 +340,7 @@ export function getACopy(book: { title: string; authors: readonly string[]; isCo
   const standardEbooks = isStandardEbooksId(sources.standardEbooksId) ? sources.standardEbooksId : null;
   const gutenberg = isNumericId(sources.gutenbergId) ? sources.gutenbergId : null;
   const librivox = isNumericId(sources.librivoxId) ? sources.librivoxId : null;
+  const appleBooks = typeof sources.appleBooksId === "string" && APPLE_ID.test(sources.appleBooksId) ? sources.appleBooksId : null;
 
   const freeEbook: FreeEbook | null = standardEbooks
     ? { source: "standard_ebooks", name: "Standard Ebooks", pageUrl: standardEbooksPage(standardEbooks), downloadUrl: standardEbooksEpub(standardEbooks) }
@@ -308,6 +376,18 @@ export function getACopy(book: { title: string; authors: readonly string[]; isCo
     note: null,
     links: [link("libro_fm", "Libro.fm", "L", `Every audiobook is ${DRM_FREE}`, `https://libro.fm/search?q=${q}`, "drm_free")],
   };
+  // Where most people already buy. Their books only open in their own apps, and say so.
+  const apps: CopyGroup = {
+    key: "apps",
+    title: "Popular stores",
+    purchase: true,
+    note: LOCKED_NOTE,
+    links: [
+      link("kindle", "Kindle", "Ki", "Read in the Kindle app", `https://www.amazon.com/s?k=${q}&i=digital-text`, "locked"),
+      link("audible", "Audible", "Au", "Listen in the Audible app", `https://www.audible.com/search?keywords=${q}`, "locked"),
+      ...(appleBooks ? [link("apple_books", "Apple Books", "AB", "Read in Apple Books", appleBooksPage(appleBooks), "locked", true)] : []),
+    ],
+  };
   const free: CopyGroup = { key: "free", title: freeEbook ? "Also free" : "Free", purchase: false, note: null, links: freeLinks };
 
   const note: CopyNote | null = freeEbook
@@ -325,7 +405,7 @@ export function getACopy(book: { title: string; authors: readonly string[]; isCo
     note,
     freeEbook,
     // When we can vouch for the ebook, it leads; otherwise the audiobook, which we can vouch for.
-    groups: [...(freeLinks.length > 0 ? [free] : []), ...(publisher || freeEbook ? [ebooks, audiobooks] : [audiobooks, ebooks])],
+    groups: [...(freeLinks.length > 0 ? [free] : []), ...(publisher || freeEbook ? [ebooks, audiobooks] : [audiobooks, ebooks]), apps],
     foldPurchases: freeEbook !== null,
     purchaseFootnote: PURCHASE_FOOTNOTE,
   };

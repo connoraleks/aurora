@@ -11,29 +11,41 @@ final class GetACopyTests: XCTestCase {
         try JSONDecoder().decode(Response.self, from: Data(json.utf8)).card
     }
 
-    // Exactly what GET /api/v1/books/:id/copies sends for a public-domain classic, a Tor
-    // book and a book we know nothing about.
+    // Exactly what GET /api/v1/books/:id/copies sends for a public-domain classic that Apple
+    // Books has, and for a Tor book it doesn't.
     private static let classic = """
-    {"card":{"note":{"tone":"good","lead":"Free to read.","text":"This book is in the public domain in the US.","purchase":false},"freeEbook":{"source":"standard_ebooks","name":"Standard Ebooks","pageUrl":"https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice","downloadUrl":"https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub"},"groups":[{"key":"free","title":"Also free","purchase":false,"note":null,"links":[{"id":"gutenberg","name":"Project Gutenberg","monogram":"PG","detail":"Ebook · plainer edition","url":"https://www.gutenberg.org/ebooks/1342","tag":"free","tagLabel":"Free"},{"id":"librivox","name":"LibriVox","monogram":"LV","detail":"Audiobook · read by volunteers","url":"https://librivox.org/253","tag":"free","tagLabel":"Free"}]},{"key":"ebook","title":"Ebook","purchase":true,"note":null,"links":[{"id":"bookshop","name":"Bookshop.org","monogram":"B","detail":"Supports local bookshops","url":"https://bookshop.org/search?keywords=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store"},{"id":"kobo","name":"Kobo","monogram":"K","detail":"Biggest catalogue","url":"https://www.kobo.com/search?query=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store"},{"id":"ebooks_com","name":"eBooks.com","monogram":"e","detail":"Labels DRM-free clearly","url":"https://www.ebooks.com/en-us/searchapp/searchresults.net?term=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store"}]},{"key":"audiobook","title":"Audiobook","purchase":true,"note":null,"links":[{"id":"libro_fm","name":"Libro.fm","monogram":"L","detail":"Every audiobook is DRM-free","url":"https://libro.fm/search?q=Pride%20and%20Prejudice%20Jane%20Austen","tag":"drm_free","tagLabel":"DRM-free"}]}],"foldPurchases":true,"purchaseFootnote":"Bought an ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."}}
+    {"card":{"note":{"tone":"good","lead":"Free to read.","text":"This book is in the public domain in the US.","purchase":false},"freeEbook":{"source":"standard_ebooks","name":"Standard Ebooks","pageUrl":"https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice","downloadUrl":"https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub"},"groups":[{"key":"free","title":"Also free","purchase":false,"note":null,"links":[{"id":"gutenberg","name":"Project Gutenberg","monogram":"PG","detail":"Ebook · plainer edition","url":"https://www.gutenberg.org/ebooks/1342","tag":"free","tagLabel":"Free","tagTone":"good","allowedEverywhere":false},{"id":"librivox","name":"LibriVox","monogram":"LV","detail":"Audiobook · read by volunteers","url":"https://librivox.org/253","tag":"free","tagLabel":"Free","tagTone":"good","allowedEverywhere":false}]},{"key":"ebook","title":"Ebook","purchase":true,"note":null,"links":[{"id":"bookshop","name":"Bookshop.org","monogram":"B","detail":"Supports local bookshops","url":"https://bookshop.org/search?keywords=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false},{"id":"kobo","name":"Kobo","monogram":"K","detail":"Biggest catalogue","url":"https://www.kobo.com/search?query=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false},{"id":"ebooks_com","name":"eBooks.com","monogram":"e","detail":"Labels DRM‑free clearly","url":"https://www.ebooks.com/en-us/searchapp/searchresults.net?term=Pride%20and%20Prejudice%20Jane%20Austen","tag":"check","tagLabel":"Check store","tagTone":"warn","allowedEverywhere":false}]},{"key":"audiobook","title":"Audiobook","purchase":true,"note":null,"links":[{"id":"libro_fm","name":"Libro.fm","monogram":"L","detail":"Every audiobook is DRM‑free","url":"https://libro.fm/search?q=Pride%20and%20Prejudice%20Jane%20Austen","tag":"drm_free","tagLabel":"DRM-free","tagTone":"good","allowedEverywhere":false}]},{"key":"apps","title":"Popular stores","purchase":true,"note":{"tone":"plain","lead":null,"purchase":true,"text":"These stores lock books to their own apps, so they won't open in Book Worms. Read or listen there and log your progress here."},"links":[{"id":"kindle","name":"Kindle","monogram":"Ki","detail":"Read in the Kindle app","url":"https://www.amazon.com/s?k=Pride%20and%20Prejudice%20Jane%20Austen&i=digital-text","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":false},{"id":"audible","name":"Audible","monogram":"Au","detail":"Listen in the Audible app","url":"https://www.audible.com/search?keywords=Pride%20and%20Prejudice%20Jane%20Austen","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":false},{"id":"apple_books","name":"Apple Books","monogram":"AB","detail":"Read in Apple Books","url":"https://books.apple.com/us/book/id395545366","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":true}]}],"foldPurchases":true,"purchaseFootnote":"Bought a DRM‑free ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."}}
     """
 
     private static let tor = """
-    {"card":{"note":{"tone":"good","lead":"Usually works in Book Worms.","purchase":true,"text":"Tor sells its ebooks without DRM. Check the store page says DRM-free before you buy."},"freeEbook":null,"groups":[{"key":"ebook","title":"Ebook","purchase":true,"note":null,"links":[{"id":"bookshop","name":"Bookshop.org","monogram":"B","detail":"Supports local bookshops","url":"https://bookshop.org/search?keywords=The%20Way%20of%20Kings%20Brandon%20Sanderson","tag":"usually_drm_free","tagLabel":"Usually DRM-free"}]},{"key":"audiobook","title":"Audiobook","purchase":true,"note":null,"links":[{"id":"libro_fm","name":"Libro.fm","monogram":"L","detail":"Every audiobook is DRM-free","url":"https://libro.fm/search?q=The%20Way%20of%20Kings%20Brandon%20Sanderson","tag":"drm_free","tagLabel":"DRM-free"}]}],"foldPurchases":false,"purchaseFootnote":"Bought an ebook?"}}
+    {"card":{"note":{"tone":"good","lead":"Usually works in Book Worms.","purchase":true,"text":"Tor sells its ebooks without DRM. Check the store page says DRM-free before you buy."},"freeEbook":null,"groups":[{"key":"ebook","title":"Ebook","purchase":true,"note":null,"links":[{"id":"bookshop","name":"Bookshop.org","monogram":"B","detail":"Supports local bookshops","url":"https://bookshop.org/search?keywords=The%20Way%20of%20Kings%20Brandon%20Sanderson","tag":"usually_drm_free","tagLabel":"Usually DRM-free","tagTone":"good","allowedEverywhere":false},{"id":"kobo","name":"Kobo","monogram":"K","detail":"Download the EPUB after buying","url":"https://www.kobo.com/search?query=The%20Way%20of%20Kings%20Brandon%20Sanderson","tag":"usually_drm_free","tagLabel":"Usually DRM-free","tagTone":"good","allowedEverywhere":false},{"id":"ebooks_com","name":"eBooks.com","monogram":"e","detail":"Labels DRM‑free clearly","url":"https://www.ebooks.com/en-us/searchapp/searchresults.net?term=The%20Way%20of%20Kings%20Brandon%20Sanderson","tag":"usually_drm_free","tagLabel":"Usually DRM-free","tagTone":"good","allowedEverywhere":false}]},{"key":"audiobook","title":"Audiobook","purchase":true,"note":null,"links":[{"id":"libro_fm","name":"Libro.fm","monogram":"L","detail":"Every audiobook is DRM‑free","url":"https://libro.fm/search?q=The%20Way%20of%20Kings%20Brandon%20Sanderson","tag":"drm_free","tagLabel":"DRM-free","tagTone":"good","allowedEverywhere":false}]},{"key":"apps","title":"Popular stores","purchase":true,"note":{"tone":"plain","lead":null,"purchase":true,"text":"These stores lock books to their own apps, so they won't open in Book Worms. Read or listen there and log your progress here."},"links":[{"id":"kindle","name":"Kindle","monogram":"Ki","detail":"Read in the Kindle app","url":"https://www.amazon.com/s?k=The%20Way%20of%20Kings%20Brandon%20Sanderson&i=digital-text","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":false},{"id":"audible","name":"Audible","monogram":"Au","detail":"Listen in the Audible app","url":"https://www.audible.com/search?keywords=The%20Way%20of%20Kings%20Brandon%20Sanderson","tag":"locked","tagLabel":"Has DRM","tagTone":"plain","allowedEverywhere":false}]}],"foldPurchases":false,"purchaseFootnote":"Bought a DRM‑free ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."}}
     """
 
     func testReadsTheWebsitesCard() throws {
         let card = try XCTUnwrap(card(Self.classic))
         XCTAssertEqual(card.note?.lead, "Free to read.")
+        XCTAssertEqual(card.note?.look, .good)
         XCTAssertEqual(card.freeEbook?.name, "Standard Ebooks")
-        XCTAssertEqual(card.groups.map(\.key), ["free", "ebook", "audiobook"])
+        XCTAssertEqual(card.groups.map(\.key), ["free", "ebook", "audiobook", "apps"])
         XCTAssertEqual(card.freeGroups.map(\.key), ["free"])
-        XCTAssertEqual(card.shops.map(\.key), ["ebook", "audiobook"])
-        XCTAssertEqual(card.shopCount, 4)
+        XCTAssertEqual(card.shops.map(\.key), ["ebook", "audiobook", "apps"])
+        XCTAssertEqual(card.shopCount, 7)
         XCTAssertTrue(card.foldPurchases)
         XCTAssertEqual(card.groups[1].links[1].destination?.host(), "www.kobo.com")
-        XCTAssertFalse(card.groups[1].links[0].isSure)
-        XCTAssertTrue(card.groups[2].links[0].isSure)
+        XCTAssertEqual(card.groups[0].links[0].look, .good)
+        XCTAssertEqual(card.groups[1].links[0].look, .warn)
+        XCTAssertEqual(card.groups[2].links[0].look, .good)
         XCTAssertNil(try self.card(#"{"card":null}"#))
+    }
+
+    func testTheBigStoresAreMarkedAsLockedToTheirApps() throws {
+        let apps = try XCTUnwrap(card(Self.classic)).groups[3]
+        XCTAssertEqual(apps.title, "Popular stores")
+        XCTAssertEqual(apps.note?.look, .plain)
+        XCTAssertEqual(apps.links.map(\.id), ["kindle", "audible", "apple_books"])
+        XCTAssertTrue(apps.links.allSatisfy { $0.tagLabel == "Has DRM" && $0.look == .plain })
+        XCTAssertEqual(apps.links.map(\.showsEverywhere), [false, false, true])
+        XCTAssertEqual(apps.links[2].destination?.absoluteString, "https://books.apple.com/us/book/id395545366")
     }
 
     func testOnTheUSAppStoreTheWholeCardShows() throws {
@@ -41,31 +53,44 @@ final class GetACopyTests: XCTestCase {
         XCTAssertEqual(card.shown(purchaseLinks: true), card)
     }
 
-    func testOutsideTheUSOnlyFreeCopiesShow() throws {
+    func testOutsideTheUSFreeCopiesAndApplesOwnStoreShow() throws {
         let classic = try XCTUnwrap(card(Self.classic)?.shown(purchaseLinks: false))
         XCTAssertNotNil(classic.freeEbook)
         XCTAssertEqual(classic.note?.lead, "Free to read.")
-        XCTAssertEqual(classic.groups.map(\.key), ["free"])
+        XCTAssertEqual(classic.groups.map(\.key), ["free", "apps"])
+        // Apple Books alone, no longer a "shop" to fold away, and without the note on buying.
+        let apps = classic.groups[1]
+        XCTAssertEqual(apps.links.map(\.id), ["apple_books"])
+        XCTAssertFalse(apps.purchase)
+        XCTAssertNil(apps.note)
         XCTAssertEqual(classic.shopCount, 0)
         XCTAssertFalse(classic.foldPurchases)
         XCTAssertEqual(classic.purchaseFootnote, "")
 
-        // Nothing free: no card at all, and nothing said about buying.
+        // Nothing free and not on Apple Books: no card at all, and nothing said about buying.
         let tor = try XCTUnwrap(card(Self.tor))
         XCTAssertNil(tor.shown(purchaseLinks: false))
         XCTAssertEqual(tor.shown(purchaseLinks: true)?.note?.lead, "Usually works in Book Worms.")
     }
 
-    func testANoteThatDoesntSayWhatItsAboutHidesWithTheShops() throws {
+    func testWhatAnOlderOrNewerServerLeavesOutIsReadCautiously() throws {
+        // No "purchase" on the note, no tone or "allowedEverywhere" on the links, a tone this
+        // build has never heard of.
         let json = """
-        {"card":{"note":{"tone":"good","lead":null,"text":"Sold without DRM."},"freeEbook":null,
+        {"card":{"note":{"tone":"sparkly","lead":null,"text":"Sold without DRM."},"freeEbook":null,
          "groups":[{"key":"free","title":"Free","purchase":false,"note":null,"links":[
-           {"id":"librivox","name":"LibriVox","monogram":"LV","detail":"Audiobook","url":"https://librivox.org/253","tag":"free","tagLabel":"Free"}]}],
+           {"id":"librivox","name":"LibriVox","monogram":"LV","detail":"Audiobook","url":"https://librivox.org/253","tag":"free","tagLabel":"Free"}]},
+          {"key":"apps","title":"Popular stores","purchase":true,"note":null,"links":[
+           {"id":"kindle","name":"Kindle","monogram":"Ki","detail":"","url":"https://www.amazon.com/s?k=x","tag":"locked","tagLabel":"Has DRM"}]}],
          "foldPurchases":false,"purchaseFootnote":"x"}}
         """
-        let shown = try XCTUnwrap(card(json)?.shown(purchaseLinks: false))
+        let card = try XCTUnwrap(card(json))
+        XCTAssertEqual(card.note?.look, .plain)
+        XCTAssertEqual(card.groups[0].links[0].look, .plain)
+        XCTAssertFalse(card.groups[1].links[0].showsEverywhere)
+        let shown = try XCTUnwrap(card.shown(purchaseLinks: false))
         XCTAssertNil(shown.note)
-        XCTAssertEqual(shown.groups.count, 1)
+        XCTAssertEqual(shown.groups.map(\.key), ["free"])
     }
 
     func testOnlyTheUSStorefrontAllowsShopLinks() {

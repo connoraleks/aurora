@@ -93,9 +93,14 @@ Gutenberg, LibriVox) and its publishers, and saves them with `set_book_sources()
 free copies, store links (plain title-and-author searches, no affiliate codes) and an honest
 DRM label. No store publishes a per-book DRM flag, so only Libro.fm (always DRM-free) and
 publishers known to sell without DRM get a good label; everything else says to check before
-buying. The server sends the whole card so stores and wording change without an app release.
+buying. Kindle, Audible and Apple Books come last, marked "Has DRM": their books only open
+in their own apps, so readers log progress here by hand. Apple Books has no search page to
+link to, so the first visit also asks Apple's search (`itunes.apple.com/search`) for the
+book's id and saves it with `set_book_apple_books()` (`books.apple_books_id`,
+`apple_books_checked_at`); a book Apple doesn't list gets no Apple Books row.
+The server sends the whole card so stores and wording change without an app release.
 The iPhone app shows groups marked `purchase` only on the US App Store (guideline 3.1.1(a));
-free copies show everywhere. Aurora stores ids and names only: a free ebook is downloaded by
+free copies, and links marked `allowedEverywhere` (Apple's own store), show everywhere. Aurora stores ids and names only: a free ebook is downloaded by
 the reader's own phone straight from the publisher's site into their own library.
 
 Imports read the CSV export Goodreads, StoryGraph or Hardcover gives a reader (parsed in

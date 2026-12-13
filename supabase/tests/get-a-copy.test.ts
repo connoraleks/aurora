@@ -94,3 +94,42 @@ describe("set_book_sources", () => {
     expect((await sources(b)).sources_checked_at).toBeNull();
   });
 });
+
+describe("set_book_apple_books", () => {
+  const apple = async (bookId: string) => {
+    const [row] = await db.admin<{ apple_books_id: string | null; apple_books_checked_at: string | null }>(
+      "select apple_books_id, apple_books_checked_at from public.books where id = $1",
+      [bookId],
+    );
+    return row;
+  };
+  const save = (user: string | null, bookId: string, id: string | null) =>
+    db.as(user, (q) => q("select public.set_book_apple_books($1, $2)", [bookId, id]));
+
+  it("saves the book's Apple Books id once", async () => {
+    const b = await book("On Apple Books");
+    await save(me, b, "597682312");
+    expect(await apple(b)).toMatchObject({ apple_books_id: "597682312" });
+    await save(other, b, "1");
+    expect((await apple(b)).apple_books_id).toBe("597682312");
+  });
+
+  it("remembers that Apple doesn't have it, and drops anything that isn't an id", async () => {
+    const none = await book("Not On Apple Books");
+    await save(me, none, null);
+    const row = await apple(none);
+    expect(row.apple_books_id).toBeNull();
+    expect(row.apple_books_checked_at).not.toBeNull();
+
+    const odd = await book("Odd Apple Id");
+    await save(me, odd, "id597682312?at=someones-affiliate-code");
+    expect((await apple(odd)).apple_books_id).toBeNull();
+  });
+
+  it("is not for signed-out callers", async () => {
+    const b = await book("Apple Locked");
+    await expect(save(null, b, "5")).rejects.toThrow();
+    expect((await apple(b)).apple_books_checked_at).toBeNull();
+  });
+});
+

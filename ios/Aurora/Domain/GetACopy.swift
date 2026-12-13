@@ -6,8 +6,22 @@ import Foundation
 
 /// The card as the website sends it.
 struct GetACopy: Decodable, Equatable {
+    /// Green for a copy that will open here, amber for "check first", grey for a plain fact.
+    enum Tone: Equatable {
+        case good, warn, plain
+
+        init(_ name: String?, default fallback: Tone) {
+            switch name {
+            case "good": self = .good
+            case "warn": self = .warn
+            case "plain": self = .plain
+            default: self = fallback
+            }
+        }
+    }
+
     struct Note: Decodable, Equatable {
-        /// "good" or "warn".
+        /// "good", "warn" or "plain".
         let tone: String
         /// The bold opening words, when the note has them.
         let lead: String?
@@ -16,6 +30,7 @@ struct GetACopy: Decodable, Equatable {
         let purchase: Bool?
 
         var isAboutBuying: Bool { purchase ?? true }
+        var look: Tone { Tone(tone, default: .plain) }
     }
 
     struct Link: Decodable, Equatable, Identifiable {
@@ -25,9 +40,13 @@ struct GetACopy: Decodable, Equatable {
         let monogram: String
         let detail: String
         let url: String
-        /// "free", "drm_free", "usually_drm_free" or "check".
+        /// "free", "drm_free", "usually_drm_free", "check" or "locked".
         let tag: String
         let tagLabel: String
+        /// "good", "warn" or "plain". Missing counts as plain: an unknown label promises nothing.
+        let tagTone: String?
+        /// Apple's own store, which every App Store lets an app link to. Missing counts as false.
+        let allowedEverywhere: Bool?
 
         /// Only web links open; anything else the server sent is ignored.
         var destination: URL? {
@@ -35,8 +54,8 @@ struct GetACopy: Decodable, Equatable {
             return parsed
         }
 
-        /// A copy we can vouch for, as opposed to "check the store".
-        var isSure: Bool { tag != "check" }
+        var look: Tone { Tone(tagTone, default: .plain) }
+        var showsEverywhere: Bool { allowedEverywhere ?? false }
     }
 
     struct Group: Decodable, Equatable, Identifiable {
@@ -49,6 +68,15 @@ struct GetACopy: Decodable, Equatable {
         let links: [Link]
 
         var id: String { key }
+
+        /// The group as a phone outside the US App Store may show it: all of a free group, and
+        /// of a shop group only the links every App Store allows, without its note on buying.
+        var outsideTheUS: Group? {
+            guard purchase else { return self }
+            let kept = links.filter(\.showsEverywhere)
+            guard !kept.isEmpty else { return nil }
+            return Group(key: key, title: title, purchase: false, note: note.flatMap { $0.isAboutBuying ? nil : $0 }, links: kept)
+        }
     }
 
     struct FreeEbook: Decodable, Equatable {
@@ -70,16 +98,17 @@ struct GetACopy: Decodable, Equatable {
     var shops: [Group] { groups.filter(\.purchase) }
     var shopCount: Int { shops.reduce(0) { $0 + $1.links.count } }
 
-    /// What this phone may show. Apple allows links to places that sell digital books only in
-    /// apps on the US App Store, so everywhere else the shops and anything said about buying
-    /// go, and the free public-domain copies stay. Nil when nothing is left.
+    /// What this phone may show. Apple allows links to other places that sell digital books
+    /// only in apps on the US App Store, so everywhere else the shops and anything said about
+    /// buying go. The free public-domain copies stay, and so does Apple's own store. Nil when
+    /// nothing is left.
     func shown(purchaseLinks: Bool) -> GetACopy? {
         let card = purchaseLinks
             ? self
             : GetACopy(
                 note: note.flatMap { $0.isAboutBuying ? nil : $0 },
                 freeEbook: freeEbook,
-                groups: freeGroups,
+                groups: groups.compactMap { $0.outsideTheUS },
                 foldPurchases: false,
                 purchaseFootnote: ""
             )

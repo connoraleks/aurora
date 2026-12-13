@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// "Get a copy" on the book page: a free public-domain ebook when there is one, then stores
-/// that sell ebooks and audiobooks without DRM, with what we know about each. The same card
+/// that sell ebooks and audiobooks without DRM, with what we know about each, then Kindle,
+/// Audible and Apple Books, marked as locked to their own apps. The same card
 /// as the website's (src/app/(app)/books/[bookId]/get-a-copy.tsx); the page passes in only
 /// what this phone may show (`GetACopy.shown`).
 struct GetACopyCard: View {
@@ -158,7 +159,7 @@ struct GetACopyCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
-                CopyTagView(label: link.tagLabel, sure: link.isSure)
+                CopyTagView(label: link.tagLabel, tone: link.look)
                 Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
             }
             .padding(.vertical, 8)
@@ -174,16 +175,33 @@ struct GetACopyCard: View {
     }
 }
 
-/// A tinted line of advice: green when a copy will work here, amber when it might not.
+private extension GetACopy.Tone {
+    var ink: Color {
+        switch self {
+        case .good: Theme.success
+        case .warn: Theme.accent
+        case .plain: Theme.inkMuted
+        }
+    }
+
+    var wash: Color {
+        switch self {
+        case .good: Theme.success.opacity(0.14)
+        case .warn: Theme.accentSoft
+        case .plain: Theme.surfaceSunken
+        }
+    }
+}
+
+/// A tinted line of advice: green when a copy will work here, amber when it might not,
+/// grey for a plain fact.
 private struct CopyNoteView: View {
     let note: GetACopy.Note
-
-    private var good: Bool { note.tone == "good" }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle()
-                .fill(good ? Theme.success : Theme.accent)
+                .fill(note.look.ink)
                 .frame(width: 8, height: 8)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
                 .accessibilityHidden(true)
@@ -197,24 +215,24 @@ private struct CopyNoteView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(good ? Theme.success.opacity(0.14) : Theme.accentSoft)
+                .fill(note.look.wash)
         )
     }
 }
 
-/// "Free", "DRM-free", "Usually DRM-free" or "Check store".
+/// "Free", "DRM-free", "Usually DRM-free", "Check store" or "Has DRM".
 private struct CopyTagView: View {
     let label: String
-    let sure: Bool
+    let tone: GetACopy.Tone
 
     var body: some View {
         Text(label)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(sure ? Theme.success : Theme.accent)
+            .foregroundStyle(tone.ink)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Capsule().fill(sure ? Theme.success.opacity(0.14) : Theme.accentSoft))
+            .background(Capsule().fill(tone.wash))
     }
 }
