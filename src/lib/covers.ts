@@ -21,16 +21,14 @@ import {
   type CoverOption,
 } from "@/domain/covers";
 import { addEditionReaders } from "@/lib/cover-popularity";
+import { catalogUserAgent, inBackground, openLibraryJson } from "@/lib/open-library";
 
 const TIMEOUT_MS = 6000;
 const EDITIONS_PAGE = 200;
-const HEADERS = { Accept: "application/json", "User-Agent": "Aurora/0.1 (book club app)" };
+const HEADERS = { Accept: "application/json", "User-Agent": catalogUserAgent() };
 
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: HEADERS, next: { revalidate: 86_400 } });
-  if (!res.ok) throw new Error(`${new URL(url).host} responded ${res.status}`);
-  return res.json();
-}
+// Open Library requests take their turn (see open-library.ts).
+const getJson = (url: string): Promise<unknown> => openLibraryJson(url, { timeoutMs: TIMEOUT_MS });
 
 export interface CoverBook {
   id: string;
@@ -212,7 +210,8 @@ export async function refreshShelfCovers(
       try {
         let pick: AutoPick = { coverUrl: null, workId: null, title: null };
         // A 404 means Open Library has nothing for it: record the check rather than retry forever.
-        pick = await autoCover(book, lang).catch((error: Error) => {
+        // Nobody is watching this book's cover load: let readers' own requests go first.
+        pick = await inBackground(() => autoCover(book, lang)).catch((error: Error) => {
           if (/responded 404/.test(error.message)) return { coverUrl: null, workId: null, title: null };
           throw error;
         });
