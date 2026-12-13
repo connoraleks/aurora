@@ -57,6 +57,7 @@ final class ShelfModel {
         async let stacks = api.stacks()
         do {
             entries = try await shelf
+            Perf.mark("shelf.rows")
             let me = try await profile
             if let name = me?.displayName.split(separator: " ").first { firstName = String(name) }
             username = me?.username
@@ -81,6 +82,7 @@ final class ShelfModel {
         if let fresh = try? await stats { self.stats = fresh }
         isLoading = false
         version += 1
+        Perf.mark("shelf.settled")
         if didLoadShelf { saveSnapshot() }
     }
 

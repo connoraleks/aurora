@@ -439,6 +439,7 @@ struct LogProgressSheet: View {
                         positionSeconds: r.positionSeconds, totalPages: r.totalPages, totalSeconds: r.totalSeconds, chapter: r.chapter,
                         note: noteText
                     )
+                    Perf.mark("log.saved")
                     await onSaved()
                     dismiss()
                 } catch {

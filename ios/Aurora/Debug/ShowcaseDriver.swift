@@ -12,6 +12,17 @@ enum ShowcaseDriver {
         case tap(String)
         case scroll(CGFloat, Double)
         case turnPage
+        // Timing (the perf-* scripts): every line lands in the showcase log with its time.
+        /// Presses the first of these labels that is on screen.
+        case tapFirst([String])
+        /// Waits until something with this label is on screen (up to so many seconds).
+        case waitFor(String, Double)
+        /// Notes a moment, e.g. just before a press.
+        case mark(String)
+        /// Waits until the sheet on top starts closing, and notes it.
+        case waitSheetClosing(Double)
+        /// Scrolls by this much a frame at a time (so every frame lays out), counting late frames.
+        case scrollTimed(CGFloat, Double)
     }
 
     /// The script named after `-showcaseScript`, if any.
@@ -34,6 +45,17 @@ enum ShowcaseDriver {
             return [.wait(2), .scroll(620, 0.6)]
         case "discussion-more":
             return [.wait(2), .scroll(650, 0.6)]
+        // Timing runs: launch with `-showcaseLatency 90,1000` (see Showcase.latency) and read the
+        // times off showcase-requests.log. PERF lines are the app's own marks (Perf.mark).
+        case "perf-log":
+            // On Home: open Log progress, add pages, Save. "sheet closing" is when the save
+            // lets go of the sheet; PERF shelf.rows is when Home has the new progress.
+            return [.wait(5), .mark("open log"), .tapFirst(["Log progress", "Log"]), .waitFor("Save", 5), .wait(1),
+                    .tapFirst(["Page", "Pages"]), .wait(0.6), .tap("Add 10 pages"), .wait(0.6),
+                    .mark("tap Save"), .tap("Save"), .waitSheetClosing(15), .wait(5), .mark("done")]
+        case "perf-library":
+            // In the Library (use -showcaseBooks 250): scroll down and back, counting late frames.
+            return [.wait(5), .mark("scroll"), .scrollTimed(6000, 3), .wait(0.5), .scrollTimed(-6000, 3), .wait(1), .mark("done")]
         default:
             return []
         }
@@ -63,6 +85,28 @@ enum ShowcaseDriver {
                 scroll(by: dy, duration: duration)
             case .turnPage:
                 topController()?.descendants.compactMap { $0 as? PagedReaderController }.first?.goForward()
+            case .tapFirst(let labels):
+                if let label = labels.first(where: { tap($0) }) {
+                    ShowcaseRouter.log("DRIVER pressed \(label)")
+                } else {
+                    var seen: [String] = []
+                    for w in windows { collect(w, into: &seen, depth: 0) }
+                    ShowcaseRouter.log("DRIVER none of \(labels) on screen; saw \(seen.prefix(60))")
+                }
+            case .waitFor(let label, let timeout):
+                let found = await poll(timeout) { isOnScreen(label) }
+                ShowcaseRouter.log("DRIVER \(found ? "found" : "never found") \(label)")
+            case .mark(let name):
+                ShowcaseRouter.log("DRIVER mark \(name)")
+            case .waitSheetClosing(let timeout):
+                guard let sheet = topController(), sheet.presentingViewController != nil else {
+                    ShowcaseRouter.log("DRIVER no sheet is up")
+                    continue
+                }
+                let closed = await poll(timeout) { sheet.isBeingDismissed || sheet.presentingViewController == nil }
+                ShowcaseRouter.log("DRIVER sheet \(closed ? "closing" : "still up after \(timeout)s")")
+            case .scrollTimed(let dy, let duration):
+                await FrameStepper.scroll(largestScrollView(), by: dy, duration: duration)
             }
         }
     }
@@ -124,17 +168,98 @@ enum ShowcaseDriver {
         for c in children { collect(c, into: &labels, depth: depth + 1) }
     }
 
-    private static func scroll(by dy: CGFloat, duration: Double) {
-        guard let root = topController()?.view else { return }
+    private static func isOnScreen(_ label: String) -> Bool {
+        var roots: [UIView] = []
+        if let top = topController()?.view { roots.append(top) }
+        roots += windows.reversed()
+        return roots.contains { find(label, in: $0, depth: 0) != nil }
+    }
+
+    /// Checks every few milliseconds until `condition` holds; false if it never did in time.
+    private static func poll(_ timeout: Double, _ condition: () -> Bool) async -> Bool {
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return condition()
+    }
+
+    private static func largestScrollView() -> UIScrollView? {
+        guard let root = topController()?.view else { return nil }
         let scrollViews = root.allSubviews.compactMap { $0 as? UIScrollView }
             .filter { $0.window != nil && $0.contentSize.height > $0.bounds.height + 40 && !($0 is UITextView) }
-        guard let scrollView = scrollViews.max(by: { $0.bounds.height * $0.bounds.width < $1.bounds.height * $1.bounds.width }) else { return }
+        return scrollViews.max(by: { $0.bounds.height * $0.bounds.width < $1.bounds.height * $1.bounds.width })
+    }
+
+    private static func scroll(by dy: CGFloat, duration: Double) {
+        guard let scrollView = largestScrollView() else { return }
         let maxY = scrollView.contentSize.height - scrollView.bounds.height + scrollView.adjustedContentInset.bottom
         let minY = -scrollView.adjustedContentInset.top
         let target = min(maxY, max(minY, scrollView.contentOffset.y + dy))
         UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
             scrollView.contentOffset.y = target
         }
+    }
+}
+
+/// Scrolls a frame at a time off the display's own clock and counts the frames that came
+/// late: a frame that took over 1.5 frame times means the main thread was busy laying out.
+@MainActor
+private final class FrameStepper: NSObject {
+    private let scrollView: UIScrollView
+    private let from: CGFloat, to: CGFloat, duration: Double
+    private var link: CADisplayLink?
+    private var startedAt: CFTimeInterval = 0, lastAt: CFTimeInterval = 0
+    private var frames = 0, late = 0, veryLate = 0
+    private var worst: Double = 0
+    private var done: CheckedContinuation<Void, Never>?
+
+    static func scroll(_ scrollView: UIScrollView?, by dy: CGFloat, duration: Double) async {
+        guard let scrollView else { return ShowcaseRouter.log("DRIVER nothing to scroll") }
+        let stepper = FrameStepper(scrollView, by: dy, duration: duration)
+        await withCheckedContinuation { stepper.start($0) }
+    }
+
+    private init(_ scrollView: UIScrollView, by dy: CGFloat, duration: Double) {
+        self.scrollView = scrollView
+        self.duration = duration
+        let maxY = scrollView.contentSize.height - scrollView.bounds.height + scrollView.adjustedContentInset.bottom
+        let minY = -scrollView.adjustedContentInset.top
+        let start = scrollView.contentOffset.y
+        from = start
+        to = min(maxY, max(minY, start + dy))
+        super.init()
+    }
+
+    private func start(_ continuation: CheckedContinuation<Void, Never>) {
+        done = continuation
+        let link = CADisplayLink(target: self, selector: #selector(step(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        if startedAt == 0 {
+            startedAt = link.timestamp
+        } else {
+            // Against the display's own frame time, so it reads the same at 60 and 120 Hz.
+            let gap = link.timestamp - lastAt, frame = max(link.duration, 1.0 / 120)
+            frames += 1
+            if gap > frame * 1.5 { late += 1 }
+            if gap > frame * 3 { veryLate += 1 }
+            worst = max(worst, gap * 1000)
+        }
+        lastAt = link.timestamp
+        let t = min(1, (link.timestamp - startedAt) / duration)
+        scrollView.contentOffset.y = from + (to - from) * CGFloat(t)
+        guard t >= 1 else { return }
+        link.invalidate()
+        self.link = nil
+        ShowcaseRouter.log(String(format: "DRIVER scrolled %.0f pt in %d frames: %d late, %d very late, worst %.0f ms (frame %.1f ms)",
+                                  abs(to - from), frames, late, veryLate, worst, link.duration * 1000))
+        done?.resume()
+        done = nil
     }
 }
 
