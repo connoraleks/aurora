@@ -139,6 +139,14 @@ struct MainTabView: View {
                 .badge(notifications.badges.friends)
             }
             .tabViewStyle(.sidebarAdaptable)
+            .tabViewSidebarHeader {
+                HStack(spacing: 8) {
+                    Circle().fill(Theme.aurora).frame(width: 16, height: 16)
+                    Text("Book Worms").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
         } else {
             TabView(selection: $selection) {
                 HomeView(api: api)

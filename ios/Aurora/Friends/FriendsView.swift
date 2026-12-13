@@ -40,6 +40,7 @@ struct FriendsView: View {
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Friends")
+            .wideTitleInline()
             .toolbarBackground(.hidden, for: .navigationBar)
             .socialDestinations(api: api)
             .refreshable { await load() }
