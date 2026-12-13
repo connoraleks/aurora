@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { displayNameSchema, usernameSchema } from "@/domain/usernames";
@@ -31,5 +32,8 @@ export async function completeProfileAction(_prev: WelcomeState, formData: FormD
   if (error?.code === "23505") return { fieldErrors: { username: "That username is taken." } };
   if (error) return { error: "Couldn't save your profile. Try again." };
 
+  // The browser still remembers "/home sends you to /welcome" from a moment ago. Without
+  // clearing that, it bounced between the two pages until a reload.
+  revalidatePath("/", "layout");
   redirect(safeNextPath(String(formData.get("next") ?? "")));
 }
