@@ -33,7 +33,7 @@ final class SelectionMathTests: XCTestCase {
     func testTrimmingDropsSpaceAtBothEnds() {
         let text = "  One two. \n Three " as NSString
         XCTAssertEqual(text.substring(with: SelectionMath.trimmed(NSRange(location: 0, length: text.length), in: text)), "One two. \n Three")
-        XCTAssertEqual(SelectionMath.trimmed(NSRange(location: 9, length: 4), in: text).length, 0)
+        XCTAssertEqual(SelectionMath.trimmed(NSRange(location: 10, length: 3), in: text).length, 0)
         XCTAssertEqual(SelectionMath.trimmed(NSRange(location: 2, length: 400), in: text), NSRange(location: 2, length: 16))
     }
 
