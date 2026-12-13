@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { formatInviteCode, isWellFormedInviteCode, normalizeInviteCode } from "./invites";
 import { containsProfanity, displayText, maskProfanity } from "./moderation";
-import { cleanSearchResults, dedupeCandidates, openLibraryPopularity, parseGoogleBooks, parseOpenLibrary, toIsbn13 } from "./book-search";
+import {
+  addHardcoverReaders,
+  cleanSearchResults,
+  correctedQuery,
+  dedupeCandidates,
+  knownLabel,
+  openLibraryPopularity,
+  parseGoogleBooks,
+  parseHardcoverSearch,
+  parseOpenLibrary,
+  toIsbn13,
+} from "./book-search";
 import {
   clampPercent,
   defaultMode,
@@ -183,7 +194,7 @@ describe("book search", () => {
     });
     const search = (query: string, docs: object[], limit = 12) => {
       const json = { docs };
-      return cleanSearchResults(query, parseOpenLibrary(json), openLibraryPopularity(json), limit).map(
+      return cleanSearchResults(query, parseOpenLibrary(json), { popularity: openLibraryPopularity(json), limit }).map(
         (c) => `${c.title} / ${c.authors[0] ?? "-"}`,
       );
     };
@@ -257,9 +268,58 @@ describe("book search", () => {
           doc("d", "Pride and Prejudice", "Jane Austen", 438),
         ],
       };
-      const run = (q: string) => cleanSearchResults(q, parseOpenLibrary(json), openLibraryPopularity(json)).map((c) => c.title);
+      const run = (q: string) => cleanSearchResults(q, parseOpenLibrary(json), { popularity: openLibraryPopularity(json) }).map((c) => c.title);
       expect(run("1984")[0]).toBe("Nineteen Eighty-Four");
       expect(run("pride and prejudice")).toEqual(["Pride & Prejudice"]);
+    });
+
+    it("keeps the copy already in Book Worms and tags it", () => {
+      const json = { docs: [doc("a", "Fourth Wing", "Rebecca Yarros", 3626), doc("b", "Fourth Wing", "Rebecca Yarros", 4), doc("c", "Onyx Storm", "Rebecca Yarros", 1123)] };
+      const found = cleanSearchResults("fourth wing", parseOpenLibrary(json), {
+        popularity: openLibraryPopularity(json),
+        known: new Map([["ol:b", { shelf: null, readers: 2 }], ["ol:c", { shelf: "reading", readers: 0 }]]),
+      });
+      expect(found.map((c) => [c.openLibraryId, c.shelf ?? null, c.knownReaders ?? null])).toEqual([
+        ["b", null, 2],
+        ["c", "reading", 0],
+      ]);
+    });
+
+    it("words the tag for a book already in Book Worms", () => {
+      expect(knownLabel({ shelf: "reading", knownReaders: 3 })).toBe("In your Library");
+      expect(knownLabel({ shelf: null, knownReaders: 1 })).toBe("1 person you know has this");
+      expect(knownLabel({ knownReaders: 4 })).toBe("4 people you know have this");
+      expect(knownLabel({})).toBeNull();
+    });
+
+    it("reads Hardcover's search answer in any of its shapes", () => {
+      const document = { title: "Project Hail Mary", author_names: ["Andy Weir"], isbns: ["9780593135204", "bad"], users_count: 30000 };
+      const hit = { title: "Project Hail Mary", authors: ["Andy Weir"], isbns: ["9780593135204"], readers: 30000 };
+      expect(parseHardcoverSearch({ hits: [{ document }] })).toEqual([hit]);
+      expect(parseHardcoverSearch(JSON.stringify([document]))).toEqual([hit]);
+      expect(parseHardcoverSearch("not json")).toEqual([]);
+      expect(parseHardcoverSearch(null)).toEqual([]);
+    });
+
+    it("lifts the book Hardcover's readers know above a lookalike", () => {
+      const json = { docs: [doc("a", "The Martian", "George du Maurier", 40), doc("b", "The Martian", "Andy Weir", 30)] };
+      const candidates = parseOpenLibrary(json);
+      const popularity = openLibraryPopularity(json);
+      addHardcoverReaders(candidates, popularity, [{ title: "The Martian", authors: ["Andy Weir"], isbns: [], readers: 50000 }]);
+      expect(popularity.get("b")?.hardcover).toBe(50000);
+      expect(popularity.get("a")?.hardcover).toBeUndefined();
+      expect(cleanSearchResults("the martian", candidates, { popularity })[0].authors[0]).toBe("Andy Weir");
+    });
+
+    it("suggests what was meant only when nothing matched", () => {
+      const json = { docs: [doc("a", "Daily Planner 2022", "Justo M", 0)] };
+      const hits = [{ title: "Harry Potter and the Sorcerer's Stone", authors: ["J.K. Rowling"], isbns: [], readers: 90000 }];
+      const run = (q: string, h = hits, j = json) => correctedQuery(q, parseOpenLibrary(j), openLibraryPopularity(j), h);
+      expect(run("hary poter")).toBe("Harry Potter and the Sorcerer's Stone J.K. Rowling");
+      expect(run("daily planner")).toBeNull();
+      expect(run("hary poter", [{ ...hits[0], readers: 3 }])).toBeNull();
+      expect(run("9781635575637")).toBeNull();
+      expect(run("hary poter", [])).toBeNull();
     });
 
     it("leaves an ISBN search alone", () => {

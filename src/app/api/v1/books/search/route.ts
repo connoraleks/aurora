@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { preferredLanguage } from "@/domain/covers";
-import { searchBooks } from "@/lib/book-search";
+import { knownBooks, searchBooks } from "@/lib/book-search";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
@@ -15,6 +15,10 @@ export async function GET(request: Request) {
   if (q.trim().length < 2) return NextResponse.json({ results: [] });
 
   // Covers and ISBNs come from an edition in the reader's language (browser or iPhone setting).
-  const results = await searchBooks(q, 12, preferredLanguage(request.headers.get("accept-language")));
-  return NextResponse.json({ results }, { headers: { "Cache-Control": "private, max-age=300" } });
+  // Books the reader, their friends or clubs already have are tagged and kept as the one
+  // copy of their title, so everyone lands on the same book.
+  const results = await searchBooks(q, 12, preferredLanguage(request.headers.get("accept-language")), {
+    known: (candidates) => knownBooks(auth.supabase, auth.userId, candidates),
+  });
+  return NextResponse.json({ results }, { headers: { "Cache-Control": "private, max-age=60" } });
 }

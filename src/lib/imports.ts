@@ -134,7 +134,7 @@ async function matchRow(row: ImportRow, known: Set<string>, lang: string) {
   if (row.isbn13 || (row.sourceId && known.has(row.sourceId))) return { kind: "isbn" as MatchKind, candidate: null };
   try {
     const query = `${row.title} ${row.authors[0] ?? ""}`.trim();
-    return pickMatch(row, await searchBooks(query, 5, lang, { enrich: false }));
+    return pickMatch(row, await searchBooks(query, 5, lang, { enrich: false, crossCheck: false }));
   } catch {
     // Search down: keep the export's own details rather than lose the row.
     return { kind: "own" as MatchKind, candidate: null };

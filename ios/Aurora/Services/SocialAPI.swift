@@ -803,6 +803,17 @@ struct BookCandidate: Codable, Hashable, Identifiable {
     let isbn13: String?
     let openLibraryId: String?
     let googleBooksId: String?
+    /// Set by search when the book is already in Book Worms: your own shelf status.
+    var shelf: String? = nil
+    /// Set by search: how many people you can see (friends, club members) have it.
+    var knownReaders: Int? = nil
+
+    /// The tag a search result shows when it's already in Book Worms (knownLabel in src/domain/book-search.ts).
+    var knownLabel: String? {
+        if shelf != nil { return "In your Library" }
+        guard let n = knownReaders, n > 0 else { return nil }
+        return n == 1 ? "1 person you know has this" : "\(n) people you know have this"
+    }
 
     var id: String { [isbn13, openLibraryId, googleBooksId, title + authors.joined()].compactMap { $0 }.first ?? title }
 }
