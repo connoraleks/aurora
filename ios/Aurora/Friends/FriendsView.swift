@@ -4,6 +4,7 @@ import SwiftUI
 /// finding people, your friends, sent requests and blocked people.
 struct FriendsView: View {
     let api: AuroraAPI
+    @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @State private var overview = FriendsOverview()
     @State private var activity: [FriendActivity] = []
     @State private var readingNow: [ReadingNow] = []
@@ -41,6 +42,7 @@ struct FriendsView: View {
             .socialDestinations(api: api)
             .refreshable { await load() }
             .task { if !loaded { await load() } }
+            .task { notificationsModel?.seen(friends: true) }
             .task(id: query) { await search() }
             .errorAlert($error)
         }

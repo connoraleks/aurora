@@ -4,6 +4,8 @@ struct MainTabView: View {
     let api: AuroraAPI
     @Binding var incomingFile: URL?
     @State private var shelf: ShelfModel
+    @State private var notifications: NotificationsModel
+    private var push = PushRegistration.shared
     @State private var selection: Tab = .home
     @Environment(LibraryStore.self) private var library
     @Environment(DeepLinks.self) private var links
@@ -16,6 +18,7 @@ struct MainTabView: View {
         self.api = api
         _incomingFile = incomingFile
         _shelf = State(initialValue: ShelfModel(api: api))
+        _notifications = State(initialValue: NotificationsModel(api: api))
     }
 
     var body: some View {
@@ -28,12 +31,27 @@ struct MainTabView: View {
                 .tag(Tab.shelf)
             ClubsView(api: api)
                 .tabItem { Label("Clubs", systemImage: "person.3") }
+                .badge(notifications.badges.clubsTotal)
                 .tag(Tab.clubs)
             FriendsView(api: api)
                 .tabItem { Label("Friends", systemImage: "person.2") }
+                .badge(notifications.badges.friends)
                 .tag(Tab.friends)
         }
         .environment(shelf)
+        .environment(notifications)
+        // Notifications: the list and badges, this phone's push token, taps on a push.
+        .task {
+            await push.attach(api: api)
+            await notifications.loadProfanitySetting()
+            await notifications.refresh()
+        }
+        .onChange(of: push.received) { _, _ in Task { await notifications.refresh() } }
+        .onChange(of: push.openedPath, initial: true) { _, path in
+            guard let path else { return }
+            push.openedPath = nil
+            links.pending = .notification(path)
+        }
         .environment(\.auroraAPI, api)
         // New achievements are stamped on screen when the app opens or comes back.
         .achievementUnlocks(api: api, trigger: shelf.version)
@@ -52,7 +70,10 @@ struct MainTabView: View {
         .task(id: shelf.version) { await WidgetSync.update(shelf: shelf, library: library) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { Task { await WidgetSync.update(shelf: shelf, library: library) } }
-            if phase == .active { Task { await shelf.load() } }
+            if phase == .active {
+                Task { await shelf.load() }
+                Task { await notifications.refresh() }
+            }
         }
         .onChange(of: links.pending, initial: true) { _, route in
             switch route {
@@ -80,6 +101,14 @@ struct MainTabView: View {
             case .book:
                 // HomeView opens the book and clears the link.
                 selection = .home
+            case .notification(let path):
+                if AppNotification.destination(forPath: path) == .friends {
+                    selection = .friends
+                    links.pending = nil
+                } else {
+                    // HomeView pushes the screen and clears the link.
+                    selection = .home
+                }
             case nil:
                 break
             }

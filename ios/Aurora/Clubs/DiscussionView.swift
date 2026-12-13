@@ -7,6 +7,7 @@ struct DiscussionView: View {
     let api: AuroraAPI
     let clubId: UUID
     let clubBookId: UUID
+    @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @Environment(ShelfModel.self) private var shelf
     @State private var discussion: Discussion?
     @State private var isAdmin = false
@@ -57,6 +58,7 @@ struct DiscussionView: View {
             }
         }
         .task { await load() }
+        .task { notificationsModel?.seen(clubBook: clubBookId) }
         .refreshable { await load() }
         .sheet(item: $composing) { target in
             if let discussion {

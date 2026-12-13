@@ -1,0 +1,237 @@
+import SwiftUI
+import UserNotifications
+
+/// One notification: a dot when unread, the title, a muted line and a short age. At least
+/// 52pt tall.
+struct NotificationRow: View {
+    let notification: AppNotification
+    let filterProfanity: Bool
+
+    var body: some View {
+        let text = notification.text(filterProfanity: filterProfanity)
+        HStack(alignment: .top, spacing: 12) {
+            Circle()
+                .fill(notification.unread ? Theme.accent : .clear)
+                .frame(width: 8, height: 8)
+                .padding(.top, 6)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text.title)
+                    .font(.subheadline.weight(notification.unread ? .semibold : .regular))
+                    .foregroundStyle(notification.unread ? Theme.ink : Theme.inkMuted)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let body = text.body {
+                    Text(body)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkMuted)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(notification.age())
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(Theme.inkFaint)
+                .padding(.top, 2)
+        }
+        .frame(minHeight: 52, alignment: .top)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel((notification.unread ? "New: " : "") + text.title + (text.body.map { ". \($0)" } ?? ""))
+    }
+}
+
+/// Home's "New for you": unread notifications, newest first. Hidden when nothing is new.
+struct NewForYouCard: View {
+    @Environment(NotificationsModel.self) private var model
+    var open: (AppNotification) -> Void
+    var seeAll: () -> Void
+
+    var body: some View {
+        let unread = model.unreadItems
+        if !unread.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("New for you").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Button(unread.count > 5 ? "\(unread.count) new · see all" : "\(unread.count) new", action: seeAll)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkMuted)
+                }
+                ForEach(unread.prefix(5)) { n in
+                    Button { open(n) } label: { NotificationRow(notification: n, filterProfanity: model.filterProfanity) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .glassPanel(padding: 16)
+        }
+    }
+}
+
+/// Asks once, in context, before the system prompt.
+struct PushPromptCard: View {
+    @AppStorage("aurora.push.promptDismissed") private var dismissed = false
+    private var push = PushRegistration.shared
+
+    var body: some View {
+        if !dismissed && push.status == .notDetermined {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Hear about replies, meetings and friend requests", systemImage: "bell.badge")
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                Text("Club posts never include anything past where you are.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+                HStack {
+                    Button("Turn on notifications") { Task { await push.request() } }
+                        .buttonStyle(.pill)
+                    Button("Not now") { dismissed = true }
+                        .buttonStyle(.pillSecondary)
+                }
+            }
+            .glassPanel(padding: 16)
+        }
+    }
+}
+
+/// The bell on Home, with the unread count.
+struct NotificationBell: View {
+    @Environment(NotificationsModel.self) private var model
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: model.badges.unread > 0 ? "bell.badge" : "bell")
+                .font(.system(size: 18, weight: .medium))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Theme.accent, Theme.ink)
+                .frame(width: 42, height: 42)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.badges.unread > 0 ? "Notifications, \(model.badges.unread) unread" : "Notifications")
+    }
+}
+
+/// Every notification, newest first.
+struct NotificationsView: View {
+    @Environment(NotificationsModel.self) private var model
+    var open: (AppNotification) -> Void
+
+    var body: some View {
+        let unread = model.items.filter(\.unread)
+        let earlier = model.items.filter { !$0.unread }
+        List {
+            if model.loaded && model.items.isEmpty {
+                ContentUnavailableView(
+                    "Nothing yet",
+                    systemImage: "bell",
+                    description: Text("Replies, club posts you can read without spoilers, meetings, votes and friend requests show up here.")
+                )
+                .listRowBackground(Color.clear)
+            }
+            if !unread.isEmpty {
+                Section("New") { rows(unread) }
+            }
+            if !earlier.isEmpty {
+                Section("Earlier") { rows(earlier) }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(AmbientBackground())
+        .navigationTitle("Notifications")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !unread.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Mark all read") { model.markAllRead() }
+                }
+            }
+        }
+        .refreshable { await model.refresh() }
+        .task { await model.refresh() }
+    }
+
+    private func rows(_ items: [AppNotification]) -> some View {
+        ForEach(items) { n in
+            Button { open(n) } label: { NotificationRow(notification: n, filterProfanity: model.filterProfanity) }
+                .buttonStyle(.plain)
+                .listRowBackground(Theme.surface)
+                .swipeActions {
+                    if n.unread {
+                        Button("Read") { model.markRead(n) }.tint(Theme.accent)
+                    }
+                }
+        }
+    }
+}
+
+/// Settings → Notifications: the system permission, then push/email per group.
+struct NotificationSettingsSection: View {
+    let api: AuroraAPI
+    @State private var prefs = NotifyPrefs()
+    @State private var loaded = false
+    @State private var error: String?
+    private var push = PushRegistration.shared
+
+    init(api: AuroraAPI) {
+        self.api = api
+    }
+
+    var body: some View {
+        Section {
+            switch push.status {
+            case .notDetermined:
+                Button("Turn on notifications") { Task { await push.request() } }
+            case .denied:
+                Button("Allow notifications in iOS Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            default:
+                EmptyView()
+            }
+            ForEach(NotifyPrefs.categories, id: \.key) { category in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(category.label).foregroundStyle(Theme.ink)
+                    Text(category.hint).font(.footnote).foregroundStyle(Theme.inkMuted)
+                    HStack(spacing: 20) {
+                        Toggle("Push", isOn: binding(category.key, \.push)).fixedSize()
+                        Toggle("Email", isOn: binding(category.key, \.email)).fixedSize()
+                    }
+                    .font(.subheadline)
+                    .disabled(!loaded)
+                }
+                .padding(.vertical, 2)
+            }
+        } header: {
+            Text("Notifications")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Everything shows in the app (New for you on Home, and the bell). Push needs notifications allowed for Book Worms. Club posts never include anything past where you are.")
+                if let error { Text(error).foregroundStyle(Theme.danger) }
+            }
+        }
+        .task {
+            await push.refreshStatus()
+            if let stored = try? await api.notifyPrefs() { prefs = stored }
+            loaded = true
+        }
+    }
+
+    private func binding(_ key: String, _ channel: WritableKeyPath<NotifyPrefs.Channels, Bool>) -> Binding<Bool> {
+        Binding {
+            prefs.values[key]?[keyPath: channel] ?? false
+        } set: { on in
+            prefs.values[key]?[keyPath: channel] = on
+            let snapshot = prefs
+            Task {
+                do {
+                    try await api.saveNotifyPrefs(snapshot)
+                    error = nil
+                } catch {
+                    self.error = "Couldn't save that. Try again."
+                }
+            }
+        }
+    }
+}

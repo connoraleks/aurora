@@ -20,6 +20,9 @@ final class DeepLinks {
         case importBooks, findBook
         /// A club invite (bookworms.live/join/CODE): Clubs opens the join sheet with the code.
         case join(String)
+        /// A notification tapped (push): a website path such as /clubs/<id>/books/<id>.
+        /// Home opens the screen it points to.
+        case notification(String)
     }
 
     var pending: Route?
