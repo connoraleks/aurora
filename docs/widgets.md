@@ -1,6 +1,6 @@
 # iPhone widgets
 
-Aurora ships three widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`):
+Aurora ships these widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`):
 
 | Widget | Sizes | Shows | Tap opens |
 |---|---|---|---|
@@ -8,6 +8,11 @@ Aurora ships three widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`
 | Book and stats | Small, Medium, Large, Lock Screen inline + rectangular | Cover, title and % next to the streak, this week's pages or listening time, and the yearly goal as a count; Large adds a bar for each of the last seven days. For looking only: no buttons. Long-press → Edit Widget to pin one book. | The book; the stats open Stats on Medium and Large |
 | Reading goal | Small, Lock Screen circular | Yearly goal ring + streak | Stats |
 | Reading streak | Lock Screen circular + inline | Streak days; "read today" when it's at risk | Stats |
+
+Book and stats at every size and state, drawn from the widget's own code by
+`ios/scripts/render-widgets.sh` (large iPhone, then the smallest):
+[large](widgets/book-stats-large-phone.jpg), [small](widgets/book-stats-small-phone.jpg).
+Run the script again after changing the widget and replace the two images.
 
 Research, mockups and what comes next (book club, log progress, extra-large dashboard):
 project files `aurora/widgets/`.
