@@ -530,6 +530,24 @@ export async function saveReviewAction(_prev: FormState, formData: FormData): Pr
   return { ok: "Saved." };
 }
 
+/** Clear the reader's rating, review, moods and pace, leaving the book on their shelf. */
+export async function clearReviewAction(formData: FormData): Promise<FormState> {
+  const ids = z.object({ shelfId: z.uuid(), bookId: z.uuid() }).safeParse({
+    shelfId: formData.get("shelfId"),
+    bookId: formData.get("bookId"),
+  });
+  if (!ids.success) return { error: "Couldn't remove your review. Try again." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("user_books")
+    .update({ rating: null, review: null, review_has_spoilers: false, moods: [], pace: null })
+    .eq("id", ids.data.shelfId);
+  if (error) return { error: "Couldn't remove your review. Try again." };
+  revalidatePath(`/books/${ids.data.bookId}`);
+  revalidatePath("/shelf");
+  return { ok: "Removed." };
+}
+
 const catchUpSchema = z.object({
   bookId: z.uuid(),
   through: z.coerce.number().min(0).max(9999.99),

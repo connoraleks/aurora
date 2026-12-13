@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { Star } from "@/components/star-rating";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import { MAX_MOODS, MOODS, PACES, formatStars, type Mood, type Pace } from "@/domain/reviews";
 import { cn } from "@/lib/cn";
-import { saveReviewAction, type FormState } from "../actions";
+import { clearReviewAction, removeFromShelfAction, saveReviewAction, type FormState } from "../actions";
 
 export interface ReviewValues {
   rating: number | null;
@@ -51,16 +51,40 @@ export function RatingInput({ value, onChange }: { value: number | null; onChang
 }
 
 export function ReviewForm({ shelfId, bookId, initial }: { shelfId: string; bookId: string; initial: ReviewValues }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveReviewAction, {});
   const [rating, setRating] = useState(initial.rating);
   const [moods, setMoods] = useState<string[]>(initial.moods);
   const [pace, setPace] = useState<Pace | null>(initial.pace);
+  const [hasSaved, setHasSaved] = useState(
+    initial.rating != null || !!initial.review || initial.moods.length > 0 || initial.pace != null,
+  );
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
+    const res = await saveReviewAction(prev, fd);
+    if (res.ok) {
+      setHasSaved(
+        !!fd.get("rating") || !!String(fd.get("review") ?? "").trim() || fd.getAll("moods").length > 0 || !!fd.get("pace"),
+      );
+    }
+    return res;
+  }, {});
+
+  const onCleared = () => {
+    setRating(null);
+    setMoods([]);
+    setPace(null);
+    setHasSaved(false);
+    const form = formRef.current;
+    if (form) {
+      (form.elements.namedItem("review") as HTMLTextAreaElement).value = "";
+      (form.elements.namedItem("spoilers") as HTMLInputElement).checked = false;
+    }
+  };
 
   const toggleMood = (m: Mood) =>
     setMoods((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : cur.length >= MAX_MOODS ? cur : [...cur, m]));
 
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form ref={formRef} action={action} className="flex flex-col gap-6">
       <input type="hidden" name="shelfId" value={shelfId} />
       <input type="hidden" name="bookId" value={bookId} />
       <input type="hidden" name="rating" value={rating ?? ""} />
@@ -128,6 +152,64 @@ export function ReviewForm({ shelfId, bookId, initial }: { shelfId: string; book
         {state.ok && <span className="text-sm text-success">{state.ok}</span>}
         {state.error && <span className="text-sm text-danger">{state.error}</span>}
       </div>
+      {hasSaved && <RemoveReview shelfId={shelfId} bookId={bookId} onCleared={onCleared} />}
     </form>
+  );
+}
+
+/**
+ * "Remove rating and review", with a confirm step. The confirm also offers removing the
+ * whole book, for the reader who rated something they never read.
+ */
+function RemoveReview({ shelfId, bookId, onCleared }: { shelfId: string; bookId: string; onCleared: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const ids = () => {
+    const fd = new FormData();
+    fd.set("shelfId", shelfId);
+    fd.set("bookId", bookId);
+    return fd;
+  };
+  const clear = () =>
+    start(async () => {
+      const res = await clearReviewAction(ids());
+      if (res.error) setError(res.error);
+      else {
+        setConfirming(false);
+        onCleared();
+      }
+    });
+  const removeBook = () => start(() => removeFromShelfAction(ids()));
+
+  if (!confirming) {
+    return (
+      <div className="border-t border-line pt-4">
+        <button type="button" onClick={() => setConfirming(true)} className="text-sm font-medium text-danger hover:underline">
+          Remove rating and review
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div role="alertdialog" aria-label="Remove rating and review" className="flex flex-col gap-3 rounded-xl border border-line bg-surface-sunken p-4">
+      <p className="text-sm text-ink">Remove your rating, moods, pace and review for this book? The book stays in your library.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" variant="danger" disabled={pending} onClick={clear}>
+          {pending ? "Removing…" : "Remove rating and review"}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>
+          Cancel
+        </Button>
+      </div>
+      <p className="text-sm text-ink-muted">
+        Never read it?{" "}
+        <button type="button" disabled={pending} onClick={removeBook} className="font-medium text-danger hover:underline">
+          Remove the book from your library
+        </button>{" "}
+        instead. Its progress history goes too.
+      </p>
+      {error && <span className="text-sm text-danger">{error}</span>}
+    </div>
   );
 }
