@@ -22,4 +22,22 @@ enum AppearancePrefs {
         defaults.set(settings.backdropStyle, forKey: backdropStyleKey)
         defaults.set(settings.backdropIntensity, forKey: backdropIntensityKey)
     }
+
+    /// Sets the theme on every window, so sheets that are already open (Settings, your
+    /// profile) switch at once. `preferredColorScheme` at the root only reached the main
+    /// screen; open sheets kept the old theme until they were closed.
+    @MainActor
+    static func applyToWindows(theme: String) {
+        let style: UIUserInterfaceStyle = switch theme {
+        case "night": .dark
+        case "paper": .light
+        default: .unspecified
+        }
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows where window.overrideUserInterfaceStyle != style {
+                window.overrideUserInterfaceStyle = style
+            }
+        }
+    }
 }
