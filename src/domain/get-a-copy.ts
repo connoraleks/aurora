@@ -249,6 +249,9 @@ export const librivoxPage = (id: string) => `https://librivox.org/${id}`;
 /** The only places the iPhone app will download a free ebook from. */
 export const FREE_EBOOK_HOSTS = ["standardebooks.org", "www.gutenberg.org"] as const;
 
+/** "DRM-free" with a hyphen that doesn't break, so a narrow row never ends a line on "DRM-". */
+const DRM_FREE = "DRM\u2011free";
+
 const UNSURE_NOTE: CopyNote = {
   tone: "warn",
   lead: null,
@@ -295,7 +298,7 @@ export function getACopy(book: { title: string; authors: readonly string[]; isCo
     links: [
       link("bookshop", "Bookshop.org", "B", "Supports local bookshops", `https://bookshop.org/search?keywords=${q}`, ebookTag),
       link("kobo", "Kobo", "K", publisher ? "Download the EPUB after buying" : "Biggest catalogue", `https://www.kobo.com/search?query=${q}`, ebookTag),
-      link("ebooks_com", "eBooks.com", "e", "Labels DRM-free clearly", `https://www.ebooks.com/en-us/searchapp/searchresults.net?term=${q}`, ebookTag),
+      link("ebooks_com", "eBooks.com", "e", `Labels ${DRM_FREE} clearly`, `https://www.ebooks.com/en-us/searchapp/searchresults.net?term=${q}`, ebookTag),
     ],
   };
   const audiobooks: CopyGroup = {
@@ -303,7 +306,7 @@ export function getACopy(book: { title: string; authors: readonly string[]; isCo
     title: "Audiobook",
     purchase: true,
     note: null,
-    links: [link("libro_fm", "Libro.fm", "L", "Every audiobook is DRM-free", `https://libro.fm/search?q=${q}`, "drm_free")],
+    links: [link("libro_fm", "Libro.fm", "L", `Every audiobook is ${DRM_FREE}`, `https://libro.fm/search?q=${q}`, "drm_free")],
   };
   const free: CopyGroup = { key: "free", title: freeEbook ? "Also free" : "Free", purchase: false, note: null, links: freeLinks };
 
