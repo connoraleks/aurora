@@ -14,6 +14,9 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Discover" };
 
+// "Picked for you" is made after the response, which needs a little longer.
+export const maxDuration = 120;
+
 /** Genres most readers reach for, after the reader's own favourites. */
 const POPULAR = [
   "fantasy",

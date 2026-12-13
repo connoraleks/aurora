@@ -4,6 +4,9 @@ import { GENRES } from "@/domain/genres";
 import { loadDiscover } from "@/lib/discovery";
 import { authenticateRequest } from "@/lib/supabase/request";
 
+// "Picked for you" is made after the response, which needs a little longer.
+export const maxDuration = 120;
+
 /**
  * GET /api/v1/discover — the reader's suggestion rows for Library → Discover:
  * { rows: [{ id, title, note, items: [{ key, bookId, candidate, reason, people, rating, pages, moods,

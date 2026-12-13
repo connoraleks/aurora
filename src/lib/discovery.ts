@@ -21,6 +21,7 @@ import {
   skipsAhead,
   socialLine,
   withinTaste,
+  learnedLimits,
   type DiscoverFilters,
   type GoogleRating,
   type OpenLibraryWork,
@@ -29,10 +30,23 @@ import {
   type SuggestionRow,
 } from "@/domain/discovery";
 import { genre, genresFromSubjects } from "@/domain/genres";
+import {
+  parseSimilarWorks,
+  searchSubjects,
+  seriesFromEditions,
+  sharedNote,
+  shortTitle,
+  similarBooks,
+  similarQuery,
+  similarReason,
+  subjectProfile,
+} from "@/domain/similar";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
+import { loadPicks, schedulePicks } from "@/lib/picks";
 
 const TIMEOUT_MS = 5000;
 const DAY = 86_400;
+const MONTH = 30 * DAY;
 const ROW_SIZE = 12;
 
 async function getJson(url: string, revalidate = DAY): Promise<unknown> {
@@ -124,10 +138,11 @@ interface PeopleSignal {
   loved: { username: string; display_name: string; rating: number }[];
 }
 
-interface ShelfRow {
+export interface ShelfRow {
   id: string;
   status: string;
   rating: number | null;
+  moods: string[] | null;
   reviewed_at: string | null;
   updated_at: string;
   book: CatalogBook;
@@ -314,14 +329,14 @@ async function readerContext(supabase: SupabaseClient, userId: string) {
     ),
     supabase
       .from("user_books")
-      .select(`id, rating, status, reviewed_at, updated_at, book:books!inner(${CATALOG_COLUMNS})`)
+      .select(`id, rating, status, moods, reviewed_at, updated_at, book:books!inner(${CATALOG_COLUMNS})`)
       .eq("user_id", userId)
       .then(({ data }) => (data ?? []) as unknown as ShelfRow[]),
     supabase
       .from("discovery_dismissals")
-      .select("item_key, authors, until")
+      .select("item_key, title, authors, until, reason, genres, pages, created_at")
       .eq("user_id", userId)
-      .then(({ data }) => (data ?? []) as { item_key: string; authors: string[]; until: string | null }[]),
+      .then(({ data }) => (data ?? []) as Dismissal[]),
     loadTaste(supabase, userId),
   ]);
 
@@ -329,8 +344,22 @@ async function readerContext(supabase: SupabaseClient, userId: string) {
   const known = new Set<string>(dismissals.filter((d) => !d.until || d.until > now).map((d) => d.item_key));
   for (const e of shelf) keysFor(e.book.open_library_id, e.book.title, e.book.authors).forEach((k) => known.add(k));
   // "Not now" is about one book, so only "Not interested" counts toward muting an author.
-  const muted = mutedAuthors(dismissals.filter((d) => !d.until));
+  const never = dismissals.filter((d) => !d.until);
+  const muted = mutedAuthors(never);
+  // "Not this author" mutes them straight away.
+  for (const d of never) if (d.reason === "author" && d.authors[0]) muted.add(d.authors[0].toLowerCase().trim());
   const seen = new Set<string>();
+
+  // What the reader turned down: low ratings, books they gave up on, "Not my kind of book"
+  // and "Too long". Genres they keep turning down stay out of the outside rows.
+  const learned = learnedLimits(
+    shelf.map((e) => ({ status: e.status, rating: e.rating, genres: e.book.subjects ?? [] })),
+    never,
+    taste.genres,
+  );
+  const disliked = shelf
+    .filter((e) => e.status === "did_not_finish" || (e.rating !== null && e.rating <= 4))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 
   // How far the reader has got in each series (finished or reading).
   const seriesProgress = new Map<string, number>();
@@ -370,7 +399,130 @@ async function readerContext(supabase: SupabaseClient, userId: string) {
     return { ...s, social: socialLine(sig.wants, lovedOthers) };
   };
 
-  return { shelf, known, muted, seen, taste, seriesProgress, seriesInfo, signalByKey, annotate };
+  return {
+    shelf,
+    known,
+    muted,
+    seen,
+    taste,
+    learned,
+    disliked,
+    dismissals,
+    seriesProgress,
+    seriesInfo,
+    signalByKey,
+    annotate,
+  };
+}
+
+interface Dismissal {
+  item_key: string;
+  title: string | null;
+  authors: string[];
+  until: string | null;
+  reason: "genre" | "length" | "author" | null;
+  genres: string[] | null;
+  pages: number | null;
+  created_at: string;
+}
+
+type ReaderContext = Awaited<ReturnType<typeof readerContext>>;
+
+// ---------------------------------------------------------------------------
+// Similar books: shared specific subjects, not one broad genre
+// ---------------------------------------------------------------------------
+
+interface SeedBook {
+  title: string;
+  authors: string[];
+  open_library_id: string | null;
+}
+
+/** A book that seeds "Because you loved/read …". */
+type Favourite = SeedBook & {
+  id?: string;
+  subjects?: string[];
+  subjects_checked_at?: string | null;
+  verb: "loved" | "read";
+};
+
+const minLength = (a: number | null, b: number | null) => (a && b ? Math.min(a, b) : (a ?? b));
+
+const WORK_ID = /^OL\d+W$/;
+
+/** A book's raw Open Library subjects (for its specific ones), cached for a month. */
+async function rawSubjects(book: SeedBook): Promise<string[]> {
+  const q =
+    book.open_library_id && WORK_ID.test(book.open_library_id)
+      ? `key:/works/${book.open_library_id}`
+      : `title:"${book.title.replace(/"/g, "")}"${book.authors[0] ? ` author:"${book.authors[0].replace(/"/g, "")}"` : ""}`;
+  const json = await getJson(searchUrl(q, { limit: 1, fields: "key,subject" }), MONTH);
+  const doc = (json as { docs?: { key?: unknown; subject?: unknown }[] }).docs?.[0];
+  return Array.isArray(doc?.subject) ? doc.subject.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** The series and number Open Library's editions give a work, cached for a month. */
+async function editionSeries(workId: string) {
+  return seriesFromEditions(await getJson(`https://openlibrary.org/works/${workId}/editions.json?limit=30`, MONTH));
+}
+
+/** How many of the best matches get their series checked (one Open Library call each, cached). */
+const SERIES_CHECKS = 12;
+
+/**
+ * Books that share the specific things `seed` is about. Null when Open Library knows too
+ * little about the seed, so the caller falls back to the genre's best.
+ */
+async function similarTo(
+  seed: SeedBook,
+  ctx: Pick<ReaderContext, "seriesProgress">,
+  dislikedSubjects: Set<string>,
+): Promise<{ items: Suggestion[]; note: string } | null> {
+  const profile = subjectProfile(await rawSubjects(seed));
+  if (profile.specific.length < 2) return null;
+  // What the seed itself is about never counts against a match.
+  const disliked = new Set([...dislikedSubjects].filter((s) => !profile.specific.includes(s)));
+  const json = await getJson(searchUrl(similarQuery(searchSubjects(profile), profile.fiction), { limit: 100 }));
+  const seedId = seed.open_library_id && WORK_ID.test(seed.open_library_id) ? seed.open_library_id : null;
+  const matches = similarBooks(profile, parseSimilarWorks(json), {
+    exclude: new Set(seedId ? [seedId] : []),
+    disliked,
+  }).slice(0, 24);
+
+  // Later books in a series whose earlier ones the reader hasn't read: Open Library's
+  // editions say "The Expanse, Book 5" even when the title doesn't.
+  const series = await Promise.all(
+    matches.map((m, i) =>
+      i < SERIES_CHECKS && m.work.candidate.openLibraryId
+        ? quietly(editionSeries(m.work.candidate.openLibraryId), null, "edition series")
+        : Promise.resolve(null),
+    ),
+  );
+  const kept = matches.filter((_, i) => {
+    const s = series[i];
+    if (!s || s.position <= 1) return true;
+    const reached = ctx.seriesProgress.get(seriesKey(s.name));
+    return reached !== undefined && reached >= s.position - 1;
+  });
+  if (kept.length < 4) return null;
+
+  // The note names what most of the row shares.
+  const counts = new Map<string, number>();
+  for (const m of kept.slice(0, 12)) for (const s of m.shared) counts.set(s, (counts.get(s) ?? 0) + 1);
+  const common = [...counts].sort((a, b) => b[1] - a[1]).map(([s]) => s);
+  return {
+    items: kept.map((m) => fromWork(m.work, similarReason(m.shared, seed.title))),
+    note: sharedNote(common),
+  };
+}
+
+/** Specific subjects of the books the reader liked least lately, so matches on them sink. */
+async function dislikedSubjectsFor(ctx: Pick<ReaderContext, "disliked">): Promise<Set<string>> {
+  const out = new Set<string>();
+  const books = ctx.disliked.slice(0, 2).map((e) => e.book);
+  const lists = await Promise.all(books.map((b) => quietly(rawSubjects(b), [] as string[], "disliked subjects")));
+  for (const list of lists) for (const s of subjectProfile(list).specific) out.add(s);
+  return out;
 }
 
 /** The reader's "Tune your picks" answers. */
@@ -414,13 +566,17 @@ export async function loadDiscover(
     opts.quick ? Promise.resolve([] as ClubWantRow[]) : rpcRows<ClubWantRow>("club_wants", { p_limit: 20 }),
     readerContext(supabase, userId),
   ]);
-  const { shelf, known, muted, seen, taste, seriesProgress, seriesInfo, signalByKey, annotate } = ctx;
+  const { shelf, known, muted, seen, taste, learned, seriesProgress, seriesInfo, signalByKey, annotate } = ctx;
   const seed = `${userId}|${today()}`;
+  const maxPages = minLength(taste.maxPages, learned.maxPages);
+  // Genres the reader keeps turning down stay out of rows from outside sources;
+  // friends' and clubs' picks still show, since a person chose them.
+  const outsideAvoid = [...taste.avoidGenres, ...learned.avoid];
 
-  const tidy = (items: Suggestion[], mix = false): Suggestion[] => {
+  const tidy = (items: Suggestion[], mix = false, outside = true): Suggestion[] => {
     const allowed = items.filter(
       (s) =>
-        withinTaste(s, taste.avoidGenres, taste.maxPages) &&
+        withinTaste(s, outside ? outsideAvoid : taste.avoidGenres, maxPages) &&
         !skipsAhead(seriesHint(s.candidate.title, s.candidate.subtitle), seriesProgress) &&
         (!opts.filters || matchesFilters(s, opts.filters)),
     );
@@ -434,6 +590,7 @@ export async function loadDiscover(
   };
 
   const rows: SuggestionRow[] = [];
+  const usedGenres: string[] = [];
 
   // 1. Continue your series.
   if (!opts.quick || seriesInfo.size > 0) {
@@ -461,6 +618,11 @@ export async function loadDiscover(
       tidy(nexts.filter((n): n is Suggestion => !!n)),
     );
   }
+
+  // Picked for you: the reader's weekly Claude picks, made in the background (see src/lib/picks.ts).
+  const picked = await quietly(loadPicks(supabase, userId), null, "picks");
+  if (picked) pushRow(rows, "picked", picked.title, picked.note, tidy(picked.items));
+  if (!opts.quick) schedulePicks(userId);
 
   // 2. Read it together: books you want to read that friends want too. Already on your shelf.
   const together: Suggestion[] = [];
@@ -513,17 +675,18 @@ export async function loadDiscover(
       social: null,
     };
   });
-  pushRow(rows, "friends", "From your people", "Rated 4★ or more by friends and clubmates", tidy(friendItems));
+  pushRow(
+    rows,
+    "friends",
+    "From your people",
+    "Rated 4★ or more by friends and clubmates",
+    tidy(friendItems, false, false),
+  );
 
-  // 4. Because you loved … : the reader's favourites (shelf and taste setup), a different one first each day.
-  const favourites: {
-    id?: string;
-    title: string;
-    authors: string[];
-    open_library_id: string | null;
-    subjects?: string[];
-    subjects_checked_at?: string | null;
-  }[] = [
+  // 4. Because you loved … : books that share what the reader's favourites are about
+  // (Open Library's specific subjects), a different favourite first each day. Readers who
+  // don't rate get "Because you read …" from books they finished.
+  const favourites: Favourite[] = [
     ...shelf
       .filter((e) => (e.rating ?? 0) >= 8)
       .sort(
@@ -532,34 +695,59 @@ export async function loadDiscover(
           (b.reviewed_at ?? b.updated_at).localeCompare(a.reviewed_at ?? a.updated_at),
       )
       .slice(0, 6)
-      .map((e) => e.book),
-    ...taste.loved.map((c) => ({ title: c.title, authors: c.authors, open_library_id: c.openLibraryId })),
+      .map((e) => ({ ...e.book, verb: "loved" as const })),
+    ...taste.loved.map((c) => ({
+      title: c.title,
+      authors: c.authors,
+      open_library_id: c.openLibraryId,
+      verb: "loved" as const,
+    })),
   ];
-  const seeds: { title: string; genre: string }[] = [];
-  for (const f of dailyMix(favourites, seed, 4)) {
-    const genres = await quietly(genresFor(supabase, f), f.subjects ?? [], "subjects");
-    const g = genres.find((slug) => !seeds.some((s) => s.genre === slug) && !taste.avoidGenres.includes(slug));
-    if (g) seeds.push({ title: f.title, genre: g });
-    if (seeds.length >= (opts.quick ? 1 : 2)) break;
+  if (favourites.length < 2) {
+    favourites.push(
+      ...shelf
+        .filter((e) => e.status === "finished" && e.rating === null)
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+        .slice(0, 4)
+        .map((e) => ({ ...e.book, verb: "read" as const })),
+    );
   }
-  const lovedRows = await Promise.all(seeds.map((s) => quietly(bestInGenre(s.genre), [], `genre ${s.genre}`)));
-  seeds.forEach((s, i) => {
-    const label = genre(s.genre)?.label ?? s.genre;
+  const wantSeeds = opts.quick ? 1 : 2;
+  const picks = dailyMix(favourites, seed, 4);
+  const dislikedSubjects = opts.quick ? new Set<string>() : await dislikedSubjectsFor(ctx);
+  const seeds: string[] = [];
+  for (const f of picks) {
+    if (seeds.length >= wantSeeds) break;
+    const verb = f.verb === "read" ? "read" : "loved";
+    const similar = await quietly(similarTo(f, ctx, dislikedSubjects), null, `similar ${f.title}`);
+    if (similar) {
+      seeds.push(f.title);
+      pushRow(rows, "loved", `Because you ${verb} ${shortTitle(f.title)}`, similar.note, tidy(similar.items));
+      continue;
+    }
+    // Open Library knows too little about this one: fall back to the genre's best.
+    const genres = await quietly(genresFor(supabase, f), f.subjects ?? [], "subjects");
+    const g = genres.find((slug) => !outsideAvoid.includes(slug));
+    if (!g) continue;
+    const works = await quietly(bestInGenre(g), [], `genre ${g}`);
+    const label = genre(g)?.label ?? g;
+    seeds.push(f.title);
+    usedGenres.push(g);
     pushRow(
       rows,
       "loved",
-      `Because you loved ${s.title}`,
+      `Because you ${verb} ${shortTitle(f.title)}`,
       `Top-rated ${label.toLowerCase()} on Open Library`,
       tidy(
-        lovedRows[i].map((w) => fromWork(w, `${label}, like ${s.title}`)),
+        works.map((w) => fromWork(w, `${label}, like ${shortTitle(f.title)}`)),
         true,
       ),
     );
-  });
+  }
 
   // 5. Your genres: from the taste setup or the genre filter, when "Because you loved" doesn't cover them.
   const wanted = [...new Set([...(opts.filters?.genre ? [opts.filters.genre] : []), ...taste.genres])].filter(
-    (g) => !seeds.some((s) => s.genre === g),
+    (g) => !usedGenres.includes(g),
   );
   const genreSlugs = wanted.slice(0, opts.quick ? 1 : opts.filters?.genre ? 1 : 2);
   const genreRows = await Promise.all(genreSlugs.map((g) => quietly(bestInGenre(g), [], `genre ${g}`)));
@@ -590,7 +778,7 @@ export async function loadDiscover(
     genres: [],
     social: null,
   }));
-  pushRow(rows, "clubs", "Your clubs want these", "On 2 or more members' wishlists", tidy(clubItems));
+  pushRow(rows, "clubs", "Your clubs want these", "On 2 or more members' wishlists", tidy(clubItems, false, false));
 
   // 7. Trending.
   const trend = await quietly(trending(), [], "trending");
@@ -614,13 +802,14 @@ function socialNames(list: { display_name: string }[]) {
   return n.length <= 2 ? n.join(" and ") : `${n[0]}, ${n[1]} and ${n.length - 2} more`;
 }
 
-/** "More like this": the same author, then the same genre. */
+/** "More like this": books about the same things, then the same author. */
 export async function loadMoreLike(
   supabase: SupabaseClient,
   userId: string,
   ref: { bookId?: string | null; openLibraryId?: string | null; title: string; authors: string[] },
 ): Promise<SuggestionRow[]> {
-  const { known, muted, seen, taste, seriesProgress, annotate } = await readerContext(supabase, userId);
+  const ctx = await readerContext(supabase, userId);
+  const { known, muted, seen, taste, learned, seriesProgress, annotate } = ctx;
   keysFor(ref.openLibraryId, ref.title, ref.authors).forEach((k) => known.add(k));
 
   let catalog: CatalogBook | null = null;
@@ -634,18 +823,19 @@ export async function loadMoreLike(
   }
   const book = catalog ?? { title: ref.title, authors: ref.authors, open_library_id: ref.openLibraryId ?? null };
   const author = book.authors[0] ?? null;
-  const [genres, authorWorks] = await Promise.all([
-    quietly(genresFor(supabase, book), [], "subjects"),
+  const name = shortTitle(book.title);
+  const [similar, authorWorks] = await Promise.all([
+    dislikedSubjectsFor(ctx).then((d) => quietly(similarTo(book, ctx, d), null, `similar ${book.title}`)),
     author ? quietly(byAuthor(author), [], "author") : Promise.resolve([] as OpenLibraryWork[]),
   ]);
-  const g = genres.find((x) => !taste.avoidGenres.includes(x));
-  const genreWorks = g ? await quietly(bestInGenre(g), [], `genre ${g}`) : [];
 
+  const maxPages = minLength(taste.maxPages, learned.maxPages);
+  const avoid = [...taste.avoidGenres, ...learned.avoid];
   const tidy = (items: Suggestion[]) =>
     filterSuggestions(
       items.filter(
         (s) =>
-          withinTaste(s, taste.avoidGenres, taste.maxPages) &&
+          withinTaste(s, avoid, maxPages) &&
           !skipsAhead(seriesHint(s.candidate.title, s.candidate.subtitle), seriesProgress),
       ),
       known,
@@ -653,6 +843,24 @@ export async function loadMoreLike(
       seen,
     ).map(annotate);
   const rows: SuggestionRow[] = [];
+  if (similar) {
+    pushRow(rows, "more", `More like ${name}`, similar.note, tidy(capPerAuthor(similar.items)));
+  } else {
+    // Open Library knows too little about this book: the best of its genre instead.
+    const genres = await quietly(genresFor(supabase, book), [], "subjects");
+    const g = genres.find((x) => !avoid.includes(x));
+    if (g) {
+      const label = genre(g)?.label ?? g;
+      const works = await quietly(bestInGenre(g), [], `genre ${g}`);
+      pushRow(
+        rows,
+        "more",
+        `More ${label.toLowerCase()} like ${name}`,
+        "Top-rated on Open Library",
+        tidy(capPerAuthor(works.map((w) => fromWork(w, `${label}, like ${name}`)))),
+      );
+    }
+  }
   if (author)
     pushRow(
       rows,
@@ -661,16 +869,6 @@ export async function loadMoreLike(
       "Their best-rated books on Open Library",
       tidy(authorWorks.map((w) => fromWork(w, `Also by ${author}`))),
     );
-  if (g) {
-    const label = genre(g)?.label ?? g;
-    pushRow(
-      rows,
-      "more",
-      `More ${label.toLowerCase()} like ${book.title}`,
-      "Top-rated on Open Library",
-      tidy(capPerAuthor(genreWorks.map((w) => fromWork(w, `${label}, like ${book.title}`)))),
-    );
-  }
   await addOutsideRatings(rows);
   return rows;
 }

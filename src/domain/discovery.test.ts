@@ -7,6 +7,7 @@ import {
   filterSuggestions,
   friendsReason,
   keysFor,
+  learnedLimits,
   matchesFilters,
   matchKey,
   mutedAuthors,
@@ -287,5 +288,53 @@ describe("socialLine", () => {
       ),
     ).toBe("Maya and Jo loved it · Sam, Ava and 1 more want to read it");
     expect(socialLine([], [])).toBeNull();
+  });
+});
+
+describe("learnedLimits", () => {
+  const e = (status: string, rating: number | null, genres: string[]) => ({ status, rating, genres });
+
+  it("avoids a genre after two strikes that outweigh the likes", () => {
+    const shelf = [
+      e("did_not_finish", null, ["horror"]),
+      e("finished", 3, ["horror", "thriller"]),
+      e("finished", 9, ["thriller"]),
+    ];
+    expect(learnedLimits(shelf, [], []).avoid).toEqual(["horror"]);
+  });
+
+  it("forgives a genre the reader also loves, or picked themselves", () => {
+    const shelf = [
+      e("did_not_finish", null, ["fantasy"]),
+      e("finished", 4, ["fantasy"]),
+      e("finished", 10, ["fantasy"]),
+    ];
+    expect(learnedLimits(shelf, [], []).avoid).toEqual([]);
+    const hated = [e("did_not_finish", null, ["romance"]), e("finished", 2, ["romance"])];
+    expect(learnedLimits(hated, [], ["romance"]).avoid).toEqual([]);
+  });
+
+  it("counts unrated finished books as mild likes", () => {
+    const shelf = [
+      e("did_not_finish", null, ["mystery"]),
+      e("did_not_finish", null, ["mystery"]),
+      e("finished", null, ["mystery"]),
+      e("finished", null, ["mystery"]),
+    ];
+    expect(learnedLimits(shelf, [], []).avoid).toEqual([]);
+  });
+
+  it("learns from Not for me reasons", () => {
+    const limits = learnedLimits(
+      [e("finished", 4, ["horror"])],
+      [
+        { reason: "genre", genres: ["horror"] },
+        { reason: "length", pages: 720 },
+        { reason: "length", pages: 540 },
+        { reason: null, genres: ["romance"] },
+      ],
+      [],
+    );
+    expect(limits).toEqual({ avoid: ["horror"], maxPages: 539 });
   });
 });

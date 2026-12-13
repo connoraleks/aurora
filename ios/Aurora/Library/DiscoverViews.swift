@@ -181,12 +181,14 @@ struct DiscoverSection: View {
                             busy: busy.contains(item.key),
                             added: added.contains(item.key),
                             rounds: rounds,
+                            // Claude's picks carry a full sentence on why: a wider card shows it.
+                            wide: row.id == "picked",
                             onOpen: { open(item) },
                             onWant: { item.onShelf ? startReading(item) : want(item) },
                             onRead: { rating = item },
                             onMoreLike: { moreLike = item },
                             onSuggest: { suggest(item, to: $0) },
-                            onDismiss: { dismiss(item, later: $0) }
+                            onDismiss: { dismiss(item, as: $0) }
                         )
                     }
                 }
@@ -249,9 +251,9 @@ struct DiscoverSection: View {
         }
     }
 
-    private func dismiss(_ item: Suggestion, later: Bool) {
+    private func dismiss(_ item: Suggestion, as choice: DismissChoice) {
         withAnimation { remove(item) }
-        Task { await perform($error) { try await api.dismissSuggestion(item, later: later) } }
+        Task { await perform($error) { try await api.dismissSuggestion(item, as: choice) } }
     }
 
     private func show(_ text: String) {
@@ -316,19 +318,22 @@ struct SuggestionCardView: View {
     var busy = false
     var added = false
     var rounds: [OpenRound] = []
+    /// A wider card with room for a longer reason ("Picked for you").
+    var wide = false
     let onOpen: () -> Void
     let onWant: () -> Void
     var onRead: () -> Void = {}
     var onMoreLike: () -> Void = {}
     var onSuggest: (OpenRound) -> Void = { _ in }
-    let onDismiss: (_ later: Bool) -> Void
+    let onDismiss: (DismissChoice) -> Void
 
     private var c: BookCandidate { item.candidate }
+    private var width: CGFloat { wide ? 180 : 140 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button(action: onOpen) {
-                BookCoverView(title: c.title, author: c.authors.first, url: c.coverUrl.flatMap(URL.init), width: 140)
+                BookCoverView(title: c.title, author: c.authors.first, url: c.coverUrl.flatMap(URL.init), width: width)
                     .overlay(alignment: .topTrailing) {
                         if isNew {
                             Text("NEW")
@@ -358,7 +363,7 @@ struct SuggestionCardView: View {
             Text(item.reason)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Theme.accent)
-                .lineLimit(2)
+                .lineLimit(wide ? 4 : 2)
             if let social = item.social {
                 Text(social).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
             }
@@ -380,8 +385,17 @@ struct SuggestionCardView: View {
             .disabled(busy || added)
             HStack(spacing: 14) {
                 Menu {
-                    Button("Not interested", systemImage: "hand.thumbsdown") { onDismiss(false) }
-                    Button("Not now (hide for a month)", systemImage: "clock") { onDismiss(true) }
+                    Button("Not interested", systemImage: "hand.thumbsdown") { onDismiss(.notInterested) }
+                    if !item.genres.isEmpty {
+                        Button("Not my kind of book", systemImage: "books.vertical") { onDismiss(.notMyKind) }
+                    }
+                    if let pages = item.pageCount, pages >= 300 {
+                        Button("Too long (under \(pages) pages)", systemImage: "ruler") { onDismiss(.tooLong) }
+                    }
+                    if let author = c.authors.first {
+                        Button("Not \(author)", systemImage: "person.slash") { onDismiss(.notThisAuthor) }
+                    }
+                    Button("Not now (hide for a month)", systemImage: "clock") { onDismiss(.notNow) }
                 } label: {
                     Text("Not for me")
                 }
@@ -409,7 +423,7 @@ struct SuggestionCardView: View {
             .foregroundStyle(Theme.inkMuted)
             .padding(.leading, 4)
         }
-        .frame(width: 140, alignment: .leading)
+        .frame(width: width, alignment: .leading)
     }
 }
 

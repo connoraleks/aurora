@@ -65,6 +65,9 @@ struct Suggestion: Decodable, Identifiable, Hashable {
     }
 
     /// "320 pages · dark · tense"
+    /// Pages, from the suggestion or its book.
+    var pageCount: Int? { pages ?? candidate.pageCount }
+
     var detail: String? {
         let parts = [pages.map { "\($0) pages" }].compactMap { $0 } + moods
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
@@ -111,6 +114,21 @@ struct BookRatings: Decodable {
     let google: Google?
 
     var isEmpty: Bool { bookWorms == nil && openLibrary == nil && google == nil }
+}
+
+/// The choices under "Not for me".
+enum DismissChoice: Equatable {
+    case notInterested, notMyKind, tooLong, notThisAuthor, notNow
+
+    /// discovery_dismissals.reason
+    var reason: String? {
+        switch self {
+        case .notMyKind: return "genre"
+        case .tooLong: return "length"
+        case .notThisAuthor: return "author"
+        case .notInterested, .notNow: return nil
+        }
+    }
 }
 
 /// The fixed genre list, in step with src/domain/genres.ts and app.genre_slugs().
@@ -268,25 +286,44 @@ extension AuroraAPI {
 
     /// "Not for me". Not interested (`later` false): it never comes back, and two from one
     /// author mute them. Not now (`later` true): hidden for a month.
-    func dismissSuggestion(_ s: Suggestion, later: Bool = false) async throws {
+    /// "Not for me". A reason teaches Discover more (same as the website's
+    /// dismissSuggestionAction): "Not my kind of book" counts against the book's genres,
+    /// "Too long" sets a length limit, "Not this author" mutes the author straight away.
+    func dismissSuggestion(_ s: Suggestion, as choice: DismissChoice = .notInterested) async throws {
         struct Row: Encodable {
             let item_key: String
             let title: String
             let authors: [String]
             let until: String?
-            enum CodingKeys: String, CodingKey { case item_key, title, authors, until }
+            let reason: String?
+            let genres: [String]
+            let pages: Int?
+            enum CodingKeys: String, CodingKey { case item_key, title, authors, until, reason, genres, pages }
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encode(item_key, forKey: .item_key)
                 try c.encode(title, forKey: .title)
                 try c.encode(authors, forKey: .authors)
                 if let until { try c.encode(until, forKey: .until) } else { try c.encodeNil(forKey: .until) }
+                if let reason { try c.encode(reason, forKey: .reason) } else { try c.encodeNil(forKey: .reason) }
+                try c.encode(genres, forKey: .genres)
+                if let pages { try c.encode(pages, forKey: .pages) } else { try c.encodeNil(forKey: .pages) }
             }
         }
-        let until = later ? ISO8601DateFormatter().string(from: Date().addingTimeInterval(30 * 86_400)) : nil
+        let until = choice == .notNow
+            ? ISO8601DateFormatter().string(from: Date().addingTimeInterval(30 * 86_400)) : nil
+        let known = Set(Genres.all.map { $0.slug })
+        let row = Row(
+            item_key: s.key,
+            title: s.candidate.title,
+            authors: s.candidate.authors,
+            until: until,
+            reason: choice.reason,
+            genres: Array(s.genres.filter { known.contains($0) }.prefix(6)),
+            pages: choice == .tooLong ? s.pageCount : nil
+        )
         try await client.from("discovery_dismissals")
-            .upsert(Row(item_key: s.key, title: s.candidate.title, authors: s.candidate.authors, until: until),
-                    onConflict: "user_id,item_key", returning: .minimal)
+            .upsert(row, onConflict: "user_id,item_key", returning: .minimal)
             .execute()
     }
 

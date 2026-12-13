@@ -7,7 +7,7 @@ import { genresFromSubjects } from "./genres";
  * src/lib/discovery.ts.
  */
 
-export type RowId = "series" | "together" | "friends" | "loved" | "genre" | "clubs" | "trending" | "more";
+export type RowId = "series" | "together" | "picked" | "friends" | "loved" | "genre" | "clubs" | "trending" | "more";
 
 export interface OutsideRating {
   average: number;
@@ -385,4 +385,49 @@ export function socialLine(
     );
   if (wants.length) parts.push(`${names(wants)} ${wants.length === 1 ? "wants" : "want"} to read it`);
   return parts.length ? parts.join(" · ") : null;
+}
+
+// ---------------------------------------------------------------------------
+// Learning from what the reader turned down
+// ---------------------------------------------------------------------------
+
+export interface LearnedLimits {
+  /** Genres the reader keeps turning down: kept out of rows from outside sources. */
+  avoid: string[];
+  /** From "Too long": nothing longer than this. */
+  maxPages: number | null;
+}
+
+/**
+ * What a reader's shelf and "Not for me" answers say they don't want. A genre is avoided
+ * once it has two or more strikes (a DNF, a rating of 2★ or less, or "Not my kind of book")
+ * and more strikes than books in it they finished and liked. Genres the reader picked in
+ * "Tune your picks" are never avoided. An unrated finished book counts as a mild like.
+ */
+export function learnedLimits(
+  shelf: { status: string; rating: number | null; genres: string[] }[],
+  dismissals: { reason?: string | null; genres?: string[] | null; pages?: number | null }[],
+  chosen: string[],
+): LearnedLimits {
+  const strikes = new Map<string, number>();
+  const likes = new Map<string, number>();
+  const add = (m: Map<string, number>, gs: string[], n: number) => {
+    for (const g of new Set(gs)) m.set(g, (m.get(g) ?? 0) + n);
+  };
+  for (const e of shelf) {
+    if (e.status === "did_not_finish" || (e.rating !== null && e.rating <= 4)) add(strikes, e.genres, 1);
+    else if (e.status === "finished" || e.status === "reading") {
+      if (e.rating === null || e.rating >= 6) add(likes, e.genres, e.rating !== null && e.rating >= 8 ? 2 : 1);
+    }
+  }
+  for (const d of dismissals) if (d.reason === "genre") add(strikes, d.genres ?? [], 1);
+
+  const avoid = [...strikes]
+    .filter(([g, n]) => n >= 2 && n > (likes.get(g) ?? 0) && !chosen.includes(g))
+    .map(([g]) => g)
+    .sort();
+  const lengths = dismissals
+    .filter((d) => d.reason === "length" && typeof d.pages === "number" && d.pages >= 100)
+    .map((d) => (d.pages as number) - 1);
+  return { avoid, maxPages: lengths.length ? Math.min(...lengths) : null };
 }
