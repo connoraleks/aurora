@@ -4,7 +4,7 @@
  * file only says how each one reads. The iPhone app mirrors it in Achievements.swift.
  */
 
-export type AchievementCategory = "milestones" | "range" | "social" | "hidden";
+export type AchievementCategory = "milestones" | "range" | "social" | "competition" | "hidden";
 
 export interface AchievementCopy {
   name: string;
@@ -49,6 +49,16 @@ export const ACHIEVEMENTS: Record<string, AchievementCopy> = {
   recruiter: { name: "Recruiter", glyph: "✉", goal: () => "Invite someone who joins your club and shelves a book" },
   buddy_read: { name: "Buddy read", glyph: "⚯", goal: () => "Finish a book within a week of a friend" },
   founding_member: { name: "Founding member", glyph: "⌂", goal: () => "Join a club in its first month and stay a year" },
+  pace_setter: { name: "Pace setter", glyph: "➤", goal: () => "Be furthest along in the club read when the meeting starts" },
+  photo_finish: { name: "Photo finish", glyph: "◈", goal: () => "Finish a club read within an hour of another member" },
+  league_champion: {
+    name: "League champion",
+    glyph: "♚",
+    goal: (t) => (t === 1 ? "Finish a week on top of your friend league" : `Top your friend league for ${plural(t, "week")}`),
+  },
+  duelist: { name: "Duelist", glyph: "⚔", goal: (t) => (t === 1 ? "Win a duel" : `Win ${plural(t, "duel")}`) },
+  good_sport: { name: "Good sport", glyph: "☺", goal: () => "Lose 5 duels and challenge someone again" },
+  quest_party: { name: "Quest party", glyph: "⚑", goal: (t) => (t === 1 ? "Help your club complete a quest" : `Help your club complete ${plural(t, "quest")}`) },
   night_owl: { name: "Night owl", glyph: "☾", goal: () => "Read between midnight and 4 am" },
   early_bird: { name: "Early bird", glyph: "☀", goal: () => "Read between 4 and 6 am" },
   weekend_binge: { name: "Weekend binge", glyph: "✺", goal: (t) => `Read ${n(t)} pages over one weekend` },
@@ -61,6 +71,7 @@ export const CATEGORY_TITLES: Record<AchievementCategory, string> = {
   milestones: "Milestones",
   range: "Range",
   social: "Friends and clubs",
+  competition: "Competition",
   hidden: "Surprises",
 };
 

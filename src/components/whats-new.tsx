@@ -15,6 +15,8 @@ const HREF: Record<WhatsNewTarget, string> = {
   import: "/shelf/import",
   "find-book": "/books/add",
   clubs: "/clubs",
+  friends: "/friends",
+  league: "/friends/league",
   stats: "/stats",
   settings: "/settings",
 };

@@ -12,7 +12,7 @@
  */
 
 /** Where an entry's button goes. Each platform maps these to its own screens. */
-export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "clubs", "stats", "settings"] as const;
+export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "clubs", "friends", "league", "stats", "settings"] as const;
 export type WhatsNewTarget = (typeof WHATS_NEW_TARGETS)[number];
 
 /** Icons both platforms can draw (SF Symbols on iPhone, line icons on the web). */
@@ -40,6 +40,30 @@ export type WhatsNewRelease = {
 };
 
 export const WHATS_NEW: WhatsNewRelease[] = [
+  {
+    id: "2026-12-13",
+    liveAt: "2026-12-13T09:00:00Z",
+    items: [
+      {
+        title: "A weekly league with friends",
+        how: "Join once, then see how your week of reading compares. Every format counts the same.",
+        icon: "chart",
+        action: { label: "Open the league", to: "league" },
+      },
+      {
+        title: "Duels",
+        how: "Challenge a friend to a week of reading, or race them through a book.",
+        icon: "bolt",
+        action: { label: "Challenge a friend", to: "league" },
+      },
+      {
+        title: "Club quests",
+        how: "Your club now reads toward a shared goal each month. Nothing to set up.",
+        icon: "people",
+        action: { label: "Your clubs", to: "clubs" },
+      },
+    ],
+  },
   {
     id: "2026-12-12",
     liveAt: "2026-12-12T23:40:00Z",
