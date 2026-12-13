@@ -310,6 +310,13 @@ struct SettingsView: View {
 
     /// Help, the rules, where the book data comes from, and (for the people who run Book
     /// Worms) the reports inbox on the website.
+    /// The Support page's "How Book Worms is paid for" section (store referral commissions).
+    private static var paidForURL: URL? {
+        var components = URLComponents(url: AppConfig.webURL.appending(path: "support"), resolvingAgainstBaseURL: false)
+        components?.fragment = "paid-for"
+        return components?.url
+    }
+
     private var aboutSection: some View {
         Section {
             if let operatorReports {
@@ -322,6 +329,9 @@ struct SettingsView: View {
             }
             Link("Help and support", destination: AppConfig.webURL.appending(path: "support"))
                 .task { operatorReports = await api.operatorOpenReports() }
+            if let paidFor = Self.paidForURL {
+                Link("How it's paid for", destination: paidFor)
+            }
             Link("Terms of Use", destination: AppConfig.webURL.appending(path: "terms"))
             Link("Privacy policy", destination: AppConfig.webURL.appending(path: "privacy"))
             NavigationLink("Book data credits") {

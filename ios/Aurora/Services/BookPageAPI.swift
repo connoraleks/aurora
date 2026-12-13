@@ -180,9 +180,10 @@ final class BookPageModel {
     }
 
     private func loadCopies(_ api: AuroraAPI, _ bookId: UUID) async {
-        async let allowed = CopyStorefront.allowsPurchaseLinks()
-        allCopies = try? await api.getACopy(bookId: bookId)
-        purchaseLinks = await allowed
+        // The storefront comes first: the website only adds referral codes for the US store.
+        let allowed = await CopyStorefront.allowsPurchaseLinks()
+        allCopies = try? await api.getACopy(bookId: bookId, usStorefront: allowed)
+        purchaseLinks = allowed
     }
 
     private func loadDetails(_ api: AuroraAPI, _ bookId: UUID) async {

@@ -4,9 +4,14 @@ import StoreKit
 extension AuroraAPI {
     /// The "Get a copy" card for a book, or nil when there is nothing to offer (a comic, say).
     /// The website looks the book up on Open Library the first time anyone opens it.
-    func getACopy(bookId: UUID) async throws -> GetACopy? {
+    /// `usStorefront` tells the website this phone is on the US App Store, where the shops and
+    /// the note about referral commissions show, so store links may carry referral codes.
+    func getACopy(bookId: UUID, usStorefront: Bool) async throws -> GetACopy? {
         struct Response: Decodable { let card: GetACopy? }
-        let data = try await webRequest("api/v1/books/\(bookId.uuidString.lowercased())/copies")
+        let data = try await webRequest(
+            "api/v1/books/\(bookId.uuidString.lowercased())/copies",
+            query: usStorefront ? [URLQueryItem(name: "storefront", value: "USA")] : []
+        )
         return try JSONDecoder().decode(Response.self, from: data).card
     }
 }
