@@ -1,0 +1,274 @@
+/**
+ * Notifications: kinds, settings groups and how each one reads.
+ *
+ * The database stores structured data (names, titles, a spoiler-safe snippet); this turns it
+ * into words for the in-app list, push and email, in the reader's own time zone and with
+ * their profanity filter. The iPhone app mirrors this in ios/Aurora/Notifications/AppNotification.swift.
+ */
+import { formatMeetingTime } from "./meetings";
+import { displayText } from "./moderation";
+
+export const NOTIFICATION_KINDS = [
+  "friend_request",
+  "friend_accepted",
+  "reply",
+  "discussion",
+  "meeting_new",
+  "meeting_changed",
+  "meeting_cancelled",
+  "meeting_reminder",
+  "round_nominating",
+  "round_voting",
+  "poll",
+  "club_read",
+  "member_joined",
+  "cheer",
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+/** The groups people switch on and off in Settings → Notifications. */
+export const NOTIFY_CATEGORIES = ["replies", "discussion", "meetings", "clubs", "friends", "cheers"] as const;
+export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
+export type NotifyChannel = "push" | "email";
+export type NotifyPrefs = Record<NotifyCategory, Record<NotifyChannel, boolean>>;
+
+export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: string }> = {
+  replies: { label: "Replies to you", hint: "When someone answers your comment." },
+  discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
+  meetings: { label: "Meetings", hint: "New, moved and cancelled meetings, and a reminder the day before." },
+  clubs: { label: "Club news", hint: "Votes, polls, the next club read, and new members (for admins)." },
+  friends: { label: "Friends", hint: "Friend requests, and when someone accepts yours." },
+  cheers: { label: "Cheers", hint: "When friends cheer your reading." },
+};
+
+/**
+ * Push for everything but cheers (one per thread until you've read it); email only for what's
+ * worth an email: replies, meetings and friend requests. Everything always shows in the app.
+ */
+export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = {
+  replies: { push: true, email: true },
+  discussion: { push: true, email: false },
+  meetings: { push: true, email: true },
+  clubs: { push: true, email: false },
+  friends: { push: true, email: true },
+  cheers: { push: false, email: false },
+};
+
+export function categoryOf(kind: string): NotifyCategory {
+  if (kind === "reply") return "replies";
+  if (kind === "discussion") return "discussion";
+  if (kind.startsWith("meeting_")) return "meetings";
+  if (kind === "friend_request" || kind === "friend_accepted") return "friends";
+  if (kind === "cheer") return "cheers";
+  return "clubs";
+}
+
+/** Stored settings (any shape) merged over the defaults. */
+export function notifyPrefs(stored: unknown): NotifyPrefs {
+  const out = structuredClone(DEFAULT_NOTIFY_PREFS);
+  if (!stored || typeof stored !== "object") return out;
+  for (const category of NOTIFY_CATEGORIES) {
+    const entry = (stored as Record<string, unknown>)[category];
+    if (!entry || typeof entry !== "object") continue;
+    for (const channel of ["push", "email"] as const) {
+      const value = (entry as Record<string, unknown>)[channel];
+      if (typeof value === "boolean") out[category][channel] = value;
+    }
+  }
+  return out;
+}
+
+export function wants(prefs: NotifyPrefs, kind: string, channel: NotifyChannel): boolean {
+  return prefs[categoryOf(kind)][channel];
+}
+
+export interface NotificationRow {
+  id: string;
+  kind: NotificationKind | string;
+  club_id: string | null;
+  subject_id: string | null;
+  data: NotificationData;
+  created_at: string;
+  updated_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationData {
+  actor_name?: string;
+  actor_ids?: string[];
+  count?: number;
+  username?: string;
+  club_name?: string;
+  book_title?: string;
+  book_id?: string;
+  club_book_id?: string;
+  comment_id?: string;
+  snippet?: string;
+  anchor_label?: string | null;
+  meeting_id?: string;
+  title?: string;
+  starts_at?: string;
+  timezone?: string;
+  location?: string | null;
+  round_title?: string;
+  nominations_per_member?: number;
+  question?: string;
+  status?: string;
+  from_vote?: boolean;
+  emoji?: string;
+}
+
+export interface DescribeOptions {
+  /** The reader's time zone for meeting times; falls back to the organiser's. */
+  timeZone?: string | null;
+  filterProfanity?: boolean;
+}
+
+export interface NotificationText {
+  title: string;
+  body: string | null;
+  /** Where tapping it goes (a path on the website; the app maps it to a screen). */
+  href: string;
+}
+
+const CHEER_EMOJI: Record<string, string> = { clap: "👏", fire: "🔥", party: "🎉" };
+
+function others(n: number): string {
+  return n === 1 ? "1 other" : `${n} others`;
+}
+
+function people(data: NotificationData): number {
+  return Math.max(1, data.actor_ids?.length ?? 1);
+}
+
+function meetingWhen(data: NotificationData, opts: DescribeOptions): string | null {
+  if (!data.starts_at) return null;
+  const zone = opts.timeZone || data.timezone || "UTC";
+  try {
+    return formatMeetingTime(data.starts_at, zone, { withZone: !opts.timeZone });
+  } catch {
+    return formatMeetingTime(data.starts_at, "UTC", { withZone: true });
+  }
+}
+
+export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id" | "subject_id" | "data">, opts: DescribeOptions = {}): NotificationText {
+  const d = n.data ?? {};
+  const filter = opts.filterProfanity ?? true;
+  const actor = d.actor_name ?? "Someone";
+  const club = d.club_name ?? "your club";
+  const book = d.book_title ?? "the book";
+  const count = d.count ?? 1;
+  const clubPath = n.club_id ? `/clubs/${n.club_id}` : "/clubs";
+  const snippet = d.snippet ? displayText(d.snippet, filter) : null;
+  const discussionPath = d.club_book_id ? `${clubPath}/books/${d.club_book_id}` : clubPath;
+  const commentPath = d.comment_id ? `${discussionPath}#comment-${d.comment_id}` : discussionPath;
+
+  switch (n.kind) {
+    case "friend_request":
+      return { title: `${actor} sent you a friend request`, body: null, href: "/friends" };
+    case "friend_accepted":
+      return { title: `${actor} accepted your friend request`, body: null, href: d.username ? `/people/${d.username}` : "/friends" };
+    case "reply":
+      return { title: `${actor} replied to you about ${book}`, body: snippet, href: commentPath };
+    case "discussion": {
+      const who = people(d);
+      const title =
+        count <= 1
+          ? `${actor} posted about ${book}`
+          : who === 1
+            ? `${actor} posted ${count} times about ${book}`
+            : `${actor} and ${others(who - 1)} posted about ${book}`;
+      return { title, body: snippet ? `${club}: ${snippet}` : club, href: count <= 1 ? commentPath : discussionPath };
+    }
+    case "meeting_new":
+    case "meeting_changed":
+    case "meeting_reminder": {
+      const when = meetingWhen(d, opts);
+      const where = d.location ? ` · ${d.location}` : "";
+      const name = d.title ?? "Meeting";
+      const title =
+        n.kind === "meeting_new"
+          ? `New meeting in ${club}: ${name}`
+          : n.kind === "meeting_changed"
+            ? `${name} has changed`
+            : `Coming up: ${name}`;
+      return {
+        title,
+        body: when ? `${when}${where}` : club,
+        href: d.meeting_id ? `${clubPath}/meetings/${d.meeting_id}` : `${clubPath}/meetings`,
+      };
+    }
+    case "meeting_cancelled": {
+      const when = meetingWhen(d, opts);
+      return { title: `${d.title ?? "A meeting"} was cancelled`, body: when ? `${club} · was ${when}` : club, href: `${clubPath}/meetings` };
+    }
+    case "round_nominating": {
+      const per = d.nominations_per_member;
+      return {
+        title: `Nominations are open in ${club}`,
+        body: `${d.round_title ?? "Next book"}${per ? `: suggest up to ${per} book${per === 1 ? "" : "s"}` : ""}`,
+        href: `${clubPath}/vote`,
+      };
+    }
+    case "round_voting":
+      return { title: `Voting is open in ${club}`, body: d.round_title ?? null, href: `${clubPath}/vote` };
+    case "poll":
+      return { title: `${actor} started a poll in ${club}`, body: d.question ? displayText(d.question, filter) : null, href: `${clubPath}/polls` };
+    case "club_read": {
+      const title = d.from_vote
+        ? `${book} won the vote in ${club}`
+        : d.status === "current"
+          ? `${club} is now reading ${book}`
+          : `${club} added ${book} to its reading list`;
+      return { title, body: null, href: discussionPath };
+    }
+    case "member_joined": {
+      const who = people(d);
+      return {
+        title: who <= 1 ? `${actor} joined ${club}` : `${actor} and ${others(who - 1)} joined ${club}`,
+        body: null,
+        href: who <= 1 && d.username ? `/people/${d.username}` : clubPath,
+      };
+    }
+    case "cheer": {
+      const who = people(d);
+      const emoji = d.emoji ? `${CHEER_EMOJI[d.emoji] ?? ""} ` : "";
+      return {
+        title: who <= 1 ? `${emoji}${actor} cheered your reading` : `${emoji}${actor} and ${others(who - 1)} cheered your reading`,
+        body: d.book_title ?? null,
+        href: d.book_id ? `/books/${d.book_id}` : "/home",
+      };
+    }
+    default:
+      return { title: "Something new in Book Worms", body: null, href: "/notifications" };
+  }
+}
+
+/** "now", "5m", "2h", "3d", "4w" — the list's short age. */
+export function shortAge(iso: string, now: number = Date.now()): string {
+  const minutes = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+  return `${Math.floor(days / 7)}w`;
+}
+
+export interface NotificationItem extends NotificationText {
+  id: string;
+  kind: string;
+  age: string;
+  unread: boolean;
+}
+
+export function toItems(rows: NotificationRow[], opts: DescribeOptions = {}, now: number = Date.now()): NotificationItem[] {
+  return rows.map((n) => ({
+    ...describeNotification(n, opts),
+    id: n.id,
+    kind: n.kind,
+    age: shortAge(n.updated_at, now),
+    unread: !n.read_at,
+  }));
+}
