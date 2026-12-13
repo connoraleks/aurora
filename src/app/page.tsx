@@ -27,6 +27,8 @@ const extras = [
 
 /** Public link for the External TestFlight group. */
 const TESTFLIGHT_URL = "https://testflight.apple.com/join/NC51s9KG";
+/** Apple's TestFlight app in the App Store. */
+const TESTFLIGHT_APP_URL = "https://apps.apple.com/app/testflight/id899247664";
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="text-aurora text-xs font-semibold tracking-[0.16em] uppercase">{children}</p>;
@@ -247,8 +249,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           </div>
           <ol className="flex flex-col gap-3">
             {[
-              { title: "Install TestFlight", body: "Get Apple’s free TestFlight app from the App Store." },
-              { title: "Open the invite on your iPhone", body: "Tap “Join the beta on TestFlight” above, then tap Accept in TestFlight." },
+              { title: "Install TestFlight", body: "Get Apple’s free TestFlight app from the App Store.", href: TESTFLIGHT_APP_URL, link: "Open TestFlight in the App Store" },
+              { title: "Open the invite on your iPhone", body: "Tap “Join the beta on TestFlight”, then tap Accept in TestFlight.", href: TESTFLIGHT_URL, link: "Open the Book Worms invite" },
               { title: "Install Book Worms", body: "Tap Install, open the app and sign in with your Book Worms account." },
               { title: "Turn on Automatic Updates", body: "On Book Worms’ page in TestFlight, switch on Automatic Updates so new versions install on their own." },
             ].map((step, i) => (
@@ -259,6 +261,11 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
                 <div className="flex flex-col gap-1">
                   <h3 className="font-semibold text-ink">{step.title}</h3>
                   <p className="text-sm text-ink-muted">{step.body}</p>
+                  {"href" in step && (
+                    <a href={step.href} className="text-sm font-semibold text-accent underline-offset-4 hover:underline">
+                      {step.link}
+                    </a>
+                  )}
                 </div>
               </li>
             ))}
