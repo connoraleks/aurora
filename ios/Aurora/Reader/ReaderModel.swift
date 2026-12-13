@@ -38,6 +38,8 @@ final class ReaderModel {
     private(set) var annotations: AnnotationStore?
     /// "Back to page 212" after a jump.
     private(set) var jumpBack = JumpBack()
+    /// A short confirmation after "Set my place here" ("Your place is now Chapter 51").
+    private(set) var placeNotice: String?
 
     struct VisibleText: Equatable {
         var chapter: Int
@@ -117,16 +119,17 @@ final class ReaderModel {
         }
     }
 
-    /// Where the book opens. When progress logged another way (an audiobook, say) is ahead of
-    /// this file, it opens there and the "Back to" pill offers the last page read in the app.
+    /// Where the book opens. When progress logged another way is ahead of this file (an
+    /// audiobook, say) or was set back by hand, it opens there and the "Back to" pill offers
+    /// the last page read in the app.
     private func resolveInitialPosition(book: LocalBook, session: BookSession) async -> Position {
         let saved = await savedPosition(book: book, session: session)
-        guard let ahead = book.syncedAheadPercent else { return saved }
-        library.update(bookId) { $0.syncedAheadPercent = nil }
+        guard let target = book.pendingShelfPercent else { return saved }
+        library.update(bookId) { $0.pendingShelfPercent = nil }
         await session.prepare()
-        guard let progress = session.progress, ahead > progress.percent(at: saved) + 1 else { return saved }
+        guard let progress = session.progress, abs(target - progress.percent(at: saved)) > 1 else { return saved }
         jumpBack.willJump(from: JumpBack.Place(position: saved, label: "your last page"))
-        return progress.position(atPercent: ahead)
+        return progress.position(atPercent: target)
     }
 
     /// Saved ReaderKit position → migrated Readium locator → the furthest synced or local
@@ -319,6 +322,46 @@ final class ReaderModel {
     }
 
     func dismissJumpBack() { jumpBack.clear() }
+
+    /// Whether "Set my place here" can share the place (the file is linked to the shelf).
+    var canSetPlace: Bool { syncer != nil && library.book(id: bookId)?.shelfEntryId != nil }
+
+    /// Makes the page on screen the reader's place, even when it's behind where they were:
+    /// saved here, and sent to their shelf, spoiler gate and clubs. Progress otherwise only
+    /// moves forward on its own, so this is how a reader who got marked too far along (or
+    /// peeked ahead) moves back.
+    func setPlaceHere() {
+        guard let position = lastPosition else { return }
+        if let progress = session?.progress { percent = progress.percent(at: position) }
+        browsing = BrowsingGuard()
+        jumpBack.clear()
+        let json = PositionCodec.encode(position)
+        let percent = percent
+        let chapter = chapter
+        library.update(bookId) {
+            $0.lastLocatorJSON = json
+            $0.percent = percent
+            $0.chapter = chapter
+            $0.pendingShelfPercent = nil
+        }
+        let place = chapter ?? "\(Int(percent.rounded(.down)))%"
+        Task {
+            do {
+                try await syncer?.setPlace()
+                showPlaceNotice("Your place is now \(place)")
+            } catch {
+                showPlaceNotice("Couldn't update your place. Try again when you're online.")
+            }
+        }
+    }
+
+    private func showPlaceNotice(_ text: String) {
+        placeNotice = text
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if placeNotice == text { placeNotice = nil }
+        }
+    }
 
     /// Where `percent` of the way through the book is, once every chapter is measured.
     func position(atPercent percent: Double) -> Position? {

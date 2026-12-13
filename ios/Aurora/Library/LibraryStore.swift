@@ -68,15 +68,37 @@ final class LibraryStore {
     /// Progress logged another way (an audiobook, a paper copy, another phone) that is ahead
     /// of a linked file: the reader opens there next time and offers the way back. Each new
     /// shelf value counts once, so rereading an earlier part doesn't keep jumping forward.
+    ///
+    /// Progress set back by hand (the shelf is behind what this file last sent) wins too:
+    /// the reader opens at the lower place, and syncing starts again from there. Without
+    /// this the file's own saved page, and its forward-only sync, put the reader straight
+    /// back where they were before they corrected it.
     func noteShelfProgress(_ entries: [ShelfEntry]) {
         for book in books {
             guard let entryId = book.shelfEntryId, let entry = entries.first(where: { $0.id == entryId }) else { continue }
             let shelfPercent = entry.progressPercent
+            let shelfUpdatedAt = Timestamp.date(entry.updatedAt)
+            if ShelfProgressNote.isSetBack(
+                shelfPercent: shelfPercent,
+                shelfUpdatedAt: shelfUpdatedAt,
+                localPercent: book.percent,
+                lastSyncedPercent: book.lastSyncedPercent,
+                lastSyncedAt: book.lastSyncedAt
+            ) {
+                update(book.id) {
+                    $0.lastNotedShelfPercent = shelfPercent
+                    $0.pendingShelfPercent = shelfPercent
+                    $0.lastSyncedPercent = shelfPercent
+                    $0.lastSyncedAt = shelfUpdatedAt
+                    $0.percent = shelfPercent
+                }
+                continue
+            }
             guard shelfPercent != book.lastNotedShelfPercent else { continue }
             let ahead = shelfPercent > max(book.percent, book.lastSyncedPercent ?? 0) + 1
             update(book.id) {
                 $0.lastNotedShelfPercent = shelfPercent
-                if ahead { $0.syncedAheadPercent = shelfPercent }
+                if ahead { $0.pendingShelfPercent = shelfPercent }
             }
         }
     }

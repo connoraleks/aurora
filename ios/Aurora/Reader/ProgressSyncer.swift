@@ -20,7 +20,7 @@ final class ProgressSyncer {
 
     /// Call after every location change; it decides whether to send.
     func positionChanged(force: Bool = false) {
-        guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
+        guard let book = library.book(id: bookId), book.shelfEntryId != nil else { return }
         guard !inFlight else { return }
         guard policy.shouldSync(
             percent: book.percent,
@@ -28,6 +28,25 @@ final class ProgressSyncer {
             lastSyncedAt: book.lastSyncedAt,
             force: force
         ) else { return }
+        send()
+    }
+
+    /// "Set my place here": sends the current page even when it's behind what was synced,
+    /// so the reader can move their progress (and spoiler gate) back on purpose.
+    func setPlace() async throws {
+        guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
+        let percent = book.percent
+        try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: book.chapter)
+        lastError = nil
+        library.update(bookId) {
+            $0.lastSyncedPercent = percent
+            $0.lastSyncedAt = Date()
+            $0.lastNotedShelfPercent = percent
+        }
+    }
+
+    private func send() {
+        guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
 
         let percent = book.percent
         let chapter = book.chapter
