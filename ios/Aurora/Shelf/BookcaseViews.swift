@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Books as a bookcase: sections of covers standing on shelves, or a list. Used for the
 /// reader's own Library tab and for profiles (what friends see). `route` says where a tap goes.
@@ -18,12 +19,13 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// The reader's own shelf entry behind an item, for the long-press book menu (nil on
     /// someone else's bookcase: no menu).
     var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
-    /// A book dropped on another (your Library): rearrange (Custom order), stack (`held`: it
-    /// hovered there a moment first, like iPhone folders) or move to that section.
-    var dropOnBook: ((_ target: Item, _ section: Bookcase.Section<Item>, _ urls: [URL], _ held: Bool) -> Bool)?
-    /// Which sections' books take drops, and whether holding over one stacks.
+    /// A book dropped on another (your Library): on the middle of the cover it stacks with it
+    /// (where stacking applies); near an edge it goes before or after it (Custom order). From
+    /// another section it moves to that section.
+    var dropOnBook: ((_ target: Item, _ section: Bookcase.Section<Item>, _ urls: [URL], _ intent: BookDropIntent) -> Void)?
+    /// Which sections' books take drops, and where dropping on the middle of a cover stacks.
     var takesBookDrops: (Bookcase.Section<Item>) -> Bool = { _ in true }
-    var holdToStack: (Bookcase.Section<Item>) -> Bool = { _ in false }
+    var canStack: (Bookcase.Section<Item>) -> Bool = { _ in false }
     /// Your Library: a section's tiles with stacks folded in (nil: books only).
     var stackItems: ((Bookcase.Section<Item>) -> [Bookcase.SectionItem<Item>])?
     /// A book dropped on a stack tile: add it.
@@ -124,8 +126,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 .buttonStyle(.plain)
                 .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
                 .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
-                .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), holdToStack: holdToStack(section)) { urls, held in
-                    dropOnBook?(item, section, urls, held) ?? false
+                .modifier(BookDropTarget(enabled: dropOnBook != nil && takesBookDrops(section), canStack: canStack(section),
+                                         vertical: layout == .list) { urls, intent in
+                    dropOnBook?(item, section, urls, intent)
                 })
         }
     }
@@ -189,88 +192,110 @@ private struct SelectionMark: View {
 /// Opens one stack of your Library (StackView).
 struct StackRoute: Hashable { let id: UUID }
 
-/// How long a cover must hover over another before letting go stacks them (iPhone folders).
-private let holdToStackDelay: Duration = .milliseconds(700)
+/// Where a book dropped on another goes: stacked with it, or just before or after it.
+enum BookDropIntent: Equatable { case stack, before, after }
 
-/// A cover (or row) that takes another book dropped on it: a quick drop rearranges (a bar
-/// on its leading edge); holding there a moment lifts it to stack the two.
+extension BookDropIntent {
+    /// Only the direct center of a cover stacks (where stacking applies): the middle 30% across
+    /// and middle half down. Anywhere else places the book before or after it, by side, so
+    /// rearranging has wide margins. Rows in a list split top and bottom, stacking in the
+    /// middle third. `x` and `y` are fractions of the target's size. Mirrors dropIntent in
+    /// src/domain/bookcase.ts.
+    static func at(x: CGFloat, y: CGFloat, vertical: Bool, canStack: Bool) -> BookDropIntent {
+        if vertical {
+            if canStack && y > 1 / 3 && y < 2 / 3 { return .stack }
+            return y < 0.5 ? .before : .after
+        }
+        if canStack && x > 0.35 && x < 0.65 && y > 0.25 && y < 0.75 { return .stack }
+        return x < 0.5 ? .before : .after
+    }
+}
+
+/// A cover (or row) that takes another book dropped on it. While a book hovers, it shows
+/// what letting go will do: a bar on the side it will go (rearrange), or an outline around
+/// the cover with it lifted (stack, on the middle of the cover).
 private struct BookDropTarget: ViewModifier {
     let enabled: Bool
-    let holdToStack: Bool
-    let drop: ([URL], _ held: Bool) -> Bool
-    @State private var targeted = false
-    @State private var held = false
-    @State private var holdTask: Task<Void, Never>?
-    @State private var releaseTask: Task<Void, Never>?
+    let canStack: Bool
+    /// List rows: top half before, bottom half after (and the middle stacks).
+    let vertical: Bool
+    let drop: ([URL], BookDropIntent) -> Void
+    @State private var size: CGSize = .zero
+    @State private var intent: BookDropIntent?
 
     func body(content: Content) -> some View {
         if enabled {
             content
-                .overlay(alignment: .leading) {
-                    if targeted && !held {
-                        Capsule().fill(Theme.accent).frame(width: 4).offset(x: -9).padding(.vertical, 4)
-                            .transition(.opacity)
+                .background {
+                    GeometryReader { g in
+                        Color.clear
+                            .onAppear { size = g.size }
+                            .onChange(of: g.size) { _, new in size = new }
                     }
                 }
+                .overlay(alignment: vertical ? .top : .leading) {
+                    if intent == .before { bar.offset(x: vertical ? 0 : -9, y: vertical ? -2 : 0) }
+                }
+                .overlay(alignment: vertical ? .bottom : .trailing) {
+                    if intent == .after { bar.offset(x: vertical ? 0 : 9, y: vertical ? 2 : 0) }
+                }
                 .overlay {
-                    if held {
+                    if intent == .stack {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .strokeBorder(Theme.accent, lineWidth: 3)
                             .padding(-4)
                             .transition(.opacity)
                     }
                 }
-                .scaleEffect(held ? 1.08 : targeted ? 0.96 : 1)
-                .animation(.snappy(duration: 0.18), value: targeted)
-                .animation(.snappy(duration: 0.18), value: held)
-                .dropDestination(for: URL.self) { urls, _ in
-                    let wasHeld = held
-                    stopHold()
-                    return drop(urls, wasHeld)
-                } isTargeted: { on in
-                    targeted = on
-                    if on {
-                        releaseTask?.cancel()
-                        UISelectionFeedbackGenerator().selectionChanged()
-                        if holdToStack && !held { startHold() }
-                    } else {
-                        // iOS reports the drag leaving just before it calls the drop action, so a
-                        // held cover stays held a moment longer, or every drop would rearrange.
-                        holdTask?.cancel()
-                        holdTask = nil
-                        releaseSoon()
-                    }
-                }
+                .scaleEffect(intent == .stack ? 1.08 : 1)
+                .animation(.snappy(duration: 0.18), value: intent)
+                .onDrop(of: [.url], delegate: BookDropDelegate(
+                    intentAt: { point in
+                        guard size.width > 0, size.height > 0 else { return .after }
+                        return .at(x: point.x / size.width, y: point.y / size.height, vertical: vertical, canStack: canStack)
+                    },
+                    show: { new in
+                        if new != intent, new != nil { UISelectionFeedbackGenerator().selectionChanged() }
+                        intent = new
+                    },
+                    drop: drop
+                ))
         } else {
             content
         }
     }
 
-    private func startHold() {
-        holdTask?.cancel()
-        holdTask = Task { @MainActor in
-            try? await Task.sleep(for: holdToStackDelay)
-            guard !Task.isCancelled, targeted else { return }
-            held = true
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        }
+    private var bar: some View {
+        Capsule().fill(Theme.accent)
+            .frame(width: vertical ? nil : 4, height: vertical ? 3 : nil)
+            .padding(vertical ? .horizontal : .vertical, 4)
+            .transition(.opacity)
     }
+}
 
-    private func releaseSoon() {
-        releaseTask?.cancel()
-        releaseTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            held = false
-        }
+private struct BookDropDelegate: DropDelegate {
+    let intentAt: (CGPoint) -> BookDropIntent
+    let show: (BookDropIntent?) -> Void
+    let drop: ([URL], BookDropIntent) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.url]) }
+    func dropEntered(info: DropInfo) { show(intentAt(info.location)) }
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        show(intentAt(info.location))
+        return DropProposal(operation: .move)
     }
+    func dropExited(info: DropInfo) { show(nil) }
 
-    private func stopHold() {
-        holdTask?.cancel()
-        holdTask = nil
-        releaseTask?.cancel()
-        releaseTask = nil
-        held = false
+    func performDrop(info: DropInfo) -> Bool {
+        // Decided by where the book is let go, not by any state the exit may have cleared.
+        let intent = intentAt(info.location)
+        show(nil)
+        guard let provider = info.itemProviders(for: [.url]).first else { return false }
+        _ = provider.loadObject(ofClass: URL.self) { url, _ in
+            guard let url else { return }
+            Task { @MainActor in drop([url], intent) }
+        }
+        return true
     }
 }
 

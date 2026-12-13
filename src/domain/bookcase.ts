@@ -357,3 +357,21 @@ export function stackName(entries: readonly BookcaseEntry[]): string {
 export function librarySectionKey(e: Pick<BookcaseEntry, "status" | "finished_on">): string {
   return e.status === "finished" ? `finished-${e.finished_on ? e.finished_on.slice(0, 4) : "undated"}` : e.status;
 }
+
+export type DropIntent = "stack" | "before" | "after";
+
+/**
+ * Where a book dropped on another lands. Only the direct center of a cover stacks (where
+ * stacking applies): the middle 30% across and middle half down. Anywhere else places the
+ * book before or after it, by side, so rearranging has wide margins. Rows in a list split top
+ * and bottom, stacking in the middle third. `x` and `y` are fractions of the target's size.
+ * Mirrors BookDropIntent.at in ios/Aurora/Shelf/BookcaseViews.swift.
+ */
+export function dropIntent(x: number, y: number, vertical: boolean, canStack: boolean): DropIntent {
+  if (vertical) {
+    if (canStack && y > 1 / 3 && y < 2 / 3) return "stack";
+    return y < 0.5 ? "before" : "after";
+  }
+  if (canStack && x > 0.35 && x < 0.65 && y > 0.25 && y < 0.75) return "stack";
+  return x < 0.5 ? "before" : "after";
+}

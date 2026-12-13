@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, bookcaseSections, filterEntries, finishedByYear, parseSort, sectionDrop, sectionItems, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, bookcaseSections, dropIntent, filterEntries, finishedByYear, parseSort, sectionDrop, sectionItems, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -246,5 +246,24 @@ describe("stacks", () => {
     expect(stackName([e("a", null, ["X"], "Dune"), e("b", null, ["Y"], "Dune")])).toBe("Dune");
     expect(stackName([e("a", null, ["Ursula K. Le Guin"]), e("b", null, ["Ursula K. Le Guin"])])).toBe("Ursula K. Le Guin");
     expect(stackName([e("a", null, ["X"]), e("b", null, ["Y"])])).toBe("Stack");
+  });
+});
+
+describe("dropIntent", () => {
+  it("stacks only on the center of a cover", () => {
+    expect(dropIntent(0.5, 0.5, false, true)).toBe("stack");
+    expect(dropIntent(0.3, 0.5, false, true)).toBe("before");
+    expect(dropIntent(0.7, 0.5, false, true)).toBe("after");
+    expect(dropIntent(0.55, 0.1, false, true)).toBe("after");
+    expect(dropIntent(0.45, 0.9, false, true)).toBe("before");
+  });
+  it("never stacks where stacking doesn't apply", () => {
+    expect(dropIntent(0.5, 0.5, false, false)).toBe("after");
+    expect(dropIntent(0.5, 0.5, true, false)).toBe("after");
+  });
+  it("splits list rows top and bottom", () => {
+    expect(dropIntent(0.9, 0.2, true, true)).toBe("before");
+    expect(dropIntent(0.1, 0.5, true, true)).toBe("stack");
+    expect(dropIntent(0.1, 0.8, true, true)).toBe("after");
   });
 });

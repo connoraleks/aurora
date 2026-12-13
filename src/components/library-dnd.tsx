@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
 import {
   addBooksToShelfAction,
   moveBooksAction,
@@ -11,7 +11,7 @@ import {
   stackBooksAction,
   toggleShelfBookAction,
 } from "@/app/(app)/shelf/actions";
-import { sectionDrop, type BookcaseStatus, type SectionDrop } from "@/domain/bookcase";
+import { dropIntent, sectionDrop, type BookcaseStatus, type DropIntent, type SectionDrop } from "@/domain/bookcase";
 import { cn } from "@/lib/cn";
 
 /**
@@ -221,31 +221,36 @@ export interface Arrange {
   shelfId: string | null;
 }
 
-/** How long a cover must hover over another before letting go stacks them (iPhone folders). */
-const HOLD_TO_STACK_MS = 700;
-
 /** Whether two books sit in the same Library section, so they can be stacked. */
 function sameSection(lib: LibraryState, a: string | undefined, b: string): boolean {
   return !!a && a !== b && lib.sectionOf[a] != null && lib.sectionOf[a] === lib.sectionOf[b];
 }
 
+/** Where the pointer sits over a tile, as fractions of its size. */
+function pointerAt(e: React.DragEvent<HTMLElement>): { x: number; y: number } {
+  const r = e.currentTarget.getBoundingClientRect();
+  return { x: r.width ? (e.clientX - r.left) / r.width : 0.5, y: r.height ? (e.clientY - r.top) / r.height : 0.5 };
+}
+
 /**
  * Wraps one book tile: makes it draggable, a reorder target (Custom order), a stack target
- * (hold another cover over it, then let go), and selectable.
+ * (drop on the direct center of the cover), and selectable. While a book hovers, a bar shows
+ * the side it will land on, or an outline shows it will stack.
  */
 export function LibraryBook({
   book,
   arrange,
+  vertical = false,
   children,
 }: {
   book: DragBook;
   arrange?: Arrange | null;
+  /** A list row (top/bottom halves) rather than a cover (left/right). */
+  vertical?: boolean;
   children: React.ReactNode;
 }) {
   const lib = useLibrary();
-  const [over, setOver] = useState(false);
-  const [holding, setHolding] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [intent, setIntent] = useState<DropIntent | null>(null);
   const [, start] = useTransition();
   if (!lib) return <>{children}</>;
   const on = lib.selected.has(book.entryId);
@@ -253,18 +258,20 @@ export function LibraryBook({
   // another section passes through to this section, which moves it.
   const arranging = (entryId: string | undefined) => !!arrange && !!entryId && arrange.ids.includes(entryId);
   const stacking = (entryId: string | undefined) => sameSection(lib, entryId, book.entryId);
-  const stopHold = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    setHolding(false);
+  const intentFor = (e: React.DragEvent<HTMLElement>, entryId: string | undefined): DropIntent | null => {
+    const canStack = stacking(entryId);
+    if (!arranging(entryId) && !canStack) return null;
+    const { x, y } = pointerAt(e);
+    const it = dropIntent(x, y, vertical, canStack);
+    // Without Custom order, the edges do nothing; only the center (stack) does.
+    return it === "stack" || arranging(entryId) ? it : null;
   };
 
   return (
     <div
       className={cn(
         "relative transition",
-        over && !holding && "scale-95",
-        holding && "scale-110 rounded-xl ring-4 ring-accent/60",
+        intent === "stack" && "scale-105 rounded-xl ring-4 ring-accent/60",
         lib.selecting && !on && "opacity-60",
       )}
       onDragStart={(e) => {
@@ -277,26 +284,25 @@ export function LibraryBook({
       onDragOver={(e) => {
         const id = lib.dragging?.entryId;
         if (!e.dataTransfer.types.includes(MIME) || id === book.entryId) return;
-        const canStack = stacking(id);
-        if (!arranging(id) && !canStack) return;
+        if (!arranging(id) && !stacking(id)) return;
+        // A same-section book is handled here, never passed on to the section.
         e.preventDefault();
-        setOver(true);
-        if (canStack && !timer.current && !holding) timer.current = setTimeout(() => setHolding(true), HOLD_TO_STACK_MS);
+        const next = intentFor(e, id);
+        if (next !== intent) setIntent(next);
       }}
       onDragLeave={(e) => {
         if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-        setOver(false);
-        stopHold();
+        setIntent(null);
       }}
       onDrop={(e) => {
-        const held = holding;
-        setOver(false);
-        stopHold();
+        setIntent(null);
         const moved = readDrag(e);
         if (!moved || moved.entryId === book.entryId) return;
-        if (held && stacking(moved.entryId)) {
-          e.preventDefault();
-          lib.setDragging(null);
+        if (!arranging(moved.entryId) && !stacking(moved.entryId)) return;
+        e.preventDefault();
+        lib.setDragging(null);
+        const it = intentFor(e, moved.entryId);
+        if (it === "stack") {
           start(async () => {
             const { ok } = await stackBooksAction(
               form({ entryIds: JSON.stringify([book.entryId, moved.entryId]), stackId: book.stackId ?? "" }),
@@ -305,20 +311,11 @@ export function LibraryBook({
           });
           return;
         }
-        if (!arrange || !arranging(moved.entryId)) {
-          // Same section but no Custom order: nothing to do (and nothing for the section to do).
-          if (stacking(moved.entryId)) e.preventDefault();
-          return;
-        }
-        e.preventDefault();
-        lib.setDragging(null);
-        const order = arrange.ids;
-        const from = order.indexOf(moved.entryId);
-        const target = order.indexOf(book.entryId);
-        const next = order.filter((id) => id !== moved.entryId);
+        if (!it || !arrange) return;
+        const next = arrange.ids.filter((id) => id !== moved.entryId);
         const at = next.indexOf(book.entryId);
-        // Moving later lands after the book dropped on; moving earlier, before it.
-        next.splice(from < target ? at + 1 : at, 0, moved.entryId);
+        next.splice(it === "after" ? at + 1 : at, 0, moved.entryId);
+        if (next.every((id, i) => id === arrange.ids[i])) return;
         start(async () => {
           const { ok } = arrange.shelfId
             ? await reorderShelfBooksAction(form({ shelfId: arrange.shelfId, entryIds: JSON.stringify(next) }))
@@ -333,7 +330,17 @@ export function LibraryBook({
         lib.toggle(book.entryId);
       }}
     >
-      {over && !holding && <span aria-hidden className="absolute -left-2 top-1 bottom-1 w-1 rounded-full bg-accent" />}
+      {(intent === "before" || intent === "after") && (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute z-20 rounded-full bg-accent",
+            vertical
+              ? cn("left-1 right-1 h-1", intent === "before" ? "-top-1.5" : "-bottom-1.5")
+              : cn("top-1 bottom-1 w-1", intent === "before" ? "-left-2" : "-right-2"),
+          )}
+        />
+      )}
       {children}
       {lib.selecting && (
         <span

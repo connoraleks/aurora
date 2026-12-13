@@ -116,9 +116,9 @@ struct ShelfView: View {
                                              eager: shelf.entries.count <= 200, ownEntry: { $0 },
                                              // A search shows only part of a section, so its order can't be saved from there.
                                              // A search shows only part of a section, so nothing is arranged or stacked there.
-                                             dropOnBook: isFiltering ? nil : bookDrop(onto:in:_:held:),
+                                             dropOnBook: isFiltering ? nil : bookDrop(onto:in:_:intent:),
                                              takesBookDrops: { selectedShelf != nil ? shelfSort == .custom : Bookcase.sectionTakesDrops($0.id) },
-                                             holdToStack: { selectedShelf == nil && sort != .series && Bookcase.sectionTakesDrops($0.id) },
+                                             canStack: { selectedShelf == nil && sort != .series && Bookcase.sectionTakesDrops($0.id) },
                                              stackItems: stacking ? { Bookcase.sectionItems($0.entries, stackOf: shelf.stackOf, names: shelf.stackNames) } : nil,
                                              dropOnStack: stacking ? addToStack(_:_:) : nil,
                                              selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
@@ -429,30 +429,31 @@ struct ShelfView: View {
     /// Stacks show on your whole Library's status sections, not on a shelf or in a search.
     private var stacking: Bool { selectedShelf == nil && !isFiltering && sort != .series }
 
-    /// A book dropped on another. On your Library: from another section, it moves there; held
-    /// over the book a moment first, the two are stacked; otherwise, in Custom order, it takes
-    /// that book's place. On a custom shelf in Custom order it takes that book's place.
-    private func bookDrop(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], held: Bool) -> Bool {
+    /// A book dropped on another. On your Library: from another section, it moves there; on
+    /// the center of the cover, the two are stacked; near an edge, in Custom order, it goes
+    /// before or after that book. On a custom shelf in Custom order, before or after.
+    private func bookDrop(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], intent: BookDropIntent) {
         guard let moved = bookActions.entry(dropped: urls), moved.id != target.id else {
             bookActions.endDrag()
-            return false
+            return
         }
         if selectedShelf == nil {
             let key = { (e: ShelfEntry) in Bookcase.librarySectionKey(status: e.status, finishedOn: e.finishedOn) }
             guard key(moved) == key(target) else {
-                return bookActions.drop(urls, onSection: section.id, title: section.title)
+                _ = bookActions.drop(urls, onSection: section.id, title: section.title)
+                return
             }
-            if held {
+            if intent == .stack {
                 bookActions.endDrag()
                 Task { await bookActions.stack([target, moved], into: nil) }
-                return true
+                return
             }
             guard sort == .custom else {
                 bookActions.endDrag()
-                return true
+                return
             }
         }
-        return reorder(moved, onto: target, in: section)
+        reorder(moved, onto: target, after: intent == .after, in: section)
     }
 
     /// A book dropped on a stack tile: into the stack, if it's from the same section.
@@ -471,12 +472,12 @@ struct ShelfView: View {
         return true
     }
 
-    /// Custom order: the moved book takes the target's place in the section (or shelf).
-    private func reorder(_ moved: ShelfEntry, onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>) -> Bool {
+    /// Custom order: the moved book goes just before or after the target in the section (or shelf).
+    private func reorder(_ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) {
         let current = selectedShelf?.entryIds ?? section.entries.map(\.id)
         bookActions.endDrag()
-        guard current.contains(moved.id) else { return false }
-        let ids = Self.moving(moved.id, onto: target.id, in: current)
+        guard current.contains(moved.id) else { return }
+        let ids = Self.moving(moved.id, onto: target.id, after: after, in: current)
         if let c = selectedShelf {
             withAnimation(.snappy) { shelf.setOrder(of: c.id, entryIds: ids) }
             Haptics.success()
@@ -492,16 +493,14 @@ struct ShelfView: View {
                 if error != nil { await shelf.refresh() }
             }
         }
-        return true
     }
 
-    /// Moving later lands after the book dropped on; moving earlier, before it.
-    static func moving(_ moved: UUID, onto target: UUID, in order: [UUID]) -> [UUID] {
-        guard let from = order.firstIndex(of: moved), let targetIndex = order.firstIndex(of: target) else { return order }
-        var ids = order
-        ids.remove(at: from)
+    /// The order with `moved` placed just before or just after `target`.
+    static func moving(_ moved: UUID, onto target: UUID, after: Bool, in order: [UUID]) -> [UUID] {
+        guard order.contains(moved), order.contains(target) else { return order }
+        var ids = order.filter { $0 != moved }
         let at = ids.firstIndex(of: target) ?? ids.count
-        ids.insert(moved, at: from < targetIndex ? at + 1 : at)
+        ids.insert(moved, at: after ? at + 1 : at)
         return ids
     }
 

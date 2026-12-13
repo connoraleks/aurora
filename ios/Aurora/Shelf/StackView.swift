@@ -41,7 +41,7 @@ struct StackView: View {
                     EmptyNote("This stack is empty.", detail: "Its books are back in your library.")
                 }
                 BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: inApp,
-                                     eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:held:))
+                                     eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:intent:))
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
@@ -82,20 +82,19 @@ struct StackView: View {
         }
     }
 
-    /// A book dropped on another in the stack takes its place (your Library order).
-    private func rearrange(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], held: Bool) -> Bool {
+    /// A book dropped on another in the stack goes just before or after it (your Library order).
+    private func rearrange(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], intent: BookDropIntent) {
         actions.endDrag()
-        guard let moved = actions.entry(dropped: urls), moved.id != target.id else { return false }
+        guard let moved = actions.entry(dropped: urls), moved.id != target.id else { return }
         let current = section.entries.map(\.id)
-        guard current.contains(moved.id) else { return false }
-        let ids = ShelfView.moving(moved.id, onto: target.id, in: current)
+        guard current.contains(moved.id) else { return }
+        let ids = ShelfView.moving(moved.id, onto: target.id, after: intent == .after, in: current)
         withAnimation(.snappy) { shelf.setLibraryOrder(ids) }
         Haptics.success()
         Task {
             await perform($error) { try await api.reorderLibrary(entryIds: ids) }
             if error != nil { await shelf.refresh() }
         }
-        return true
     }
 
     private func rename() {

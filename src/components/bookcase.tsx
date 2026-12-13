@@ -124,6 +124,7 @@ export function Bookcase({
       <LibraryBook
         book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on, stackId: entry.stack_id }}
         arrange={arrange}
+        vertical={view === "list"}
       >
         <BookMenu
           entryId={entry.id}
