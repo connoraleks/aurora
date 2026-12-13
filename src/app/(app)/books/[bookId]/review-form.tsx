@@ -50,7 +50,18 @@ export function RatingInput({ value, onChange }: { value: number | null; onChang
   );
 }
 
-export function ReviewForm({ shelfId, bookId, initial }: { shelfId: string; bookId: string; initial: ReviewValues }) {
+export function ReviewForm({
+  shelfId,
+  bookId,
+  initial,
+  offerRemoveBook = false,
+}: {
+  shelfId: string;
+  bookId: string;
+  initial: ReviewValues;
+  /** Only for books marked read: "Never read it?" makes no sense for want-to-read or in-progress books. */
+  offerRemoveBook?: boolean;
+}) {
   const [rating, setRating] = useState(initial.rating);
   const [moods, setMoods] = useState<string[]>(initial.moods);
   const [pace, setPace] = useState<Pace | null>(initial.pace);
@@ -152,7 +163,7 @@ export function ReviewForm({ shelfId, bookId, initial }: { shelfId: string; book
         {state.ok && <span className="text-sm text-success">{state.ok}</span>}
         {state.error && <span className="text-sm text-danger">{state.error}</span>}
       </div>
-      {hasSaved && <RemoveReview shelfId={shelfId} bookId={bookId} onCleared={onCleared} />}
+      {hasSaved && <RemoveReview shelfId={shelfId} bookId={bookId} offerRemoveBook={offerRemoveBook} onCleared={onCleared} />}
     </form>
   );
 }
@@ -161,7 +172,17 @@ export function ReviewForm({ shelfId, bookId, initial }: { shelfId: string; book
  * "Remove rating and review", with a confirm step. The confirm also offers removing the
  * whole book, for the reader who rated something they never read.
  */
-function RemoveReview({ shelfId, bookId, onCleared }: { shelfId: string; bookId: string; onCleared: () => void }) {
+function RemoveReview({
+  shelfId,
+  bookId,
+  offerRemoveBook,
+  onCleared,
+}: {
+  shelfId: string;
+  bookId: string;
+  offerRemoveBook: boolean;
+  onCleared: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -202,13 +223,15 @@ function RemoveReview({ shelfId, bookId, onCleared }: { shelfId: string; bookId:
           Cancel
         </Button>
       </div>
-      <p className="text-sm text-ink-muted">
-        Never read it?{" "}
-        <button type="button" disabled={pending} onClick={removeBook} className="font-medium text-danger hover:underline">
-          Remove the book from your library
-        </button>{" "}
-        instead. Its progress history goes too.
-      </p>
+      {offerRemoveBook && (
+        <p className="text-sm text-ink-muted">
+          Never read it?{" "}
+          <button type="button" disabled={pending} onClick={removeBook} className="font-medium text-danger hover:underline">
+            Remove the book from your library
+          </button>{" "}
+          instead. Its progress history goes too.
+        </p>
+      )}
       {error && <span className="text-sm text-danger">{error}</span>}
     </div>
   );

@@ -270,7 +270,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </CardHeader>
               <CardBody>
                 {shelf.status === "finished" || shelf.status === "did_not_finish" || shelf.rating != null || shelf.review ? (
-                  <ReviewForm shelfId={shelf.id} bookId={book.id} initial={shelf} />
+                  <ReviewForm shelfId={shelf.id} bookId={book.id} initial={shelf} offerRemoveBook={shelf.status === "finished"} />
                 ) : (
                   <details>
                     <summary className="cursor-pointer text-sm text-ink-muted hover:text-ink">
