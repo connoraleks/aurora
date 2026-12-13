@@ -38,6 +38,10 @@ struct MainTabView: View {
                 .badge(notifications.badges.friends)
                 .tag(Tab.friends)
         }
+        // Your name or photo changed in Settings: the account button shows it right away.
+        .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
+            Task { await shelf.load(force: true) }
+        }
         .environment(shelf)
         .environment(notifications)
         // Notifications: the list and badges, this phone's push token, taps on a push.

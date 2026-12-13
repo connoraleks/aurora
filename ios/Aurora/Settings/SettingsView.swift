@@ -7,6 +7,12 @@ private struct AuroraAPIKey: EnvironmentKey {
     static let defaultValue: AuroraAPI? = nil
 }
 
+extension Notification.Name {
+    /// Posted when Settings saves your profile, photo or preferences, so open profile
+    /// pages and the account button update without closing Settings.
+    static let auroraProfileChanged = Notification.Name("auroraProfileChanged")
+}
+
 extension EnvironmentValues {
     var auroraAPI: AuroraAPI? {
         get { self[AuroraAPIKey.self] }
@@ -15,7 +21,7 @@ extension EnvironmentValues {
 }
 
 /// Account settings, matching the website's Settings page: profile, appearance, reading,
-/// privacy and account. Preferences save as you change them; the profile has a Save button.
+/// privacy and account. Everything saves as you change it; a new username waits for Save.
 struct SettingsView: View {
     let api: AuroraAPI
     @Environment(AuthModel.self) private var auth
@@ -43,6 +49,7 @@ struct SettingsView: View {
     @State private var operatorReports: Int?
     @State private var saveTask: Task<Void, Never>?
     @State private var genreSaveTask: Task<Void, Never>?
+    @State private var profileSaveTask: Task<Void, Never>?
 
     private let year = Calendar.current.component(.year, from: Date())
 
@@ -72,7 +79,8 @@ struct SettingsView: View {
                     }
                     .disabled(isSavingProfile)
                 }
-                if profile != savedProfile {
+                // Other fields save themselves; Save is for a new username or a failed save.
+                if profile?.username != savedProfile?.username || (profileError != nil && profile != savedProfile) {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(isSavingProfile ? "Saving…" : "Save") { saveProfile() }
                             .disabled(isSavingProfile)
@@ -83,6 +91,7 @@ struct SettingsView: View {
             // A "What's new" button was tapped: close Settings so the app can go there.
             .onChange(of: links.pending) { _, route in if route != nil { dismiss() } }
             .onChange(of: photoItem) { _, item in if let item { upload(item) } }
+            .onChange(of: profile) { _, _ in scheduleProfileSave() }
             .sheet(isPresented: $showsGoalEditor) {
                 GoalEditor(api: api, year: year, current: goal) {
                     goal = try? await api.yearlyGoal(year: year)
@@ -343,6 +352,7 @@ struct SettingsView: View {
                     do {
                         try await api.setFavoriteGenres(genres)
                         profileError = nil
+                        Self.announceChange()
                     } catch {
                         // Leave the change unsaved so the Save button offers another try.
                         if savedProfile?.favoriteGenres == genres { savedProfile?.favoriteGenres = previous }
@@ -397,8 +407,37 @@ struct SettingsView: View {
             do {
                 try await api.saveAccountSettings(snapshot)
                 settingsStatus = nil
+                Self.announceChange()
             } catch {
                 settingsStatus = "Couldn't save your settings. Check your connection."
+            }
+        }
+    }
+
+    static func announceChange() {
+        NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
+    }
+
+    /// Name, bio and genres save a moment after you stop typing, like the preferences below,
+    /// so your profile behind this sheet updates straight away. A new username waits for
+    /// Save or Done: half-typed usernames shouldn't go live.
+    private func scheduleProfileSave() {
+        profileSaveTask?.cancel()
+        guard let profile, let savedProfile, profile != savedProfile,
+              profile.username == savedProfile.username,
+              !profile.displayName.trimmingCharacters(in: .whitespaces).isEmpty
+        else { return }
+        profileSaveTask = Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, !isSavingProfile, let current = self.profile else { return }
+            do {
+                try await api.saveProfile(current)
+                // Only mark what was sent as saved; later keystrokes start another save.
+                self.savedProfile = current
+                profileError = nil
+                Self.announceChange()
+            } catch {
+                profileError = "Couldn't save your profile. Tap Save to try again."
             }
         }
     }
@@ -421,6 +460,7 @@ struct SettingsView: View {
                 self.profile?.username = username
                 savedProfile = self.profile
                 profileError = nil
+                Self.announceChange()
                 if thenDismiss { dismiss() }
             } catch {
                 profileError = error.localizedDescription
@@ -441,6 +481,7 @@ struct SettingsView: View {
                 profile?.avatarUrl = url
                 savedProfile?.avatarUrl = url
                 profileError = nil
+                Self.announceChange()
             } catch {
                 profileError = "Couldn't upload that photo."
             }
@@ -455,6 +496,7 @@ struct SettingsView: View {
                 _ = try await api.setAvatar(jpeg: nil)
                 profile?.avatarUrl = nil
                 savedProfile?.avatarUrl = nil
+                Self.announceChange()
             } catch {
                 profileError = "Couldn't remove your photo."
             }

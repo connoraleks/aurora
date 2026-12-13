@@ -667,8 +667,6 @@ struct AccountSheet: View {
     @State private var showsSettings = false
     @State private var showsPassword = false
     @State private var showsWhatsNew = false
-    /// Bumped when Settings closes, so the profile reloads with a new name, photo or username.
-    @State private var profileVersion = 0
     @State private var confirmSignOut = false
     @Environment(DeepLinks.self) private var links
 
@@ -682,7 +680,8 @@ struct AccountSheet: View {
             Group {
                 if let api, let username = shelf?.username {
                     PersonView(api: api, username: username, showsEditButton: false)
-                        .id("\(username)-\(profileVersion)")
+                        // A new username (saved in Settings) loads the page afresh.
+                        .id(username)
                 } else {
                     // Profile not loaded yet (or no connection): the account actions alone.
                     List {
@@ -718,10 +717,7 @@ struct AccountSheet: View {
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $showsSettings, onDismiss: {
             // A new photo or name shows on the account button straight away.
-            Task {
-                await shelf?.load(force: true)
-                profileVersion += 1
-            }
+            Task { await shelf?.load(force: true) }
         }) {
             if let api { SettingsView(api: api) }
         }
