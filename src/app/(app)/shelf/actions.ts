@@ -90,16 +90,21 @@ function ids(formData: FormData, key = "entryIds"): string[] {
 }
 
 /**
- * Move books to another status (drag onto the tray, or several selected at once). Several
+ * Move books to another status (drag onto a section, or several selected at once). Several
  * books moved to Read count as read before, date unknown, as after an import; one book's
  * page can set the real date. RLS keeps this to the reader's own books.
  */
 export async function moveBooksAction(formData: FormData): Promise<{ ok: boolean }> {
   const entryIds = ids(formData);
   const status = z.enum(["want_to_read", "reading", "finished", "did_not_finish"]).parse(formData.get("status"));
+  // Read on this day (a book dropped on a year); none = date unknown.
+  const finishedOn = z.union([z.literal(""), z.iso.date()]).parse(formData.get("finishedOn") ?? "") || null;
   const supabase = await createClient();
   if (status === "finished") {
-    for (const id of entryIds) await supabase.rpc("finish_book_earlier", { p_user_book: id, p_finished_on: null });
+    for (const id of entryIds) {
+      const { error } = await supabase.rpc("finish_book_earlier", { p_user_book: id, p_finished_on: finishedOn });
+      if (error) return { ok: false };
+    }
   } else {
     const { error } = await supabase
       .from("user_books")

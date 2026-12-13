@@ -211,3 +211,48 @@ enum Bookcase {
         }
     }
 }
+
+// MARK: - Dropping a book on a section (mirrors sectionDrop in src/domain/bookcase.ts)
+
+enum SectionDrop: Equatable {
+    /// Move to Reading now, Want to read or Didn't finish.
+    case status(String)
+    /// Read, on no remembered date.
+    case undated
+    /// Read: ask for the day, starting from this YYYY-MM-DD.
+    case pickDate(String)
+}
+
+extension Bookcase {
+    /// Sections that take a dropped book: the status ones, not series shelves.
+    static func sectionTakesDrops(_ id: String) -> Bool {
+        id == "finished" || id.hasPrefix("finished-") || ["reading", "want_to_read", "did_not_finish"].contains(id)
+    }
+
+    /// Dropping a book on a section: move it to that status, or to Read in that year (asking
+    /// for the day) or Read with no date. Nil when it's already there. `today` is the reader's
+    /// YYYY-MM-DD. A book moved to another year keeps its month and day where it can.
+    static func sectionDrop(_ id: String, status: String, finishedOn: String?, today: String) -> SectionDrop? {
+        switch id {
+        case "reading", "want_to_read", "did_not_finish":
+            return status == id ? nil : .status(id)
+        case "finished-undated":
+            return status == "finished" && finishedOn == nil ? nil : .undated
+        case "finished":
+            return status == "finished" ? nil : .pickDate(finishedOn ?? today)
+        default:
+            guard id.hasPrefix("finished-") else { return nil }
+            let year = String(id.dropFirst("finished-".count))
+            guard year.count == 4, let yearNumber = Int(year) else { return nil }
+            if status == "finished", finishedOn?.hasPrefix(year) == true { return nil }
+            let monthDay = finishedOn.map { String($0.dropFirst(4)) }
+            if today.hasPrefix(year) {
+                if let monthDay, year + monthDay <= today { return .pickDate(year + monthDay) }
+                return .pickDate(today)
+            }
+            // Feb 29 doesn't exist in most years.
+            if monthDay == "-02-29" && yearNumber % 4 != 0 { return .pickDate("\(year)-02-28") }
+            return .pickDate(year + (monthDay ?? "-12-31"))
+        }
+    }
+}

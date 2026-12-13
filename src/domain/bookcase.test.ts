@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, bookcaseSections, filterEntries, finishedByYear, parseSort, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, bookcaseSections, filterEntries, finishedByYear, parseSort, sectionDrop, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -153,5 +153,41 @@ describe("custom order", () => {
   it("falls back to recent for a whole bookcase", () => {
     const list = [e("b", "Zed", "2026-01-01"), e("a", "Alpha", "2026-02-01")];
     expect(bookcaseSections(list, "custom")[0].entries.map((x) => x.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("sectionDrop", () => {
+  const today = "2026-12-13";
+  const read = (finished_on: string | null) => ({ status: "finished" as const, finished_on });
+
+  it("moves between statuses", () => {
+    expect(sectionDrop("want_to_read", { status: "reading", finished_on: null }, today)).toEqual({ kind: "status", status: "want_to_read" });
+    expect(sectionDrop("reading", { status: "reading", finished_on: null }, today)).toBeNull();
+    expect(sectionDrop("did_not_finish", read("2026-03-01"), today)).toEqual({ kind: "status", status: "did_not_finish" });
+  });
+
+  it("drops a dated read into date unknown", () => {
+    expect(sectionDrop("finished-undated", read("2026-03-01"), today)).toEqual({ kind: "undated" });
+    expect(sectionDrop("finished-undated", { status: "reading", finished_on: null }, today)).toEqual({ kind: "undated" });
+    expect(sectionDrop("finished-undated", read(null), today)).toBeNull();
+  });
+
+  it("asks for a day in the year it was dropped on", () => {
+    expect(sectionDrop("finished-2026", read("2026-03-01"), today)).toBeNull();
+    expect(sectionDrop("finished-2024", read("2026-03-01"), today)).toEqual({ kind: "pick_date", suggested: "2024-03-01" });
+    expect(sectionDrop("finished-2025", read("2024-02-29"), today)).toEqual({ kind: "pick_date", suggested: "2025-02-28" });
+    expect(sectionDrop("finished-2023", read(null), today)).toEqual({ kind: "pick_date", suggested: "2023-12-31" });
+    expect(sectionDrop("finished-2026", read(null), today)).toEqual({ kind: "pick_date", suggested: today });
+    // Never a day in the future.
+    expect(sectionDrop("finished-2026", read("2025-12-25"), today)).toEqual({ kind: "pick_date", suggested: today });
+    expect(sectionDrop("finished-2026", read("2025-06-01"), today)).toEqual({ kind: "pick_date", suggested: "2026-06-01" });
+    expect(sectionDrop("finished", { status: "reading", finished_on: null }, today)).toEqual({ kind: "pick_date", suggested: today });
+  });
+
+  it("leaves series shelves alone", () => {
+    expect(sectionTakesDrops("series-dune")).toBe(false);
+    expect(sectionTakesDrops("standalone")).toBe(false);
+    expect(sectionTakesDrops("finished-2024")).toBe(true);
+    expect(sectionDrop("series-dune", read(null), today)).toBeNull();
   });
 });

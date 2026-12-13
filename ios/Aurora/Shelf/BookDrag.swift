@@ -71,6 +71,51 @@ extension BookActions {
     }
 }
 
+extension BookActions {
+    /// Whether a drop on this section would change anything for the book being dragged.
+    func sectionWants(_ id: String) -> Bool {
+        guard let entry = pendingDrag ?? dragging else { return true }
+        return sectionDrop(id, entry: entry) != nil
+    }
+
+    private func sectionDrop(_ id: String, entry: ShelfEntry) -> SectionDrop? {
+        Bookcase.sectionDrop(id, status: entry.status, finishedOn: entry.finishedOn,
+                             today: FinishDateSheet.localDay.string(from: .now))
+    }
+
+    /// A book dropped on a section of the Library (Want to read, Read in 2024, Read, date
+    /// unknown…): move it there. A year asks which day, starting from a sensible one.
+    func drop(_ urls: [URL], onSection id: String, title: String) -> Bool {
+        endDrag()
+        guard let entry = entry(dropped: urls), let action = sectionDrop(id, entry: entry) else { return false }
+        switch action {
+        case .status(let status):
+            move(entry, to: status)
+        case .pickDate(let day):
+            sheet = .finishOn(entry, day)
+        case .undated:
+            let previous = entry.status == "finished" ? entry.finishedOn : nil
+            let wasFinished = entry.status == "finished"
+            Task {
+                await perform(binding(\.error)) { try await self.api.finishEarlier(shelfEntryId: entry.id, day: nil) }
+                await shelf?.refresh()
+                guard error == nil else { return }
+                Haptics.success()
+                // Undo puts back the date it had; un-finishing would lose more than it saves.
+                var undo: (@MainActor () async -> Void)?
+                if wasFinished {
+                    undo = {
+                        try? await self.api.finishEarlier(shelfEntryId: entry.id, day: previous)
+                        await self.shelf?.refresh()
+                    }
+                }
+                show("Moved to \(title)", undo: undo)
+            }
+        }
+        return true
+    }
+}
+
 extension View {
     /// Lets a cover or row of your own Library be picked up and dragged.
     @ViewBuilder
@@ -148,5 +193,45 @@ struct ShelfDropTarget: ViewModifier {
                     actions.endDragSoon()
                 }
             }
+    }
+}
+
+/// A section of your own Library that takes a dragged book and moves it there. Outlined
+/// while a book that would change hovers over it.
+struct SectionDropTarget: ViewModifier {
+    let id: String
+    let title: String
+    let enabled: Bool
+    @Environment(BookActions.self) private var actions: BookActions?
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        if enabled, Bookcase.sectionTakesDrops(id), let actions {
+            content
+                .padding(8)
+                .background {
+                    if targeted {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Theme.accent.opacity(0.08))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                            }
+                            .transition(.opacity)
+                    }
+                }
+                .padding(-8)
+                .animation(.snappy(duration: 0.18), value: targeted)
+                .dropDestination(for: URL.self) { urls, _ in
+                    actions.drop(urls, onSection: id, title: title)
+                } isTargeted: { on in
+                    let wants = on && actions.sectionWants(id)
+                    if wants && !targeted { UISelectionFeedbackGenerator().selectionChanged() }
+                    targeted = wants
+                    if on { actions.keepDragging() }
+                }
+        } else {
+            content
+        }
     }
 }
