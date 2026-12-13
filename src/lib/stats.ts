@@ -55,22 +55,26 @@ const PAGE_SIZE = 1_000;
 
 type EventRow = { user_book_id: string; format: string; percent: number | string; source: string; created_at: string };
 
-/** Progress events, oldest first. Newest are read first, so a cap drops the oldest. */
-async function loadEvents(supabase: SupabaseClient, userId: string, userBookIds?: string[]) {
+/**
+ * Progress events, oldest first. Newest are read first, so a cap drops the oldest. With
+ * `onlyReading`, just the events of the books being read now: the filter rides on the join
+ * to the shelf row, so it needs no list of ids (and no earlier query to get one).
+ */
+async function loadEvents(supabase: SupabaseClient, userId: string, onlyReading = false) {
   const rows: EventRow[] = [];
-  if (userBookIds && userBookIds.length === 0) return rows;
   for (let from = 0; from < MAX_EVENTS; from += PAGE_SIZE) {
+    const columns = "user_book_id, format, percent, source, created_at";
     let query = supabase
       .from("progress_events")
-      .select("user_book_id, format, percent, source, created_at")
+      .select(onlyReading ? `${columns}, user_book:user_books!inner(status)` : columns)
       .eq("user_id", userId);
-    if (userBookIds) query = query.in("user_book_id", userBookIds);
+    if (onlyReading) query = query.eq("user_book.status", "reading");
     const { data, error } = await query
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw error;
-    rows.push(...((data ?? []) as EventRow[]));
+    rows.push(...((data ?? []) as unknown as EventRow[]));
     if (!data || data.length < PAGE_SIZE) break;
   }
   return rows.reverse();
@@ -88,23 +92,14 @@ function toStatEvents(rows: EventRow[]): StatEvent[] {
 
 /**
  * What was read each day, added up by the database (reading_days), so this reads one row
- * per active day instead of every event ever logged. Falls back to adding up the events
- * here if the function isn't deployed yet or doesn't know the time zone.
+ * per active day instead of every event ever logged. Null if the function isn't deployed
+ * yet or doesn't know the time zone; the caller then adds up the events itself.
  */
-async function loadDays(
-  supabase: SupabaseClient,
-  userId: string,
-  timeZone: string,
-  copies: ReadonlyMap<string, StatCopy>,
-): Promise<Map<string, DayActivity>> {
+async function loadDays(supabase: SupabaseClient, timeZone: string): Promise<Map<string, DayActivity> | null> {
   const { data, error } = await supabase.rpc("reading_days", { p_tz: timeZone });
-  if (!error && Array.isArray(data)) {
-    const rows = data as { day: string; pages: number; seconds: number; percent: number }[];
-    return new Map(
-      rows.map((r) => [r.day, { date: r.day, pages: r.pages, seconds: r.seconds, percent: Number(r.percent) }]),
-    );
-  }
-  return dailyActivity(toStatEvents(await loadEvents(supabase, userId)), copies, timeZone);
+  if (error || !Array.isArray(data)) return null;
+  const rows = data as { day: string; pages: number; seconds: number; percent: number }[];
+  return new Map(rows.map((r) => [r.day, { date: r.day, pages: r.pages, seconds: r.seconds, percent: Number(r.percent) }]));
 }
 
 /**
@@ -118,15 +113,19 @@ export async function loadReadingStats(
   now: Date = new Date(),
 ): Promise<ReadingStats> {
   const year = Number(dayKey(now, timeZone).slice(0, 4));
-  const [shelfRes, goalRes, settingsRes] = await Promise.all([
+  // One round trip: nothing here needs another query's answer first.
+  const [shelfRes, goalRes, settingsRes, daysRes, readingEvents] = await Promise.all([
     supabase
       .from("user_books")
       .select(
-        "id, book_id, status, format, total_pages, total_seconds, progress_percent, started_on, finished_on, book:books!inner(page_count)",
+        "id, book_id, status, format, total_pages, total_seconds, progress_percent, started_on, finished_on, book:books!inner(page_count, comic_kind)",
       )
       .eq("user_id", userId),
     supabase.from("reading_goals").select("books").eq("user_id", userId).eq("year", year).maybeSingle(),
     supabase.from("user_settings").select("daily_goal_pages").eq("user_id", userId).maybeSingle(),
+    // Daily totals, and the events of the books being read (for their finish estimates).
+    loadDays(supabase, timeZone),
+    loadEvents(supabase, userId, true).then(toStatEvents),
   ]);
   const dailyGoal = (settingsRes.data as { daily_goal_pages: number } | null)?.daily_goal_pages ?? DEFAULT_DAILY_GOAL;
   if (shelfRes.error) throw shelfRes.error;
@@ -141,10 +140,9 @@ export async function loadReadingStats(
     progress_percent: number | string;
     started_on: string | null;
     finished_on: string | null;
-    book: { page_count: number | null };
+    book: { page_count: number | null; comic_kind: string | null };
   };
   const shelf = (shelfRes.data ?? []) as unknown as ShelfRow[];
-  const issues = await issueBookIds(supabase, shelf.map((row) => row.book_id));
 
   const copies = new Map<string, StatCopy>();
   const shelfStats: ShelfStat[] = [];
@@ -157,16 +155,11 @@ export async function loadReadingStats(
       finishedOn: row.finished_on,
       pages,
       seconds: row.total_seconds,
-      isIssue: issues.has(row.book_id),
+      isIssue: row.book?.comic_kind === "issue",
     });
   }
 
-  // Daily totals, and the events of the books being read (for their finish estimates).
-  const readingIds = shelf.filter((row) => row.status === "reading").map((row) => row.id);
-  const [days, readingEvents] = await Promise.all([
-    loadDays(supabase, userId, timeZone, copies),
-    loadEvents(supabase, userId, readingIds).then(toStatEvents),
-  ]);
+  const days = daysRes ?? dailyActivity(toStatEvents(await loadEvents(supabase, userId)), copies, timeZone);
   const today = dayKey(now, timeZone);
   const monday = addDays(today, -weekday(today));
   const yearStats = yearSummary(shelfStats, days, year);
@@ -212,18 +205,4 @@ export async function loadReadingStats(
         }),
     ),
   };
-}
-
-/**
- * Which of these books are single comic issues. Its own query, so stats still load (counting
- * everything as books) before the comics migration has run.
- */
-async function issueBookIds(supabase: SupabaseClient, bookIds: string[]): Promise<Set<string>> {
-  const out = new Set<string>();
-  for (let i = 0; i < bookIds.length; i += 300) {
-    const { data, error } = await supabase.from("books").select("id").eq("comic_kind", "issue").in("id", bookIds.slice(i, i + 300));
-    if (error) return out;
-    for (const row of (data ?? []) as { id: string }[]) out.add(row.id);
-  }
-  return out;
 }
