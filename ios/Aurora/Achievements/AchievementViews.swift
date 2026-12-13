@@ -209,7 +209,7 @@ struct AchievementDetailSheet: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
-        .background(AmbientBackground())
+        .ambientBackground()
     }
 
     private func togglePin() {

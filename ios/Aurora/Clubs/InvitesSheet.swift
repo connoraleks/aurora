@@ -77,7 +77,7 @@ struct InvitesSheet: View {
                 }
                 .padding(20)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("Invites")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

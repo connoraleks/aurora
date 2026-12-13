@@ -12,13 +12,13 @@ struct StatsView: View {
             if let stats = shelf.stats {
                 content(stats)
             } else if shelf.isLoading || shelf.loadedAt == nil {
-                ProgressView().padding(.top, 80)
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             } else {
                 ContentUnavailableView("No stats yet", systemImage: "flame", description: Text("Log some reading and your streaks will show up here."))
                     .padding(.top, 60)
             }
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Stats")
         .toolbarBackground(.hidden, for: .navigationBar)

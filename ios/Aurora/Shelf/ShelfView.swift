@@ -135,7 +135,7 @@ struct ShelfView: View {
                 }
             }
             .animation(.snappy, value: selecting == nil)
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle(mode == .discover ? "Discover" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? selectedShelf?.name ?? "Library")
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { toolbar }

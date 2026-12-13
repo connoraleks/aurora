@@ -54,7 +54,7 @@ struct ImportBooksView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollContentBackground(.hidden)
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("Import books")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

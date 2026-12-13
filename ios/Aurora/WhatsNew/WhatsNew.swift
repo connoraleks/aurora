@@ -177,7 +177,7 @@ struct WhatsNewSheet: View {
                 .padding(.horizontal, 22)
                 .padding(.vertical, 16)
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .presentationDragIndicator(.visible)
     }
 }
@@ -205,7 +205,7 @@ struct WhatsNewListView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(AmbientBackground())
+        .ambientBackground()
         .navigationTitle("What's new")
         .task {
             guard releases == nil, let api else { return }

@@ -138,7 +138,7 @@ struct NotificationsView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(AmbientBackground())
+        .ambientBackground()
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -95,7 +95,7 @@ struct MeetingsView: View {
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Meetings")
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -165,10 +165,10 @@ struct MeetingDetailView: View {
                 ContentUnavailableView("Meeting not found", systemImage: "calendar", description: Text("It may have been cancelled."))
                     .padding(.top, 60)
             } else {
-                ProgressView().padding(.top, 80)
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -361,7 +361,7 @@ struct MeetingFormSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle(meeting == nil ? "Schedule a meeting" : "Edit meeting")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

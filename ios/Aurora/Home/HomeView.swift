@@ -73,7 +73,7 @@ struct HomeView: View {
                 .padding(.bottom, 32)
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-            .background(AmbientBackground(cover: backdrop))
+            .ambientBackground(cover: backdrop)
             .scrollContentBackground(.hidden)
             // The brand row lives in the content, not the toolbar: on iOS 26 a custom view in a
             // toolbar item is clipped into a small glass circle, which showed only "B".

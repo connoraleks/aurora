@@ -69,10 +69,10 @@ struct BookPreviewView: View {
             } else if loaded {
                 ContentUnavailableView("Book not found", systemImage: "book.closed").padding(.top, 60)
             } else {
-                ProgressView().padding(.top, 80)
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
-        .background(AmbientBackground(cover: backdrop))
+        .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)

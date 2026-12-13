@@ -61,7 +61,7 @@ struct BookSearchSheet: View {
                 }
                 .padding(20)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

@@ -61,7 +61,7 @@ struct SettingsView: View {
                 aboutSection
             }
             .scrollContentBackground(.hidden)
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -576,7 +576,7 @@ struct GenrePicker: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(AmbientBackground())
+        .ambientBackground()
         .navigationTitle("Favorite genres")
         .navigationBarTitleDisplayMode(.inline)
     }

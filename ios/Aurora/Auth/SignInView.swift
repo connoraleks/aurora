@@ -51,7 +51,7 @@ struct SignInView: View {
             .padding(.horizontal, 24)
             .animation(.snappy, value: step)
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .onAppear { focused = true }
         .task { await auth.loadProviders() }
     }
