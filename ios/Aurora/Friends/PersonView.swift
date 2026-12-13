@@ -16,6 +16,8 @@ struct PersonView: View {
     @State private var reporting = false
     @State private var confirmBlock = false
     @State private var editingProfile = false
+    /// Settings opened from "Change who can see it": start at Privacy.
+    @State private var settingsAtPrivacy = false
     /// Follows a username change made in Settings, so the page still loads.
     @State private var currentUsername: String?
     @State private var selectedShelf: UUID?
@@ -69,7 +71,7 @@ struct PersonView: View {
                 await load()
             }
         }) {
-            SettingsView(api: api)
+            SettingsView(api: api, startsAtPrivacy: settingsAtPrivacy)
         }
         .sheet(isPresented: $challenging) {
             if let page { ChallengeSheet(api: api, friends: [page.person.summary], preselected: page.person.id) }
@@ -94,7 +96,7 @@ struct PersonView: View {
         }
         if page.isMe {
             if showsEditButton {
-                Button { editingProfile = true } label: {
+                Button { settingsAtPrivacy = false; editingProfile = true } label: {
                     Image(systemName: "pencil").foregroundStyle(Theme.ink)
                 }
                 .accessibilityLabel("Edit profile")
@@ -229,8 +231,15 @@ struct PersonView: View {
                 }
             }
             if page.isMe {
-                Text("This is what people who can see your library see. Change who that is in Settings.")
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                // Same note as the website, whose "Change who can see it" opens privacy settings.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("This is what people who can see your library see.")
+                        .foregroundStyle(Theme.inkMuted)
+                    Button("Change who can see it") { settingsAtPrivacy = true; editingProfile = true }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.accent)
+                }
+                .font(.footnote)
             }
             if !page.canSeeShelf {
                 Text("\(page.person.displayName)'s library isn't shared with you.")

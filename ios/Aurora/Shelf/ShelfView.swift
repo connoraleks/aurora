@@ -271,10 +271,6 @@ struct ShelfView: View {
                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
             Spacer()
             if let username = shelf.username {
-                NavigationLink(value: PersonRoute(username: username)) {
-                    Label("As friends see it", systemImage: "eye")
-                }
-                .buttonStyle(.smallPill)
                 ShareLink(item: AppConfig.webURL.appending(path: "people/\(username)")) {
                     Image(systemName: "square.and.arrow.up")
                 }
