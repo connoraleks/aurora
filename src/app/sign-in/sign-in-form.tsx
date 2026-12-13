@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -43,13 +42,15 @@ export function SignInForm({
   appleEnabled: boolean;
   googleEnabled: boolean;
 }) {
-  const router = useRouter();
   const [step, setStep] = useState<Step>({ kind: "email" });
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(initialError ? "That sign-in didn't work. Try again." : null);
   const [pending, setPending] = useState(false);
 
-  async function run<R extends AuthResult | ContinueResult>(action: () => Promise<R>, onOk: (result: Extract<R, { ok: true }>) => void) {
+  async function run<R extends AuthResult | ContinueResult>(
+    action: () => Promise<R>,
+    onOk: (result: Extract<R, { ok: true }>) => void,
+  ) {
     setPending(true);
     setError(null);
     const result = await action().catch(() => ({ ok: false, error: OFFLINE }) as R);
@@ -65,8 +66,9 @@ export function SignInForm({
 
   function finish() {
     setPending(true);
-    router.replace(next);
-    router.refresh();
+    // One full page load. A client-side replace plus refresh raced the server's own redirects
+    // (/sign-in -> /home -> /welcome for a new account) and could bounce between pages.
+    window.location.assign(next);
   }
 
   function submitEmail(event: FormEvent<HTMLFormElement>) {
@@ -122,7 +124,11 @@ export function SignInForm({
   }
 
   const changeEmail = (
-    <button type="button" className="font-medium text-ink underline-offset-4 hover:underline" onClick={() => go({ kind: "email" })}>
+    <button
+      type="button"
+      className="font-medium text-ink underline-offset-4 hover:underline"
+      onClick={() => go({ kind: "email" })}
+    >
       Change
     </button>
   );
@@ -140,7 +146,9 @@ export function SignInForm({
           We sent a 6-digit code to {step.email}. {changeEmail}
         </Heading>
       )}
-      {step.kind === "set-password" && <Heading title="Add a password?">Sign in faster next time, on any device.</Heading>}
+      {step.kind === "set-password" && (
+        <Heading title="Add a password?">Sign in faster next time, on any device.</Heading>
+      )}
 
       {error && <Alert tone="danger">{error}</Alert>}
 
@@ -204,7 +212,9 @@ export function SignInForm({
           {/* Lets password managers match the saved login. */}
           <input type="email" name="username" autoComplete="username" value={step.email} readOnly hidden />
           <Field label="Password">
-            {(props) => <Input {...props} name="password" type="password" autoComplete="current-password" required autoFocus />}
+            {(props) => (
+              <Input {...props} name="password" type="password" autoComplete="current-password" required autoFocus />
+            )}
           </Field>
           <Button type="submit" size="lg" disabled={pending}>
             {pending ? "Signing in…" : "Sign in"}
@@ -246,7 +256,15 @@ export function SignInForm({
           <input type="email" name="username" autoComplete="username" value={step.email} readOnly hidden />
           <Field label="New password" hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
             {(props) => (
-              <Input {...props} name="new-password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required autoFocus />
+              <Input
+                {...props}
+                name="new-password"
+                type="password"
+                autoComplete="new-password"
+                minLength={MIN_PASSWORD_LENGTH}
+                required
+                autoFocus
+              />
             )}
           </Field>
           <Button type="submit" size="lg" disabled={pending}>
