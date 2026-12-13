@@ -55,6 +55,10 @@ struct WidgetStat: Identifiable {
     let caption: String
     /// "12 days", "84 pages", "18 of 24": the whole stat where there is one line for it.
     let compact: String
+    /// "12", "84", "18/24": the stat beside its symbol where even that is too wide.
+    let short: String
+    /// "days", "this week", "of 24": the caption where the full one doesn't fit.
+    let shortCaption: String
     let spoken: String
 }
 
@@ -78,7 +82,7 @@ extension SnapshotEntry {
             let days = current == 1 ? "day" : "days"
             stats.append(.init(
                 id: "streak", symbol: lit ? "flame.fill" : "flame", tint: lit ? WidgetTheme.accent : WidgetTheme.inkMuted,
-                value: "\(current)", caption: "day streak", compact: "\(current) \(days)",
+                value: "\(current)", caption: "day streak", compact: "\(current) \(days)", short: "\(current)", shortCaption: days,
                 spoken: streak.atRisk && current > 0 ? "\(current)-day streak, read today to keep it" : "\(current)-day streak"
             ))
         }
@@ -89,17 +93,19 @@ extension SnapshotEntry {
                 id: "week", symbol: symbol, tint: RingColors.color("week"),
                 value: headline.value, caption: headline.unit == "listened" ? "listened this week" : "\(headline.unit) this week",
                 compact: headline.unit == "listened" ? headline.value : "\(headline.value) \(headline.unit)",
+                short: headline.value, shortCaption: "this week",
                 spoken: "This week: \(week.summary)"
             ))
         } else if let ring = rings.first(where: { $0.key == "week" }) {
             let days = ring.value == 1 ? "day" : "days"
             stats.append(.init(id: "week", symbol: "calendar", tint: RingColors.color("week"), value: "\(ring.value)",
-                               caption: "\(days) this week", compact: "\(ring.value) \(days)", spoken: "\(ring.value) \(days) read this week"))
+                               caption: "\(days) this week", compact: "\(ring.value) \(days)", short: "\(ring.value)", shortCaption: "this week", spoken: "\(ring.value) \(days) read this week"))
         }
         if let goal {
             stats.append(.init(
                 id: "goal", symbol: "target", tint: WidgetTheme.auroraColors[1],
                 value: "\(goal.finished)", caption: "of \(goal.target) books", compact: "\(goal.finished) of \(goal.target)",
+                short: "\(goal.finished)/\(goal.target)", shortCaption: "of \(goal.target)",
                 spoken: "\(goal.finished) of \(goal.target) books this year"
             ))
         }
@@ -129,6 +135,8 @@ struct BookStatsView: View {
             }
         }
         .foregroundStyle(WidgetTheme.ink)
+        // Text inside a Link centres itself when it wraps; everything here reads from the left.
+        .multilineTextAlignment(.leading)
         .widgetURL(bookLink)
     }
 
@@ -138,51 +146,65 @@ struct BookStatsView: View {
         if !entry.isSetUp {
             SetupNote()
         } else {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 10) {
+            GeometryReader { geo in
+                // The cover takes the height the title and bar leave, so the smallest phones keep
+                // room for the stats beside it.
+                let coverWidth = min(54, max(40, ((geo.size.height - 46) / 1.5).rounded(.down)))
+                let stats = entry.stats
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .top, spacing: 8) {
+                        if let book = entry.book {
+                            WidgetCover(book: book, width: coverWidth)
+                        }
+                        // Three stats spread down the cover's height; fewer sit at the top.
+                        VStack(alignment: .leading, spacing: stats.count >= 3 && entry.book != nil ? 0 : 9) {
+                            ForEach(Array(stats.enumerated()), id: \.element.id) { index, stat in
+                                if index > 0, stats.count >= 3, entry.book != nil { Spacer(minLength: 2) }
+                                compactRow(stat)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                        .frame(maxWidth: .infinity, maxHeight: entry.book == nil ? nil : coverWidth * 1.5, alignment: .topLeading)
+                    }
+                    Spacer(minLength: 6)
                     if let book = entry.book {
-                        WidgetCover(book: book, width: 48)
+                        Text(book.title)
+                            .font(WidgetTheme.display(13))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        HStack(spacing: 6) {
+                            Text(book.percentText)
+                                .font(.system(size: 11, weight: .semibold))
+                                .monospacedDigit()
+                            AuroraBar(percent: book.percent)
+                        }
+                        .padding(.top, 4)
+                        .accessibilityElement()
+                        .accessibilityLabel("\(book.percentText) read")
+                    } else {
+                        nothingOnTheGo
                     }
-                    VStack(alignment: .leading, spacing: 7) {
-                        ForEach(entry.stats) { compactRow($0) }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 1)
                 }
-                Spacer(minLength: 6)
-                if let book = entry.book {
-                    Text(book.title)
-                        .font(WidgetTheme.display(13))
-                        .lineLimit(1)
-                    HStack(spacing: 6) {
-                        Text(book.percentText)
-                            .font(.system(size: 11, weight: .semibold))
-                            .monospacedDigit()
-                        AuroraBar(percent: book.percent)
-                    }
-                    .padding(.top, 4)
-                    .accessibilityElement()
-                    .accessibilityLabel("\(book.percentText) read")
-                } else {
-                    nothingOnTheGo
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
+    /// "(flame) 12 days", or "(flame) 12" where the words don't fit.
     private func compactRow(_ stat: WidgetStat) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Image(systemName: stat.symbol)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(stat.tint)
-                .frame(width: 13)
+                .frame(width: 12)
                 .widgetAccentable()
-            Text(stat.compact)
-                .font(.system(size: 12, weight: .semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            ViewThatFits(in: .horizontal) {
+                Text(stat.compact)
+                Text(stat.short).minimumScaleFactor(0.7)
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
         }
         .accessibilityElement()
         .accessibilityLabel(stat.spoken)
@@ -192,7 +214,9 @@ struct BookStatsView: View {
         Text("Nothing on the go. Start a book in Book Worms.")
             .font(.caption)
             .foregroundStyle(WidgetTheme.inkMuted)
-            .lineLimit(2)
+            .lineLimit(3)
+            .minimumScaleFactor(0.85)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Medium
@@ -213,8 +237,10 @@ struct BookStatsView: View {
                     }
                     Spacer(minLength: 8)
                     Link(destination: AuroraLink.stats) {
-                        HStack(alignment: .top, spacing: 6) {
-                            ForEach(entry.stats) { statColumn($0) }
+                        // Full captions ("pages this week") where all three fit, else short ones.
+                        ViewThatFits(in: .horizontal) {
+                            statColumns(short: false)
+                            statColumns(short: true)
                         }
                     }
                 }
@@ -245,11 +271,15 @@ struct BookStatsView: View {
             }
             if overline { Spacer(minLength: 4) }
             HStack {
-                Text(book.percentText).fontWeight(.semibold).monospacedDigit()
+                Text(book.percentText).fontWeight(.semibold).monospacedDigit().layoutPriority(1)
                 Spacer(minLength: 6)
-                if let detail = (overline ? book.finishText : nil) ?? book.remaining {
-                    Text(detail).foregroundStyle(WidgetTheme.inkMuted).lineLimit(1).minimumScaleFactor(0.8)
+                // "Done by Saturday at your pace" where there's room (Large), else shorter.
+                ViewThatFits(in: .horizontal) {
+                    ForEach(progressNotes(book, estimate: overline), id: \.self) { Text($0) }
                 }
+                .foregroundStyle(WidgetTheme.inkMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
             .font(.system(size: 11))
             .padding(.top, overline ? 0 : 5)
@@ -258,7 +288,35 @@ struct BookStatsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func statColumn(_ stat: WidgetStat) -> some View {
+    /// What goes beside the percent, longest first: the finish estimate, the same without
+    /// "at your pace", then what's left.
+    private func progressNotes(_ book: WidgetSnapshot.Book, estimate: Bool) -> [String] {
+        var notes: [String] = []
+        if estimate, let finish = book.finishText {
+            notes.append(finish)
+            let short = finish.replacingOccurrences(of: " at your pace", with: "")
+            if short != finish { notes.append(short) }
+        }
+        if let remaining = book.remaining { notes.append(remaining) }
+        return notes
+    }
+
+    /// The stats in a row under the book. With full captions each takes the width it needs;
+    /// with short ones they share the row and shrink before they cut off.
+    private func statColumns(short: Bool) -> some View {
+        HStack(alignment: .top, spacing: short ? 8 : 16) {
+            ForEach(entry.stats) { stat in
+                if short {
+                    statColumn(stat, short: true).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    statColumn(stat, short: false).fixedSize()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func statColumn(_ stat: WidgetStat, short: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 4) {
                 Image(systemName: stat.symbol)
@@ -271,13 +329,12 @@ struct BookStatsView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            Text(stat.caption)
+            Text(short ? stat.shortCaption : stat.caption)
                 .font(.system(size: 10))
                 .foregroundStyle(WidgetTheme.inkMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement()
         .accessibilityLabel(stat.spoken)
     }
@@ -288,30 +345,34 @@ struct BookStatsView: View {
         if !entry.isSetUp {
             SetupNote()
         } else {
-            VStack(alignment: .leading, spacing: 12) {
-                if let book = entry.book {
-                    Link(destination: bookLink) {
-                        HStack(alignment: .top, spacing: 14) {
-                            WidgetCover(book: book, width: 84)
-                            bookDetails(book, titleSize: 21, titleLines: 2, overline: true)
+            GeometryReader { geo in
+                // Shorter widgets (smaller phones) get a smaller cover, so the week keeps its bars.
+                let coverWidth: CGFloat = geo.size.height < 300 ? 66 : 84
+                VStack(alignment: .leading, spacing: 12) {
+                    if let book = entry.book {
+                        Link(destination: bookLink) {
+                            HStack(alignment: .top, spacing: 14) {
+                                WidgetCover(book: book, width: coverWidth)
+                                bookDetails(book, titleSize: coverWidth < 80 ? 18 : 21, titleLines: 2, overline: true)
+                            }
+                            .frame(height: coverWidth * 1.5)
                         }
-                        .frame(height: 126)
+                    } else {
+                        nothingOnTheGo
                     }
-                } else {
-                    nothingOnTheGo
-                }
-                Link(destination: AuroraLink.stats) {
-                    VStack(spacing: 10) {
-                        if let week = entry.week {
-                            weekCard(week)
-                        }
-                        HStack(spacing: 10) {
-                            ForEach(entry.stats.filter { $0.id != "week" || entry.week == nil }) { statTile($0) }
+                    Link(destination: AuroraLink.stats) {
+                        VStack(spacing: 10) {
+                            if let week = entry.week {
+                                weekCard(week)
+                            }
+                            HStack(spacing: 10) {
+                                ForEach(entry.stats.filter { $0.id != "week" || entry.week == nil }) { statTile($0) }
+                            }
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
@@ -341,23 +402,19 @@ struct BookStatsView: View {
     }
 
     private func statTile(_ stat: WidgetStat) -> some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 8) {
             Image(systemName: stat.symbol)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(stat.tint)
-                .frame(width: 22)
+                .frame(width: 21)
                 .widgetAccentable()
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(stat.value)
-                        .font(.system(size: 18, weight: .semibold))
-                        .monospacedDigit()
-                    Text(stat.caption)
-                        .font(.system(size: 11))
-                        .foregroundStyle(WidgetTheme.inkMuted)
+                // "12 day streak", or "12 days" in a narrow tile.
+                ViewThatFits(in: .horizontal) {
+                    tileHeadline(stat.value, stat.caption)
+                    tileHeadline(stat.value, stat.shortCaption).minimumScaleFactor(0.75)
                 }
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
                 if let note = tileNote(stat) {
                     Text(note)
                         .font(.system(size: 10))
@@ -368,12 +425,17 @@ struct BookStatsView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 11)
+        .padding(.horizontal, 10)
         .frame(maxWidth: .infinity)
         .frame(height: 50)
         .background(tile)
         .accessibilityElement()
         .accessibilityLabel(stat.spoken)
+    }
+
+    private func tileHeadline(_ value: String, _ caption: String) -> Text {
+        Text(value).font(.system(size: 18, weight: .semibold)).monospacedDigit()
+            + Text(" " + caption).font(.system(size: 11)).foregroundStyle(WidgetTheme.inkMuted)
     }
 
     /// The small line under a tile's number: a nudge for the streak, the pace for the goal.
@@ -408,11 +470,10 @@ struct BookStatsView: View {
     }
 
     private var rectangular: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 2) {
             if let book = entry.book {
                 Text(book.title).font(.headline).lineLimit(1).widgetAccentable()
-                ProgressView(value: min(max(book.percent, 0), 100), total: 100)
-                    .padding(.vertical, 1)
+                LockBar(percent: book.percent).padding(.vertical, 2)
                 lockLine(lead: book.percentText)
             } else {
                 Text("Book Worms").font(.headline).widgetAccentable()
@@ -426,25 +487,38 @@ struct BookStatsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// "41%  (flame) 12  (book) 84 pages  (target) 18/24" on one line.
+    /// "41%  (flame) 12  (pages) 84  (target) 18/24": one piece of text, so it shrinks together.
     private func lockLine(lead: String?) -> some View {
-        HStack(spacing: 7) {
-            if let lead {
-                Text(lead).fontWeight(.semibold)
-            }
-            ForEach(entry.stats) { stat in
-                HStack(spacing: 2) {
-                    Image(systemName: stat.symbol).font(.system(size: 10, weight: .semibold))
-                    Text(stat.id == "goal" ? stat.compact.replacingOccurrences(of: " of ", with: "/") : stat.id == "streak" ? stat.value : stat.compact)
-                }
-                .accessibilityElement()
-                .accessibilityLabel(stat.spoken)
+        var line = Text(lead ?? "").fontWeight(.semibold)
+        for (index, stat) in entry.stats.enumerated() {
+            if index > 0 || lead != nil { line = line + Text("  ") }
+            line = line + Text(Image(systemName: stat.symbol)).font(.system(size: 10, weight: .semibold)) + Text(" " + stat.short)
+        }
+        return line
+            .font(.caption)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityLabel(([lead.map { "\($0) read" }] + entry.stats.map(\.spoken)).compactMap { $0 }.joined(separator: ". "))
+    }
+}
+
+/// The Lock Screen's progress bar: plain shapes, so it takes the Lock Screen's own tint.
+struct LockBar: View {
+    /// 0–100.
+    let percent: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.primary.opacity(0.3))
+                Capsule()
+                    .fill(.primary)
+                    .frame(width: max(5, geo.size.width * min(max(percent, 0), 100) / 100))
+                    .widgetAccentable()
             }
         }
-        .font(.caption)
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .frame(height: 5)
     }
 }
 

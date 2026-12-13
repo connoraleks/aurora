@@ -78,7 +78,7 @@ struct LockWidget: View {
         BookStatsView(entry: entry, size: family)
             .foregroundStyle(.white)
             .tint(.white)
-            .frame(width: size.width, height: family == .accessoryInline ? 22 : size.height, alignment: .leading)
+            .frame(width: family == .accessoryInline ? 260 : size.width, height: family == .accessoryInline ? 22 : size.height, alignment: .leading)
     }
 }
 
