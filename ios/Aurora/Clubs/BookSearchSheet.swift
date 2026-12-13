@@ -317,7 +317,15 @@ struct BookSearchSheet: View {
             return
         }
         do {
-            let found = try await api.searchBooks(q)
+            // Instant matches from Book Worms' own list of books first; the full catalog
+            // answer replaces them when it lands.
+            async let quick = try? api.searchBooks(q, suggest: true)
+            async let full = api.searchBooks(q)
+            if let first = await quick, !first.isEmpty, !Task.isCancelled {
+                results = first
+                searchFailed = false
+            }
+            let found = try await full
             guard !Task.isCancelled else { return }
             results = found
             searchFailed = false

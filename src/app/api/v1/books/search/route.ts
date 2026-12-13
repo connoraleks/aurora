@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { preferredLanguage } from "@/domain/covers";
-import { knownBooks, searchBooks, SearchUnavailableError } from "@/lib/book-search";
+import { knownBooks, searchBooks, SearchUnavailableError, suggestBooks } from "@/lib/book-search";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
@@ -14,15 +14,22 @@ export async function GET(request: Request) {
   const q = new URL(request.url).searchParams.get("q") ?? "";
   if (q.trim().length < 2) return NextResponse.json({ results: [] });
 
+  const lang = preferredLanguage(request.headers.get("accept-language"));
+  const known = (candidates: Parameters<typeof knownBooks>[2]) => knownBooks(auth.supabase, auth.userId, candidates);
+
+  // ?suggest=1 is the instant half of search-as-you-type: a saved answer or matches from our
+  // own title index, never a wait on the catalogs. The app asks for both and shows this first.
+  if (new URL(request.url).searchParams.get("suggest") === "1") {
+    const { results, partial } = await suggestBooks(q, 12, lang, { known });
+    return NextResponse.json({ results, partial }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   // Covers and ISBNs come from an edition in the reader's language (browser or iPhone setting).
   // Books the reader, their friends or clubs already have are tagged and kept as the one
   // copy of their title, so everyone lands on the same book.
   let results;
   try {
-    results = await searchBooks(q, 12, preferredLanguage(request.headers.get("accept-language")), {
-      known: (candidates) => knownBooks(auth.supabase, auth.userId, candidates),
-      saved: true,
-    });
+    results = await searchBooks(q, 12, lang, { known, saved: true });
   } catch (error) {
     // The catalogs are down: say so, rather than "no matches".
     if (error instanceof SearchUnavailableError) return NextResponse.json({ error: "search_unavailable" }, { status: 503 });

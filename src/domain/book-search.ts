@@ -368,6 +368,92 @@ export function searchCacheKey(query: string, lang: string): string | null {
   return `${lang}|${q}`;
 }
 
+/** What was typed, as the title index compares it: lower-case letters and digits. Null when too short. */
+export function indexQueryKey(query: string): string | null {
+  if (toIsbn13(query)) return null;
+  const key = titleKey(query).slice(0, 120);
+  return key.replace(/ /g, "").length >= 2 ? key : null;
+}
+
+/** A row of our own title index (table book_titles). */
+export interface TitleIndexRow {
+  key: string;
+  lang: string;
+  title: string;
+  subtitle: string | null;
+  authors: string[];
+  cover_url: string | null;
+  published_year: number | null;
+  page_count: number | null;
+  isbn13: string | null;
+  open_library_id: string | null;
+  google_books_id: string | null;
+  readers: number;
+  search_key: string;
+}
+
+/** Fewer readers than this and a book isn't worth suggesting ahead of the catalog. */
+const INDEX_MIN_READERS = 5;
+
+/**
+ * The rows a search answer adds to the title index: catalog books with an author that people
+ * actually read. Everything else stays findable through the full search.
+ */
+export function titleIndexRows(results: readonly BookCandidate[], popularity: ReadonlyMap<string, Popularity>, lang: string): TitleIndexRow[] {
+  return results.flatMap((c) => {
+    if (!c.openLibraryId || !/^OL\d+W$/.test(c.openLibraryId) || !c.authors.length) return [];
+    const p = popularity.get(c.openLibraryId);
+    const readers = (p?.readers ?? 0) + (p?.hardcover ?? 0);
+    if (readers < INDEX_MIN_READERS) return [];
+    if (STUDY_AID.test(`${c.title} ${c.subtitle ?? ""}`) || c.authors.some((a) => STUDY_AID_AUTHOR.test(a))) return [];
+    return [
+      {
+        key: `${lang}|ol:${c.openLibraryId}`,
+        lang,
+        title: c.title,
+        subtitle: c.subtitle,
+        authors: c.authors,
+        cover_url: c.coverUrl?.startsWith("https://") ? c.coverUrl : null,
+        published_year: c.publishedYear,
+        page_count: c.pageCount,
+        isbn13: c.isbn13,
+        open_library_id: c.openLibraryId,
+        google_books_id: null,
+        readers: Math.min(readers, 2_000_000_000),
+        search_key: titleKey(`${c.title} ${c.authors.join(" ")}`).slice(0, 1200),
+      },
+    ];
+  });
+}
+
+/** Rows of the title index as search results, one per title and author. */
+export function parseTitleIndexRows(rows: unknown): BookCandidate[] {
+  if (!Array.isArray(rows)) return [];
+  const seen = new Set<string>();
+  return rows.flatMap((row) => {
+    const r = row as Partial<TitleIndexRow> | null;
+    const title = clean(r?.title, 500);
+    if (!r || !title) return [];
+    const authors = Array.isArray(r.authors) ? r.authors.filter((a): a is string => typeof a === "string" && !!a.trim()) : [];
+    const same = `${baseTitleKey(title)}|${surnameKey(authors[0])}`;
+    if (seen.has(same)) return [];
+    seen.add(same);
+    return [
+      {
+        title,
+        subtitle: clean(r.subtitle, 500),
+        authors,
+        coverUrl: typeof r.cover_url === "string" && r.cover_url.startsWith("https://") ? r.cover_url : null,
+        publishedYear: positiveInt(r.published_year),
+        pageCount: positiveInt(r.page_count),
+        isbn13: toIsbn13(r.isbn13),
+        openLibraryId: clean(r.open_library_id, 40),
+        googleBooksId: clean(r.google_books_id, 40),
+      },
+    ];
+  });
+}
+
 /**
  * Turn raw catalog results into a list a reader can pick from:
  * - books about a book (summaries, study guides) are left out unless that's what was typed;

@@ -94,10 +94,21 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setStatus("loading");
-      try {
-        const res = await fetch(`/api/v1/books/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+      const get = async (suggest: boolean) => {
+        const res = await fetch(`/api/v1/books/search?q=${encodeURIComponent(q)}${suggest ? "&suggest=1" : ""}`, { signal: controller.signal });
         if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as { results: BookCandidate[] };
+        return (await res.json()) as { results: BookCandidate[] };
+      };
+      // Instant matches from our own list of books first; the full catalog answer replaces them.
+      let answered = false;
+      get(true)
+        .then((body) => {
+          if (!answered && !controller.signal.aborted && body.results.length) setFound(body.results);
+        })
+        .catch(() => {});
+      try {
+        const body = await get(false);
+        answered = true;
         setFound(body.results);
         setStatus("done");
       } catch (error) {
