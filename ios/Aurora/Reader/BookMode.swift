@@ -117,12 +117,17 @@ struct BookCoverScreen: View {
 
     @State private var showsDetails = true
     @State private var hideTask: Task<Void, Never>?
+    /// Pinch out to fill the screen (cropping the edges), pinch in to see the whole cover.
+    @AppStorage("reader.bookModeCoverFills") private var fills = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            FullBookCover(title: title, author: author, image: cover)
+            FullBookCover(title: title, author: author, image: cover, fills: fills)
                 .ignoresSafeArea()
                 .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
+                .accessibilityAction(named: fills ? "Show the whole cover" : "Fill the screen") {
+                    fills.toggle()
+                }
             if showsDetails {
                 details
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -130,6 +135,13 @@ struct BookCoverScreen: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { setDetails(!showsDetails) }
+        .simultaneousGesture(
+            MagnifyGesture().onEnded { value in
+                let fill = value.magnification > 1.08 ? true : value.magnification < 0.92 ? false : fills
+                guard fill != fills else { return }
+                withAnimation(.spring(duration: 0.35)) { fills = fill }
+            }
+        )
         // Swiping the cover aside opens the book here, like turning it over.
         .gesture(
             DragGesture(minimumDistance: 30).onEnded { value in
@@ -198,17 +210,32 @@ struct BookCoverScreen: View {
     }
 }
 
-/// A book's cover filling the space it's given, with a soft spine shadow down the left
-/// edge so it reads as a closed book. Without cover art, a coloured cover with the title.
+/// A book's cover on the whole screen, with a soft spine shadow down the left edge so it
+/// reads as a closed book. `fills` crops it to the screen; otherwise the whole cover shows,
+/// over a blurred copy of itself where its shape and the screen's differ. Without cover
+/// art, a coloured cover with the title.
 struct FullBookCover: View {
     let title: String
     let author: String?
     let image: UIImage?
+    var fills = true
 
     var body: some View {
         ZStack(alignment: .leading) {
             if let image {
-                CoverFill(image: image)
+                if fills {
+                    CoverFill(image: image)
+                } else {
+                    ZStack {
+                        CoverFill(image: image)
+                            .blur(radius: 40)
+                            .overlay(Color.black.opacity(0.35))
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                    }
+                    .clipped()
+                }
             } else {
                 placeholder
             }

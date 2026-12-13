@@ -17,6 +17,9 @@ struct ReaderView: View {
     /// Book mode on a foldable: the closed book shown over the pages, if any.
     @State private var bookCover: BookCoverState?
     @State private var fold: FoldState = .unknown
+    /// The cover art the reader chose for this copy, when it isn't the file's own.
+    @State private var chosenCover: UIImage?
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -143,14 +146,14 @@ struct ReaderView: View {
         case nil:
             EmptyView()
         case .opening:
-            BookCoverSwing(cover: model.coverImage, title: model.title, author: model.author) {
+            BookCoverSwing(cover: bookModeCover, title: model.title, author: model.author) {
                 bookCover = nil
             }
         case .opened, .closed:
             BookCoverScreen(
                 title: model.title,
                 author: model.author,
-                cover: model.coverImage,
+                cover: bookModeCover,
                 place: BookModeText.place(
                     chapter: model.chapter,
                     bookPage: model.bookPage,
@@ -163,7 +166,19 @@ struct ReaderView: View {
                 onClose: { dismiss() }
             )
             .transition(.opacity)
+            .task { await loadChosenCover() }
         }
+    }
+
+    /// The cover the reader sees everywhere else: their pick for this copy, else the file's.
+    private var bookModeCover: UIImage? { chosenCover ?? model.coverImage }
+
+    private func loadChosenCover() async {
+        guard chosenCover == nil,
+              let entryId = model.shelfEntryId,
+              let url = shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
+        else { return }
+        chosenCover = await CoverLoader.image(for: url)
     }
 
     private var closedSittingText: String? {

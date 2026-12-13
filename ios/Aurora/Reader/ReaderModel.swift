@@ -111,6 +111,7 @@ final class ReaderModel {
 
     var coverImage: UIImage? { library.book(id: bookId).flatMap { library.coverImage(for: $0) } }
     var author: String? { library.book(id: bookId)?.authors.first }
+    var shelfEntryId: UUID? { library.book(id: bookId)?.shelfEntryId }
 
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
