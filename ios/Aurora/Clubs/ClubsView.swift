@@ -4,6 +4,7 @@ import SwiftUI
 struct ClubsView: View {
     let api: AuroraAPI
     @State private var clubs: [ClubSummary] = []
+    @State private var cards: [UUID: ClubCard] = [:]
     @State private var loaded = false
     @State private var path = NavigationPath()
     @State private var creating = false
@@ -29,9 +30,11 @@ struct ClubsView: View {
                             ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
                         }
                     }
-                    ForEach(clubs) { club in
-                        NavigationLink(value: ClubRoute.club(club.id)) { ClubCard(club: club) }
-                            .buttonStyle(.plain)
+                    // One column on a phone, two side by side on an unfolded Duo or wider.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)], spacing: 16) {
+                        ForEach(clubs) { club in
+                            ClubCardView(club: club, card: cards[club.id]) { route in path.append(route) }
+                        }
                     }
                     HStack(spacing: 10) {
                         Button("Start a club") { creating = true }.buttonStyle(.pill)
@@ -79,7 +82,9 @@ struct ClubsView: View {
 
     private func load() async {
         do {
+            async let cards = api.clubCards()
             clubs = try await api.myClubs()
+            self.cards = await cards
         } catch {
             if !loaded { self.error = "Couldn't load your clubs. Pull to try again." }
         }
@@ -87,35 +92,102 @@ struct ClubsView: View {
     }
 }
 
-private struct ClubCard: View {
+/// One club, with what it is reading, where you and the club are, and what's new.
+/// Tapping the card opens the club; the button goes straight to the discussion or the vote.
+private struct ClubCardView: View {
     let club: ClubSummary
+    let card: ClubCard?
+    var open: (ClubRoute) -> Void
+
+    private var members: String { "\(club.memberCount) \(club.memberCount == 1 ? "member" : "members")" }
+
+    private var meeting: String {
+        if let start = card?.meetingStart { return "Next meeting \(MeetingTime.text(start))" }
+        return "No meeting scheduled"
+    }
 
     var body: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                Circle().fill(Theme.aurora).opacity(0.85)
-                Text(club.name.first.map { String($0).uppercased() } ?? "?")
-                    .font(Theme.display(22))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 48, height: 48)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(2)
-                if let d = club.description, !d.isEmpty {
-                    Text(d).font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(2)
+        VStack(alignment: .leading, spacing: 14) {
+            Button { open(.club(club.id)) } label: {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let card, card.clubBookId != nil, let title = card.bookTitle {
+                        reading(card, title: title)
+                    } else {
+                        noBook
+                    }
                 }
-                HStack(spacing: 6) {
-                    Text("\(club.memberCount) \(club.memberCount == 1 ? "member" : "members")")
-                    if club.role != .member { TagBadge(text: club.role.rawValue, accent: club.role == .owner) }
-                }
-                .font(.caption)
-                .foregroundStyle(Theme.inkFaint)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+            .buttonStyle(.plain)
+            footer
         }
         .glassPanel(padding: 18)
-        .contentShape(Rectangle())
+    }
+
+    private var name: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            if club.role != .member { TagBadge(text: club.role.rawValue, accent: club.role == .owner) }
+        }
+    }
+
+    private func reading(_ card: ClubCard, title: String) -> some View {
+        Group {
+            HStack(alignment: .top, spacing: 14) {
+                BookCoverView(title: title, author: card.bookAuthors?.first, url: card.coverURL, width: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    name
+                    Text("Reading \(title)").font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(meeting).font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(ClubCardCopy.myProgress(card.myPercent)).font(.footnote.weight(.medium)).foregroundStyle(Theme.ink)
+                    Spacer(minLength: 8)
+                    if let average = ClubCardCopy.clubProgress(average: card.averagePercent, readers: card.readers) {
+                        Text(average).font(.footnote).foregroundStyle(Theme.inkMuted)
+                    }
+                }
+                AuroraProgressBar(fraction: (card.myPercent ?? 0) / 100, height: 5)
+            }
+        }
+    }
+
+    private var noBook: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Overline("No book yet")
+            name
+            Text(card?.openRound.map { ClubCardCopy.roundLine(voting: $0.voting, nominations: $0.nominations) } ?? "Nothing picked yet. \(members).")
+                .font(.footnote).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+            Text(meeting).font(.footnote).foregroundStyle(Theme.inkMuted)
+        }
+    }
+
+    @ViewBuilder private var footer: some View {
+        if let card, let clubBookId = card.clubBookId, card.bookTitle != nil {
+            HStack(spacing: 10) {
+                if card.newComments > 0 {
+                    HStack(spacing: 7) {
+                        Circle().fill(Theme.accent).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text(ClubCardCopy.newComments(card.newComments)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                    }
+                } else {
+                    Text(ClubCardCopy.newComments(0)).font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+                Spacer(minLength: 8)
+                Button("Discussion") { open(.discussion(clubId: club.id, clubBookId: clubBookId)) }
+                    .buttonStyle(.smallPill)
+            }
+        } else if let round = card?.openRound {
+            HStack {
+                Spacer(minLength: 0)
+                Button(ClubCardCopy.roundAction(voting: round.voting)) { open(.vote(club.id)) }
+                    .buttonStyle(.smallPill(selected: true))
+            }
+        }
     }
 }
 

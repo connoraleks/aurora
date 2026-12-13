@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { getClubCards, getMyClubs } from "@/lib/data";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { joinWithCodeAction } from "./actions";
 
 export const metadata: Metadata = { title: "Clubs" };
@@ -32,7 +33,7 @@ function JoinWithCode({ failed }: { failed: boolean }) {
 }
 
 export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
-  const [clubs, cards, params] = await Promise.all([getMyClubs(), getClubCards(), searchParams]);
+  const [clubs, cards, params, timeZone] = await Promise.all([getMyClubs(), getClubCards(), searchParams, getViewerTimeZone()]);
   const badCode = params.code === "invalid";
   return (
     <>
@@ -43,7 +44,7 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
         <ul className="grid gap-4 min-[600px]:grid-cols-2">
           {clubs.map((club) => (
             <li key={club.id}>
-              <ClubCardView club={club} card={cards.get(club.id)} />
+              <ClubCardView club={club} card={cards.get(club.id)} timeZone={timeZone} />
             </li>
           ))}
         </ul>

@@ -78,10 +78,13 @@ begin
   for update;
 
   if not found then
-    insert into public.discussion_visits (user_id, club_book_id, seen_at, seen_percent)
-    values (auth.uid(), p_club_book, now(), v_pos)
+    -- First time here: new is whatever was posted since they joined the club, and it stays
+    -- that way for the rest of this sitting.
+    insert into public.discussion_visits (user_id, club_book_id, seen_at, seen_percent, prev_seen_at)
+    select auth.uid(), p_club_book, now(), v_pos, m.joined_at
+    from public.club_memberships m
+    where m.club_id = v_club and m.user_id = auth.uid()
     on conflict do nothing;
-    -- First time here: new is whatever was posted since they joined the club.
     return query
       select m.joined_at, null::numeric
       from public.club_memberships m

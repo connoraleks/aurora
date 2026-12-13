@@ -187,7 +187,7 @@ struct BookSummary: Decodable, Hashable, Identifiable {
         case seriesCount = "series_count"
     }
 
-    var coverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
+    var coverURL: URL? { coverUrl.flatMap { URL(string: $0) } }
 
     /// The same book showing someone's own cover art.
     func withCover(_ url: String?) -> BookSummary {
@@ -274,6 +274,82 @@ struct ClubSummary: Identifiable, Hashable {
     let description: String?
     let role: ClubRole
     let memberCount: Int
+}
+
+/// One club on the Clubs list: the current read, your place and the club's, the next meeting,
+/// new comments and any open vote. From the club_cards() database function.
+struct ClubCard: Decodable, Hashable {
+    let clubId: UUID
+    let clubBookId: UUID?
+    let bookId: UUID?
+    let bookTitle: String?
+    let bookAuthors: [String]?
+    let coverUrl: String?
+    /// Nil when the current read isn't in your library yet.
+    let myPercent: Double?
+    /// Across members whose reading you can see, you included. Nil when nobody has started.
+    let averagePercent: Double?
+    let readers: Int
+    let newComments: Int
+    let meetingId: UUID?
+    let meetingTitle: String?
+    let meetingStartsAt: String?
+    let roundId: UUID?
+    let roundStatus: String?
+    let nominations: Int
+
+    enum CodingKeys: String, CodingKey {
+        case readers, nominations
+        case clubId = "club_id"
+        case clubBookId = "club_book_id"
+        case bookId = "book_id"
+        case bookTitle = "book_title"
+        case bookAuthors = "book_authors"
+        case coverUrl = "cover_url"
+        case myPercent = "my_percent"
+        case averagePercent = "average_percent"
+        case newComments = "new_comments"
+        case meetingId = "meeting_id"
+        case meetingTitle = "meeting_title"
+        case meetingStartsAt = "meeting_starts_at"
+        case roundId = "round_id"
+        case roundStatus = "round_status"
+    }
+
+    var coverURL: URL? { coverUrl.flatMap { URL(string: $0) } }
+    var meetingStart: Date? { meetingStartsAt.flatMap { Timestamp.date($0) } }
+    /// A round that is still taking nominations or votes.
+    var openRound: (id: UUID, voting: Bool, nominations: Int)? {
+        guard let roundId, let roundStatus, roundStatus != "closed" else { return nil }
+        return (roundId, roundStatus == "voting", nominations)
+    }
+}
+
+/// Words for the club cards. Mirrors src/domain/club-cards.ts.
+enum ClubCardCopy {
+    static func newComments(_ n: Int) -> String {
+        if n <= 0 { return "No new comments" }
+        return "\(n) new \(n == 1 ? "comment" : "comments")"
+    }
+
+    static func myProgress(_ percent: Double?) -> String {
+        guard let percent else { return "You haven't started" }
+        if percent >= 100 { return "You finished" }
+        return "You \(Int(percent.rounded(.down)))%"
+    }
+
+    static func clubProgress(average: Double?, readers: Int) -> String? {
+        guard let average, readers > 0 else { return nil }
+        return "Club average \(Int(average.rounded()))%"
+    }
+
+    /// "Voting is open: 3 nominations" or "Taking nominations: 2 so far".
+    static func roundLine(voting: Bool, nominations n: Int) -> String {
+        if voting { return "Voting is open: \(n) \(n == 1 ? "nomination" : "nominations")" }
+        return n == 0 ? "Taking nominations for the next book" : "Taking nominations: \(n) so far"
+    }
+
+    static func roundAction(voting: Bool) -> String { voting ? "Vote" : "Nominate" }
 }
 
 struct ClubMember: Decodable, Identifiable {
@@ -584,6 +660,17 @@ struct DiscussionComment: Decodable, Identifiable, Hashable {
     let deletedAt: String?
     let hiddenAt: String?
     let author: Author?
+    /// Reactions from readers you can see. Nil where the query doesn't ask for them.
+    var reactions: [Reaction]? = nil
+
+    struct Reaction: Decodable, Hashable {
+        let kind: String
+        let userId: UUID
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case userId = "user_id"
+        }
+    }
 
     struct Author: Decodable, Hashable {
         let displayName: String
@@ -597,7 +684,7 @@ struct DiscussionComment: Decodable, Identifiable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, body, author
+        case id, body, author, reactions
         case parentId = "parent_id"
         case authorId = "author_id"
         case anchorPercent = "anchor_percent"
@@ -630,10 +717,43 @@ struct DiscussionSummary: Decodable {
 struct Discussion {
     let clubBook: ClubBook
     let clubId: UUID
-    let comments: [DiscussionComment]
+    var comments: [DiscussionComment]
     let summary: DiscussionSummary
     /// The reader's own shelf entry for the book, if they've started it.
     let myShelf: MyShelfPosition?
+    /// What counts as new this sitting.
+    var news: DiscussionNews = .none
+}
+
+/// What "new" means for this sitting, from visit_discussion().
+struct DiscussionNews: Decodable, Equatable {
+    /// Comments posted after this are new. Nil on a first visit with nothing to compare to.
+    let newSince: String?
+    /// Comments anchored past this were unlocked by the reader's progress since last time.
+    let unlockedFrom: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case newSince = "new_since"
+        case unlockedFrom = "unlocked_from"
+    }
+
+    static let none = DiscussionNews(newSince: nil, unlockedFrom: nil)
+}
+
+struct ReactionTally: Equatable, Identifiable {
+    let kind: String
+    let count: Int
+    let mine: Bool
+    var id: String { kind }
+}
+
+/// A chapter a writer can tag a comment with.
+struct ChapterChoice: Equatable, Hashable {
+    let title: String
+    /// The comment unlocks once a reader has finished this chapter. Rounded up, never early.
+    let anchor: Double
+    /// The chapter the writer is in right now.
+    let current: Bool
 }
 
 struct MyShelfPosition: Decodable {
@@ -756,6 +876,54 @@ enum DiscussionCopy {
         let pct = percent <= 0 ? "Start" : percent >= 100 ? "The end" : "\(Int(percent.rounded(.down)))%"
         if let label, !label.isEmpty { return "\(label) · \(pct)" }
         return pct
+    }
+
+    /// The chip on a comment: the chapter it was tagged with when there is one, else the percent.
+    static func chip(_ percent: Double, label: String?) -> String {
+        let trimmed = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? anchor(percent, label: nil) : trimmed
+    }
+
+    /// The chapters a writer can tag a comment with: every chapter they have reached, and for a
+    /// reply only those from the parent's chapter on. `selected` is where the picker starts: the
+    /// writer's own chapter, or the parent's for a reply. Mirrors chapterChoices in discussion.ts.
+    static func chapterChoices(_ chapters: [Chapters.Chapter], viewerPercent: Double, floor: Double = 0) -> (choices: [ChapterChoice], selected: Int) {
+        let reached = chapters.filter { $0.startPercent <= viewerPercent }
+        let currentIndex = reached.last?.index ?? -1
+        let minAnchor = min(100, floor.rounded(.up))
+        let choices = reached
+            .map { ChapterChoice(title: $0.title, anchor: min(100, $0.endPercent.rounded(.up)), current: $0.index == currentIndex && viewerPercent < 100) }
+            .filter { $0.anchor >= minAnchor }
+        if choices.isEmpty { return (choices, -1) }
+        return (choices, floor > 0 ? 0 : choices.count - 1)
+    }
+
+    static func isNew(_ comment: DiscussionComment, news: DiscussionNews, me: UUID?) -> Bool {
+        if comment.authorId == me || comment.deletedAt != nil { return false }
+        if let since = news.newSince.flatMap({ Timestamp.date($0) }), let created = Timestamp.date(comment.createdAt), created > since { return true }
+        if let from = news.unlockedFrom { return comment.anchorPercent > from }
+        return false
+    }
+
+    /// "4 comments unlocked since you were last here", or nil when your reading unlocked none.
+    static func unlocked(_ comments: [DiscussionComment], news: DiscussionNews, me: UUID?) -> String? {
+        guard let from = news.unlockedFrom else { return nil }
+        let n = comments.filter { $0.authorId != me && $0.deletedAt == nil && $0.anchorPercent > from }.count
+        if n == 0 { return nil }
+        return "\(n) \(n == 1 ? "comment" : "comments") unlocked since you were last here"
+    }
+
+    /// The kinds the database accepts (comment_reactions_kind), in display order.
+    static let reactions = ["love", "laugh", "same", "wow"]
+    static let reactionLabels = ["love": "Love", "laugh": "Laugh", "same": "Same", "wow": "Wow"]
+    static let reactionSymbols = ["love": "heart", "laugh": "face.smiling", "same": "hand.raised", "wow": "sparkles"]
+
+    /// One entry per kind, in display order, with how many readers chose it and whether you did.
+    static func tally(_ reactions: [DiscussionComment.Reaction], me: UUID?) -> [ReactionTally] {
+        Self.reactions.map { kind in
+            let of = reactions.filter { $0.kind == kind }
+            return ReactionTally(kind: kind, count: of.count, mine: of.contains { $0.userId == me })
+        }
     }
 
     static func locked(count: Int, next: Double?) -> String? {
@@ -1185,6 +1353,12 @@ extension AuroraAPI {
         }
     }
 
+    /// What each of your clubs is up to, keyed by club. Best effort: the list still shows without it.
+    func clubCards() async -> [UUID: ClubCard] {
+        let rows: [ClubCard] = (try? await client.rpc("club_cards").execute().value) ?? []
+        return Dictionary(rows.map { ($0.clubId, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
     func createClub(name: String, description: String?) async throws -> UUID {
         struct Params: Encodable {
             let p_name: String
@@ -1511,7 +1685,7 @@ extension AuroraAPI {
         struct Params: Encodable { let p_club_book: UUID }
         async let comments: [DiscussionComment] = client
             .from("comments")
-            .select("id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url)")
+            .select("id, parent_id, author_id, body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, hidden_at, author:profiles!comments_author_id_fkey(display_name, username, avatar_url), reactions:comment_reactions(kind, user_id)")
             .eq("club_book_id", value: clubBookId.uuidString)
             .order("anchor_percent")
             .order("created_at")
@@ -1519,6 +1693,7 @@ extension AuroraAPI {
             .execute()
             .value
         async let summary: [DiscussionSummary] = client.rpc("discussion_summary", params: Params(p_club_book: clubBookId)).execute().value
+        async let news = visitDiscussion(clubBookId: clubBookId)
         async let shelf: [MyShelfPosition] = client
             .from("user_books")
             .select("id, status, progress_percent, spoiler_shield")
@@ -1532,8 +1707,34 @@ extension AuroraAPI {
             clubId: row.clubId,
             comments: try await comments,
             summary: (try? await summary)?.first ?? .empty,
-            myShelf: (try? await shelf)?.first
+            myShelf: (try? await shelf)?.first,
+            news: await news
         )
+    }
+
+    /// Records that the reader opened this discussion and says what is new since last time.
+    /// Best effort: without it nothing is marked new.
+    func visitDiscussion(clubBookId: UUID) async -> DiscussionNews {
+        struct Params: Encodable { let p_club_book: UUID }
+        let rows: [DiscussionNews]? = try? await client.rpc("visit_discussion", params: Params(p_club_book: clubBookId)).execute().value
+        return rows?.first ?? .none
+    }
+
+    /// Adds or takes back your reaction to a comment.
+    func setReaction(commentId: UUID, kind: String, on: Bool) async throws {
+        if on {
+            struct Row: Encodable { let comment_id: UUID; let kind: String }
+            try await client.from("comment_reactions")
+                .upsert(Row(comment_id: commentId, kind: kind), onConflict: "comment_id,user_id,kind", returning: .minimal, ignoreDuplicates: true)
+                .execute()
+        } else {
+            let me = try await currentUserId()
+            try await client.from("comment_reactions").delete()
+                .eq("comment_id", value: commentId.uuidString)
+                .eq("user_id", value: me.uuidString)
+                .eq("kind", value: kind)
+                .execute()
+        }
     }
 
     /// Club, book and author are filled in by the database; a reply's anchor is raised to its parent's.

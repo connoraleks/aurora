@@ -138,6 +138,10 @@ describe("club_cards", () => {
     expect(first.new_since).not.toBeNull();
     expect(first.unlocked_from).toBeNull();
     expect((await card(ana)).new_comments).toBe(0);
+    // Reloading during that first sitting keeps the same markers.
+    const reload = await visit(ana);
+    expect(reload.new_since?.getTime()).toBe(first.new_since?.getTime());
+    expect(reload.unlocked_from).toBeNull();
 
     // She reads past the later comment: it is new to her although it was posted before her visit.
     await setProgress(ana, 55);
