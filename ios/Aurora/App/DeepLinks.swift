@@ -16,6 +16,8 @@ final class DeepLinks {
         case shelf, clubs, friends
         /// Library → Discover (Home's "Find your next read" card).
         case discover
+        /// Library's Import books sheet, and Library's book search ("What's new" buttons).
+        case importBooks, findBook
         /// A club invite (bookworms.live/join/CODE): Clubs opens the join sheet with the code.
         case join(String)
     }

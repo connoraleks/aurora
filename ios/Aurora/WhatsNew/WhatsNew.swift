@@ -1,0 +1,261 @@
+import SwiftUI
+
+/// "What's new": the big features of each update. The list lives on the website
+/// (src/domain/whats-new.ts, served at /api/v1/whats-new), so its words can change without an
+/// App Store update. Shown once after an update, like Apple's own apps; Settings and the
+/// Account sheet reopen it.
+struct WhatsNewRelease: Decodable, Identifiable, Hashable {
+    let id: String
+    let liveAt: Date
+    let items: [WhatsNewItem]
+
+    var label: String { liveAt.formatted(.dateTime.month(.wide).day().year()) }
+}
+
+struct WhatsNewItem: Decodable, Hashable {
+    struct Action: Decodable, Hashable {
+        let label: String
+        /// "discover", "import", "find-book", … (WHATS_NEW_TARGETS on the website).
+        let to: String
+    }
+
+    let title: String
+    let how: String
+    let icon: String
+    let action: Action?
+
+    var symbol: String {
+        switch icon {
+        case "sparkles": "sparkles"
+        case "download": "square.and.arrow.down"
+        case "check": "checkmark.circle"
+        case "people": "person.3"
+        case "list": "list.bullet"
+        case "bolt": "bolt"
+        case "book": "book"
+        case "chart": "chart.bar"
+        default: "star"
+        }
+    }
+
+    /// Where the button goes in the app; nil hides the button (a target this build can't open).
+    var route: DeepLinks.Route? {
+        switch action?.to {
+        case "home": .home
+        case "library": .shelf
+        case "discover": .discover
+        case "import": .importBooks
+        case "find-book": .findBook
+        case "clubs": .clubs
+        case "stats": .stats
+        default: nil
+        }
+    }
+}
+
+enum WhatsNew {
+    static let seenKey = "whatsNew.seen"
+    /// Matches WHATS_NEW_SHOW_DAYS on the website.
+    static let showDays: Double = 45
+
+    /// When this build's code was taken from main (set by ios/scripts/release-testflight.sh).
+    /// Xcode builds of your own checkout have everything, so they count as now.
+    static var builtAt: Date {
+        if let raw = Bundle.main.object(forInfoDictionaryKey: "AuroraSourceDate") as? String,
+           let seconds = TimeInterval(raw) {
+            return Date(timeIntervalSince1970: seconds)
+        }
+        return .now
+    }
+
+    /// Same rule as releaseToShow on the website: the newest release this build has, newer than
+    /// the one last seen on this phone, from after the person joined, and not stale.
+    static func releaseToShow(_ releases: [WhatsNewRelease], seenId: String?, joinedAt: Date?, builtAt: Date, now: Date = .now) -> WhatsNewRelease? {
+        let limit = min(now, builtAt)
+        let cutoff = now.addingTimeInterval(-showDays * 86_400)
+        for release in releases.sorted(by: { $0.id > $1.id }) {
+            if release.liveAt > limit { continue }
+            if let seenId, release.id <= seenId { return nil }
+            if release.liveAt < cutoff { return nil }
+            if let joinedAt, release.liveAt <= joinedAt { return nil }
+            return release
+        }
+        return nil
+    }
+
+    static func markSeen(_ release: WhatsNewRelease) {
+        let current = UserDefaults.standard.string(forKey: seenKey) ?? ""
+        if release.id > current { UserDefaults.standard.set(release.id, forKey: seenKey) }
+    }
+}
+
+extension AuroraAPI {
+    struct WhatsNewResponse: Decodable {
+        let releases: [WhatsNewRelease]
+        let joinedAt: Date?
+    }
+
+    func whatsNew() async throws -> WhatsNewResponse {
+        let data = try await webRequest("api/v1/whats-new", query: [URLQueryItem(name: "platform", value: "ios")])
+        let decoder = JSONDecoder()
+        // The website sends ISO 8601, with or without milliseconds.
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(raw) { return date }
+            if let date = try? Date.ISO8601FormatStyle().parse(raw) { return date }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Bad date \(raw)"))
+        }
+        return try decoder.decode(WhatsNewResponse.self, from: data)
+    }
+}
+
+/// One release's features: icon, name, how-to and a button to the feature.
+struct WhatsNewItemsList: View {
+    let items: [WhatsNewItem]
+    let onAction: (DeepLinks.Route) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(items, id: \.self) { item in
+                HStack(alignment: .top, spacing: 14) {
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 40, height: 40)
+                        .background(Theme.accentSoft, in: .rect(cornerRadius: 12))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.title).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                        Text(item.how).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let action = item.action, let route = item.route {
+                            Button("\(action.label) ›") { onAction(route) }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.accent)
+                                .buttonStyle(.plain)
+                                .padding(.top, 3)
+                                .frame(minHeight: 32)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 12)
+                .overlay(alignment: .bottom) {
+                    if item != items.last { Rectangle().fill(Theme.line).frame(height: 1) }
+                }
+            }
+        }
+    }
+}
+
+/// The sheet shown once after an update.
+struct WhatsNewSheet: View {
+    let release: WhatsNewRelease
+    let onAction: (DeepLinks.Route) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("UPDATED \(release.label.uppercased())")
+                        .font(.caption.weight(.medium)).foregroundStyle(Theme.inkMuted)
+                    Text("What's new").font(Theme.display(34)).foregroundStyle(Theme.ink)
+                    Text("A few things worth trying in this update.")
+                        .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                        .padding(.bottom, 8)
+                    WhatsNewItemsList(items: release.items) { route in
+                        onAction(route)
+                        dismiss()
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 28)
+            }
+            Button("Continue") { dismiss() }
+                .buttonStyle(.pillWide)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 16)
+        }
+        .background(AmbientBackground())
+        .presentationDragIndicator(.visible)
+    }
+}
+
+/// Every update's highlights, newest first (Settings and the Account sheet).
+struct WhatsNewListView: View {
+    @Environment(\.auroraAPI) private var api
+    @Environment(DeepLinks.self) private var links
+    @State private var releases: [WhatsNewRelease]?
+    @State private var failed = false
+
+    var body: some View {
+        List {
+            if let releases {
+                ForEach(releases) { release in
+                    Section(release.label) {
+                        WhatsNewItemsList(items: release.items) { route in links.pending = route }
+                            .listRowBackground(Color.clear)
+                    }
+                }
+            } else if failed {
+                Text("Couldn't load what's new. Check your connection and try again.").foregroundStyle(Theme.inkMuted)
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(AmbientBackground())
+        .navigationTitle("What's new")
+        .task {
+            guard releases == nil, let api else { return }
+            do {
+                let all = try await api.whatsNew().releases
+                releases = all.filter { $0.liveAt <= min(.now, WhatsNew.builtAt) }
+                if let newest = releases?.first { WhatsNew.markSeen(newest) }
+            } catch {
+                failed = true
+            }
+        }
+    }
+}
+
+private struct WhatsNewPresenter: ViewModifier {
+    let api: AuroraAPI
+    @Environment(DeepLinks.self) private var links
+    @State private var release: WhatsNewRelease?
+    @State private var chosen: DeepLinks.Route?
+    @State private var checked = false
+
+    func body(content: Content) -> some View {
+        content
+            .task {
+                guard !checked else { return }
+                checked = true
+                // Let the first screen settle before sliding a sheet over it.
+                try? await Task.sleep(for: .seconds(1))
+                guard let response = try? await api.whatsNew() else { return }
+                release = WhatsNew.releaseToShow(
+                    response.releases,
+                    seenId: UserDefaults.standard.string(forKey: WhatsNew.seenKey),
+                    joinedAt: response.joinedAt,
+                    builtAt: WhatsNew.builtAt
+                )
+            }
+            .sheet(item: $release, onDismiss: {
+                // Go to the feature once the sheet is gone, so its own sheets can open.
+                if let chosen { links.pending = chosen }
+                chosen = nil
+            }) { release in
+                WhatsNewSheet(release: release) { chosen = $0 }
+                    .onAppear { WhatsNew.markSeen(release) }
+            }
+    }
+}
+
+extension View {
+    /// Shows "What's new" once after an update that has new features.
+    func whatsNewOnUpdate(api: AuroraAPI) -> some View {
+        modifier(WhatsNewPresenter(api: api))
+    }
+}

@@ -6,6 +6,8 @@ import { AchievementUnlocks } from "@/components/achievement-unlocks";
 import { AccountThemeButton } from "@/components/account-theme";
 import { AccountThemeSync } from "@/components/theme-toggle";
 import { TimeZoneSync } from "@/components/time-zone-sync";
+import { WhatsNewPopup } from "@/components/whats-new";
+import { releasesFor } from "@/domain/whats-new";
 import { backdropScale } from "@/domain/settings";
 import { getMyProfile, getMySettings } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
@@ -25,6 +27,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     >
       <TimeZoneSync />
       <AchievementUnlocks />
+      <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
       <header className="sticky top-0 z-10 bg-bg/60 backdrop-blur-xl sm:bg-transparent sm:backdrop-blur-none">
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">

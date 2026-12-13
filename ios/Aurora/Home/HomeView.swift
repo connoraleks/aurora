@@ -586,6 +586,7 @@ struct AccountSheet: View {
     @State private var showsSettings = false
     @State private var showsPassword = false
     @State private var confirmSignOut = false
+    @Environment(DeepLinks.self) private var links
 
     private var canOpenProfile: Bool { api != nil && shelf?.username != nil }
 
@@ -633,6 +634,11 @@ struct AccountSheet: View {
                         row("Settings", systemImage: "gearshape") { showsSettings = true }
                     }
                     row(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
+                    if api != nil {
+                        NavigationLink { WhatsNewListView() } label: {
+                            Label("What's new", systemImage: "sparkles").foregroundStyle(Theme.ink)
+                        }
+                    }
                     Link(destination: AppConfig.webURL) {
                         Label("Open Book Worms on the web", systemImage: "safari").foregroundStyle(Theme.ink)
                     }
@@ -674,6 +680,10 @@ struct AccountSheet: View {
             if let api { SettingsView(api: api) }
         }
         .sheet(isPresented: $showsPassword) { SetPasswordView() }
+        // A "What's new" button was tapped: get out of the way so the app can go there.
+        .onChange(of: links.pending) { _, route in
+            if route != nil { showsSettings = false; dismiss() }
+        }
     }
 
     /// Books, clubs and people linked from the profile open in this sheet too.

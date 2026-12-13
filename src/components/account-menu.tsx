@@ -94,6 +94,9 @@ export function AccountMenu({
             <Link role="menuitem" href="/settings#password" className={itemClass}>
               Change password
             </Link>
+            <Link role="menuitem" href="/whats-new" className={itemClass}>
+              What&apos;s new
+            </Link>
           </div>
           <form action="/auth/sign-out" method="post" className="mt-1 border-t border-line pt-1">
             <button role="menuitem" type="submit" className={itemClass}>
