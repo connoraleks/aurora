@@ -115,6 +115,10 @@ struct LinkBookSheet: View {
             do {
                 let bookId = try await api.upsertBook(title: book.title, authors: book.authors, isbn13: book.isbn13)
                 let entry = try await api.ensureShelfEntry(bookId: bookId)
+                // A comic file adds a comic: an issue, a collection or manga.
+                if let kind = book.comic?.suggestedKind {
+                    try? await api.setComicKind(bookId: bookId, kind: kind)
+                }
                 link(to: entry)
             } catch {
                 self.error = "Couldn't add it. \(error.localizedDescription)"

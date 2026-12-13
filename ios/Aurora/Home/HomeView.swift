@@ -118,7 +118,7 @@ struct HomeView: View {
                 LogProgressSheet(api: api, entry: entry) { await shelf.refresh() }
             }
             .fullScreenCover(item: $openBook) { book in
-                ReaderView(book: book, library: library, sessions: sessions, api: api)
+                OpenBookView(book: book, library: library, sessions: sessions, api: api)
                     .onDisappear { Task { await shelf.refresh() } }
             }
         }

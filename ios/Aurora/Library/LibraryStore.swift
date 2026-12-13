@@ -113,11 +113,13 @@ final class LibraryStore {
     }
 
     /// An already-imported copy of the same book, so re-importing doesn't duplicate it.
-    func existing(identifier: String?, title: String) -> LocalBook? {
+    /// Comics match by file only: "Saga #12" and "Saga #13" look alike by title.
+    func existing(identifier: String?, title: String, matchTitle: Bool = true) -> LocalBook? {
         if let identifier, !identifier.isEmpty, let match = books.first(where: { $0.identifier == identifier }) {
             return match
         }
-        return books.first { TitleMatch.matches($0.title, title) }
+        guard matchTitle else { return nil }
+        return books.first { !$0.isComic && TitleMatch.matches($0.title, title) }
     }
 
     private func load() {

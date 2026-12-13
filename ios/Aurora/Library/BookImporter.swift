@@ -1,11 +1,14 @@
 import Foundation
 import ReaderKit
 import UIKit
+import UniformTypeIdentifiers
 
 enum PublicationError: LocalizedError {
     case cannotOpen(String)
     case protected
     case unsupported
+    case comicLocked
+    case noPages
 
     var errorDescription: String? {
         switch self {
@@ -14,12 +17,23 @@ enum PublicationError: LocalizedError {
         case .protected:
             return "This book is DRM-protected (for example from Kindle or Apple Books), so it can't be opened here. You can still log your progress on the Book Worms website."
         case .unsupported:
-            return "Book Worms reads EPUB books for now."
+            return "Book Worms reads EPUB books and comics (CBZ, CBR and PDF)."
+        case .comicLocked:
+            return "This file is password-protected, so it can't be opened here."
+        case .noPages:
+            return "No pages were found in this file."
         }
     }
 
     /// Maps the engine's errors onto the wording readers see.
     static func from(_ error: Error) -> Error {
+        if let comic = error as? ComicImportError {
+            switch comic {
+            case .encrypted: return PublicationError.comicLocked
+            case .noPages: return PublicationError.noPages
+            case .unreadable: return PublicationError.cannotOpen("The file may be damaged.")
+            }
+        }
         guard let epub = error as? EPUBError else { return error }
         switch epub {
         case .protected: return PublicationError.protected
@@ -29,7 +43,7 @@ enum PublicationError: LocalizedError {
     }
 }
 
-/// Copies a picked EPUB into the app's private library and reads its metadata.
+/// Copies a picked EPUB or comic into the app's private library and reads its metadata.
 @MainActor
 enum BookImporter {
     enum ImportResult {
@@ -38,6 +52,7 @@ enum BookImporter {
     }
 
     static func importBook(from source: URL, into library: LibraryStore) async throws -> ImportResult {
+        if isComic(source) { return try await importComic(from: source, into: library) }
         let id = UUID()
         let fileName = "\(id.uuidString).epub"
         let destination = LibraryStore.booksDirectory.appendingPathComponent(fileName)
@@ -86,6 +101,105 @@ enum BookImporter {
         } catch {
             try? FileManager.default.removeItem(at: destination)
             throw error
+        }
+    }
+}
+
+extension BookImporter {
+    /// What the file picker offers: EPUBs, comic archives and PDFs.
+    static var contentTypes: [UTType] {
+        var types: [UTType] = [.epub, .pdf]
+        for ext in ["cbz", "cbr"] {
+            types.append(UTType(filenameExtension: ext) ?? .data)
+        }
+        return types
+    }
+
+    /// Comic archives and PDFs go to the comic reader; anything else is tried as an EPUB.
+    static func isComic(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        if ext == "epub" { return false }
+        if ComicFormat.fileExtensions.contains(ext) || ext == "zip" || ext == "rar" { return true }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let format = ComicFormat.sniff(url)
+        return format == .rar || format == .pdf
+    }
+
+    static func importComic(from source: URL, into library: LibraryStore) async throws -> ImportResult {
+        let id = UUID()
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+
+        let format = ComicFormat.sniff(source)
+        let fileName = "\(id.uuidString).\(format == .pdf ? "pdf" : "cbz")"
+        let destination = LibraryStore.booksDirectory.appendingPathComponent(fileName)
+        do {
+            let document: ComicDocument = try await Task.detached(priority: .userInitiated) {
+                switch format {
+                case .rar: try ComicRarConverter.convert(rar: source, to: destination)
+                case .zip, .pdf: try FileManager.default.copyItem(at: source, to: destination)
+                case nil: throw ComicImportError.unreadable
+                }
+                return try ComicDocument.open(url: destination)
+            }.value
+
+            let info = document.info
+            let fallbackTitle = source.deletingPathExtension().lastPathComponent
+                .replacingOccurrences(of: "_", with: " ")
+                .trimmingCharacters(in: .whitespaces)
+            let title = info?.displayTitle ?? fallbackTitle
+            // The original file's size and page count: the same file imported twice matches,
+            // even a CBR (whose converted zip differs each time).
+            let sourceSize = (try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            let identifier = "comic:\(sourceSize)-\(document.pageCount)"
+            if let existing = library.existing(identifier: identifier, title: title, matchTitle: false) {
+                try? FileManager.default.removeItem(at: destination)
+                return .alreadyInLibrary(existing)
+            }
+
+            let coverImage = await Task.detached(priority: .userInitiated) { document.image(at: 0, maxPixels: 900) }.value
+            var coverFileName: String?
+            if let coverImage, let data = UIImage(cgImage: coverImage).jpegData(compressionQuality: 0.8) {
+                let name = "\(id.uuidString).jpg"
+                if (try? data.write(to: LibraryStore.coversDirectory.appendingPathComponent(name))) != nil {
+                    coverFileName = name
+                }
+            }
+
+            var book = LocalBook(
+                id: id,
+                fileName: fileName,
+                title: title,
+                authors: info?.writers ?? [],
+                identifier: identifier,
+                coverFileName: coverFileName,
+                addedAt: Date(),
+                bookKey: identifier
+            )
+            book.comic = LocalComic(
+                pageCount: document.pageCount,
+                rightToLeft: info?.isRightToLeft ?? false,
+                format: document.format == .pdf ? "pdf" : "zip",
+                series: info?.series,
+                number: info?.number
+            )
+            library.add(book)
+            return .added(book)
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw PublicationError.from(error)
+        }
+    }
+}
+
+/// Opens comics off the main thread.
+enum ComicOpener {
+    static func open(_ url: URL) async throws -> ComicDocument {
+        do {
+            return try await Task.detached(priority: .userInitiated) { try ComicDocument.open(url: url) }.value
+        } catch {
+            throw PublicationError.from(error)
         }
     }
 }
