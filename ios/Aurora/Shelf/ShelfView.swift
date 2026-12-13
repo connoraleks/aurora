@@ -445,7 +445,9 @@ struct ShelfView: View {
     }
 
     private func localCover(_ entry: ShelfEntry) -> UIImage? {
-        library.books.first { $0.shelfEntryId == entry.id }.flatMap(library.coverImage)
+        // Cover art the reader chose wins over the downloaded book's own cover.
+        guard entry.ownCoverUrl == nil else { return nil }
+        return library.books.first { $0.shelfEntryId == entry.id }.flatMap(library.coverImage)
     }
 
     private func deleteSelected() {

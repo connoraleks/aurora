@@ -101,7 +101,11 @@ private struct RemoteCover<Placeholder: View>: View {
             }
         }
         .task(id: url) {
-            if image == nil || CoverImages.cached(url, maxPixels: maxPixels) == nil {
+            // @State keeps the previous cover when the URL changes (a new pick), so always
+            // swap in this URL's art: from memory at once when it's there, else once loaded.
+            if let hit = CoverImages.cached(url, maxPixels: maxPixels) {
+                image = hit
+            } else {
                 image = await CoverImages.image(for: url, maxPixels: maxPixels)
             }
         }
