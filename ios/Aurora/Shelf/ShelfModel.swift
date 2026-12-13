@@ -43,7 +43,8 @@ final class ShelfModel {
     }
 
     /// The book you were last in first (read in the app, logged, started); Home and the
-    /// widgets lead with it. The Library keeps your own order (Bookcase.sections).
+    /// widgets lead with it. The Library's Reading now section puts it first too (the server
+    /// moves it to the front, keeping the rest in your order).
     var reading: [ShelfEntry] { Bookcase.byRecentActivity(entries.filter { $0.status == "reading" }) }
     var upNext: [ShelfEntry] { entries.filter { $0.status == "want_to_read" } }
     var finished: [ShelfEntry] { entries.filter { $0.status == "finished" } }
