@@ -9,6 +9,7 @@ struct ComicReaderView: View {
     @State private var safeInsets = EdgeInsets()
     /// The page the slider is being dragged to, for its label.
     @State private var scrubPage: Double?
+    @State private var viewHeight: CGFloat = 800
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
@@ -39,7 +40,10 @@ struct ComicReaderView: View {
                 }
             }
         }
-        .onGeometryChange(for: CGSize.self, of: { $0.size }) { model.setViewSize($0) }
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
+            model.setViewSize(size)
+            viewHeight = size.height
+        }
         .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
         .overlay {
             VStack(spacing: 0) {
@@ -128,7 +132,8 @@ struct ComicReaderView: View {
 
     private var bottomBar: some View {
         VStack(spacing: 10) {
-            if let thumbs = model.thumbnailCache {
+            // On a short screen (a phone on its side) the slider alone keeps the page in view.
+            if let thumbs = model.thumbnailCache, viewHeight >= 520 {
                 ComicThumbnailStrip(model: model, cache: thumbs) { page in
                     model.jump(toPage: page)
                 }
@@ -147,7 +152,7 @@ struct ComicReaderView: View {
             if model.pageCount > 1 {
                 Slider(
                     value: Binding(
-                        get: { scrubPage ?? Double(model.page) },
+                        get: { scrubPage ?? Double(model.shownPage) },
                         set: { scrubPage = $0 }
                     ),
                     in: 0 ... Double(model.pageCount - 1),
@@ -205,8 +210,8 @@ private struct ComicThumbnailStrip: View {
             }
             .frame(height: 86)
             .environment(\.layoutDirection, model.rightToLeft ? .rightToLeft : .leftToRight)
-            .onAppear { proxy.scrollTo(model.page, anchor: .center) }
-            .onChange(of: model.page) { _, page in
+            .onAppear { proxy.scrollTo(model.shownPage, anchor: .center) }
+            .onChange(of: model.shownPage) { _, page in
                 withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(page, anchor: .center) }
             }
         }
@@ -227,7 +232,9 @@ private struct ComicThumbnail: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+                // Wide (two-page) spreads fit whole rather than cropped to a tall tile.
+                Image(uiImage: image).resizable()
+                    .aspectRatio(contentMode: image.size.width > image.size.height ? .fit : .fill)
             } else {
                 Color.white.opacity(0.08)
             }
@@ -238,6 +245,7 @@ private struct ComicThumbnail: View {
                 .padding(.bottom, 3)
         }
         .frame(width: 54, height: 80)
+        .background(Color.white.opacity(0.05))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)

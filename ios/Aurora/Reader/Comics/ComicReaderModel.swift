@@ -117,6 +117,12 @@ final class ComicReaderModel {
         }
     }
 
+    /// The later page of what's showing: where the slider and thumbnails point.
+    var shownPage: Int {
+        guard !spreads.isEmpty else { return page }
+        return spreads[ComicLayout.spreadIndex(of: page, in: spreads)].last ?? page
+    }
+
     /// "Page 12 of 24", or "Pages 12–13 of 24" with two showing.
     var pageText: String {
         guard pageCount > 0 else { return "" }
