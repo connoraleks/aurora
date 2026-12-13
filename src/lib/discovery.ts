@@ -29,15 +29,17 @@ import {
   type SuggestionRow,
 } from "@/domain/discovery";
 import { genre, genresFromSubjects } from "@/domain/genres";
+import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 
 const TIMEOUT_MS = 5000;
 const DAY = 86_400;
 const ROW_SIZE = 12;
 
 async function getJson(url: string, revalidate = DAY): Promise<unknown> {
+  if (new URL(url).host === "openlibrary.org") return openLibraryJson(url, { timeoutMs: TIMEOUT_MS, revalidate });
   const res = await fetch(url, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { Accept: "application/json", "User-Agent": "Aurora/0.1 (book club app)" },
+    headers: { Accept: "application/json", "User-Agent": catalogUserAgent() },
     next: { revalidate },
   });
   if (!res.ok) throw new Error(`${new URL(url).host} responded ${res.status}`);
