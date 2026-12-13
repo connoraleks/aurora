@@ -396,7 +396,7 @@ struct StorySoFarSheet: View {
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("The Story So Far")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

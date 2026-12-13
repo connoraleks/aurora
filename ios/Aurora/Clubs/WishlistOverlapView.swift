@@ -43,7 +43,7 @@ struct WishlistOverlapView: View {
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Wishlist overlap")
         .navigationBarTitleDisplayMode(.inline)

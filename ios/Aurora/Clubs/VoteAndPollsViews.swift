@@ -52,7 +52,7 @@ struct VoteView: View {
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Pick the next book")
         .navigationBarTitleDisplayMode(.inline)
@@ -272,7 +272,7 @@ private struct StartRoundSheet: View {
                 if let error { Text(error).foregroundStyle(Theme.danger) }
             }
             .scrollContentBackground(.hidden)
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("Start a round")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -396,7 +396,7 @@ struct PollsView: View {
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Polls")
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -453,7 +453,7 @@ private struct NewPollSheet: View {
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
             .scrollContentBackground(.hidden)
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("New poll")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -546,7 +546,7 @@ struct ClubReportsView: View {
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Reports")
         .toolbarBackground(.hidden, for: .navigationBar)

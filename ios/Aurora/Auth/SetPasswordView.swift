@@ -48,7 +48,7 @@ struct SetPasswordView: View {
                 Spacer()
             }
             .padding(24)
-            .background(AmbientBackground())
+            .ambientBackground()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(isOffer ? "Not now" : "Cancel") { dismiss() }

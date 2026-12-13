@@ -32,7 +32,7 @@ struct PhoneBooksView: View {
             .padding(.vertical, 8)
         }
         .scrollContentBackground(.hidden)
-        .background(AmbientBackground())
+        .ambientBackground()
         .navigationTitle("EPUBs on this phone")
         .toolbarBackground(.hidden, for: .navigationBar)
         .fullScreenCover(item: $openBook) { book in

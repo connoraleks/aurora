@@ -44,10 +44,10 @@ struct DiscussionView: View {
                 ContentUnavailableView("Discussion not found", systemImage: "bubble.left.and.bubble.right", description: Text("The book may have been removed from the club."))
                     .padding(.top, 60)
             } else {
-                ProgressView().padding(.top, 80)
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
-        .background(AmbientBackground(cover: backdrop))
+        .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationTitle("Discussion")
         .navigationBarTitleDisplayMode(.inline)
@@ -451,7 +451,7 @@ private struct CommentComposer: View {
                 }
                 .padding(20)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle(parent == nil ? "New comment" : "Reply")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -527,7 +527,7 @@ private struct EditCommentSheet: View {
                 }
                 .padding(20)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("Edit comment")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

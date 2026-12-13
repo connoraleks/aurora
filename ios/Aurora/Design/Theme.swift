@@ -124,6 +124,16 @@ struct AmbientBackground: View {
     }
 }
 
+extension View {
+    /// Puts the app backdrop behind a whole screen. It stretches the screen to every edge first:
+    /// a `.background` only covers its view's own frame, and a ScrollView showing just a spinner
+    /// is only as wide as the spinner, which left a thin strip of backdrop while pages loaded.
+    func ambientBackground(cover: UIImage? = nil) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ambientBackground(cover: cover)
+    }
+}
+
 // MARK: - Controls
 
 /// Pill buttons: `.primary` is the cream pill, `.secondary` a glass pill.

@@ -47,7 +47,7 @@ struct ClubsView: View {
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .scrollContentBackground(.hidden)
             .navigationTitle("Clubs")
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -125,7 +125,7 @@ struct NewClubSheet: View {
                 }
                 .padding(20)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("Start a club")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -192,7 +192,7 @@ struct JoinClubSheet: View {
                 }
                 .padding(20)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle("Join a club")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

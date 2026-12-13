@@ -45,10 +45,10 @@ struct ClubView: View {
                 ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club."))
                     .padding(.top, 60)
             } else {
-                ProgressView().padding(.top, 80)
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
-        .background(AmbientBackground(cover: backdrop))
+        .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)

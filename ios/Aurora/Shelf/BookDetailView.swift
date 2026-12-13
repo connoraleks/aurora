@@ -48,7 +48,7 @@ struct BookDetailView: View {
                 .padding(.bottom, 32)
             }
         }
-        .background(AmbientBackground(cover: backdrop))
+        .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)

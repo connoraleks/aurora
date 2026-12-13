@@ -34,7 +34,7 @@ struct FriendsView: View {
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Friends")

@@ -220,7 +220,7 @@ struct ReportSheet: View {
                 }
                 .padding(20)
             }
-            .background(AmbientBackground())
+            .ambientBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

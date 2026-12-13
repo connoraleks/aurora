@@ -35,10 +35,10 @@ struct PersonView: View {
                 ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
                     .padding(.top, 60)
             } else {
-                ProgressView().padding(.top, 80)
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
-        .background(AmbientBackground())
+        .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
