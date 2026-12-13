@@ -316,6 +316,13 @@ final class StoryMemoryTests: XCTestCase {
         XCTAssertEqual(evidence.names.map(\.name), ["Carl", "Donut"])
         XCTAssertEqual(evidence.candidates, ["Carl"])
         XCTAssertEqual(evidence.names.first?.narrated, 0)
+        // The counts from 150,000 characters of a real first-person novel.
+        let real = Narrator.Evidence(firstPersonShare: 0.04, names: [
+            .init(name: "Carl", addressed: 21, spoken: 31, narrated: 16),
+            .init(name: "Donut", addressed: 16, spoken: 33, narrated: 181),
+            .init(name: "Mongo", addressed: 6, spoken: 9, narrated: 62),
+        ])
+        XCTAssertEqual(real.candidates, ["Carl"])
 
         // Told in the third person: nobody to name.
         let third = String(repeating: "Mara ran down the hall. \u{201C}Get down, Idris!\u{201D} Mara said, and Idris dropped.\n", count: 8)

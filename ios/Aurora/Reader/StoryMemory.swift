@@ -110,10 +110,13 @@ enum Narrator {
 
         var isFirstPerson: Bool { firstPersonShare >= 0.01 }
 
-        /// Names that could be the narrator's own.
+        /// Names that could be the narrator's own: said aloud at least as often as the
+        /// narration uses them. (A narrator's name does turn up outside speech, in letters,
+        /// messages and the like: Carl's is said 31 times and narrated 16 in 150,000
+        /// characters of his book, where Donut's is said 33 times and narrated 181.)
         var candidates: [String] {
             guard isFirstPerson else { return [] }
-            return names.filter { $0.addressed >= 3 && $0.narrated * 2 <= $0.spoken }.prefix(4).map(\.name)
+            return names.filter { $0.addressed >= 3 && $0.narrated <= $0.spoken }.prefix(4).map(\.name)
         }
     }
 

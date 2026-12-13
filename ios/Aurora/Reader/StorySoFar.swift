@@ -656,7 +656,7 @@ enum Recapper {
                 do {
                     let options = varied
                         ? GenerationOptions(temperature: 0.8, maximumResponseTokens: 400)
-                        : GenerationOptions(sampling: .greedy, maximumResponseTokens: 400)
+                        : GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 400)
                     let response = try await session.respond(to: prompt, options: options)
                     return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
                 } catch is CancellationError {
