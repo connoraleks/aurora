@@ -107,7 +107,7 @@ struct ReaderView: View {
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
         .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
-        .sheet(isPresented: $showsStory) { StorySoFarSheet(source: { await model.storySource() }) }
+        .sheet(isPresented: $showsStory) { StorySoFarSheet(source: { await model.storySource() }, worker: model.recaps) }
         .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
             WordSheet(model: model, picked: picked)
         }

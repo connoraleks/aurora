@@ -10,6 +10,10 @@ import FoundationModels
 // chapter up to where they are, and questions about the story so far. Everything runs on the
 // phone with Apple Intelligence (the Foundation Models framework, iOS 26+). The book's text
 // never leaves the device, and the model only ever sees pages the reader has already read.
+//
+// Recaps are made ahead of time while the book is open (RecapWorker), saved on the phone
+// piece by piece, and each chapter is recapped from its own text alone, so a wrong recap
+// can't carry into the next one.
 
 // MARK: - What the model may see
 
@@ -22,6 +26,16 @@ struct StorySource {
         let text: String
         /// False for the chapter the reader is in the middle of.
         let complete: Bool
+        /// Characters of `text`, counted once.
+        let length: Int
+
+        init(index: Int, title: String, text: String, complete: Bool, length: Int? = nil) {
+            self.index = index
+            self.title = title
+            self.text = text
+            self.complete = complete
+            self.length = length ?? text.count
+        }
     }
 
     let bookKey: String
@@ -33,18 +47,114 @@ struct StorySource {
     let limitLabel: String
 }
 
+// MARK: - Why a recap didn't happen
+
+/// What went wrong, in the terms that decide what to do next: split the text, wait, or stop.
+enum RecapFailure: String, Codable, Error, Equatable {
+    /// The safety filter blocked the passage, or the model answered that it won't help.
+    case declined
+    /// More text than the model can take at once.
+    case tooLong
+    /// Rate limited, timed out or the model is still loading: worth another go shortly.
+    case busy
+    /// Apple Intelligence is off, still downloading or missing on this phone.
+    case unavailable
+    /// The book's language isn't one the model handles.
+    case language
+    case unknown
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = RecapFailure(rawValue: raw) ?? .unknown
+    }
+
+    static func classify(_ error: Error) -> RecapFailure {
+        (error as? RecapFailure) ?? named(String(reflecting: error))
+    }
+
+    /// Sorts an error by the name of its case. The framework has one error type on iOS 26
+    /// (`LanguageModelSession.GenerationError`) and another from iOS 27
+    /// (`LanguageModelError`); their case names say the same things in slightly different
+    /// words, so this reads the name and works with both.
+    static func named(_ description: String) -> RecapFailure {
+        // "guardrailViolation(Context(debugDescription: ...))": only the part before the
+        // payload is the case name; the payload's wording can be anything.
+        let name = description.prefix(while: { $0 != "(" }).lowercased()
+        if name.contains("guardrail") || name.contains("refusal") { return .declined }
+        if name.contains("contextwindow") || name.contains("contextsize") { return .tooLong }
+        if name.contains("ratelimited") || name.contains("timeout") || name.contains("concurrentrequests")
+            || name.contains("assetsunavailable") { return .busy }
+        if name.contains("unsupportedlanguage") { return .language }
+        return .unknown
+    }
+
+    /// What the reader is told on the chapter's card.
+    var message: String {
+        switch self {
+        case .declined:
+            return "Apple Intelligence wouldn't recap this one."
+        case .tooLong, .unknown:
+            return "Apple Intelligence couldn't recap this one."
+        case .busy:
+            return "Apple Intelligence is busy right now."
+        case .unavailable:
+            if case .unavailable(let why) = StorySoFar.availability { return why }
+            return "Apple Intelligence isn't available right now."
+        case .language:
+            return "Apple Intelligence can't recap books in this language yet."
+        }
+    }
+}
+
+#if canImport(FoundationModels)
+@available(iOS 26.0, *)
+extension RecapFailure {
+    init(_ error: LanguageModelSession.GenerationError) {
+        switch error {
+        case .guardrailViolation, .refusal: self = .declined
+        case .exceededContextWindowSize: self = .tooLong
+        case .rateLimited, .concurrentRequests, .assetsUnavailable: self = .busy
+        case .unsupportedLanguageOrLocale: self = .language
+        default: self = RecapFailure.named(String(reflecting: error))
+        }
+    }
+}
+#endif
+
 // MARK: - Cache
 
 /// Recaps already made, on the device in `Recaps/<hash of the book key>.json`.
 struct RecapCache: Codable {
-    struct Entry: Codable {
+    struct Entry: Codable, Equatable {
         let title: String
         let summary: String
         /// Characters of text the summary covers; a partial chapter is redone once it grows.
         let length: Int
+        /// True when a passage the model wouldn't recap was left out.
+        var hasGaps: Bool?
+    }
+
+    /// The recap of one piece of a chapter, kept until the chapter's own recap is final, so
+    /// a long chapter picks up where it stopped and the chapter being read only needs its
+    /// new pages recapped. No summary means the model wouldn't recap the piece.
+    struct Piece: Codable, Equatable {
+        let summary: String?
+        /// True when part of the piece had to be left out.
+        var hasGaps: Bool?
+    }
+
+    /// A chapter that couldn't be recapped, so it isn't tried again on every open.
+    struct Failure: Codable, Equatable {
+        /// Characters of text that were tried; more text since then means a fresh start.
+        let length: Int
+        var attempts: Int
+        var reason: RecapFailure
     }
 
     var chapters: [Int: Entry] = [:]
+    /// Pieces by chapter, then by `RecapText.pieceKey`. (Optional so older files decode.)
+    var pieces: [Int: [String: Piece]]?
+    var failures: [Int: Failure]?
 
     static let directory = LibraryStore.rootDirectory.appendingPathComponent("Recaps", isDirectory: true)
 
@@ -68,13 +178,23 @@ struct RecapCache: Codable {
 // MARK: - Splitting text for a small model
 
 enum RecapText {
-    /// The on-device model has a small context window (about 4,000 tokens in and out), so
-    /// chapters go in pieces of about 1,500 tokens.
+    /// The on-device model's context window is 4,096 tokens for instructions, prompt and
+    /// answer together, at three to four characters a token in English. 6,000 characters
+    /// is about 1,500 to 2,000 tokens, which leaves room. Text that still doesn't fit
+    /// (other scripts run near one character a token) is split again when the model says so.
     static let chunkCharacters = 6_000
     /// Front matter, a title page or an epigraph isn't worth a recap.
     static let minimumCharacters = 400
+    /// A piece the model won't take is halved and tried again, down to about this size.
+    static let smallestPiece = 1_200
+    /// How much recap text goes into one merge.
+    static let mergeBudget = 5_000
+    /// A recap longer than this (a chapter whose pieces had to be split) is tightened up.
+    static let longRecap = 900
 
-    /// Splits at paragraph or sentence ends near `size`, never mid-word.
+    /// Splits at paragraph or sentence ends near `size`, never mid-word. Every piece but the
+    /// last depends only on the text before its end, so a chapter the reader is part-way
+    /// through shares its earlier pieces with the same chapter read further.
     static func chunks(_ text: String, size: Int = chunkCharacters) -> [String] {
         var result: [String] = []
         var rest = Substring(text)
@@ -97,6 +217,54 @@ enum RecapText {
         let last = rest.trimmingCharacters(in: .whitespacesAndNewlines)
         if !last.isEmpty { result.append(last) }
         return result
+    }
+
+    /// Names a piece in the cache: where it sits in the chapter and how long it is. The
+    /// last piece of a part-read chapter gets a new name as it grows, so it is redone.
+    static func pieceKey(_ index: Int, _ piece: String) -> String { "\(index):\(piece.count)" }
+
+    /// Two or three smaller pieces of a piece the model wouldn't take, or none when it is
+    /// already small.
+    static func halves(_ piece: String) -> [String] {
+        let count = piece.count
+        guard count >= smallestPiece * 2 else { return [] }
+        let parts = chunks(piece, size: count / 2 + 200)
+        return parts.count > 1 ? parts : []
+    }
+
+    /// Consecutive recaps grouped so each group fits one merge.
+    static func groups(_ parts: [String], budget: Int = mergeBudget) -> [[String]] {
+        var groups: [[String]] = []
+        var size = 0
+        for part in parts {
+            if let last = groups.indices.last, size + part.count <= budget, groups[last].count < 8 {
+                groups[last].append(part)
+                size += part.count
+            } else {
+                groups.append([part])
+                size = part.count
+            }
+        }
+        return groups
+    }
+
+    /// Whether the model answered with an apology instead of a recap. With the relaxed
+    /// safety setting it doesn't throw for a passage it won't handle; it says so in words.
+    static func looksLikeRefusal(_ reply: String) -> Bool {
+        let text = reply.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        guard !text.isEmpty else { return true }
+        guard text.count < 320 else { return false }
+        let openers = [
+            "i'm sorry", "i am sorry", "sorry,", "i apologize", "i can't", "i cannot", "i can not",
+            "i'm unable", "i am unable", "i'm not able", "i am not able", "as an ai", "unfortunately, i",
+        ]
+        if openers.contains(where: { text.hasPrefix($0) }) { return true }
+        let phrases = [
+            "can't assist with", "cannot assist with", "can't help with", "cannot help with",
+            "can't fulfill", "cannot fulfill", "unsafe content", "can't summarize", "cannot summarize",
+            "unable to summarize", "can't provide a summary", "cannot provide a summary",
+        ]
+        return phrases.contains(where: { text.contains($0) })
     }
 
     /// The last `characters` of the text read so far, for answering questions about "now".
@@ -148,30 +316,38 @@ enum StorySoFar {
 
 // MARK: - The model calls
 
-enum RecapError: LocalizedError {
-    case unavailable(String)
-    case declined
-    var errorDescription: String? {
-        switch self {
-        case .unavailable(let why): why
-        case .declined: "Apple Intelligence couldn't recap this part."
-        }
-    }
+/// One question to the model: instructions and a prompt in, its reply out. Throws
+/// `RecapFailure` (or `CancellationError`). Tests swap in a stand-in.
+typealias RecapGenerator = @Sendable (_ instructions: String, _ prompt: String) async throws -> String
+
+/// A chapter's recap, and what it was made from.
+struct ChapterRecap: Equatable {
+    let summary: String
+    /// A passage the model wouldn't recap was left out.
+    let hasGaps: Bool
+    /// The cache names of the chapter's pieces, to drop pieces that no longer apply.
+    let pieceKeys: [String]
 }
 
-/// Talks to the on-device model. A new session per call keeps each prompt small.
+/// Turns a chapter's text into a recap, a piece at a time.
 enum Recapper {
+    // Saying whose text it is and that it's fiction keeps the model from treating a violent
+    // or foul-mouthed scene as something the reader is asking it to produce.
     private static let recapInstructions = """
-    You help someone keep track of a novel they are reading. You are given a passage they \
-    have already read. Summarize only what happens in the passage: who does what, and why \
-    it matters. Never guess or hint at what happens later. Write plain prose in the past \
-    tense, two to four sentences, with no heading, list or preamble.
+    You are a reading companion in a book app for adults. The reader gives you a passage \
+    from a published novel they have already read, so they can keep track of the story. \
+    Novels can contain violence, strong language and other mature themes; report what \
+    happens plainly without repeating graphic detail. Summarize only what happens in the \
+    passage: who does what, and why it matters. Never guess or hint at what happens later. \
+    Write plain prose in the past tense, two to four sentences, with no heading, list or \
+    preamble.
     """
 
     private static let combineInstructions = """
-    You are given short summaries of consecutive parts of one chapter of a novel, in order. \
-    Merge them into one recap of three to five sentences in the past tense. Use only what the \
-    summaries say. No heading, list or preamble.
+    You are a reading companion in a book app for adults. You are given short summaries of \
+    consecutive parts of one chapter of a published novel, in order. Merge them into one \
+    recap of three to five sentences in the past tense. Use only what the summaries say. \
+    No heading, list or preamble.
     """
 
     private static let answerInstructions = """
@@ -181,38 +357,112 @@ enum Recapper {
     most four sentences of plain prose.
     """
 
-    /// A recap of one chapter's text (or the part read so far).
-    static func recap(_ text: String, chapterTitle: String, bookTitle: String) async throws -> String {
-        let pieces = RecapText.chunks(text)
+    /// A recap of one chapter's text (or the part read so far). Pieces already recapped are
+    /// passed in as `known` and each new one is handed to `onPiece` as soon as it's made, so
+    /// stopping part-way loses nothing. A piece the model won't take is split and tried in
+    /// halves; what still can't be recapped is left out and reported as a gap.
+    static func recap(
+        _ text: String,
+        chapterTitle: String,
+        bookTitle: String,
+        known: [String: RecapCache.Piece] = [:],
+        generate: RecapGenerator = Recapper.patient(),
+        onPiece: @Sendable (String, RecapCache.Piece) async -> Void = { _, _ in }
+    ) async throws -> ChapterRecap {
+        let header = "From \(bookTitle), \(chapterTitle):"
         var summaries: [String] = []
-        for piece in pieces {
+        var keys: [String] = []
+        var hasGaps = false
+        for (index, piece) in RecapText.chunks(text).enumerated() {
             try Task.checkCancellation()
-            summaries.append(try await ask(
-                instructions: recapInstructions,
-                prompt: "From \(bookTitle), \(chapterTitle):\n\n\(piece)"
-            ))
+            let key = RecapText.pieceKey(index, piece)
+            keys.append(key)
+            let result: RecapCache.Piece
+            if let saved = known[key] {
+                result = saved
+            } else {
+                result = try await summarize(piece, header: header, generate: generate)
+                await onPiece(key, result)
+            }
+            if let summary = result.summary { summaries.append(summary) }
+            if result.summary == nil || result.hasGaps == true { hasGaps = true }
         }
-        if summaries.count <= 1 { return summaries.first ?? "" }
-        // Long chapters: merge the parts (in groups, in case there are many).
-        var merged = summaries
-        while merged.count > 1 {
+        guard !summaries.isEmpty else { throw RecapFailure.declined }
+        let summary = try await condense(summaries, generate: generate)
+        return ChapterRecap(summary: summary, hasGaps: hasGaps, pieceKeys: keys)
+    }
+
+    /// One piece's recap; no summary when the model won't recap it even in smaller pieces.
+    private static func summarize(_ piece: String, header: String, generate: RecapGenerator) async throws -> RecapCache.Piece {
+        try Task.checkCancellation()
+        do {
+            let reply = try await generate(recapInstructions, "\(header)\n\n\(piece)")
+            if RecapText.looksLikeRefusal(reply) { throw RecapFailure.declined }
+            return RecapCache.Piece(summary: reply)
+        } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
+            // Usually one scene trips the model, or the piece is too many tokens: halves
+            // get most of the piece recapped either way.
+            var parts: [String] = []
+            var hasGaps = false
+            for half in RecapText.halves(piece) {
+                let result = try await summarize(half, header: header, generate: generate)
+                if let summary = result.summary { parts.append(summary) }
+                if result.summary == nil || result.hasGaps == true { hasGaps = true }
+            }
+            guard !parts.isEmpty else { return RecapCache.Piece(summary: nil) }
+            return RecapCache.Piece(summary: parts.joined(separator: " "), hasGaps: hasGaps ? true : nil)
+        }
+    }
+
+    /// Merges the pieces' recaps into one (in groups, in case there are many).
+    private static func condense(_ parts: [String], generate: RecapGenerator) async throws -> String {
+        var merged = parts
+        var tightened = false
+        while merged.count > 1 || (!tightened && merged[0].count > RecapText.longRecap) {
             try Task.checkCancellation()
+            let groups = RecapText.groups(merged)
+            // Nothing fits together any more: keep them side by side.
+            if merged.count > 1, groups.count == merged.count { break }
             var next: [String] = []
-            for group in stride(from: 0, to: merged.count, by: 6).map({ Array(merged[$0 ..< min($0 + 6, merged.count)]) }) {
-                if group.count == 1 {
+            for group in groups {
+                if group.count == 1, merged.count > 1 {
                     next.append(group[0])
                 } else {
-                    let parts = group.enumerated().map { "Part \($0.offset + 1): \($0.element)" }.joined(separator: "\n\n")
-                    next.append(try await ask(instructions: combineInstructions, prompt: parts))
+                    next.append(try await combine(group, generate: generate))
                 }
             }
             merged = next
+            tightened = true
         }
-        return merged[0]
+        return merged.joined(separator: " ")
+    }
+
+    /// One merge. When the model won't do it (twice), the parts stand as they are: longer,
+    /// but every sentence still comes from the chapter.
+    private static func combine(_ group: [String], generate: RecapGenerator) async throws -> String {
+        let prompt = group.count == 1
+            ? group[0]
+            : group.enumerated().map { "Part \($0.offset + 1): \($0.element)" }.joined(separator: "\n\n")
+        for _ in 0 ..< 2 {
+            try Task.checkCancellation()
+            do {
+                let reply = try await generate(combineInstructions, prompt)
+                if !RecapText.looksLikeRefusal(reply) { return reply }
+            } catch let failure as RecapFailure where failure == .declined || failure == .tooLong || failure == .unknown {
+                continue
+            }
+        }
+        return group.joined(separator: " ")
     }
 
     /// An answer from the recaps so far plus the most recent pages.
-    static func answer(_ question: String, recaps: [String], recentText: String, bookTitle: String) async throws -> String {
+    static func answer(
+        _ question: String,
+        recaps: [String],
+        recentText: String,
+        bookTitle: String,
+        generate: RecapGenerator = Recapper.patient()
+    ) async throws -> String {
         // Keep the prompt inside the small context window: newest recaps first, trimmed.
         var notes = ""
         for recap in recaps.reversed() {
@@ -230,120 +480,90 @@ enum Recapper {
 
         Question: \(question)
         """
-        return try await ask(instructions: answerInstructions, prompt: prompt)
+        return try await generate(answerInstructions, prompt)
     }
 
-    private static func ask(instructions: String, prompt: String) async throws -> String {
+    /// Wraps a generator so a busy model (rate limited, timed out, still loading) is given
+    /// a moment and asked again, instead of failing the chapter.
+    static func patient(
+        _ generate: @escaping RecapGenerator = Recapper.model,
+        waits: [Duration] = [.seconds(2), .seconds(8), .seconds(20)]
+    ) -> RecapGenerator {
+        { instructions, prompt in
+            for wait in waits {
+                do {
+                    return try await generate(instructions, prompt)
+                } catch RecapFailure.busy {
+                    try await Task.sleep(for: wait)
+                }
+            }
+            return try await generate(instructions, prompt)
+        }
+    }
+
+    /// The on-device model. A new session per call keeps each prompt small.
+    static let model: RecapGenerator = { instructions, prompt in
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            guard case .available = StorySoFar.availability else {
-                if case .unavailable(let why) = StorySoFar.availability { throw RecapError.unavailable(why) }
-                throw RecapError.declined
-            }
-            let session = LanguageModelSession(instructions: instructions)
+            guard case .available = StorySoFar.availability else { throw RecapFailure.unavailable }
+            // Recapping a novel is rewriting text the reader supplied, which is what this
+            // setting is for: the default safety filter rejects fight scenes and swearing
+            // outright. The model may still decline in words; see `looksLikeRefusal`.
+            let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+            let session = LanguageModelSession(model: model, instructions: instructions)
             do {
-                let response = try await session.respond(to: prompt)
+                let options = GenerationOptions(temperature: 0.3, maximumResponseTokens: 400)
+                let response = try await session.respond(to: prompt, options: options)
                 return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
             } catch is CancellationError {
                 throw CancellationError()
+            } catch let error as LanguageModelSession.GenerationError {
+                throw RecapFailure(error)
             } catch {
-                // Guardrails (fiction can be violent) or a passage too long: skip this part.
-                throw RecapError.declined
+                throw RecapFailure.classify(error)
             }
         }
         #endif
-        throw RecapError.unavailable("Recaps need iOS 26 or later with Apple Intelligence.")
+        throw RecapFailure.unavailable
     }
 }
 
 // MARK: - State for the sheet
 
+/// The question box. The recaps themselves live in the book's `RecapWorker`.
 @MainActor
 @Observable
 final class StorySoFarModel {
-    struct Card: Identifiable {
-        let index: Int
-        let title: String
-        var summary: String?
-        var failed = false
-        let complete: Bool
-        var id: Int { index }
-    }
-
-    private(set) var cards: [Card] = []
-    private(set) var working: String?
-    private(set) var limitLabel = ""
     private(set) var answer: String?
     private(set) var answering = false
     var question = ""
 
-    @ObservationIgnored private var source: StorySource?
-    @ObservationIgnored private var cache = RecapCache()
-
     let availability = StorySoFar.availability
 
-    func load(_ source: StorySource?) async {
-        guard let source else { return }
-        self.source = source
-        limitLabel = source.limitLabel
-        cache = RecapCache.load(bookKey: source.bookKey)
-        let worthy = source.chapters.filter { $0.text.count >= RecapText.minimumCharacters }
-        cards = worthy.map { chapter in
-            let cached = cache.chapters[chapter.index]
-            // A cached partial chapter is still good if the reader hasn't gone much further.
-            let fresh = cached.map { chapter.complete ? $0.length == chapter.text.count : chapter.text.count - $0.length < 2_000 } ?? false
-            return Card(index: chapter.index, title: chapter.title, summary: fresh ? cached?.summary : nil, complete: chapter.complete)
-        }
-        guard case .available = availability else { return }
-        await fillMissing()
-    }
-
-    /// Recaps chapters that don't have one yet, newest first (what the reader needs most).
-    private func fillMissing() async {
-        guard let source else { return }
-        for card in cards.reversed() where card.summary == nil && !card.failed {
-            guard let chapter = source.chapters.first(where: { $0.index == card.index }) else { continue }
-            working = card.complete ? "Recapping \(card.title)…" : "Catching up on \(card.title) so far…"
-            do {
-                let summary = try await Recapper.recap(chapter.text, chapterTitle: card.title, bookTitle: source.bookTitle)
-                update(card.index) { $0.summary = summary }
-                cache.chapters[card.index] = .init(title: card.title, summary: summary, length: chapter.text.count)
-                cache.save(bookKey: source.bookKey)
-            } catch is CancellationError {
-                break
-            } catch {
-                update(card.index) { $0.failed = true }
-            }
-        }
-        working = nil
-    }
-
-    func ask() async {
+    func ask(_ worker: RecapWorker) async {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let source, !q.isEmpty, !answering else { return }
+        guard let source = worker.source, !q.isEmpty, !answering else { return }
         answering = true
         answer = nil
         defer { answering = false }
-        let recaps = cards.compactMap { card in card.summary.map { "\(card.title): \($0)" } }
+        let recaps = worker.cards.compactMap { card in card.summary.map { "\(card.title): \($0)" } }
         let recent = source.chapters.last.map(\.text) ?? ""
         do {
             answer = try await Recapper.answer(q, recaps: recaps, recentText: recent, bookTitle: source.bookTitle)
         } catch {
-            answer = (error as? LocalizedError)?.errorDescription ?? "Couldn't answer that right now."
+            answer = (error as? RecapFailure).map(\.message) ?? "Couldn't answer that right now."
         }
-    }
-
-    private func update(_ index: Int, _ change: (inout Card) -> Void) {
-        guard let i = cards.firstIndex(where: { $0.index == index }) else { return }
-        change(&cards[i])
     }
 }
 
 // MARK: - Sheet
 
 /// "The Story So Far": a recap per chapter read, newest first, and a box to ask about it.
+/// Recaps made ahead of time show at once; the rest fill in while the sheet is open, and
+/// carry on after it closes.
 struct StorySoFarSheet: View {
     let source: @MainActor () async -> StorySource?
+    let worker: RecapWorker
     @State private var model = StorySoFarModel()
     @State private var loaded = false
     @Environment(\.dismiss) private var dismiss
@@ -352,7 +572,7 @@ struct StorySoFarSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Label(model.limitLabel.isEmpty ? "Only from pages you've read" : model.limitLabel, systemImage: "lock.shield")
+                    Label(worker.limitLabel.isEmpty ? "Only from pages you've read" : worker.limitLabel, systemImage: "lock.shield")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.inkMuted)
 
@@ -360,32 +580,14 @@ struct StorySoFarSheet: View {
                         EmptyNote("Recaps aren't available", detail: why)
                     } else {
                         askBox
-                        if let working = model.working {
-                            HStack(spacing: 8) {
-                                ProgressView()
-                                Text(working).font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                            }
-                        }
+                        status
                     }
 
-                    if loaded && model.cards.isEmpty {
+                    if loaded && worker.cards.isEmpty {
                         EmptyNote("Nothing to recap yet", detail: "Read a little further and come back.")
                     }
-                    ForEach(model.cards.reversed()) { card in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(card.complete ? card.title : "\(card.title) · so far")
-                                .font(Theme.display(17))
-                                .foregroundStyle(Theme.ink)
-                            if let summary = card.summary {
-                                Text(summary).font(.subheadline).foregroundStyle(Theme.ink.opacity(0.85))
-                            } else if card.failed {
-                                Text("Apple Intelligence couldn't recap this one.").font(.footnote).foregroundStyle(Theme.inkFaint)
-                            } else {
-                                Text("Waiting…").font(.footnote).foregroundStyle(Theme.inkFaint)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .glassPanel(cornerRadius: 18, padding: 16)
+                    ForEach(worker.cards.reversed()) { card in
+                        cardView(card)
                     }
 
                     Text("Made on this \(DeviceName.model) by Apple Intelligence from the pages you've read. It can be wrong.")
@@ -404,11 +606,72 @@ struct StorySoFarSheet: View {
             }
             .task {
                 guard !loaded else { return }
-                let src = await source()
+                if let src = await source() { worker.refresh(src, eager: true) }
                 loaded = true
-                await model.load(src)
+            }
+            .onDisappear { worker.sheetClosed() }
+        }
+    }
+
+    /// What's being worked on, or why nothing is.
+    @ViewBuilder private var status: some View {
+        if let working = worker.workingTitle {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text(worker.remaining > 1 ? "Recapping \(working) · \(worker.remaining) to go" : "Recapping \(working)…")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(1)
+            }
+        } else if let stalled = worker.stalled, worker.remaining > 0 {
+            HStack(spacing: 10) {
+                Text(stalled.message).font(.footnote).foregroundStyle(Theme.inkMuted)
+                Spacer(minLength: 0)
+                Button("Try again") { worker.resume() }.buttonStyle(.smallPill)
             }
         }
+    }
+
+    private func cardView(_ card: RecapWorker.Card) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(card.complete ? card.title : "\(card.title) · so far")
+                    .font(Theme.display(17))
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                if card.summary != nil, card.state == .ready {
+                    Button {
+                        worker.redo(card.index)
+                    } label: {
+                        Image(systemName: "arrow.clockwise").font(.footnote.weight(.semibold))
+                    }
+                    .foregroundStyle(Theme.inkFaint)
+                    .accessibilityLabel("Redo this recap")
+                }
+            }
+            if let summary = card.summary {
+                Text(summary).font(.subheadline).foregroundStyle(Theme.ink.opacity(0.85))
+                if card.hasGaps {
+                    Text("Apple Intelligence left part of this chapter out.").font(.footnote).foregroundStyle(Theme.inkFaint)
+                }
+            }
+            switch card.state {
+            case .ready:
+                EmptyView()
+            case .updating:
+                Text("Catching up to your page…").font(.footnote).foregroundStyle(Theme.inkFaint)
+            case .working:
+                Text("Recapping…").font(.footnote).foregroundStyle(Theme.inkFaint)
+            case .waiting:
+                Text("Waiting…").font(.footnote).foregroundStyle(Theme.inkFaint)
+            case .failed(let why):
+                HStack(spacing: 10) {
+                    Text(why.message).font(.footnote).foregroundStyle(Theme.inkFaint)
+                    Spacer(minLength: 0)
+                    Button("Try again") { worker.redo(card.index) }.buttonStyle(.smallPill)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(cornerRadius: 18, padding: 16)
     }
 
     private var askBox: some View {
@@ -417,11 +680,11 @@ struct StorySoFarSheet: View {
                 Image(systemName: "sparkles").foregroundStyle(Theme.accent)
                 TextField("Ask about the story so far", text: $model.question)
                     .submitLabel(.send)
-                    .onSubmit { Task { await model.ask() } }
+                    .onSubmit { Task { await model.ask(worker) } }
                 if model.answering {
                     ProgressView()
                 } else if !model.question.isEmpty {
-                    Button("Ask") { Task { await model.ask() } }.buttonStyle(.smallPill(selected: true))
+                    Button("Ask") { Task { await model.ask(worker) } }.buttonStyle(.smallPill(selected: true))
                 }
             }
             .glassField()

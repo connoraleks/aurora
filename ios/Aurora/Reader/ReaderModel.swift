@@ -52,6 +52,9 @@ final class ReaderModel {
             preferences.save()
             applyStyle()
             UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
+            if preferences.prepareRecaps != oldValue.prepareRecaps {
+                if preferences.prepareRecaps { prepareRecaps() } else { recaps.pause() }
+            }
         }
     }
 
@@ -73,6 +76,12 @@ final class ReaderModel {
     @ObservationIgnored private var browsing = BrowsingGuard()
     @ObservationIgnored private var reading: ReadingSession?
     @ObservationIgnored private var lastActivity = Date()
+    /// Makes The Story So Far ahead of time, from the pages read so far.
+    @ObservationIgnored let recaps = RecapWorker()
+    /// Where the reader's saved place was when recaps were last brought up to date.
+    @ObservationIgnored private var recapMark: Position?
+    /// Character counts of whole chapters, for `storySource()`.
+    @ObservationIgnored private var storyLengths: [Int: Int] = [:]
 
     private static let paceKey = "reader.secondsPerPosition"
     /// A pause this long ends the sitting; the next page turn starts a new one.
@@ -113,6 +122,7 @@ final class ReaderModel {
                 await session.prepare()
                 refreshProgress()
                 shareChapterMap()
+                prepareRecaps()
             }
         } catch {
             loadState = .failed(error.localizedDescription)
@@ -179,6 +189,12 @@ final class ReaderModel {
         pace.record(position: info.bookPage ?? info.pageInChapter, at: now)
         if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
         syncer?.positionChanged()
+        // A new chapter, or a few pages further on: bring the recaps up to the new place.
+        if let mark = recapMark,
+           position.index != mark.index || abs(position.offset - mark.offset) >= RecapText.chunkCharacters
+        {
+            prepareRecaps()
+        }
     }
 
     /// Once every chapter is measured, percentages become exact.
@@ -230,6 +246,7 @@ final class ReaderModel {
         syncer?.positionChanged(force: true)
         endSession()
         endPresence()
+        recaps.pause()
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -237,9 +254,24 @@ final class ReaderModel {
     func resume() {
         if case .ready = loadState { UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake }
         pingPresence()
+        prepareRecaps()
     }
 
     // MARK: - The Story So Far
+
+    /// Recaps the chapters read so far in the background, so The Story So Far is ready when
+    /// it's opened. Like the sheet, it works from `storySource()`: the saved place, never a
+    /// page the reader is only peeking at.
+    func prepareRecaps() {
+        guard session != nil else { return }
+        recapMark = lastPosition ?? initialPosition
+        guard preferences.prepareRecaps, StorySoFar.isSupportedDevice,
+              case .available = StorySoFar.availability else { return }
+        Task {
+            guard let source = await storySource() else { return }
+            recaps.refresh(source, eager: false)
+        }
+    }
 
     /// The book's text up to the saved reading position, for on-device recaps. Uses where
     /// the reader settled (not a page they're only peeking at after a jump), so it can't
@@ -263,7 +295,11 @@ final class ReaderModel {
                 text = String(text[..<end])
             }
             let title = chapterTitle(for: Position(index: index, offset: 0)) ?? content.title ?? "Chapter \(index + 1)"
-            chapters.append(.init(index: index, title: title, text: text, complete: complete))
+            // Counting a whole book's characters is slow enough to drop a frame of a page
+            // turn, and this runs as the reader reads: count each finished chapter once.
+            let length = complete ? storyLengths[index] ?? text.count : text.count
+            if complete { storyLengths[index] = length }
+            chapters.append(.init(index: index, title: title, text: text, complete: complete, length: length))
         }
         let label: String
         if let bookPageCount, bookPageCount > 0 {
@@ -344,6 +380,8 @@ final class ReaderModel {
             $0.chapter = chapter
             $0.pendingShelfPercent = nil
         }
+        // The place may have moved back: recaps must stop at the new place too.
+        prepareRecaps()
         let place = chapter ?? "\(Int(percent.rounded(.down)))%"
         Task {
             do {
