@@ -44,7 +44,7 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
           roundId
             ? "Suggest something for the club to vote on. Add a line on why, if you like."
             : clubDetail
-            ? "Pick what the club reads now, or what's up next. Members add it to their own shelf to log progress."
+            ? "Pick what the club reads now, or what's up next. Members add it to their own library to log progress."
             : comics
             ? "Single issues and runs. Trades, graphic novels and manga volumes are on the Books tab too."
             : "However you're reading it: paper, ebook or audiobook. You'll log progress on the next screen."

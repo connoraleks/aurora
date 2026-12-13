@@ -123,6 +123,31 @@ enum Bookcase {
         }
     }
 
+    static let statusFilters = ["reading", "want_to_read", "finished", "did_not_finish"]
+
+    /// Lower case, accents and punctuation dropped, so "bronte" finds "Brontë".
+    static func searchKey(_ text: String) -> String {
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+        return folded.split(whereSeparator: { !($0.isLetter || $0.isNumber) }).joined(separator: " ")
+    }
+
+    /// Search inside a reader's own library: every word typed has to appear in the title,
+    /// subtitle, an author or the series. Optionally only one status. Mirrors filterEntries
+    /// in src/domain/bookcase.ts.
+    static func filter<T: BookcaseItem>(_ entries: [T], query: String, status: String? = nil) -> [T] {
+        let words = searchKey(query).split(separator: " ")
+        if words.isEmpty && status == nil { return entries }
+        return entries.filter { e in
+            if let status, e.status != status { return false }
+            if words.isEmpty { return true }
+            let source = e.bookcaseSeries
+            let own = source.ownName ?? ""
+            let parts: [String?] = [e.bookcaseTitle, source.subtitle, own.isEmpty ? source.catalogName : own]
+            let hay = searchKey((parts.compactMap { $0 } + e.bookcaseAuthors).joined(separator: " "))
+            return words.allSatisfy { hay.contains($0) }
+        }
+    }
+
     /// Reading now, then what they've read (by year when sorting by date), want to read,
     /// and didn't finish. Empty sections are left out.
     static func sections<T: BookcaseItem>(_ entries: [T], sort requested: BookcaseSort, missing: [String: [MissingSeriesBook]] = [:]) -> [Section<T>] {

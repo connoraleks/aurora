@@ -35,6 +35,10 @@ struct ShelfView: View {
     @State private var error: String?
     @State private var mode: LibraryMode = .books
     @State private var bookActions: BookActions
+    /// Search inside your own books, and an optional status to narrow to.
+    @State private var searchText = ""
+    @State private var statusFilter: String?
+    @State private var showsSearch = false
     @State private var discoverID = UUID()
     /// Books of your series that you don't have yet, for "+ Add" slots when sorting by series.
     @State private var seriesGaps: [String: [MissingSeriesBook]] = [:]
@@ -53,13 +57,17 @@ struct ShelfView: View {
 
     private var selectedShelf: ShelfCollection? { selected.flatMap { id in shelf.collections.first { $0.id == id } } }
 
+    private var isFiltering: Bool { statusFilter != nil || !Bookcase.searchKey(searchText).isEmpty }
+    private var visibleEntries: [ShelfEntry] { Bookcase.filter(shelf.entries, query: searchText, status: statusFilter) }
+
     private var sections: [Bookcase.Section<ShelfEntry>] {
         if let c = selectedShelf {
-            let byId = Dictionary(uniqueKeysWithValues: shelf.entries.map { ($0.id, $0) })
+            let byId = Dictionary(uniqueKeysWithValues: visibleEntries.map { ($0.id, $0) })
             let entries = Bookcase.sort(c.entryIds.compactMap { byId[$0] }, by: shelfSort)
             return entries.isEmpty ? [] : [Bookcase.Section(id: c.id.uuidString, title: c.name, entries: entries)]
         }
-        return Bookcase.sections(shelf.entries, sort: sort, missing: seriesGaps)
+        // "+ Add" slots for missing series books would be noise in search results.
+        return Bookcase.sections(visibleEntries, sort: sort, missing: isFiltering ? [:] : seriesGaps)
     }
 
     var body: some View {
@@ -86,7 +94,12 @@ struct ShelfView: View {
                             onNew: { newShelf = true },
                             acceptsDrops: true
                         )
-                        if let c = selectedShelf {
+                        if isFiltering { filterNote }
+                        if isFiltering {
+                            if sections.isEmpty {
+                                EmptyNote("Nothing in your library matches.", detail: "Try fewer words, or another status.")
+                            }
+                        } else if let c = selectedShelf {
                             if let d = c.description, !d.isEmpty {
                                 Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
                             }
@@ -121,6 +134,10 @@ struct ShelfView: View {
             .navigationTitle(mode == .discover ? "Discover" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? selectedShelf?.name ?? "Library")
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { toolbar }
+            .searchable(text: $searchText, isPresented: $showsSearch, prompt: "Title, author or series")
+            .onChange(of: mode) { _, new in
+                if new == .discover { showsSearch = false; searchText = "" }
+            }
             .refreshable {
                 if mode == .discover { discoverID = UUID() } else { await shelf.refresh() }
             }
@@ -321,9 +338,9 @@ struct ShelfView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if mode == .books {
                 if selectedShelf != nil {
-                    BookcaseOptionsMenu(sort: $shelfSort, layout: $layout, allowsCustom: true)
+                    BookcaseOptionsMenu(sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter)
                 } else {
-                    BookcaseOptionsMenu(sort: generalSort, layout: $layout)
+                    BookcaseOptionsMenu(sort: generalSort, layout: $layout, status: $statusFilter)
                 }
             }
             if mode == .books, let c = selectedShelf {
@@ -356,6 +373,23 @@ struct ShelfView: View {
             }
             .accessibilityLabel("Add")
             .disabled(isImporting)
+        }
+    }
+
+    /// What the search or status filter left, with a way back to everything.
+    private var filterNote: some View {
+        HStack(spacing: 10) {
+            let count = sections.reduce(0) { $0 + $1.entries.count }
+            Text([statusFilter.flatMap { Bookcase.statusTitles[$0] }, "\(Bookcase.countLabel(count)) of \(shelf.entries.count)"]
+                .compactMap { $0 }.joined(separator: " · "))
+                .font(.subheadline).foregroundStyle(Theme.inkMuted)
+            Spacer()
+            Button("Clear") {
+                searchText = ""
+                statusFilter = nil
+                showsSearch = false
+            }
+            .buttonStyle(.smallPill)
         }
     }
 

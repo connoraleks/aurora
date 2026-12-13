@@ -382,9 +382,19 @@ struct BookcaseOptionsMenu: View {
     @Binding var layout: BookcaseLayout
     /// On a custom shelf: offer "Custom order" (drag covers to arrange them).
     var allowsCustom = false
+    /// The owner's Library can also narrow to one status (nil = any).
+    var status: Binding<String?>? = nil
 
     var body: some View {
         Menu {
+            if let status {
+                Picker("Status", selection: status) {
+                    Text("Any status").tag(String?.none)
+                    ForEach(Bookcase.statusFilters, id: \.self) { s in
+                        Text(Bookcase.statusTitles[s] ?? s).tag(String?.some(s))
+                    }
+                }
+            }
             Picker("Show as", selection: $layout) {
                 Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)

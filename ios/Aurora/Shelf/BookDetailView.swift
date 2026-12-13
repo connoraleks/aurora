@@ -287,9 +287,28 @@ struct BookDetailView: View {
                         .buttonStyle(.pillSecondary)
                     }
                 }
-                // Room for "Read it" on the folded Duo: the status shows on the menu instead.
+                // Room for "Read it" on the folded Duo: the status is on the ellipsis menu instead.
                 if !(comic?.kind == .issue && entry.status != "finished" && local != nil) {
-                    Chip(text: statusLabel(entry.status))
+                    // The status is also where you change it: finished, want to read, didn't finish.
+                    Menu {
+                        statusButtons(entry)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(statusLabel(entry.status))
+                            Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.surface))
+                        .overlay(Capsule().stroke(Theme.line))
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -6)
+                    }
+                    .accessibilityLabel("Status: \(statusLabel(entry.status))")
+                    .accessibilityHint("Changes the status")
                 }
             }
             if entry.status == "finished" {
@@ -321,6 +340,13 @@ struct BookDetailView: View {
                 ? "Log pages, percent, audiobook time or a chapter."
                 : "Reading in the app logs itself. Listening or reading a paper copy too? Log it here, and the book opens at the furthest spot.")
                 .font(.caption).foregroundStyle(Theme.inkFaint)
+            Button("I finished it", systemImage: "checkmark") {
+                Task {
+                    await perform($error) { try await api.finishToday(entry) }
+                    await shelf.refresh()
+                }
+            }
+            .buttonStyle(.smallPill)
         }
         .glassPanel()
     }

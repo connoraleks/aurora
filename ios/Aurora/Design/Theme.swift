@@ -14,7 +14,8 @@ enum Theme {
     static let lineStrong = dynamic(light: .hex(0x211D18, 0.20), dark: .hex(0xFFFFFF, 0.20))
     static let ink = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
     static let inkMuted = dynamic(light: .hex(0x6B6156), dark: .hex(0xF4EFE4, 0.66))
-    static let inkFaint = dynamic(light: .hex(0x9A8F82), dark: .hex(0xF4EFE4, 0.42))
+    /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
+    static let inkFaint = dynamic(light: .hex(0x776D62), dark: .hex(0xF4EFE4, 0.56))
     /// Primary actions: cream pills with dark text at night, ink pills on paper.
     static let primary = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
     static let primaryInk = dynamic(light: .hex(0xF7F3EC), dark: .hex(0x1D1611))

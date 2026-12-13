@@ -43,4 +43,17 @@ final class BookcaseTests: XCTestCase {
         XCTAssertThrowsError(try Bookcase.validateShelfName("favorites", existing: ["Favorites"]).get())
         XCTAssertThrowsError(try Bookcase.validateShelfName(String(repeating: "x", count: 61), existing: []).get())
     }
+
+    func testFilterMatchesEveryWordIgnoringCaseAndAccents() {
+        let items = [
+            Item(status: "finished", bookcaseTitle: "Jane Eyre", bookcaseAuthors: ["Charlotte Brontë"]),
+            Item(status: "reading", bookcaseTitle: "The Way of Kings", bookcaseAuthors: ["Brandon Sanderson"]),
+            Item(status: "want_to_read", bookcaseTitle: "Words of Radiance", bookcaseAuthors: ["Brandon Sanderson"]),
+        ]
+        XCTAssertEqual(Bookcase.filter(items, query: "bronte").map(\.bookcaseTitle), ["Jane Eyre"])
+        XCTAssertEqual(Bookcase.filter(items, query: "sanderson KINGS").map(\.bookcaseTitle), ["The Way of Kings"])
+        XCTAssertEqual(Bookcase.filter(items, query: "  ").count, 3)
+        XCTAssertEqual(Bookcase.filter(items, query: "", status: "reading").map(\.bookcaseTitle), ["The Way of Kings"])
+        XCTAssertEqual(Bookcase.filter(items, query: "sanderson", status: "want_to_read").map(\.bookcaseTitle), ["Words of Radiance"])
+    }
 }

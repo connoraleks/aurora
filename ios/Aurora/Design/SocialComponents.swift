@@ -63,6 +63,10 @@ struct SmallPillStyle: ButtonStyle {
             .background(Capsule().fill(selected ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface)))
             .overlay { if !selected { Capsule().stroke(Theme.line) } }
             .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
+            // Looks the same size, but taps land up to 7pt above and below (about 44pt in all).
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+            .padding(.vertical, -7)
     }
 }
 

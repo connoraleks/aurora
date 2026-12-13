@@ -150,7 +150,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         </div>
         {isMe && (
           <p className="text-sm text-ink-muted">
-            This is what people who can see your shelf see.{" "}
+            This is what people who can see your library see.{" "}
             <Link href="/settings#privacy" className="font-medium text-ink underline-offset-2 hover:underline">
               Change who can see it
             </Link>
@@ -165,7 +165,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         ) : shelf.length === 0 ? (
           <Card>
             <CardBody>
-              <p className="text-sm text-ink-muted">Nothing on the shelf yet.</p>
+              <p className="text-sm text-ink-muted">Nothing in the library yet.</p>
             </CardBody>
           </Card>
         ) : (
