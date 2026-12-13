@@ -169,6 +169,37 @@ describe("Hardcover export", () => {
     expect(numbers).toMatchObject({ isbn13: null, rating: null, finishedOn: null, readCount: 1 });
   });
 
+  it("reads a real export's quirks: a repeated start date, an empty pair of finish dates, empty lists", () => {
+    // The shape of a row from a real hardcover.app export (December 2026).
+    const real = parseExport(
+      [
+        HARDCOVER_HEADER,
+        `The Adventures of Sherlock Holmes,Arthur Conan Doyle,Sherlock Holmes (#3.0),Currently Reading,Public,430448,31194201,1542015685,9781542015684,,Ebook,us,en,,224,,2019-04-23,,,,,,"",2026-12-08,"2026-12-08,2026-12-08",",",,,false,false,,,,,false,No,{}`,
+      ].join("\n") + "\n",
+    );
+    expect(real.rows).toEqual([
+      {
+        sourceId: "430448",
+        title: "The Adventures of Sherlock Holmes",
+        authors: ["Arthur Conan Doyle"],
+        isbn13: "9781542015684",
+        pageCount: 224,
+        publishedYear: 2019,
+        seriesName: "Sherlock Holmes",
+        seriesPosition: 3,
+        status: "reading",
+        rating: null,
+        startedOn: "2026-12-08",
+        finishedOn: null,
+        readCount: null,
+        format: "ebook",
+        review: null,
+        reviewHasSpoilers: false,
+        shelves: [],
+      },
+    ]);
+  });
+
   it("sends the Hardcover id, not a Goodreads id", () => {
     const payload = toImportPayload(expanse, { kind: "isbn", candidate: null }, "hardcover");
     expect(payload).toMatchObject({ hardcover_id: "427578", goodreads_id: null, external_id: "427578", moods: [], pace: null });
