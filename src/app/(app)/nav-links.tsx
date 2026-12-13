@@ -13,7 +13,8 @@ const links = [
   { href: "/friends", label: "Friends" },
 ] as const;
 
-export function NavLinks({ mobile = false }: { mobile?: boolean }) {
+/** `me` is your username: your own profile (opened from your photo) lights up no tab. */
+export function NavLinks({ mobile = false, me }: { mobile?: boolean; me?: string }) {
   const pathname = usePathname();
   const badges = useBadges();
   // A dot, no number, when something in that section is unread.
@@ -27,7 +28,7 @@ export function NavLinks({ mobile = false }: { mobile?: boolean }) {
           pathname.startsWith(`${link.href}/`) ||
           (link.href === "/home" && pathname.startsWith("/stats")) ||
           (link.href === "/shelf" && pathname.startsWith("/books/")) ||
-          (link.href === "/friends" && pathname.startsWith("/people/"));
+          (link.href === "/friends" && pathname.startsWith("/people/") && !isOwnProfile(pathname, me));
         return (
           <li key={link.href}>
             <Link
@@ -49,4 +50,10 @@ export function NavLinks({ mobile = false }: { mobile?: boolean }) {
       })}
     </ul>
   );
+}
+
+function isOwnProfile(pathname: string, me: string | undefined) {
+  if (!me) return false;
+  const own = `/people/${me}`;
+  return pathname === own || pathname.startsWith(`${own}/`);
 }
