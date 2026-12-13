@@ -233,7 +233,7 @@ struct SettingsView: View {
                 Text("Friends only").tag("friends")
                 Text("Only me").tag("only_me")
             }
-            Picker("Friend requests from", selection: setting(\.friendRequestsFrom)) {
+            Picker("Friend requests and club invites from", selection: setting(\.friendRequestsFrom)) {
                 Text("Anyone").tag("everyone")
                 Text("People in my clubs").tag("clubmates")
                 Text("Nobody").tag("nobody")

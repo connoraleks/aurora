@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { inviteErrorMessage, type ClubInviteOption } from "@/domain/club-invites";
 import { isWellFormedInviteCode, normalizeInviteCode } from "@/domain/invites";
+import { getClubInviteOptions } from "@/lib/club-invites";
 import { createClient } from "@/lib/supabase/server";
 
 export interface FormState {
@@ -65,6 +67,43 @@ export async function revokeInviteAction(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("club_invites").update({ revoked_at: new Date().toISOString() }).eq("id", id);
   revalidatePath(`/clubs/${clubId}`);
+}
+
+/** The "Invite people" picker: friends for an empty query, otherwise a search. Admins only (the database checks). */
+export async function searchInviteOptionsAction(clubId: string, query: string): Promise<ClubInviteOption[]> {
+  if (!z.uuid().safeParse(clubId).success) return [];
+  return getClubInviteOptions(clubId, String(query ?? "").slice(0, 60));
+}
+
+/** Send someone an in-app invite to the club. They get a notification and accept or decline under Clubs. */
+export async function inviteToClubAction(clubId: string, userId: string): Promise<{ error?: string }> {
+  if (!z.uuid().safeParse(clubId).success || !z.uuid().safeParse(userId).success) return { error: "Couldn't send that invite. Try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("invite_to_club", { p_club: clubId, p_user: userId });
+  if (error) return { error: inviteErrorMessage(error.message) };
+  revalidatePath(`/clubs/${clubId}`);
+  return {};
+}
+
+/** An admin withdraws an invite nobody has answered yet. */
+export async function cancelClubInviteAction(formData: FormData) {
+  const id = z.uuid().parse(formData.get("inviteId"));
+  const clubId = z.uuid().parse(formData.get("clubId"));
+  const supabase = await createClient();
+  await supabase.rpc("cancel_club_invite", { p_invite: id });
+  revalidatePath(`/clubs/${clubId}`);
+}
+
+/** Accept or decline an invite sent to you. Accepting opens the club. */
+export async function respondToClubInviteAction(formData: FormData) {
+  const id = z.uuid().parse(formData.get("inviteId"));
+  const accept = formData.get("answer") === "accept";
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("respond_to_club_invite", { p_invite: id, p_accept: accept });
+  revalidatePath("/", "layout");
+  if (error) redirect("/clubs?invite=gone");
+  if (accept && data) redirect(`/clubs/${data}`);
+  redirect("/clubs");
 }
 
 const clubBookStatusSchema = z.object({

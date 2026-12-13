@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Club admins make invite links (member, or admin for the owner), share and revoke them.
+/// Club admins invite people already on Book Worms (friends or a search), and make invite links
+/// (member, or admin for the owner) for everyone else.
 struct InvitesSheet: View {
     let api: AuroraAPI
     let clubId: UUID
@@ -25,8 +26,14 @@ struct InvitesSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    InvitePeoplePanel(api: api, clubId: clubId)
+
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("New invite").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Invite with a link").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                            Text("For people who aren't on Book Worms yet. Anyone with the link can join.")
+                                .font(.footnote).foregroundStyle(Theme.inkMuted)
+                        }
                         if canGrantAdmin {
                             Picker("Joins as", selection: $role) {
                                 Text("Member").tag(ClubRole.member)
@@ -48,7 +55,7 @@ struct InvitesSheet: View {
                     .glassPanel()
 
                     if invites.isEmpty {
-                        EmptyNote("No active invites", detail: "Create one and share the link. Anyone with it can join until it expires.")
+                        EmptyNote("No active links", detail: "Create one and share it. Anyone with it can join until it expires.")
                     }
                     ForEach(invites) { invite in
                         VStack(alignment: .leading, spacing: 10) {
@@ -78,7 +85,7 @@ struct InvitesSheet: View {
                 .padding(20)
             }
             .ambientBackground()
-            .navigationTitle("Invites")
+            .navigationTitle("Invite people")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

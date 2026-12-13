@@ -11,17 +11,23 @@ struct ClubsView: View {
     @State private var joining = false
     @State private var inviteCode = ""
     @State private var error: String?
+    @State private var invites: [MyClubInvite] = []
+    @State private var answering: UUID?
     @Environment(DeepLinks.self) private var links
+    @Environment(NotificationsModel.self) private var notifications: NotificationsModel?
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if !invites.isEmpty {
+                        ClubInvitesCard(invites: invites, answering: answering, respond: respond)
+                    }
                     if clubs.isEmpty {
                         if loaded {
                             VStack(alignment: .leading, spacing: 10) {
                                 Overline("No clubs yet")
-                                Text("Start one for your friends, or join with an invite code someone sent you.")
+                                Text("Start one for your friends, or join with an invite someone sent you.")
                                     .foregroundStyle(Theme.inkMuted)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,13 +91,41 @@ struct ClubsView: View {
                 }
             }
             .onChange(of: joining) { _, open in if !open { inviteCode = "" } }
+            // A club invite just arrived (or was withdrawn): show it without a pull to refresh.
+            .onChange(of: notifications?.badges.clubsTotal) { _, _ in Task { await loadInvites() } }
+        }
+    }
+
+    private func loadInvites() async {
+        if let list = try? await api.myClubInvites() { invites = list }
+    }
+
+    /// Join opens the club; Decline just clears the invite.
+    private func respond(_ invite: MyClubInvite, accept: Bool) {
+        answering = invite.id
+        Task {
+            do {
+                try await api.respondToClubInvite(invite.id, accept: accept)
+                invites.removeAll { $0.id == invite.id }
+                if accept {
+                    await load()
+                    path.append(ClubRoute.club(invite.clubId))
+                }
+            } catch {
+                self.error = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."
+                await loadInvites()
+            }
+            await notifications?.refresh()
+            answering = nil
         }
     }
 
     private func load() async {
         do {
             async let cards = api.clubCards()
+            async let waiting: Void = loadInvites()
             clubs = try await api.myClubs()
+            await waiting
             self.cards = await cards
         } catch {
             if !loaded { self.error = "Couldn't load your clubs. Pull to try again." }

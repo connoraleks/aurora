@@ -81,6 +81,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: "\(actor) sent you a friend request", body: nil)
         case "friend_accepted":
             return Text(title: "\(actor) accepted your friend request", body: nil)
+        case "club_invite":
+            return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Clubs.")
         case "reply":
             return Text(title: "\(actor) replied to you about \(book)", body: snippet)
         case "discussion":
@@ -168,6 +170,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return .friends
         case "friend_accepted":
             return d.username.map { .person($0) } ?? .friends
+        case "club_invite":
+            // You can't open the club until you've joined: the invite is on the Clubs tab.
+            return .clubs
         case "reply", "discussion", "club_read":
             if let clubId, let clubBookId = d.clubBookId { return .club(.discussion(clubId: clubId, clubBookId: clubBookId)) }
         case "meeting_new", "meeting_changed", "meeting_reminder":
@@ -197,6 +202,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case person(String)
         case book(UUID)
         case friends
+        /// The Clubs tab itself (a club invite waits there).
+        case clubs
         case list
         /// A page that only exists on the website (the reports inbox), by its path.
         case web(String)
@@ -212,7 +219,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "people": return parts.count > 1 ? .person(parts[1]) : .friends
         case "books": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.book) : nil
         case "clubs":
-            guard parts.count > 1, let clubId = UUID(uuidString: parts[1]) else { return nil }
+            guard parts.count > 1 else { return .clubs }
+            guard let clubId = UUID(uuidString: parts[1]) else { return nil }
             guard parts.count > 2 else { return .club(.club(clubId)) }
             switch parts[2] {
             case "books": return parts.count > 3 ? UUID(uuidString: parts[3]).map { .club(.discussion(clubId: clubId, clubBookId: $0)) } : nil
@@ -255,7 +263,7 @@ struct NotifyPrefs: Equatable {
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and cancelled meetings, and a reminder the day before."),
         ("clubs", "Club news", "Votes, polls, the next club read, and new members (for admins)."),
-        ("friends", "Friends", "Friend requests, and when someone accepts yours."),
+        ("friends", "Friends and invites", "Friend requests, invites to join a club, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
     ]
 

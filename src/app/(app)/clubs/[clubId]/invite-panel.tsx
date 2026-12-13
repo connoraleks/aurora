@@ -6,17 +6,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatInviteCode } from "@/domain/invites";
+import type { ClubInviteOption, PendingClubInvite } from "@/domain/club-invites";
 import type { ClubDetail } from "@/lib/data";
 import { createInviteAction, revokeInviteAction, type FormState } from "../actions";
+import { InvitePeople } from "./invite-people";
 
 export function InvitePanel({
   clubId,
   invites,
   canGrantAdmin,
+  friends,
+  pending: waiting,
 }: {
   clubId: string;
   invites: ClubDetail["invites"];
   canGrantAdmin: boolean;
+  friends: ClubInviteOption[];
+  pending: PendingClubInvite[];
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createInviteAction, {});
   const [copied, setCopied] = useState<string | null>(null);
@@ -30,9 +36,14 @@ export function InvitePanel({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Invites</CardTitle>
+        <CardTitle>Invite people</CardTitle>
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
+        <InvitePeople clubId={clubId} friends={friends} pending={waiting} />
+        <div className="flex flex-col gap-1 border-t border-line pt-4">
+          <h3 className="text-sm font-semibold">Invite with a link</h3>
+          <p className="text-sm text-ink-muted">For people who aren&apos;t on Book Worms yet. Anyone with the link can join.</p>
+        </div>
         {state.error && <Alert tone="danger">{state.error}</Alert>}
         <form action={action} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="clubId" value={clubId} />
@@ -53,12 +64,12 @@ export function InvitePanel({
             </select>
           </label>
           <Button type="submit" size="sm" disabled={pending}>
-            {pending ? "Creating…" : "New invite"}
+            {pending ? "Creating…" : "New link"}
           </Button>
         </form>
 
         {invites.length === 0 ? (
-          <p className="text-sm text-ink-muted">No active invites.</p>
+          <p className="text-sm text-ink-muted">No active links.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line">
             {invites.map((invite) => (

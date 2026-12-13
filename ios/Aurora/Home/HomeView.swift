@@ -340,6 +340,7 @@ struct HomeView: View {
         case .book(let bookId):
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
         case .friends: links.pending = .friends
+        case .clubs: links.pending = .clubs
         case .list: path.append(HomeRoute.notifications)
         case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
         }
