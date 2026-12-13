@@ -349,7 +349,7 @@ export interface ShelfCollection {
 async function loadCollections(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<ShelfCollection[]> {
   const { data, error } = await supabase
     .from("collections")
-    .select("id, name, description, books:collection_books(user_book_id, added_at)")
+    .select("id, name, description, books:collection_books(user_book_id, added_at, position)")
     .eq("user_id", userId)
     .order("position")
     .order("created_at");
@@ -359,8 +359,9 @@ async function loadCollections(supabase: Awaited<ReturnType<typeof createClient>
     id: c.id as string,
     name: c.name as string,
     description: (c.description as string | null) ?? null,
-    entryIds: ((c.books ?? []) as { user_book_id: string; added_at: string }[])
-      .sort((a, b) => b.added_at.localeCompare(a.added_at))
+    // The reader's custom order; books added since they arranged it (position 0) first, newest first.
+    entryIds: ((c.books ?? []) as { user_book_id: string; added_at: string; position: number | null }[])
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || b.added_at.localeCompare(a.added_at))
       .map((b) => b.user_book_id),
   }));
 }

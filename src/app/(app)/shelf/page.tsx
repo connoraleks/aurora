@@ -27,9 +27,9 @@ const VISIBILITY_NOTE: Record<string, string> = {
 
 export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const params = await searchParams;
-  const sort = parseSort(params.sort);
-  const view = parseView(params.view);
   const shelfId = typeof params.shelf === "string" ? params.shelf : null;
+  const sort = parseSort(params.sort, !!shelfId);
+  const view = parseView(params.view);
 
   const [shelf, collections, me, settings, viewer, supabase, timeZone] = await Promise.all([
     getMyShelf(),
@@ -117,6 +117,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             estimates={stats?.estimates}
             today={stats?.today}
             toolbarExtra={<NewShelfForm />}
+            menus
             missing={gaps}
           />
           {selected && (

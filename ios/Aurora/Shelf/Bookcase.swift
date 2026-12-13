@@ -29,8 +29,11 @@ extension ShelfEntry: BookcaseItem {
 }
 
 enum BookcaseSort: String, CaseIterable, Identifiable {
-    case recent, title, author, series, rating, finished
+    case recent, title, author, series, rating, finished, custom
     var id: String { rawValue }
+
+    /// Sorts that make sense everywhere; Custom order only applies on a custom shelf.
+    static let general: [BookcaseSort] = [.recent, .title, .author, .series, .rating, .finished]
 
     var label: String {
         switch self {
@@ -40,6 +43,7 @@ enum BookcaseSort: String, CaseIterable, Identifiable {
         case .series: return "Series"
         case .rating: return "Rating"
         case .finished: return "Date finished"
+        case .custom: return "Custom order"
         }
     }
 }
@@ -111,6 +115,9 @@ enum Bookcase {
                 let fa = a.finishedOn ?? "", fb = b.finishedOn ?? ""
                 return fa != fb ? fa > fb : a.updatedAt > b.updatedAt
             }
+        case .custom:
+            // A custom shelf arrives in the reader's own order; keep it.
+            return entries
         case .recent:
             return entries.sorted { $0.updatedAt > $1.updatedAt }
         }
@@ -118,7 +125,9 @@ enum Bookcase {
 
     /// Reading now, then what they've read (by year when sorting by date), want to read,
     /// and didn't finish. Empty sections are left out.
-    static func sections<T: BookcaseItem>(_ entries: [T], sort: BookcaseSort, missing: [String: [MissingSeriesBook]] = [:]) -> [Section<T>] {
+    static func sections<T: BookcaseItem>(_ entries: [T], sort requested: BookcaseSort, missing: [String: [MissingSeriesBook]] = [:]) -> [Section<T>] {
+        // Custom order belongs to custom shelves; a whole bookcase shows it as Recently updated.
+        let sort: BookcaseSort = requested == .custom ? .recent : requested
         if sort == .series {
             // One shelf per series in reading order, then everything else, so no book is hidden.
             let (series, standalone) = SeriesShelf.shelves(entries, missing: missing)

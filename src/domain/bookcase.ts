@@ -29,8 +29,10 @@ export interface BookcaseEntry {
   };
 }
 
-export const SORTS = ["recent", "title", "author", "series", "rating", "finished"] as const;
+export const SORTS = ["recent", "title", "author", "series", "rating", "finished", "custom"] as const;
 export type BookcaseSort = (typeof SORTS)[number];
+/** Sorts for a whole bookcase; "custom" (the reader's own arrangement) only applies on a custom shelf. */
+export const GENERAL_SORTS = SORTS.filter((s) => s !== "custom");
 
 export const SORT_LABELS: Record<BookcaseSort, string> = {
   recent: "Recently updated",
@@ -39,10 +41,17 @@ export const SORT_LABELS: Record<BookcaseSort, string> = {
   series: "Series",
   rating: "Rating",
   finished: "Date finished",
+  custom: "Custom order",
 };
 
-export function parseSort(value: unknown): BookcaseSort {
-  return SORTS.includes(value as BookcaseSort) ? (value as BookcaseSort) : "recent";
+/** A custom shelf opens in the reader's own order; a whole bookcase in recently updated. */
+export function defaultSort(onShelf: boolean): BookcaseSort {
+  return onShelf ? "custom" : "recent";
+}
+
+export function parseSort(value: unknown, onShelf = false): BookcaseSort {
+  if (value === "custom" && !onShelf) return "recent";
+  return SORTS.includes(value as BookcaseSort) ? (value as BookcaseSort) : defaultSort(onShelf);
 }
 
 /** "Le Guin" from "Ursula K. Le Guin" is too clever; sort by the last word of the first author. */
@@ -80,6 +89,9 @@ export function sortEntries<T extends BookcaseEntry>(entries: readonly T[], sort
       return list.sort(
         (a, b) => (b.finished_on ?? "").localeCompare(a.finished_on ?? "") || b.updated_at.localeCompare(a.updated_at),
       );
+    case "custom":
+      // A custom shelf arrives in the reader's own order; keep it.
+      return list;
     default:
       return list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   }
@@ -145,9 +157,11 @@ export interface BookcaseSection<T> {
  */
 export function bookcaseSections<T extends BookcaseEntry>(
   entries: readonly T[],
-  sort: BookcaseSort,
+  requested: BookcaseSort,
   missing: Record<string, MissingBook[]> = {},
 ): BookcaseSection<T>[] {
+  // Custom order belongs to custom shelves; a whole bookcase shows it as Recently updated.
+  const sort: BookcaseSort = requested === "custom" ? "recent" : requested;
   if (sort === "series") {
     // One shelf per series in reading order, then everything else, so no book is hidden.
     const { series, standalone } = seriesShelves(entries, missing);
@@ -184,7 +198,8 @@ export function bookcaseSections<T extends BookcaseEntry>(
 export function bookcaseHref(base: string, opts: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }): string {
   const q = new URLSearchParams();
   if (opts.shelf) q.set("shelf", opts.shelf);
-  if (opts.sort && opts.sort !== "recent") q.set("sort", opts.sort);
+  const sort = opts.sort === "custom" && !opts.shelf ? "recent" : opts.sort;
+  if (sort && sort !== defaultSort(!!opts.shelf)) q.set("sort", sort);
   if (opts.view && opts.view !== "covers") q.set("view", opts.view);
   const s = q.toString();
   return s ? `${base}?${s}` : base;

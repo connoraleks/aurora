@@ -14,6 +14,11 @@ struct ShelfView: View {
 
     @AppStorage("shelf.sort") private var sort: BookcaseSort = .recent
     @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
+    /// Custom shelves have their own sort, Custom order by default (drag covers to arrange).
+    @AppStorage("shelf.collectionSort") private var shelfSort: BookcaseSort = .custom
+    @State private var arrangingShelves = false
+    /// Select mode: books picked to move, shelve or remove together.
+    @State private var selecting: Set<UUID>?
     @State private var selected: UUID?
     @State private var searchingBooks = false
     @State private var importingBooks = false
@@ -29,6 +34,7 @@ struct ShelfView: View {
     @State private var confirmDelete = false
     @State private var error: String?
     @State private var mode: LibraryMode = .books
+    @State private var bookActions: BookActions
     @State private var discoverID = UUID()
     /// Books of your series that you don't have yet, for "+ Add" slots when sorting by series.
     @State private var seriesGaps: [String: [MissingSeriesBook]] = [:]
@@ -39,12 +45,18 @@ struct ShelfView: View {
         case discover = "Discover"
     }
 
+    init(api: AuroraAPI, incomingFile: Binding<URL?>) {
+        self.api = api
+        _incomingFile = incomingFile
+        _bookActions = State(initialValue: BookActions(api: api))
+    }
+
     private var selectedShelf: ShelfCollection? { selected.flatMap { id in shelf.collections.first { $0.id == id } } }
 
     private var sections: [Bookcase.Section<ShelfEntry>] {
         if let c = selectedShelf {
             let byId = Dictionary(uniqueKeysWithValues: shelf.entries.map { ($0.id, $0) })
-            let entries = Bookcase.sort(c.entryIds.compactMap { byId[$0] }, by: sort)
+            let entries = Bookcase.sort(c.entryIds.compactMap { byId[$0] }, by: shelfSort)
             return entries.isEmpty ? [] : [Bookcase.Section(id: c.id.uuidString, title: c.name, entries: entries)]
         }
         return Bookcase.sections(shelf.entries, sort: sort, missing: seriesGaps)
@@ -71,21 +83,24 @@ struct ShelfView: View {
                             collections: shelf.collections,
                             present: Set(shelf.entries.map(\.id)),
                             selected: $selected,
-                            onNew: { newShelf = true }
+                            onNew: { newShelf = true },
+                            acceptsDrops: true
                         )
                         if let c = selectedShelf {
                             if let d = c.description, !d.isEmpty {
                                 Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
                             }
                             if sections.isEmpty {
-                                EmptyNote("No books on this shelf yet.", detail: "Open a book and use Shelves to add it here.")
+                                EmptyNote("No books on this shelf yet.", detail: "Hold a book and choose Add to shelf, or drag it onto this shelf’s pill.")
                             }
                         } else if !untracked.isEmpty {
                             notTracked
                         }
                         // Laid out up front (exact height) unless the library is very large.
                         BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
-                                             eager: shelf.entries.count <= 200)
+                                             eager: shelf.entries.count <= 200, ownEntry: { $0 },
+                                             reorder: selectedShelf != nil && shelfSort == .custom ? reorder(onto:_:) : nil,
+                                             selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -94,8 +109,16 @@ struct ShelfView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollContentBackground(.hidden)
+            .watchesBookDrags(bookActions)
+            .overlay(alignment: .bottom) {
+                if let picked = selecting {
+                    SelectionBar(selected: shelf.entries.filter { picked.contains($0.id) }) { selecting = nil }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy, value: selecting == nil)
             .background(AmbientBackground())
-            .navigationTitle(mode == .discover ? "Discover" : selectedShelf?.name ?? "Library")
+            .navigationTitle(mode == .discover ? "Discover" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? selectedShelf?.name ?? "Library")
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { toolbar }
             .refreshable {
@@ -105,6 +128,7 @@ struct ShelfView: View {
                 await shelf.load()
                 await loadCheckCount()
             }
+            .onChange(of: mode) { selecting = nil }
             .task(id: sort == .series ? shelf.version : -1) {
                 guard sort == .series, !shelf.entries.isEmpty else { return }
                 if let gaps = try? await api.seriesGaps(for: shelf.entries) { seriesGaps = gaps }
@@ -132,6 +156,7 @@ struct ShelfView: View {
             .socialDestinations(api: api)
             .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
         }
+        .bookActions(bookActions)
         .sheet(isPresented: $searchingBooks) {
             BookSearchSheet(api: api, purpose: .shelf) { await shelf.refresh() }
         }
@@ -143,6 +168,12 @@ struct ShelfView: View {
                 let id = try await api.createCollection(name: name)
                 await shelf.reloadCollections()
                 selected = id
+            }
+        }
+        .sheet(isPresented: $arrangingShelves) {
+            ArrangeShelvesSheet(collections: shelf.collections) { ids in
+                try await api.reorderCollections(ids)
+                shelf.setCollectionOrder(ids)
             }
         }
         .sheet(item: $editingShelf) { c in
@@ -269,14 +300,38 @@ struct ShelfView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if selecting != nil {
+            ToolbarItem(placement: .topBarLeading) {
+                let visible = sections.flatMap(\.entries).map(\.id)
+                Button(selecting?.count == visible.count ? "Select none" : "Select all") {
+                    selecting = selecting?.count == visible.count ? [] : Set(visible)
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Done") { selecting = nil }.fontWeight(.semibold)
+            }
+        } else {
+            libraryToolbar
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var libraryToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { AccountMenu() }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if mode == .books {
-                BookcaseOptionsMenu(sort: $sort, layout: $layout)
+                if selectedShelf != nil {
+                    BookcaseOptionsMenu(sort: $shelfSort, layout: $layout, allowsCustom: true)
+                } else {
+                    BookcaseOptionsMenu(sort: generalSort, layout: $layout)
+                }
             }
             if mode == .books, let c = selectedShelf {
                 Menu {
                     Button("Edit shelf", systemImage: "pencil") { editingShelf = c }
+                    if shelf.collections.count > 1 {
+                        Button("Arrange shelves", systemImage: "arrow.up.arrow.down") { arrangingShelves = true }
+                    }
                     Button("Delete shelf", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: {
                     Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
@@ -289,7 +344,13 @@ struct ShelfView: View {
                 Button("Import from Goodreads or Hardcover", systemImage: "square.and.arrow.down") { importingBooks = true }
                 Button("Import an EPUB", systemImage: "doc.badge.plus") { showsImporter = true }
                 Divider()
+                if !shelf.entries.isEmpty {
+                    Button("Select books", systemImage: "checkmark.circle") { selecting = [] }
+                }
                 Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
+                if shelf.collections.count > 1 {
+                    Button("Arrange shelves", systemImage: "arrow.up.arrow.down") { arrangingShelves = true }
+                }
             } label: {
                 Image(systemName: "plus").foregroundStyle(Theme.ink)
             }
@@ -318,6 +379,31 @@ struct ShelfView: View {
     }
 
     // MARK: Actions
+
+    /// Library-wide sort; an old "Custom order" from before shelves had their own reads as Recent.
+    private var generalSort: Binding<BookcaseSort> {
+        Binding(get: { sort == .custom ? .recent : sort }, set: { sort = $0 })
+    }
+
+    /// A book dropped on another on a custom shelf in Custom order takes that book's place.
+    private func reorder(onto target: ShelfEntry, _ urls: [URL]) -> Bool {
+        bookActions.endDrag()
+        guard let c = selectedShelf, let moved = bookActions.entry(dropped: urls), moved.id != target.id,
+              let from = c.entryIds.firstIndex(of: moved.id), let targetIndex = c.entryIds.firstIndex(of: target.id)
+        else { return false }
+        var ids = c.entryIds
+        ids.remove(at: from)
+        let at = ids.firstIndex(of: target.id) ?? ids.count
+        // Moving later in the shelf lands after the book dropped on; moving earlier, before it.
+        ids.insert(moved.id, at: from < targetIndex ? at + 1 : at)
+        withAnimation(.snappy) { shelf.setOrder(of: c.id, entryIds: ids) }
+        Haptics.success()
+        Task {
+            await perform($error) { try await api.reorderCollectionBooks(c.id, entryIds: ids) }
+            if error != nil { await shelf.reloadCollections() }
+        }
+        return true
+    }
 
     private func isInApp(_ entry: ShelfEntry) -> Bool {
         library.books.contains { $0.shelfEntryId == entry.id }

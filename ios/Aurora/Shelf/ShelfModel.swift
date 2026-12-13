@@ -136,6 +136,18 @@ final class ShelfModel {
         if let fresh = try? await api.myCollections() { collections = fresh }
     }
 
+    /// Shows a new order straight away (the caller saves it).
+    func setOrder(of collectionId: UUID, entryIds: [UUID]) {
+        guard let i = collections.firstIndex(where: { $0.id == collectionId }) else { return }
+        let c = collections[i]
+        collections[i] = ShelfCollection(id: c.id, name: c.name, description: c.description, entryIds: entryIds)
+    }
+
+    func setCollectionOrder(_ ids: [UUID]) {
+        let byId = Dictionary(uniqueKeysWithValues: collections.map { ($0.id, $0) })
+        collections = ids.compactMap { byId[$0] }
+    }
+
     /// Custom shelves holding this entry.
     func collections(containing entryId: UUID) -> [ShelfCollection] {
         collections.filter { $0.entryIds.contains(entryId) }

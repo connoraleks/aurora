@@ -82,3 +82,71 @@ export async function toggleShelfBookAction(formData: FormData) {
   }
   refresh(bookId);
 }
+
+const idList = z.array(z.uuid()).min(1).max(2000);
+
+function ids(formData: FormData, key = "entryIds"): string[] {
+  return idList.parse(JSON.parse(String(formData.get(key) ?? "[]")));
+}
+
+/**
+ * Move books to another status (drag onto the tray, or several selected at once). Several
+ * books moved to Read count as read before, date unknown, as after an import; one book's
+ * page can set the real date. RLS keeps this to the reader's own books.
+ */
+export async function moveBooksAction(formData: FormData): Promise<{ ok: boolean }> {
+  const entryIds = ids(formData);
+  const status = z.enum(["want_to_read", "reading", "finished", "did_not_finish"]).parse(formData.get("status"));
+  const supabase = await createClient();
+  if (status === "finished") {
+    for (const id of entryIds) await supabase.rpc("finish_book_earlier", { p_user_book: id, p_finished_on: null });
+  } else {
+    const { error } = await supabase
+      .from("user_books")
+      .update({ status, ...(status === "want_to_read" ? { finished_on: null } : {}) })
+      .in("id", entryIds);
+    if (error) return { ok: false };
+  }
+  refresh();
+  revalidatePath("/home");
+  return { ok: true };
+}
+
+/** Put several books on one of your shelves. */
+export async function addBooksToShelfAction(formData: FormData): Promise<{ ok: boolean }> {
+  const entryIds = ids(formData);
+  const shelfId = z.uuid().parse(formData.get("shelfId"));
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("collection_books")
+    .upsert(entryIds.map((id) => ({ collection_id: shelfId, user_book_id: id })), { ignoreDuplicates: true });
+  refresh();
+  return { ok: !error };
+}
+
+/** Take several books out of your library, with their history, ratings and reviews. */
+export async function removeBooksAction(formData: FormData): Promise<{ ok: boolean }> {
+  const entryIds = ids(formData);
+  const supabase = await createClient();
+  const { error } = await supabase.from("user_books").delete().in("id", entryIds);
+  refresh();
+  revalidatePath("/home");
+  return { ok: !error };
+}
+
+/** Save the order of the books on a custom shelf (drag a cover onto another). */
+export async function reorderShelfBooksAction(formData: FormData): Promise<{ ok: boolean }> {
+  const shelfId = z.uuid().parse(formData.get("shelfId"));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reorder_collection_books", { p_collection: shelfId, p_entries: ids(formData) });
+  refresh();
+  return { ok: !error };
+}
+
+/** Save the order of your shelves (drag a shelf pill onto another). */
+export async function reorderShelvesAction(formData: FormData): Promise<{ ok: boolean }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reorder_collections", { p_ids: ids(formData, "shelfIds") });
+  refresh();
+  return { ok: !error };
+}

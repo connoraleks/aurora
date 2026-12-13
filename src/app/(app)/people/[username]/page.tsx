@@ -19,9 +19,9 @@ export const metadata: Metadata = { title: "Profile" };
 
 export default async function PersonPage({ params, searchParams }: PageProps<"/people/[username]">) {
   const [{ username }, query] = await Promise.all([params, searchParams]);
-  const sort = parseSort(query.sort);
-  const view = parseView(query.view);
   const shelfId = typeof query.shelf === "string" ? query.shelf : null;
+  const sort = parseSort(query.sort, !!shelfId);
+  const view = parseView(query.view);
   const page = await getPerson(username);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
