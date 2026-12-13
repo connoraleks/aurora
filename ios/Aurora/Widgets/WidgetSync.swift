@@ -21,6 +21,7 @@ enum WidgetSync {
             let local = library.books.first { $0.shelfEntryId == entry.id }
             let cover = await storeCover(for: entry, local: local, library: library)
             let tint = await tint(for: entry, coverFile: cover)
+            let spineTint = await spineTint(for: entry, coverFile: cover)
             books.append(.init(
                 id: entry.id,
                 bookId: entry.bookId,
@@ -33,7 +34,8 @@ enum WidgetSync {
                 format: entry.format,
                 totalPages: entry.totalPages,
                 totalSeconds: entry.totalSeconds,
-                tint: tint
+                tint: tint,
+                spineTint: spineTint
             ))
         }
         let goal = stats?.goal.map {
@@ -50,7 +52,7 @@ enum WidgetSync {
             .sorted { ($0.finishedOn ?? "") < ($1.finishedOn ?? "") }
             .suffix(60)
         for entry in finishedThisYear {
-            finished.append(.init(title: entry.book.title, tint: await tint(for: entry, coverFile: nil)))
+            finished.append(.init(title: entry.book.title, tint: await spineTint(for: entry, coverFile: nil)))
         }
         var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished)
         snapshot.days = stats?.lastSevenDays.map { .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent) }
@@ -96,20 +98,49 @@ enum WidgetSync {
 
     private static let tintsKey = "widgetCoverTints"
 
-    /// The cover's average colour as "#RRGGBB", worked out once per book and remembered.
+    /// The cover's average colour as "#RRGGBB" (for glows), worked out once per book and remembered.
     private static func tint(for entry: ShelfEntry, coverFile: String?) async -> String? {
+        await colour(for: entry, coverFile: coverFile, cacheKey: tintsKey, from: averageHex)
+    }
+
+    private static let spineTintsKey = "widgetSpineTints"
+
+    /// The cover's main colour as "#RRGGBB" (for its spine on the bookshelf), remembered the same way.
+    private static func spineTint(for entry: ShelfEntry, coverFile: String?) async -> String? {
+        await colour(for: entry, coverFile: coverFile, cacheKey: spineTintsKey, from: spineHex)
+    }
+
+    private static func colour(for entry: ShelfEntry, coverFile: String?, cacheKey: String, from: (UIImage) -> String?) async -> String? {
         let key = entry.bookId.uuidString.lowercased()
-        var cache = UserDefaults.standard.dictionary(forKey: tintsKey) as? [String: String] ?? [:]
+        var cache = UserDefaults.standard.dictionary(forKey: cacheKey) as? [String: String] ?? [:]
         if let hex = cache[key] { return hex }
         var image = WidgetStore.coverImage(coverFile)
         if image == nil, let remote = entry.coverUrl.flatMap(URL.init) {
             image = await CoverLoader.image(for: remote)
         }
-        guard let image, let hex = averageHex(image) else { return nil }
+        guard let image, let hex = from(image) else { return nil }
         cache[key] = hex
         if cache.count > 400 { cache = [key: hex] }
-        UserDefaults.standard.set(cache, forKey: tintsKey)
+        UserDefaults.standard.set(cache, forKey: cacheKey)
         return hex
+    }
+
+    /// The colour the cover reads as (its biggest patch of one colour; see `SpineColour.dominant`).
+    /// The average would do for one book, but a shelf of averages is all the same muddy brown.
+    static func spineHex(_ image: UIImage) -> String? {
+        guard let cg = image.cgImage else { return nil }
+        let width = 24, height = 36
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            // R, G, B, A bytes in that order.
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? SpineColour.dominant(rgba: pixels) : nil
     }
 
     static func averageHex(_ image: UIImage) -> String? {

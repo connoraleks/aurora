@@ -141,6 +141,12 @@ struct SetupNote: View {
     }
 }
 
+extension Color {
+    init(_ colour: SpineColour.RGB) {
+        self.init(red: colour.r, green: colour.g, blue: colour.b)
+    }
+}
+
 extension WidgetSnapshot.Book {
     var percentText: String { "\(Int(percent.rounded()))%" }
 }
