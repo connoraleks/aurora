@@ -1,0 +1,373 @@
+"use client";
+
+import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
+import {
+  addBooksToShelfAction,
+  moveBooksAction,
+  removeBooksAction,
+  reorderShelfBooksAction,
+  reorderShelvesAction,
+  toggleShelfBookAction,
+} from "@/app/(app)/shelf/actions";
+import { cn } from "@/lib/cn";
+
+/**
+ * Drag and drop and select mode for your own Library on the website, matching the iPhone
+ * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf pill
+ * (status changes live in the book menu's Move to); on a custom shelf in Custom order, drop a cover
+ * on another to move it there; drag shelf pills to arrange them; Select to act on several.
+ */
+
+export interface DragBook {
+  entryId: string;
+  bookId: string;
+  status: string;
+}
+
+interface LibraryState {
+  dragging: DragBook | null;
+  setDragging: (b: DragBook | null) => void;
+  selecting: boolean;
+  setSelecting: (on: boolean) => void;
+  selected: Set<string>;
+  toggle: (entryId: string) => void;
+  /** Entry ids of the custom shelf being shown in Custom order, else null. */
+  order: string[] | null;
+  shelfId: string | null;
+  toast: (text: string) => void;
+}
+
+const Ctx = createContext<LibraryState | null>(null);
+export const useLibrary = () => useContext(Ctx);
+
+const MIME = "application/x-aurora-book";
+const STATUSES = [
+  ["reading", "Reading now"],
+  ["want_to_read", "Want to read"],
+  ["finished", "Read"],
+  ["did_not_finish", "Didn't finish"],
+] as const;
+
+function form(fields: Record<string, string>) {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+  return fd;
+}
+
+export function readDrag(event: React.DragEvent): DragBook | null {
+  try {
+    const raw = event.dataTransfer.getData(MIME);
+    return raw ? (JSON.parse(raw) as DragBook) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function LibraryProvider({
+  children,
+  order,
+  shelfId,
+  shelves,
+}: {
+  children: React.ReactNode;
+  order: string[] | null;
+  shelfId: string | null;
+  shelves: { id: string; name: string }[];
+}) {
+  const [dragging, setDragging] = useState<DragBook | null>(null);
+  const [selecting, setSelectingState] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(null), 2500);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  // A drag cancelled outside the window never reaches a target; drop the tray anyway.
+  useEffect(() => {
+    if (!dragging) return;
+    const end = () => setDragging(null);
+    window.addEventListener("dragend", end);
+    window.addEventListener("drop", end);
+    return () => {
+      window.removeEventListener("dragend", end);
+      window.removeEventListener("drop", end);
+    };
+  }, [dragging]);
+
+  const value = useMemo<LibraryState>(
+    () => ({
+      dragging,
+      setDragging,
+      selecting,
+      setSelecting: (on) => {
+        setSelectingState(on);
+        setSelected(new Set());
+      },
+      selected,
+      toggle: (id) =>
+        setSelected((s) => {
+          const next = new Set(s);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        }),
+      order,
+      shelfId,
+      toast: setMessage,
+    }),
+    [dragging, selecting, selected, order, shelfId],
+  );
+
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-3">
+        {message && (
+          <p
+            role="status"
+            className="glass pointer-events-auto rounded-full px-4 py-2 text-sm font-medium text-ink shadow-lg"
+          >
+            {message}
+          </p>
+        )}
+        {selecting && <SelectionBar shelves={shelves} />}
+      </div>
+    </Ctx.Provider>
+  );
+}
+
+/** A shelf pill that takes a dragged book, and can itself be dragged to arrange shelves. */
+export function ShelfPillTarget({
+  shelfId,
+  name,
+  shelfIds,
+  children,
+}: {
+  shelfId: string;
+  name: string;
+  /** Every shelf in order, for rearranging. */
+  shelfIds: string[];
+  children: React.ReactNode;
+}) {
+  const lib = useLibrary();
+  const [over, setOver] = useState(false);
+  const [, start] = useTransition();
+  if (!lib) return <>{children}</>;
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 rounded-full transition",
+        lib.dragging && "ring-1 ring-accent/60 ring-dashed",
+        over && "scale-105 ring-2 ring-accent",
+      )}
+      draggable={!lib.selecting}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("application/x-aurora-shelf", shelfId);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onDragOver={(e) => {
+        const types = e.dataTransfer.types;
+        if (types.includes(MIME) || types.includes("application/x-aurora-shelf")) {
+          e.preventDefault();
+          setOver(true);
+        }
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const movedShelf = e.dataTransfer.getData("application/x-aurora-shelf");
+        if (movedShelf) {
+          if (movedShelf === shelfId) return;
+          const next = shelfIds.filter((id) => id !== movedShelf);
+          const from = shelfIds.indexOf(movedShelf);
+          const to = next.indexOf(shelfId);
+          next.splice(from < shelfIds.indexOf(shelfId) ? to + 1 : to, 0, movedShelf);
+          start(async () => {
+            const { ok } = await reorderShelvesAction(form({ shelfIds: JSON.stringify(next) }));
+            lib.toast(ok ? "Shelves rearranged" : "Couldn't save that order. Try again.");
+          });
+          return;
+        }
+        const book = readDrag(e);
+        lib.setDragging(null);
+        if (!book) return;
+        start(async () => {
+          await toggleShelfBookAction(form({ shelfId, entryId: book.entryId, bookId: book.bookId, on: "true" }));
+          lib.toast(`Added to ${name}`);
+        });
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Wraps one book tile: makes it draggable, a reorder target, and selectable. */
+export function LibraryBook({ book, children }: { book: DragBook; children: React.ReactNode }) {
+  const lib = useLibrary();
+  const [over, setOver] = useState(false);
+  const [, start] = useTransition();
+  if (!lib) return <>{children}</>;
+  const on = lib.selected.has(book.entryId);
+  const order = lib.order;
+
+  return (
+    <div
+      className={cn("relative transition", over && "scale-95", lib.selecting && !on && "opacity-60")}
+      onDragStart={(e) => {
+        if (lib.selecting) return e.preventDefault();
+        e.dataTransfer.setData(MIME, JSON.stringify(book));
+        e.dataTransfer.effectAllowed = "move";
+        lib.setDragging(book);
+      }}
+      onDragEnd={() => lib.setDragging(null)}
+      onDragOver={(e) => {
+        if (order && e.dataTransfer.types.includes(MIME)) {
+          e.preventDefault();
+          setOver(true);
+        }
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        if (!order || !lib.shelfId) return;
+        e.preventDefault();
+        setOver(false);
+        const moved = readDrag(e);
+        lib.setDragging(null);
+        if (!moved || moved.entryId === book.entryId || !order.includes(moved.entryId)) return;
+        const from = order.indexOf(moved.entryId);
+        const target = order.indexOf(book.entryId);
+        const next = order.filter((id) => id !== moved.entryId);
+        const at = next.indexOf(book.entryId);
+        next.splice(from < target ? at + 1 : at, 0, moved.entryId);
+        start(async () => {
+          const { ok } = await reorderShelfBooksAction(form({ shelfId: lib.shelfId!, entryIds: JSON.stringify(next) }));
+          if (!ok) lib.toast("Couldn't save that order. Try again.");
+        });
+      }}
+      onClickCapture={(e) => {
+        if (!lib.selecting) return;
+        e.preventDefault();
+        e.stopPropagation();
+        lib.toggle(book.entryId);
+      }}
+    >
+      {over && <span aria-hidden className="absolute -left-2 top-1 bottom-1 w-1 rounded-full bg-accent" />}
+      {children}
+      {lib.selecting && (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute right-1.5 top-1.5 z-20 grid size-6 place-items-center rounded-full border-2 text-xs font-bold",
+            on ? "border-transparent bg-primary text-primary-ink" : "border-white/85 bg-black/35",
+          )}
+        >
+          {on ? "✓" : ""}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function SelectToggle() {
+  const lib = useLibrary();
+  if (!lib) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => lib.setSelecting(!lib.selecting)}
+      aria-pressed={lib.selecting}
+      className={cn(
+        "rounded-full border px-3 py-1 text-sm font-medium transition-colors",
+        lib.selecting
+          ? "border-transparent bg-primary text-primary-ink"
+          : "glass border-line text-ink-muted hover:text-ink",
+      )}
+    >
+      {lib.selecting ? "Done" : "Select"}
+    </button>
+  );
+}
+
+function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) {
+  const lib = useLibrary()!;
+  const [pending, start] = useTransition();
+  const [confirm, setConfirm] = useState(false);
+  const ids = [...lib.selected];
+  const count = ids.length;
+  const n = `${count} ${count === 1 ? "book" : "books"}`;
+
+  function run(action: (fd: FormData) => Promise<{ ok: boolean }>, fields: Record<string, string>, done: string) {
+    start(async () => {
+      const { ok } = await action(form({ entryIds: JSON.stringify(ids), ...fields }));
+      lib.toast(ok ? done : "Something went wrong. Try again.");
+      if (ok) lib.setSelecting(false);
+    });
+  }
+
+  const select = "glass h-10 rounded-full border border-line px-3 text-sm text-ink disabled:opacity-50";
+  return (
+    <div className="glass pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-2 rounded-3xl p-2.5 shadow-xl">
+      <span className="px-2 text-sm font-medium text-ink">{count ? `${n} selected` : "Pick books"}</span>
+      <select
+        aria-label="Move to"
+        className={select}
+        disabled={!count || pending}
+        value=""
+        onChange={(e) => {
+          const status = e.target.value;
+          const label = STATUSES.find(([s]) => s === status)?.[1] ?? status;
+          if (status) run(moveBooksAction, { status }, `Moved ${n} to ${label}`);
+        }}
+      >
+        <option value="">Move to…</option>
+        <option value="reading">Reading now</option>
+        <option value="want_to_read">Want to read</option>
+        <option value="finished">Read, date unknown</option>
+        <option value="did_not_finish">Didn&apos;t finish</option>
+      </select>
+      {shelves.length > 0 && (
+        <select
+          aria-label="Add to shelf"
+          className={select}
+          disabled={!count || pending}
+          value=""
+          onChange={(e) => {
+            const shelf = shelves.find((s) => s.id === e.target.value);
+            if (shelf) run(addBooksToShelfAction, { shelfId: shelf.id }, `Added ${n} to ${shelf.name}`);
+          }}
+        >
+          <option value="">Add to shelf…</option>
+          {shelves.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {confirm ? (
+        <button
+          type="button"
+          disabled={!count || pending}
+          onClick={() => run(removeBooksAction, {}, `Removed ${n}`)}
+          className="h-10 rounded-full bg-danger px-4 text-sm font-medium text-white disabled:opacity-50"
+        >
+          Remove {n}?
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={!count || pending}
+          onClick={() => setConfirm(true)}
+          className="h-10 rounded-full px-3 text-sm font-medium text-danger disabled:opacity-50"
+        >
+          Remove
+        </button>
+      )}
+    </div>
+  );
+}

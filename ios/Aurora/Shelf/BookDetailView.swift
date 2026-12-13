@@ -20,6 +20,7 @@ struct BookDetailView: View {
     @State private var confirmRemove = false
     @State private var showsSeries = false
     @State private var error: String?
+    @State private var comic: BookComic?
     @Environment(\.dismiss) private var dismiss
 
     private var entry: ShelfEntry? { shelf.entry(id: entryId) }
@@ -31,6 +32,10 @@ struct BookDetailView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     hero(entry)
                     if entry.status == "reading" { progress(entry) }
+                    ComicPanel(api: api, bookId: entry.bookId, comic: comic) {
+                        await shelf.refresh()
+                        comic = try? await api.comicDetails(bookId: entry.bookId)
+                    }
                     yourReview(entry)
                     shelves(entry)
                     friendsReviews
@@ -65,6 +70,7 @@ struct BookDetailView: View {
         .task {
             guard let entry else { return }
             reviews = (try? await api.friendsReviews(bookId: entry.bookId)) ?? []
+            comic = try? await api.comicDetails(bookId: entry.bookId)
             if entry.ownCoverUrl == nil, let local, let image = library.coverImage(for: local) {
                 backdrop = image
             } else if let url = entry.coverUrl.flatMap(URL.init) {
@@ -245,6 +251,7 @@ struct BookDetailView: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Theme.inkMuted)
             VStack(spacing: 6) {
+                if let comic { Chip(text: comic.kind.label) }
                 Text(entry.book.title)
                     .font(Theme.display(26))
                     .multilineTextAlignment(.center)
@@ -269,27 +276,40 @@ struct BookDetailView: View {
                 if entry.status != "finished" {
                     Button("Log progress") { showsLog = true }
                         .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary))
-                }
-                // The status is also where you change it: finished, want to read, didn't finish.
-                Menu {
-                    statusButtons(entry)
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(statusLabel(entry.status))
-                        Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                    // Most issues are read in one sitting: one tap, as well as the usual logging.
+                    if comic?.kind == .issue {
+                        Button("Read it") {
+                            Task {
+                                try? await api.finishToday(entry)
+                                await shelf.refresh()
+                            }
+                        }
+                        .buttonStyle(.pillSecondary)
                     }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Theme.surface))
-                    .overlay(Capsule().stroke(Theme.line))
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                    .padding(.vertical, -6)
                 }
-                .accessibilityLabel("Status: \(statusLabel(entry.status))")
-                .accessibilityHint("Changes the status")
+                // Room for "Read it" on the folded Duo: the status is on the ellipsis menu instead.
+                if !(comic?.kind == .issue && entry.status != "finished" && local != nil) {
+                    // The status is also where you change it: finished, want to read, didn't finish.
+                    Menu {
+                        statusButtons(entry)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(statusLabel(entry.status))
+                            Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.surface))
+                        .overlay(Capsule().stroke(Theme.line))
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -6)
+                    }
+                    .accessibilityLabel("Status: \(statusLabel(entry.status))")
+                    .accessibilityHint("Changes the status")
+                }
             }
             if entry.status == "finished" {
                 Text(FinishDateSheet.describe(entry.finishedOn))
@@ -396,7 +416,7 @@ struct BookDetailView: View {
         if entry.status == "finished" {
             Button("Change finish date…") { showsFinishDate = true }
         } else {
-            Button("Finished it today") {
+            Button(comic?.kind == .issue ? "Read it today" : "Finished it today") {
                 Task {
                     try? await api.finishToday(entry)
                     await shelf.refresh()

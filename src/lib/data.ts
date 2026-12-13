@@ -1,3 +1,4 @@
+import type { ComicKind } from "@/domain/comics";
 import "server-only";
 
 import { cache } from "react";
@@ -349,7 +350,7 @@ export interface ShelfCollection {
 async function loadCollections(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<ShelfCollection[]> {
   const { data, error } = await supabase
     .from("collections")
-    .select("id, name, description, books:collection_books(user_book_id, added_at)")
+    .select("id, name, description, books:collection_books(user_book_id, added_at, position)")
     .eq("user_id", userId)
     .order("position")
     .order("created_at");
@@ -359,8 +360,9 @@ async function loadCollections(supabase: Awaited<ReturnType<typeof createClient>
     id: c.id as string,
     name: c.name as string,
     description: (c.description as string | null) ?? null,
-    entryIds: ((c.books ?? []) as { user_book_id: string; added_at: string }[])
-      .sort((a, b) => b.added_at.localeCompare(a.added_at))
+    // The reader's custom order; books added since they arranged it (position 0) first, newest first.
+    entryIds: ((c.books ?? []) as { user_book_id: string; added_at: string; position: number | null }[])
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || b.added_at.localeCompare(a.added_at))
       .map((b) => b.user_book_id),
   }));
 }
@@ -382,6 +384,16 @@ export interface BookPage {
   reviews: BookReview[];
   /** Series info (from a Hardcover import), with other books of the series already in the catalog. */
   series: BookSeries | null;
+  /** For a comic: its kind and issue number, and the Metron series it came from. */
+  comic: BookComic | null;
+}
+
+export interface BookComic {
+  kind: ComicKind;
+  issue_number: string | null;
+  metron_series_id: string | null;
+  /** Whoever added the book (only they can change its kind once set). */
+  added_by_me: boolean;
 }
 
 export interface BookSeries {
@@ -411,7 +423,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const { data: book } = await supabase.from("books").select(BOOK_COLUMNS).eq("id", bookId).maybeSingle();
   if (!book) return null;
 
-  const [shelf, clubReads, seriesRow] = await Promise.all([
+  const [shelf, clubReads, seriesRow, comicRow] = await Promise.all([
     supabase.from("user_books").select(SHELF_COLUMNS).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle(),
     // RLS limits club_books to clubs the viewer belongs to.
     supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
@@ -420,13 +432,22 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .select("series_name, series_slug, series_position, series_count, hardcover_series_id")
       .eq("id", bookId)
       .maybeSingle(),
+    // Its own query, so the page still loads before the comics migration has run.
+    supabase.from("books").select("comic_kind, issue_number, metron_series_id, created_by").eq("id", bookId).maybeSingle(),
   ]);
+  const cr = comicRow.error
+    ? null
+    : (comicRow.data as { comic_kind: ComicKind | null; issue_number: string | null; metron_series_id: string | null; created_by: string | null } | null);
+  const comic: BookComic | null = cr?.comic_kind
+    ? { kind: cr.comic_kind, issue_number: cr.issue_number, metron_series_id: cr.metron_series_id, added_by_me: cr.created_by === viewer.id }
+    : null;
 
   let series: BookSeries | null = null;
   const sr = seriesRow.data as
     | { series_name: string | null; series_slug: string | null; series_position: number | string | null; series_count: number | null; hardcover_series_id: number | null }
     | null;
   if (sr?.series_name) {
+    const position = sr.series_position == null ? null : Number(sr.series_position);
     const { data: siblings } = sr.hardcover_series_id
       ? await supabase
           .from("books")
@@ -435,7 +456,17 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
           .neq("id", bookId)
           .order("series_position", { ascending: true, nullsFirst: false })
           .limit(12)
-      : { data: [] };
+      : comic?.metron_series_id
+        ? // Issues of the same run already in the catalog, from a few before this one.
+          await supabase
+            .from("books")
+            .select("id, title, cover_url, series_position")
+            .eq("metron_series_id", comic.metron_series_id)
+            .neq("id", bookId)
+            .gte("series_position", Math.max(0, (position ?? 0) - 5))
+            .order("series_position", { ascending: true, nullsFirst: false })
+            .limit(12)
+        : { data: [] };
     series = {
       series_name: sr.series_name,
       series_slug: sr.series_slug,
@@ -491,6 +522,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
     nextMeeting: (nextMeeting as BookPage["nextMeeting"]) ?? null,
     reviews: (reviews ?? []) as unknown as BookReview[],
+    comic,
     series,
   };
 }

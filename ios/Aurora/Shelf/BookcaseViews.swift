@@ -15,6 +15,13 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// estimates, and when the real covers are taller the whole page is drawn shifted up
     /// (on the iPhone Duo the profile's photo and name slid under the back button).
     var eager = false
+    /// The reader's own shelf entry behind an item, for the long-press book menu (nil on
+    /// someone else's bookcase: no menu).
+    var ownEntry: (Item) -> ShelfEntry? = { _ in nil }
+    /// On a custom shelf in Custom order: a book dropped on another takes its place.
+    var reorder: ((Item, [URL]) -> Bool)?
+    /// Select mode: taps pick books (by id) instead of opening them.
+    var selection: Binding<Set<UUID>>?
 
     var body: some View {
         if eager {
@@ -49,8 +56,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(section.entries) { item in
-                            NavigationLink(value: route(item)) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
-                                .buttonStyle(.plain)
+                            bookLink(item) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
+                                .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
                             if item.id != section.entries.last?.id || !section.missing.isEmpty { RowDivider() }
                         }
                         ForEach(section.missing) { book in
@@ -74,15 +81,39 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         }
     }
 
+    /// A book that opens its page; on your own Library it also has the long-press menu, can
+    /// be dragged, and (custom order) takes drops. While selecting, a tap picks it instead.
+    @ViewBuilder
+    private func bookLink<Content: View>(_ item: Item, @ViewBuilder label: () -> Content) -> some View {
+        if let selection {
+            let on = selection.wrappedValue.contains(item.id)
+            Button {
+                if on { selection.wrappedValue.remove(item.id) } else { selection.wrappedValue.insert(item.id) }
+                UISelectionFeedbackGenerator().selectionChanged()
+            } label: {
+                label()
+                    .opacity(on ? 1 : 0.6)
+                    .overlay(alignment: .topTrailing) { SelectionMark(on: on).padding(6) }
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
+        } else {
+            NavigationLink(value: route(item)) { label() }
+                .buttonStyle(.plain)
+                .bookMenu(ifOwn: ownEntry(item), image: localCover(item))
+                .bookDrag(ifOwn: ownEntry(item), image: localCover(item))
+                .modifier(ReorderDropTarget(enabled: reorder != nil) { urls in reorder?(item, urls) ?? false })
+        }
+    }
+
     @ViewBuilder
     private func coverGrid(_ entries: [Item], missing: [MissingSeriesBook] = [], numbered: Bool = false) -> some View {
         let tiles = Group {
             ForEach(entries) { item in
-                NavigationLink(value: route(item)) {
+                bookLink(item) {
                     CoverTile(item: item, image: localCover(item), inApp: inApp(item),
                               number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil)
                 }
-                .buttonStyle(.plain)
             }
             ForEach(missing) { book in
                 NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
@@ -93,6 +124,47 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
             CoverGridLayout(minimum: 92, maximum: 150, spacing: 14, rowSpacing: 22) { tiles }
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 150), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
+        }
+    }
+}
+
+private struct SelectionMark: View {
+    let on: Bool
+    var body: some View {
+        ZStack {
+            Circle().fill(on ? Theme.primary : Color.black.opacity(0.35))
+            Circle().strokeBorder(.white.opacity(on ? 0 : 0.85), lineWidth: 1.5)
+            if on { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.primaryInk) }
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A cover (or row) that takes another book dropped on it, to arrange a custom shelf. Shows
+/// a bar on its leading edge while a book hovers over it.
+private struct ReorderDropTarget: ViewModifier {
+    let enabled: Bool
+    let drop: ([URL]) -> Bool
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .overlay(alignment: .leading) {
+                    if targeted {
+                        Capsule().fill(Theme.accent).frame(width: 4).offset(x: -9).padding(.vertical, 4)
+                            .transition(.opacity)
+                    }
+                }
+                .scaleEffect(targeted ? 0.96 : 1)
+                .animation(.snappy(duration: 0.18), value: targeted)
+                .dropDestination(for: URL.self) { urls, _ in drop(urls) } isTargeted: { on in
+                    targeted = on
+                    if on { UISelectionFeedbackGenerator().selectionChanged() }
+                }
+        } else {
+            content
         }
     }
 }
@@ -223,13 +295,20 @@ struct ShelfChips: View {
     let present: Set<UUID>
     @Binding var selected: UUID?
     var onNew: (() -> Void)?
+    /// Your own Library: shelf pills take dragged books.
+    var acceptsDrops = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("All books", count: total, on: selected == nil) { selected = nil }
                 ForEach(collections) { c in
-                    chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
+                    if acceptsDrops {
+                        chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
+                            .modifier(ShelfDropTarget(collection: c))
+                    } else {
+                        chip(c.name, count: c.entryIds.filter(present.contains).count, on: selected == c.id) { selected = c.id }
+                    }
                 }
                 if let onNew {
                     Button(action: onNew) { Label("New shelf", systemImage: "plus") }
@@ -252,10 +331,57 @@ struct ShelfChips: View {
     }
 }
 
+/// Drag the reader's shelves into the order their pills show in (Library and profile).
+struct ArrangeShelvesSheet: View {
+    let collections: [ShelfCollection]
+    let save: ([UUID]) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var order: [ShelfCollection] = []
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(order) { c in
+                        Text(c.name).foregroundStyle(Theme.ink)
+                    }
+                    .onMove { order.move(fromOffsets: $0, toOffset: $1) }
+                } footer: {
+                    Text("Drag the handles. Friends see your shelves in this order too.")
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Arrange shelves")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        saving = true
+                        Task {
+                            await perform($error) { try await save(order.map(\.id)) }
+                            saving = false
+                            if error == nil { dismiss() }
+                        }
+                    }
+                    .disabled(saving)
+                }
+            }
+            .onAppear { if order.isEmpty { order = collections } }
+            .errorAlert($error)
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
 /// Sort and covers/list, as one toolbar menu.
 struct BookcaseOptionsMenu: View {
     @Binding var sort: BookcaseSort
     @Binding var layout: BookcaseLayout
+    /// On a custom shelf: offer "Custom order" (drag covers to arrange them).
+    var allowsCustom = false
     /// The owner's Library can also narrow to one status (nil = any).
     var status: Binding<String?>? = nil
 
@@ -274,7 +400,8 @@ struct BookcaseOptionsMenu: View {
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
             }
             Picker("Sort by", selection: $sort) {
-                ForEach(BookcaseSort.allCases) { Text($0.label).tag($0) }
+                if allowsCustom { Text(BookcaseSort.custom.label).tag(BookcaseSort.custom) }
+                ForEach(BookcaseSort.general) { Text($0.label).tag($0) }
             }
         } label: {
             Image(systemName: "line.3.horizontal.decrease.circle").foregroundStyle(Theme.ink)

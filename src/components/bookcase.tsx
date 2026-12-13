@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { BookMenu } from "@/components/book-menu";
+import { LibraryBook, LibraryProvider, SelectToggle, ShelfPillTarget } from "@/components/library-dnd";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
@@ -7,7 +9,9 @@ import {
   bookcaseHref,
   bookcaseSections,
   countLabel,
+  defaultSort,
   SORT_LABELS,
+  GENERAL_SORTS,
   SORTS,
   STATUS_FILTERS,
   STATUS_TITLES,
@@ -43,6 +47,7 @@ export function Bookcase({
   estimates,
   today,
   toolbarExtra,
+  menus = false,
   missing,
   search,
 }: {
@@ -58,6 +63,8 @@ export function Bookcase({
   today?: string;
   /** Extra controls at the end of the shelf filters (the owner's "New shelf"). */
   toolbarExtra?: React.ReactNode;
+  /** The reader's own Library: each book gets the right-click / ⋯ book menu. */
+  menus?: boolean;
   /** Catalog books of the reader's series they don't have yet, shown as "+ Add" slots when sorting by series. */
   missing?: Record<string, MissingBook[]>;
   /**
@@ -72,6 +79,23 @@ export function Bookcase({
     bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search?.query, status: search?.status, ...o });
   const filtering = !!search && (search.query !== "" || search.status != null);
 
+  const withMenu = (entry: Entry, child: React.ReactNode) =>
+    menus ? (
+      <LibraryBook book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status }}>
+        <BookMenu
+          entryId={entry.id}
+          bookId={entry.book.id}
+          title={entry.book.title}
+          status={entry.status}
+          shelves={collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) }))}
+        >
+          {child}
+        </BookMenu>
+      </LibraryBook>
+    ) : (
+      child
+    );
+
   const sections = selected
     ? [
         {
@@ -85,18 +109,34 @@ export function Bookcase({
       ]
     : bookcaseSections(entries, sort, missing);
 
-  return (
+  const body = (
     <div className="flex flex-col gap-6">
       <nav aria-label="Shelves" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        <Link href={href({ shelf: null })} className={cn(pill, !selected ? pillOn : pillOff)} aria-current={!selected ? "page" : undefined}>
+        <Link
+          href={href({ shelf: null })}
+          className={cn(pill, !selected ? pillOn : pillOff)}
+          aria-current={!selected ? "page" : undefined}
+        >
           All books <span className="opacity-60">{entries.length}</span>
         </Link>
         {collections.map((c) => {
           const on = selected?.id === c.id;
-          return (
-            <Link key={c.id} href={href({ shelf: c.id })} className={cn(pill, on ? pillOn : pillOff)} aria-current={on ? "page" : undefined}>
+          const link = (
+            <Link
+              key={c.id}
+              href={href({ shelf: c.id })}
+              className={cn(pill, on ? pillOn : pillOff)}
+              aria-current={on ? "page" : undefined}
+            >
               {c.name} <span className="opacity-60">{c.entryIds.filter((id) => byId.has(id)).length}</span>
             </Link>
+          );
+          return menus ? (
+            <ShelfPillTarget key={c.id} shelfId={c.id} name={c.name} shelfIds={collections.map((x) => x.id)}>
+              {link}
+            </ShelfPillTarget>
+          ) : (
+            link
           );
         })}
         {toolbarExtra}
@@ -107,7 +147,7 @@ export function Bookcase({
           <form action={base} role="search" className="flex gap-2">
             {selected && <input type="hidden" name="shelf" value={selected.id} />}
             {search.status && <input type="hidden" name="status" value={search.status} />}
-            {sort !== "recent" && <input type="hidden" name="sort" value={sort} />}
+            {sort !== defaultSort(!!selected) && <input type="hidden" name="sort" value={sort} />}
             {view !== "covers" && <input type="hidden" name="view" value={view} />}
             <input
               type="search"
@@ -156,22 +196,25 @@ export function Bookcase({
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <div className="flex items-center gap-2">
           <span className="text-ink-faint">Sort</span>
-          <SortLinks current={sort} hrefFor={(s) => href({ sort: s })} />
+          <SortLinks current={sort} sorts={selected ? SORTS : GENERAL_SORTS} hrefFor={(s) => href({ sort: s })} />
         </div>
-        <div role="group" aria-label="View" className="glass inline-flex rounded-full border border-line p-0.5">
-          {(["covers", "list"] as const).map((v) => (
-            <Link
-              key={v}
-              href={href({ view: v })}
-              aria-current={view === v ? "true" : undefined}
-              className={cn(
-                "rounded-full px-3 py-1 font-medium transition-colors",
-                view === v ? "bg-surface-sunken text-ink" : "text-ink-muted hover:text-ink",
-              )}
-            >
-              {v === "covers" ? "Covers" : "List"}
-            </Link>
-          ))}
+        <div className="flex items-center gap-2">
+          {menus && <SelectToggle />}
+          <div role="group" aria-label="View" className="glass inline-flex rounded-full border border-line p-0.5">
+            {(["covers", "list"] as const).map((v) => (
+              <Link
+                key={v}
+                href={href({ view: v })}
+                aria-current={view === v ? "true" : undefined}
+                className={cn(
+                  "rounded-full px-3 py-1 font-medium transition-colors",
+                  view === v ? "bg-surface-sunken text-ink" : "text-ink-muted hover:text-ink",
+                )}
+              >
+                {v === "covers" ? "Covers" : "List"}
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -200,7 +243,7 @@ export function Bookcase({
               <ul className="flex flex-col divide-y divide-line">
                 {section.entries.map((entry) => (
                   <li key={entry.id}>
-                    <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />
+                    {withMenu(entry, <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />)}
                   </li>
                 ))}
                 {section.series?.missing.map((m) => (
@@ -219,7 +262,7 @@ export function Bookcase({
               <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
                 {section.entries.map((entry) => (
                   <li key={entry.id}>
-                    <CoverTile entry={entry} position={section.series ? seriesNumber(entry) : null} />
+                    {withMenu(entry, <CoverTile entry={entry} position={section.series ? seriesNumber(entry) : null} />)}
                   </li>
                 ))}
                 {section.series?.missing.map((m) => (
@@ -234,12 +277,33 @@ export function Bookcase({
       )}
     </div>
   );
+
+  return menus ? (
+    <LibraryProvider
+      // A search shows only part of the shelf, so its order can't be saved from here.
+      order={selected && sort === "custom" && !filtering ? selected.entryIds.filter((id) => byId.has(id)) : null}
+      shelfId={selected?.id ?? null}
+      shelves={collections.map((c) => ({ id: c.id, name: c.name }))}
+    >
+      {body}
+    </LibraryProvider>
+  ) : (
+    body
+  );
 }
 
-function SortLinks({ current, hrefFor }: { current: BookcaseSort; hrefFor: (s: BookcaseSort) => string }) {
+function SortLinks({
+  current,
+  sorts,
+  hrefFor,
+}: {
+  current: BookcaseSort;
+  sorts: readonly BookcaseSort[];
+  hrefFor: (s: BookcaseSort) => string;
+}) {
   return (
     <span role="group" aria-label="Sort" className="flex flex-wrap gap-1">
-      {SORTS.map((s) => (
+      {sorts.map((s) => (
         <Link
           key={s}
           href={hrefFor(s)}
@@ -278,7 +342,11 @@ function MissingTile({ book }: { book: MissingBook }) {
 function CoverTile({ entry, position = null }: { entry: Entry; position?: number | null }) {
   const { book } = entry;
   return (
-    <Link href={`/books/${book.id}`} className="group flex flex-col gap-2" title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}>
+    <Link
+      href={`/books/${book.id}`}
+      className="group flex flex-col gap-2"
+      title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
+    >
       <span className="relative block">
         <BookCover
           title={book.title}

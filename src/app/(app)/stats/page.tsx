@@ -78,7 +78,14 @@ export default async function StatsPage() {
           <StatTile
             label={`Finished in ${year.year}`}
             value={year.booksFinished}
-            hint={year.didNotFinish > 0 ? `${year.didNotFinish} set aside` : undefined}
+            hint={
+              [
+                year.issuesFinished > 0 && `+ ${year.issuesFinished} comic ${year.issuesFinished === 1 ? "issue" : "issues"}`,
+                year.didNotFinish > 0 && `${year.didNotFinish} set aside`,
+              ]
+                .filter(Boolean)
+                .join(" · ") || undefined
+            }
           />
           <StatTile
             label={`Pages in ${year.year}`}
@@ -134,7 +141,10 @@ export default async function StatsPage() {
         </Card>
 
         <p className="text-sm text-ink-faint">
-          All time: {stats.allTime.booksFinished} {stats.allTime.booksFinished === 1 ? "book" : "books"} finished,{" "}
+          All time: {stats.allTime.booksFinished} {stats.allTime.booksFinished === 1 ? "book" : "books"}
+          {stats.allTime.issuesFinished > 0 &&
+            ` and ${stats.allTime.issuesFinished} comic ${stats.allTime.issuesFinished === 1 ? "issue" : "issues"}`}{" "}
+          finished,{" "}
           {describeAmount(stats.allTime).toLowerCase()} logged across {stats.allTime.activeDays}{" "}
           {stats.allTime.activeDays === 1 ? "day" : "days"}. Pages and listening time count from what you log, so books
           without a page count or audiobook length only add to streaks.
