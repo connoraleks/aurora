@@ -53,6 +53,14 @@ export default function TermsPage() {
         owners.
       </Section>
 
+      <Section title="Copyright">
+        Covers, titles and other book details are shown only to identify books, and they remain the property of
+        their publishers, authors and artists. If you own the rights to something shown in Book Worms and want it
+        removed, email <MailLink email={SUPPORT_EMAIL} /> with what it is, where it appears and how to reach you.
+        We take it down promptly, and we close the accounts of people who repeatedly post material that
+        isn&rsquo;t theirs.
+      </Section>
+
       <Section title="The service">
         Book Worms is provided as is, without warranties. We work to keep it running and your data safe, but we
         can&rsquo;t promise it will always be available or free of mistakes, and to the extent the law allows we
