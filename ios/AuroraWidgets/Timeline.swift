@@ -7,6 +7,15 @@ struct SnapshotEntry: TimelineEntry {
     let snapshot: WidgetSnapshot?
     /// The book picked in the widget's settings (Continue reading only). Nil means "current book".
     var selectedBookId: UUID?
+    /// How much one tap of + adds (Continue reading's settings).
+    var pagesPerTap = 10
+    var minutesPerTap = 15
+
+    /// The last widget log, while its Undo is still offered.
+    var undo: WidgetSnapshot.LastLog? {
+        guard let last = snapshot?.lastLog, date < last.at.addingTimeInterval(WidgetActions.undoWindow) else { return nil }
+        return last
+    }
 
     var book: WidgetSnapshot.Book? { snapshot?.book(id: selectedBookId) }
     var otherBooks: [WidgetSnapshot.Book] { (snapshot?.reading ?? []).filter { $0.id != book?.id } }
@@ -24,9 +33,17 @@ enum WidgetTimes {
         return [now] + next
     }
 
-    static func timeline(selectedBookId: UUID? = nil) -> Timeline<SnapshotEntry> {
+    static func timeline(selectedBookId: UUID? = nil, pagesPerTap: Int = 10, minutesPerTap: Int = 15) -> Timeline<SnapshotEntry> {
         let snapshot = WidgetStore.read()
-        let entries = dates().map { SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId) }
+        var times = dates()
+        // Take "Logged 10 pages · Undo" down when its time is up.
+        if let last = snapshot?.lastLog {
+            let end = last.at.addingTimeInterval(WidgetActions.undoWindow)
+            if end > times[0] { times.append(end) }
+        }
+        let entries = times.sorted().map {
+            SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId, pagesPerTap: pagesPerTap, minutesPerTap: minutesPerTap)
+        }
         return Timeline(entries: entries, policy: .atEnd)
     }
 }
@@ -56,11 +73,12 @@ struct ReadingProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: SelectBookIntent, in context: Context) async -> SnapshotEntry {
         let snapshot = WidgetStore.read()
         let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
-        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id)
+        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id,
+                             pagesPerTap: configuration.pages.rawValue, minutesPerTap: configuration.minutes.rawValue)
     }
 
     func timeline(for configuration: SelectBookIntent, in context: Context) async -> Timeline<SnapshotEntry> {
-        WidgetTimes.timeline(selectedBookId: configuration.book?.id)
+        WidgetTimes.timeline(selectedBookId: configuration.book?.id, pagesPerTap: configuration.pages.rawValue, minutesPerTap: configuration.minutes.rawValue)
     }
 }
 
@@ -72,6 +90,30 @@ struct SelectBookIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "Book")
     var book: BookEntity?
+
+    @Parameter(title: "Pages per tap", default: .ten)
+    var pages: PagesPerTap
+
+    @Parameter(title: "Minutes per tap (audiobooks)", default: .fifteen)
+    var minutes: MinutesPerTap
+}
+
+enum PagesPerTap: Int, AppEnum {
+    case ten = 10, twentyFive = 25, fifty = 50
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Pages per tap"
+    static var caseDisplayRepresentations: [PagesPerTap: DisplayRepresentation] = [
+        .ten: "10 pages", .twentyFive: "25 pages", .fifty: "50 pages",
+    ]
+}
+
+enum MinutesPerTap: Int, AppEnum {
+    case fifteen = 15, thirty = 30
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Minutes per tap"
+    static var caseDisplayRepresentations: [MinutesPerTap: DisplayRepresentation] = [
+        .fifteen: "15 minutes", .thirty: "30 minutes",
+    ]
 }
 
 struct BookEntity: AppEntity {
@@ -114,7 +156,8 @@ extension WidgetSnapshot {
     static let sample = WidgetSnapshot(
         reading: [
             Book(id: UUID(), bookId: UUID(), title: "Saltwater Hymns", authors: ["Ada Okafor"], percent: 41,
-                 remaining: "4h 30m left", finishText: "Done by Saturday at your pace", coverFile: nil),
+                 remaining: "200 pages left", finishText: "Done by Saturday at your pace", coverFile: nil,
+                 format: "physical", totalPages: 340),
             Book(id: UUID(), bookId: UUID(), title: "The Long Quiet", authors: ["M. Hale"], percent: 64,
                  remaining: "2h 10m left", finishText: nil, coverFile: nil),
             Book(id: UUID(), bookId: UUID(), title: "Fern Country", authors: ["J. Ruiz"], percent: 12,
@@ -122,6 +165,15 @@ extension WidgetSnapshot {
         ],
         goal: Goal(year: 2026, target: 24, finished: 18, paceText: "Right on track"),
         streak: Streak(current: 12, atRisk: false, day: Streak.dayFormatter.string(from: Date())),
-        updatedAt: Date()
+        updatedAt: Date(),
+        rings: [
+            Ring(key: "today", label: "Today", value: 14, target: 20, caption: "14 of 20 pages"),
+            Ring(key: "week", label: "This week", value: 4, target: 5, caption: "4 of 5 days"),
+            Ring(key: "streak", label: "Streak", value: 12, target: 14, caption: "12 of 14 days"),
+        ],
+        finished: ["Night Orchard", "Iron Gardens", "Salt and Silver", "The Lantern Year", "Paper Moons", "Low Tide",
+                   "A House of Rooks", "Glasswork", "Field Notes", "The Quiet Engine", "Ember Street", "North of Here",
+                   "Small Hours", "Brightwater", "The Cartographer", "Wild Thyme", "Second Winter", "Ashes & Ink"]
+            .map { Spine(title: $0, tint: nil) }
     )
 }

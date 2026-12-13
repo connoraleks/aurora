@@ -7,7 +7,7 @@ enum WidgetTheme {
     static let bg = Color(red: 14 / 255, green: 12 / 255, blue: 11 / 255)
     static let ink = Color(red: 244 / 255, green: 239 / 255, blue: 228 / 255)
     static let inkMuted = ink.opacity(0.66)
-    static let inkFaint = ink.opacity(0.42)
+    static let inkFaint = ink.opacity(0.56)  // same as the app (4.5:1 on bg)
     static let accent = Color(red: 240 / 255, green: 183 / 255, blue: 104 / 255)
     static let track = Color.white.opacity(0.12)
     static let auroraColors = [
@@ -143,4 +143,87 @@ struct SetupNote: View {
 
 extension WidgetSnapshot.Book {
     var percentText: String { "\(Int(percent.rounded()))%" }
+}
+
+extension Color {
+    /// "#RRGGBB", else nil.
+    init?(hex: String?) {
+        guard let hex, hex.hasPrefix("#"), hex.count == 7, let v = Int(hex.dropFirst(), radix: 16) else { return nil }
+        self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+}
+
+extension WidgetSnapshot.Book {
+    /// The cover's colour, else the same stable hue the placeholder cover uses.
+    var tintColor: Color {
+        Color(hex: tint) ?? Color(hue: WidgetCover.hue(for: title), saturation: 0.45, brightness: 0.5)
+    }
+}
+
+/// A widget's + button: logs one step without opening the app. When the step would reach the
+/// end of the book it becomes "Finish", which opens the book in the app instead (100% finishes
+/// a book, so that never happens from a widget by accident). Right after a tap it says what was
+/// logged and offers Undo.
+struct LogButton: View {
+    let book: WidgetSnapshot.Book
+    let entry: SnapshotEntry
+    var compact = false
+
+    var body: some View {
+        let step = WidgetLogStep.step(for: book, pages: entry.pagesPerTap, minutes: entry.minutesPerTap)
+        if let undo = entry.undo, undo.entryId == book.id {
+            Button(intent: UndoReadingLogIntent(logId: undo.logId)) {
+                if compact {
+                    pill(Image(systemName: "arrow.uturn.backward"), primary: false)
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark").foregroundStyle(WidgetTheme.accent)
+                        Text(undo.text).foregroundStyle(WidgetTheme.ink)
+                        Text("Undo").underline()
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(height: 28)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(undo.text). Undo")
+        } else if WidgetActions.next(step: step, for: book) != nil {
+            Button(intent: LogReadingIntent(entryId: book.id, step: step)) {
+                pill(Text(compact ? "+" : step.label), primary: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Log \(step.amountText) of \(book.title)")
+        } else {
+            Link(destination: AuroraLink.book(book.bookId)) {
+                pill(compact ? AnyView(Image(systemName: "checkmark")) : AnyView(Text("Finish")), primary: false)
+            }
+            .accessibilityLabel("Finish \(book.title) in Book Worms")
+        }
+    }
+
+    private func pill(_ content: some View, primary: Bool) -> some View {
+        content
+            .font(.system(size: compact ? 17 : 12, weight: .semibold))
+            .foregroundStyle(primary ? Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255) : WidgetTheme.ink)
+            .padding(.horizontal, compact ? 0 : 12)
+            .frame(width: compact ? 34 : nil, height: compact ? 34 : 28)
+            .background(Capsule().fill(primary ? WidgetTheme.ink : Color.white.opacity(0.14)))
+            .widgetAccentable()
+    }
+}
+
+/// "7" with a flame, for the current streak. Hidden when there's no streak.
+struct StreakChip: View {
+    let streak: (current: Int, atRisk: Bool)?
+
+    var body: some View {
+        if let streak, streak.current > 0 {
+            HStack(spacing: 2) {
+                Image(systemName: "flame.fill").foregroundStyle(streak.atRisk ? WidgetTheme.inkMuted : WidgetTheme.accent)
+                Text("\(streak.current)").fontWeight(.semibold)
+            }
+            .font(.system(size: 11))
+            .accessibilityLabel(streak.atRisk ? "\(streak.current)-day streak, read today to keep it" : "\(streak.current)-day streak")
+        }
+    }
 }

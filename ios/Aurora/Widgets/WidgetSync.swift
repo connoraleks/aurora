@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import UIKit
 import WidgetKit
 
@@ -12,12 +13,14 @@ enum WidgetSync {
 
     static func update(shelf: ShelfModel, library: LibraryStore) async {
         guard WidgetStore.isAvailable, shelf.loadedAt != nil else { return }
+        await WidgetActions.flush()
         let stats = shelf.stats
         var books: [WidgetSnapshot.Book] = []
         for entry in shelf.reading.prefix(6) {
             let estimate = stats?.estimate(for: entry.id)
             let local = library.books.first { $0.shelfEntryId == entry.id }
             let cover = await storeCover(for: entry, local: local, library: library)
+            let tint = await tint(for: entry, coverFile: cover)
             books.append(.init(
                 id: entry.id,
                 bookId: entry.bookId,
@@ -26,18 +29,109 @@ enum WidgetSync {
                 percent: entry.progressPercent,
                 remaining: estimate?.remaining,
                 finishText: stats.flatMap { estimate?.finishText(today: $0.today) },
-                coverFile: cover
+                coverFile: cover,
+                format: entry.format,
+                totalPages: entry.totalPages,
+                totalSeconds: entry.totalSeconds,
+                tint: tint
             ))
         }
         let goal = stats?.goal.map {
             WidgetSnapshot.Goal(year: stats?.year.year ?? Calendar.current.component(.year, from: Date()), target: $0.target, finished: $0.finished, paceText: $0.description)
         }
         let streak = stats.map { WidgetSnapshot.Streak(current: $0.streaks.current, atRisk: $0.streaks.atRisk, day: $0.today) }
-        let snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date())
+        let rings = stats?.rings?.map {
+            WidgetSnapshot.Ring(key: $0.key, label: $0.label, value: $0.value, target: $0.target, caption: $0.caption)
+        }
+        var finished: [WidgetSnapshot.Spine] = []
+        let year = String(stats?.year.year ?? Calendar.current.component(.year, from: Date()))
+        let finishedThisYear = shelf.finished
+            .filter { $0.finishedOn?.hasPrefix(year) ?? false }
+            .sorted { ($0.finishedOn ?? "") < ($1.finishedOn ?? "") }
+            .suffix(60)
+        for entry in finishedThisYear {
+            finished.append(.init(title: entry.book.title, tint: await tint(for: entry, coverFile: nil)))
+        }
+        var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished)
+        // Keep a recent widget log's Undo on the widget.
+        if let last = WidgetStore.read()?.lastLog, Date().timeIntervalSince(last.at) < WidgetActions.undoWindow {
+            snapshot.lastLog = last
+        }
+        // Logs made from a widget that haven't reached the server yet stay visible.
+        for log in WidgetStore.readPending() {
+            if let i = snapshot.reading.firstIndex(where: { $0.id == log.shelfEntryId }), snapshot.reading[i].percent < log.percent {
+                snapshot.reading[i].percent = log.percent
+            }
+        }
         if WidgetStore.write(snapshot) {
             WidgetCenter.shared.reloadAllTimelines()
         }
         pruneCovers(keeping: Set(books.compactMap(\.coverFile)))
+    }
+
+    /// Lets widget logs reach the server: the app's flush asks the signed-in client for a fresh
+    /// token, and the token is shared with the widget extension (see `WidgetAuth`).
+    static func connect(api: AuroraAPI) {
+        WidgetActions.freshAuth = {
+            guard let session = try? await api.client.auth.session else { return nil }
+            return await MainActor.run { storeAuth(session) }
+        }
+    }
+
+    /// Shares the session's access token with the widgets; nil (signed out) removes it.
+    @discardableResult
+    static func storeAuth(_ session: Session?) -> WidgetAuth? {
+        guard WidgetStore.isAvailable else { return nil }
+        guard let session, let url = AppConfig.supabaseURL, let key = AppConfig.supabaseKey else {
+            WidgetStore.writeAuth(nil)
+            return nil
+        }
+        let auth = WidgetAuth(url: url, key: key, token: session.accessToken, expiresAt: Date(timeIntervalSince1970: session.expiresAt))
+        WidgetStore.writeAuth(auth)
+        return auth
+    }
+
+    // MARK: Cover tints
+
+    private static let tintsKey = "widgetCoverTints"
+
+    /// The cover's average colour as "#RRGGBB", worked out once per book and remembered.
+    private static func tint(for entry: ShelfEntry, coverFile: String?) async -> String? {
+        let key = entry.bookId.uuidString.lowercased()
+        var cache = UserDefaults.standard.dictionary(forKey: tintsKey) as? [String: String] ?? [:]
+        if let hex = cache[key] { return hex }
+        var image = WidgetStore.coverImage(coverFile)
+        if image == nil, let remote = entry.coverUrl.flatMap(URL.init) {
+            image = await CoverLoader.image(for: remote)
+        }
+        guard let image, let hex = averageHex(image) else { return nil }
+        cache[key] = hex
+        if cache.count > 400 { cache = [key: hex] }
+        UserDefaults.standard.set(cache, forKey: tintsKey)
+        return hex
+    }
+
+    static func averageHex(_ image: UIImage) -> String? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let tiny = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
+            image.draw(in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        guard let cg = tiny.cgImage, let data = cg.dataProvider?.data, let bytes = CFDataGetBytePtr(data),
+              CFDataGetLength(data) >= 3 else { return nil }
+        let info = cg.bitmapInfo
+        let alphaFirst = [CGImageAlphaInfo.premultipliedFirst, .first, .noneSkipFirst].contains(cg.alphaInfo)
+        let little = info.contains(.byteOrder32Little)
+        // BGRA (little-endian, alpha first) is the common case on iOS.
+        let (r, g, b): (UInt8, UInt8, UInt8)
+        if little && alphaFirst {
+            (r, g, b) = (bytes[2], bytes[1], bytes[0])
+        } else if alphaFirst {
+            (r, g, b) = (bytes[1], bytes[2], bytes[3])
+        } else {
+            (r, g, b) = (bytes[0], bytes[1], bytes[2])
+        }
+        return String(format: "#%02X%02X%02X", r, g, b)
     }
 
     /// Saves a downsized cover for the book into the App Group, once. Returns its file name.

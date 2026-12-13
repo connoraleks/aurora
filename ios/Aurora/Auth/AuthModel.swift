@@ -53,6 +53,8 @@ final class AuthModel {
         for await (event, session) in client.auth.authStateChanges {
             switch event {
             case .initialSession, .signedIn, .tokenRefreshed, .userUpdated:
+                // Widget + buttons save with the current access token.
+                WidgetSync.storeAuth(session)
                 if let session {
                     state = .signedIn(userId: session.user.id, email: session.user.email)
                     hasPassword = session.user.userMetadata["has_password"] == .bool(true)
@@ -60,6 +62,7 @@ final class AuthModel {
                     state = .signedOut
                 }
             case .signedOut, .userDeleted:
+                WidgetSync.storeAuth(nil)
                 state = .signedOut
                 hasPassword = false
             default:
@@ -146,6 +149,7 @@ final class AuthModel {
         await PushRegistration.shared.signOut()
         try? await client.auth.signOut()
         ShelfModel.clearSnapshots()
+        WidgetSync.storeAuth(nil)
         state = .signedOut
         hasPassword = false
     }

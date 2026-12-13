@@ -21,6 +21,12 @@ enum WidgetStore {
     static var isAvailable: Bool { container != nil }
 
     private static var snapshotURL: URL? { container?.appendingPathComponent("widget-snapshot.json") }
+    /// Logs made from a widget that haven't reached the server yet (see `WidgetActions`).
+    static var pendingURL: URL? { container?.appendingPathComponent("widget-pending-logs.json") }
+    /// Logs taken back with Undo that may already be saved, waiting to be deleted.
+    static var pendingUndosURL: URL? { container?.appendingPathComponent("widget-pending-undos.json") }
+    /// The signed-in reader's access token for widget saves (see `WidgetAuth`).
+    static var authURL: URL? { container?.appendingPathComponent("widget-auth.json") }
     static var coversDirectory: URL? { container?.appendingPathComponent("WidgetCovers", isDirectory: true) }
 
     static func read() -> WidgetSnapshot? {
@@ -30,9 +36,10 @@ enum WidgetStore {
 
     /// Returns false when nothing changed (so the caller can skip reloading timelines).
     @discardableResult
-    static func write(_ snapshot: WidgetSnapshot) -> Bool {
+    static func write(_ snapshot: WidgetSnapshot, force: Bool = false) -> Bool {
         guard let url = snapshotURL else { return false }
-        if let current = read(), current.reading == snapshot.reading, current.goal == snapshot.goal, current.streak == snapshot.streak {
+        if !force, let current = read(), current.reading == snapshot.reading, current.lastLog == snapshot.lastLog, current.goal == snapshot.goal, current.streak == snapshot.streak,
+           current.rings == snapshot.rings, current.finished == snapshot.finished {
             return false
         }
         guard let data = try? encoder.encode(snapshot) else { return false }
@@ -45,13 +52,58 @@ enum WidgetStore {
         return UIImage(contentsOfFile: dir.appendingPathComponent(file).path)
     }
 
-    private static let encoder: JSONEncoder = {
+    static func readPending() -> [WidgetLog] {
+        guard let url = pendingURL, let data = try? Data(contentsOf: url) else { return [] }
+        return (try? decoder.decode([WidgetLog].self, from: data)) ?? []
+    }
+
+    static func writePending(_ logs: [WidgetLog]) {
+        guard let url = pendingURL else { return }
+        if logs.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+        } else if let data = try? encoder.encode(logs) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    static func readPendingUndos() -> [WidgetUndo] {
+        guard let url = pendingUndosURL, let data = try? Data(contentsOf: url) else { return [] }
+        return (try? decoder.decode([WidgetUndo].self, from: data)) ?? []
+    }
+
+    static func writePendingUndos(_ undos: [WidgetUndo]) {
+        guard let url = pendingUndosURL else { return }
+        if undos.isEmpty {
+            try? FileManager.default.removeItem(at: url)
+        } else if let data = try? encoder.encode(undos) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    static func readAuth() -> WidgetAuth? {
+        guard let url = authURL, let data = try? Data(contentsOf: url) else { return nil }
+        return try? decoder.decode(WidgetAuth.self, from: data)
+    }
+
+    /// Nil removes it (signed out).
+    static func writeAuth(_ auth: WidgetAuth?) {
+        guard let url = authURL else { return }
+        guard let auth, let data = try? encoder.encode(auth) else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        guard auth != readAuth() else { return }
+        // Readable once the phone has been unlocked since it started, like the widgets themselves.
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    static let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.dateEncodingStrategy = .iso8601
         return e
     }()
 
-    private static let decoder: JSONDecoder = {
+    static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601
         return d

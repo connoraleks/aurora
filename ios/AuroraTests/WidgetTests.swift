@@ -71,3 +71,121 @@ final class DeepLinkTests: XCTestCase {
         XCTAssertNil(DeepLinks.route(for: URL(string: "aurora://book/not-a-uuid")!))
     }
 }
+
+final class WidgetLogTests: XCTestCase {
+    private func book(percent: Double, format: String = "physical", pages: Int? = 300, seconds: Int? = nil) -> WidgetSnapshot.Book {
+        .init(id: UUID(), bookId: UUID(), title: "Book", authors: [], percent: percent, remaining: nil, finishText: nil, coverFile: nil,
+              format: format, totalPages: pages, totalSeconds: seconds)
+    }
+
+    private func snapshot(_ books: [WidgetSnapshot.Book], streakDay: String, atRisk: Bool, current: Int = 4) -> WidgetSnapshot {
+        WidgetSnapshot(
+            reading: books, goal: nil,
+            streak: .init(current: current, atRisk: atRisk, day: streakDay),
+            updatedAt: .distantPast,
+            rings: [
+                .init(key: "today", label: "Today", value: 0, target: 20, caption: ""),
+                .init(key: "week", label: "This week", value: 2, target: 5, caption: ""),
+                .init(key: "streak", label: "Streak", value: current, target: 7, caption: ""),
+            ]
+        )
+    }
+
+    func testTenPagesMovesTheBookAndCountsToday() {
+        let b = book(percent: 50) // page 150 of 300
+        let today = WidgetSnapshot.Streak.dayFormatter.string(from: Date())
+        var s = snapshot([book(percent: 10), b], streakDay: today, atRisk: true)
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s)
+        XCTAssertEqual(log?.page, 160)
+        XCTAssertEqual(log?.percent ?? 0, 53.33, accuracy: 0.01)
+        XCTAssertEqual(s.reading.first?.id, b.id, "the logged book becomes the current one")
+        XCTAssertEqual(s.reading.first?.remaining, "140 pages left")
+        XCTAssertEqual(s.streak?.current, 5)
+        XCTAssertEqual(s.streak?.atRisk, false)
+        XCTAssertEqual(s.ring("today")?.value, 10)
+        XCTAssertEqual(s.ring("week")?.value, 3)
+        XCTAssertEqual(s.ring("streak")?.value, 5)
+    }
+
+    func testSecondPressTheSameDayDoesNotGrowTheStreakAgain() {
+        let b = book(percent: 50)
+        let today = WidgetSnapshot.Streak.dayFormatter.string(from: Date())
+        var s = snapshot([b], streakDay: today, atRisk: true)
+        _ = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s)
+        _ = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s)
+        XCTAssertEqual(s.streak?.current, 5)
+        XCTAssertEqual(s.ring("today")?.value, 20)
+        XCTAssertEqual(s.ring("week")?.value, 3)
+    }
+
+    func testAudiobookAddsFifteenMinutes() {
+        let b = book(percent: 50, format: "audiobook", pages: nil, seconds: 36000)
+        XCTAssertEqual(WidgetLogStep.step(for: b), .init(kind: .minutes, amount: 15))
+        var s = snapshot([b], streakDay: "2026-01-01", atRisk: false)
+        let log = WidgetActions.apply(step: .init(kind: .minutes, amount: 15), to: b.id, in: &s)
+        XCTAssertEqual(log?.positionSeconds, 18900)
+        XCTAssertEqual(s.reading.first?.remaining, "4h 45m left")
+    }
+
+    func testNoLengthFallsBackToPercent() {
+        XCTAssertEqual(WidgetLogStep.step(for: book(percent: 20, pages: nil)).kind, .percent)
+    }
+
+    func testNeverFinishesABookFromAWidget() {
+        let b = book(percent: 98) // page 294 of 300
+        var s = snapshot([b], streakDay: "2026-01-01", atRisk: false)
+        XCTAssertNil(WidgetActions.next(step: .init(kind: .pages, amount: 10), for: b))
+        XCTAssertNil(WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s))
+        XCTAssertEqual(s.reading.first?.percent, 98)
+    }
+
+    func testOldSnapshotsStillDecode() throws {
+        let json = #"{"reading":[{"id":"\#(UUID())","bookId":"\#(UUID())","title":"T","authors":[],"percent":5}],"updatedAt":"2026-12-01T00:00:00Z"}"#
+        let s = try WidgetStore.decoder.decode(WidgetSnapshot.self, from: Data(json.utf8))
+        XCTAssertNil(s.rings)
+        XCTAssertNil(s.reading.first?.totalPages)
+    }
+
+    func testChosenStepSizes() {
+        let b = book(percent: 0)
+        XCTAssertEqual(WidgetLogStep.step(for: b, pages: 25).label, "+25 pages")
+        var s = snapshot([b], streakDay: "2026-01-01", atRisk: false)
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 50), to: b.id, in: &s)
+        XCTAssertEqual(log?.page, 50)
+        XCTAssertEqual(s.lastLog?.text, "Logged 50 pages")
+    }
+
+    func testUndoPutsEverythingBack() {
+        let first = book(percent: 10)
+        let b = book(percent: 50)
+        let today = WidgetSnapshot.Streak.dayFormatter.string(from: Date())
+        let original = snapshot([first, b], streakDay: today, atRisk: true)
+        var s = original
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s)!
+        XCTAssertNotEqual(s.reading, original.reading)
+        let undone = WidgetActions.undo(log.id, in: &s)
+        XCTAssertNotNil(undone)
+        XCTAssertEqual(s.reading, original.reading)
+        XCTAssertEqual(s.streak, original.streak)
+        XCTAssertEqual(s.rings, original.rings)
+        XCTAssertNil(s.lastLog)
+        // A second undo of the same log does nothing.
+        XCTAssertNil(WidgetActions.undo(log.id, in: &s))
+    }
+
+    func testLogTimeIsWholeSecondsAndMatchesUndo() {
+        let b = book(percent: 50)
+        var s = snapshot([b], streakDay: "2027-01-14", atRisk: false)
+        let now = Date(timeIntervalSince1970: 1_800_000_000.75)
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s, now: now)!
+        XCTAssertEqual(log.createdAt.timeIntervalSince1970, 1_800_000_000)
+        XCTAssertEqual(s.lastLog?.at, log.createdAt)
+        XCTAssertEqual(WidgetServer.timestamp.string(from: log.createdAt), "2027-01-15T08:00:00Z")
+    }
+
+    func testWidgetAuthExpiry() {
+        let auth = WidgetAuth(url: URL(string: "https://example.invalid")!, key: "k", token: "t", expiresAt: Date().addingTimeInterval(30))
+        XCTAssertFalse(auth.isValid())
+        XCTAssertTrue(WidgetAuth(url: auth.url, key: "k", token: "t", expiresAt: Date().addingTimeInterval(3600)).isValid())
+    }
+}

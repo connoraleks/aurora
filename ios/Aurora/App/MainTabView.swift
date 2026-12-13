@@ -71,7 +71,11 @@ struct MainTabView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { Task { await WidgetSync.update(shelf: shelf, library: library) } }
             if phase == .active {
-                Task { await shelf.load() }
+                Task {
+                    // Logs made from a widget while the app couldn't save them.
+                    await WidgetActions.flush()
+                    await shelf.load()
+                }
                 Task { await notifications.refresh() }
             }
         }
