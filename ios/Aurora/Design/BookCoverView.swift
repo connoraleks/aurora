@@ -45,12 +45,16 @@ struct BookCoverView: View {
             // Tiny covers (lists, rows) show just the colour, as on the website; the title
             // would only truncate to "…". The accessibility label still carries it.
             if (width ?? .infinity) >= 60 {
+            // Narrow covers get smaller type (and no author) so a long word fits on a line
+            // instead of breaking in the middle ("Lanter / n").
+            let narrow = (width ?? .infinity) < 96
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(Theme.display(15))
+                    .font(Theme.display(narrow ? 11 : 15))
                     .foregroundStyle(.white)
-                    .lineLimit(3)
-                if let author {
+                    .lineLimit(narrow ? 4 : 3)
+                    .minimumScaleFactor(0.7)
+                if let author, !narrow {
                     Text(author.uppercased())
                         .font(.system(size: 8, weight: .semibold))
                         .tracking(1.2)
@@ -58,7 +62,7 @@ struct BookCoverView: View {
                         .lineLimit(1)
                 }
             }
-            .padding(10)
+            .padding(narrow ? 6 : 10)
             }
         }
     }

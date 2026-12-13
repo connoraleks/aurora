@@ -98,7 +98,8 @@ struct ShowcaseRoot: View {
             if let route = ShowcaseFixtures.route(for: screen) { links.pending = route }
             if screen == "log" {
                 try? await Task.sleep(for: .milliseconds(600))
-                logEntry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eOrchard)
+                // The ebook, so the sheet doesn't open on another company's audiobook app.
+                logEntry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)
             }
             if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.script(named: name)) }
         }

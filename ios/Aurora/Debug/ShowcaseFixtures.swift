@@ -35,6 +35,13 @@ enum ShowcaseFixtures {
 
     // MARK: Time
 
+    /// The club's next meeting: 7 pm, five days out.
+    static var meetingDate: Date {
+        var c = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(5 * 86_400))
+        c.hour = 19
+        return Calendar.current.date(from: c)!
+    }
+
     static func iso(_ date: Date) -> String {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -157,11 +164,7 @@ enum ShowcaseFixtures {
             ["id": s(cbPines), "club_id": s(club), "status": "finished", "book_id": s(pines), "finish_by": day(-10),
              "cover_url": NSNull(), "created_at": ago(minutes: 60 * 24 * 45), "book": book(pines)],
         ]
-        let thursday: Date = {
-            var c = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(5 * 86_400))
-            c.hour = 19
-            return Calendar.current.date(from: c)!
-        }()
+        let thursday = meetingDate
         t["meetings"] = [[
             "id": s(meeting), "club_id": s(club), "club_book_id": s(cbLantern), "title": "The Lantern Keeper, part one",
             "starts_at": iso(thursday), "ends_at": iso(thursday.addingTimeInterval(7200)), "timezone": TimeZone.current.identifier,
@@ -234,6 +237,16 @@ enum ShowcaseFixtures {
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
+        case "club_cards":
+            // The same current read and meeting the club screen shows.
+            return [[
+                "club_id": s(club), "club_book_id": s(cbLantern), "book_id": s(lantern),
+                "book_title": "The Lantern Keeper", "book_authors": ["Mara Ellison"], "cover_url": NSNull(),
+                "my_percent": 42.0, "average_percent": 51.5, "readers": 4, "new_comments": 3,
+                "meeting_id": s(meeting), "meeting_title": "The Lantern Keeper, part one",
+                "meeting_starts_at": iso(meetingDate),
+                "round_id": NSNull(), "round_status": NSNull(), "nominations": 0,
+            ] as [String: Any]]
         case "notification_badges": return [String: Any]()
         case "sync_achievements", "achievement_feed", "club_wishlist_overlap", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
         case "discussion_summary":
@@ -294,6 +307,15 @@ enum ShowcaseFixtures {
 
     static func stats() -> [String: Any] {
         let pages = [32, 18, 41, 0, 27, 35, 22]
+        // 18 weeks ending today, with a steady habit and the odd day off.
+        let heatmap: [[[String: Any]]] = (0..<18).map { week in
+            (0..<7).map { weekday in
+                let offset = (week - 17) * 7 + (weekday - 6)
+                let seed = (week * 7 + weekday) * 37 % 11
+                let level = seed < 2 ? 0 : seed < 5 ? 1 : seed < 8 ? 2 : seed < 10 ? 3 : 4
+                return ["date": day(offset), "level": level, "day": NSNull(), "future": false]
+            }
+        }
         let week = pages.enumerated().map { i, p in
             ["date": day(i - 6), "pages": p, "seconds": i == 3 ? 2400 : 0, "percent": Double(p) / 4] as [String: Any]
         }
@@ -305,7 +327,7 @@ enum ShowcaseFixtures {
             "year": ["year": Calendar.current.component(.year, from: Date()), "pages": 9120, "seconds": 162_000, "activeDays": 214,
                      "booksFinished": 27, "issuesFinished": 0, "finishedPages": 8400, "finishedSeconds": 90000,
                      "finishedByMonth": [2, 3, 2, 3, 2, 2, 3, 2, 2, 3, 2, 1], "didNotFinish": 1],
-            "heatmap": [Any](),
+            "heatmap": heatmap,
             "allTime": ["pages": 41_200, "seconds": 520_000, "activeDays": 812, "booksFinished": 133, "issuesFinished": 0],
             "hasActivity": true,
             "goal": ["target": 30, "finished": 27, "percent": 90, "delta": 1, "status": "ahead", "perMonthNeeded": 3, "daysLeft": 19],
@@ -315,7 +337,7 @@ enum ShowcaseFixtures {
             ],
             "rings": [
                 ["key": "today", "label": "Today", "value": 22, "target": 30, "fraction": 0.73, "closed": false, "caption": "22 of 30 pages"],
-                ["key": "week", "label": "This week", "value": 6, "target": 5, "fraction": 1.0, "closed": true, "caption": "6 of 5 days"],
+                ["key": "week", "label": "This week", "value": 6, "target": 5, "fraction": 1.0, "closed": true, "caption": "6 days"],
                 ["key": "streak", "label": "Streak", "value": 12, "target": 14, "fraction": 0.86, "closed": false, "caption": "12 days"],
             ],
             "dailyGoal": 30,
