@@ -272,6 +272,8 @@ export interface ShelfEntry {
   library_position?: number;
   /** The stack it's grouped into in your Library, if any. */
   stack_id?: string | null;
+  /** When you were last in it (read in the app, logged, started); Home leads with the latest. Your own shelf only. */
+  last_active_at?: string | null;
 }
 
 /** Shows a club's cover art (club_books.cover_url) in place of the book's. */
@@ -360,7 +362,7 @@ const SHELF_COLUMNS =
   "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
 
 /** The reader's own placement columns for a copy, read with the shelf row in one query. */
-const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, library_position, stack_id";
+const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, library_position, stack_id, last_active_at";
 
 interface ShelfOwnColumns {
   own_series_name?: string | null;

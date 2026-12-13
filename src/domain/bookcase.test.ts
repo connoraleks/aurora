@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, sectionItems, sharedSeries, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, sectionItems, sharedSeries, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -178,6 +178,20 @@ describe("custom order", () => {
     });
     const list = [read("old", "2026-01-05"), read("late", "2026-06-01"), read("pinned", "2026-02-01", 1)];
     expect(bookcaseSections(list, "custom")[0].entries.map((x) => x.id)).toEqual(["late", "old", "pinned"]);
+  });
+});
+
+describe("byRecentActivity", () => {
+  const r = (id: string, updated_at: string, last_active_at: string | null = null) => ({ id, updated_at, last_active_at });
+
+  it("leads with the book you were last in", () => {
+    const list = [r("logged", "2026-12-10T10:00:00Z", "2026-12-10T10:00:00Z"), r("opened", "2026-12-01T10:00:00Z", "2026-12-12T08:00:00Z")];
+    expect(byRecentActivity(list).map((x) => x.id)).toEqual(["opened", "logged"]);
+  });
+
+  it("puts books you were never in after, newest update first", () => {
+    const list = [r("imported", "2026-12-12T00:00:00Z"), r("older", "2026-11-01T00:00:00Z"), r("active", "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z")];
+    expect(byRecentActivity(list).map((x) => x.id)).toEqual(["active", "imported", "older"]);
   });
 });
 
