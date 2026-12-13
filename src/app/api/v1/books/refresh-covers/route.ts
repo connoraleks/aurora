@@ -10,6 +10,10 @@ import { authenticateRequest } from "@/lib/supabase/request";
  * Returns how many books it looked at (call again while that equals the batch size) and
  * how many covers changed (reload the shelf when above zero).
  */
+// Each book takes a few Open Library requests one after another; give a batch room to finish.
+export const maxDuration = 60;
+const BATCH = 25;
+
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);
   if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -17,7 +21,10 @@ export async function POST(request: Request) {
     auth.supabase,
     auth.userId,
     preferredLanguage(request.headers.get("accept-language")),
-    10,
+    BATCH,
+    40_000,
   );
-  return NextResponse.json({ ...result, batch: 10 });
+  // Older iPhone builds call again while `checked` equals `batch`: when there's more to do,
+  // say the batch was what we got through.
+  return NextResponse.json({ ...result, batch: result.more ? result.checked || BATCH : BATCH });
 }

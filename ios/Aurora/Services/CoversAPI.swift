@@ -60,13 +60,15 @@ extension AuroraAPI {
             let checked: Int
             let updated: Int
             let batch: Int
+            /// True while unchecked books remain (newer servers).
+            let more: Bool?
         }
         var updated = 0
-        for _ in 0 ..< 5 {
+        for _ in 0 ..< 12 {
             let data = try await webRequest("api/v1/books/refresh-covers", method: "POST")
             let result = try JSONDecoder().decode(Response.self, from: data)
             updated += result.updated
-            if result.checked < result.batch { break }
+            if let more = result.more { if !more || result.checked == 0 { break } } else if result.checked < result.batch { break }
         }
         return updated
     }
