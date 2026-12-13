@@ -1,0 +1,220 @@
+/**
+ * "Sort by Series" in the Library: which series each book belongs to, one shelf per series
+ * in reading order, and the "2 of 5 read · Next up" line. Pure TypeScript, mirrored on the
+ * iPhone in ios/Aurora/Shelf/SeriesShelf.swift.
+ *
+ * Where a book's series comes from, first match wins:
+ * 1. The reader's own fix for their copy (user_books.series_name; '' means "not in a series").
+ * 2. The catalog (books.series_*, filled by a Hardcover import).
+ * 3. The title or subtitle, when it says so ("Words of Radiance (The Stormlight Archive, #2)").
+ */
+
+import { seriesHint, seriesKey } from "./discovery";
+
+export interface SeriesSource {
+  status: string;
+  progress_percent?: number | null;
+  updated_at: string;
+  /** The reader's fix for their copy. null/undefined: use the book's. */
+  series_name?: string | null;
+  series_position?: number | string | null;
+  book: {
+    title: string;
+    subtitle?: string | null;
+    series_name?: string | null;
+    series_position?: number | string | null;
+    series_count?: number | null;
+  };
+}
+
+export interface SeriesPlacement {
+  /** seriesKey(name): books whose names differ only in "The" or "Series" land together. */
+  key: string;
+  name: string;
+  position: number | null;
+  /** How many books the series has, when the catalog knows. */
+  count: number | null;
+  /** True when the name came from the reader or the catalog rather than a title guess. */
+  confirmed: boolean;
+}
+
+function num(value: number | string | null | undefined): number | null {
+  if (value == null || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export function seriesOf(entry: SeriesSource): SeriesPlacement | null {
+  const book = entry.book;
+  const catalogName = book.series_name?.trim() || null;
+  const own = entry.series_name;
+  if (own != null) {
+    const name = own.trim();
+    if (!name) return null;
+    const key = seriesKey(name);
+    if (!key) return null;
+    const sameAsCatalog = catalogName != null && seriesKey(catalogName) === key;
+    return {
+      key,
+      name,
+      position: num(entry.series_position) ?? (sameAsCatalog ? num(book.series_position) : null),
+      count: sameAsCatalog ? (book.series_count ?? null) : null,
+      confirmed: true,
+    };
+  }
+  if (catalogName) {
+    const key = seriesKey(catalogName);
+    if (key)
+      return {
+        key,
+        name: catalogName,
+        position: num(book.series_position),
+        count: book.series_count ?? null,
+        confirmed: true,
+      };
+  }
+  const hint = seriesHint(book.title, book.subtitle ?? null);
+  if (hint?.name) {
+    const key = seriesKey(hint.name);
+    if (key) return { key, name: hint.name, position: hint.position, count: null, confirmed: false };
+  }
+  return null;
+}
+
+/** A book of the series in the catalog that isn't in the reader's library. */
+export interface MissingBook {
+  id: string;
+  title: string;
+  cover_url: string | null;
+  position: number | null;
+}
+
+export interface SeriesShelf<T> {
+  key: string;
+  name: string;
+  /** In reading order: by number, unnumbered last, then by title. */
+  entries: T[];
+  /** Catalog books of the series the reader doesn't have, in order. */
+  missing: MissingBook[];
+  /** "2 of 5 read · Next up: Oathbringer" */
+  summary: string;
+}
+
+const byTitle = (a: string, b: string) =>
+  a.replace(/^(the|a|an)\s+/i, "").localeCompare(b.replace(/^(the|a|an)\s+/i, ""));
+
+/** "2 of 5 read · Next up: Oathbringer" for one series shelf. */
+export function seriesSummary<T extends SeriesSource>(
+  entries: readonly { entry: T; position: number | null }[],
+  missing: readonly MissingBook[],
+  count: number | null,
+): string {
+  const read = entries.filter((e) => e.entry.status === "finished").length;
+  const highest = Math.max(0, ...entries.map((e) => e.position ?? 0), ...missing.map((m) => m.position ?? 0));
+  const total = Math.max(
+    count ?? 0,
+    Number.isInteger(highest) ? highest : Math.floor(highest),
+    entries.length + missing.length,
+  );
+  const parts = [`${read} of ${total} read`];
+  if (read >= total) return `${parts[0]} · Series finished`;
+
+  type Slot = { position: number | null; title: string; entry?: T };
+  const slots: Slot[] = [
+    ...entries.map((e) => ({ position: e.position, title: e.entry.book.title, entry: e.entry })),
+    ...missing.map((m) => ({ position: m.position, title: m.title })),
+  ].sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || byTitle(a.title, b.title));
+  const reading = slots.find((s) => s.entry?.status === "reading");
+  if (reading) {
+    const pct = Math.floor(Number(reading.entry?.progress_percent ?? 0));
+    parts.push(`Reading ${reading.title}${pct > 0 ? ` (${pct}%)` : ""}`);
+  } else {
+    const next = slots.find((s) => !s.entry || s.entry.status === "want_to_read");
+    if (next) parts.push(`Next up: ${next.position != null ? `#${next.position} ` : ""}${next.title}`);
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * The library as series shelves plus everything else. A series with a book being read comes
+ * first, then the most recently touched. `missing` maps a series key to catalog books the
+ * reader doesn't own yet (their own Library only; leave it out on a friend's profile).
+ */
+export function seriesShelves<T extends SeriesSource>(
+  entries: readonly T[],
+  missing: Record<string, MissingBook[]> = {},
+): { series: SeriesShelf<T>[]; standalone: T[] } {
+  const groups = new Map<
+    string,
+    {
+      names: { name: string; confirmed: boolean }[];
+      count: number | null;
+      items: { entry: T; position: number | null }[];
+    }
+  >();
+  const standalone: T[] = [];
+  for (const entry of entries) {
+    const placement = seriesOf(entry);
+    if (!placement) {
+      standalone.push(entry);
+      continue;
+    }
+    const group = groups.get(placement.key) ?? { names: [], count: null, items: [] };
+    group.names.push({ name: placement.name, confirmed: placement.confirmed });
+    group.count = Math.max(group.count ?? 0, placement.count ?? 0) || null;
+    group.items.push({ entry, position: placement.position });
+    groups.set(placement.key, group);
+  }
+
+  const series = [...groups.entries()].map(([key, group]) => {
+    const items = group.items.sort(
+      (a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || byTitle(a.entry.book.title, b.entry.book.title),
+    );
+    const owned = new Set(items.map((i) => i.position).filter((p): p is number => p != null));
+    const ownedTitles = new Set(items.map((i) => i.entry.book.title.toLowerCase()));
+    const gaps = (missing[key] ?? [])
+      .filter((m) => !(m.position != null && owned.has(m.position)) && !ownedTitles.has(m.title.toLowerCase()))
+      .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || byTitle(a.title, b.title));
+    const name = (group.names.find((n) => n.confirmed) ?? group.names[0]).name;
+    const latest = items.reduce((max, i) => (i.entry.updated_at > max ? i.entry.updated_at : max), "");
+    return {
+      shelf: {
+        key,
+        name,
+        entries: items.map((i) => i.entry),
+        missing: gaps,
+        summary: seriesSummary(items, gaps, group.count),
+      },
+      reading: items.some((i) => i.entry.status === "reading"),
+      latest,
+    };
+  });
+  series.sort(
+    (a, b) =>
+      Number(b.reading) - Number(a.reading) || b.latest.localeCompare(a.latest) || byTitle(a.shelf.name, b.shelf.name),
+  );
+
+  return {
+    series: series.map((s) => s.shelf),
+    standalone: [...standalone].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+  };
+}
+
+/** The per-copy fix form's input: a series name and number, or "not in a series". */
+export function parseSeriesFix(input: {
+  mode: string;
+  name?: string | null;
+  position?: string | null;
+}): { series_name: string | null; series_position: number | null } | { error: string } {
+  if (input.mode === "reset") return { series_name: null, series_position: null };
+  if (input.mode === "none") return { series_name: "", series_position: null };
+  const name = (input.name ?? "").trim().replace(/\s+/g, " ");
+  if (!name) return { error: "Give the series a name, or choose “Not in a series”." };
+  if (name.length > 120) return { error: "Keep the series name under 120 characters." };
+  const raw = (input.position ?? "").trim().replace(/^#/, "");
+  if (!raw) return { series_name: name, series_position: null };
+  const position = Number(raw);
+  if (!Number.isFinite(position) || position <= 0 || position >= 10000)
+    return { error: "The number should be like 1, 2 or 2.5." };
+  return { series_name: name, series_position: Math.round(position * 100) / 100 };
+}
