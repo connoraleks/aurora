@@ -163,6 +163,9 @@ struct RecapCache: Codable {
         var informed: Bool?
         /// The narrator's name it was written with.
         var narrator: String?
+        /// How it was made (`RecapText.recipe`); none for the first recipe. A recap made
+        /// the old way still shows while it is made again.
+        var recipe: Int?
     }
 
     /// A named person, place or thing in the who's who.
@@ -319,8 +322,13 @@ enum RecapText {
     /// Names a piece in the cache: where it sits in the chapter and how long it is. The
     /// last piece of a part-read chapter gets a new name as it grows, so it is redone.
     /// A piece recapped knowing who's who is kept apart from one recapped alone.
+    /// Goes up when the way recaps are made changes enough that saved ones should be made
+    /// again: 2 = merges pick the pieces' sentences instead of rewriting them, and the
+    /// recap instructions carry worked examples.
+    static let recipe = 2
+
     static func pieceKey(_ index: Int, _ piece: String, informed: Bool = false) -> String {
-        "\(index):\(piece.count)\(informed ? "+" : "")"
+        "\(index):\(piece.count)\(informed ? "+" : "")r\(recipe)"
     }
 
     /// Two or three smaller pieces of a piece the model wouldn't take, or none when it is

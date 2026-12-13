@@ -48,10 +48,11 @@ enum RecapPlan {
         // A recap that covers more text than the reader has read (their place was moved
         // back) would spoil what's ahead: never show it.
         let shown = entry.flatMap { $0.length <= length ? $0 : nil }
-        // A recap made on its own (before who's who was known) shows, but is due to be
-        // made again with it.
+        // A recap made on its own (before who's who was known), or made the old way, shows,
+        // but is due to be made again.
         let fresh = shown.map {
-            $0.informed == true && (complete ? $0.length == length : length - $0.length < refreshAfter)
+            $0.informed == true && ($0.recipe ?? 1) >= RecapText.recipe
+                && (complete ? $0.length == length : length - $0.length < refreshAfter)
         } ?? false
         if fresh { return Status(shown: shown, need: .nothing) }
         if let failure, failure.length == length,
@@ -510,7 +511,8 @@ final class RecapWorker {
         redoing.remove(index)
         cache.chapters[index] = .init(
             title: chapter.title, summary: recap.summary, length: chapter.length,
-            hasGaps: recap.hasGaps ? true : nil, informed: informed ? true : nil, narrator: story?.narrator
+            hasGaps: recap.hasGaps ? true : nil, informed: informed ? true : nil, narrator: story?.narrator,
+            recipe: RecapText.recipe
         )
         cache.failures?[index] = nil
         if chapter.complete {

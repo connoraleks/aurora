@@ -744,8 +744,15 @@ final class SeriesMemoryTests: XCTestCase {
 }
 
 final class RecapPlanTests: XCTestCase {
-    private func entry(_ length: Int, informed: Bool? = true) -> RecapCache.Entry {
-        .init(title: "T", summary: "S", length: length, informed: informed)
+    private func entry(_ length: Int, informed: Bool? = true, recipe: Int? = RecapText.recipe) -> RecapCache.Entry {
+        .init(title: "T", summary: "S", length: length, informed: informed, recipe: recipe)
+    }
+
+    func testARecapMadeTheOldWayShowsButIsMadeAgain() {
+        let old = entry(5_000, recipe: nil)
+        XCTAssertEqual(RecapPlan.status(length: 5_000, complete: true, entry: old, failure: nil, refreshAfter: 2_000),
+                       .init(shown: old, need: .make))
+        XCTAssertNotEqual(RecapText.pieceKey(0, "Some text."), "0:10", "pieces made the old way aren't reused")
     }
 
     func testARecapMadeOnItsOwnShowsButIsMadeAgainWithTheStory() {
