@@ -1,38 +1,54 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CoverBackdrop } from "@/components/cover-backdrop";
 import { Suspense } from "react";
-import { WhatReadersSay } from "@/components/what-readers-say";
+import { CoverBackdrop } from "@/components/cover-backdrop";
+import type { RacePerson } from "@/components/race-line";
+import { ShareLinkButton } from "@/components/share-link-button";
+import { NewShelfForm } from "@/components/shelf-forms";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
+import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
-import { describeProgress, formatDuration } from "@/domain/progress";
-import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
-import { ReportButton } from "@/components/report-button";
-import { Stars } from "@/components/star-rating";
-import { Avatar } from "@/components/ui/avatar";
-import { displayText } from "@/domain/moderation";
-import { shelveNotice } from "@/domain/shelve";
-import { Alert } from "@/components/ui/alert";
-import { averageStars, formatStars, topMoods } from "@/domain/reviews";
-import { NewShelfForm } from "@/components/shelf-forms";
-import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
+import { WhatReadersSay } from "@/components/what-readers-say";
+import { readingSpan } from "@/domain/book-page";
 import { COMIC_KIND_LABEL, COMIC_KINDS, comicLabel } from "@/domain/comics";
-import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookComic, type BookReview, type BookRow, type BookSeries, type ProgressEventRow, type ShelfEntry, type ShelfStatus } from "@/lib/data";
-import { getViewerTimeZone } from "@/lib/time-zone";
+import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
+import { describeProgress, formatDuration } from "@/domain/progress";
 import { seriesOf } from "@/domain/series-shelf";
-import { deleteProgressEventAction, removeFromShelfAction, setComicKindAction, setSeriesAction, updateShelfAction } from "../actions";
-import { CatchUpForm } from "./comic-panel";
+import { shelveNotice } from "@/domain/shelve";
+import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
+import { getBookPeople } from "@/lib/book-details";
+import { cn } from "@/lib/cn";
+import {
+  getBookChapters,
+  getBookPage,
+  getClubCards,
+  getClubRace,
+  getMyCollections,
+  getMyProfile,
+  getMySettings,
+  type BookComic,
+  type BookPage as BookPageData,
+  type BookRow,
+  type BookSeries,
+  type ShelfEntry,
+  type ShelfStatus,
+} from "@/lib/data";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { toggleShelfBookAction } from "../../shelf/actions";
+import { removeFromShelfAction, setComicKindAction, setSeriesAction, updateShelfAction } from "../actions";
 import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
+import { CatchUpForm } from "./comic-panel";
+import { Popover } from "./popover";
 import { ProgressLogger } from "./progress-logger";
-import { ReviewForm } from "./review-form";
+import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, ReadingLog, Section, type ClubContext } from "./sections";
+import { LogPanel, ReviewPanel } from "./state-panels";
 
 export const metadata: Metadata = { title: "Book" };
 
@@ -43,78 +59,26 @@ const STATUS_LABEL: Record<ShelfStatus, string> = {
   did_not_finish: "Did not finish",
 };
 
-function describeEvent(e: ProgressEventRow) {
-  if (e.page != null) return `Page ${e.page}`;
-  if (e.position_seconds != null) return `${formatDuration(e.position_seconds)} in`;
-  return `${Math.floor(e.percent)}%`;
-}
+const dateFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const thisYearFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+/** "Dec 13", with the year only when it isn't this one. `today` is the reader's YYYY-MM-DD. */
+const day = (date: string, today: string) => (date.slice(0, 4) === today.slice(0, 4) ? thisYearFmt : dateFmt).format(new Date(`${date}T00:00:00Z`));
 
-const dateFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" });
+/** A row of the ••• menu or the status menu. */
+const menuItem =
+  "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none disabled:opacity-50";
+const chip =
+  "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap text-ink hover:border-line-strong";
 
-/** Friends' and clubmates' ratings and reviews, with a summary line. */
-function FriendsReviews({ reviews, filterProfanity }: { reviews: BookReview[]; filterProfanity: boolean }) {
-  if (reviews.length === 0) return null;
-  const avg = averageStars(reviews.map((r) => r.rating));
-  const rated = reviews.filter((r) => r.rating != null).length;
-  const moods = topMoods(reviews.map((r) => r.moods));
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>What friends thought</CardTitle>
-        {avg != null && (
-          <span className="flex items-center gap-2 text-sm text-ink-muted">
-            <Stars rating={avg * 2} />
-            {avg} from {rated}
-          </span>
-        )}
-      </CardHeader>
-      <CardBody className="flex flex-col gap-4">
-        {moods.length > 0 && <p className="text-sm text-ink-muted">Mostly {moods.join(", ")}</p>}
-        <ul className="flex flex-col divide-y divide-line">
-          {reviews.map((r) => (
-            <li key={r.user_id} className="flex gap-3 py-4 first:pt-0">
-              <Avatar name={r.profile?.display_name ?? "Reader"} src={r.profile?.avatar_url} size="sm" />
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  {r.profile ? (
-                    <Link href={`/people/${r.profile.username}`} className="font-medium hover:text-accent">
-                      {r.profile.display_name}
-                    </Link>
-                  ) : (
-                    <span className="font-medium">A reader</span>
-                  )}
-                  {r.rating != null && <Stars rating={r.rating} />}
-                  {r.status === "did_not_finish" && <Badge>Didn&apos;t finish</Badge>}
-                </div>
-                {(r.moods.length > 0 || r.pace) && (
-                  <p className="text-xs text-ink-faint first-letter:uppercase">{[...r.moods, r.pace && `${r.pace} pace`].filter(Boolean).join(" · ")}</p>
-                )}
-                {r.review &&
-                  (r.review_has_spoilers ? (
-                    <details className="text-sm text-ink-muted">
-                      <summary className="cursor-pointer text-ink-faint hover:text-ink">Contains spoilers. Show review</summary>
-                      <p className="mt-2 whitespace-pre-line">{displayText(r.review, filterProfanity)}</p>
-                    </details>
-                  ) : (
-                    <p className="text-sm whitespace-pre-line text-ink-muted">{displayText(r.review, filterProfanity)}</p>
-                  ))}
-                {r.review && (
-                  <div className="-ml-3">
-                    <ReportButton subjectType="user" subjectId={r.user_id} label="Report review" />
-                  </div>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </CardBody>
-    </Card>
-  );
-}
-
+/**
+ * One book. A compact header (cover beside the title, genres, rating, friends), then a card
+ * for where you are with it and what to do next, then everything else in one scroll: your
+ * people, about the book, what readers say, your copy, your reading log. The same layout as
+ * BookDetailView in the iPhone app.
+ */
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
-  const { was } = await searchParams;
+  const { was, rate } = await searchParams;
   const [page, timeZone, me, settings, chapterData, collections] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
@@ -145,234 +109,139 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
           timeZone,
         )
       : null;
-  const finish = estimate ? describeFinish(estimate, today) : null;
   const meetingDay = nextMeeting ? dayKey(nextMeeting.starts_at, timeZone) : null;
   const atMeeting = estimate && meetingDay && shelf ? projectedPercent(estimate, shelf.progress_percent, today, meetingDay) : null;
-  const meetingLabel = nextMeeting
-    ? new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(nextMeeting.starts_at))
+  const meetingNote = atMeeting == null ? null : atMeeting >= 100 ? "you'll have finished by then" : `you'll be about ${atMeeting}% in`;
+
+  const audioSeconds = chapterData.lists.audioSeconds;
+  const meta = [book.published_year, book.page_count && `${book.page_count.toLocaleString()} pages`, audioSeconds && `${formatDuration(audioSeconds)} audio`].filter(Boolean);
+  const span = shelf
+    ? readingSpan(
+        shelf.started_on,
+        shelf.finished_on,
+        events.map((e) => dayKey(e.created_at, timeZone)),
+      )
     : null;
+  const canSetKind = !!shelf && (!comic || (!comic.metron_series_id && comic.added_by_me));
+  const viewer: RacePerson | null = me ? { id: me.id, username: me.username, display_name: me.display_name, avatar_url: me.avatar_url } : null;
 
   return (
     <>
       <CoverBackdrop book={book} />
-      <div className="flex flex-col gap-6 pb-8 sm:flex-row sm:items-end">
-        <div className="flex w-32 flex-col items-center gap-1.5">
-          <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-32" priority />
-          {shelf && (
-            <Link href={`/books/${book.id}/cover`} className="text-xs font-medium text-ink-muted hover:text-ink">
-              Choose cover art
-            </Link>
-          )}
-        </div>
-        <div className="flex flex-col gap-2">
-          {comic && (
-            <div>
-              <Badge tone="accent">{COMIC_KIND_LABEL[comic.kind]}</Badge>
-            </div>
-          )}
-          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{book.title}</h1>
-          {book.subtitle && <p className="text-ink-muted">{book.subtitle}</p>}
-          <p className="text-ink-muted">
-            {[book.authors.join(", "), book.published_year, book.page_count && `${book.page_count} pages`]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {series && <SeriesLine series={series} comic={comic} />}
-          {clubReads.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {clubReads.map((cr) => (
-                <Link key={cr.id} href={`/clubs/${cr.club.id}`}>
-                  <Badge tone="accent">{cr.club.name}</Badge>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
+      <div className="mb-3 flex items-center justify-end gap-2">
+        <ShareLinkButton path={`/books/${book.id}`} title={book.title} />
+        {shelf && <MoreMenu shelf={shelf} book={book} comic={comic} canSetKind={canSetKind} />}
       </div>
 
-      {shelvedNotice && (
-        <Alert tone="success" className="mb-4">
-          {shelvedNotice}
-        </Alert>
-      )}
-      {!shelf ? (
-        <Card>
-          <CardBody>
-            <EmptyState
-              title="Not in your library"
-              action={<AddToLibrary bookId={book.id} />}
-            >
-              Add it to log your progress, however you&apos;re reading it, or to your history if you&apos;ve already read it.
-            </EmptyState>
-          </CardBody>
-        </Card>
-      ) : null}
-      {!shelf ? (
-        <div className="mt-6 flex flex-col gap-6">
-          <FriendsReviews reviews={reviews} filterProfanity={filterProfanity} />
-          <Suspense fallback={null}>
-            <WhatReadersSay bookId={book.id} />
-          </Suspense>
-        </div>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-          <div className="flex flex-col gap-6">
-            <Card id="log" className="scroll-mt-24">
-              <CardHeader>
-                <CardTitle>Your progress</CardTitle>
-                <Badge tone={shelf.status === "finished" ? "success" : "neutral"}>{STATUS_LABEL[shelf.status]}</Badge>
-              </CardHeader>
-              <CardBody className="flex flex-col gap-5">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-baseline justify-between text-sm">
-                    <span className="font-medium">{describeProgress(shelf.format, shelf.progress_percent)}</span>
-                    <span className="text-ink-faint">
-                      {shelf.started_on && `Started ${dateFmt.format(new Date(shelf.started_on))}`}
-                      {shelf.finished_on && ` · finished ${dateFmt.format(new Date(shelf.finished_on))}`}
-                    </span>
-                  </div>
-                  <ProgressBar value={shelf.progress_percent} label={`${book.title} progress`} />
-                  {estimate && (
-                    <p className="text-sm text-ink-muted">
-                      {estimate.remaining}
-                      {finish ? ` · ${finish}` : estimate.percentPerDay == null ? " · log a couple of times to see when you'll finish" : ""}
-                    </p>
-                  )}
-                  {nextMeeting && shelf.status === "reading" && (
-                    <p className="text-sm text-ink-muted">
-                      <Link href={`/clubs/${nextMeeting.club_id}/meetings/${nextMeeting.id}`} className="font-medium text-ink hover:text-accent">
-                        {nextMeeting.title}
-                      </Link>{" "}
-                      is {meetingLabel}.{" "}
-                      {atMeeting == null
-                        ? null
-                        : atMeeting >= 100
-                          ? "At your pace you'll have finished by then."
-                          : `At your pace you'll be about ${atMeeting}% through.`}
-                    </p>
-                  )}
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-28 lg:w-[23.5rem] lg:shrink-0">
+          <header className="flex items-start gap-4">
+            <Cover book={book} editable={!!shelf} />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              {comic ? (
+                <div>
+                  <Badge tone="accent">{COMIC_KIND_LABEL[comic.kind]}</Badge>
                 </div>
-                <ProgressLogger
-                  shelf={shelf}
-                  bookPageCount={book.page_count}
-                  progressUnit={settings.progress_unit}
-                  chapters={chapterData.chapters}
-                  bookAudioSeconds={chapterData.lists.audioSeconds}
-                  lastPage={events.find((e) => e.page != null)?.page ?? null}
-                />
-              </CardBody>
+              ) : (
+                // Holds its line while the genres load, so the title doesn't jump.
+                <Suspense fallback={<div className="h-7" />}>
+                  <HeroGenres bookId={book.id} />
+                </Suspense>
+              )}
+              <h1 className="font-display text-2xl leading-tight font-semibold tracking-tight [text-wrap:balance] sm:text-3xl">{book.title}</h1>
+              {book.subtitle && <p className="text-sm text-ink-muted">{book.subtitle}</p>}
+              {book.authors.length > 0 && <p className="text-[15px] text-ink-muted">{book.authors.join(", ")}</p>}
+              {meta.length > 0 && <p className="text-sm text-ink-faint">{meta.join(" · ")}</p>}
+              <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
+                <Suspense fallback={null}>
+                  <HeroRating bookId={book.id} />
+                </Suspense>
+                <Suspense fallback={null}>
+                  <HeroPeople bookId={book.id} />
+                </Suspense>
+              </div>
+            </div>
+          </header>
+
+          {shelvedNotice && <Alert tone="success">{shelvedNotice}</Alert>}
+
+          {shelf ? (
+            <StateCard
+              shelf={shelf}
+              book={book}
+              comic={comic}
+              estimate={estimate}
+              finish={estimate ? describeFinish(estimate, today) : null}
+              meeting={nextMeeting && shelf.status === "reading" ? { ...nextMeeting, day: meetingDay!, note: meetingNote, timeZone } : null}
+              span={span}
+              today={today}
+              lastEvent={events[0] ?? null}
+              audioSeconds={audioSeconds}
+              reviewOpen={rate != null}
+            >
+              <ProgressLogger
+                shelf={shelf}
+                bookPageCount={book.page_count}
+                progressUnit={settings.progress_unit}
+                chapters={chapterData.chapters}
+                bookAudioSeconds={audioSeconds}
+                lastPage={events.find((e) => e.page != null)?.page ?? null}
+              />
+            </StateCard>
+          ) : (
+            <Card className="flex flex-col items-center gap-3 p-5 text-center">
+              <AddToLibrary bookId={book.id} />
+              <p className="text-xs text-ink-faint">
+                Add it to log your progress, however you&apos;re reading it, or to your history if you&apos;ve already read it.
+              </p>
             </Card>
+          )}
+        </div>
 
-            <Card id="review" className="scroll-mt-24">
-              <CardHeader>
-                <CardTitle>{shelf.status === "finished" || shelf.status === "did_not_finish" ? "Your review" : "Rate it so far"}</CardTitle>
-                {shelf.rating != null && <span className="text-sm text-ink-muted">{formatStars(shelf.rating)}</span>}
-              </CardHeader>
-              <CardBody>
-                {shelf.status === "finished" || shelf.status === "did_not_finish" || shelf.rating != null || shelf.review ? (
-                  <ReviewForm shelfId={shelf.id} bookId={book.id} initial={shelf} offerRemoveBook={shelf.status === "finished"} />
-                ) : (
-                  <details>
-                    <summary className="cursor-pointer text-sm text-ink-muted hover:text-ink">
-                      You can rate and review once you finish, or now if you&apos;d like.
-                    </summary>
-                    <div className="mt-5">
-                      <ReviewForm shelfId={shelf.id} bookId={book.id} initial={shelf} />
-                    </div>
-                  </details>
-                )}
-              </CardBody>
-            </Card>
+        {/* Columns, not a grid: cards keep this order on a phone and pack tightly when there's room for two. */}
+        <div className="min-w-0 flex-1 gap-5 *:mb-5 *:break-inside-avoid min-[640px]:columns-2 lg:columns-1 xl:columns-2">
+          <Suspense fallback={<Card className="min-h-36 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+            <PeopleSection
+              bookId={book.id}
+              title={book.title}
+              clubReads={clubReads}
+              nextMeeting={nextMeeting}
+              meetingNote={meetingNote}
+              timeZone={timeZone}
+              reviews={reviews}
+              viewer={viewer}
+              filterProfanity={filterProfanity}
+            />
+          </Suspense>
 
-            <FriendsReviews reviews={reviews} filterProfanity={filterProfanity} />
+          <Suspense fallback={<Card className="min-h-48 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+            <AboutCard bookId={book.id} audioSeconds={audioSeconds} series={series ? <SeriesLine series={series} comic={comic} /> : undefined} />
+          </Suspense>
 
-            <Suspense fallback={null}>
-              <WhatReadersSay bookId={book.id} />
-            </Suspense>
+          <Suspense fallback={null}>
+            <WhatReadersSay bookId={book.id} id="readers" />
+          </Suspense>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>History</CardTitle>
-              </CardHeader>
-              <CardBody>
-                {events.length === 0 ? (
-                  <p className="text-sm text-ink-muted">Your log entries will show up here.</p>
-                ) : (
-                  <ol className="flex flex-col divide-y divide-line">
-                    {events.map((e) => (
-                      <li key={e.id} className="flex items-start justify-between gap-4 py-3">
-                        <div className="flex flex-col gap-0.5">
-                          <span className="text-sm font-medium">
-                            {describeEvent(e)}
-                            {(e.page != null || e.position_seconds != null) && (
-                              <span className="text-ink-faint"> · {Math.floor(e.percent)}%</span>
-                            )}
-                          </span>
-                          {e.chapter_label && <span className="text-xs text-ink-faint">{e.chapter_label}</span>}
-                          {e.note && <p className="text-sm text-ink-muted">{e.note}</p>}
-                        </div>
-                        <span className="flex items-center gap-1 text-xs text-ink-faint">
-                          <time dateTime={e.created_at}>{dateFmt.format(new Date(e.created_at))}</time>
-                          <form action={deleteProgressEventAction}>
-                            <input type="hidden" name="eventId" value={e.id} />
-                            <input type="hidden" name="bookId" value={book.id} />
-                            <Button type="submit" size="sm" variant="ghost" aria-label="Delete this entry">
-                              Undo
-                            </Button>
-                          </form>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </CardBody>
-            </Card>
-          </div>
+          {shelf && comic?.metron_series_id && comic.kind === "issue" && (
+            <Section title="Catch up on the run">
+              <CatchUpForm
+                bookId={book.id}
+                defaultThrough={series?.series_position != null && series.series_position > 1 ? Math.ceil(series.series_position) - 1 : null}
+              />
+              <p className="text-xs text-ink-faint">
+                Comic details from{" "}
+                <a href="https://metron.cloud" target="_blank" rel="noreferrer" className="underline">
+                  Metron
+                </a>
+                .
+              </p>
+            </Section>
+          )}
 
-          <div className="flex flex-col gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Spoiler shield</CardTitle>
-              </CardHeader>
-              <CardBody className="flex flex-col gap-3 text-sm text-ink-muted">
-                <p>
-                  {shelf.spoiler_shield
-                    ? "On. Club discussion past your position stays hidden until you catch up."
-                    : "Off. You'll see all club discussion for this book, including what's ahead of you."}
-                </p>
-                <form action={updateShelfAction}>
-                  <input type="hidden" name="shelfId" value={shelf.id} />
-                  <input type="hidden" name="bookId" value={book.id} />
-                  <input type="hidden" name="spoilerShield" value={shelf.spoiler_shield ? "off" : "on"} />
-                  <Button type="submit" size="sm" variant="secondary">
-                    {shelf.spoiler_shield ? "Turn off" : "Turn on"}
-                  </Button>
-                </form>
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Chapters</CardTitle>
-              </CardHeader>
-              <CardBody>
-                <ChaptersPanel
-                  bookId={book.id}
-                  searchHint={[book.title, book.authors[0]].filter(Boolean).join(" ")}
-                  lists={chapterData.lists}
-                  textSource={chapterData.textSource}
-                  audioSource={chapterData.audioSource}
-                  audibleAsin={chapterData.audibleAsin}
-                  totalPages={shelf.total_pages ?? book.page_count}
-                />
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Your shelves</CardTitle>
-              </CardHeader>
-              <CardBody className="flex flex-col gap-2">
+          {shelf && (
+            <Section title="Your copy">
+              <div className="flex flex-col gap-2">
+                <h3 className="text-xs font-medium tracking-wide text-ink-faint uppercase">Shelves</h3>
                 {collections.length === 0 && (
                   <p className="text-sm text-ink-muted">Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.</p>
                 )}
@@ -404,58 +273,424 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                   </ul>
                 )}
                 <NewShelfForm entryId={shelf.id} bookId={book.id} compact />
-              </CardBody>
-            </Card>
+              </div>
 
-            <ComicCard bookId={book.id} comic={comic} position={series?.series_position ?? null} />
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Library</CardTitle>
-              </CardHeader>
-              <CardBody className="flex flex-col gap-2">
-                {shelf.status === "finished" ? (
-                  <FinishedEarlierForm shelfId={shelf.id} bookId={book.id} label="Change finish date" current={shelf.finished_on} />
-                ) : (
-                  <>
-                    <form action={updateShelfAction}>
-                      <input type="hidden" name="shelfId" value={shelf.id} />
-                      <input type="hidden" name="bookId" value={book.id} />
-                      <input type="hidden" name="status" value="finished" />
-                      <input type="hidden" name="finishedWhen" value="today" />
-                      <Button type="submit" size="sm" variant="ghost" className="w-full justify-start">
-                        {comic?.kind === "issue" ? "Read it today" : "Finished it today"}
-                      </Button>
-                    </form>
-                    <FinishedEarlierForm shelfId={shelf.id} bookId={book.id} label="Read it before" current={null} />
-                  </>
-                )}
-                {(["reading", "want_to_read", "did_not_finish"] as const)
-                  .filter((s) => s !== shelf.status)
-                  .map((s) => (
-                    <form key={s} action={updateShelfAction}>
-                      <input type="hidden" name="shelfId" value={shelf.id} />
-                      <input type="hidden" name="bookId" value={book.id} />
-                      <input type="hidden" name="status" value={s} />
-                      <Button type="submit" size="sm" variant="ghost" className="w-full justify-start">
-                        Move to {STATUS_LABEL[s].toLowerCase()}
-                      </Button>
-                    </form>
-                  ))}
-                <SeriesFixForm shelf={shelf} book={book} />
-                <form action={removeFromShelfAction}>
+              <div className="flex flex-col divide-y divide-line border-t border-line">
+                <Link href={`/books/${book.id}/cover`} className="flex items-center justify-between gap-3 py-3 text-sm hover:text-accent">
+                  <span className="font-medium text-ink">Cover art</span>
+                  <span className="text-ink-faint">Choose ›</span>
+                </Link>
+                <form action={updateShelfAction} className="flex items-center justify-between gap-3 py-3">
                   <input type="hidden" name="shelfId" value={shelf.id} />
-                  <Button type="submit" size="sm" variant="ghost" className="w-full justify-start text-danger">
-                    Remove from library
+                  <input type="hidden" name="bookId" value={book.id} />
+                  <input type="hidden" name="spoilerShield" value={shelf.spoiler_shield ? "off" : "on"} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm font-medium text-ink">Spoiler shield</span>
+                    <span className="text-xs text-ink-faint">
+                      {shelf.spoiler_shield ? "Club discussion past your place stays hidden." : "Off. You see all club discussion, even what's ahead."}
+                    </span>
+                  </span>
+                  <Button type="submit" size="sm" variant="secondary" aria-pressed={shelf.spoiler_shield} className="shrink-0 whitespace-nowrap">
+                    {shelf.spoiler_shield ? "Turn off" : "Turn on"}
                   </Button>
                 </form>
-              </CardBody>
-            </Card>
-          </div>
+                <details className="group py-3">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm">
+                    <span className="font-medium text-ink">Chapters</span>
+                    <span className="text-ink-faint">
+                      {chapterData.chapters.length > 0 ? `${chapterData.chapters.length} ` : "Add "}
+                      <span className="inline-block transition-transform group-open:rotate-90">›</span>
+                    </span>
+                  </summary>
+                  <div className="pt-3">
+                    <ChaptersPanel
+                      bookId={book.id}
+                      searchHint={[book.title, book.authors[0]].filter(Boolean).join(" ")}
+                      lists={chapterData.lists}
+                      textSource={chapterData.textSource}
+                      audioSource={chapterData.audioSource}
+                      audibleAsin={chapterData.audibleAsin}
+                      totalPages={shelf.total_pages ?? book.page_count}
+                    />
+                  </div>
+                </details>
+              </div>
+            </Section>
+          )}
+
+          {shelf && (
+            <ReadingLog
+              events={events}
+              bookId={book.id}
+              summary={shelf.started_on ? `Started ${day(shelf.started_on, today)}` : null}
+            />
+          )}
         </div>
-      )}
+      </div>
     </>
   );
+}
+
+/** The cover; on a book of yours it opens "Choose cover art" (the pencil says so). */
+function Cover({ book, editable }: { book: BookRow; editable: boolean }) {
+  const cover = <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-28 sm:w-32" priority />;
+  if (!editable) return cover;
+  return (
+    <Link href={`/books/${book.id}/cover`} aria-label="Choose cover art" title="Choose cover art" className="group relative shrink-0">
+      {cover}
+      <span className="glass absolute -right-1.5 -bottom-1.5 grid size-7 place-items-center rounded-full bg-surface-raised text-ink-muted group-hover:text-ink">
+        <svg aria-hidden viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+        </svg>
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * Where you are with the book and the next thing to do: progress and the logger while you
+ * read it, the date and your rating once you've finished. Every format logs the same way.
+ */
+function StateCard({
+  shelf,
+  book,
+  comic,
+  estimate,
+  finish,
+  meeting,
+  span,
+  today,
+  lastEvent,
+  audioSeconds,
+  reviewOpen,
+  children,
+}: {
+  shelf: ShelfEntry;
+  book: BookRow;
+  comic: BookComic | null;
+  estimate: ReturnType<typeof estimateFinish> | null;
+  finish: string | null;
+  meeting: (NonNullable<BookPageData["nextMeeting"]> & { day: string; note: string | null; timeZone: string }) | null;
+  span: string | null;
+  today: string;
+  lastEvent: BookPageData["events"][number] | null;
+  audioSeconds: number | null;
+  reviewOpen: boolean;
+  /** The logging form. */
+  children: React.ReactNode;
+}) {
+  const status = shelf.status;
+  const done = status === "finished" || status === "did_not_finish";
+  const percent = Math.floor(shelf.progress_percent);
+  const totalPages = shelf.total_pages ?? book.page_count;
+  const totalSeconds = shelf.total_seconds ?? audioSeconds;
+  const place =
+    lastEvent?.page != null && totalPages
+      ? `Page ${lastEvent.page} of ${totalPages}`
+      : lastEvent?.position_seconds != null && totalSeconds
+        ? `${formatDuration(lastEvent.position_seconds)} of ${formatDuration(totalSeconds)}`
+        : shelf.format === "audiobook"
+          ? "listened"
+          : "read";
+  const ids = (
+    <>
+      <input type="hidden" name="shelfId" value={shelf.id} />
+      <input type="hidden" name="bookId" value={book.id} />
+    </>
+  );
+  const statusMenu = <StatusMenu shelf={shelf} bookId={book.id} issue={comic?.kind === "issue"} />;
+  const showReview = done || shelf.rating != null || !!shelf.review || reviewOpen;
+
+  return (
+    <Card id="log" className="flex scroll-mt-24 flex-col gap-4 p-5">
+      {status === "reading" && (
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-start justify-between gap-3">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-display text-4xl leading-none font-semibold tracking-tight text-ink">{percent}%</span>
+              <span className="text-sm whitespace-nowrap text-ink-muted">{place}</span>
+            </p>
+            {statusMenu}
+          </div>
+          <ProgressBar value={shelf.progress_percent} label={`${book.title} progress`} className="h-2" />
+          {estimate && (
+            <p className="text-sm text-ink-muted">
+              {estimate.remaining}
+              {finish ? ` · ${finish}` : estimate.percentPerDay == null ? " · log a couple of times to see when you'll finish" : ""}
+            </p>
+          )}
+          {meeting && (
+            <p className="text-sm text-ink-muted">
+              <Link href={`/clubs/${meeting.club_id}/meetings/${meeting.id}`} className="font-medium text-ink hover:text-accent">
+                {meeting.title}
+              </Link>{" "}
+              is {new Intl.DateTimeFormat("en-US", { timeZone: meeting.timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(meeting.starts_at))}
+              {meeting.note ? `. At your pace ${meeting.note}.` : "."}
+            </p>
+          )}
+        </div>
+      )}
+
+      {status === "want_to_read" && (
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <p className="font-display text-xl font-semibold tracking-tight text-ink">On your list</p>
+            <p className="text-sm text-ink-muted">{shelf.progress_percent > 0 ? describeProgress(shelf.format, shelf.progress_percent) : "Start it whenever you're ready."}</p>
+          </div>
+          {statusMenu}
+        </div>
+      )}
+
+      {done && (
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              aria-hidden
+              className={cn("mt-0.5 grid size-9 shrink-0 place-items-center rounded-full", status === "finished" ? "bg-success-soft text-success" : "bg-surface-sunken text-ink-muted")}
+            >
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={status === "finished" ? "M5 12.5l4.5 4.5L19 7.5" : "M6 12h12"} />
+              </svg>
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <p className="font-display text-xl leading-tight font-semibold tracking-tight text-ink">
+                {status === "finished" ? (shelf.finished_on ? `Finished ${day(shelf.finished_on, today)}` : "Finished") : "Didn't finish"}
+              </p>
+              <p className="text-sm text-ink-muted">
+                {status === "finished" ? (span ?? (comic?.kind === "issue" ? "Read" : "In your read books")) : percent > 0 ? `Stopped at ${percent}%` : "Set aside"}
+              </p>
+            </div>
+          </div>
+          {statusMenu}
+        </div>
+      )}
+
+      {showReview && (
+        <ReviewPanel
+          key={`${shelf.rating}-${shelf.review ?? ""}-${shelf.moods.join()}-${shelf.pace ?? ""}`}
+          shelfId={shelf.id}
+          bookId={book.id}
+          initial={shelf}
+          finished={status === "finished"}
+          startOpen={reviewOpen}
+        />
+      )}
+
+      <LogPanel
+        variant={status === "reading" ? "primary" : "secondary"}
+        button={!done}
+        actions={
+          status === "reading" ? (
+            <form action={updateShelfAction}>
+              {ids}
+              <input type="hidden" name="status" value="finished" />
+              <Button type="submit" variant="secondary">
+                {comic?.kind === "issue" ? "I read it" : "I finished it"}
+              </Button>
+            </form>
+          ) : status === "want_to_read" ? (
+            <form action={updateShelfAction} className="order-first">
+              {ids}
+              <input type="hidden" name="status" value="reading" />
+              <Button type="submit">Start reading</Button>
+            </form>
+          ) : null
+        }
+      >
+        {children}
+      </LogPanel>
+    </Card>
+  );
+}
+
+/** The status chip: move the book between Reading, Want to read, Finished and Did not finish. */
+function StatusMenu({ shelf, bookId, issue }: { shelf: ShelfEntry; bookId: string; issue: boolean }) {
+  const ids = (
+    <>
+      <input type="hidden" name="shelfId" value={shelf.id} />
+      <input type="hidden" name="bookId" value={bookId} />
+    </>
+  );
+  return (
+    <Popover
+      ariaLabel={`Status: ${STATUS_LABEL[shelf.status]}. Change`}
+      buttonClassName={cn(chip, "shrink-0")}
+      label={
+        <>
+          {STATUS_LABEL[shelf.status]}
+          <span aria-hidden className="text-ink-faint">
+            ▾
+          </span>
+        </>
+      }
+    >
+      {(["reading", "want_to_read"] as const)
+        .filter((s) => s !== shelf.status)
+        .map((s) => (
+          <form key={s} action={updateShelfAction}>
+            {ids}
+            <input type="hidden" name="status" value={s} />
+            <PendingButton type="submit" className={menuItem}>
+              {s === "reading" ? (shelf.status === "finished" ? "Reading it again" : "Reading now") : "Want to read"}
+            </PendingButton>
+          </form>
+        ))}
+      {shelf.status === "finished" ? (
+        <FinishedEarlierForm shelfId={shelf.id} bookId={bookId} label="Change finish date" current={shelf.finished_on} />
+      ) : (
+        <>
+          <form action={updateShelfAction}>
+            {ids}
+            <input type="hidden" name="status" value="finished" />
+            <input type="hidden" name="finishedWhen" value="today" />
+            <PendingButton type="submit" className={menuItem}>
+              {issue ? "Read it today" : "Finished it today"}
+            </PendingButton>
+          </form>
+          <FinishedEarlierForm shelfId={shelf.id} bookId={bookId} label={issue ? "Read it before…" : "Finished it before…"} current={null} />
+        </>
+      )}
+      {shelf.status !== "did_not_finish" && (
+        <form action={updateShelfAction}>
+          {ids}
+          <input type="hidden" name="status" value="did_not_finish" />
+          <PendingButton type="submit" className={menuItem}>
+            Did not finish
+          </PendingButton>
+        </form>
+      )}
+    </Popover>
+  );
+}
+
+/** The ••• menu: the things you do to a book once in a while. */
+function MoreMenu({ shelf, book, comic, canSetKind }: { shelf: ShelfEntry; book: BookRow; comic: BookComic | null; canSetKind: boolean }) {
+  const done = shelf.status === "finished" || shelf.status === "did_not_finish";
+  return (
+    <Popover
+      ariaLabel="More for this book"
+      closeOnSubmit={false}
+      buttonClassName="glass grid size-8 place-items-center rounded-full text-ink hover:border-line-strong hover:bg-surface-sunken"
+      label={
+        <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="currentColor">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
+      }
+    >
+      <Link href={`/books/${book.id}/cover`} className={menuItem}>
+        Choose cover art
+      </Link>
+      {done && (
+        <a href="#log" className={menuItem}>
+          Log progress
+        </a>
+      )}
+      {!done && shelf.rating == null && !shelf.review && (
+        <Link href={`/books/${book.id}?rate=1#review`} className={menuItem}>
+          Rate or review
+        </Link>
+      )}
+      <SeriesFixForm shelf={shelf} book={book} />
+      {canSetKind && <ComicKindForm bookId={book.id} comic={comic} />}
+      <details className="group rounded-lg">
+        <summary className={cn(menuItem, "cursor-pointer list-none text-danger")}>Remove from library…</summary>
+        <form action={removeFromShelfAction} className="flex flex-col gap-2 px-3 pt-1 pb-2">
+          <input type="hidden" name="shelfId" value={shelf.id} />
+          <p className="text-xs text-ink-muted">This takes it off your shelves and deletes your log, rating and review for it.</p>
+          <Button type="submit" size="sm" variant="danger">
+            Remove it
+          </Button>
+        </form>
+      </details>
+    </Popover>
+  );
+}
+
+/** Say that a book is a comic, and which kind (any book: a graphic novel found by ISBN, say). */
+function ComicKindForm({ bookId, comic }: { bookId: string; comic: BookComic | null }) {
+  return (
+    <details className="group rounded-lg">
+      <summary className={cn(menuItem, "cursor-pointer list-none")}>{comic ? "Kind of comic…" : "Mark as a comic…"}</summary>
+      <form action={setComicKindAction} className="flex flex-wrap items-center gap-2 px-3 pt-1 pb-2">
+        <input type="hidden" name="bookId" value={bookId} />
+        <select
+          name="kind"
+          defaultValue={comic?.kind ?? "graphic_novel"}
+          aria-label="Kind of comic"
+          className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink"
+        >
+          {COMIC_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {COMIC_KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
+        <Button type="submit" size="sm" variant="secondary">
+          Save
+        </Button>
+      </form>
+    </details>
+  );
+}
+
+/**
+ * "With your people", loaded after the page: which of your clubs are on this book (their
+ * meeting, where everyone is, new discussion) and the friends and clubmates who have it.
+ */
+async function PeopleSection({
+  bookId,
+  title,
+  clubReads,
+  nextMeeting,
+  meetingNote,
+  timeZone,
+  reviews,
+  viewer,
+  filterProfanity,
+}: {
+  bookId: string;
+  title: string;
+  clubReads: BookPageData["clubReads"];
+  nextMeeting: BookPageData["nextMeeting"];
+  meetingNote: string | null;
+  timeZone: string;
+  reviews: BookPageData["reviews"];
+  viewer: RacePerson | null;
+  filterProfanity: boolean;
+}) {
+  const current = clubReads.filter((cr) => cr.status === "current");
+  const [people, cards, races] = await Promise.all([
+    getBookPeople(bookId),
+    // New comments and the meeting come with the club cards; without them the card still works.
+    current.length > 0 ? getClubCards().catch(() => new Map() as Awaited<ReturnType<typeof getClubCards>>) : null,
+    Promise.all(current.map((cr) => getClubRace(cr.id).catch(() => []))),
+  ]);
+  const meetingFmt = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" });
+  const order = ["current", "upcoming", "finished"];
+  const clubs: ClubContext[] = clubReads
+    .map((cr) => {
+      const card = cards?.get(cr.club.id);
+      const mine = card?.clubBookId === cr.id ? card : null;
+      const meeting =
+        nextMeeting?.club_id === cr.club.id
+          ? { id: nextMeeting.id, label: meetingFmt.format(new Date(nextMeeting.starts_at)), note: meetingNote }
+          : mine?.meeting
+            ? { id: mine.meeting.id, label: meetingFmt.format(new Date(mine.meeting.startsAt)), note: null }
+            : null;
+      return {
+        clubBookId: cr.id,
+        clubId: cr.club.id,
+        clubName: cr.club.name,
+        status: cr.status,
+        newComments: mine?.newComments ?? 0,
+        meeting: cr.status === "finished" ? null : meeting,
+        race: races[current.indexOf(cr)] ?? [],
+      };
+    })
+    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  return <PeopleCard bookId={bookId} title={title} clubs={clubs} people={people} reviews={reviews} viewer={viewer} filterProfanity={filterProfanity} />;
 }
 
 /**
@@ -475,9 +710,7 @@ function FinishedEarlierForm({
 }) {
   return (
     <details className="group rounded-xl">
-      <summary className="flex h-9 cursor-pointer list-none items-center rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-sunken">
-        {label}
-      </summary>
+      <summary className={cn(menuItem, "cursor-pointer list-none")}>{label}</summary>
       <form action={updateShelfAction} className="mt-2 flex flex-col gap-2 px-3 pb-2">
         <input type="hidden" name="shelfId" value={shelfId} />
         <input type="hidden" name="bookId" value={bookId} />
@@ -516,9 +749,7 @@ function SeriesFixForm({ shelf, book }: { shelf: ShelfEntry; book: BookRow }) {
   );
   return (
     <details className="group rounded-xl">
-      <summary className="flex h-9 cursor-pointer list-none items-center rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-sunken">
-        Series…
-      </summary>
+      <summary className={cn(menuItem, "cursor-pointer list-none")}>Series…</summary>
       <div className="mt-2 flex flex-col gap-3 px-3 pb-2">
         <p className="text-sm text-ink-muted">{current}</p>
         <form action={setSeriesAction} className="flex flex-col gap-2">
@@ -567,56 +798,6 @@ function todayIso() {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
-}
-
-/**
- * Comic details: catching up on the run (issues from Metron), and saying what kind of
- * comic a book is (any book: a graphic novel found by ISBN, say).
- */
-function ComicCard({ bookId, comic, position }: { bookId: string; comic: BookComic | null; position: number | null }) {
-  const canSetKind = !comic || (!comic.metron_series_id && comic.added_by_me);
-  if (!comic?.metron_series_id && !canSetKind) return null;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{comic ? "Comic" : "Is it a comic?"}</CardTitle>
-      </CardHeader>
-      <CardBody className="flex flex-col gap-4">
-        {comic?.metron_series_id && comic.kind === "issue" && (
-          <CatchUpForm bookId={bookId} defaultThrough={position != null && position > 1 ? Math.ceil(position) - 1 : null} />
-        )}
-        {canSetKind && (
-          <form action={setComicKindAction} className="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="bookId" value={bookId} />
-            <select
-              name="kind"
-              defaultValue={comic?.kind ?? "graphic_novel"}
-              aria-label="Kind of comic"
-              className="h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink"
-            >
-              {COMIC_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {COMIC_KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-            <Button type="submit" size="sm" variant="secondary">
-              {comic ? "Change" : "Mark as comic"}
-            </Button>
-          </form>
-        )}
-        {comic?.metron_series_id && (
-          <p className="text-xs text-ink-muted">
-            Comic details from{" "}
-            <a href="https://metron.cloud" target="_blank" rel="noreferrer" className="underline">
-              Metron
-            </a>
-            .
-          </p>
-        )}
-      </CardBody>
-    </Card>
-  );
 }
 
 function SeriesLine({ series, comic }: { series: BookSeries; comic: BookComic | null }) {
