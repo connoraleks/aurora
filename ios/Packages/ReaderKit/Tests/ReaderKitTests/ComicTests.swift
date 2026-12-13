@@ -253,6 +253,23 @@ final class ComicTests: XCTestCase {
         XCTAssertEqual(ComicPanels.detect(in: try page(panels: [])), [])
     }
 
+    func testFindsPanelsAcrossThinGutters() throws {
+        // Scans often have gutters well under 1% of the page's height: 6 of 900 here.
+        let top = CGRect(x: 20, y: 20, width: 560, height: 280)
+        let middle = CGRect(x: 20, y: 306, width: 560, height: 280)
+        let bottom = CGRect(x: 20, y: 592, width: 560, height: 288)
+        let found = ComicPanels.detect(in: try page(panels: [top, middle, bottom]))
+        XCTAssertEqual(found.count, 3)
+    }
+
+    func testCreditsPagesAreNotPanels() throws {
+        // Decorative strips down the sides and a logo: most of the page is in no box.
+        let left = CGRect(x: 30, y: 30, width: 80, height: 840)
+        let right = CGRect(x: 490, y: 30, width: 80, height: 840)
+        let logo = CGRect(x: 270, y: 150, width: 60, height: 60)
+        XCTAssertEqual(ComicPanels.detect(in: try page(panels: [left, right, logo])), [])
+    }
+
     func testIgnoresPageNumbersAndSpecks() throws {
         let top = CGRect(x: 30, y: 30, width: 540, height: 400)
         let bottom = CGRect(x: 30, y: 450, width: 540, height: 390)

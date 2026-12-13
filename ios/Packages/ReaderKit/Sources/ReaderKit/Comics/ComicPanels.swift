@@ -15,8 +15,13 @@ public enum ComicPanels {
         guard let page = Raster(image) else { return [] }
         var found: [Box] = []
         split(Box(x0: 0, y0: 0, x1: page.width, y1: page.height), in: page, rightToLeft: rightToLeft, depth: 0, into: &found)
-        // One panel is just the page; dozens means text or noise, not panels.
-        guard found.count >= 2, found.count <= 16 else { return [] }
+        // Small boxes are stray art outside the panels (a figure in the margin, a logo).
+        let pageArea = page.width * page.height
+        found = found.filter { $0.width * $0.height * 40 >= pageArea }
+        // One panel is just the page; dozens means text or noise, not panels; and panels
+        // that leave most of the page out mean a text or credits page, not a comic page.
+        let covered = found.reduce(0) { $0 + $1.width * $1.height }
+        guard found.count >= 2, found.count <= 16, covered * 2 >= pageArea else { return [] }
         let pad = 2
         return found.map { box in
             let x0 = max(0, box.x0 - pad), y0 = max(0, box.y0 - pad)
@@ -84,7 +89,8 @@ public enum ComicPanels {
 
         init?(_ image: CGImage) {
             guard image.width >= 16, image.height >= 16 else { return nil }
-            let longest = 480
+            // Big enough that a scan's gutters (often under 1% of the page's width) survive.
+            let longest = 960
             let scale = Double(longest) / Double(max(image.width, image.height))
             let width = max(16, Int((Double(image.width) * scale).rounded()))
             let height = max(16, Int((Double(image.height) * scale).rounded()))
@@ -126,7 +132,7 @@ public enum ComicPanels {
             self.width = width
             self.height = height
             self.totals = totals
-            minGutter = max(3, longest / 120)
+            minGutter = max(3, longest / 300)
         }
 
         /// Non-background pixels in the box.
