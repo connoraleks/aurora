@@ -210,6 +210,24 @@ struct WidgetSnapshot: Codable, Equatable {
         return short.isEmpty ? title.trimmingCharacters(in: .whitespacesAndNewlines) : short
     }
 
+    /// The spine title, then shorter and shorter forms that still end on a whole word, for spines
+    /// too short for all of it: "Tress of the Emerald Sea", "Tress of the Emerald", "Tress".
+    /// A form never ends on a small word ("The Way of") and is never a small word alone ("The").
+    static func spineTitles(_ title: String) -> [String] {
+        let small: Set<String> = ["a", "an", "the", "of", "and", "in", "on", "to", "for", "at", "by", "with", "from", "or", "&"]
+        let full = spineTitle(title)
+        var words = full.split(separator: " ").map(String.init)
+        var forms = [full]
+        while words.count > 1 {
+            words.removeLast()
+            while words.count > 1, let last = words.last, small.contains(last.lowercased()) { words.removeLast() }
+            if words.count == 1, small.contains(words[0].lowercased()) { break }
+            let form = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:-–—"))
+            if !form.isEmpty, form != forms.last { forms.append(form) }
+        }
+        return forms
+    }
+
     /// How light a "#RRGGBB" colour is, 0 (black) to 1 (white), as the eye sees it (WCAG relative
     /// luminance). Nil when the text isn't a colour. Picks dark or light lettering for a spine.
     static func luminance(hex: String?) -> Double? {

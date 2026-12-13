@@ -244,7 +244,7 @@ enum Samples {
         ("Babel: Or the Necessity of Violence", "#22252B"), ("Doctor Sleep", "#5B1A1A"), ("The Way of Kings", "#3C5A8C"),
         ("Mistborn: The Final Empire", "#8A8F98"), ("Red Rising", "#A3201D"), ("Neuromancer", "#2A9D8F"),
         ("Station Eleven", "#1F3A5F"), ("The Martian", "#D2552B"), ("Klara and the Sun", "#E9D8A6"),
-        ("Tress of the Emerald Sea", "#1E6B52"), ("Saltwater Hymns", nil),
+        ("Tress of the Emerald Sea", "#1E6B52"), ("Fern Country", nil),
     ].map { WidgetSnapshot.Spine(title: $0.0, tint: $0.1) }
 
     /// Three books in, with most of the goal still to go.

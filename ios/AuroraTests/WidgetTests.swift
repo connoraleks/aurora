@@ -156,6 +156,16 @@ final class WidgetSpineTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot.spineTitle(": A Memoir"), ": A Memoir")
     }
 
+    func testShorterFormsEndOnAWholeWordAndNeverOnASmallOne() {
+        XCTAssertEqual(WidgetSnapshot.spineTitles("Tress of the Emerald Sea"), ["Tress of the Emerald Sea", "Tress of the Emerald", "Tress"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("The Way of Kings"), ["The Way of Kings", "The Way"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("The Dungeon Anarchist's Cookbook"),
+                       ["The Dungeon Anarchist's Cookbook", "The Dungeon Anarchist's", "The Dungeon"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("Mistborn: The Final Empire"), ["Mistborn"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("The Martian"), ["The Martian"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("Eleanor, Park and Me"), ["Eleanor, Park and Me", "Eleanor, Park", "Eleanor"])
+    }
+
     func testLuminanceTellsPaleCoversFromDarkOnes() {
         XCTAssertEqual(WidgetSnapshot.luminance(hex: "#000000") ?? -1, 0, accuracy: 0.001)
         XCTAssertEqual(WidgetSnapshot.luminance(hex: "#FFFFFF") ?? -1, 1, accuracy: 0.001)

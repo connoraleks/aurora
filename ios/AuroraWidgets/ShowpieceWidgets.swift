@@ -206,7 +206,7 @@ private enum ShelfItem {
                 .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
                 .widgetAccentable()
                 // The title goes on after the accent, so a tinted Home Screen keeps it readable.
-                .overlay { SpineTitle(text: spine.spineTitle, tint: spine.tint) }
+                .overlay { SpineTitle(title: spine.title, tint: spine.tint) }
                 .frame(width: CGFloat(12 + seed % 5), height: nil)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.top, CGFloat(seed % 4) * 4)
@@ -215,7 +215,7 @@ private enum ShelfItem {
         case .reading(let book):
             RoundedRectangle(cornerRadius: 2)
                 .fill(book.tintColor)
-                .overlay { SpineTitle(text: WidgetSnapshot.spineTitle(book.title), tint: book.tint) }
+                .overlay { SpineTitle(title: book.title, tint: book.tint) }
                 .overlay(alignment: .top) {
                     Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -8)
                 }
@@ -223,6 +223,11 @@ private enum ShelfItem {
                 .padding(.top, 6)
                 .rotationEffect(.degrees(10), anchor: .bottomLeading)
                 .padding(.leading, 6)
+                // Room for the lean, and drawn over the outlines after it, so nothing crosses its title.
+                .padding(.trailing, 10)
+                .zIndex(1)
+                .accessibilityElement()
+                .accessibilityLabel("Reading now: \(book.title)")
         case .empty:
             RoundedRectangle(cornerRadius: 2)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
@@ -233,11 +238,11 @@ private enum ShelfItem {
     }
 }
 
-/// A book's title printed down its spine, top to bottom, in small serif capitals-and-lowercase
-/// like a real spine: cream on dark covers, near-black on pale ones. Long titles shrink a little,
-/// then end in an ellipsis.
+/// A book's title printed down its spine, top to bottom, in small serif lettering like a real
+/// spine: cream on dark covers, near-black on pale ones. A title too long for its spine is set a
+/// little smaller, then loses words from the end ("Tress of the Emerald"), and only then is cut.
 private struct SpineTitle: View {
-    let text: String
+    let title: String
     /// The spine's colour, "#RRGGBB" (nil for the stand-in colour, which is always dark enough).
     let tint: String?
 
@@ -251,19 +256,29 @@ private struct SpineTitle: View {
     }
 
     var body: some View {
+        let forms = WidgetSnapshot.spineTitles(title)
         GeometryReader { geo in
+            let size = min(8, max(7, geo.size.width * 0.56))
             // Laid out sideways at the spine's length, then turned; it starts under the top band.
-            Text(text)
-                .font(.system(size: min(8.5, max(6.5, geo.size.width * 0.56)), weight: .semibold, design: .serif))
-                .foregroundStyle(ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(width: max(0, geo.size.height - 18), alignment: .leading)
-                .rotationEffect(.degrees(90))
-                .frame(width: geo.size.width, height: geo.size.height)
-                .offset(x: -0.5, y: 3.5)
+            ViewThatFits(in: .horizontal) {
+                ForEach(Array(forms.enumerated()), id: \.offset) { _, form in
+                    Text(form).font(Self.font(size)).fixedSize()
+                    Text(form).font(Self.font(size * 0.88)).fixedSize()
+                }
+                Text(forms.last ?? title).font(Self.font(size * 0.88))
+            }
+            .foregroundStyle(ink)
+            .lineLimit(1)
+            .frame(width: max(0, geo.size.height - 18), alignment: .leading)
+            .rotationEffect(.degrees(90))
+            .frame(width: geo.size.width, height: geo.size.height)
+            .offset(x: -0.5, y: 3.5)
         }
         .accessibilityHidden(true)
+    }
+
+    private static func font(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .semibold, design: .serif)
     }
 }
 
