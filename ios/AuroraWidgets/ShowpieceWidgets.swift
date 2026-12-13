@@ -268,14 +268,14 @@ private struct SpineTitle: View {
 
     var body: some View {
         let forms = WidgetSnapshot.spineTitles(title)
+        // One flat list, each form at each size: ViewThatFits needs every choice to have its own id.
+        let choices = forms.flatMap { form in Self.steps.map { (form: form, step: $0) } }
         GeometryReader { geo in
             let size = min(8, max(7, geo.size.width * 0.56))
             // Laid out sideways at the spine's length, then turned; it starts under the top band.
             ViewThatFits(in: .horizontal) {
-                ForEach(Array(forms.enumerated()), id: \.offset) { _, form in
-                    ForEach(Self.steps, id: \.self) { step in
-                        Text(form).font(Self.font(size * step)).fixedSize()
-                    }
+                ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
+                    Text(choice.form).font(Self.font(size * choice.step)).fixedSize()
                 }
                 Text(forms.last ?? title).font(Self.font(size * (Self.steps.last ?? 1)))
             }
