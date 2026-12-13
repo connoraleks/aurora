@@ -12,7 +12,8 @@ import {
 
 /**
  * Metron (https://metron.cloud), the open comic database, for single issues and their
- * series. Needs METRON_API_TOKEN (from a free metron.cloud account's settings page).
+ * series. Needs a free metron.cloud account: METRON_USERNAME + METRON_PASSWORD, or an API
+ * token from https://metron.cloud/accounts/tokens/ in METRON_API_TOKEN (Metron takes either).
  * Metron allows 20 requests a minute and 5,000 a day per account, shared by every reader,
  * so identical requests are cached for a day and each issue is saved in our own books
  * table the first time someone adds it.
@@ -30,18 +31,28 @@ export class MetronError extends Error {
   }
 }
 
+/** The Authorization header for Metron: an API token, else the account's username and password. */
+function authorization(): string | null {
+  const token = process.env.METRON_API_TOKEN?.trim();
+  if (token) return `Bearer ${token}`;
+  const user = process.env.METRON_USERNAME?.trim();
+  const password = process.env.METRON_PASSWORD;
+  if (user && password) return `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
+  return null;
+}
+
 export function metronConfigured(): boolean {
-  return !!process.env.METRON_API_TOKEN;
+  return authorization() != null;
 }
 
 async function getJson(path: string): Promise<unknown> {
-  const token = process.env.METRON_API_TOKEN;
-  if (!token) throw new MetronError("Comic search isn't set up yet.", "not_configured");
+  const auth = authorization();
+  if (!auth) throw new MetronError("Comic search isn't set up yet.", "not_configured");
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: "application/json", Authorization: `Bearer ${token}`, "User-Agent": "BookWorms/1.0 (reading app)" },
+      headers: { Accept: "application/json", Authorization: auth, "User-Agent": "BookWorms/1.0 (reading app)" },
       next: { revalidate: 86_400 },
     });
   } catch {
