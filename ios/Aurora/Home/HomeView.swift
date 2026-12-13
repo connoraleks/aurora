@@ -89,8 +89,9 @@ struct HomeView: View {
             }
             .socialDestinations(api: api)
             .refreshable {
-                await shelf.refresh()
-                await loadSocial()
+                async let social: Void = loadSocial()
+                await shelf.refreshEverything()
+                await social
             }
             .task { await shelf.load() }
             .task { await loadSocial() }

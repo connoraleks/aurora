@@ -56,8 +56,8 @@ struct FinishDateSheet: View {
         Task {
             do {
                 try await api.finishEarlier(shelfEntryId: entry.id, day: day)
-                await onSaved()
                 dismiss()
+                await onSaved()
             } catch {
                 self.error = "Couldn't save. \(error.localizedDescription)"
             }

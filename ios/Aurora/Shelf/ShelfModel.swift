@@ -23,12 +23,19 @@ final class ShelfModel {
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var loadedAt: Date?
-    /// Bumps after every finished load (shelf and stats), so views can react once both are in.
+    /// Bumps when a load has your books in, so views can react. Stats follow: see settledVersion.
     private(set) var version = 0
+    /// Bumps once a load's slower extras (stats, automatic stack names) are in too.
+    private(set) var settledVersion = 0
 
     @ObservationIgnored private let api: AuroraAPI
     /// When the shelf's covers were last checked for wrong editions (once per launch is plenty).
     @ObservationIgnored private var coversCheckedAt: Date?
+    /// Counts loads and on-screen changes, so an answer that was asked for before a newer
+    /// one (or before a change shown ahead of its save) never overwrites it.
+    @ObservationIgnored private var loadGeneration = 0
+    /// The newest load's stats, still on their way.
+    @ObservationIgnored private var settling: Task<Void, Never>?
 
     init(api: AuroraAPI) {
         self.api = api
@@ -43,47 +50,85 @@ final class ShelfModel {
     func entry(id: UUID) -> ShelfEntry? { entries.first { $0.id == id } }
     func entry(bookId: UUID) -> ShelfEntry? { entries.first { $0.bookId == bookId } }
 
-    /// Loads everything; stats failures don't block the shelf.
+    /// Loads everything. Your books show as soon as they are in: one round of requests
+    /// straight to the database. Stats and automatic stack names go through the website,
+    /// which is slower, so they follow without holding up the shelf, a save or a sheet.
     func load(force: Bool = false) async {
         if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < 60 { return }
+        loadGeneration += 1
+        let generation = loadGeneration
         isLoading = entries.isEmpty
-        var didLoadShelf = false
         error = nil
+        let api = self.api
+        let lateStats = Task { try? await api.stats() }
+        let lateNames = Task { try? await api.automaticStackNames() }
         async let shelf = api.shelf()
         async let profile = api.myProfile()
-        async let stats = api.stats()
         async let collections = api.myCollections()
         async let order = api.libraryOrder()
         async let stacks = api.stacks()
+
+        let loaded: (entries: [ShelfEntry], me: ProfileSummary?)?
+        var failure: String?
         do {
-            entries = try await shelf
-            Perf.mark("shelf.rows")
-            let me = try await profile
-            if let name = me?.displayName.split(separator: " ").first { firstName = String(name) }
-            username = me?.username
-            displayName = me?.displayName
-            avatarUrl = me?.avatarUrl
+            loaded = (entries: try await shelf, me: try await profile)
+        } catch {
+            loaded = nil
+            failure = "Couldn't load your library. \(error.localizedDescription)"
+        }
+        // Before the custom shelves, Library order or stacks migrations these fail; carry on without.
+        let freshCollections = try? await collections
+        let freshOrder = try? await order
+        let freshStacks = try? await stacks
+        // A newer load, or a change shown ahead of its save, is in charge now.
+        guard generation == loadGeneration else {
+            lateStats.cancel()
+            lateNames.cancel()
+            return
+        }
+        // Everything at once, so the Library draws the new state in one pass.
+        if let loaded {
+            entries = loaded.entries
+            if let name = loaded.me?.displayName.split(separator: " ").first { firstName = String(name) }
+            username = loaded.me?.username
+            displayName = loaded.me?.displayName
+            avatarUrl = loaded.me?.avatarUrl
             loadedAt = Date()
             refreshCoversIfNeeded()
-            didLoadShelf = true
-        } catch {
-            self.error = "Couldn't load your library. \(error.localizedDescription)"
         }
-        // Before the custom shelves migration is deployed this fails; carry on without them.
-        self.collections = (try? await collections) ?? self.collections
-        // Likewise before the Library order migration.
-        self.libraryOrder = (try? await order) ?? self.libraryOrder
-        // And before the stacks migration.
-        if let stacks = try? await stacks {
-            stackNames = stacks.names
-            stackOf = stacks.stackOf
+        error = failure
+        self.collections = freshCollections ?? self.collections
+        libraryOrder = freshOrder ?? libraryOrder
+        if let freshStacks {
+            stackNames = freshStacks.names
+            stackOf = freshStacks.stackOf
         }
-        // Keep the last stats on a failed refresh (offline) rather than blanking them.
-        if let fresh = try? await stats { self.stats = fresh }
         isLoading = false
         version += 1
-        Perf.mark("shelf.settled")
+        Perf.mark("shelf.rows")
+        let didLoadShelf = loaded != nil
         if didLoadShelf { saveSnapshot() }
+
+        // Stacks not renamed by hand are named by the website (series, looked up if missing).
+        // The stored names above are already right unless a stack is brand new.
+        Task { [weak self] in
+            guard let names = await lateNames.value, let self, generation == self.loadGeneration else { return }
+            var changed = false
+            for (id, name) in names where self.stackNames[id] != nil && self.stackNames[id] != name {
+                self.stackNames[id] = name
+                changed = true
+            }
+            if changed, didLoadShelf { self.saveSnapshot() }
+        }
+        settling = Task { [weak self] in
+            let fresh = await lateStats.value
+            guard let self, generation == self.loadGeneration else { return }
+            // Keep the last stats on a failed refresh (offline) rather than blanking them.
+            if let fresh { self.stats = fresh }
+            self.settledVersion += 1
+            Perf.mark("shelf.settled")
+            if didLoadShelf { self.saveSnapshot() }
+        }
     }
 
     // MARK: - Last-seen copy, for an instant launch
@@ -153,7 +198,67 @@ final class ShelfModel {
         }
     }
 
+    /// Reloads your books (returns once they're in; stats follow).
     func refresh() async { await load(force: true) }
+
+    /// Reloads and waits for the stats too: pull to refresh, and changes that only stats show.
+    func refreshEverything() async {
+        await load(force: true)
+        await settling?.value
+    }
+
+    // MARK: - Changes shown before the next reload
+
+    /// Shows a book in another status at once (the caller saves it, then refreshes). Like the
+    /// database, a book that changes section loses its place and its stack.
+    func setStatus(_ status: String, for ids: [UUID]) {
+        loadGeneration += 1
+        let moving = Set(ids)
+        for i in entries.indices where moving.contains(entries[i].id) && entries[i].status != status {
+            entries[i].status = status
+            libraryOrder[entries[i].id] = nil
+        }
+        leaveStacks(moving)
+    }
+
+    /// Shows books in a stack at once: the stack `stackBooks` just returned, named `name` when new.
+    func setStack(_ stack: UUID, name: String?, for ids: [UUID]) {
+        loadGeneration += 1
+        if stackNames[stack] == nil { stackNames[stack] = name ?? "Stack" }
+        for id in ids { stackOf[id] = stack }
+        saveSnapshot()
+    }
+
+    /// Shows books out of their stack at once (a stack left with one book comes apart).
+    func clearStack(for ids: [UUID]) {
+        loadGeneration += 1
+        leaveStacks(Set(ids))
+        saveSnapshot()
+    }
+
+    /// Takes removed books off the screen at once.
+    func removeEntries(_ ids: [UUID]) {
+        loadGeneration += 1
+        let gone = Set(ids)
+        entries.removeAll { gone.contains($0.id) }
+        leaveStacks(gone)
+        for id in gone { libraryOrder[id] = nil }
+        collections = collections.map { c in
+            ShelfCollection(id: c.id, name: c.name, description: c.description, entryIds: c.entryIds.filter { !gone.contains($0) })
+        }
+        saveSnapshot()
+    }
+
+    private func leaveStacks(_ ids: Set<UUID>) {
+        let left = Set(ids.compactMap { stackOf[$0] })
+        for id in ids { stackOf[id] = nil }
+        for stack in left {
+            let rest = stackOf.filter { $0.value == stack }.map(\.key)
+            guard rest.count < 2 else { continue }
+            for id in rest { stackOf[id] = nil }
+            stackNames[stack] = nil
+        }
+    }
 
     /// Shows cover art the reader just chose (already saved) everywhere at once, instead of
     /// waiting for the whole shelf to reload. Nil goes back to the book's cover.
