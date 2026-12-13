@@ -30,6 +30,9 @@ struct ComicPreferences: Equatable {
     /// Show the cover alone, so later pages pair the way the printed comic does.
     var coverAlone = true
     var keepAwake = true
+    /// Read one panel at a time: taps step through a page's panels where they can be
+    /// found, and the page shows whole where they can't.
+    var panelView = false
 
     private static let key = "comicReader.preferences"
 
@@ -40,6 +43,7 @@ struct ComicPreferences: Equatable {
         if let crop = dict["cropBorders"] as? Bool { prefs.cropBorders = crop }
         if let cover = dict["coverAlone"] as? Bool { prefs.coverAlone = cover }
         if let awake = dict["keepAwake"] as? Bool { prefs.keepAwake = awake }
+        if let panels = dict["panelView"] as? Bool { prefs.panelView = panels }
         return prefs
     }
 
@@ -49,6 +53,7 @@ struct ComicPreferences: Equatable {
             "cropBorders": cropBorders,
             "coverAlone": coverAlone,
             "keepAwake": keepAwake,
+            "panelView": panelView,
         ], forKey: Self.key)
     }
 }
@@ -115,7 +120,9 @@ final class ComicReaderModel {
     var percent: Double { ComicLayout.percent(page: page, pageCount: pageCount) }
     var isLinked: Bool { library.book(id: bookId)?.isLinked ?? false }
     var showsTwoUp: Bool {
-        switch preferences.spreadMode {
+        // Panel by panel is one page at a time.
+        if preferences.panelView { return false }
+        return switch preferences.spreadMode {
         case .single: false
         case .double: true
         case .auto: ComicLayout.prefersTwoUp(viewSize: viewSize)

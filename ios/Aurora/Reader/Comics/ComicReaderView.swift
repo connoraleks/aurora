@@ -131,6 +131,11 @@ struct ComicReaderView: View {
             }
             // Turning pages, pairing them and trimming margins only apply page by page.
             if !model.vertical {
+                Toggle(isOn: $model.preferences.panelView) {
+                    Label("Panel View", systemImage: "rectangle.split.2x2")
+                }
+            }
+            if !model.vertical, !model.preferences.panelView {
                 Picker("Pages", selection: $model.preferences.spreadMode) {
                     ForEach(ComicSpreadMode.allCases) { mode in
                         Text(mode.label).tag(mode)
@@ -330,6 +335,7 @@ struct ComicPagesHost: UIViewControllerRepresentable {
             startSpread: ComicLayout.spreadIndex(of: model.page, in: model.spreads),
             rightToLeft: model.rightToLeft,
             crop: model.preferences.cropBorders,
+            guided: model.preferences.panelView,
             nextUp: nextUp
         )
         controller.onShowSpread = { [weak model] index in model?.showing(spread: index) }
@@ -340,6 +346,12 @@ struct ComicPagesHost: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: ComicPagesController, context: Context) {
         controller.onTapCenter = onTapCenter
-        controller.update(spreads: model.spreads, page: model.page, rightToLeft: model.rightToLeft, crop: model.preferences.cropBorders)
+        controller.update(
+            spreads: model.spreads,
+            page: model.page,
+            rightToLeft: model.rightToLeft,
+            crop: model.preferences.cropBorders,
+            guided: model.preferences.panelView
+        )
     }
 }
