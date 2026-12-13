@@ -143,7 +143,7 @@ enum SpineColour {
     private static let cream = RGB(0.96, 0.89, 0.76)
     private static let umber = RGB(0.13, 0.09, 0.07)
     /// The contrast the lettering aims for: enough to read at spine size, well short of stark.
-    static let letteringContrast = 3.6
+    static let letteringContrast = 4.1
     /// The most the spine's colour gives way to cream or umber, so some of it always shows through.
     private static let letteringLimit = 0.86
 
