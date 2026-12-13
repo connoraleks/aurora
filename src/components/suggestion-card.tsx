@@ -44,7 +44,7 @@ export function SuggestionCard({
 }) {
   const c = item.candidate;
   return (
-    <article className={cn("flex w-40 shrink-0 snap-start flex-col gap-2 sm:w-44", className)}>
+    <article className={cn("flex shrink-0 snap-start flex-col gap-2", className ?? "w-40 sm:w-44")}>
       <form action={openSuggestionAction}>
         <BookFields item={item} />
         <button type="submit" className="group relative block w-full text-left" aria-label={`Open ${c.title}`}>
@@ -103,7 +103,13 @@ export function SuggestionRowView({ row, rounds = [] }: { row: SuggestionRow; ro
       </div>
       <div className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
         {row.items.map((item) => (
-          <SuggestionCard key={item.key} item={item} rounds={rounds} />
+          <SuggestionCard
+            key={item.key}
+            item={item}
+            rounds={rounds}
+            // Claude's picks carry a full sentence on why, so their cards are a little wider.
+            className={row.id === "picked" ? "w-48 sm:w-52" : undefined}
+          />
         ))}
       </div>
     </section>

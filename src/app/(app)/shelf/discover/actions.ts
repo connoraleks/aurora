@@ -82,6 +82,9 @@ const dismissSchema = z.object({
   title: z.string().max(500),
   authors: z.array(z.string().max(200)).max(10),
   mode: z.enum(["never", "later"]).default("never"),
+  reason: z.enum(["genre", "length", "author"]).nullable().default(null),
+  genres: z.array(z.string()).max(20).default([]),
+  pages: z.coerce.number().int().min(1).max(20_000).nullable().default(null),
 });
 
 const MONTH_MS = 30 * 86_400_000;
@@ -89,6 +92,8 @@ const MONTH_MS = 30 * 86_400_000;
 /**
  * "Not for me". Not interested: the suggestion never comes back, and two from one author
  * mute them. Not now: it's hidden for a month, and doesn't count against the author.
+ * A reason teaches Discover more: "Not my kind of book" counts against its genres, "Too
+ * long" sets a length limit, and "Not this author" mutes the author straight away.
  */
 export async function dismissSuggestionAction(formData: FormData) {
   let authors: unknown = [];
@@ -102,6 +107,9 @@ export async function dismissSuggestionAction(formData: FormData) {
     title: formData.get("title") ?? "",
     authors,
     mode: formData.get("mode") || undefined,
+    reason: formData.get("reason") || null,
+    genres: formData.getAll("genre").map(String),
+    pages: formData.get("pages") || null,
   });
   if (!parsed.success) return;
   const supabase = await createClient();
@@ -111,6 +119,9 @@ export async function dismissSuggestionAction(formData: FormData) {
       title: parsed.data.title || null,
       authors: parsed.data.authors,
       until: parsed.data.mode === "later" ? new Date(Date.now() + MONTH_MS).toISOString() : null,
+      reason: parsed.data.mode === "later" ? null : parsed.data.reason,
+      genres: parsed.data.genres.filter((g) => GENRE_SLUGS.includes(g)).slice(0, 6),
+      pages: parsed.data.pages,
     },
     { onConflict: "user_id,item_key" },
   );

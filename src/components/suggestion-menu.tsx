@@ -26,6 +26,27 @@ function BookFields({ item }: { item: Suggestion }) {
   );
 }
 
+const pagesOf = (item: Suggestion) => item.pages ?? item.candidate.pageCount;
+
+/** "Not for me" choices. The reasons only show when they'd teach Discover something. */
+function dismissChoices(item: Suggestion) {
+  const author = item.candidate.authors[0];
+  const pages = pagesOf(item);
+  return [
+    { mode: "never", reason: null, label: "Not interested", hint: "Don't suggest it again" },
+    item.genres.length > 0 && {
+      mode: "never",
+      reason: "genre",
+      label: "Not my kind of book",
+      hint: "Fewer books like this",
+    },
+    pages &&
+      pages >= 300 && { mode: "never", reason: "length", label: "Too long", hint: `Under ${pages} pages from now on` },
+    author && { mode: "never", reason: "author", label: "Not this author", hint: `Nothing more by ${author}` },
+    { mode: "later", reason: null, label: "Not now", hint: "Hide it for a month" },
+  ].filter((c): c is { mode: string; reason: string | null; label: string; hint: string } => !!c);
+}
+
 /** Where "More like this" goes for a suggestion. */
 export function moreLikeHref(item: Suggestion): string {
   const q = new URLSearchParams();
@@ -85,17 +106,19 @@ export function SuggestionMenu({ item, rounds }: { item: Suggestion; rounds: Ope
       </div>
       {open === "dismiss" && (
         <div className="glass flex flex-col rounded-xl p-1">
-          {(["never", "later"] as const).map((mode) => (
-            <form key={mode} action={dismissSuggestionAction}>
+          {dismissChoices(item).map((choice) => (
+            <form key={choice.label} action={dismissSuggestionAction}>
               <input type="hidden" name="key" value={item.key} />
               <input type="hidden" name="title" value={c.title} />
               <input type="hidden" name="authors" value={JSON.stringify(c.authors)} />
-              <input type="hidden" name="mode" value={mode} />
+              <input type="hidden" name="mode" value={choice.mode} />
+              {choice.reason && <input type="hidden" name="reason" value={choice.reason} />}
+              {choice.reason === "genre" &&
+                item.genres.map((g) => <input key={g} type="hidden" name="genre" value={g} />)}
+              {choice.reason === "length" && <input type="hidden" name="pages" value={pagesOf(item) ?? ""} />}
               <PendingButton type="submit" className={itemClass}>
-                {mode === "never" ? "Not interested" : "Not now"}
-                <span className="block text-xs text-ink-faint">
-                  {mode === "never" ? "Don't suggest it again" : "Hide it for a month"}
-                </span>
+                {choice.label}
+                <span className="block text-xs text-ink-faint">{choice.hint}</span>
               </PendingButton>
             </form>
           ))}

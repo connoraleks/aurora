@@ -229,3 +229,95 @@ describe("people_signals", () => {
     expect(loves[0].loved[0].rating).toBe(8);
   });
 });
+
+describe("Not for me reasons", () => {
+  it("saves a reason with known genres only", async () => {
+    await db.as(me, (q) =>
+      q(
+        "insert into public.discovery_dismissals (item_key, title, reason, genres, pages) values ('ol:OL1000009W', 'Long Book', 'length', '{fantasy}', 900)",
+      ),
+    );
+    const [row] = await db.as(me, (q) =>
+      q<{ reason: string; pages: number }>(
+        "select reason, pages from public.discovery_dismissals where item_key = 'ol:OL1000009W'",
+      ),
+    );
+    expect(row).toEqual({ reason: "length", pages: 900 });
+    await expect(
+      db.as(me, (q) =>
+        q("insert into public.discovery_dismissals (item_key, reason) values ('ol:OL1000010W', 'boring')"),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      db.as(me, (q) =>
+        q("insert into public.discovery_dismissals (item_key, genres) values ('ol:OL1000011W', '{not-a-genre}')"),
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+describe("Picked for you", () => {
+  async function claimAsServer(user: string): Promise<boolean> {
+    await db.admin("begin");
+    try {
+      await db.admin("set local role service_role");
+      const [row] = await db.admin<{ ok: boolean }>("select public.claim_reader_picks($1) as ok", [user]);
+      await db.admin("commit");
+      return row.ok;
+    } catch (error) {
+      await db.admin("rollback");
+      throw error;
+    }
+  }
+
+  it("lets only the server claim a call, and readers only read their own picks", async () => {
+    await expect(db.as(me, (q) => q("select public.claim_reader_picks($1)", [me]))).rejects.toThrow();
+    await expect(db.as(null, (q) => q("select public.claim_reader_picks($1)", [me]))).rejects.toThrow();
+    await expect(db.as(me, (q) => q("select * from public.picks_usage"))).rejects.toThrow();
+    await expect(
+      db.as(me, (q) => q("insert into public.reader_picks (user_id, picks) values ($1, '[]')", [me])),
+    ).rejects.toThrow();
+
+    expect(await claimAsServer(me)).toBe(true);
+    await db.admin(
+      'update public.reader_picks set picks = \'[{"title":"Piranesi"}]\', made_at = now() where user_id = $1',
+      [me],
+    );
+    const mine = await db.as(me, (q) => q<{ picks: unknown[] }>("select picks from public.reader_picks"));
+    expect(mine).toHaveLength(1);
+    expect(await db.as(friend, (q) => q("select * from public.reader_picks"))).toEqual([]);
+  });
+
+  it("allows one try a day and a fresh list weekly, sooner after a finished book", async () => {
+    // Tried just now (previous test): no second call today.
+    expect(await claimAsServer(me)).toBe(false);
+    // A day later, but the list is still fresh and nothing new was finished.
+    await db.admin("update public.reader_picks set tried_at = now() - interval '25 hours' where user_id = $1", [me]);
+    expect(await claimAsServer(me)).toBe(false);
+    // Finishing a book makes a fresh list due.
+    const b = await book("Fresh Finish", ["H Writer"], "OL1000012W");
+    await rate(me, b, 8);
+    expect(await claimAsServer(me)).toBe(true);
+    // A week later, due again without a new book.
+    await db.admin(
+      "update public.reader_picks set tried_at = now() - interval '8 days', made_at = now() - interval '8 days' where user_id = $1",
+      [me],
+    );
+    await db.admin("update public.user_books set updated_at = now() - interval '9 days' where user_id = $1", [me]);
+    expect(await claimAsServer(me)).toBe(true);
+  });
+
+  it("stops everyone at 50 calls a day and 400 a month", async () => {
+    await db.admin("update public.picks_usage set calls = 50 where day = current_date");
+    expect(await claimAsServer(friend)).toBe(false);
+    await db.admin("update public.picks_usage set calls = 10 where day = current_date");
+    await db.admin(
+      "insert into public.picks_usage (day, calls) values (date_trunc('month', current_date)::date - 1, 999)",
+    );
+    expect(await claimAsServer(friend)).toBe(true);
+    await db.admin(
+      "insert into public.picks_usage (day, calls) values (date_trunc('month', current_date)::date, 400) on conflict (day) do update set calls = public.picks_usage.calls + 400",
+    );
+    expect(await claimAsServer(stranger)).toBe(false);
+  });
+});
