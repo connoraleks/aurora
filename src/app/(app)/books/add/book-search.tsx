@@ -103,7 +103,7 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
       } catch (error) {
         if ((error as Error).name !== "AbortError") setStatus("error");
       }
-    }, 350);
+    }, 200);
     return () => {
       clearTimeout(timer);
       controller.abort();

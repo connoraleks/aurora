@@ -21,6 +21,7 @@ export async function GET(request: Request) {
   try {
     results = await searchBooks(q, 12, preferredLanguage(request.headers.get("accept-language")), {
       known: (candidates) => knownBooks(auth.supabase, auth.userId, candidates),
+      saved: true,
     });
   } catch (error) {
     // The catalogs are down: say so, rather than "no matches".
