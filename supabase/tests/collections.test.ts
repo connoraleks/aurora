@@ -153,3 +153,57 @@ describe("library order", () => {
     expect(await stamp(two)).toBeGreaterThan(before);
   });
 });
+
+describe("stacks", () => {
+  const shelve = async (title: string, status = "want_to_read") => {
+    const [b] = await db.admin<{ id: string }>("insert into public.books (title) values ($1) returning id", [title]);
+    const [{ id }] = await db.as(reader, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, $2) returning id", [b.id, status]),
+    );
+    return id;
+  };
+  const stackOf = async (id: string) =>
+    (await db.admin<{ stack_id: string | null }>("select stack_id from public.user_books where id = $1", [id]))[0].stack_id;
+
+  it("stacks your books, takes a book out when it changes section, and dissolves a stack of one", async () => {
+    const a = await shelve("Stack A");
+    const b = await shelve("Stack B");
+    const c = await shelve("Stack C");
+    const [{ stack_books: stack }] = await db.as(reader, (q) =>
+      q<{ stack_books: string }>("select public.stack_books($1, 'Cozy')", [[a, b]]),
+    );
+    expect(await stackOf(a)).toBe(stack);
+    expect(await stackOf(b)).toBe(stack);
+
+    await db.as(reader, (q) => q("select public.stack_books($1, null, $2)", [[c], stack]));
+    expect(await stackOf(c)).toBe(stack);
+
+    // Starting a book takes it out of the stack; two left, still a stack.
+    await db.as(reader, (q) => q("update public.user_books set status = 'reading' where id = $1", [c]));
+    expect(await stackOf(c)).toBeNull();
+    expect(await stackOf(a)).toBe(stack);
+
+    // Taking one more out leaves one: the stack goes, and the last book is freed.
+    await db.as(reader, (q) => q("update public.user_books set stack_id = null where id = $1", [a]));
+    expect(await stackOf(b)).toBeNull();
+    const left = await db.admin("select 1 from public.book_stacks where id = $1", [stack]);
+    expect(left).toHaveLength(0);
+  });
+
+  it("keeps stacks private and to their owner", async () => {
+    const a = await shelve("Private A");
+    const b = await shelve("Private B");
+    const [{ stack_books: stack }] = await db.as(reader, (q) =>
+      q<{ stack_books: string }>("select public.stack_books($1, 'Mine')", [[a, b]]),
+    );
+    const seen = await db.as(friend, (q) => q("select id from public.book_stacks where id = $1", [stack]));
+    expect(seen).toHaveLength(0);
+    // A friend can't put their own book in it.
+    const [fb] = await db.admin<{ id: string }>("insert into public.books (title) values ('Theirs') returning id");
+    const [{ id: theirs }] = await db.as(friend, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'want_to_read') returning id", [fb.id]),
+    );
+    await expect(db.as(friend, (q) => q("update public.user_books set stack_id = $1 where id = $2", [stack, theirs]))).rejects.toThrow();
+    await expect(db.as(friend, (q) => q("select public.stack_books($1, null, $2)", [[theirs], stack]))).rejects.toThrow();
+  });
+});

@@ -98,4 +98,28 @@ final class BookcaseTests: XCTestCase {
         XCTAssertEqual(Bookcase.sections([old, late, pinned], sort: .custom, order: [pinned.id: 1])[0].entries.map(\.bookcaseTitle),
                        ["late", "old", "pinned"])
     }
+
+    /// Mirrors the "stacks" tests in src/domain/bookcase.test.ts.
+    func testStacks() {
+        let a = Item(status: "want_to_read", bookcaseTitle: "a")
+        let b = Item(status: "want_to_read", bookcaseTitle: "b")
+        let c = Item(status: "want_to_read", bookcaseTitle: "c")
+        let d = Item(status: "want_to_read", bookcaseTitle: "d")
+        let s = UUID()
+        let items = Bookcase.sectionItems([a, b, c, d], stackOf: [b.id: s, d.id: s], names: [s: "Cozy"])
+        XCTAssertEqual(items.map { item -> String in
+            switch item {
+            case .book(let e): return e.bookcaseTitle
+            case .stack(_, let name, let entries): return "\(name):" + entries.map(\.bookcaseTitle).joined()
+            }
+        }, ["a", "Cozy:bd", "c"])
+        let lone = Bookcase.sectionItems([a, b], stackOf: [a.id: s], names: [s: "Cozy"])
+        XCTAssertEqual(lone.count, 2)
+        XCTAssertEqual(Bookcase.stackName([Item(status: "x", bookcaseTitle: "1", bookcaseAuthors: ["Ursula K. Le Guin"]),
+                                           Item(status: "x", bookcaseTitle: "2", bookcaseAuthors: ["Ursula K. Le Guin"])]), "Ursula K. Le Guin")
+        XCTAssertEqual(Bookcase.stackName([Item(status: "x", bookcaseTitle: "1", bookcaseAuthors: ["X"]),
+                                           Item(status: "x", bookcaseTitle: "2", bookcaseAuthors: ["Y"])]), "Stack")
+        XCTAssertEqual(Bookcase.librarySectionKey(status: "finished", finishedOn: "2026-03-01"), "finished-2026")
+        XCTAssertEqual(Bookcase.librarySectionKey(status: "finished", finishedOn: nil), "finished-undated")
+    }
 }

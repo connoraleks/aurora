@@ -177,6 +177,9 @@ struct BookMenuItems: View {
             let count = shelf.collections(containing: entry.id).count
             if count > 0 { Text(count == 1 ? "On 1 shelf" : "On \(count) shelves") }
         }
+        if let stack = shelf.stackOf[entry.id], let name = shelf.stackNames[stack] {
+            Button("Take out of “\(name)”", systemImage: "square.stack.3d.up.slash") { actions.unstack([entry]) }
+        }
         Divider()
         Button("Choose cover art", systemImage: "photo") { actions.sheet = .cover(entry) }
         ShareLink(item: AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())")) {
@@ -409,6 +412,14 @@ struct SelectionBar: View {
                 Text("Add to shelf…").frame(maxWidth: .infinity)
             }
             .buttonStyle(.pillSecondary)
+            Button {
+                stack()
+            } label: {
+                Image(systemName: "square.stack.3d.up")
+            }
+            .buttonStyle(.pillSecondary)
+            .disabled(selected.count < 2)
+            .accessibilityLabel("Stack")
             Button(role: .destructive) { confirmRemove = true } label: {
                 Image(systemName: "trash")
             }
@@ -430,12 +441,48 @@ struct SelectionBar: View {
         }
     }
 
+    /// Stacks the picked books, if they're all in one Library section.
+    private func stack() {
+        let sections = Set(selected.map { Bookcase.librarySectionKey(status: $0.status, finishedOn: $0.finishedOn) })
+        guard sections.count == 1 else {
+            actions.show("Pick books from one section to stack them.")
+            return
+        }
+        run { await actions.stack(selected, into: nil) }
+    }
+
     private func run(_ work: @escaping () async -> Void) {
         working = true
         Task {
             await work()
             working = false
             done()
+        }
+    }
+}
+
+// MARK: - Stacks
+
+extension BookActions {
+    /// Stacks books together: into `stack`, else the stack the first one (dropped on) is in,
+    /// else a new stack named after the series or author they share.
+    func stack(_ entries: [ShelfEntry], into stack: UUID?) async {
+        guard let first = entries.first else { return }
+        let target = stack ?? shelf?.stackOf[first.id]
+        await perform(binding(\.error)) {
+            try await self.api.stackBooks(entries.map(\.id), name: target == nil ? Bookcase.stackName(entries) : nil, into: target)
+        }
+        await shelf?.refresh()
+        guard error == nil else { return }
+        Haptics.success()
+        show(target == nil ? "Stacked \(Bookcase.countLabel(entries.count))" : "Added to the stack")
+    }
+
+    func unstack(_ entries: [ShelfEntry]) {
+        Task {
+            await perform(binding(\.error)) { try await self.api.unstack(entries.map(\.id)) }
+            await shelf?.refresh()
+            if error == nil { show("Taken out of the stack") }
         }
     }
 }

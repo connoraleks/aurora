@@ -18,6 +18,8 @@ export interface BookcaseEntry {
   progress_percent?: number | null;
   /** The reader's own place for it within its Library section (0 = not placed: newest first). */
   library_position?: number | null;
+  /** The stack it's grouped into in the reader's Library, if any. */
+  stack_id?: string | null;
   /** The reader's own series fix for this copy ('' = not in a series). */
   series_name?: string | null;
   series_position?: number | string | null;
@@ -310,4 +312,48 @@ function dayInYear(year: string, from: string | null, today: string): string {
   const monthDay = from?.slice(4) ?? "-12-31";
   // Feb 29 doesn't exist in most years.
   return monthDay === "-02-29" && Number(year) % 4 !== 0 ? `${year}-02-28` : `${year}${monthDay}`;
+}
+
+/** One tile of a Library section: a book, or a stack of books grouped like an iPhone folder. */
+export type SectionItem<T> = { kind: "book"; entry: T } | { kind: "stack"; id: string; name: string; entries: T[] };
+
+/**
+ * A section's books with stacks folded in: a stack of two or more of these books shows as
+ * one tile where its first book would be, holding its books in the section's order. A stack
+ * with one book here (the rest elsewhere or filtered out) shows that book on its own.
+ */
+export function sectionItems<T extends BookcaseEntry & { id: string }>(
+  entries: readonly T[],
+  stackNames: Readonly<Record<string, string>>,
+): SectionItem<T>[] {
+  const members = new Map<string, T[]>();
+  for (const e of entries) {
+    if (e.stack_id && stackNames[e.stack_id] != null) members.set(e.stack_id, [...(members.get(e.stack_id) ?? []), e]);
+  }
+  const items: SectionItem<T>[] = [];
+  const placed = new Set<string>();
+  for (const e of entries) {
+    const stack = e.stack_id ? members.get(e.stack_id) : undefined;
+    if (!stack || stack.length < 2) {
+      items.push({ kind: "book", entry: e });
+    } else if (!placed.has(e.stack_id!)) {
+      placed.add(e.stack_id!);
+      items.push({ kind: "stack", id: e.stack_id!, name: stackNames[e.stack_id!], entries: stack });
+    }
+  }
+  return items;
+}
+
+/** A name for a new stack: the series they share, else the author they share, else "Stack". */
+export function stackName(entries: readonly BookcaseEntry[]): string {
+  const series = entries.map((e) => seriesOf(e)?.name ?? null);
+  if (series[0] && series.every((s) => s === series[0])) return series[0];
+  const authors = entries.map((e) => e.book.authors[0]?.trim() || null);
+  if (authors[0] && authors.every((a) => a === authors[0])) return authors[0];
+  return "Stack";
+}
+
+/** The Library section a book belongs to by its status (finished books by year): stacks stay within one. */
+export function librarySectionKey(e: Pick<BookcaseEntry, "status" | "finished_on">): string {
+  return e.status === "finished" ? `finished-${e.finished_on ? e.finished_on.slice(0, 4) : "undated"}` : e.status;
 }

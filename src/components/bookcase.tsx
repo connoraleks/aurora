@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { BookMenu } from "@/components/book-menu";
-import { LibraryBook, LibraryProvider, SectionDropTarget, SelectToggle, ShelfPillTarget, type Arrange } from "@/components/library-dnd";
+import {
+  LibraryBook,
+  LibraryProvider,
+  SectionDropTarget,
+  SelectToggle,
+  ShelfPillTarget,
+  StackDropTarget,
+  type Arrange,
+} from "@/components/library-dnd";
 import { ShelfItem } from "@/components/shelf-item";
 import { Stars } from "@/components/star-rating";
 import { BookCover } from "@/components/ui/book-cover";
@@ -15,8 +23,11 @@ import {
   SORTS,
   STATUS_FILTERS,
   STATUS_TITLES,
+  librarySectionKey,
+  sectionItems,
   sectionTakesDrops,
   sortEntries,
+  byLibraryOrder,
   type BookcaseSort,
   type BookcaseStatus,
   type BookcaseView,
@@ -51,6 +62,8 @@ export function Bookcase({
   menus = false,
   missing,
   search,
+  stacks,
+  stackId = null,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -73,17 +86,24 @@ export function Bookcase({
    * `total` is how many books there are before filtering.
    */
   search?: { query: string; status: BookcaseStatus | null; total: number };
+  /** Your stacks' names by id (your own Library only): grouped books show as one tile. */
+  stacks?: Record<string, string>;
+  /** One stack opened on its own (its books, in your order). */
+  stackId?: string | null;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }) =>
     bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search?.query, status: search?.status, own: menus, ...o });
   const filtering = !!search && (search.query !== "" || search.status != null);
+  const openStack = stackId && stacks?.[stackId] != null ? { id: stackId, name: stacks[stackId] } : null;
 
   // Custom order: drag a cover onto another in the same section (or shelf) to rearrange. A
   // search shows only part of a section, so its order can't be saved from there.
   const arrangeFor = (section: { key: string; entries: Entry[] }): Arrange | null =>
-    !menus || sort !== "custom" || filtering
+    openStack && menus
+      ? { ids: section.entries.map((e) => e.id), shelfId: null }
+      : !menus || sort !== "custom" || filtering
       ? null
       : selected
         ? { ids: selected.entryIds.filter((id) => byId.has(id)), shelfId: selected.id }
@@ -91,10 +111,18 @@ export function Bookcase({
           ? { ids: section.entries.map((e) => e.id), shelfId: null }
           : null;
 
+  const stacking = !!menus && !!stacks && !selected && !openStack && !filtering;
+  /** A section's tiles: books, with stacks folded in on your own Library's status sections. */
+  const itemsOf = (section: { key: string; entries: Entry[] }) =>
+    stacking && sectionTakesDrops(section.key)
+      ? sectionItems(section.entries, stacks!)
+      : section.entries.map((entry) => ({ kind: "book" as const, entry }));
+  const stackHref = (id: string) => `${base}?stack=${id}${view !== "covers" ? `&view=${view}` : ""}`;
+
   const withMenu = (entry: Entry, child: React.ReactNode, arrange: Arrange | null) =>
     menus ? (
       <LibraryBook
-        book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on }}
+        book={{ entryId: entry.id, bookId: entry.book.id, status: entry.status, finishedOn: entry.finished_on, stackId: entry.stack_id }}
         arrange={arrange}
       >
         <BookMenu
@@ -102,6 +130,7 @@ export function Bookcase({
           bookId={entry.book.id}
           title={entry.book.title}
           status={entry.status}
+          inStack={!!entry.stack_id && !!stacks?.[entry.stack_id]}
           shelves={collections.map((c) => ({ id: c.id, name: c.name, on: c.entryIds.includes(entry.id) }))}
         >
           {child}
@@ -111,7 +140,15 @@ export function Bookcase({
       child
     );
 
-  const sections = selected
+  const sections = openStack
+    ? [
+        {
+          key: `stack-${openStack.id}`,
+          title: openStack.name,
+          entries: byLibraryOrder(sortEntries(entries.filter((e) => e.stack_id === openStack.id), "recent")),
+        },
+      ]
+    : selected
     ? [
         {
           key: selected.id,
@@ -256,11 +293,23 @@ export function Bookcase({
             </header>
             {view === "list" ? (
               <ul className="flex flex-col divide-y divide-line">
-                {section.entries.map((entry) => (
-                  <li key={entry.id}>
-                    {withMenu(entry, <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />, arrangeFor(section))}
-                  </li>
-                ))}
+                {itemsOf(section).map((item) =>
+                  item.kind === "stack" ? (
+                    <li key={item.id}>
+                      <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+                        <StackRow href={stackHref(item.id)} name={item.name} entries={item.entries} />
+                      </StackDropTarget>
+                    </li>
+                  ) : (
+                    <li key={item.entry.id}>
+                      {withMenu(
+                        item.entry,
+                        <ShelfItem entry={item.entry} estimate={estimates?.[item.entry.id]} today={today} />,
+                        arrangeFor(section),
+                      )}
+                    </li>
+                  ),
+                )}
                 {section.series?.missing.map((m) => (
                   <li key={m.id}>
                     <Link href={`/books/${m.id}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink-muted hover:text-ink">
@@ -275,11 +324,23 @@ export function Bookcase({
               </ul>
             ) : (
               <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-                {section.entries.map((entry) => (
-                  <li key={entry.id}>
-                    {withMenu(entry, <CoverTile entry={entry} position={section.series ? seriesNumber(entry) : null} />, arrangeFor(section))}
-                  </li>
-                ))}
+                {itemsOf(section).map((item) =>
+                  item.kind === "stack" ? (
+                    <li key={item.id}>
+                      <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+                        <StackTile href={stackHref(item.id)} name={item.name} entries={item.entries} />
+                      </StackDropTarget>
+                    </li>
+                  ) : (
+                    <li key={item.entry.id}>
+                      {withMenu(
+                        item.entry,
+                        <CoverTile entry={item.entry} position={section.series ? seriesNumber(item.entry) : null} />,
+                        arrangeFor(section),
+                      )}
+                    </li>
+                  ),
+                )}
                 {section.series?.missing.map((m) => (
                   <li key={m.id}>
                     <MissingTile book={m} />
@@ -295,6 +356,8 @@ export function Bookcase({
 
   return menus ? (
     <LibraryProvider
+      // Stacks hold books of one section (by status, finished books by year), whatever the sort.
+      sectionOf={stacking || openStack ? Object.fromEntries(entries.map((e) => [e.id, librarySectionKey(e)] as const)) : undefined}
       shelves={collections.map((c) => ({ id: c.id, name: c.name }))}
     >
       {body}
@@ -374,6 +437,54 @@ function CoverTile({ entry, position = null }: { entry: Entry; position?: number
       ) : entry.rating != null ? (
         <Stars rating={entry.rating} starClassName="size-3" />
       ) : null}
+    </Link>
+  );
+}
+
+/** A stack in the Library: its first covers fanned out, its name and how many books. */
+function StackTile({ href, name, entries }: { href: string; name: string; entries: Entry[] }) {
+  const shown = entries.slice(0, 3);
+  return (
+    <Link href={href} className="group flex flex-col gap-2" title={`${name}: ${countLabel(entries.length)}`}>
+      <span className="relative block aspect-[2/3]">
+        {shown
+          .map((e, i) => (
+            <span
+              key={e.id}
+              className="absolute inset-0 transition-transform duration-200 group-hover:-translate-y-1"
+              style={{ transform: `translate(${(shown.length - 1 - i) * 7}%, ${(shown.length - 1 - i) * -4}%) rotate(${(shown.length - 1 - i) * 4}deg) scale(${1 - (shown.length - 1 - i) * 0.04})` }}
+            >
+              <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-full shadow-lg" />
+            </span>
+          ))
+          .reverse()}
+        <span aria-hidden className="absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
+      </span>
+      <span className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="truncate font-medium text-ink">{name}</span>
+        <span className="shrink-0 text-ink-faint">{entries.length}</span>
+      </span>
+    </Link>
+  );
+}
+
+function StackRow({ href, name, entries }: { href: string; name: string; entries: Entry[] }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 py-3">
+      <span className="relative h-16 w-14 shrink-0">
+        {entries
+          .slice(0, 3)
+          .map((e, i) => (
+            <span key={e.id} className="absolute top-0 w-10" style={{ left: `${i * 6}px`, transform: `rotate(${(i - 1) * 4}deg)` }}>
+              <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-full shadow" />
+            </span>
+          ))
+          .reverse()}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-medium text-ink">{name}</span>
+        <span className="text-sm text-ink-faint">Stack of {countLabel(entries.length)}</span>
+      </span>
     </Link>
   );
 }

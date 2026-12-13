@@ -200,6 +200,55 @@ extension AuroraAPI {
         try await client.rpc("reorder_library", params: Params(p_entries: entryIds)).execute()
     }
 
+    // MARK: Stacks (books grouped like iPhone folders; mirrors src/app/(app)/shelf/actions.ts)
+
+    /// Your stacks' names by id, and which stack each stacked book is in. Fails before the
+    /// stacks migration is deployed; callers carry on without stacks.
+    func stacks() async throws -> (names: [UUID: String], stackOf: [UUID: UUID]) {
+        struct Stack: Decodable { let id: UUID; let name: String }
+        struct Member: Decodable { let id: UUID; let stack_id: UUID }
+        let userId = try await currentUserId()
+        let stacks: [Stack] = try await client.from("book_stacks").select("id, name")
+            .eq("user_id", value: userId.uuidString).execute().value
+        let members: [Member] = try await client.from("user_books").select("id, stack_id")
+            .eq("user_id", value: userId.uuidString).not("stack_id", operator: .is, value: "null").execute().value
+        let names = Dictionary(stacks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        let stackOf = Dictionary(members.map { ($0.id, $0.stack_id) }, uniquingKeysWith: { a, _ in a })
+        return (names, stackOf)
+    }
+
+    /// Stacks books: into `stack`, or a new stack called `name`. Returns the stack.
+    @discardableResult
+    func stackBooks(_ entryIds: [UUID], name: String?, into stack: UUID?) async throws -> UUID {
+        struct Params: Encodable {
+            let p_entries: [UUID]
+            let p_name: String?
+            let p_stack: UUID?
+        }
+        return try await client.rpc("stack_books", params: Params(p_entries: entryIds, p_name: name, p_stack: stack)).execute().value
+    }
+
+    /// Takes books out of their stack (a stack left with one book comes apart).
+    func unstack(_ entryIds: [UUID]) async throws {
+        struct Update: Encodable {
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encodeNil(forKey: .stack_id)
+            }
+            enum CodingKeys: String, CodingKey { case stack_id }
+        }
+        try await client.from("user_books").update(Update()).in("id", values: entryIds.map(\.uuidString)).execute()
+    }
+
+    func renameStack(_ id: UUID, name: String) async throws {
+        try await client.from("book_stacks").update(["name": name]).eq("id", value: id.uuidString).execute()
+    }
+
+    /// Takes the whole stack apart; its books stay.
+    func deleteStack(_ id: UUID) async throws {
+        try await client.from("book_stacks").delete().eq("id", value: id.uuidString).execute()
+    }
+
     /// Deletes the shelf only; its books stay on the reader's shelf.
     func deleteCollection(_ id: UUID) async throws {
         try await client.from("collections").delete(returning: .minimal).eq("id", value: id.uuidString).execute()

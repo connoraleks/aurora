@@ -15,6 +15,9 @@ final class ShelfModel {
     private(set) var avatarUrl: String?
     /// Your own order within each Library section: entry id -> place (unplaced books absent).
     private(set) var libraryOrder: [UUID: Int] = [:]
+    /// Your stacks (books grouped like iPhone folders): names by id, and each stacked book's stack.
+    private(set) var stackNames: [UUID: String] = [:]
+    private(set) var stackOf: [UUID: UUID] = [:]
     /// The reader's custom shelves ("Favorites", "Cozy fantasy").
     private(set) var collections: [ShelfCollection] = []
     private(set) var isLoading = false
@@ -51,6 +54,7 @@ final class ShelfModel {
         async let stats = api.stats()
         async let collections = api.myCollections()
         async let order = api.libraryOrder()
+        async let stacks = api.stacks()
         do {
             entries = try await shelf
             let me = try await profile
@@ -68,6 +72,11 @@ final class ShelfModel {
         self.collections = (try? await collections) ?? self.collections
         // Likewise before the Library order migration.
         self.libraryOrder = (try? await order) ?? self.libraryOrder
+        // And before the stacks migration.
+        if let stacks = try? await stacks {
+            stackNames = stacks.names
+            stackOf = stacks.stackOf
+        }
         // Keep the last stats on a failed refresh (offline) rather than blanking them.
         if let fresh = try? await stats { self.stats = fresh }
         isLoading = false
@@ -87,6 +96,8 @@ final class ShelfModel {
         var displayName: String?
         var avatarUrl: String?
         var libraryOrder: [UUID: Int]?
+        var stackNames: [UUID: String]?
+        var stackOf: [UUID: UUID]?
     }
 
     nonisolated private static let snapshotDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -109,11 +120,13 @@ final class ShelfModel {
         displayName = snapshot.displayName
         avatarUrl = snapshot.avatarUrl
         libraryOrder = snapshot.libraryOrder ?? [:]
+        stackNames = snapshot.stackNames ?? [:]
+        stackOf = snapshot.stackOf ?? [:]
     }
 
     private func saveSnapshot() {
         guard let url = snapshotURL else { return }
-        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder)
+        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, stackNames: stackNames, stackOf: stackOf)
         Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
             try? FileManager.default.createDirectory(at: Self.snapshotDirectory, withIntermediateDirectories: true)

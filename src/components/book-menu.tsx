@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { removeFromShelfAction, updateShelfAction } from "@/app/(app)/books/actions";
-import { toggleShelfBookAction } from "@/app/(app)/shelf/actions";
+import { toggleShelfBookAction, unstackBooksAction } from "@/app/(app)/shelf/actions";
 import { PendingButton } from "@/components/ui/pending-button";
 import { cn } from "@/lib/cn";
 
@@ -36,6 +36,7 @@ export function BookMenu({
   title,
   status,
   shelves,
+  inStack = false,
   children,
   className,
 }: {
@@ -43,6 +44,8 @@ export function BookMenu({
   bookId: string;
   title: string;
   status: string;
+  /** In a stack: offer "Take out of stack". */
+  inStack?: boolean;
   shelves: BookMenuShelf[];
   children: React.ReactNode;
   className?: string;
@@ -211,6 +214,19 @@ export function BookMenu({
           ))}
 
           <div className="my-1 border-t border-line" />
+          {inStack && (
+            <form
+              action={async (fd) => {
+                await unstackBooksAction(fd);
+                close();
+              }}
+            >
+              <input type="hidden" name="entryIds" value={JSON.stringify([entryId])} />
+              <PendingButton role="menuitem" type="submit" className={itemClass}>
+                Take out of stack
+              </PendingButton>
+            </form>
+          )}
           <Link role="menuitem" href={`/books/${bookId}/cover`} className={itemClass}>
             Choose cover art
           </Link>

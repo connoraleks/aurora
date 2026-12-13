@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, bookcaseSections, filterEntries, finishedByYear, parseSort, sectionDrop, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, bookcaseSections, filterEntries, finishedByYear, parseSort, sectionDrop, sectionItems, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -214,5 +214,37 @@ describe("sectionDrop", () => {
     expect(sectionTakesDrops("standalone")).toBe(false);
     expect(sectionTakesDrops("finished-2024")).toBe(true);
     expect(sectionDrop("series-dune", read(null), today)).toBeNull();
+  });
+});
+
+describe("stacks", () => {
+  const e = (id: string, stack_id: string | null = null, authors = ["A. Writer"], series_name: string | null = null): BookcaseEntry & { id: string } => ({
+    id,
+    status: "want_to_read",
+    rating: null,
+    finished_on: null,
+    updated_at: "2026-01-01",
+    stack_id,
+    book: { title: id, authors, series_name },
+  });
+
+  it("folds a stack into one tile where its first book was", () => {
+    const items = sectionItems([e("a"), e("b", "s"), e("c"), e("d", "s")], { s: "Cozy" });
+    expect(items.map((i) => (i.kind === "book" ? i.entry.id : `${i.name}:${i.entries.map((x) => x.id).join("")}`))).toEqual([
+      "a",
+      "Cozy:bd",
+      "c",
+    ]);
+  });
+
+  it("shows a lone member, or one of an unknown stack, as a book", () => {
+    expect(sectionItems([e("a", "s"), e("b")], { s: "Cozy" }).every((i) => i.kind === "book")).toBe(true);
+    expect(sectionItems([e("a", "x"), e("b", "x")], {}).every((i) => i.kind === "book")).toBe(true);
+  });
+
+  it("names a new stack after a shared series, then a shared author", () => {
+    expect(stackName([e("a", null, ["X"], "Dune"), e("b", null, ["Y"], "Dune")])).toBe("Dune");
+    expect(stackName([e("a", null, ["Ursula K. Le Guin"]), e("b", null, ["Ursula K. Le Guin"])])).toBe("Ursula K. Le Guin");
+    expect(stackName([e("a", null, ["X"]), e("b", null, ["Y"])])).toBe("Stack");
   });
 });
