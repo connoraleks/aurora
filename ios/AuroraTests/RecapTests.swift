@@ -218,6 +218,23 @@ final class RecapTextTests: XCTestCase {
 }
 
 final class RecapperTests: XCTestCase {
+    func testTheRecapInstructionsCarryWorkedExamplesAndLeaveRoomForThePassage() {
+        let instructions = Recapper.recapInstructions
+        XCTAssertTrue(instructions.contains("Summarize only what happens"))
+        XCTAssertEqual(instructions.components(separatedBy: "\nPassage: ").count - 1, 3)
+        XCTAssertEqual(instructions.components(separatedBy: "\nRecap: ").count - 1, 3)
+        // A comparison stays a comparison, an overruled plan is not told as done, and the
+        // words stay with whoever said them.
+        XCTAssertTrue(instructions.contains("joked that the clerk's room felt like detention"))
+        XCTAssertTrue(instructions.contains("Tom wanted to leave that night, but Ana refused"))
+        XCTAssertTrue(instructions.contains("Pip, sitting on Lena's shoulder, told her"))
+        // The phone's model reads 4,096 tokens in all. A full piece measured up to about
+        // 1,600 and the reply may take 400; these instructions measured 321 at about 1,350
+        // characters, so 2,000 characters keeps them well under a quarter of the window.
+        XCTAssertLessThanOrEqual(instructions.count, 2_000)
+        XCTAssertLessThanOrEqual(RecapText.chunkCharacters, 6_000)
+    }
+
     private func makeRecap(_ text: String, known: [String: RecapCache.Piece] = [:], _ script: Script, box: PieceBox = PieceBox()) async throws -> ChapterRecap {
         try await Recapper.recap(text, chapterTitle: "Chapter 4", bookTitle: "The Book", known: known, generate: script.generate) { key, piece in
             box.put(key, piece)
@@ -727,8 +744,15 @@ final class SeriesMemoryTests: XCTestCase {
 }
 
 final class RecapPlanTests: XCTestCase {
-    private func entry(_ length: Int, informed: Bool? = true) -> RecapCache.Entry {
-        .init(title: "T", summary: "S", length: length, informed: informed)
+    private func entry(_ length: Int, informed: Bool? = true, recipe: Int? = RecapText.recipe) -> RecapCache.Entry {
+        .init(title: "T", summary: "S", length: length, informed: informed, recipe: recipe)
+    }
+
+    func testARecapMadeTheOldWayShowsButIsMadeAgain() {
+        let old = entry(5_000, recipe: nil)
+        XCTAssertEqual(RecapPlan.status(length: 5_000, complete: true, entry: old, failure: nil, refreshAfter: 2_000),
+                       .init(shown: old, need: .make))
+        XCTAssertNotEqual(RecapText.pieceKey(0, "Some text."), "0:10", "pieces made the old way aren't reused")
     }
 
     func testARecapMadeOnItsOwnShowsButIsMadeAgainWithTheStory() {
@@ -1166,6 +1190,40 @@ final class RecapWorkerTests: XCTestCase {
         XCTAssertTrue(script.recapPrompts.last?.contains("Call the narrator Karl.") == true)
         XCTAssertEqual(script.prompts(.narrator).count, looks, "the reader's word is final")
         XCTAssertEqual(RecapCache.load(bookKey: key).cast?.chosenByReader, true)
+    }
+
+    @MainActor
+    func testRecapsSavedTheOldWayStayUpWhileEachIsMadeAgainOldestFirst() async {
+        let key = newBookKey()
+        let texts = [prose(1_000, about: "harbour"), prose(1_000, about: "mountain"), prose(1_000, about: "desert")]
+        let book = source(key, texts.map { ($0, true) })
+        // As a phone saved them before recaps recorded how they were made.
+        var saved = RecapCache()
+        for (index, text) in texts.enumerated() {
+            saved.chapters[index] = .init(title: "Chapter \(index + 1)", summary: "Old \(index + 1).", length: text.count, informed: true)
+            saved.pieces = (saved.pieces ?? [:]).merging([index: ["0:\(text.count)+": .init(summary: "Old piece.")]]) { $1 }
+        }
+        saved.save(bookKey: key)
+
+        let script = Script()
+        let worker = makeWorker(script)
+        worker.refresh(book, eager: false)
+        XCTAssertEqual(worker.cards.map(\.summary), ["Old 1.", "Old 2.", "Old 3."], "the old ones show meanwhile")
+        await worker.idle()
+
+        XCTAssertEqual(script.recapPrompts.map { $0.contains("desert") ? "desert" : $0.contains("mountain") ? "mountain" : "harbour" },
+                       ["harbour", "mountain", "desert"], "every chapter is asked for again, oldest first, old pieces unused")
+        XCTAssertEqual(worker.cards.map(\.state), [.ready, .ready, .ready])
+        XCTAssertFalse(worker.cards.contains { $0.summary?.hasPrefix("Old") ?? true })
+        let cache = RecapCache.load(bookKey: key)
+        XCTAssertEqual((0 ..< 3).map { cache.chapters[$0]?.recipe }, [RecapText.recipe, RecapText.recipe, RecapText.recipe])
+
+        // And only once: the next time the book opens nothing is asked.
+        let silent = Script { _, _ in throw RecapFailure.unknown }
+        let reopened = makeWorker(silent)
+        reopened.refresh(book, eager: true)
+        await reopened.idle()
+        XCTAssertEqual(silent.calls.count, 0)
     }
 
     @MainActor
