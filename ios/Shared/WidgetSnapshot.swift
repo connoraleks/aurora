@@ -60,6 +60,53 @@ struct WidgetSnapshot: Codable, Equatable {
         let beforeIndex: Int
         let beforeStreak: Streak?
         let beforeRings: [Ring]?
+        /// Nil in logs from older builds.
+        var beforeDays: [Day]? = nil
+    }
+
+    /// One day's reading, as on the Stats page.
+    struct Day: Codable, Equatable {
+        /// The reader's YYYY-MM-DD.
+        let date: String
+        var pages: Int
+        var seconds: Int
+        /// Percent points logged on copies with no length.
+        var percent: Double
+
+        /// Pages, with a minute of listening as a page, else percent points (the app's `effort`).
+        var effort: Double {
+            let effort = Double(pages) + Double(seconds) / 60
+            return effort > 0 ? effort : percent
+        }
+
+        var isActive: Bool { pages > 0 || seconds > 0 || percent > 0 }
+    }
+
+    /// The last seven days and the week so far (weeks start on Monday, as on the Stats page).
+    struct Week: Equatable {
+        /// Seven days ending on the day asked for, oldest first. Days with nothing logged are zeros.
+        let days: [Day]
+        /// Since Monday.
+        let pages: Int
+        let seconds: Int
+        let activeDays: Int
+
+        /// "84" + "pages", "2h 10m" + "listened", or "3" + "days": pages when any were logged,
+        /// else listening time (as the Stats page's This week tile), else the days read.
+        var headline: (value: String, unit: String) {
+            if pages > 0 { return ("\(pages)", pages == 1 ? "page" : "pages") }
+            if seconds >= 30 { return (WidgetSnapshot.duration(seconds), "listened") }
+            return ("\(activeDays)", activeDays == 1 ? "day" : "days")
+        }
+
+        /// "84 pages · 2h 10m listened", or "Nothing logged yet".
+        var summary: String {
+            var parts: [String] = []
+            if pages > 0 { parts.append("\(pages) \(pages == 1 ? "page" : "pages")") }
+            if seconds >= 30 { parts.append("\(WidgetSnapshot.duration(seconds)) listened") }
+            if parts.isEmpty, activeDays > 0 { parts.append("\(activeDays) \(activeDays == 1 ? "day" : "days") read") }
+            return parts.isEmpty ? "Nothing logged yet" : parts.joined(separator: " · ")
+        }
     }
 
     /// A book finished this year, for the bookshelf.
@@ -84,6 +131,8 @@ struct WidgetSnapshot: Codable, Equatable {
         let atRisk: Bool
         /// The reader's YYYY-MM-DD when the stats were computed.
         let day: String
+        /// The longest streak so far (nil in snapshots from older builds).
+        var longest: Int? = nil
 
         /// The streak as it stands on `date`: it survives into the next day (at risk), and
         /// breaks once a whole day passes with nothing logged.
@@ -119,10 +168,43 @@ struct WidgetSnapshot: Codable, Equatable {
     /// Books finished this year, oldest first.
     var finished: [Spine]? = nil
     var lastLog: LastLog? = nil
+    /// The last seven days as of `streak.day`, oldest first (nil in snapshots from older builds).
+    var days: [Day]? = nil
 
     static let empty = WidgetSnapshot(reading: [], goal: nil, streak: nil, updatedAt: .distantPast)
 
     func ring(_ key: String) -> Ring? { rings?.first { $0.key == key } }
+
+    /// The week as it stands on `date`: days the snapshot hasn't seen yet count as nothing read,
+    /// and a new week starts from zero on Monday. Nil when the snapshot has no daily totals.
+    func week(on date: Date, calendar: Calendar = .current) -> Week? {
+        guard let days else { return nil }
+        let byDate = Dictionary(days.map { ($0.date, $0) }, uniquingKeysWith: { first, _ in first })
+        let today = calendar.startOfDay(for: date)
+        let seven: [Day] = (0 ..< 7).map { i in
+            let day = calendar.date(byAdding: .day, value: i - 6, to: today) ?? today
+            let key = Streak.dayFormatter.string(from: day)
+            return byDate[key] ?? Day(date: key, pages: 0, seconds: 0, percent: 0)
+        }
+        // Sunday is 1 in the Gregorian calendar; Monday starts the week.
+        let weekday = Calendar(identifier: .gregorian).component(.weekday, from: today)
+        let sinceMonday = seven.suffix((weekday + 5) % 7 + 1)
+        return Week(
+            days: seven,
+            pages: sinceMonday.reduce(0) { $0 + $1.pages },
+            seconds: sinceMonday.reduce(0) { $0 + $1.seconds },
+            activeDays: sinceMonday.filter(\.isActive).count
+        )
+    }
+
+    /// "12h", "3h 20m", "45m" (the app's `DateFormatting.hours`).
+    static func duration(_ seconds: Int) -> String {
+        let m = Int((Double(seconds) / 60).rounded())
+        if m < 60 { return "\(m)m" }
+        let h = m / 60
+        let rest = m % 60
+        return h >= 10 || rest == 0 ? "\(h)h" : "\(h)h \(rest)m"
+    }
 
     func book(id: UUID?) -> Book? {
         guard let id else { return reading.first }

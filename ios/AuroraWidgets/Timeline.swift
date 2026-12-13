@@ -164,7 +164,7 @@ extension WidgetSnapshot {
                  remaining: nil, finishText: nil, coverFile: nil),
         ],
         goal: Goal(year: 2026, target: 24, finished: 18, paceText: "Right on track"),
-        streak: Streak(current: 12, atRisk: false, day: Streak.dayFormatter.string(from: Date())),
+        streak: Streak(current: 12, atRisk: false, day: Streak.dayFormatter.string(from: Date()), longest: 30),
         updatedAt: Date(),
         rings: [
             Ring(key: "today", label: "Today", value: 14, target: 20, caption: "14 of 20 pages"),
@@ -174,6 +174,10 @@ extension WidgetSnapshot {
         finished: ["Night Orchard", "Iron Gardens", "Salt and Silver", "The Lantern Year", "Paper Moons", "Low Tide",
                    "A House of Rooks", "Glasswork", "Field Notes", "The Quiet Engine", "Ember Street", "North of Here",
                    "Small Hours", "Brightwater", "The Cartographer", "Wild Thyme", "Second Winter", "Ashes & Ink"]
-            .map { Spine(title: $0, tint: nil) }
+            .map { Spine(title: $0, tint: nil) },
+        days: zip([22, 0, 35, 18, 41, 9, 14], [0, 1500, 0, 0, 1200, 0, 0]).enumerated().map { i, amount in
+            let day = Calendar.current.date(byAdding: .day, value: i - 6, to: Calendar.current.startOfDay(for: Date())) ?? Date()
+            return Day(date: Streak.dayFormatter.string(from: day), pages: amount.0, seconds: amount.1, percent: 0)
+        }
     )
 }

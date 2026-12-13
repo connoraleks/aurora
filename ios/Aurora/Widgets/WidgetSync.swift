@@ -39,7 +39,7 @@ enum WidgetSync {
         let goal = stats?.goal.map {
             WidgetSnapshot.Goal(year: stats?.year.year ?? Calendar.current.component(.year, from: Date()), target: $0.target, finished: $0.finished, paceText: $0.description)
         }
-        let streak = stats.map { WidgetSnapshot.Streak(current: $0.streaks.current, atRisk: $0.streaks.atRisk, day: $0.today) }
+        let streak = stats.map { WidgetSnapshot.Streak(current: $0.streaks.current, atRisk: $0.streaks.atRisk, day: $0.today, longest: $0.streaks.longest) }
         let rings = stats?.rings?.map {
             WidgetSnapshot.Ring(key: $0.key, label: $0.label, value: $0.value, target: $0.target, caption: $0.caption)
         }
@@ -53,6 +53,7 @@ enum WidgetSync {
             finished.append(.init(title: entry.book.title, tint: await tint(for: entry, coverFile: nil)))
         }
         var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished)
+        snapshot.days = stats?.lastSevenDays.map { .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent) }
         // Keep a recent widget log's Undo on the widget.
         if let last = WidgetStore.read()?.lastLog, Date().timeIntervalSince(last.at) < WidgetActions.undoWindow {
             snapshot.lastLog = last
