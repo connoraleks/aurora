@@ -291,9 +291,25 @@ final class ShelfModel {
     }
 
     /// Shows a Library section's new order at once (saved separately): places 1, 2, 3…
+    /// A Reading book dragged to the front becomes Home's main book, as rpc reorder_library
+    /// does on the server: the first book, if it wasn't first already and isn't in a stack.
     func setLibraryOrder(_ ids: [UUID]) {
+        let wasFirst = Self.firstInLibraryOrder(ids, order: libraryOrder, updatedAt: { id in self.entry(id: id)?.updatedAt ?? "" })
         for (i, id) in ids.enumerated() { libraryOrder[id] = i + 1 }
+        if let first = ids.first, first != wasFirst, stackOf[first] == nil,
+           let i = entries.firstIndex(where: { $0.id == first }), entries[i].status == "reading" {
+            entries[i].lastActiveAt = ISO8601DateFormatter().string(from: Date())
+        }
         saveSnapshot()
+    }
+
+    /// The book the Library showed first among `ids`: placed books by place, unplaced ones (0)
+    /// ahead of them, newest update first. Same rule as rpc reorder_library.
+    static func firstInLibraryOrder(_ ids: [UUID], order: [UUID: Int], updatedAt: (UUID) -> String) -> UUID? {
+        ids.min { a, b in
+            let pa = order[a] ?? 0, pb = order[b] ?? 0
+            return pa != pb ? pa < pb : updatedAt(a) > updatedAt(b)
+        }
     }
 
     func setCollectionOrder(_ ids: [UUID]) {

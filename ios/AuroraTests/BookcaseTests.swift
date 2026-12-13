@@ -52,6 +52,17 @@ final class BookcaseTests: XCTestCase {
         ]), ["active", "imported", "older"])
     }
 
+    /// Same rule as rpc reorder_library: which book the Library showed first before a drag.
+    @MainActor
+    func testFirstInLibraryOrder() {
+        let (a, b, c) = (UUID(), UUID(), UUID())
+        let updated = [a: "2026-12-01T00:00:00+00:00", b: "2026-12-03T00:00:00+00:00", c: "2026-12-02T00:00:00+00:00"]
+        func first(_ order: [UUID: Int]) -> UUID? { ShelfModel.firstInLibraryOrder([a, b, c], order: order, updatedAt: { updated[$0]! }) }
+        XCTAssertEqual(first([:]), b)
+        XCTAssertEqual(first([a: 1, b: 2, c: 3]), a)
+        XCTAssertEqual(first([a: 1, b: 2]), c)
+    }
+
     func testTitleSortIgnoresArticles() {
         let items = [Item(status: "finished", bookcaseTitle: "The Wind"), Item(status: "finished", bookcaseTitle: "Anathem"), Item(status: "finished", bookcaseTitle: "A Memory")]
         XCTAssertEqual(Bookcase.sort(items, by: .title).map(\.bookcaseTitle), ["Anathem", "A Memory", "The Wind"])
