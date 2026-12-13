@@ -9,13 +9,16 @@ import {
   anyMatch,
   cleanSearchResults,
   correctedQuery,
+  indexQueryKey,
   interleaveCandidates,
   openLibraryPopularity,
   parseGoogleBooks,
   parseOpenLibrary,
+  parseTitleIndexRows,
   prefixQuery,
   searchCacheKey,
   tagKnownBooks,
+  titleIndexRows,
   toIsbn13,
   type BookCandidate,
   type KnownBook,
@@ -168,7 +171,12 @@ export async function searchBooks(
       results.push(...parseGoogleBooks(await getJson(`https://www.googleapis.com/books/v1/volumes?${params}`), lang));
     } catch (error) {
       console.warn("Google Books search failed", error);
-      if (catalogDown && !results.length) throw new SearchUnavailableError("book catalogs are not responding");
+      if (catalogDown && !results.length) {
+        // Both catalogs are down: our own index still knows the well-known books.
+        const own = options.saved ? await readTitleIndex(query, lang, limit) : [];
+        if (own.length) return tagged(own);
+        throw new SearchUnavailableError("book catalogs are not responding");
+      }
     }
   }
 
@@ -182,7 +190,11 @@ export async function searchBooks(
   // next search for the same thing (by anyone) is instant and has the better covers.
   const save = async () => {
     await Promise.allSettled(picks.map((p) => p.finished));
-    if (cacheKey && !catalogDown && list.length) await writeSavedSearch(cacheKey, list);
+    if (cacheKey && !catalogDown && list.length) {
+      await writeSavedSearch(cacheKey, list);
+      await writeTitleIndex(titleIndexRows(list, popularity, lang));
+      await seedTitleIndex(lang);
+    }
   };
   if (options.refresh) await save();
   else {
@@ -194,6 +206,99 @@ export async function searchBooks(
   }
   // The reader's copy was tagged before the picks landed; carry the picks over.
   return mine.map((c, i) => ({ ...c, title: list[i].title, coverUrl: list[i].coverUrl, isbn13: list[i].isbn13 }));
+}
+
+/**
+ * The instant half of search-as-you-type: an answer saved earlier, or matches from our own
+ * title index (well-known books whose title or author starts with what was typed). Never
+ * waits on an outside catalog. `partial` means the full search may know more.
+ */
+export async function suggestBooks(
+  query: string,
+  limit = 12,
+  lang = "eng",
+  options: { known?: KnownLookup } = {},
+): Promise<{ results: BookCandidate[]; partial: boolean }> {
+  const q = query.trim().slice(0, 200);
+  if (q.length < 2 || toIsbn13(q)) return { results: [], partial: true };
+  const cacheKey = searchCacheKey(query, lang);
+  const [hit, own] = await Promise.all([cacheKey ? readSavedSearch(cacheKey) : null, readTitleIndex(query, lang, limit)]);
+  if (hit) {
+    const list = hit.results.slice(0, limit);
+    const known = options.known ? await options.known(list).catch(() => new Map<string, KnownBook>()) : new Map<string, KnownBook>();
+    return { results: tagKnownBooks(list, known), partial: false };
+  }
+  return { results: own, partial: true };
+}
+
+async function readTitleIndex(query: string, lang: string, limit: number): Promise<BookCandidate[]> {
+  const key = indexQueryKey(query);
+  const admin = key ? createAdminClient() : null;
+  if (!key || !admin) return [];
+  try {
+    const { data, error } = await admin
+      .rpc("suggest_books", { p_key: key, p_lang: lang, p_limit: Math.min(limit, 20) })
+      .abortSignal(AbortSignal.timeout(800));
+    if (error) throw new Error(error.message);
+    return parseTitleIndexRows(data).slice(0, limit);
+  } catch (error) {
+    console.warn("Title index lookup failed", (error as Error).message);
+    return [];
+  }
+}
+
+async function writeTitleIndex(rows: ReturnType<typeof titleIndexRows>) {
+  const admin = rows.length ? createAdminClient() : null;
+  if (!admin) return;
+  const { error } = await admin.from("book_titles").upsert(
+    rows.map((r) => ({ ...r, updated_at: new Date().toISOString() })),
+    { onConflict: "key" },
+  );
+  if (error) console.warn("Adding to the title index failed", error.message);
+}
+
+// The catalog's most-read books (about 3,700 with 200 readers or more), added to the index a
+// page at a time after searches, so suggestions know the well-known books from the start.
+const SEED_KEY = "_seed|popular";
+const SEED_PAGES = 38;
+let seeding = false;
+let seeded = false;
+
+async function seedTitleIndex(lang: string) {
+  if (seeded || seeding || lang !== "eng") return;
+  const admin = createAdminClient();
+  if (!admin) return;
+  seeding = true;
+  try {
+    const { data } = await admin.from("book_search_cache").select("results").eq("key", SEED_KEY).maybeSingle();
+    const done = Number((data?.results as { page?: unknown } | null)?.page) || 0;
+    if (done >= SEED_PAGES) {
+      seeded = true;
+      return;
+    }
+    const page = done + 1;
+    const params = new URLSearchParams({
+      q: "readinglog_count:[200 TO *]",
+      sort: "readinglog",
+      limit: "100",
+      page: String(page),
+      fields: OPEN_LIBRARY_FIELDS,
+      lang: isoLanguage(lang),
+    });
+    const json = await getJson(`https://openlibrary.org/search.json?${params}`, 8000);
+    const rows = titleIndexRows(
+      parseOpenLibrary(json, lang).filter((c) => c.coverUrl),
+      openLibraryPopularity(json),
+      lang,
+    );
+    // One row per key: a page can list a work twice.
+    await writeTitleIndex([...new Map(rows.map((r) => [r.key, r])).values()]);
+    await admin.from("book_search_cache").upsert({ key: SEED_KEY, results: { page }, fetched_at: new Date().toISOString() });
+  } catch (error) {
+    console.warn("Seeding the title index failed", (error as Error).message);
+  } finally {
+    seeding = false;
+  }
 }
 
 // Saved answers: fresh for a week, then shown once more while a new one is fetched.

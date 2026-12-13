@@ -15,6 +15,9 @@ import {
   interleaveCandidates,
   searchCacheKey,
   tagKnownBooks,
+  indexQueryKey,
+  parseTitleIndexRows,
+  titleIndexRows,
   toIsbn13,
 } from "./book-search";
 import {
@@ -370,5 +373,54 @@ describe("saved book searches", () => {
     expect(tagged[0]).toMatchObject({ shelf: "reading", knownReaders: 2 });
     expect(tagged[1]).toBe(saved[1]);
     expect(saved[0]).not.toHaveProperty("shelf");
+  });
+});
+
+describe("our own title index", () => {
+  const book = (title: string, author: string, id: string, extra: object = {}) => ({
+    title, subtitle: null, authors: author ? [author] : [], coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg",
+    publishedYear: 2013, pageCount: 531, isbn13: null, openLibraryId: id, googleBooksId: null, ...extra,
+  });
+
+  it("reduces what was typed to plain words, and skips ISBNs and single letters", () => {
+    expect(indexQueryKey("  Doctor   Slee")).toBe("doctor slee");
+    expect(indexQueryKey("Les Misérables")).toBe("les miserables");
+    expect(indexQueryKey("d")).toBeNull();
+    expect(indexQueryKey("9781635575637")).toBeNull();
+    expect(indexQueryKey("it")).toBe("it");
+  });
+
+  it("indexes the books people read from a search answer, and nothing else", () => {
+    const popularity = new Map([
+      ["OL1W", { readers: 4000, editions: 30, title: "Doctor Sleep", hardcover: 900 }],
+      ["OL2W", { readers: 2, editions: 1, title: "Doctor Sleep" }],
+      ["OL3W", { readers: 500, editions: 3, title: "Summary of Doctor Sleep" }],
+      ["OL4W", { readers: 500, editions: 3, title: "Nobody" }],
+    ]);
+    const rows = titleIndexRows(
+      [
+        book("Doctor Sleep", "Stephen King", "OL1W"),
+        book("Doctor Sleep", "Somebody Else", "OL2W"),
+        book("Summary of Doctor Sleep", "Quick Reads", "OL3W"),
+        book("Nobody", "", "OL4W"),
+        book("From Google", "Some Author", null as unknown as string),
+      ],
+      popularity,
+      "eng",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ key: "eng|ol:OL1W", lang: "eng", readers: 4900, search_key: "doctor sleep stephen king", open_library_id: "OL1W" });
+  });
+
+  it("turns index rows back into results, one per title and author", () => {
+    const rows = [
+      { key: "eng|ol:OL1W", title: "Doctor Sleep", subtitle: null, authors: ["Stephen King"], cover_url: "https://x/a.jpg", published_year: 2013, page_count: 531, isbn13: "9781451698855", open_library_id: "OL1W", google_books_id: null, readers: 4900 },
+      { key: "eng|ol:OL5W", title: "Doctor Sleep: A Novel", subtitle: null, authors: ["Stephen King"], cover_url: null, published_year: null, page_count: null, isbn13: null, open_library_id: "OL5W", google_books_id: null, readers: 10 },
+      { key: "eng|ol:OL6W", title: "", authors: [] },
+    ];
+    const results = parseTitleIndexRows(rows);
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ title: "Doctor Sleep", authors: ["Stephen King"], coverUrl: "https://x/a.jpg", openLibraryId: "OL1W", isbn13: "9781451698855", publishedYear: 2013 });
+    expect(parseTitleIndexRows(null)).toEqual([]);
   });
 });

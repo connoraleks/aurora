@@ -1576,13 +1576,17 @@ extension AuroraAPI {
     // MARK: Books from search
 
     /// Book metadata from the website's search (Open Library, then Google Books).
-    func searchBooks(_ query: String) async throws -> [BookCandidate] {
+    /// `suggest` asks for the instant half only: a saved answer or matches from Book Worms' own
+    /// title index, never a wait on the outside catalogs. Shown until the full answer lands.
+    func searchBooks(_ query: String, suggest: Bool = false) async throws -> [BookCandidate] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard q.count >= 2 else { return [] }
         let token = try await client.auth.session.accessToken
         var components = URLComponents(url: AppConfig.webURL.appending(path: "api/v1/books/search"), resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "q", value: q)]
+        components.queryItems = [URLQueryItem(name: "q", value: q)] + (suggest ? [URLQueryItem(name: "suggest", value: "1")] : [])
         var request = URLRequest(url: components.url!)
+        // The instant half is only worth having quickly.
+        if suggest { request.timeoutInterval = 3 }
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(Locale.preferredLanguages.prefix(3).joined(separator: ", "), forHTTPHeaderField: "Accept-Language")
         let (data, response) = try await URLSession.shared.data(for: request)
