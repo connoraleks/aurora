@@ -9,7 +9,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { countLabel, parseSort, parseView } from "@/domain/bookcase";
-import { getMyCollections, getMyProfile, getMySettings, getMyShelf } from "@/lib/data";
+import { getMyCollections, getMyProfile, getMySeriesGaps, getMySettings, getMyShelf } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -42,6 +42,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   ]);
   const stats = viewer ? await loadReadingStats(supabase, viewer.id, timeZone) : null;
   await scheduleCoverRefresh(supabase, viewer?.id);
+  // "+ Add" slots for books of your series you don't have yet.
+  const gaps = sort === "series" && !shelfId ? await getMySeriesGaps(shelf) : undefined;
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const read = shelf.filter((e) => e.status === "finished").length;
   const addButton = <ButtonLink href="/books/add">Add a book</ButtonLink>;
@@ -116,6 +118,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             today={stats?.today}
             toolbarExtra={<NewShelfForm />}
             menus
+            missing={gaps}
           />
           {selected && (
             <Card>

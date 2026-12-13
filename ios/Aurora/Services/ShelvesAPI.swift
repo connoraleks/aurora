@@ -83,6 +83,9 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     let book: BookSummary
     /// Their own cover art for this copy, shown off on their bookcase.
     let ownCoverUrl: String?
+    /// Their series fix for this copy, so sorting their bookcase by series matches theirs.
+    var seriesName: String?
+    var seriesPosition: Double?
 
     enum CodingKeys: String, CodingKey {
         case id, status, rating, book
@@ -90,12 +93,18 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
         case finishedOn = "finished_on"
         case updatedAt = "updated_at"
         case ownCoverUrl = "cover_url"
+        case seriesName = "own_series_name"
+        case seriesPosition = "own_series_position"
     }
 
     var bookcaseTitle: String { book.title }
     var bookcaseAuthors: [String] { book.authors }
     var bookcaseCoverURL: URL? { ownCoverUrl.flatMap(URL.init(string:)) ?? book.coverURL }
     var bookcaseBookId: UUID { book.id }
+    var bookcaseSeries: SeriesSource {
+        SeriesSource(ownName: seriesName, ownPosition: seriesPosition, title: book.title, subtitle: book.subtitle,
+                     catalogName: book.seriesName, catalogPosition: book.seriesPosition, catalogCount: book.seriesCount)
+    }
 }
 
 /// Opens a book from anywhere: your own book page if it's on your shelf, else a preview
@@ -198,7 +207,7 @@ extension AuroraAPI {
     func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {
         try await client
             .from("user_books")
-            .select("id, status, progress_percent, rating, finished_on, updated_at, cover_url, book:books!inner(id, title, authors, cover_url)")
+            .select("id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position, book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count)")
             .eq("user_id", value: userId.uuidString)
             .order("updated_at", ascending: false)
             .limit(2000)

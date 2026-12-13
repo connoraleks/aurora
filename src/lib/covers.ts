@@ -149,8 +149,11 @@ export async function refreshShelfCovers(supabase: SupabaseClient, userId: strin
     .limit(limit);
   const books = (data ?? []).map((row) => row.book as unknown as CoverBook);
 
-  const results = await Promise.all(
-    books.map(async (book) => {
+  // One book at a time: Open Library throttles bursts (each book is three requests), and a
+  // throttled request leaves the book unchecked, so a burst left whole imports without covers.
+  const results: boolean[] = [];
+  for (const book of books) {
+    const outcome = await (async () => {
       try {
         let pick: AutoPick = { coverUrl: null, workId: null, title: null };
         // A 404 means Open Library has nothing for it: record the check rather than retry forever.
@@ -168,13 +171,15 @@ export async function refreshShelfCovers(supabase: SupabaseClient, userId: strin
         });
         return changed === true;
       } catch (error) {
-        // Open Library down or slow: leave it unchecked and try again next time.
+        // Open Library down, slow or throttling: leave it unchecked and try again next time.
         console.warn("cover refresh failed", book.id, error);
-        return false;
+        return /responded (429|503)/.test((error as Error).message) ? "throttled" : false;
       }
-    }),
-  );
-  return { checked: books.length, updated: results.filter(Boolean).length };
+    })();
+    if (outcome === "throttled") break;
+    results.push(outcome);
+  }
+  return { checked: results.length, updated: results.filter(Boolean).length };
 }
 
 /**

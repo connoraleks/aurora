@@ -13,6 +13,8 @@ protocol BookcaseItem: Identifiable, Hashable where ID == UUID {
     var bookcaseAuthors: [String] { get }
     var bookcaseCoverURL: URL? { get }
     var bookcaseBookId: UUID { get }
+    /// What sorting by series needs: the reader's fix, the catalog's series, the title.
+    var bookcaseSeries: SeriesSource { get }
 }
 
 extension ShelfEntry: BookcaseItem {
@@ -20,20 +22,25 @@ extension ShelfEntry: BookcaseItem {
     var bookcaseAuthors: [String] { book.authors }
     var bookcaseCoverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
     var bookcaseBookId: UUID { bookId }
+    var bookcaseSeries: SeriesSource {
+        SeriesSource(ownName: seriesName, ownPosition: seriesPosition, title: book.title, subtitle: book.subtitle,
+                     catalogName: book.seriesName, catalogPosition: book.seriesPosition, catalogCount: book.seriesCount)
+    }
 }
 
 enum BookcaseSort: String, CaseIterable, Identifiable {
-    case recent, title, author, rating, finished, custom
+    case recent, title, author, series, rating, finished, custom
     var id: String { rawValue }
 
     /// Sorts that make sense everywhere; Custom order only applies on a custom shelf.
-    static let general: [BookcaseSort] = [.recent, .title, .author, .rating, .finished]
+    static let general: [BookcaseSort] = [.recent, .title, .author, .series, .rating, .finished]
 
     var label: String {
         switch self {
         case .recent: return "Recently updated"
         case .title: return "Title"
         case .author: return "Author"
+        case .series: return "Series"
         case .rating: return "Rating"
         case .finished: return "Date finished"
         case .custom: return "Custom order"
@@ -53,6 +60,9 @@ enum Bookcase {
         let id: String
         let title: String
         let entries: [T]
+        /// Set on series shelves when sorting by series: "2 of 5 read · Next up", and "+ Add" slots.
+        var summary: String? = nil
+        var missing: [MissingSeriesBook] = []
     }
 
     static let statusTitles: [String: String] = [
@@ -84,6 +94,17 @@ enum Bookcase {
                 let ka = authorKey(a.bookcaseAuthors), kb = authorKey(b.bookcaseAuthors)
                 return ka != kb ? ka < kb : byTitle(a, b)
             }
+        case .series:
+            // By series, in reading order; books outside a series last, by title.
+            func key(_ e: T) -> String {
+                guard let p = SeriesShelf.placement(e.bookcaseSeries) else { return "1" }
+                let n = Int(((p.position ?? 9999) * 100).rounded())
+                return "0 \(p.key) \(String(repeating: "0", count: max(0, 7 - String(n).count)))\(n)"
+            }
+            return entries.sorted { a, b in
+                let ka = key(a), kb = key(b)
+                return ka != kb ? ka < kb : byTitle(a, b)
+            }
         case .rating:
             return entries.sorted { a, b in
                 let ra = a.rating ?? -1, rb = b.rating ?? -1
@@ -104,8 +125,18 @@ enum Bookcase {
 
     /// Reading now, then what they've read (by year when sorting by date), want to read,
     /// and didn't finish. Empty sections are left out.
-    static func sections<T: BookcaseItem>(_ entries: [T], sort requested: BookcaseSort) -> [Section<T>] {
+    static func sections<T: BookcaseItem>(_ entries: [T], sort requested: BookcaseSort, missing: [String: [MissingSeriesBook]] = [:]) -> [Section<T>] {
+        // Custom order belongs to custom shelves; a whole bookcase shows it as Recently updated.
         let sort: BookcaseSort = requested == .custom ? .recent : requested
+        if sort == .series {
+            // One shelf per series in reading order, then everything else, so no book is hidden.
+            let (series, standalone) = SeriesShelf.shelves(entries, missing: missing)
+            var sections = series.map { Section(id: "series-\($0.key)", title: $0.name, entries: $0.entries, summary: $0.summary, missing: $0.missing) }
+            if !standalone.isEmpty {
+                sections.append(Section(id: "standalone", title: series.isEmpty ? "No series found yet" : "Not in a series", entries: standalone))
+            }
+            return sections
+        }
         func of(_ status: String) -> [T] { self.sort(entries.filter { $0.status == status }, by: sort) }
         var sections = [Section(id: "reading", title: statusTitles["reading"]!, entries: of("reading"))]
         if sort == .recent || sort == .finished {

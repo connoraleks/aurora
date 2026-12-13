@@ -1,0 +1,391 @@
+import SwiftUI
+
+/// "Sort by Series" in the Library: which series each book belongs to, one shelf per series in
+/// reading order, and the "2 of 5 read · Next up" line. Mirrors src/domain/series-shelf.ts and
+/// the series helpers in src/domain/discovery.ts, so the app and the website group the same way.
+///
+/// Where a book's series comes from, first match wins: the reader's own fix for their copy
+/// ("" = not in a series), the catalog (a Hardcover import), then the title ("Mistborn #2").
+struct SeriesSource: Equatable {
+    var ownName: String? = nil
+    var ownPosition: Double? = nil
+    var title: String
+    var subtitle: String? = nil
+    var catalogName: String? = nil
+    var catalogPosition: Double? = nil
+    var catalogCount: Int? = nil
+}
+
+extension BookcaseItem {
+    /// Without series details, only the title can say which series a book is in.
+    var bookcaseSeries: SeriesSource { SeriesSource(title: bookcaseTitle) }
+}
+
+struct SeriesPlacement: Equatable {
+    let key: String
+    let name: String
+    let position: Double?
+    let count: Int?
+    /// From the reader or the catalog rather than a title guess.
+    let confirmed: Bool
+}
+
+/// A book of the series in the catalog that isn't in the reader's library.
+struct MissingSeriesBook: Identifiable, Hashable {
+    let id: UUID
+    let title: String
+    let coverUrl: String?
+    let position: Double?
+}
+
+/// A series number as people write it: 3, 2.5.
+func seriesNumber(_ n: Double) -> String {
+    n.rounded() == n ? String(Int(n)) : String(n)
+}
+
+enum SeriesShelf {
+    private static let wordNumbers: [String: Int] = [
+        "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+        "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10,
+    ]
+
+    private static func match(_ pattern: String, _ text: String) -> [String]? {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let m = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        return (0 ..< m.numberOfRanges).map { i in
+            Range(m.range(at: i), in: text).map { String(text[$0]) } ?? ""
+        }
+    }
+
+    private static func number(_ s: String) -> Int? {
+        if let n = Int(s) { return n }
+        return wordNumbers[s.lowercased()]
+    }
+
+    /// Series and number from a title or subtitle, when they say so. Same rules as seriesHint on the web.
+    static func hint(title: String, subtitle: String?) -> (name: String?, position: Int)? {
+        for text in [title, subtitle ?? ""] where !text.isEmpty {
+            if let m = match(#"\(([^()]+?),?\s*#\s*(\d{1,3})(?:\.\d+)?\)"#, text), let n = Int(m[2]) {
+                return (m[1].trimmingCharacters(in: .whitespaces), n)
+            }
+            if let m = match(#"(?:^|[,:(]\s*)([^,:()]+?),?\s+(?:book|volume|vol\.?|part)\s+(\d{1,3}|[a-z]+)\b"#, text), let n = number(m[2]) {
+                let name = m[1].trimmingCharacters(in: .whitespaces)
+                return (name.isEmpty ? nil : name, n)
+            }
+            if let m = match(#"\b(?:book|volume|vol\.?|part)\s+(\d{1,3}|[a-z]+)\s+(?:of|in)\s+(?:the\s+)?([^,:()]+)"#, text), let n = number(m[1]) {
+                let name = m[2].trimmingCharacters(in: .whitespaces)
+                return (name.isEmpty ? nil : name, n)
+            }
+            if let m = match(#"^([^#]+?)\s+#\s*(\d{1,3})\b"#, text), let n = Int(m[2]) {
+                return (m[1].trimmingCharacters(in: .whitespaces), n)
+            }
+        }
+        return nil
+    }
+
+    /// "The Stormlight Archive Series" -> "stormlightarchive", for matching series names.
+    static func key(_ name: String) -> String {
+        var s = name.lowercased()
+        s = s.replacingOccurrences(of: #"^(the|a|an)\s+"#, with: "", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"\b(series|saga|trilogy|cycle|chronicles?|sequence|duology|quartet)\b"#, with: "", options: .regularExpression)
+        return String(s.unicodeScalars.filter { CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0) }.map(Character.init))
+    }
+
+    static func placement(_ s: SeriesSource) -> SeriesPlacement? {
+        let catalog = s.catalogName?.trimmingCharacters(in: .whitespaces).nilIfEmpty
+        if let own = s.ownName {
+            let name = own.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { return nil }
+            let k = key(name)
+            guard !k.isEmpty else { return nil }
+            let same = catalog.map { key($0) == k } ?? false
+            return SeriesPlacement(key: k, name: name, position: positive(s.ownPosition) ?? (same ? positive(s.catalogPosition) : nil),
+                                   count: same ? s.catalogCount : nil, confirmed: true)
+        }
+        if let catalog {
+            let k = key(catalog)
+            if !k.isEmpty { return SeriesPlacement(key: k, name: catalog, position: positive(s.catalogPosition), count: s.catalogCount, confirmed: true) }
+        }
+        if let h = hint(title: s.title, subtitle: s.subtitle), let name = h.name {
+            let k = key(name)
+            if !k.isEmpty { return SeriesPlacement(key: k, name: name, position: Double(h.position), count: nil, confirmed: false) }
+        }
+        return nil
+    }
+
+    private static func positive(_ n: Double?) -> Double? {
+        guard let n, n > 0 else { return nil }
+        return n
+    }
+
+    private static func titleKey(_ t: String) -> String {
+        t.replacingOccurrences(of: #"(?i)^(the|a|an)\s+"#, with: "", options: .regularExpression).lowercased()
+    }
+
+    struct Shelf<T: BookcaseItem> {
+        let key: String
+        let name: String
+        let entries: [T]
+        let missing: [MissingSeriesBook]
+        let summary: String
+    }
+
+    /// "2 of 5 read · Next up: #3 Oathbringer". Same wording as seriesSummary on the web.
+    static func summary<T: BookcaseItem>(_ items: [(entry: T, position: Double?)], missing: [MissingSeriesBook], count: Int?) -> String {
+        let read = items.filter { $0.entry.status == "finished" }.count
+        let highest = (items.map { $0.position ?? 0 } + missing.map { $0.position ?? 0 }).max() ?? 0
+        let total = max(count ?? 0, Int(highest.rounded(.down)), items.count + missing.count)
+        let head = "\(read) of \(total) read"
+        if read >= total { return "\(head) · Series finished" }
+
+        let slots = (items.map { SeriesSlot(position: $0.position, title: $0.entry.bookcaseTitle, status: $0.entry.status, percent: $0.entry.progressPercent) }
+            + missing.map { SeriesSlot(position: $0.position, title: $0.title, status: nil, percent: 0) })
+            .sorted { a, b in
+                let pa = a.position ?? 1e9, pb = b.position ?? 1e9
+                return pa != pb ? pa < pb : titleKey(a.title) < titleKey(b.title)
+            }
+        if let reading = slots.first(where: { $0.status == "reading" }) {
+            let pct = Int(reading.percent.rounded(.down))
+            return "\(head) · Reading \(reading.title)\(pct > 0 ? " (\(pct)%)" : "")"
+        }
+        if let next = slots.first(where: { $0.status == nil || $0.status == "want_to_read" }) {
+            return "\(head) · Next up: \(next.position.map { "#\(seriesNumber($0)) " } ?? "")\(next.title)"
+        }
+        return head
+    }
+
+    /// One shelf per series (a series being read first, then the most recently touched) plus
+    /// the books outside any series. `missing` is keyed by series key.
+    static func shelves<T: BookcaseItem>(_ entries: [T], missing: [String: [MissingSeriesBook]] = [:]) -> (series: [Shelf<T>], standalone: [T]) {
+        var groups: [String: SeriesBucket<T>] = [:]
+        var order: [String] = []
+        var standalone: [T] = []
+        for entry in entries {
+            guard let p = placement(entry.bookcaseSeries) else { standalone.append(entry); continue }
+            if groups[p.key] == nil { order.append(p.key) }
+            var g = groups[p.key] ?? SeriesBucket<T>()
+            g.names.append((p.name, p.confirmed))
+            let c = max(g.count ?? 0, p.count ?? 0)
+            g.count = c > 0 ? c : nil
+            g.items.append((entry, p.position))
+            groups[p.key] = g
+        }
+        var built: [(shelf: Shelf<T>, reading: Bool, latest: String)] = order.compactMap { key in
+            guard let g = groups[key] else { return nil }
+            let items = g.items.sorted { a, b in
+                let pa = a.position ?? 1e9, pb = b.position ?? 1e9
+                return pa != pb ? pa < pb : titleKey(a.entry.bookcaseTitle) < titleKey(b.entry.bookcaseTitle)
+            }
+            let owned = Set(items.compactMap { $0.position })
+            let ownedTitles = Set(items.map { $0.entry.bookcaseTitle.lowercased() })
+            let gaps = (missing[key] ?? [])
+                .filter { m in !(m.position.map(owned.contains) ?? false) && !ownedTitles.contains(m.title.lowercased()) }
+                .sorted { a, b in
+                    let pa = a.position ?? 1e9, pb = b.position ?? 1e9
+                    return pa != pb ? pa < pb : titleKey(a.title) < titleKey(b.title)
+                }
+            let name = (g.names.first { $0.1 } ?? g.names[0]).0
+            return (Shelf(key: key, name: name, entries: items.map { $0.entry }, missing: gaps, summary: summary(items, missing: gaps, count: g.count)),
+                    items.contains { $0.entry.status == "reading" },
+                    items.map { $0.entry.updatedAt }.max() ?? "")
+        }
+        built.sort { a, b in
+            if a.reading != b.reading { return a.reading }
+            if a.latest != b.latest { return a.latest > b.latest }
+            return titleKey(a.shelf.name) < titleKey(b.shelf.name)
+        }
+        return (built.map { $0.shelf }, standalone.sorted { $0.updatedAt > $1.updatedAt })
+    }
+}
+
+private struct SeriesSlot {
+    let position: Double?
+    let title: String
+    let status: String?
+    let percent: Double
+}
+
+private struct SeriesBucket<T: BookcaseItem> {
+    var names: [(String, Bool)] = []
+    var count: Int?
+    var items: [(entry: T, position: Double?)] = []
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+// MARK: - Data
+
+/// Decodes an id the database keeps as text but older rows may send as a number.
+struct LooseID: Codable, Hashable {
+    let value: String
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self) { value = s } else { value = String(try c.decode(Int.self)) }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(value)
+    }
+}
+
+extension AuroraAPI {
+    /// Catalog books of the reader's series that aren't in their library, by series key, for
+    /// the "+ Add" slots when sorting by series. Same as getMySeriesGaps on the web.
+    func seriesGaps(for entries: [ShelfEntry]) async throws -> [String: [MissingSeriesBook]] {
+        let ids = Array(Set(entries.compactMap { $0.book.hardcoverSeriesId?.value })).prefix(200)
+        guard !ids.isEmpty else { return [:] }
+        struct Row: Decodable {
+            let id: UUID
+            let title: String
+            let cover_url: String?
+            let series_name: String?
+            let series_position: Double?
+        }
+        let rows: [Row] = try await client
+            .from("books")
+            .select("id, title, cover_url, series_name, series_position")
+            .in("hardcover_series_id", values: Array(ids))
+            .order("series_position", ascending: true, nullsFirst: false)
+            .limit(1000)
+            .execute()
+            .value
+        let owned = Set(entries.map(\.bookId))
+        var gaps: [String: [MissingSeriesBook]] = [:]
+        for r in rows where !owned.contains(r.id) {
+            guard let name = r.series_name else { continue }
+            gaps[SeriesShelf.key(name), default: []].append(MissingSeriesBook(id: r.id, title: r.title, coverUrl: r.cover_url, position: r.series_position))
+        }
+        return gaps
+    }
+
+    /// The reader's series fix for their copy: a name and number, "" for not in a series, or
+    /// nil for the book's own details. Never changes the book for anyone else.
+    func setSeries(shelfEntryId: UUID, name: String?, position: Double?) async throws {
+        struct Update: Encodable {
+            let name: String?
+            let position: Double?
+            enum CodingKeys: String, CodingKey { case own_series_name, own_series_position }
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(name, forKey: .own_series_name)
+                try c.encode(position, forKey: .own_series_position)
+            }
+        }
+        try await client
+            .from("user_books")
+            .update(Update(name: name, position: position))
+            .eq("id", value: shelfEntryId.uuidString)
+            .execute()
+    }
+}
+
+// MARK: - Views
+
+/// A book of the series you don't have yet: a faint slot that opens the book to add it.
+struct MissingSeriesTile: View {
+    let book: MissingSeriesBook
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 4) {
+                if let p = book.position { Text("#\(seriesNumber(p))").font(.caption2).foregroundStyle(Theme.inkFaint) }
+                Text(book.title).font(.caption).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center).lineLimit(3)
+                Text("+ Add").font(.caption.weight(.semibold)).foregroundStyle(Theme.ink)
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity)
+            .aspectRatio(2 / 3, contentMode: .fit)
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+            Text("Not in your library").font(.caption2).foregroundStyle(Theme.inkFaint)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(book.title)\(book.position.map { ", book \(seriesNumber($0))" } ?? ""), not in your library. Add it.")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Fix which series your copy belongs to, for sorting the Library by series.
+struct SeriesFixSheet: View {
+    let api: AuroraAPI
+    let entry: ShelfEntry
+    let onSaved: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var number = ""
+    @State private var error: String?
+    @State private var saving = false
+
+    private var placement: SeriesPlacement? { SeriesShelf.placement(entry.bookcaseSeries) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("The Stormlight Archive", text: $name)
+                        .textInputAutocapitalization(.words)
+                    TextField("Number in the series", text: $number)
+                        .keyboardType(.decimalPad)
+                } header: {
+                    Text(current)
+                } footer: {
+                    Text("Only changes your copy, for sorting your Library by series.")
+                }
+                Section {
+                    if placement != nil {
+                        Button("Not in a series") { save(name: "", position: nil) }
+                    }
+                    if entry.seriesName != nil {
+                        Button("Use the book's details") { save(name: nil, position: nil) }
+                    }
+                }
+                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+            }
+            .navigationTitle("Series")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(saving) }
+            }
+            .onAppear {
+                name = placement?.name ?? ""
+                number = placement?.position.map(seriesNumber) ?? ""
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var current: String {
+        guard let p = placement else { return "Not in a series" }
+        return "\(p.position.map { "Book \(seriesNumber($0)) in " } ?? "")\(p.name)\(p.confirmed ? "" : " (guessed from the title)")"
+    }
+
+    private func submit() {
+        let clean = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !clean.isEmpty else { error = "Give the series a name, or choose “Not in a series”."; return }
+        guard clean.count <= 120 else { error = "Keep the series name under 120 characters."; return }
+        let raw = number.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "#", with: "").replacingOccurrences(of: ",", with: ".")
+        var position: Double?
+        if !raw.isEmpty {
+            guard let n = Double(raw), n > 0, n < 10000 else { error = "The number should be like 1, 2 or 2.5."; return }
+            position = (n * 100).rounded() / 100
+        }
+        save(name: clean, position: position)
+    }
+
+    private func save(name: String?, position: Double?) {
+        saving = true
+        Task {
+            do {
+                try await api.setSeries(shelfEntryId: entry.id, name: name, position: position)
+                await onSaved()
+                dismiss()
+            } catch {
+                self.error = "Couldn't save that. \(error.localizedDescription)"
+            }
+            saving = false
+        }
+    }
+}

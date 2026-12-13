@@ -6,6 +6,8 @@ import { DEFAULT_SETTINGS, SETTINGS_COLUMNS, type UserSettings } from "@/domain/
 import { normalizeSettings } from "@/domain/settings-schema";
 import type { BoardEntry } from "@/domain/achievements";
 import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
+import { seriesKey } from "@/domain/discovery";
+import type { MissingBook } from "@/domain/series-shelf";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -176,6 +178,11 @@ export interface BookRow {
   cover_url: string | null;
   published_year: number | null;
   page_count: number | null;
+  /** From a Hardcover import; see src/domain/series-shelf.ts for how series are worked out. */
+  series_name?: string | null;
+  series_position?: number | string | null;
+  series_count?: number | null;
+  hardcover_series_id?: string | number | null;
 }
 
 export interface ShelfEntry {
@@ -198,6 +205,9 @@ export interface ShelfEntry {
   pace: "slow" | "medium" | "fast" | null;
   /** The reader's own cover art for their copy, or null for the book's cover. */
   cover_url: string | null;
+  /** The reader's series fix for their copy: null = the book's, '' = not in a series. */
+  series_name?: string | null;
+  series_position?: number | null;
 }
 
 /** Shows a club's cover art (club_books.cover_url) in place of the book's. */
@@ -247,7 +257,67 @@ export interface ProgressEventRow {
   created_at: string;
 }
 
-const BOOK_COLUMNS = "id, title, subtitle, authors, cover_url, published_year, page_count";
+const BOOK_COLUMNS =
+  "id, title, subtitle, authors, cover_url, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
+
+/**
+ * Overlay readers' own series fixes (user_books.own_series_name/position) on shelf rows. A
+ * separate query, so shelves still load if the column isn't deployed yet.
+ */
+async function withSeriesFixes<T extends { id: string }>(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  rows: T[],
+): Promise<(T & { series_name?: string | null; series_position?: number | null })[]> {
+  if (!rows.length) return rows;
+  const { data, error } = await supabase
+    .from("user_books")
+    .select("id, own_series_name, own_series_position")
+    .eq("user_id", userId)
+    .not("own_series_name", "is", null);
+  if (error || !data?.length) return rows;
+  const fixes = new Map(data.map((r) => [r.id as string, r]));
+  return rows.map((r) => {
+    const fix = fixes.get(r.id);
+    return fix
+      ? {
+          ...r,
+          series_name: fix.own_series_name as string,
+          series_position: fix.own_series_position == null ? null : Number(fix.own_series_position),
+        }
+      : r;
+  });
+}
+
+/**
+ * Books of the reader's series that are in the catalog but not in their library, by series
+ * key, for the "+ Add" slots when sorting the Library by series.
+ */
+export async function getMySeriesGaps(shelf: { book: BookRow }[]): Promise<Record<string, MissingBook[]>> {
+  const ids = [...new Set(shelf.map((e) => e.book.hardcover_series_id).filter((id) => id != null).map(String))];
+  if (!ids.length) return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("books")
+    .select("id, title, cover_url, series_name, series_position")
+    .in("hardcover_series_id", ids.slice(0, 200))
+    .order("series_position", { ascending: true, nullsFirst: false })
+    .limit(1000);
+  if (error || !data) return {};
+  const owned = new Set(shelf.map((e) => e.book.id));
+  const gaps: Record<string, MissingBook[]> = {};
+  for (const b of data) {
+    if (owned.has(b.id as string) || !b.series_name) continue;
+    const key = seriesKey(b.series_name as string);
+    (gaps[key] ??= []).push({
+      id: b.id as string,
+      title: b.title as string,
+      cover_url: (b.cover_url as string | null) ?? null,
+      position: b.series_position == null ? null : Number(b.series_position),
+    });
+  }
+  return gaps;
+}
 const SHELF_COLUMNS =
   "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
 
@@ -261,9 +331,10 @@ export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> 
     .eq("user_id", viewer.id)
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((row) =>
+  const rows = ((data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((row) =>
     withOwnCover({ ...row, progress_percent: Number(row.progress_percent) }),
   );
+  return withSeriesFixes(supabase, viewer.id, rows);
 }
 
 /** A reader's own named shelf ("Favorites", "Cozy fantasy"). entryIds are user_books ids. */
@@ -414,7 +485,9 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   return {
     // Your own cover art for your copy, when you've chosen some.
     book: (myCover ? { ...book, cover_url: myCover } : book) as BookRow,
-    shelf: shelf.data ? ({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry) : null,
+    shelf: shelf.data
+      ? (await withSeriesFixes(supabase, viewer.id, [{ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry]))[0]
+      : null,
     events,
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
     nextMeeting: (nextMeeting as BookPage["nextMeeting"]) ?? null,
@@ -973,8 +1046,12 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .map((r) => r.club)
       .filter((c): c is { id: string; name: string } => !!c && mine.has(c.id)),
     collections,
-    shelf: ((shelf.data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((e) =>
-      withOwnCover({ ...e, progress_percent: Number(e.progress_percent) }),
+    shelf: await withSeriesFixes(
+      supabase,
+      person.id,
+      ((shelf.data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((e) =>
+        withOwnCover({ ...e, progress_percent: Number(e.progress_percent) }),
+      ),
     ),
     goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
     summary: summary.data ?? null,

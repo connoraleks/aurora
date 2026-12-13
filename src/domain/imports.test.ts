@@ -10,6 +10,7 @@ import {
   parseExport,
   pickMatch,
   splitSeries,
+  stripSampleLabel,
   summarize,
   titleSimilarity,
   toImportPayload,
@@ -125,6 +126,17 @@ describe("helpers", () => {
   it("cleans review HTML", () => {
     expect(cleanReview("<b>Wow</b> &#8212; good<br />")).toBe("Wow — good");
     expect(cleanReview("  ")).toBeNull();
+  });
+});
+
+describe("sample editions", () => {
+  it("drops the sample label so the real book is matched by title", () => {
+    expect(stripSampleLabel("SAMPLER ONLY: Catching Fire")).toEqual({ title: "Catching Fire", sample: true });
+    expect(stripSampleLabel("Catching Fire (Sampler)")).toEqual({ title: "Catching Fire", sample: true });
+    expect(stripSampleLabel("Preview: The Way of Kings")).toEqual({ title: "The Way of Kings", sample: true });
+    expect(stripSampleLabel("The Preview")).toEqual({ title: "The Preview", sample: false });
+    const csv = [HEADER, `6148028,"SAMPLER ONLY: Catching Fire (The Hunger Games, #2)",Suzanne Collins,"Collins, Suzanne","",="0439023491",="9780439023498",5,4.3,Scholastic,Paperback,24,2009,2009,,2023/01/02,,,read,,,,1,0`].join("\r\n");
+    expect(parseExport(csv).rows[0]).toMatchObject({ title: "Catching Fire", seriesName: "The Hunger Games", seriesPosition: 2, isbn13: null, pageCount: null });
   });
 });
 

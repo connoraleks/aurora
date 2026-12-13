@@ -100,6 +100,16 @@ export function splitSeries(title: string): { title: string; seriesName: string 
   };
 }
 
+// Free samples shelved as their own editions: "SAMPLER ONLY: Catching Fire", "Catching Fire (Sampler)".
+const SAMPLE_PREFIX = /^(?:sampler only|sampler|free sampler|free preview|preview|excerpt|sneak peek)\s*[:\-–—]\s*/i;
+const SAMPLE_SUFFIX = /\s*[([](?:free\s+)?(?:sampler|sample|preview|excerpt|sneak peek)(?:\s+edition)?[)\]]\s*$/i;
+
+/** The title without a sample-edition label, and whether there was one. */
+export function stripSampleLabel(title: string): { title: string; sample: boolean } {
+  const cleaned = title.replace(SAMPLE_PREFIX, "").replace(SAMPLE_SUFFIX, "").trim();
+  return cleaned && cleaned !== title.trim() ? { title: cleaned, sample: true } : { title: title.trim(), sample: false };
+}
+
 /** Goodreads' "Binding" to a reading format. */
 export function formatFromBinding(binding: string | undefined): ImportFormat | null {
   const b = (binding ?? "").toLowerCase();
@@ -150,7 +160,9 @@ export function goodreadsRows(records: Record<string, string>[]): { rows: Import
       skipped += 1;
       continue;
     }
-    const { title, seriesName, seriesPosition } = splitSeries(rawTitle);
+    // A sample edition's ISBN and page count are the sample's: match the real book by title instead.
+    const { title: unlabeled, sample } = stripSampleLabel(rawTitle);
+    const { title, seriesName, seriesPosition } = splitSeries(unlabeled);
     const exclusive = (r["Exclusive Shelf"] ?? "").trim();
     const status: ImportStatus =
       exclusive === "read"
@@ -168,7 +180,7 @@ export function goodreadsRows(records: Record<string, string>[]): { rows: Import
     const stars = toInt(r["My Rating"], 1, 5);
     const author = (r["Author"] ?? "").replace(/\s+/g, " ").trim();
     const format = formatFromBinding(r["Binding"]);
-    const pages = toInt(r["Number of Pages"], 1, 50_000);
+    const pages = sample ? null : toInt(r["Number of Pages"], 1, 50_000);
     const readCount = toInt(r["Read Count"], 0, 1000);
     const review = cleanReview(r["My Review"]);
     const sourceId = /^\d{1,15}$/.test((r["Book Id"] ?? "").trim()) ? r["Book Id"].trim() : null;
@@ -176,7 +188,7 @@ export function goodreadsRows(records: Record<string, string>[]): { rows: Import
       sourceId,
       title: title.slice(0, 500),
       authors: author ? cleanAuthors([author]) : [],
-      isbn13: toIsbn13(unwrap(r["ISBN13"])) ?? toIsbn13(unwrap(r["ISBN"])),
+      isbn13: sample ? null : (toIsbn13(unwrap(r["ISBN13"])) ?? toIsbn13(unwrap(r["ISBN"]))),
       pageCount: pages,
       publishedYear: toInt(r["Original Publication Year"], 1, 3000) ?? toInt(r["Year Published"], 1, 3000),
       seriesName,
