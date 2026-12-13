@@ -5,6 +5,8 @@
  * in ios/Aurora/Shelf/Bookcase.swift.
  */
 
+import { seriesOf, seriesShelves, type MissingBook } from "./series-shelf";
+
 export type BookcaseStatus = "reading" | "want_to_read" | "finished" | "did_not_finish";
 
 export interface BookcaseEntry {
@@ -13,16 +15,28 @@ export interface BookcaseEntry {
   rating: number | null;
   finished_on: string | null;
   updated_at: string;
-  book: { title: string; authors: string[] };
+  progress_percent?: number | null;
+  /** The reader's own series fix for this copy ('' = not in a series). */
+  series_name?: string | null;
+  series_position?: number | string | null;
+  book: {
+    title: string;
+    authors: string[];
+    subtitle?: string | null;
+    series_name?: string | null;
+    series_position?: number | string | null;
+    series_count?: number | null;
+  };
 }
 
-export const SORTS = ["recent", "title", "author", "rating", "finished"] as const;
+export const SORTS = ["recent", "title", "author", "series", "rating", "finished"] as const;
 export type BookcaseSort = (typeof SORTS)[number];
 
 export const SORT_LABELS: Record<BookcaseSort, string> = {
   recent: "Recently updated",
   title: "Title",
   author: "Author",
+  series: "Series",
   rating: "Rating",
   finished: "Date finished",
 };
@@ -50,6 +64,14 @@ export function sortEntries<T extends BookcaseEntry>(entries: readonly T[], sort
       return list.sort(byTitle);
     case "author":
       return list.sort((a, b) => authorKey(a).localeCompare(authorKey(b)) || byTitle(a, b));
+    case "series": {
+      // By series, in reading order; books outside a series last, by title.
+      const key = (e: T) => {
+        const p = seriesOf(e);
+        return p ? `0 ${p.key} ${String(Math.round((p.position ?? 9999) * 100)).padStart(7, "0")}` : "1";
+      };
+      return list.sort((a, b) => key(a).localeCompare(key(b)) || byTitle(a, b));
+    }
     case "rating":
       // Rated books first, best first; unrated after, by title.
       return list.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || byTitle(a, b));
@@ -113,13 +135,33 @@ export interface BookcaseSection<T> {
   key: string;
   title: string;
   entries: T[];
+  /** Set on series shelves when sorting by series. */
+  series?: { summary: string; missing: MissingBook[] };
 }
 
 /**
  * The whole shelf as display sections: reading now, then what they've read (by year when
  * sorting by date), then want to read, then didn't finish. Empty sections are left out.
  */
-export function bookcaseSections<T extends BookcaseEntry>(entries: readonly T[], sort: BookcaseSort): BookcaseSection<T>[] {
+export function bookcaseSections<T extends BookcaseEntry>(
+  entries: readonly T[],
+  sort: BookcaseSort,
+  missing: Record<string, MissingBook[]> = {},
+): BookcaseSection<T>[] {
+  if (sort === "series") {
+    // One shelf per series in reading order, then everything else, so no book is hidden.
+    const { series, standalone } = seriesShelves(entries, missing);
+    const sections: BookcaseSection<T>[] = series.map((s) => ({
+      key: `series-${s.key}`,
+      title: s.name,
+      entries: s.entries,
+      series: { summary: s.summary, missing: s.missing },
+    }));
+    if (standalone.length > 0) {
+      sections.push({ key: "standalone", title: series.length > 0 ? "Not in a series" : "No series found yet", entries: standalone });
+    }
+    return sections;
+  }
   const of = (status: BookcaseStatus) => sortEntries(entries.filter((e) => e.status === status), sort);
   const sections: BookcaseSection<T>[] = [{ key: "reading", title: STATUS_TITLES.reading, entries: of("reading") }];
   if (sort === "recent" || sort === "finished") {

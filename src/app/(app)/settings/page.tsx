@@ -129,6 +129,9 @@ export default async function SettingsPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <Link href="/whats-new" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">
+              What&apos;s new
+            </Link>
             <a
               href="/api/v1/me/export"
               download

@@ -13,6 +13,7 @@ import {
   type BookcaseSort,
   type BookcaseView,
 } from "@/domain/bookcase";
+import { seriesOf, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
@@ -39,6 +40,7 @@ export function Bookcase({
   estimates,
   today,
   toolbarExtra,
+  missing,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -52,6 +54,8 @@ export function Bookcase({
   today?: string;
   /** Extra controls at the end of the shelf filters (the owner's "New shelf"). */
   toolbarExtra?: React.ReactNode;
+  /** Catalog books of the reader's series they don't have yet, shown as "+ Add" slots when sorting by series. */
+  missing?: Record<string, MissingBook[]>;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
@@ -69,7 +73,7 @@ export function Bookcase({
           ),
         },
       ]
-    : bookcaseSections(entries, sort);
+    : bookcaseSections(entries, sort, missing);
 
   return (
     <div className="flex flex-col gap-6">
@@ -123,7 +127,9 @@ export function Bookcase({
               <h2 id={`shelf-${section.key}`} className="font-display text-2xl font-semibold tracking-tight">
                 {section.title}
               </h2>
-              <span className="text-sm text-ink-faint">{countLabel(section.entries.length)}</span>
+              <span className={cn("text-sm", section.series ? "text-ink-muted" : "text-ink-faint")}>
+                {section.series ? section.series.summary : countLabel(section.entries.length)}
+              </span>
             </header>
             {view === "list" ? (
               <ul className="flex flex-col divide-y divide-line">
@@ -132,12 +138,28 @@ export function Bookcase({
                     <ShelfItem entry={entry} estimate={estimates?.[entry.id]} today={today} />
                   </li>
                 ))}
+                {section.series?.missing.map((m) => (
+                  <li key={m.id}>
+                    <Link href={`/books/${m.id}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink-muted hover:text-ink">
+                      <span>
+                        {m.position != null && <span className="text-ink-faint">#{m.position} </span>}
+                        {m.title}
+                      </span>
+                      <span className="shrink-0 font-medium text-ink">+ Add</span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             ) : (
               <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
                 {section.entries.map((entry) => (
                   <li key={entry.id}>
-                    <CoverTile entry={entry} />
+                    <CoverTile entry={entry} position={section.series ? seriesNumber(entry) : null} />
+                  </li>
+                ))}
+                {section.series?.missing.map((m) => (
+                  <li key={m.id}>
+                    <MissingTile book={m} />
                   </li>
                 ))}
               </ul>
@@ -169,8 +191,26 @@ function SortLinks({ current, hrefFor }: { current: BookcaseSort; hrefFor: (s: B
   );
 }
 
+function seriesNumber(entry: Entry): number | null {
+  return seriesOf(entry)?.position ?? null;
+}
+
+/** A book of the series you don't have yet: a faint slot that opens the book to add it. */
+function MissingTile({ book }: { book: MissingBook }) {
+  return (
+    <Link href={`/books/${book.id}`} className="group flex flex-col gap-2" title={`Add ${book.title}`}>
+      <span className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] border-dashed border-line-strong p-2 text-center text-xs text-ink-muted transition-colors group-hover:border-ink-muted group-hover:text-ink">
+        {book.position != null && <span className="text-ink-faint">#{book.position}</span>}
+        <span className="line-clamp-3">{book.title}</span>
+        <span className="font-semibold text-ink">+ Add</span>
+      </span>
+      <span className="text-xs text-ink-faint">Not in your library</span>
+    </Link>
+  );
+}
+
 /** One book standing on the shelf: cover, a soft shadow below, then progress or rating. */
-function CoverTile({ entry }: { entry: Entry }) {
+function CoverTile({ entry, position = null }: { entry: Entry; position?: number | null }) {
   const { book } = entry;
   return (
     <Link href={`/books/${book.id}`} className="group flex flex-col gap-2" title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}>
@@ -183,6 +223,7 @@ function CoverTile({ entry }: { entry: Entry }) {
         />
         <span aria-hidden className="absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
+      {position != null && <span className="-mb-1 text-xs text-ink-faint">#{position}</span>}
       {entry.status === "reading" ? (
         <ProgressBar value={entry.progress_percent} label={`${book.title} progress`} className="h-1" />
       ) : entry.rating != null ? (

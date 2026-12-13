@@ -67,6 +67,8 @@ struct ReadingStats: Codable {
         let delta: Int
         let status: String
         let perMonthNeeded: Double
+        /// Days left in the year after today (missing from older servers).
+        var daysLeft: Int?
 
         /// Mirrors `describeGoalPace` on the web.
         var description: String {
@@ -77,8 +79,13 @@ struct ReadingStats: Codable {
                 return "\(delta) \(delta == 1 ? "book" : "books") ahead of schedule"
             case "behind":
                 let left = target - finished
-                if perMonthNeeded >= Double(left) { return "\(-delta) behind, \(left) to go before the year ends." }
-                return "\(-delta) behind. About \(formatted(perMonthNeeded)) a month gets you there."
+                // In the last month "22 behind" and "13.5 a month" read oddly; say what's left instead.
+                if perMonthNeeded >= Double(left) {
+                    guard let daysLeft else { return "\(left) to go before the year ends." }
+                    let days = daysLeft == 0 ? "last day of the year" : "\(daysLeft) \(daysLeft == 1 ? "day" : "days") left"
+                    return "\(left) to go, \(days)."
+                }
+                return "\(-delta) \(delta == -1 ? "book" : "books") behind pace. About \(formatted(perMonthNeeded)) a month gets you there."
             default:
                 return "Right on track"
             }
@@ -139,6 +146,16 @@ enum DateFormatting {
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
+
+    /// "Thursday", for the streak line and VoiceOver.
+    static func weekdayName(_ day: String) -> String {
+        guard let date = day.date else { return day }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "EEEE"
+        return f.string(from: date)
+    }
 
     static func weekdayLetter(_ day: String) -> String {
         guard let date = day.date else { return "" }

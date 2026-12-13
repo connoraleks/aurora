@@ -157,6 +157,13 @@ export function dayEffort(day: DayActivity | undefined): number {
   return effort > 0 ? effort : day.percent;
 }
 
+/** What a day's bar is labelled with: "412", "1.2k", "45m" or "5%". */
+export function shortAmount(day: DayActivity): string {
+  if (day.pages > 0) return day.pages >= 1000 ? `${(day.pages / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(day.pages);
+  if (day.seconds > 0) return formatHours(day.seconds);
+  return day.percent > 0 ? `${Math.max(1, Math.round(day.percent))}%` : "";
+}
+
 export function effortLevel(effort: number): 0 | 1 | 2 | 3 | 4 {
   if (effort <= 0) return 0;
   if (effort < 10) return 1;
@@ -292,6 +299,8 @@ export interface GoalPace {
   status: "done" | "ahead" | "on_track" | "behind";
   /** Books a month needed from here to hit the target (0 once done). */
   perMonthNeeded: number;
+  /** Days left in the year after today. */
+  daysLeft: number;
 }
 
 function isLeap(year: number) {
@@ -302,7 +311,8 @@ function isLeap(year: number) {
 export function goalPace(target: number, finished: number, today: string): GoalPace {
   const year = Number(today.slice(0, 4));
   const dayOfYear = daysBetween(`${year}-01-01`, today) + 1;
-  const expected = (target * dayOfYear) / (isLeap(year) ? 366 : 365);
+  const daysInYear = isLeap(year) ? 366 : 365;
+  const expected = (target * dayOfYear) / daysInYear;
   const raw = finished - expected;
   const delta = raw >= 0 ? Math.floor(raw) : Math.ceil(raw);
   const monthsLeft = 12 - Number(today.slice(5, 7)) + 1 - (Number(today.slice(8, 10)) - 1) / 31;
@@ -314,6 +324,7 @@ export function goalPace(target: number, finished: number, today: string): GoalP
     delta,
     status: finished >= target ? "done" : delta >= 1 ? "ahead" : delta <= -1 ? "behind" : "on_track",
     perMonthNeeded: remaining === 0 ? 0 : Math.round((remaining / Math.max(monthsLeft, 0.25)) * 10) / 10,
+    daysLeft: daysInYear - dayOfYear,
   };
 }
 
@@ -325,9 +336,12 @@ export function describeGoalPace(p: GoalPace): string {
       return `${p.delta} ${p.delta === 1 ? "book" : "books"} ahead of schedule`;
     case "behind": {
       const left = p.target - p.finished;
-      // In the last month, "13.5 a month" reads oddly; say what's left instead.
-      if (p.perMonthNeeded >= left) return `${-p.delta} behind, ${left} to go before the year ends.`;
-      return `${-p.delta} behind. About ${p.perMonthNeeded} a month gets you there.`;
+      // In the last month "22 behind" and "13.5 a month" read oddly; say what's left instead.
+      if (p.perMonthNeeded >= left) {
+        const days = p.daysLeft === 0 ? "last day of the year" : `${p.daysLeft} ${p.daysLeft === 1 ? "day" : "days"} left`;
+        return `${left} to go, ${days}.`;
+      }
+      return `${-p.delta} ${p.delta === -1 ? "book" : "books"} behind pace. About ${p.perMonthNeeded} a month gets you there.`;
     }
     default:
       return "Right on track";

@@ -211,8 +211,8 @@ describe("goalPace", () => {
     const behind = goalPace(24, 9, "2027-07-01");
     expect(behind).toMatchObject({ status: "behind", delta: -2 });
     expect(behind.perMonthNeeded).toBe(2.5);
-    expect(describeGoalPace(behind)).toBe("2 behind. About 2.5 a month gets you there.");
-    expect(describeGoalPace(goalPace(24, 14, "2027-12-09"))).toBe("8 behind, 10 to go before the year ends.");
+    expect(describeGoalPace(behind)).toBe("2 books behind pace. About 2.5 a month gets you there.");
+    expect(describeGoalPace(goalPace(24, 14, "2027-12-09"))).toBe("10 to go, 22 days left.");
     expect(goalPace(24, 26, "2027-11-01")).toMatchObject({ status: "done", percent: 100, perMonthNeeded: 0 });
     expect(describeGoalPace(goalPace(1, 1, "2027-01-02"))).toBe("Goal reached!");
   });

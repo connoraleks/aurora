@@ -142,14 +142,14 @@ struct HomeView: View {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20)).lineLimit(1)
             Spacer()
-            AccountMenu().font(.title3)
+            AccountMenu(size: 42)
         }
-        .frame(height: 32)
+        .frame(height: 42)
         .foregroundStyle(Theme.ink)
         .padding(.top, 4)
         // On the iPhone Duo the row sits level with the clock in the side status column.
         // Content starts 8pt down (the stack's top padding) plus the 4pt above.
-        .alignsWithSideClock(naturalTop: 12, height: 32)
+        .alignsWithSideClock(naturalTop: 12, height: 42)
     }
 
     private var header: some View {
@@ -513,7 +513,7 @@ struct ThisWeekCard: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.accent)
             }
-            Text(StatsCopy.streak(stats.streaks)).font(.footnote).foregroundStyle(Theme.inkMuted)
+            Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.footnote).foregroundStyle(Theme.inkMuted)
             WeekBars(days: stats.lastSevenDays, today: stats.today)
             if let goal = stats.goal {
                 Divider().overlay(Theme.line)
@@ -528,12 +528,14 @@ struct ThisWeekCard: View {
 /// with account actions, like most apps' profile button: your profile, settings, password
 /// and sign out. Your bookcase still has its own Shelf tab.
 struct AccountMenu: View {
+    /// 42pt on Home, the App Store's account button size; 30pt in toolbars.
+    var size: CGFloat = 30
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @State private var showsSheet = false
 
     var body: some View {
         Button { showsSheet = true } label: {
-            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: 30)
+            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: size)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Account")
@@ -584,6 +586,7 @@ struct AccountSheet: View {
     @State private var showsSettings = false
     @State private var showsPassword = false
     @State private var confirmSignOut = false
+    @Environment(DeepLinks.self) private var links
 
     private var canOpenProfile: Bool { api != nil && shelf?.username != nil }
 
@@ -631,6 +634,11 @@ struct AccountSheet: View {
                         row("Settings", systemImage: "gearshape") { showsSettings = true }
                     }
                     row(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
+                    if api != nil {
+                        NavigationLink { WhatsNewListView() } label: {
+                            Label("What's new", systemImage: "sparkles").foregroundStyle(Theme.ink)
+                        }
+                    }
                     Link(destination: AppConfig.webURL) {
                         Label("Open Book Worms on the web", systemImage: "safari").foregroundStyle(Theme.ink)
                     }
@@ -672,6 +680,10 @@ struct AccountSheet: View {
             if let api { SettingsView(api: api) }
         }
         .sheet(isPresented: $showsPassword) { SetPasswordView() }
+        // A "What's new" button was tapped: get out of the way so the app can go there.
+        .onChange(of: links.pending) { _, route in
+            if route != nil { showsSettings = false; dismiss() }
+        }
     }
 
     /// Books, clubs and people linked from the profile open in this sheet too.

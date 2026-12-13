@@ -173,10 +173,18 @@ struct BookSummary: Decodable, Hashable, Identifiable {
     let title: String
     let authors: [String]
     let coverUrl: String?
+    /// Only loaded where a bookcase can be sorted by series (a friend's shelf).
+    var subtitle: String? = nil
+    var seriesName: String? = nil
+    var seriesPosition: Double? = nil
+    var seriesCount: Int? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, title, authors
+        case id, title, authors, subtitle
         case coverUrl = "cover_url"
+        case seriesName = "series_name"
+        case seriesPosition = "series_position"
+        case seriesCount = "series_count"
     }
 
     var coverURL: URL? { coverUrl.flatMap(URL.init(string:)) }
@@ -184,7 +192,12 @@ struct BookSummary: Decodable, Hashable, Identifiable {
     /// The same book showing someone's own cover art.
     func withCover(_ url: String?) -> BookSummary {
         guard let url else { return self }
-        return BookSummary(id: id, title: title, authors: authors, coverUrl: url)
+        var copy = BookSummary(id: id, title: title, authors: authors, coverUrl: url)
+        copy.subtitle = subtitle
+        copy.seriesName = seriesName
+        copy.seriesPosition = seriesPosition
+        copy.seriesCount = seriesCount
+        return copy
     }
 }
 

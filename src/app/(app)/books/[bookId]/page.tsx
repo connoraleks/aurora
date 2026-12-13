@@ -21,9 +21,10 @@ import { averageStars, formatStars, topMoods } from "@/domain/reviews";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { COMIC_KIND_LABEL, COMIC_KINDS, comicLabel } from "@/domain/comics";
-import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookComic, type BookReview, type BookSeries, type ProgressEventRow, type ShelfStatus } from "@/lib/data";
+import { getBookChapters, getBookPage, getMyCollections, getMyProfile, getMySettings, type BookComic, type BookReview, type BookRow, type BookSeries, type ProgressEventRow, type ShelfEntry, type ShelfStatus } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { deleteProgressEventAction, removeFromShelfAction, setComicKindAction, updateShelfAction } from "../actions";
+import { seriesOf } from "@/domain/series-shelf";
+import { deleteProgressEventAction, removeFromShelfAction, setComicKindAction, setSeriesAction, updateShelfAction } from "../actions";
 import { CatchUpForm } from "./comic-panel";
 import { toggleShelfBookAction } from "../../shelf/actions";
 import { AddToLibrary } from "./add-to-library";
@@ -430,6 +431,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                       </Button>
                     </form>
                   ))}
+                <SeriesFixForm shelf={shelf} book={book} />
                 <form action={removeFromShelfAction}>
                   <input type="hidden" name="shelfId" value={shelf.id} />
                   <Button type="submit" size="sm" variant="ghost" className="w-full justify-start text-danger">
@@ -481,6 +483,70 @@ function FinishedEarlierForm({
           Save
         </Button>
       </form>
+    </details>
+  );
+}
+
+/**
+ * Which series your copy belongs to, for sorting the Library by series. Fixes a wrong or
+ * missing series for your copy only; the book stays the same for everyone else.
+ */
+function SeriesFixForm({ shelf, book }: { shelf: ShelfEntry; book: BookRow }) {
+  const placement = seriesOf({ ...shelf, book });
+  const custom = shelf.series_name != null;
+  const current = placement
+    ? `${placement.position != null ? `Book ${placement.position} in ` : ""}${placement.name}${placement.confirmed ? "" : " (guessed from the title)"}`
+    : "Not in a series";
+  const hidden = (
+    <>
+      <input type="hidden" name="shelfId" value={shelf.id} />
+      <input type="hidden" name="bookId" value={book.id} />
+    </>
+  );
+  return (
+    <details className="group rounded-xl">
+      <summary className="flex h-9 cursor-pointer list-none items-center rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-sunken">
+        Series…
+      </summary>
+      <div className="mt-2 flex flex-col gap-3 px-3 pb-2">
+        <p className="text-sm text-ink-muted">{current}</p>
+        <form action={setSeriesAction} className="flex flex-col gap-2">
+          {hidden}
+          <input type="hidden" name="mode" value="set" />
+          <label className="flex flex-col gap-1 text-sm text-ink-muted">
+            Series
+            <Input name="seriesName" defaultValue={placement?.name ?? ""} maxLength={120} placeholder="The Stormlight Archive" className="h-10" required />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-ink-muted">
+            Number in the series
+            <Input name="seriesPosition" inputMode="decimal" defaultValue={placement?.position ?? ""} placeholder="3" className="h-10" />
+          </label>
+          <Button type="submit" size="sm" variant="secondary">
+            Save
+          </Button>
+        </form>
+        <div className="flex flex-wrap gap-1">
+          {placement && (
+            <form action={setSeriesAction}>
+              {hidden}
+              <input type="hidden" name="mode" value="none" />
+              <Button type="submit" size="sm" variant="ghost">
+                Not in a series
+              </Button>
+            </form>
+          )}
+          {custom && (
+            <form action={setSeriesAction}>
+              {hidden}
+              <input type="hidden" name="mode" value="reset" />
+              <Button type="submit" size="sm" variant="ghost">
+                Use the book&apos;s details
+              </Button>
+            </form>
+          )}
+        </div>
+        <p className="text-xs text-ink-faint">Only changes your copy, for sorting your Library by series.</p>
+      </div>
     </details>
   );
 }

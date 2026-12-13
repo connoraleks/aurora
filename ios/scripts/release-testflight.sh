@@ -8,6 +8,11 @@
 #   ios/scripts/release-testflight.sh --since <ref>   # notes from merged PRs since <ref>
 #   ios/scripts/release-testflight.sh --distribute-only <build> # build already uploaded (e.g. by
 #                                                     # Organizer): just do the TestFlight steps
+#   ios/scripts/release-testflight.sh --whats-new     # just draft an in-app "What's new" entry
+#
+# The in-app "What's new" sheet (src/domain/whats-new.ts) shows a release only to builds made
+# after it went live, so each build gets AURORA_SOURCE_DATE (its commit's time) in Info.plist.
+# When merged PRs aren't covered by an entry yet, this prints a draft to trim and add.
 #
 # "What to Test" is written from the pull requests merged since the last build this script
 # uploaded (it tags each one testflight/<version>-<build> and pushes the tag).
@@ -20,15 +25,16 @@
 # Mac) refuses any other role.
 set -euo pipefail
 
-DRY_RUN=0; INTERNAL_ONLY=0; NOTES=""; SINCE=""; DISTRIBUTE_ONLY=""
+DRY_RUN=0; INTERNAL_ONLY=0; NOTES=""; SINCE=""; DISTRIBUTE_ONLY=""; WHATS_NEW_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
+    --whats-new) WHATS_NEW_ONLY=1 ;;
     --internal-only) INTERNAL_ONLY=1 ;;
     --notes) NOTES="$2"; shift ;;
     --since) SINCE="$2"; shift ;;
     --distribute-only) DISTRIBUTE_ONLY="$2"; shift ;;
-    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -44,12 +50,13 @@ export ASC_ISSUER_ID="${ASC_ISSUER_ID:-deade9e5-fd9f-49d3-9df2-35494fd4b14b}"
 export ASC_KEY_PATH="${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8}"
 export ASC_APP_ID="${ASC_APP_ID:-6845326440}"
 TEAM_ID="${TEAM_ID:-Y2Y36HTY46}"
-[ -f "$ASC_KEY_PATH" ] || { echo "No App Store Connect API key at $ASC_KEY_PATH" >&2; exit 1; }
-
 asc() { xcrun swift "$SCRIPT_DIR/asc.swift" "$@"; }
 
-echo "==> Checking App Store Connect access (key $ASC_KEY_ID)"
-asc info
+if [ "$WHATS_NEW_ONLY" = 0 ]; then
+  [ -f "$ASC_KEY_PATH" ] || { echo "No App Store Connect API key at $ASC_KEY_PATH" >&2; exit 1; }
+  echo "==> Checking App Store Connect access (key $ASC_KEY_ID)"
+  asc info
+fi
 
 # Source: always a clean checkout of origin/main, so local edits never ship by accident.
 git -C "$REPO" fetch --quiet origin main --tags
@@ -87,6 +94,32 @@ else
 fi
 echo "==> What to Test:"; sed 's/^/    /' "$NOTES_FILE"
 
+# In-app "What's new": is there an entry for what merged since the newest one went live?
+WHATS_NEW_FILE="src/domain/whats-new.ts"
+LAST_LIVE="$(git -C "$REPO" show "$COMMIT:$WHATS_NEW_FILE" 2>/dev/null | sed -n 's/.*liveAt: "\(.*\)".*/\1/p' | head -1 || true)"
+UNCOVERED="$(git -C "$REPO" log --first-parent --format='%H' ${LAST_LIVE:+--since="$LAST_LIVE"} "$COMMIT" | head -15 | while read -r c; do
+  subject="$(git -C "$REPO" log -1 --format=%s "$c")"
+  if [[ "$subject" =~ ^Merge\ pull\ request\ \#([0-9]+) ]]; then
+    title="$(git -C "$REPO" log -1 --format=%b "$c" | sed -n '/./{p;q;}')"
+    [ -n "$title" ] || title="$(git -C "$REPO" log -1 --no-merges --format=%s "$c^2")"
+    echo "$title (#${BASH_REMATCH[1]})"
+  fi
+done || true)"
+if [ -n "$UNCOVERED" ]; then
+  echo "==> No in-app \"What's new\" entry covers these yet. If any are big, add a release at the"
+  echo "    top of WHATS_NEW in $WHATS_NEW_FILE (3-6 highlights; leave fixes out). Draft:"
+  echo "    {"
+  echo "      id: \"$(date -u +%Y-%m-%d)\","
+  echo "      liveAt: \"$(TZ=UTC git -C "$REPO" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$COMMIT")\","
+  echo "      items: ["
+  while IFS= read -r line; do
+    printf '        // %s\n        { title: "", how: "", icon: "star", action: { label: "", to: "home" } },\n' "$line"
+  done <<< "$UNCOVERED"
+  echo "      ],"
+  echo "    },"
+fi
+[ "$WHATS_NEW_ONLY" = 1 ] && exit 0
+
 if [ -n "$DISTRIBUTE_ONLY" ]; then
   if [ "$DRY_RUN" = 1 ]; then echo "(dry run: would distribute build $DISTRIBUTE_ONLY)"; exit 0; fi
   asc distribute --build "$DISTRIBUTE_ONLY" --version "$VERSION" --notes-file "$NOTES_FILE" \
@@ -119,7 +152,8 @@ echo "==> Archiving (a few minutes)"
 xcodebuild archive -quiet \
   -project "$WORK/src/ios/Aurora.xcodeproj" -scheme Aurora -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
-  "${AUTH[@]}" CURRENT_PROJECT_VERSION="$BUILD" DEVELOPMENT_TEAM="$TEAM_ID"
+  "${AUTH[@]}" CURRENT_PROJECT_VERSION="$BUILD" DEVELOPMENT_TEAM="$TEAM_ID" \
+  AURORA_SOURCE_DATE="$(git -C "$REPO" log -1 --format=%ct "$COMMIT")"
 
 cat > "$WORK/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

@@ -7,6 +7,8 @@ import SwiftUI
 /// by itself, so `xcrun simctl io booted screenshot` can capture the result.
 ///   current: the profile as its own sheet over the account sheet (PRs 80-82)
 ///   push:    the profile pushed inside the account sheet (the fix)
+///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
+///            (one big day, two small ones, nothing today, behind on a yearly goal)
 enum LayoutHarness {
     static var mode: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -31,12 +33,59 @@ struct LayoutHarnessView: View {
     @State private var showsAccount = false
 
     var body: some View {
+        if mode == "week" { WeekHarness() } else { sheetHarness }
+    }
+
+    private var sheetHarness: some View {
         Color.black.ignoresSafeArea()
             .task {
                 try? await Task.sleep(for: .milliseconds(600))
                 showsAccount = true
             }
             .sheet(isPresented: $showsAccount) { HarnessAccountSheet(mode: mode) }
+    }
+}
+
+/// The This week card at the Duo's card widths: folded (466 minus the 84pt status column
+/// and margins), unfolded upright (669) and unfolded sideways (951 minus the column).
+private struct WeekHarness: View {
+    static let stats: ReadingStats? = {
+        let json = """
+        {"timeZone":"UTC","today":"2026-12-12","streaks":{"current":0,"longest":9,"atRisk":false},
+         "thisWeek":{"pages":477,"seconds":0,"activeDays":3},
+         "lastSevenDays":[
+           {"date":"2026-12-06","pages":0,"seconds":0,"percent":0},
+           {"date":"2026-12-07","pages":0,"seconds":0,"percent":0},
+           {"date":"2026-12-08","pages":412,"seconds":0,"percent":40},
+           {"date":"2026-12-09","pages":34,"seconds":0,"percent":3},
+           {"date":"2026-12-10","pages":31,"seconds":0,"percent":3},
+           {"date":"2026-12-11","pages":0,"seconds":0,"percent":0},
+           {"date":"2026-12-12","pages":0,"seconds":0,"percent":0}],
+         "year":{"year":2026,"pages":4000,"seconds":0,"activeDays":150,"booksFinished":6,"finishedPages":2000,
+                 "finishedSeconds":0,"finishedByMonth":[1,0,1,0,1,0,1,0,1,0,1,0],"didNotFinish":0},
+         "heatmap":[],"allTime":{"pages":9000,"seconds":0,"activeDays":300,"booksFinished":40},
+         "hasActivity":true,
+         "goal":{"target":30,"finished":6,"percent":20,"delta":-22,"status":"behind","perMonthNeeded":39.2,"daysLeft":19},
+         "estimates":{},"dailyGoal":20}
+        """
+        return try? JSONDecoder().decode(ReadingStats.self, from: Data(json.utf8))
+    }()
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if let stats = Self.stats {
+                    ForEach([("Folded", 350.0), ("Unfolded upright", 637.0), ("Unfolded sideways", 835.0)], id: \.0) { label, width in
+                        Text("\(label) · \(Int(width))pt card").font(.caption).foregroundStyle(.secondary)
+                        ThisWeekCard(stats: stats, showsLink: true).frame(width: width)
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Theme.bg.ignoresSafeArea())
+        .preferredColorScheme(.dark)
     }
 }
 

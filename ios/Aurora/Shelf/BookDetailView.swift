@@ -18,6 +18,7 @@ struct BookDetailView: View {
     @State private var events: [ProgressEvent] = []
     @State private var newShelf = false
     @State private var confirmRemove = false
+    @State private var showsSeries = false
     @State private var error: String?
     @State private var comic: BookComic?
     @Environment(\.dismiss) private var dismiss
@@ -57,6 +58,7 @@ struct BookDetailView: View {
                     Menu {
                         statusButtons(entry)
                         Divider()
+                        Button("Series…", systemImage: "books.vertical") { showsSeries = true }
                         Link("Open on the web", destination: AppConfig.webURL.appending(path: "books/\(entry.bookId.uuidString.lowercased())"))
                         Button("Remove from library", systemImage: "trash", role: .destructive) { confirmRemove = true }
                     } label: {
@@ -80,6 +82,9 @@ struct BookDetailView: View {
         }
         .sheet(isPresented: $showsLog) {
             if let entry { LogProgressSheet(api: api, entry: entry) { await shelf.refresh() } }
+        }
+        .sheet(isPresented: $showsSeries) {
+            if let entry { SeriesFixSheet(api: api, entry: entry) { await shelf.refresh() } }
         }
         .sheet(isPresented: $showsFinishDate) {
             if let entry { FinishDateSheet(api: api, entry: entry) { await shelf.refresh() } }
