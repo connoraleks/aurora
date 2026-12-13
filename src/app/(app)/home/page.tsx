@@ -7,18 +7,18 @@ import { NewForYou } from "@/components/new-for-you";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
-import { WeekBars, describeAmount, streakText } from "@/components/stats";
+import { WeekBars, streakText } from "@/components/stats";
 import { RingStack } from "@/components/daily-rings";
-import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { describeGoalPace } from "@/domain/stats";
+import { ClubCardView } from "@/components/club-card";
+import { HOME_CLUB_CARDS } from "@/domain/club-cards";
 import { GettingStarted } from "@/components/getting-started";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
-import { getCheersForMe, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
+import { getCheersForMe, getClubCards, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -50,9 +50,10 @@ function Chip({ children, href }: { children: React.ReactNode; href?: string }) 
 export default async function HomePage() {
   const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
   // Stats are the slowest part, so they load alongside everything else, not after it.
-  const [profile, clubs, shelf, readingNow, cheers, stats, friendships] = await Promise.all([
+  const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
+    getClubCards(),
     getMyShelf(),
     getReadingNow(),
     getCheersForMe(),
@@ -82,22 +83,13 @@ export default async function HomePage() {
         <h1 className="font-display text-5xl font-semibold tracking-tight text-balance text-ink sm:text-6xl">
           {when.greeting}, <em className="font-normal">{firstName}.</em>
         </h1>
+        {/* Today's goal only: the streak, the yearly goal and the week's pages are on the This week card. */}
         {stats && (
           <div className="flex flex-wrap gap-2">
             <Chip href="/stats">
               <RingStack rings={stats.rings} size={20} stroke={3} />
               {stats.rings[0].caption} today
             </Chip>
-            <Chip href="/stats">
-              {stats.streaks.current > 0 ? `🔥 ${stats.streaks.current}-day streak` : "Start a streak today"}
-            </Chip>
-            {stats.goal && (
-              <Chip href="/stats">
-                {stats.goal.finished} of {stats.goal.target} books in {stats.year.year} ·{" "}
-                {describeGoalPace(stats.goal).split(".")[0]}
-              </Chip>
-            )}
-            {stats.thisWeek.activeDays > 0 && <Chip>{describeAmount(stats.thisWeek)} this week</Chip>}
           </div>
         )}
         {cheers.length > 0 && (
@@ -166,15 +158,15 @@ export default async function HomePage() {
       </div>
 
       <div className="grid gap-6 min-[600px]:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Your clubs</CardTitle>
-            <ButtonLink href="/clubs/new" variant="secondary" size="sm">
-              New club
-            </ButtonLink>
-          </CardHeader>
-          <CardBody className="pt-3">
-            {clubs.length === 0 ? (
+        {clubs.length === 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Your clubs</CardTitle>
+              <ButtonLink href="/clubs/new" variant="secondary" size="sm">
+                New club
+              </ButtonLink>
+            </CardHeader>
+            <CardBody className="pt-3">
               <EmptyState
                 title="No clubs yet"
                 action={
@@ -185,26 +177,28 @@ export default async function HomePage() {
               >
                 Start one for your friends, or open an invite link someone sent you.
               </EmptyState>
-            ) : (
-              <ul className="flex flex-col divide-y divide-line">
-                {clubs.map((club) => (
-                  <li key={club.id}>
-                    <Link
-                      href={`/clubs/${club.id}`}
-                      className="flex items-center justify-between gap-4 py-3 hover:text-accent"
-                    >
-                      <span className="font-display text-lg font-semibold">{club.name}</span>
-                      <span className="flex items-center gap-2 text-sm text-ink-muted">
-                        {club.role !== "member" && <Badge tone="accent">{club.role}</Badge>}
-                        {club.member_count} {club.member_count === 1 ? "member" : "members"}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardBody>
-        </Card>
+            </CardBody>
+          </Card>
+        ) : (
+          // The same cards as the Clubs page: the current read, your place and the club's, what's new.
+          <section aria-labelledby="your-clubs" className="flex flex-col gap-4">
+            <div className="flex items-baseline justify-between">
+              <h2 id="your-clubs" className="font-display text-xl font-semibold">
+                Your clubs
+              </h2>
+              <Link href="/clubs" className="text-sm text-ink-muted hover:text-ink">
+                {clubs.length > HOME_CLUB_CARDS ? `See all ${clubs.length} →` : "Clubs →"}
+              </Link>
+            </div>
+            <ul className="flex flex-col gap-4">
+              {clubs.slice(0, HOME_CLUB_CARDS).map((club) => (
+                <li key={club.id}>
+                  <ClubCardView club={club} card={clubCards.get(club.id)} timeZone={timeZone} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <Card>
           <CardHeader>
