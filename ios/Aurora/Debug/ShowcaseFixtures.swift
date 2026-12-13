@@ -475,7 +475,7 @@ enum ShowcaseFixtures {
             guard parts.count == 5, parts[2] == "books" else { return nil }
             if parts[4] == "details" { return bookDetails(parts[3]) }
             if parts[4] == "ratings" { return bookRatings(parts[3]) }
-            if parts[4] == "copies" { return ["card": getACopy() ?? NSNull()] }
+            if parts[4] == "copies" { return ["card": (getACopy() as Any?) ?? NSNull()] }
             return nil
         }
     }
