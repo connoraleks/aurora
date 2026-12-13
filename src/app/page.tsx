@@ -1,60 +1,253 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Wordmark } from "@/components/brand";
+import {
+  ClubScene,
+  DiscussionScene,
+  HomeScene,
+  LogScene,
+  NotificationsScene,
+  ReaderScene,
+  StatsScene,
+  WidgetsScene,
+} from "@/components/showcase/scenes";
 import { ButtonLink } from "@/components/ui/button";
-import { ProgressBar } from "@/components/ui/progress";
+import { cn } from "@/lib/cn";
 
-const points = [
-  { title: "Any format counts", body: "Paperback, Kindle, Audible or the library copy. Log pages, percent or minutes and it all lines up." },
-  { title: "No spoilers, ever", body: "Club discussion unlocks as you read. You only see comments up to where you are in the book." },
-  { title: "Meetings that happen", body: "Pick the next book, set the date, see who's coming, and add it to your calendar." },
+/*
+ * The signed-out home: a showcase of the app, illustrated with concept art drawn from the
+ * app's own components (src/components/showcase). Signed-in readers are sent to /home by proxy.ts.
+ */
+
+const formats = [
+  { name: "Paperback & hardcover", how: "Log the page you’re on.", icon: "M4 5.5C6.5 4 9.5 4 12 5.5c2.5-1.5 5.5-1.5 8 0V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0zM12 5.5V19" },
+  { name: "Ebooks", how: "Kindle, Kobo, Apple Books: log a percent or read in our iPhone reader.", icon: "M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM9 7h6M9 10h6M9 13h4" },
+  { name: "Audiobooks", how: "Log hours and minutes or the chapter. It lines up with page readers.", icon: "M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2zM20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z" },
+  { name: "Comics & graphic novels", how: "Track single issues and collected volumes, and catch up on a run in one go.", icon: "M4 4h16v16H4zM4 11h9M13 4v16M13 14h7" },
 ];
+
+const extras = [
+  { title: "Friends and cheers", body: "See who’s reading right now and send a cheer. Profiles, shelves and reviews, with block and report built in." },
+  { title: "Bring your library", body: "Import your history from Goodreads, StoryGraph or Hardcover, so your shelves and stats start full." },
+  { title: "Shelves your way", body: "Reading, up next, finished, plus your own shelves. Drag books between them to keep things tidy." },
+  { title: "Find the next one", body: "Suggestions from what you and your friends love, and a club wishlist that shows what everyone wants to read." },
+];
+
+function Eyebrow({ children }: { children: ReactNode }) {
+  return <p className="text-aurora text-xs font-semibold tracking-[0.16em] uppercase">{children}</p>;
+}
+
+function Feature({
+  id,
+  eyebrow,
+  title,
+  body,
+  points,
+  art,
+  flip = false,
+}: {
+  id: string;
+  eyebrow: string;
+  title: ReactNode;
+  body: string;
+  points: string[];
+  art: ReactNode;
+  flip?: boolean;
+}) {
+  return (
+    <section id={id} className="grid scroll-mt-8 items-center gap-10 md:grid-cols-2 md:gap-16">
+      <div className={cn("flex flex-col gap-5", flip && "md:order-2")}>
+        <Eyebrow>{eyebrow}</Eyebrow>
+        <h2 className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">{title}</h2>
+        <p className="text-lg text-ink-muted">{body}</p>
+        <ul className="flex flex-col gap-2.5">
+          {points.map((p) => (
+            <li key={p} className="flex gap-3 text-[15px] text-ink">
+              <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
+              {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={cn("flex justify-center", flip && "md:order-1")}>{art}</div>
+    </section>
+  );
+}
 
 export default async function Landing({ searchParams }: PageProps<"/">) {
   const { account } = await searchParams;
   return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-6">
+    <div className="mx-auto flex min-h-dvh max-w-6xl flex-col overflow-x-clip px-5 sm:px-8">
       {account === "deleted" && (
         <p role="status" className="glass mt-6 rounded-2xl px-5 py-3 text-sm text-ink">
           Your account has been deleted. Thanks for reading with us.
         </p>
       )}
-      <header className="flex items-center justify-between py-6">
+      <header className="flex items-center justify-between gap-4 py-6">
         <Wordmark />
-        <ButtonLink href="/sign-in" variant="secondary" size="sm">
-          Sign in
-        </ButtonLink>
+        <nav aria-label="Showcase" className="flex items-center gap-1 sm:gap-2">
+          <Link href="#features" className="hidden rounded-full px-3 py-1.5 text-sm text-ink-muted hover:text-ink sm:inline-block">
+            Features
+          </Link>
+          <Link href="#iphone" className="hidden rounded-full px-3 py-1.5 text-sm text-ink-muted hover:text-ink sm:inline-block">
+            iPhone
+          </Link>
+          <ButtonLink href="/sign-in" variant="secondary" size="sm">
+            Sign in
+          </ButtonLink>
+        </nav>
       </header>
 
-      <main className="flex flex-1 flex-col justify-center gap-16 py-16">
-        <section className="flex max-w-2xl flex-col gap-6">
-          <p className="text-aurora text-sm font-semibold tracking-[0.14em] uppercase">For book clubs and reading friends</p>
-          <h1 className="font-display text-5xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl">
-            Read together, <em className="font-normal">wherever</em> you&rsquo;re reading.
-          </h1>
-          <p className="max-w-xl text-lg text-ink-muted">
-            Book Worms keeps your club in step: everyone&rsquo;s progress in one place, discussion that never spoils the
-            ending, and meetings that are easy to plan.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/sign-in" size="lg">
-              Get started
-            </ButtonLink>
+      <main className="flex flex-col gap-28 pt-8 pb-24 sm:gap-36">
+        {/* Hero */}
+        <section className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+          <div className="flex flex-col gap-6">
+            <Eyebrow>For book clubs and reading friends</Eyebrow>
+            <h1 className="font-display text-5xl leading-[1.03] font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl">
+              Read together, <em className="font-normal">wherever</em> you&rsquo;re reading.
+            </h1>
+            <p className="max-w-xl text-lg text-ink-muted">
+              Book Worms keeps your club in step. Everyone&rsquo;s progress in one place, whether they read on paper,
+              a Kindle or in their ears. Discussion that never spoils the ending. Meetings that actually happen.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <ButtonLink href="/sign-in" size="lg">
+                Get started
+              </ButtonLink>
+              <ButtonLink href="#features" variant="secondary" size="lg">
+                See what it does
+              </ButtonLink>
+            </div>
+            <p className="text-sm text-ink-faint">On the web today. The iPhone app is in beta.</p>
+          </div>
+          <div className="relative flex min-h-[34rem] justify-center sm:min-h-[38rem] lg:justify-start">
+            <span aria-hidden className="absolute top-1/4 left-1/2 size-80 -translate-x-1/2 rounded-full bg-aurora opacity-25 blur-3xl" />
+            <HomeScene className="relative z-10 -rotate-2" />
+            <ClubScene className="absolute top-16 right-0 hidden rotate-3 opacity-90 lg:block" />
           </div>
         </section>
 
-        <section aria-label="What you get" className="grid gap-4 sm:grid-cols-3">
-          {points.map((p, i) => (
-            <div key={p.title} className="glass flex flex-col gap-3 rounded-2xl p-6">
-              <ProgressBar value={(i + 1) * 33.4} label={`${p.title} illustration`} />
-              <h2 className="font-display text-lg font-semibold">{p.title}</h2>
-              <p className="text-sm text-ink-muted">{p.body}</p>
-            </div>
-          ))}
+        {/* Formats */}
+        <section aria-labelledby="formats" className="flex flex-col gap-8">
+          <div className="flex max-w-2xl flex-col gap-4">
+            <Eyebrow>Every format counts</Eyebrow>
+            <h2 id="formats" className="font-display text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
+              Read it however you like. It all lines up.
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {formats.map((f) => (
+              <div key={f.name} className="glass flex flex-col gap-3 rounded-2xl p-4 sm:p-5">
+                <span className="flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+                    <path d={f.icon} />
+                  </svg>
+                </span>
+                <h3 className="font-display text-base font-semibold sm:text-lg">{f.name}</h3>
+                <p className="text-sm text-ink-muted">{f.how}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div id="features" className="flex scroll-mt-8 flex-col gap-28 sm:gap-36">
+          <Feature
+            id="logging"
+            eyebrow="Progress"
+            title={<>One tap to log. One sheet for every format.</>}
+            body="Pages, percent, listening time or chapter: the same simple sheet for every book. Audiobook chapters line up with page counts, so a listener and a reader can see exactly where the other is."
+            points={["+10 and +20 buttons right on Home", "Time left in the chapter and the book", "A daily goal, where a minute of listening counts as a page"]}
+            art={<LogScene />}
+          />
+          <Feature
+            id="spoilers"
+            flip
+            eyebrow="Spoiler-safe"
+            title={<>Talk about the book without ruining it.</>}
+            body="Every comment is pinned to where its writer was in the book. You only ever see the ones up to your page, and the rest unlock as you catch up."
+            points={["Threads by chapter, pinned to progress", "Works the same for listeners and readers", "Turn the shield off once you’ve finished"]}
+            art={<DiscussionScene />}
+          />
+          <Feature
+            id="clubs"
+            eyebrow="Clubs"
+            title={<>Meetings that happen. Picks everyone voted for.</>}
+            body="Set the date and how far to read, see who’s coming, and add it to your calendar. When it’s time to choose, everyone ranks the shortlist and the club wishlist shows what you all want to read."
+            points={["RSVPs, reminders and calendar invites", "Ranked-choice votes and quick polls", "A race line of where every member is"]}
+            art={<ClubScene />}
+          />
+          <Feature
+            id="stats"
+            flip
+            eyebrow="Streaks & goals"
+            title={<>Watch your reading add up.</>}
+            body="Daily rings, a reading streak, a yearly goal and a shelf of everything you finished. Earn achievement stamps as you go, and see how you stack up with friends."
+            points={["Today, this week and streak rings", "Yearly goal with your covers on the shelf", "Achievements and friendly competition"]}
+            art={<StatsScene />}
+          />
+        </div>
+
+        {/* iPhone */}
+        <section id="iphone" className="flex scroll-mt-8 flex-col gap-12">
+          <div className="flex max-w-2xl flex-col gap-4">
+            <Eyebrow>On iPhone</Eyebrow>
+            <h2 className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+              Everything from the web, plus a reader of its own.
+            </h2>
+            <p className="text-lg text-ink-muted">
+              The iPhone app does everything the website does. It adds a native ereader for your own EPUBs with a real
+              page curl, widgets for your Home Screen and notifications that keep the club on track.
+            </p>
+          </div>
+          <div className="-mx-5 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+            {[
+              { art: <ReaderScene />, title: "Your own reader", body: "Open your EPUBs with a real page turn, typography you control and progress that logs itself." },
+              { art: <WidgetsScene />, title: "Widgets", body: "Log pages with a tap from the Home Screen, close your rings and keep the streak alive." },
+              { art: <NotificationsScene />, title: "Notifications", body: "Meeting reminders, cheers from friends and vote results, on your phone or in your inbox." },
+            ].map((c) => (
+              <div key={c.title} className="flex snap-center flex-col items-center gap-5 text-center">
+                {c.art}
+                <div className="flex max-w-xs flex-col gap-1.5">
+                  <h3 className="font-display text-xl font-semibold">{c.title}</h3>
+                  <p className="text-sm text-ink-muted">{c.body}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Everything else */}
+        <section aria-labelledby="more" className="flex flex-col gap-8">
+          <h2 id="more" className="font-display text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
+            And the little things.
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {extras.map((e) => (
+              <div key={e.title} className="glass flex flex-col gap-2 rounded-2xl p-6">
+                <h3 className="font-display text-lg font-semibold">{e.title}</h3>
+                <p className="text-sm text-ink-muted">{e.body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Closing call */}
+        <section className="glass relative flex flex-col items-center gap-6 overflow-hidden rounded-[2rem] px-6 py-16 text-center">
+          <span aria-hidden className="absolute -top-24 left-1/2 h-48 w-[36rem] -translate-x-1/2 rounded-full bg-aurora opacity-30 blur-3xl" />
+          <h2 className="relative max-w-2xl font-display text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
+            Start your club&rsquo;s next chapter.
+          </h2>
+          <p className="relative max-w-lg text-lg text-ink-muted">
+            Private clubs, every format, and your book files never leave your device.
+          </p>
+          <ButtonLink href="/sign-in" size="lg" className="relative">
+            Get started
+          </ButtonLink>
         </section>
       </main>
 
-      <footer className="flex flex-wrap justify-between gap-3 py-8 text-sm text-ink-faint">
-        <span>Book Worms never stores or shares book files.</span>
+      <footer className="flex flex-wrap justify-between gap-3 border-t border-line py-8 text-sm text-ink-faint">
+        <span>Book Worms never stores or shares book files. Screens shown are illustrations.</span>
         <Link href="/privacy" className="underline-offset-4 hover:underline">
           Privacy
         </Link>
