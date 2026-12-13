@@ -271,7 +271,7 @@ struct LogProgressSheet: View {
             .disabled(isReadingPhoto)
             if let photoNote { Text(photoNote).font(.footnote).foregroundStyle(Theme.inkMuted) }
         } footer: {
-            Text("A screenshot of the Audible player. It's read on your iPhone, not uploaded.")
+            Text("A screenshot of the Audible player. It's read on your \(DeviceName.model), not uploaded.")
         }
     }
 

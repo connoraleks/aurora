@@ -283,7 +283,7 @@ private struct BookActionsHost: ViewModifier {
                     if let entry = actions.removing { actions.remove(entry) }
                 }
             } message: {
-                Text("Its progress history, rating and review go too. Books on this phone stay in the reader.")
+                Text("Its progress history, rating and review go too. Books on this \(DeviceName.casual) stay in the reader.")
             }
             .overlay(alignment: .bottom) {
                 if let toast = actions.toast {

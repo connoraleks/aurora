@@ -276,7 +276,7 @@ struct ShelfView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Not tracked yet").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    Text("EPUBs and comics on this phone. Track one to log progress and share it with friends.")
+                    Text("EPUBs and comics on this \(DeviceName.casual). Track one to log progress and share it with friends.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
                 Spacer()

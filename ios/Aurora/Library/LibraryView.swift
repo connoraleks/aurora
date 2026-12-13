@@ -33,7 +33,7 @@ struct PhoneBooksView: View {
         }
         .scrollContentBackground(.hidden)
         .ambientBackground()
-        .navigationTitle("On this phone")
+        .navigationTitle("On this \(DeviceName.casual)")
         .toolbarBackground(.hidden, for: .navigationBar)
         .fullScreenCover(item: $openBook) { book in
             OpenBookView(book: book, library: library, sessions: sessions, api: api)

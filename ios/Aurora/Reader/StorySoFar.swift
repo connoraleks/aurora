@@ -123,9 +123,9 @@ enum StorySoFar {
             case .unavailable(.appleIntelligenceNotEnabled):
                 return .unavailable("Turn on Apple Intelligence in Settings to get recaps.")
             case .unavailable(.modelNotReady):
-                return .unavailable("Apple Intelligence is still getting ready on this iPhone. Try again in a little while.")
+                return .unavailable("Apple Intelligence is still getting ready on this \(DeviceName.model). Try again in a little while.")
             case .unavailable(.deviceNotEligible):
-                return .unavailable("Recaps need an iPhone that supports Apple Intelligence.")
+                return .unavailable("Recaps need an \(DeviceName.model) that supports Apple Intelligence.")
             case .unavailable:
                 return .unavailable("Apple Intelligence isn't available right now.")
             }
@@ -388,7 +388,7 @@ struct StorySoFarSheet: View {
                         .glassPanel(cornerRadius: 18, padding: 16)
                     }
 
-                    Text("Made on this iPhone by Apple Intelligence from the pages you've read. It can be wrong.")
+                    Text("Made on this \(DeviceName.model) by Apple Intelligence from the pages you've read. It can be wrong.")
                         .font(.caption)
                         .foregroundStyle(Theme.inkFaint)
                 }

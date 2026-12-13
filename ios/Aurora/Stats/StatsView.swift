@@ -128,7 +128,7 @@ struct StatsView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Reading time").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 Spacer()
-                Text("in the app, on this phone").font(.caption).foregroundStyle(Theme.inkFaint)
+                Text("in the app, on this \(DeviceName.casual)").font(.caption).foregroundStyle(Theme.inkFaint)
             }
             HStack {
                 yearFact(DateFormatting.hours(Int(todayTotals.seconds)), "today")
