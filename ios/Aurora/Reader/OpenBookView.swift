@@ -1,16 +1,28 @@
 import SwiftUI
 
 /// Opens a file from the phone in the right reader: comics in the comic reader, EPUBs in
-/// the book reader.
+/// the book reader. A comic can hand over to the next issue of its series without
+/// closing the reader.
 struct OpenBookView: View {
-    let book: LocalBook
     let library: LibraryStore
     let sessions: SessionLog
     let api: AuroraAPI?
+    @State private var book: LocalBook
+
+    init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?) {
+        _book = State(initialValue: book)
+        self.library = library
+        self.sessions = sessions
+        self.api = api
+    }
 
     var body: some View {
         if book.isComic {
-            ComicReaderView(book: book, library: library, sessions: sessions, api: api)
+            ComicReaderView(book: book, library: library, sessions: sessions, api: api) { next in
+                book = library.book(id: next.id) ?? next
+            }
+            // A new reader, with its own state, for each comic.
+            .id(book.id)
         } else {
             ReaderView(book: book, library: library, sessions: sessions, api: api)
         }
