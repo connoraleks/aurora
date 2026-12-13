@@ -108,7 +108,6 @@ private struct HarnessProfileSheet: View {
                     ToolbarItem(placement: .topBarLeading) { Button("Done") {} }
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
-                            Button("Edit profile", systemImage: "pencil") {}
                             Button("Settings", systemImage: "gearshape") {}
                             Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {}
                         } label: { Image(systemName: "gearshape").foregroundStyle(Theme.ink) }

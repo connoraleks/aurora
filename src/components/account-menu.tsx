@@ -35,7 +35,7 @@ export function AccountMenu({
 }
 
 /**
- * The gear button on your own profile: edit profile, settings, password, what's new and
+ * The gear button on your own profile: settings (profile included), password, what's new and
  * sign out. Same items as the iPhone profile's gear menu.
  */
 export function AccountOptionsMenu({ email }: { email: string | null }) {
@@ -89,11 +89,12 @@ export function AccountOptionsMenu({ email }: { email: string | null }) {
           className="glass absolute left-0 top-full z-20 mt-2 w-64 rounded-2xl p-2 shadow-lg sm:left-auto sm:right-0"
         >
           {email && <p className="truncate px-3 pt-1 pb-2 text-xs text-ink-faint">Signed in as {email}</p>}
-          <Link role="menuitem" href="/settings#profile" className={itemClass}>
-            Edit profile
-          </Link>
+          {/* One entry: Settings starts with your profile (name, photo, bio). */}
           <Link role="menuitem" href="/settings" className={itemClass}>
-            Settings
+            <span className="flex flex-col">
+              <span>Settings</span>
+              <span className="text-xs text-ink-faint">Profile, appearance, privacy</span>
+            </span>
           </Link>
           <Link role="menuitem" href="/settings#password" className={itemClass}>
             Change password

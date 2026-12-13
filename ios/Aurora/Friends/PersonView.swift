@@ -7,7 +7,7 @@ struct PersonView: View {
     let username: String
     /// Debug layout harness only: show this page instead of loading one.
     var preview: PersonPage? = nil
-    /// Off in the account sheet, whose gear menu has Edit profile.
+    /// Off in the account sheet, whose gear menu has Settings (profile included).
     var showsEditButton = true
     @Environment(\.dismiss) private var dismiss
     @State private var page: PersonPage?

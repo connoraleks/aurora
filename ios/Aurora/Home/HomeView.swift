@@ -723,8 +723,12 @@ struct AccountSheet: View {
                 Text("Signed in as \(email)")
             }
             if api != nil {
-                Button("Edit profile", systemImage: "pencil") { showsSettings = true }
-                Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                // One entry: Settings opens with your profile (name, photo, bio) at the top.
+                Button { showsSettings = true } label: {
+                    Text("Settings")
+                    Text("Profile, appearance, privacy")
+                    Image(systemName: "gearshape")
+                }
             }
             Button(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
             if api != nil {
