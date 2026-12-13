@@ -387,6 +387,9 @@ private struct CandidateRow: View {
                 }
                 let facts = [candidate.publishedYear.map(String.init), candidate.pageCount.map { "\($0) pages" }].compactMap { $0 }
                 if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption2).foregroundStyle(Theme.inkFaint) }
+                if let known = candidate.knownLabel {
+                    Text(known).font(.caption.weight(.medium)).foregroundStyle(Theme.ink)
+                }
             }
             Spacer(minLength: 0)
         }

@@ -17,6 +17,10 @@ export interface BookCandidate {
   isbn13: string | null;
   openLibraryId: string | null;
   googleBooksId: string | null;
+  /** Set by search when the book is already in Book Worms: the reader's own shelf status. */
+  shelf?: string | null;
+  /** Set by search: how many people the reader can see (friends, club members) have it. */
+  knownReaders?: number;
 }
 
 const clean = (value: unknown, max: number): string | null => {
@@ -155,6 +159,8 @@ export interface Popularity {
   editions: number;
   /** The work's own title: search may show an edition's ("Nineteen Eighty-Four" for "1984"). */
   title: string;
+  /** Readers on Hardcover, when its search knew the book (see addHardcoverReaders). */
+  hardcover?: number;
 }
 
 /** Reader and edition counts from an Open Library search response, by work id. */
@@ -175,6 +181,29 @@ export function openLibraryPopularity(json: unknown): Map<string, Popularity> {
   return out;
 }
 
+/** A book already in Book Worms, as the person searching sees it. */
+export interface KnownBook {
+  /** Their own shelf status, or null when it isn't in their Library. */
+  shelf: string | null;
+  /** Other readers they can see (friends, club members) who have it. */
+  readers: number;
+}
+
+/** The tag a search result shows when it's already in Book Worms, or null. Mirrored in BookCandidate.knownLabel (iOS). */
+export function knownLabel(c: Pick<BookCandidate, "shelf" | "knownReaders">): string | null {
+  if (c.shelf) return "In your Library";
+  const n = c.knownReaders ?? 0;
+  if (n <= 0) return null;
+  return n === 1 ? "1 person you know has this" : `${n} people you know have this`;
+}
+
+/** The ids a candidate can be recognised by, for the `known` map of cleanSearchResults. */
+export function candidateKeys(c: Pick<BookCandidate, "openLibraryId" | "isbn13" | "googleBooksId">): string[] {
+  return [c.openLibraryId && `ol:${c.openLibraryId}`, c.isbn13 && `isbn:${c.isbn13}`, c.googleBooksId && `gb:${c.googleBooksId}`].filter(
+    (k): k is string => !!k,
+  );
+}
+
 // Books about a book: summaries, study guides, workbooks. Catalogs are full of them, and a
 // search for "Project Hail Mary" used to be more than half these.
 const STUDY_AID =
@@ -184,7 +213,6 @@ const STUDY_AID_AUTHOR = /supersummary|sparknotes|spark publishing|cliffs ?notes
 const BUNDLE = /\bbox(ed)? set\b|\bcollection\b|\bomnibus\b|\btrilogy\b|\bcomplete series\b|\b\d+[- ]books?\b|\bbooks? \d+\s*[-–&]\s*\d+|\(series\)| \/ /i;
 // A publisher or studio where the author should be: a stray catalog record, not another book.
 const NOT_AN_AUTHOR = /\b(publishing|publishers?|press|media|entertainment|bros|studios?|books|out of print|staff|editors?|entangled|anonymous|unknown)\b/i;
-
 const SMALL_WORDS = new Set(["a", "an", "and", "the", "of", "in", "to"]);
 
 /** "Fourth Wing (Special Edition)" and "Project Hail Mary: A Novel" are the plain title. */
@@ -197,54 +225,169 @@ function baseTitleKey(title: string): string {
 
 const surnameKey = (author: string | undefined) => titleKey(author ?? "").split(" ").filter(Boolean).pop() ?? "";
 
+/** The words of a search that a result has to contain ("Pride & Prejudice" matches "pride and prejudice"). */
+const queryTokens = (query: string) => titleKey(query).split(" ").filter((t) => t && !SMALL_WORDS.has(t));
+
+/** Whether a result contains every word that was typed (as the start of a word), in its titles or authors. */
+function matchesQuery(tokens: readonly string[], c: BookCandidate, workTitle = ""): boolean {
+  const haystack = ` ${titleKey([c.title, workTitle, c.subtitle ?? "", ...c.authors].join(" "))} `;
+  return tokens.length > 0 && tokens.every((t) => haystack.includes(` ${t}`));
+}
+
+/** A book from Hardcover's search: used to cross-check, never shown as a result itself. */
+export interface HardcoverHit {
+  title: string;
+  authors: string[];
+  isbns: string[];
+  /** Readers who shelved it on Hardcover. */
+  readers: number;
+}
+
+/**
+ * Hardcover's `search { results }` for books. The shape isn't documented beyond "result
+ * objects from Typesense", so this accepts a JSON string or object, a `hits` list or a plain
+ * list, and documents wrapped in `document` or not.
+ */
+export function parseHardcoverSearch(results: unknown): HardcoverHit[] {
+  let value = results;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  const list = Array.isArray(value) ? value : (value as { hits?: unknown } | null)?.hits;
+  if (!Array.isArray(list)) return [];
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()) : []);
+  return list.flatMap((item) => {
+    const wrapped = (item as { document?: unknown } | null)?.document;
+    const d = (wrapped && typeof wrapped === "object" ? wrapped : item) as Record<string, unknown> | null;
+    const title = clean(d?.title, 500);
+    if (!d || !title) return [];
+    return [
+      {
+        title,
+        authors: strings(d.author_names).slice(0, 5),
+        isbns: strings(d.isbns).flatMap((i) => toIsbn13(i) ?? []),
+        readers: typeof d.users_count === "number" && d.users_count > 0 ? Math.floor(d.users_count) : 0,
+      },
+    ];
+  });
+}
+
+const sameBook = (c: BookCandidate, hit: HardcoverHit) =>
+  (!!c.isbn13 && hit.isbns.includes(c.isbn13)) ||
+  (baseTitleKey(c.title) === baseTitleKey(hit.title) && !!surnameKey(c.authors[0]) && hit.authors.some((a) => surnameKey(a) === surnameKey(c.authors[0])));
+
+/**
+ * Cross-check results against Hardcover: a result Hardcover's readers shelved gets that count
+ * (in place, on `popularity`), which lifts the book people actually read above lookalikes.
+ */
+export function addHardcoverReaders(candidates: readonly BookCandidate[], popularity: Map<string, Popularity>, hits: readonly HardcoverHit[]) {
+  for (const c of candidates) {
+    if (!c.openLibraryId) continue;
+    const hit = hits.find((h) => sameBook(c, h));
+    if (!hit?.readers) continue;
+    const p = popularity.get(c.openLibraryId) ?? { readers: 0, editions: 0, title: "" };
+    popularity.set(c.openLibraryId, { ...p, hardcover: Math.max(p.hardcover ?? 0, hit.readers) });
+  }
+}
+
+/** Below this many Hardcover readers a hit is too obscure to trust as "what they meant". */
+const CORRECTION_READERS = 20;
+
+/**
+ * A better search to run when nothing matched what was typed (a typo: "hary poter"):
+ * the title and author of the book Hardcover's typo-tolerant search thinks they meant.
+ * Null when the results already match, for an ISBN, or when Hardcover has nothing well known.
+ */
+export function correctedQuery(query: string, candidates: readonly BookCandidate[], popularity: ReadonlyMap<string, Popularity>, hits: readonly HardcoverHit[]): string | null {
+  if (toIsbn13(query)) return null;
+  const tokens = queryTokens(query);
+  if (candidates.some((c) => matchesQuery(tokens, c, c.openLibraryId ? popularity.get(c.openLibraryId)?.title : ""))) return null;
+  const top = hits[0];
+  if (!top || top.readers < CORRECTION_READERS) return null;
+  const fixed = `${top.title} ${top.authors[0] ?? ""}`.trim();
+  return titleKey(fixed) === titleKey(query) ? null : fixed;
+}
+
 /**
  * Turn raw catalog results into a list a reader can pick from:
  * - books about a book (summaries, study guides) are left out unless that's what was typed;
  * - one row per book: catalogs hold stray copies of popular books (no author, a publisher as
- *   author, a special edition), and each would save as a separate book, splitting a club;
- * - best-known first, by readers; loose hits that don't match what was typed are dropped
- *   when something does match;
+ *   author, a special edition), and each would save as a separate book, splitting a club.
+ *   The copy already in Book Worms wins (so everyone lands on the same book), then the one
+ *   the most readers shelved;
+ * - best-known first, by readers (Open Library's, Hardcover's, and the people you know);
+ *   loose hits that don't match what was typed are dropped when something does match;
  * - coverless rows nobody has shelved are dropped when there are real matches.
  * An ISBN search is left alone: the reader asked for that exact edition.
  */
 export function cleanSearchResults(
   query: string,
   results: readonly BookCandidate[],
-  popularity: ReadonlyMap<string, Popularity> = new Map(),
-  limit = 12,
+  options: { popularity?: ReadonlyMap<string, Popularity>; known?: ReadonlyMap<string, KnownBook>; limit?: number } = {},
 ): BookCandidate[] {
-  if (toIsbn13(query)) return dedupeCandidates([...results]).slice(0, limit);
+  const { popularity = new Map<string, Popularity>(), known = new Map<string, KnownBook>(), limit = 12 } = options;
+  const knownOf = (c: BookCandidate): KnownBook | null => {
+    for (const key of candidateKeys(c)) {
+      const k = known.get(key);
+      if (k) return k;
+    }
+    return null;
+  };
+  const tag = (c: BookCandidate): BookCandidate => {
+    const k = knownOf(c);
+    return k ? { ...c, shelf: k.shelf, knownReaders: k.readers } : c;
+  };
+  if (toIsbn13(query)) return dedupeCandidates([...results]).slice(0, limit).map(tag);
 
   const wantsAid = STUDY_AID.test(query);
   const wantsBundle = BUNDLE.test(query);
   const queryKey = titleKey(query);
-  // "Pride & Prejudice" matches "pride and prejudice".
-  const tokens = queryKey.split(" ").filter((t) => t && !SMALL_WORDS.has(t));
-  const readersOf = (c: BookCandidate) => (c.openLibraryId ? popularity.get(c.openLibraryId)?.readers ?? 0 : 0);
+  const tokens = queryTokens(query);
+  const pop = (c: BookCandidate) => (c.openLibraryId ? popularity.get(c.openLibraryId) : undefined);
 
-  const rows = dedupeCandidates([...results])
+  // Exact repeats go first, keeping the copy already in Book Worms; each keeps the catalog's rank.
+  const position = new Map(results.map((c, i) => [c, i]));
+  const inAppFirst = [...results].sort((a, b) => Number(!!knownOf(b)) - Number(!!knownOf(a)));
+  const rows = dedupeCandidates(inAppFirst)
+    .sort((a, b) => position.get(a)! - position.get(b)!)
     .filter((c) => wantsAid || !(STUDY_AID.test(`${c.title} ${c.subtitle ?? ""}`) || c.authors.some((a) => STUDY_AID_AUTHOR.test(a))))
-    .map((c, position) => {
-      const workTitle = c.openLibraryId ? popularity.get(c.openLibraryId)?.title ?? "" : "";
-      const haystack = ` ${titleKey([c.title, workTitle, c.subtitle ?? "", ...c.authors].join(" "))} `;
-      const matches = tokens.length > 0 && tokens.every((t) => haystack.includes(` ${t}`));
-      const readers = readersOf(c);
+    .map((c, rank) => {
+      const p = pop(c);
+      const matches = matchesQuery(tokens, c, p?.title);
+      const readers = p?.readers ?? 0;
+      const k = knownOf(c);
       const bundle = !wantsBundle && BUNDLE.test(c.title);
       return {
         c,
         readers,
         matches,
+        // In Book Worms already, or a book Hardcover's readers know: never clutter.
+        inApp: !!k,
+        trusted: !!k || (p?.hardcover ?? 0) > 0,
         key: baseTitleKey(c.title),
-        score: (matches ? 3 : 0) + Math.log10(readers + 1) - position * 0.05 - (bundle ? 1.5 : 0),
+        score:
+          (matches ? 3 : 0) +
+          Math.log10(readers + 1) +
+          0.5 * Math.log10((p?.hardcover ?? 0) + 1) +
+          (k ? 0.5 : 0) -
+          rank * 0.05 -
+          (bundle ? 1.5 : 0),
       };
     });
 
-  // One row per title: keep the copy the most readers shelved, and another book that happens
-  // to share the title (a different author with readers of their own).
-  const best = new Map<string, (typeof rows)[number]>();
+  // One row per title: keep the copy already in Book Worms, else the one the most readers
+  // shelved, and another book that happens to share the title (a different author with
+  // readers of their own).
+  type Row = (typeof rows)[number];
+  const beats = (a: Row, b: Row) => (a.inApp !== b.inApp ? a.inApp : a.readers > b.readers);
+  const best = new Map<string, Row>();
   for (const row of rows) {
     const top = best.get(row.key);
-    if (!top || row.readers > top.readers) best.set(row.key, row);
+    if (!top || beats(row, top)) best.set(row.key, row);
   }
   const kept = rows.filter((row) => {
     const top = best.get(row.key)!;
@@ -267,9 +410,9 @@ export function cleanSearchResults(
 
   relevant.sort((a, b) => b.score - a.score);
   // Next to a book people know, a coverless record nobody shelved is catalog clutter.
-  const known = (relevant[0]?.readers ?? 0) >= 20 || relevant.some((row) => row.readers >= 20);
+  const someKnown = relevant.some((row) => row.readers >= 20 || row.trusted);
   return relevant
-    .filter((row) => !known || row.readers >= 3 || !!row.c.coverUrl)
+    .filter((row) => !someKnown || row.trusted || row.readers >= 3 || !!row.c.coverUrl)
     .slice(0, limit)
-    .map((row) => row.c);
+    .map((row) => tag(row.c));
 }

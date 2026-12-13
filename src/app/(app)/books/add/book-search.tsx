@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import type { BookCandidate } from "@/domain/book-search";
+import { knownLabel, type BookCandidate } from "@/domain/book-search";
 import { addBookAction, type FormState } from "../actions";
 
 const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink";
@@ -151,6 +151,7 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                  {knownLabel(book) && <span className="text-sm font-medium text-ink">{knownLabel(book)}</span>}
                   <form action={action} className="mt-2 flex flex-wrap items-center gap-2">
                     <input type="hidden" name="candidate" value={JSON.stringify(book)} />
                     <PlacementFields clubId={clubId} roundId={roundId} />
