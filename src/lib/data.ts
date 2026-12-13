@@ -323,35 +323,6 @@ const BOOK_COLUMNS =
   "id, title, subtitle, authors, cover_url, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
 
 /**
- * Overlay readers' own series fixes (user_books.own_series_name/position) on shelf rows. A
- * separate query, so shelves still load if the column isn't deployed yet.
- */
-export async function withSeriesFixes<T extends { id: string }>(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  rows: T[],
-): Promise<(T & { series_name?: string | null; series_position?: number | null })[]> {
-  if (!rows.length) return rows;
-  const { data, error } = await supabase
-    .from("user_books")
-    .select("id, own_series_name, own_series_position")
-    .eq("user_id", userId)
-    .not("own_series_name", "is", null);
-  if (error || !data?.length) return rows;
-  const fixes = new Map(data.map((r) => [r.id as string, r]));
-  return rows.map((r) => {
-    const fix = fixes.get(r.id);
-    return fix
-      ? {
-          ...r,
-          series_name: fix.own_series_name as string,
-          series_position: fix.own_series_position == null ? null : Number(fix.own_series_position),
-        }
-      : r;
-  });
-}
-
-/**
  * Books of the reader's series that are in the catalog but not in their library, by series
  * key, for the "+ Add" slots when sorting the Library by series.
  */
@@ -383,64 +354,55 @@ export async function getMySeriesGaps(shelf: { book: BookRow }[]): Promise<Recor
 const SHELF_COLUMNS =
   "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
 
-export async function getMyShelf(): Promise<(ShelfEntry & { book: BookRow })[]> {
+/** The reader's own placement columns for a copy, read with the shelf row in one query. */
+const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, library_position, stack_id";
+
+interface ShelfOwnColumns {
+  own_series_name?: string | null;
+  own_series_position?: number | string | null;
+  library_position?: number | string | null;
+  stack_id?: string | null;
+}
+
+/**
+ * Turns the raw own_* columns into the fields the app reads: the reader's series fix, their
+ * place in the Library section (only when placed) and their stack (only when stacked).
+ */
+function withOwnPlacement<T extends object>(
+  row: T & ShelfOwnColumns,
+): T & { series_name?: string | null; series_position?: number | null; library_position?: number; stack_id?: string | null } {
+  const { own_series_name, own_series_position, library_position, stack_id, ...rest } = row;
+  return {
+    ...(rest as T),
+    ...(own_series_name != null
+      ? { series_name: own_series_name, series_position: own_series_position == null ? null : Number(own_series_position) }
+      : {}),
+    ...(Number(library_position ?? 0) > 0 ? { library_position: Number(library_position) } : {}),
+    ...(stack_id ? { stack_id } : {}),
+  };
+}
+
+export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow })[]> => {
   const viewer = await getViewer();
   if (!viewer) return [];
   const supabase = await createClient();
+  // One round trip: the series fix, Library order and stack ride along with the row.
   const { data, error } = await supabase
     .from("user_books")
-    .select(`${SHELF_COLUMNS}, book:books!inner(${BOOK_COLUMNS})`)
+    .select(`${SHELF_COLUMNS}, ${SHELF_OWN_COLUMNS}, book:books!inner(${BOOK_COLUMNS})`)
     .eq("user_id", viewer.id)
     .order("updated_at", { ascending: false });
   if (error) throw error;
-  const rows = ((data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((row) =>
-    withOwnCover({ ...row, progress_percent: Number(row.progress_percent) }),
+  return ((data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((row) =>
+    withOwnPlacement(withOwnCover({ ...row, progress_percent: Number(row.progress_percent) })),
   );
-  return withStackIds(
-    supabase,
-    viewer.id,
-    await withLibraryOrder(supabase, viewer.id, await withSeriesFixes(supabase, viewer.id, rows)),
-  );
-}
-
-/** Which stack each of your books is in (a separate query, safe before the column exists). */
-async function withStackIds<T extends { id: string }>(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  rows: T[],
-): Promise<(T & { stack_id?: string | null })[]> {
-  if (!rows.length) return rows;
-  const { data, error } = await supabase.from("user_books").select("id, stack_id").eq("user_id", userId).not("stack_id", "is", null);
-  if (error || !data?.length) return rows;
-  const stacked = new Map(data.map((r) => [r.id as string, r.stack_id as string]));
-  return rows.map((r) => (stacked.has(r.id) ? { ...r, stack_id: stacked.get(r.id) } : r));
-}
+});
 
 /** Your stacks' names by id (books grouped like iPhone folders in your Library); see nameStacks. */
 export async function getMyStacks(): Promise<Record<string, string>> {
   const viewer = await getViewer();
   if (!viewer) return {};
   return nameStacks(await createClient(), viewer.id);
-}
-
-/**
- * Overlay your own Library order (user_books.library_position). A separate query, so the
- * shelf still loads if the column isn't deployed yet.
- */
-async function withLibraryOrder<T extends { id: string }>(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  rows: T[],
-): Promise<(T & { library_position?: number })[]> {
-  if (!rows.length) return rows;
-  const { data, error } = await supabase
-    .from("user_books")
-    .select("id, library_position")
-    .eq("user_id", userId)
-    .gt("library_position", 0);
-  if (error || !data?.length) return rows;
-  const placed = new Map(data.map((r) => [r.id as string, Number(r.library_position)]));
-  return rows.map((r) => (placed.has(r.id) ? { ...r, library_position: placed.get(r.id) } : r));
 }
 
 /** A reader's own named shelf ("Favorites", "Cozy fantasy"). entryIds are user_books ids. */
@@ -521,43 +483,74 @@ export interface BookReview {
   profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null;
 }
 
+/** books columns the book page needs beyond BOOK_COLUMNS (series link, comic kind). */
+const BOOK_PAGE_EXTRA_COLUMNS = "series_slug, comic_kind, issue_number, metron_series_id, created_by";
+
 export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const { data: book } = await supabase.from("books").select(BOOK_COLUMNS).eq("id", bookId).maybeSingle();
-  if (!book) return null;
 
-  const [shelf, clubReads, seriesRow, comicRow] = await Promise.all([
-    supabase.from("user_books").select(SHELF_COLUMNS).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle(),
+  // Everything that only needs the book's id goes in one round trip. Only the series
+  // neighbours (which need the book's series id) wait for a second one.
+  const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows] = await Promise.all([
+    supabase.from("books").select(`${BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
+    supabase
+      .from("user_books")
+      .select(`${SHELF_COLUMNS}, own_series_name, own_series_position`)
+      .eq("user_id", viewer.id)
+      .eq("book_id", bookId)
+      .maybeSingle(),
     // RLS limits club_books to clubs the viewer belongs to.
     supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
+    // The next meeting about this book in any of the viewer's clubs (RLS limits meetings too).
     supabase
-      .from("books")
-      .select("series_name, series_slug, series_position, series_count, hardcover_series_id")
-      .eq("id", bookId)
+      .from("meetings")
+      .select("id, title, starts_at, club_id, club_book:club_books!inner(book_id)")
+      .eq("club_book.book_id", bookId)
+      .gt("starts_at", new Date().toISOString())
+      .order("starts_at")
+      .limit(1)
       .maybeSingle(),
-    // Its own query, so the page still loads before the comics migration has run.
-    supabase.from("books").select("comic_kind, issue_number, metron_series_id, created_by").eq("id", bookId).maybeSingle(),
+    supabase
+      .from("user_books")
+      .select("user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)")
+      .eq("book_id", bookId)
+      .neq("user_id", viewer.id)
+      .not("reviewed_at", "is", null)
+      .order("reviewed_at", { ascending: false })
+      .limit(30),
+    // The viewer's own log for this book (a shelf row is unique per reader and book).
+    supabase
+      .from("progress_events")
+      .select("id, format, percent, page, position_seconds, chapter_label, note, source, created_at")
+      .eq("user_id", viewer.id)
+      .eq("book_id", bookId)
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
-  const cr = comicRow.error
-    ? null
-    : (comicRow.data as { comic_kind: ComicKind | null; issue_number: string | null; metron_series_id: string | null; created_by: string | null } | null);
-  const comic: BookComic | null = cr?.comic_kind
-    ? { kind: cr.comic_kind, issue_number: cr.issue_number, metron_series_id: cr.metron_series_id, added_by_me: cr.created_by === viewer.id }
+  if (!bookRow.data) return null;
+  type BookExtras = {
+    series_slug: string | null;
+    comic_kind: ComicKind | null;
+    issue_number: string | null;
+    metron_series_id: string | null;
+    created_by: string | null;
+  };
+  const { series_slug, comic_kind, issue_number, metron_series_id, created_by, ...book } = bookRow.data as unknown as BookRow & BookExtras;
+
+  const comic: BookComic | null = comic_kind
+    ? { kind: comic_kind, issue_number, metron_series_id, added_by_me: created_by === viewer.id }
     : null;
 
   let series: BookSeries | null = null;
-  const sr = seriesRow.data as
-    | { series_name: string | null; series_slug: string | null; series_position: number | string | null; series_count: number | null; hardcover_series_id: number | null }
-    | null;
-  if (sr?.series_name) {
-    const position = sr.series_position == null ? null : Number(sr.series_position);
-    const { data: siblings } = sr.hardcover_series_id
+  if (book.series_name) {
+    const position = book.series_position == null ? null : Number(book.series_position);
+    const { data: siblings } = book.hardcover_series_id
       ? await supabase
           .from("books")
           .select("id, title, cover_url, series_position")
-          .eq("hardcover_series_id", sr.hardcover_series_id)
+          .eq("hardcover_series_id", book.hardcover_series_id)
           .neq("id", bookId)
           .order("series_position", { ascending: true, nullsFirst: false })
           .limit(12)
@@ -573,10 +566,10 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
             .limit(12)
         : { data: [] };
     series = {
-      series_name: sr.series_name,
-      series_slug: sr.series_slug,
-      series_position: sr.series_position == null ? null : Number(sr.series_position),
-      series_count: sr.series_count,
+      series_name: book.series_name,
+      series_slug,
+      series_position: position,
+      series_count: book.series_count ?? null,
       siblings: ((siblings ?? []) as BookSeries["siblings"]).map((b) => ({
         ...b,
         series_position: b.series_position == null ? null : Number(b.series_position),
@@ -584,49 +577,29 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     };
   }
 
-  const clubBookIds = ((clubReads.data ?? []) as { id: string }[]).map((cr) => cr.id);
-  const { data: nextMeeting } = clubBookIds.length
-    ? await supabase
-        .from("meetings")
-        .select("id, title, starts_at, club_id")
-        .in("club_book_id", clubBookIds)
-        .gt("starts_at", new Date().toISOString())
-        .order("starts_at")
-        .limit(1)
-        .maybeSingle()
-    : { data: null };
-
-  const { data: reviews } = await supabase
-    .from("user_books")
-    .select("user_id, status, rating, review, review_has_spoilers, moods, pace, reviewed_at, profile:profiles(username, display_name, avatar_url)")
-    .eq("book_id", bookId)
-    .neq("user_id", viewer.id)
-    .not("reviewed_at", "is", null)
-    .order("reviewed_at", { ascending: false })
-    .limit(30);
-
-  let events: ProgressEventRow[] = [];
-  if (shelf.data) {
-    const { data } = await supabase
-      .from("progress_events")
-      .select("id, format, percent, page, position_seconds, chapter_label, note, source, created_at")
-      .eq("user_book_id", shelf.data.id)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    events = (data ?? []).map((e) => ({ ...e, percent: Number(e.percent) })) as ProgressEventRow[];
-  }
+  const nextMeeting = meeting.data
+    ? {
+        id: meeting.data.id as string,
+        title: meeting.data.title as string,
+        starts_at: meeting.data.starts_at as string,
+        club_id: meeting.data.club_id as string,
+      }
+    : null;
+  const events = shelf.data
+    ? ((eventRows.data ?? []).map((e) => ({ ...e, percent: Number(e.percent) })) as ProgressEventRow[])
+    : [];
 
   const myCover = (shelf.data as { cover_url?: string | null } | null)?.cover_url;
   return {
     // Your own cover art for your copy, when you've chosen some.
     book: (myCover ? { ...book, cover_url: myCover } : book) as BookRow,
     shelf: shelf.data
-      ? (await withSeriesFixes(supabase, viewer.id, [{ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) } as ShelfEntry]))[0]
+      ? (withOwnPlacement({ ...shelf.data, progress_percent: Number(shelf.data.progress_percent) }) as ShelfEntry)
       : null,
     events,
     clubReads: (clubReads.data ?? []) as unknown as BookPage["clubReads"],
-    nextMeeting: (nextMeeting as BookPage["nextMeeting"]) ?? null,
-    reviews: (reviews ?? []) as unknown as BookReview[],
+    nextMeeting,
+    reviews: (reviewRows.data ?? []) as unknown as BookReview[],
     comic,
     series,
   };
@@ -1209,7 +1182,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     supabase.from("club_memberships").select("club_id").eq("user_id", viewer.id),
     supabase
       .from("user_books")
-      .select(`${SHELF_COLUMNS}, book:books!inner(${BOOK_COLUMNS})`)
+      .select(`${SHELF_COLUMNS}, own_series_name, own_series_position, book:books!inner(${BOOK_COLUMNS})`)
       .eq("user_id", person.id)
       .order("updated_at", { ascending: false })
       .limit(2000),
@@ -1247,12 +1220,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .map((r) => r.club)
       .filter((c): c is { id: string; name: string } => !!c && mine.has(c.id)),
     collections,
-    shelf: await withSeriesFixes(
-      supabase,
-      person.id,
-      ((shelf.data ?? []) as unknown as (ShelfEntry & { book: BookRow })[]).map((e) =>
-        withOwnCover({ ...e, progress_percent: Number(e.progress_percent) }),
-      ),
+    shelf: ((shelf.data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((e) =>
+      withOwnPlacement(withOwnCover({ ...e, progress_percent: Number(e.progress_percent) })),
     ),
     goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
     summary: summary.data ?? null,

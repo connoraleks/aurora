@@ -40,6 +40,10 @@ struct LocalBook: Codable, Identifiable, Hashable {
     /// of a later book know the people from the earlier ones (`SeriesMemory`).
     var series: LocalSeries?
 
+    /// The file in a linked folder this was copied from ("<folder id>/<path in folder>"),
+    /// so the folder's list knows it's already on the phone.
+    var sourceKey: String?
+
     /// Set for comics (CBZ, CBR converted at import, or PDF), read as page images by the
     /// comic reader. Nil for EPUBs.
     var comic: LocalComic?
@@ -66,6 +70,9 @@ struct LocalComic: Codable, Hashable {
     var page: Int = 0
     /// Read right to left (manga). From the file's ComicInfo, or the reader's choice.
     var rightToLeft = false
+    /// Read by scrolling down one long strip (webtoons). Nil until the reader chooses:
+    /// then it's on for files whose pages are long strips, off for the rest.
+    var vertical: Bool?
     /// "pdf" or "zip".
     var format: String
     var series: String?

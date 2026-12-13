@@ -103,6 +103,16 @@ public final class ComicDocument: @unchecked Sendable {
         return wide
     }
 
+    /// Whether this reads as a webtoon (long vertical strips), from a few pages spread
+    /// through the file. Skips the cover, which is often a normal page.
+    public func looksLikeWebtoon(sampling limit: Int = 6) -> Bool {
+        guard pageCount >= 3 else { return false }
+        let candidates = Array(1 ..< pageCount)
+        let step = max(1, candidates.count / max(1, limit))
+        let sample = stride(from: 0, to: candidates.count, by: step).prefix(limit).map { candidates[$0] }
+        return ComicStripLayout.looksLikeWebtoon(sizes: sample.compactMap { pageSize(at: $0) })
+    }
+
     private func remember(_ size: CGSize, at index: Int) {
         lock.lock()
         sizes[index] = size

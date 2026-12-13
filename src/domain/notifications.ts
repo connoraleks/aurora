@@ -6,6 +6,7 @@
  * their profanity filter. The iPhone app mirrors this in ios/Aurora/Notifications/AppNotification.swift.
  */
 import { ACHIEVEMENTS } from "./achievements";
+import { duelTitle, questTitle, type DuelMetric } from "./competition";
 import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
 
@@ -26,6 +27,10 @@ export const NOTIFICATION_KINDS = [
   "cheer",
   "report",
   "club_invite",
+  "duel_challenge",
+  "duel_accepted",
+  "duel_result",
+  "club_quest",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -39,8 +44,8 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
   replies: { label: "Replies to you", hint: "When someone answers your comment." },
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and cancelled meetings, and a reminder the day before." },
-  clubs: { label: "Club news", hint: "Votes, polls, the next club read, and new members (for admins)." },
-  friends: { label: "Friends and invites", hint: "Friend requests, invites to join a club, and when someone accepts your request." },
+  clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, and new members (for admins)." },
+  friends: { label: "Friends and invites", hint: "Friend requests, duels, invites to join a club, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
 };
 
@@ -61,7 +66,7 @@ export function categoryOf(kind: string): NotifyCategory {
   if (kind === "reply") return "replies";
   if (kind === "discussion") return "discussion";
   if (kind.startsWith("meeting_")) return "meetings";
-  if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite") return "friends";
+  if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite" || kind.startsWith("duel_")) return "friends";
   if (kind === "cheer") return "cheers";
   return "clubs";
 }
@@ -124,6 +129,14 @@ export interface NotificationData {
   emoji?: string;
   reason?: string;
   subject_type?: string;
+  /** Duels: what decides it, how long, and how it ended for the person being told. */
+  metric?: string;
+  length_days?: number | null;
+  result?: "won" | "lost" | "draw";
+  /** Club quests. */
+  quest_kind?: "pages" | "halfway";
+  target?: number;
+  month?: string | null;
   /** Cheers on an achievement carry its key instead of a book. */
   achievement_key?: string | null;
 }
@@ -269,6 +282,32 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         href: d.book_id ? `/books/${d.book_id}` : "/home",
       };
     }
+    case "duel_challenge":
+    case "duel_accepted": {
+      const what = duelTitle({ metric: (d.metric ?? "pages") as DuelMetric, length_days: d.length_days ?? 7 }, d.book_title);
+      return {
+        title: n.kind === "duel_challenge" ? `${actor} challenged you to a duel` : `${actor} accepted your duel`,
+        body: n.kind === "duel_challenge" ? `${what}. Accept or decline in Friends.` : `${what}. It starts now.`,
+        href: "/friends/league",
+      };
+    }
+    case "duel_result":
+      return {
+        title:
+          d.result === "won"
+            ? `You won your duel with ${actor}`
+            : d.result === "draw"
+              ? `Your duel with ${actor} ended in a draw`
+              : `Your duel with ${actor} is over`,
+        body: d.result === "lost" ? `${actor} took this one. Rematch?` : null,
+        href: "/friends/league",
+      };
+    case "club_quest":
+      return {
+        title: `${club} completed a quest`,
+        body: questTitle({ kind: d.quest_kind ?? "pages", month: d.month ?? null, target: d.target ?? 0, book_title: d.book_title ?? null }),
+        href: clubPath,
+      };
     case "report": {
       const about = d.subject_type === "user" ? "a person" : d.subject_type ? `a ${d.subject_type}` : "something";
       return {

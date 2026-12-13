@@ -27,6 +27,7 @@ struct ShelfView: View {
     /// Imported books matched by title, waiting for a check.
     @State private var checkCount = 0
     @State private var showsImporter = false
+    @State private var showsFolders = false
     @State private var isImporting = false
     @State private var importError: String?
     @State private var openBook: LocalBook?
@@ -193,6 +194,9 @@ struct ShelfView: View {
         .sheet(isPresented: $importingBooks, onDismiss: { Task { await loadCheckCount() } }) {
             ImportBooksView(api: api) { await shelf.refresh() }
         }
+        .sheet(isPresented: $showsFolders) {
+            FoldersSheet(api: api)
+        }
         .sheet(isPresented: $newShelf) {
             ShelfNameSheet(title: "New shelf", existing: shelf.collections.map(\.name)) { name, _ in
                 let id = try await api.createCollection(name: name)
@@ -318,7 +322,7 @@ struct ShelfView: View {
                 .foregroundStyle(Theme.inkMuted)
             Button("Find a book") { searchingBooks = true }
                 .buttonStyle(.pill)
-            Button("Import from Goodreads") { importingBooks = true }
+            Button("Import from Goodreads and more") { importingBooks = true }
                 .buttonStyle(.pillSecondary)
             Button("Import an EPUB or comic") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
@@ -371,8 +375,9 @@ struct ShelfView: View {
             Menu {
                 // Paper, Kindle or Audible books: put them on the shelf to log progress.
                 Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
-                Button("Import from Goodreads or Hardcover", systemImage: "square.and.arrow.down") { importingBooks = true }
+                Button("Import from Goodreads and more", systemImage: "square.and.arrow.down") { importingBooks = true }
                 Button("Import an EPUB or Comic", systemImage: "doc.badge.plus") { showsImporter = true }
+                Button("Read from a Folder", systemImage: "folder") { showsFolders = true }
                 Divider()
                 if !shelf.entries.isEmpty {
                     Button("Select books", systemImage: "checkmark.circle") { selecting = [] }

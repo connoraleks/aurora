@@ -8,7 +8,7 @@ import { Button } from "./ui/button";
 import { Card, CardBody } from "./ui/card";
 import { ProgressBar } from "./ui/progress";
 
-const ORDER: AchievementCategory[] = ["milestones", "range", "social", "hidden"];
+const ORDER: AchievementCategory[] = ["milestones", "range", "social", "competition", "hidden"];
 
 /**
  * A reader's achievements on their profile: three to show off up front, then every

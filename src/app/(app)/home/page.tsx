@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
 import { NewForYou } from "@/components/new-for-you";
+import { getMyNotifications } from "@/lib/notifications";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
@@ -22,6 +23,9 @@ import { CHEER_EMOJI } from "@/domain/social";
 import { AchievementStamp } from "@/components/achievement-stamp";
 import { ProgressBar } from "@/components/ui/progress";
 import { ACHIEVEMENTS, describe, nearest } from "@/domain/achievements";
+import { podium } from "@/domain/competition";
+import { Podium } from "@/components/league";
+import { getLeague } from "@/lib/competition";
 import { getCheersForMe, getClubCards, getMyAchievements, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
@@ -53,8 +57,11 @@ function Chip({ children, href }: { children: React.ReactNode; href?: string }) 
 
 export default async function HomePage() {
   const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
+  // New for you renders further down the page; start its query now so it rides with the rest.
+  void getMyNotifications(20).catch(() => undefined);
   // Stats are the slowest part, so they load alongside everything else, not after it.
-  const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships, achievements] = await Promise.all([
+  const when = partOfDay(timeZone);
+  const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships, achievements, lastWeek] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
     getClubCards(),
@@ -70,6 +77,8 @@ export default async function HomePage() {
           .or(`requester_id.eq.${viewer.id},and(addressee_id.eq.${viewer.id},status.eq.accepted)`)
       : null,
     getMyAchievements(),
+    // On Mondays, how last week's friend league ended (nothing unless you're in it).
+    when.weekday === "Monday" ? getLeague(1) : null,
   ]);
   // The achievement closest to its next level, for the This week card.
   const almost = nearest(achievements.map(describe), 0.5);
@@ -79,7 +88,6 @@ export default async function HomePage() {
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
   const [current, ...otherReading] = reading;
   const firstName = profile?.display_name.split(" ")[0] ?? "reader";
-  const when = partOfDay(timeZone);
 
   return (
     <div className="flex flex-col gap-10">
@@ -134,6 +142,20 @@ export default async function HomePage() {
       </header>
 
       <NewForYou />
+
+      {lastWeek && podium(lastWeek.rows).length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Last week&apos;s league</CardTitle>
+            <Link href="/friends/league?week=last" className="text-sm text-ink-muted hover:text-ink">
+              Full board →
+            </Link>
+          </CardHeader>
+          <CardBody className="pt-4">
+            <Podium league={lastWeek} viewerId={viewer?.id ?? null} />
+          </CardBody>
+        </Card>
+      )}
 
       <ReadingNowStrip rows={readingNow} />
 

@@ -1,12 +1,19 @@
 # iPhone widgets
 
-Aurora ships three widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`):
+Aurora ships these widgets in the `AuroraWidgets` extension (`ios/AuroraWidgets`):
 
 | Widget | Sizes | Shows | Tap opens |
 |---|---|---|---|
 | Continue reading | Small, Medium, Large, Lock Screen inline + rectangular | Cover, %, time left, finish estimate; Large adds "Also reading". Long-press → Edit Widget to pin one book. | The book (the reader if the file is on the phone, else its page) |
+| Book and stats | Small, Medium, Large, Lock Screen inline + rectangular | Cover, title and % next to the streak, this week's pages or listening time, and the yearly goal as a count; Large adds a bar for each of the last seven days. For looking only: no buttons. Long-press → Edit Widget to pin one book. | The book; the stats open Stats on Medium and Large |
+| Year bookshelf | Medium, Large | A spine for each book finished this year, in its cover's colour with its title down the side; the current book leans at the end, and outlines stand for the rest of the goal | Stats |
 | Reading goal | Small, Lock Screen circular | Yearly goal ring + streak | Stats |
 | Reading streak | Lock Screen circular + inline | Streak days; "read today" when it's at risk | Stats |
+
+Book and stats (and the Year bookshelf) at every size and state, drawn from the widget's own code by
+`ios/scripts/render-widgets.sh` (large iPhone, then the smallest):
+[large](widgets/book-stats-large-phone.jpg), [small](widgets/book-stats-small-phone.jpg).
+Run the script again after changing the widget and replace the two images.
 
 Research, mockups and what comes next (book club, log progress, extra-large dashboard):
 project files `aurora/widgets/`.
@@ -42,7 +49,7 @@ snapshot, then add the widgets from the Home Screen.
 
 ## Testing tips
 
-- Xcode previews: open `ContinueReadingWidget.swift` or `GoalWidgets.swift`; previews use sample data.
+- Xcode previews: open `ContinueReadingWidget.swift`, `BookStatsWidget.swift` or `GoalWidgets.swift`; previews use sample data.
 - Turn on Settings → Developer → WidgetKit Developer Mode on the phone to lift reload limits.
 - Check tinted and clear Home Screen styles: covers stay in color, the background turns to glass.
 - iPhone Duo: check both folded and unfolded Home Screens.

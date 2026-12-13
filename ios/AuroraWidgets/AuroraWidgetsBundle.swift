@@ -7,6 +7,7 @@ import WidgetKit
 struct AuroraWidgetsBundle: WidgetBundle {
     var body: some Widget {
         ContinueReadingWidget()
+        BookStatsWidget()
         TodayRingsWidget()
         CoverPosterWidget()
         YearShelfWidget()

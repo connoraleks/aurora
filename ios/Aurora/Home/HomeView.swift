@@ -12,6 +12,9 @@ struct HomeView: View {
     @State private var cheers: [CheerReceived] = []
     /// The achievement you're closest to, for the "Almost there" card.
     @State private var almost: AchievementBoardEntry?
+    /// On Mondays, how last week's friend league ended (nothing unless you're in it).
+    @State private var lastWeekLeague: League?
+    @State private var me: UUID?
     @State private var logging: ShelfEntry?
     @State private var clubs: [ClubSummary]?
     @State private var clubCards: [UUID: ClubCard] = [:]
@@ -37,6 +40,7 @@ struct HomeView: View {
                     header
                     PushPromptCard()
                     NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
+                    if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
                     ReadingNowStrip(rows: readingNow)
                     if let clubs, let friendCount, !shelf.isLoading {
                         GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
@@ -89,8 +93,9 @@ struct HomeView: View {
             }
             .socialDestinations(api: api)
             .refreshable {
-                await shelf.refresh()
-                await loadSocial()
+                async let social: Void = loadSocial()
+                await shelf.refreshEverything()
+                await social
             }
             .task { await shelf.load() }
             .task { await loadSocial() }
@@ -141,6 +146,17 @@ struct HomeView: View {
         if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
         clubCards = await cards
         almost = AlmostThereCard.pick(await board)
+        await loadLastWeekLeague()
+    }
+
+    private func loadLastWeekLeague() async {
+        // Weekday 2 is Monday in the Gregorian calendar, whatever day the week starts on here.
+        guard Calendar(identifier: .gregorian).component(.weekday, from: Date()) == 2 else {
+            lastWeekLeague = nil
+            return
+        }
+        me = try? await api.currentUserId()
+        lastWeekLeague = try? await api.league(weeksAgo: 1)
     }
 
     private func myAchievements() async -> [AchievementBoardEntry] {
@@ -340,6 +356,7 @@ struct HomeView: View {
         case .book(let bookId):
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
         case .friends: links.pending = .friends
+        case .league: links.pending = .league
         case .clubs: links.pending = .clubs
         case .list: path.append(HomeRoute.notifications)
         case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
@@ -391,7 +408,7 @@ struct GettingStartedCard: View {
     let hasBook: Bool
     let hasClub: Bool
     let hasFriend: Bool
-    /// Opens the Goodreads/Hardcover import.
+    /// Opens the Goodreads/StoryGraph/Hardcover import.
     var onImport: (() -> Void)?
     @Environment(DeepLinks.self) private var links
     @AppStorage("home.gettingStarted.dismissed") private var dismissed = false
@@ -410,7 +427,7 @@ struct GettingStartedCard: View {
                 step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .shelf }
                 if !hasBook, let onImport {
                     Button(action: onImport) {
-                        Label("Or bring your library from Goodreads", systemImage: "square.and.arrow.down")
+                        Label("Or bring your library from Goodreads, StoryGraph or Hardcover", systemImage: "square.and.arrow.down")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(Theme.accent)
                     }

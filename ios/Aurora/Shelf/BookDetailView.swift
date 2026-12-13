@@ -597,8 +597,8 @@ struct ReviewSheet: View {
         Task {
             do {
                 try await api.saveReview(shelfEntryId: entry.id, .cleared)
-                await onSaved()
                 dismiss()
+                await onSaved()
             } catch {
                 self.error = "Couldn't remove your review. \(error.localizedDescription)"
             }
@@ -620,8 +620,8 @@ struct ReviewSheet: View {
         Task {
             do {
                 try await api.saveReview(shelfEntryId: entry.id, input)
-                await onSaved()
                 dismiss()
+                await onSaved()
             } catch {
                 self.error = "Couldn't save your review. \(error.localizedDescription)"
             }

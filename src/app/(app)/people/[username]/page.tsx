@@ -8,7 +8,7 @@ import { ShareLinkButton } from "@/components/share-link-button";
 import { TrophyCase } from "@/components/trophy-case";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
@@ -74,6 +74,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                 <input type="hidden" name="username" value={person.username} />
                 <Button type="submit">Accept request</Button>
               </form>
+            )}
+            {friendship?.status === "accepted" && (
+              <ButtonLink href={`/friends/league?challenge=${person.id}#challenge`} variant="secondary">
+                Challenge to a duel
+              </ButtonLink>
             )}
             {friendship && (
               <form action={respondFriendAction}>

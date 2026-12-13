@@ -14,6 +14,8 @@ final class DeepLinks {
         case book(UUID)
         /// In-app only (Home's getting-started steps): switch to that tab.
         case shelf, clubs, friends
+        /// League and duels: the app switches to Friends and FriendsView pushes the page.
+        case league
         /// Library → Discover (Home's "Find your next read" card).
         case discover
         /// Library's Import books sheet, and Library's book search ("What's new" buttons).

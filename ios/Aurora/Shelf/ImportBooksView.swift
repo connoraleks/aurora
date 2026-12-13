@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Bring a reading history in from Goodreads (export file) or Hardcover (API key).
+/// Bring a reading history in from the export file Goodreads, StoryGraph or Hardcover gives.
 /// Same engine as the website's Import page: the website reads and matches; this is the screen.
 struct ImportBooksView: View {
     let api: AuroraAPI
@@ -22,9 +22,8 @@ struct ImportBooksView: View {
     @State private var includeWantToRead = true
     @State private var includeReviews = true
     @State private var overview = ImportsOverview()
-    @State private var hardcoverKey = ""
-    @State private var hardcoverBusy = false
-    @State private var hardcoverMessage: String?
+    /// Whose export steps are showing. Any of the three files is accepted whichever is picked.
+    @State private var from: ImportSource = .goodreads
     @State private var undoing: ImportRecord?
     @State private var busyCheck: UUID?
     @State private var error: String?
@@ -45,8 +44,7 @@ struct ImportBooksView: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
                     if !overview.checks.isEmpty { checks }
-                    goodreads
-                    hardcover
+                    exportFile
                     if !overview.imports.isEmpty { history }
                 }
                 .padding(20)
@@ -81,22 +79,71 @@ struct ImportBooksView: View {
         .interactiveDismissDisabled(isRunning)
     }
 
-    // MARK: Goodreads
+    // MARK: Export file
 
-    private var goodreads: some View {
+    /// How to get the export file out of each site.
+    private static func steps(_ source: ImportSource) -> [String] {
+        switch source {
+        case .goodreads:
+            [
+                "On goodreads.com, open My Books, then Import and export (at the bottom of the left column).",
+                "Tap Export Library and wait for the link, then download the file to Files.",
+                "Choose that file here.",
+            ]
+        case .storygraph:
+            [
+                "On app.thestorygraph.com, open your profile menu and tap Manage Account.",
+                "Near the bottom, tap Export StoryGraph Library and generate the export.",
+                "When the file is ready, download it to Files, then choose it here.",
+            ]
+        case .hardcover:
+            [
+                "Sign in at hardcover.app and open your account's Exports page.",
+                "Tap CSV Export, then Generate Export.",
+                "When the export is ready, download the file to Files, then choose it here.",
+            ]
+        }
+    }
+
+    private static func note(_ source: ImportSource) -> String {
+        switch source {
+        case .goodreads: "Goodreads only exports from its website. In Safari, use Request Desktop Website if the link is missing."
+        case .storygraph: "The file has your ratings, reviews, tags, moods and every date you read."
+        case .hardcover: "The file has your ratings, reviews, lists and every date you read. We never ask for your Hardcover password or API key."
+        }
+    }
+
+    private static func exportPage(_ source: ImportSource) -> URL {
+        switch source {
+        case .goodreads: URL(string: "https://www.goodreads.com/review/import")!
+        case .storygraph: URL(string: "https://app.thestorygraph.com")!
+        case .hardcover: URL(string: "https://hardcover.app/account/exports")!
+        }
+    }
+
+    private var exportFile: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Overline("From Goodreads", color: Theme.accent)
+            Overline("From Goodreads, StoryGraph or Hardcover", color: Theme.accent)
             switch stage {
             case .pick:
-                VStack(alignment: .leading, spacing: 8) {
-                    step(1, "On goodreads.com, open My Books, then Import and export (at the bottom of the left column).")
-                    step(2, "Tap Export Library and wait for the link, then download the file to Files.")
-                    step(3, "Choose that file here.")
+                Picker("Where your books are now", selection: $from) {
+                    ForEach(ImportSource.allCases) { source in
+                        Text(source.label).tag(source)
+                    }
                 }
-                Text("Goodreads only exports from its website. In Safari, use Request Desktop Website if the link is missing.")
+                .pickerStyle(.segmented)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(Self.steps(from).enumerated()), id: \.offset) { index, text in
+                        step(index + 1, text)
+                    }
+                }
+                Link("Open \(from.label)", destination: Self.exportPage(from))
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                Text(Self.note(from))
                     .font(.footnote)
                     .foregroundStyle(Theme.inkFaint)
-                Button("Choose Goodreads file") { picking = true }
+                Button("Choose \(from.label) file") { picking = true }
                     .buttonStyle(.pillWide)
             case .reading:
                 HStack(spacing: 10) {
@@ -132,14 +179,17 @@ struct ImportBooksView: View {
         let s = export.summary
         let count = export.rowCount(wantToRead: includeWantToRead)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("\(s.total) books in \(fileName)").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(s.total) books in your \(export.source.label) export").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                Text(fileName).font(.footnote).foregroundStyle(Theme.inkFaint).lineLimit(1)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 summaryLine(s.finished, "read")
                 summaryLine(s.reading, "reading now")
                 summaryLine(s.wantToRead, "want to read")
                 summaryLine(s.didNotFinish, "did not finish")
                 summaryLine(s.shelves, s.shelves == 1 ? "custom shelf" : "custom shelves")
-                if export.skipped > 0 { summaryLine(export.skipped, "rows without a title (skipped)") }
+                if export.skipped > 0 { summaryLine(export.skipped, export.skipped == 1 ? "row with nothing to import (skipped)" : "rows with nothing to import (skipped)") }
             }
             if s.wantToRead > 0 {
                 Toggle("Import my want-to-read list (\(s.wantToRead))", isOn: $includeWantToRead)
@@ -228,38 +278,6 @@ struct ImportBooksView: View {
         return authors.isEmpty ? String(year) : "\(authors) · \(year)"
     }
 
-    // MARK: Hardcover
-
-    private var hardcover: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Overline("From Hardcover", color: Theme.accent)
-            Text("Copy your API key from Hardcover's settings and paste it here. It's used once to read your library and never saved.")
-                .font(.subheadline)
-                .foregroundStyle(Theme.inkMuted)
-            Link("Open Hardcover settings", destination: URL(string: "https://hardcover.app/account/api")!)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.accent)
-            SecureField("Hardcover API key", text: $hardcoverKey)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .font(.body)
-                .padding(12)
-                .background(Theme.ink.opacity(0.06), in: .rect(cornerRadius: 12))
-            Button {
-                importHardcover()
-            } label: {
-                if hardcoverBusy { ProgressView() } else { Text("Import from Hardcover") }
-            }
-            .buttonStyle(.pillSecondary)
-            .disabled(hardcoverBusy || isRunning || hardcoverKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if let hardcoverMessage {
-                Text(hardcoverMessage).font(.footnote).foregroundStyle(Theme.inkMuted)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassPanel()
-    }
-
     // MARK: History
 
     private var history: some View {
@@ -305,15 +323,16 @@ struct ImportBooksView: View {
             do {
                 let data = try Data(contentsOf: url)
                 guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-                    throw SocialError.message("Couldn't read that file. Choose the .csv file Goodreads gave you.")
+                    throw SocialError.message(AuroraAPI.unreadableExport)
                 }
                 let export = try await api.parseExport(text)
+                from = export.source
                 includeWantToRead = true
                 includeReviews = true
                 stage = .ready(export, fileName: url.lastPathComponent)
             } catch {
                 stage = .pick
-                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't read that file. Choose the .csv file Goodreads gave you."
+                self.error = (error as? SocialError)?.errorDescription ?? AuroraAPI.unreadableExport
             }
         }
     }
@@ -329,7 +348,7 @@ struct ImportBooksView: View {
             defer { UIApplication.shared.isIdleTimerDisabled = false }
             let importId: UUID
             do {
-                importId = try await api.startImport(fileName: fileName, total: total)
+                importId = try await api.startImport(source: export.source, fileName: fileName, total: total)
             } catch {
                 stage = .ready(export, fileName: fileName)
                 self.error = (error as? SocialError)?.errorDescription ?? "Couldn't start the import. Try again."
@@ -381,21 +400,6 @@ struct ImportBooksView: View {
                 await loadOverview()
                 await onChange()
             }
-        }
-    }
-
-    private func importHardcover() {
-        hardcoverBusy = true
-        hardcoverMessage = nil
-        Task {
-            await perform($error) {
-                let r = try await api.importHardcover(key: hardcoverKey.trimmingCharacters(in: .whitespacesAndNewlines))
-                hardcoverKey = ""
-                let who = r.username.map { " from @\($0)" } ?? ""
-                hardcoverMessage = "Added \(r.added ?? 0) books\(who). \(r.skipped ?? 0) were already in your library."
-                await onChange()
-            }
-            hardcoverBusy = false
         }
     }
 }

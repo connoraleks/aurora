@@ -12,9 +12,16 @@ struct PhoneBooksView: View {
 
     @State private var openBook: LocalBook?
     @State private var linkingBook: LocalBook?
+    @State private var showsFolders = false
 
     var body: some View {
         ScrollView {
+            let upNext = ComicRun.upNext(in: library.books)
+            if !upNext.isEmpty {
+                NextUpRow(books: upNext, library: library) { openBook = $0 }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+            }
             VStack(spacing: 0) {
                 ForEach(library.sortedBooks) { book in
                     Button { openBook = book } label: { BookRow(book: book, cover: library.coverImage(for: book)) }
@@ -35,6 +42,14 @@ struct PhoneBooksView: View {
         .ambientBackground()
         .navigationTitle("On this \(DeviceName.casual)")
         .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Folders", systemImage: "folder") { showsFolders = true }
+            }
+        }
+        .sheet(isPresented: $showsFolders) {
+            FoldersSheet(api: api)
+        }
         .fullScreenCover(item: $openBook) { book in
             OpenBookView(book: book, library: library, sessions: sessions, api: api)
         }
@@ -57,6 +72,40 @@ struct PhoneBookMenu: View {
         Button("Remove from this device", systemImage: "trash", role: .destructive) {
             library.remove(book)
         }
+    }
+}
+
+/// The next issue of each series you've been reading, one tap from open.
+private struct NextUpRow: View {
+    let books: [LocalBook]
+    let library: LibraryStore
+    let onOpen: (LocalBook) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Next Up").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(books) { book in
+                        Button { onOpen(book) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                BookCoverView(title: book.title, author: book.authors.first, image: library.coverImage(for: book), width: 92)
+                                Text(book.title)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .frame(width: 92, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Next up: \(book.title)")
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(padding: 16)
     }
 }
 

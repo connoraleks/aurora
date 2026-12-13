@@ -123,20 +123,27 @@ struct YearShelfWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "YearShelf", provider: SnapshotProvider()) { entry in
             YearShelfView(entry: entry)
-                .containerBackground(for: .widget) {
-                    LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
-                }
+                .containerBackground(for: .widget) { YearShelfBackground() }
         }
         .configurationDisplayName("Year bookshelf")
-        .description("Every book you finish this year adds a spine in its cover's colour.")
+        .description("Every book you finish this year adds a spine in its cover's colour, with its title down the side.")
         .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+struct YearShelfBackground: View {
+    var body: some View {
+        LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
     }
 }
 
 struct YearShelfView: View {
     let entry: SnapshotEntry
-    @Environment(\.widgetFamily) private var family
+    /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
+    var size: WidgetFamily?
+    @Environment(\.widgetFamily) private var widgetFamily
 
+    private var family: WidgetFamily { size ?? widgetFamily }
     private var rows: Int { family == .systemLarge ? 3 : 1 }
     private let perRow = 16
 
@@ -162,6 +169,10 @@ struct YearShelfView: View {
                         }
                         Spacer(minLength: 0)
                     }
+                    // A full row of wide spines on the narrowest phones runs off the right end of
+                    // the shelf, never off both ends. The zero minimum keeps the row at the shelf's
+                    // width, so a wide row can't push the heading and the other shelves sideways.
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     Plank()
                 }
@@ -178,7 +189,11 @@ struct YearShelfView: View {
         let shown = Array(finished.suffix(capacity - 1))
         let left = max(0, (entry.snapshot?.goal?.target ?? 0) - finished.count)
         var items: [ShelfItem] = shown.enumerated().map { .spine($0.offset, $0.element) }
-        if let current = entry.snapshot?.reading.first { items.append(.reading(current)) }
+        if let current = entry.snapshot?.reading.first {
+            // Outlines only follow it on the same shelf when it isn't the last book of its row.
+            let outlines = min(left, max(0, capacity - items.count - 1))
+            items.append(.reading(current, gap: outlines > 0 && (items.count + 1) % perRow != 0))
+        }
         items += Array(repeating: .empty, count: min(left, max(0, capacity - items.count)))
         return items
     }
@@ -186,24 +201,38 @@ struct YearShelfView: View {
 
 private enum ShelfItem {
     case spine(Int, WidgetSnapshot.Spine)
-    case reading(WidgetSnapshot.Book)
+    /// The book being read; `gap` leaves room for its lean when outlines stand after it.
+    case reading(WidgetSnapshot.Book, gap: Bool)
     case empty
+
+    /// The spine's colour on the shelf: the cover's main colour (else the stable hue the
+    /// placeholder cover uses), toned so it neither sinks into the shadow nor glares.
+    static func colour(_ hex: String?, title: String) -> SpineColour.RGB {
+        SpineColour.shelf(SpineColour.RGB(hex: hex) ?? SpineColour.RGB(h: WidgetCover.hue(for: title), s: 0.45, b: 0.5))
+    }
 
     @ViewBuilder var view: some View {
         switch self {
         case .spine(let index, let spine):
             let seed = Int(WidgetCover.hue(for: spine.title) * 360) % 7 + index
+            let colour = ShelfItem.colour(spine.tint, title: spine.title)
             RoundedRectangle(cornerRadius: 2)
-                .fill(Color(hex: spine.tint) ?? Color(hue: WidgetCover.hue(for: spine.title), saturation: 0.45, brightness: 0.5))
+                .fill(Color(colour))
                 .overlay(alignment: .trailing) { Rectangle().fill(.black.opacity(0.25)).frame(width: 2) }
                 .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
+                .widgetAccentable()
+                // The title goes on after the accent, so a tinted Home Screen keeps it readable.
+                .overlay { SpineTitle(title: spine.title, spine: colour) }
                 .frame(width: CGFloat(12 + seed % 5), height: nil)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.top, CGFloat(seed % 4) * 4)
-                .widgetAccentable()
-        case .reading(let book):
+                .accessibilityElement()
+                .accessibilityLabel(spine.title)
+        case .reading(let book, let gap):
+            let colour = ShelfItem.colour(book.spineTint ?? book.tint, title: book.title)
             RoundedRectangle(cornerRadius: 2)
-                .fill(book.tintColor)
+                .fill(Color(colour))
+                .overlay { SpineTitle(title: book.title, spine: colour) }
                 .overlay(alignment: .top) {
                     Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -8)
                 }
@@ -211,6 +240,11 @@ private enum ShelfItem {
                 .padding(.top, 6)
                 .rotationEffect(.degrees(10), anchor: .bottomLeading)
                 .padding(.leading, 6)
+                // Room for the lean, and drawn over the outlines after it, so nothing crosses its title.
+                .padding(.trailing, gap ? 10 : 0)
+                .zIndex(1)
+                .accessibilityElement()
+                .accessibilityLabel("Reading now: \(book.title)")
         case .empty:
             RoundedRectangle(cornerRadius: 2)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
@@ -218,6 +252,49 @@ private enum ShelfItem {
                 .frame(width: 13)
                 .padding(.top, 18)
         }
+    }
+}
+
+/// A book's title printed down its spine, top to bottom, in small serif lettering like a real
+/// spine, in a soft tone of the spine's own colour (see `SpineColour.lettering`) so it looks
+/// stamped into the cloth. A title too long for its spine is set smaller first, the way a long
+/// title is on a real book, then loses words from the end ("Tress of the Emerald"), and is cut
+/// only when not even its first word fits.
+private struct SpineTitle: View {
+    let title: String
+    /// The spine's colour as drawn on the shelf.
+    let spine: SpineColour.RGB
+
+    /// The lettering sizes tried for each form of the title, as a share of the spine's own size.
+    static let steps: [CGFloat] = [1, 0.88, 0.78]
+
+    private var ink: Color { Color(SpineColour.lettering(on: spine)) }
+
+    var body: some View {
+        let forms = WidgetSnapshot.spineTitles(title)
+        // One flat list, each form at each size: ViewThatFits needs every choice to have its own id.
+        let choices = forms.flatMap { form in Self.steps.map { (form: form, step: $0) } }
+        GeometryReader { geo in
+            let size = min(8, max(7, geo.size.width * 0.56))
+            // Laid out sideways at the spine's length, then turned; it starts under the top band.
+            ViewThatFits(in: .horizontal) {
+                ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
+                    Text(choice.form).font(Self.font(size * choice.step)).fixedSize()
+                }
+                Text(forms.last ?? title).font(Self.font(size * (Self.steps.last ?? 1)))
+            }
+            .foregroundStyle(ink)
+            .lineLimit(1)
+            .frame(width: max(0, geo.size.height - 18), alignment: .leading)
+            .rotationEffect(.degrees(90))
+            .frame(width: geo.size.width, height: geo.size.height)
+            .offset(x: -0.5, y: 3.5)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private static func font(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .semibold, design: .serif)
     }
 }
 

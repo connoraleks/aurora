@@ -4,13 +4,15 @@ import { CheerButtons } from "@/components/cheer-buttons";
 import { PersonRow } from "@/components/person-row";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { BookCover } from "@/components/ui/book-cover";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { AchievementFeedRow } from "@/components/achievement-feed-item";
+import { ordinal } from "@/domain/competition";
 import { gainLabel } from "@/domain/friend-feed";
+import { getLeague, getMyDuels } from "@/lib/competition";
 import { getAchievementFeed, getFriendActivity, getFriendsOverview, getReadingNow, searchPeople } from "@/lib/data";
 import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
@@ -38,11 +40,16 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const seen = markSeen({ friends: true });
   const [overview, results, viewer] = await Promise.all([getFriendsOverview(), searchPeople(query), getViewer()]);
   const friendIds = overview.friends.map((f) => f.id);
-  const [activity, readingNow, achievements] = await Promise.all([
+  const [activity, readingNow, achievements, league, duels] = await Promise.all([
     getFriendActivity(friendIds),
     getReadingNow(friendIds),
     getAchievementFeed(friendIds),
+    getLeague(),
+    getMyDuels(),
   ]);
+  const myLeague = league.rows.find((r) => r.user_id === viewer?.id);
+  const duelInvites = duels.filter((d) => d.status === "pending" && d.opponent_id === viewer?.id).length;
+  const duelsRunning = duels.filter((d) => d.status === "active").length;
   // Progress and new achievements in one timeline, newest first.
   const feed = [
     ...activity.map((a) => ({ kind: "progress" as const, at: a.created_at, a })),
@@ -128,6 +135,31 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
         </div>
 
         <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>League and duels</CardTitle>
+              <ButtonLink href="/friends/league" size="sm" variant={duelInvites > 0 || !league.joined ? "primary" : "secondary"}>
+                {duelInvites > 0 ? "Answer" : league.joined ? "Open" : "Join"}
+              </ButtonLink>
+            </CardHeader>
+            <CardBody className="flex flex-col gap-1.5 pt-3 text-sm text-ink-muted">
+              <p>
+                {!league.joined
+                  ? "A weekly league with friends, scored in pages read so every format counts the same."
+                  : myLeague && league.rows.length > 1
+                    ? `You're ${ordinal(myLeague.rank)} of ${league.rows.length} this week with ${myLeague.points.toLocaleString("en-US")} points.`
+                    : `${(myLeague?.points ?? 0).toLocaleString("en-US")} points this week. No friends in the league yet.`}
+              </p>
+              <p>
+                {duelInvites > 0
+                  ? `${duelInvites === 1 ? "A friend has" : `${duelInvites} friends have`} challenged you to a duel.`
+                  : duelsRunning > 0
+                    ? `${duelsRunning} ${duelsRunning === 1 ? "duel" : "duels"} running.`
+                    : "Challenge a friend to a duel."}
+              </p>
+            </CardBody>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>Find people</CardTitle>

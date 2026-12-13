@@ -1,0 +1,33 @@
+#!/bin/sh
+# Draws the Book and stats and Year bookshelf widgets at every size into PNGs (default: /tmp/aurora-widget-previews),
+# without Xcode's canvas or a phone. Compiles the widget extension's own sources with
+# scripts/WidgetPreviews.swift into a small tool and runs it on a simulator.
+#
+#   ios/scripts/render-widgets.sh [output folder]
+set -eu
+cd "$(dirname "$0")/.."
+
+OUT="${1:-/tmp/aurora-widget-previews}"
+BUILD="$(mktemp -d)"
+SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+PLATFORM="$(xcrun --sdk iphonesimulator --show-sdk-platform-path)"
+
+# A booted simulator if there is one, else boot the first available iPhone.
+UDID="$(xcrun simctl list devices booted | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}' | head -1 || true)"
+if [ -z "$UDID" ]; then
+  UDID="$(xcrun simctl list devices available | grep 'iPhone' | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}' | head -1)"
+  xcrun simctl bootstatus "$UDID" -b
+fi
+
+# Everything in the extension except its @main bundle.
+SOURCES="$(ls Shared/*.swift AuroraWidgets/*.swift | grep -v AuroraWidgetsBundle.swift)"
+# shellcheck disable=SC2086
+xcrun --sdk iphonesimulator swiftc -parse-as-library -Onone -D DEBUG \
+  -target "$(uname -m)-apple-ios17.0-simulator" -sdk "$SDK" \
+  -plugin-path "$PLATFORM/Developer/usr/lib/swift/host/plugins" \
+  $SOURCES scripts/WidgetPreviews.swift -o "$BUILD/widget-previews"
+
+mkdir -p "$OUT"
+xcrun simctl spawn "$UDID" "$BUILD/widget-previews" "$OUT"
+rm -rf "$BUILD" "$OUT/covers"
+echo "$OUT"

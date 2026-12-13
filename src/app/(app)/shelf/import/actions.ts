@@ -5,13 +5,16 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { preferredLanguage } from "@/domain/covers";
 import { scheduleCoverRefresh } from "@/lib/covers";
-import { confirmMatch, importChunkSchema, importRows, MAX_IMPORT_ROWS, startImport, swapToOriginal, type ChunkResult } from "@/lib/imports";
+import type { ImportSource } from "@/domain/imports";
+import { confirmMatch, importChunkSchema, importRows, importSourceSchema, MAX_IMPORT_ROWS, startImport, swapToOriginal, type ChunkResult } from "@/lib/imports";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
-export async function startImportAction(source: "goodreads", fileName: string, total: number): Promise<{ id: string } | { error: string }> {
+export async function startImportAction(source: ImportSource, fileName: string, total: number): Promise<{ id: string } | { error: string }> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in again." };
-  return startImport(await createClient(), source, fileName, total);
+  const checked = importSourceSchema.safeParse(source);
+  if (!checked.success) return { error: "Couldn't start the import. Try again." };
+  return startImport(await createClient(), checked.data, fileName, total);
 }
 
 export async function importChunkAction(importId: string, rows: unknown): Promise<ChunkResult | { error: string }> {
@@ -22,7 +25,7 @@ export async function importChunkAction(importId: string, rows: unknown): Promis
   if (!id.success || !parsed.success) return { error: "Some books didn't come through. Try again." };
   const supabase = await createClient();
   const lang = preferredLanguage((await headers()).get("accept-language"));
-  const result = await importRows(supabase, id.data, "goodreads", parsed.data, lang);
+  const result = await importRows(supabase, id.data, parsed.data, lang);
   // Covers for the new books, once this response is sent.
   await scheduleCoverRefresh(supabase, viewer.id, MAX_IMPORT_ROWS);
   return result;
