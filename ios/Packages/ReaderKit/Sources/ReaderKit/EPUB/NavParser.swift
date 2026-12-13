@@ -15,6 +15,21 @@ public struct TOCEntry: Hashable {
     }
 }
 
+/// A section the book names by its role: "toc", "copyright-page", "bodymatter".
+public struct Landmark: Hashable {
+    /// Lowercased.
+    public let type: String
+    /// Zip path, without fragment.
+    public let href: String
+    public let fragment: String?
+
+    public init(type: String, href: String, fragment: String?) {
+        self.type = type
+        self.href = href
+        self.fragment = fragment
+    }
+}
+
 public enum NavParser {
     /// The `<nav epub:type="toc">` of an EPUB 3 navigation document, else its first `<nav>`.
     public static func parseNav(_ data: Data, navPath: String) throws -> [TOCEntry] {
@@ -24,6 +39,19 @@ public enum NavParser {
               let list = nav.first(where: { $0.name == "ol" || $0.name == "ul" })
         else { return [] }
         return entries(inList: list, basePath: navPath)
+    }
+
+    /// The links of an EPUB 3 navigation document's `<nav epub:type="landmarks">`, one per
+    /// type token.
+    public static func parseLandmarks(_ data: Data, navPath: String) throws -> [Landmark] {
+        let root = try XMLDocumentParser.parseLenient(data)
+        guard let nav = root.descendants().first(where: { $0.name == "nav" && $0.semanticTypes.contains("landmarks") }) else { return [] }
+        return nav.descendants().filter { $0.name == "a" }.flatMap { link -> [Landmark] in
+            guard let raw = link.attribute("href") else { return [] }
+            let href = ZipContainer.resolve(href: raw, relativeTo: navPath)
+            let fragment = ZipContainer.fragment(of: raw)
+            return link.semanticTypes.sorted().map { Landmark(type: $0, href: href, fragment: fragment) }
+        }
     }
 
     private static func entries(inList list: XMLNode, basePath: String) -> [TOCEntry] {

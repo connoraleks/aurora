@@ -18,6 +18,7 @@ final class OPFParserTests: XCTestCase {
             <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
           </manifest>
           <spine toc="ncx"><itemref idref="c1"/><itemref idref="c2" linear="no"/><itemref idref="ghost"/></spine>
+          <guide><reference type="Copyright-Page" href="text/ch1.xhtml" title="Copyright"/><reference type="text" href="text/ch2.xhtml#start"/></guide>
         </package>
         """
         let pkg = try OPFParser.parse(Data(opf.utf8), packagePath: "OEBPS/content.opf")
@@ -31,6 +32,10 @@ final class OPFParserTests: XCTestCase {
         XCTAssertEqual(pkg.navPath, "OEBPS/nav.xhtml")
         XCTAssertEqual(pkg.ncxPath, "OEBPS/toc.ncx")
         XCTAssertEqual(pkg.coverImagePath, "OEBPS/images/cover.jpg")
+        XCTAssertEqual(pkg.guide, [
+            Landmark(type: "copyright-page", href: "OEBPS/text/ch1.xhtml", fragment: nil),
+            Landmark(type: "text", href: "OEBPS/text/ch2.xhtml", fragment: "start"),
+        ])
     }
 
     func testContainerPointsAtPackage() throws {

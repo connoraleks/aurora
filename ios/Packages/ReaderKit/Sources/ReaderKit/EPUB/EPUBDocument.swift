@@ -6,11 +6,15 @@ public struct EPUBResource: Hashable {
     /// Zip path.
     public let href: String
     public let mediaType: String
+    /// False for a spine item marked `linear="no"`: extra material outside the reading
+    /// flow (notes, answers, pop-ups).
+    public let linear: Bool
 
-    public init(index: Int, href: String, mediaType: String) {
+    public init(index: Int, href: String, mediaType: String, linear: Bool = true) {
         self.index = index
         self.href = href
         self.mediaType = mediaType
+        self.linear = linear
     }
 }
 
@@ -57,6 +61,9 @@ public final class EPUBDocument: @unchecked Sendable {
     public let metadata: EPUBMetadata
     public let readingOrder: [EPUBResource]
     public let tableOfContents: [TOCEntry]
+    /// What the book says its sections are: EPUB 3 landmarks and the EPUB 2 guide
+    /// ("toc", "copyright-page", "bodymatter", ...).
+    public let landmarks: [Landmark]
     public let isProtected: Bool
     /// Stable key for this book's local data (positions, highlights): its unique identifier,
     /// or a hash of the file when it has none.
@@ -97,7 +104,7 @@ public final class EPUBDocument: @unchecked Sendable {
         var order: [EPUBResource] = []
         for item in package.spine {
             guard let manifestItem = package.manifest[item.idref], zip.contains(manifestItem.href) else { continue }
-            order.append(EPUBResource(index: order.count, href: manifestItem.href, mediaType: manifestItem.mediaType))
+            order.append(EPUBResource(index: order.count, href: manifestItem.href, mediaType: manifestItem.mediaType, linear: item.linear))
         }
         readingOrder = order
 
@@ -109,6 +116,12 @@ public final class EPUBDocument: @unchecked Sendable {
             toc = (try? NavParser.parseNCX(data, ncxPath: ncx)) ?? []
         }
         tableOfContents = toc
+
+        var marks = package.guide
+        if let nav = package.navPath, let data = try? zip.data(at: nav) {
+            marks += (try? NavParser.parseLandmarks(data, navPath: nav)) ?? []
+        }
+        landmarks = marks
 
         if let identifier = package.uniqueIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines), !identifier.isEmpty {
             bookKey = identifier
@@ -126,6 +139,14 @@ public final class EPUBDocument: @unchecked Sendable {
         hasher.update(data: head)
         hasher.update(data: Data(String(size).utf8))
         return "sha256:" + hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The landmarks that point into a reading-order item, at its start or (with a
+    /// fragment) part-way in.
+    public func landmarks(at index: Int) -> [Landmark] {
+        guard readingOrder.indices.contains(index) else { return [] }
+        let href = readingOrder[index].href
+        return landmarks.filter { $0.href == href }
     }
 
     /// The bytes of a resource, de-obfuscated when it's an obfuscated font.

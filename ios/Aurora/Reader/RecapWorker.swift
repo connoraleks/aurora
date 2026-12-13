@@ -581,7 +581,7 @@ final class RecapWorker {
             result[name] = line
         }
         for (name, entry) in names {
-            guard let about = entry.about, let from = entry.aboutFrom, from < index else { continue }
+            guard let about = entry.line(before: index) else { continue }
             let last = lastSeen(name)
             guard !returningOnly || away(last) else { continue }
             var line = about
@@ -594,8 +594,10 @@ final class RecapWorker {
     }
 
     /// Goes through a finished chapter for the who's who: which names appear in it (found
-    /// without the model), and for the people who matter in it and aren't described yet,
-    /// who they are, asked of the model one at a time with the parts that mention them.
+    /// without the model), and for the people who matter by now, who they are. The model
+    /// is asked twice about each, with different parts of everything read so far that
+    /// mention them, and its line is kept only when the two answers agree and the book
+    /// backs them (`StoryNames.settled`).
     private func index(_ chapter: StorySource.Chapter, in source: StorySource, run id: Int) async throws {
         note = "Noting who's who in \(chapter.title)\u{2026}"
         let found = await Self.names(in: chapter.text)
@@ -613,34 +615,74 @@ final class RecapWorker {
                 entry.chapters.append(chapter.index)
                 entry.chapters.sort()
             }
+            if let mention = found[name] {
+                var tally = entry.tally ?? [:]
+                tally[chapter.index] = .init(uses: mention.uses, acts: mention.acts)
+                entry.tally = tally
+            }
             names[name] = entry
         }
         cache.names = names
 
-        // The narrator needs no line: every recap is told who "I" is.
+        // The narrator needs no line: every recap is told who "I" is. Nor does anyone an
+        // earlier book of the series has a line for. The rest are asked about once they
+        // matter, and again each time they have been named twice as often as before.
         let narrator = teller
-        let newcomers = found
-            .filter { name, mention in
-                mention.uses >= StoryNames.worthDescribing && mention.acts >= StoryNames.actsToDescribe
-                    && name != narrator && names[name]?.about == nil
-                    && (names[name]?.asked ?? 0) < StoryNames.mostAsks
+        // People's names say nothing about what someone is. Only the names that act like
+        // people count: a book's capitalised terms ("Actor", "Naiad") are found as names too.
+        let people = Set(names.filter { $0.value.about != nil || StoryNames.matters(uses: $0.value.total.uses, acts: $0.value.total.acts) }.keys)
+            .union(series.names.keys).union([narrator].compactMap { $0 })
+        func due(_ name: String) -> Bool {
+            guard let entry = names[name], name != narrator, series.names[name] == nil else { return false }
+            let total = entry.total
+            return StoryNames.matters(uses: total.uses, acts: total.acts)
+                && total.uses >= StoryNames.askAgainAfter * (entry.weighed ?? 0)
+        }
+        let asking = found.keys.filter(due)
+            .sorted { a, b in
+                let (x, y) = (names[a] ?? .init(), names[b] ?? .init())
+                // Someone with no line yet comes before someone whose line is being checked.
+                return ((x.about == nil) ? 1 : 0, x.total.acts, b) > ((y.about == nil) ? 1 : 0, y.total.acts, a)
             }
-            .sorted { ($0.value.acts, $0.value.uses, $1.key) > ($1.value.acts, $1.value.uses, $0.key) }
             .prefix(StoryNames.mostPerChapter)
-            .map(\.key)
-        for name in newcomers {
+        // Only what has been read up to this chapter, never past it.
+        let read = source.chapters.filter { $0.index <= chapter.index }.sorted { $0.index < $1.index }.map(\.text)
+        for name in asking {
             try check(id)
-            let excerpt = await Self.excerpt(about: name, in: chapter.text)
-            let about = try await Recapper.describe(
-                name, excerpt: excerpt, bookTitle: source.bookTitle, narrator: narrator, generate: generate
-            )
-            try check(id)
+            let readings = await Self.readings(about: name, in: read)
+            var first: [String] = []
+            var second: [String] = []
+            if let readings {
+                first = try await Recapper.describe(
+                    name, excerpt: readings.first, bookTitle: source.bookTitle, narrator: narrator, generate: generate
+                )
+                try check(id)
+                // No second opinion is needed on no opinion.
+                if !first.isEmpty {
+                    second = try await Recapper.describe(
+                        name, excerpt: readings.second, bookTitle: source.bookTitle, narrator: narrator, generate: generate
+                    )
+                    try check(id)
+                }
+            }
             var all = cache.names ?? [:]
             var entry = all[name] ?? RecapCache.Name()
             entry.asked = (entry.asked ?? 0) + 1
-            if entry.about == nil, let about {
+            entry.weighed = entry.total.uses
+            // What was settled before stays; this only adds to it. When the two readings
+            // agree on nothing new, nothing changes.
+            let claims = StoryNames.settled(
+                first, second, evidence: readings?.evidence ?? "", besides: people.union([name]), keeping: entry.claims ?? []
+            )
+            let before = entry.claims ?? []
+            if claims != before, let about = StoryNames.line(claims) {
+                // A line from before lines were checked is replaced outright.
+                if entry.claims == nil { entry.aboutFrom = chapter.index }
+                entry.claims = claims
+                entry.claimsFrom = (entry.claimsFrom ?? []) + Array(repeating: chapter.index, count: claims.count - before.count)
                 entry.about = about
-                entry.aboutFrom = chapter.index
+                entry.aboutFrom = entry.aboutFrom ?? chapter.index
+                entry.aboutUses = entry.total.uses
             }
             all[name] = entry
             cache.names = all
@@ -661,8 +703,8 @@ final class RecapWorker {
         known.isEmpty ? [] : StoryNames.present(in: text, known: known)
     }
 
-    private nonisolated static func excerpt(about name: String, in text: String) async -> String {
-        StoryNames.excerpt(about: name, in: text)
+    private nonisolated static func readings(about name: String, in chapters: [String]) async -> StoryNames.Readings? {
+        StoryNames.readings(about: name, in: chapters)
     }
 
     /// Looks for the narrator's name in the most recent reading.

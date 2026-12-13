@@ -361,14 +361,25 @@ enum Narrator {
 /// Finds the names in a chapter without the model, and reads the model's one-line
 /// description of one.
 enum StoryNames {
-    /// A name needs this many uses in a chapter, and to act in it twice, to be described.
+    /// A name needs this many uses so far, and to act this often, to be described.
     static let worthDescribing = 5
-    static let actsToDescribe = 2
-    static let mostPerChapter = 6
-    /// Times the model is asked about a name it hasn't managed to describe.
-    static let mostAsks = 2
-    /// How much of a chapter the model is shown when asked who someone is.
-    static let excerptCharacters = 2_400
+    static let actsToDescribe = 3
+    /// Names the model is asked about after one chapter. Each is asked about twice.
+    static let mostPerChapter = 3
+    /// How much of the book the model is shown each time it is asked who someone is.
+    static let excerptCharacters = 1_200
+    /// A long paragraph is cut to the sentences that name the person, up to this size.
+    static let passageCharacters = 320
+    /// How many of a name's earliest passages come before the ones that only show it acting.
+    static let firstMentions = 4
+    /// A reading needs at least this many passages to be worth asking about.
+    static let leastPerReading = 2
+    /// How much of each reading may be the passages that say who someone is, which both
+    /// readings are given. The rest of each reading is its own.
+    static let sharedCharacters = 600
+    /// The model is asked again once a name has been used this many times more than when
+    /// it was last asked.
+    static let askAgainAfter = 2
 
     /// How a name is used in a chapter.
     struct Mention: Equatable {
@@ -507,42 +518,259 @@ enum StoryNames {
         return known.filter { Pattern.whole($0, caseInsensitive: true)?.firstMatch(in: question, range: range) != nil }.sorted()
     }
 
-    /// The paragraphs of a chapter that mention a name, from its first on, up to `limit`
-    /// characters: what the model reads to say who it is.
-    static func excerpt(about name: String, in text: String, limit: Int = excerptCharacters) -> String {
-        guard let regex = Pattern.whole(name) else { return "" }
-        var parts: [String] = []
-        var size = 0
-        for raw in text.split(whereSeparator: \.isNewline) where raw.contains(name) {
-            let paragraph = raw.trimmingCharacters(in: .whitespaces)
-            guard regex.firstMatch(in: paragraph, range: NSRange(paragraph.startIndex..., in: paragraph)) != nil else { continue }
-            if size + paragraph.count > limit {
-                if parts.isEmpty { parts.append(RecapText.trimmed(paragraph, to: limit)) }
-                break
-            }
-            parts.append(paragraph)
-            size += paragraph.count + 1
-        }
-        return parts.joined(separator: "\n")
+    // MARK: What the book says about a name
+
+    /// One thing the book says about a name: a short paragraph, or the sentences of a
+    /// long one that name it.
+    struct Passage: Equatable {
+        var text: String
+        /// 0 says who they are ("Mordecai, the guildmaster"), 1 is one of their first
+        /// mentions, 2 shows them doing something, 3 is the rest.
+        var rank: Int
     }
 
-    /// The model's one line on who a name is, tidied; nil when it didn't say.
-    static func description(from reply: String, name: String) -> String? {
-        let first = reply.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t-*\u{2022}\"\u{201C}\u{201D}")) }
-            .first(where: { !$0.isEmpty })
-        guard var line = first?.replacingOccurrences(of: "**", with: "") else { return nil }
-        // "Donut: Carl's cat", "Donut is Carl's cat", "Donut - Carl's cat"
-        for lead in ["\(name): ", "\(name) is ", "\(name) was ", "\(name) - ", "\(name) \u{2013} ", "\(name) \u{2014} ", "\(name), "]
-            where line.lowercased().hasPrefix(lead.lowercased())
-        {
-            line = String(line.dropFirst(lead.count))
-            break
+    /// Two different sets of passages about one name, and everything that names it.
+    struct Readings: Equatable {
+        var first: String
+        var second: String
+        /// The passages that say who they are: what a line about them has to rest on.
+        var evidence: String
+    }
+
+    /// Whether a name is worth asking the model about: used and acting often enough so
+    /// far, and acting in a fair share of its uses (a book's capitalised terms are named
+    /// often and act now and then by accident).
+    static func matters(uses: Int, acts: Int) -> Bool {
+        uses >= worthDescribing && acts >= actsToDescribe && acts * 5 >= uses * 2
+    }
+
+    /// Words that come between "my" and a name without saying who the name is: "my eyes
+    /// on Donut" is not "my cat Donut".
+    private static let notKinship: Set<String> = [
+        "on", "at", "to", "for", "with", "from", "toward", "towards", "and", "as", "of", "in", "by", "told",
+        "asked", "gave", "said", "like", "than", "but", "while", "when", "that", "if", "until", "after",
+        "before", "over", "around", "behind", "beside", "near", "into", "onto", "upon", "past", "about",
+        "or", "so", "then", "where", "because", "though", "against", "under", "through", "off",
+    ]
+
+    /// Whether a passage says who a name is rather than only what it does: "Mordecai, the
+    /// guildmaster", "Zev was a liaison", "my cat Donut", "a gnome named Gordo",
+    /// "Heather the Bear", "Mordecai \u{2013} Incubus".
+    static func saysWho(_ name: String, in passage: String) -> Bool {
+        let n = NSRegularExpression.escapedPattern(for: name)
+        let owner = #"(?:[Mm]y|[Hh]is|[Hh]er|[Oo]ur|[Tt]heir|\p{Lu}\p{Ll}+['’]s)"#
+        let article = #"(?:the|a|an|my|his|her|our|their)"#
+        let range = NSRange(passage.startIndex..., in: passage)
+        let plain = [
+            #"\b\#(n),? \#(article) \p{Ll}"#,
+            #"\b\#(n)(?:,? who)? (?:was|is|had been|were) (?:more than )?(?:just )?(?:\#(article)|\p{Lu}\p{Ll}+['’]s) "#,
+            #"\b(?:named|called|name was|name is|known as) \#(n)\b"#,
+            #"\b\#(n) the \p{Lu}"#,
+            // How a game or a cast list puts it: "Mordecai \u{2013} Incubus."
+            #"\b\#(n) [–—-] \p{L}"#,
+            // A title in the middle of a sentence: "and Princess Donut", "of Ringmaster Grimaldi".
+            #"[\p{Ll},] \p{Lu}\p{Ll}+ \#(n)\b"#,
+        ]
+        for pattern in plain where Pattern.make(pattern)?.firstMatch(in: passage, range: range) != nil { return true }
+        // "my cat Donut", "Carl's old boss, Zev": the word before the name has to be a
+        // thing someone can be, not a preposition.
+        if let kin = Pattern.make(#"\b\#(owner) (?:[\p{Ll}-]+ ){0,2}([\p{Ll}-]+),? \#(n)\b"#) {
+            for match in kin.matches(in: passage, range: range) {
+                if let last = Range(match.range(at: 1), in: passage), !notKinship.contains(String(passage[last])) { return true }
+            }
         }
-        let lowered = line.lowercased()
-        let unsure = ["unknown", "not mentioned", "not shown", "unclear", "no information", "not specified", "not clear", "doesn't say", "does not say"]
-        guard line.count >= 3, !RecapText.looksLikeRefusal(line), !unsure.contains(where: { lowered.contains($0) }) else { return nil }
-        return RecapText.trimmed(line, to: 140)
+        return false
+    }
+
+    /// Whether a passage shows a name doing or saying something.
+    private static func showsActing(_ name: String, in passage: String) -> Bool {
+        let n = NSRegularExpression.escapedPattern(for: name)
+        if Pattern.captures(Pattern.make(#"\b\#(n) (\p{Ll}+)"#), in: passage)
+            .contains(where: { actions.contains($0) || ($0.count >= 4 && $0.hasSuffix("ed")) }) { return true }
+        return Pattern.captures(Pattern.make(#"\b(\p{Ll}+) \#(n)\b"#), in: passage).contains(where: speaking.contains)
+    }
+
+    /// What the chapters say about a name, in the order of the book.
+    static func passages(about name: String, in chapters: [String]) -> [Passage] {
+        guard let regex = Pattern.whole(name) else { return [] }
+        func names(_ text: String) -> Bool { regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil }
+        var seen = Set<String>()
+        var result: [Passage] = []
+        for text in chapters {
+            for raw in text.split(whereSeparator: \.isNewline) where raw.contains(name) {
+                let paragraph = raw.trimmingCharacters(in: .whitespaces)
+                guard names(paragraph) else { continue }
+                var unit = paragraph
+                if paragraph.count > passageCharacters {
+                    unit = RecapText.trimmed(RecapText.sentences(paragraph).filter(names).joined(separator: " "), to: passageCharacters)
+                }
+                guard !unit.isEmpty, seen.insert(unit).inserted else { continue }
+                result.append(Passage(text: unit, rank: saysWho(name, in: unit) ? 0 : showsActing(name, in: unit) ? 2 : 3))
+            }
+        }
+        var early = 0
+        for i in result.indices where result[i].rank > 0 && early < firstMentions {
+            result[i].rank = 1
+            early += 1
+        }
+        return result
+    }
+
+    /// Two readings of a name from everything read so far: the passages that say who it
+    /// is first, then its first mentions, then the ones where it acts, dealt out in turn
+    /// so that the readings differ. Nil when there is too little for two, or when nothing
+    /// read so far says who the name is.
+    static func readings(
+        about name: String, in chapters: [String], limit: Int = excerptCharacters, shared: Int = sharedCharacters
+    ) -> Readings? {
+        let all = passages(about: name, in: chapters)
+        let ordered = all.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
+        var sets: [[(offset: Int, text: String)]] = [[], []]
+        var sizes = [0, 0]
+        var turn = 0
+        var both = 0
+        for (offset, passage) in ordered {
+            let size = passage.text.count + 1
+            // What says who they are goes to both readings while there is room for it.
+            if passage.rank == 0, both + size <= shared {
+                for side in 0 ... 1 {
+                    sets[side].append((offset, passage.text))
+                    sizes[side] += size
+                }
+                both += size
+                continue
+            }
+            for side in [turn, 1 - turn] where sizes[side] + size <= limit {
+                sets[side].append((offset, passage.text))
+                sizes[side] += size
+                turn = 1 - side
+                break
+            }
+        }
+        // Nothing in the book says who they are: there is nothing to hold a line to.
+        let stated = all.filter { $0.rank == 0 }.map(\.text)
+        guard !stated.isEmpty, sets[0].count >= leastPerReading, sets[1].count >= leastPerReading else { return nil }
+        func printed(_ set: [(offset: Int, text: String)]) -> String {
+            set.sorted { $0.offset < $1.offset }.map(\.text).joined(separator: "\n")
+        }
+        return Readings(first: printed(sets[0]), second: printed(sets[1]), evidence: stated.joined(separator: "\n"))
+    }
+
+    // MARK: Whether a line can be trusted
+
+    /// Words too small to say what someone is.
+    private static let small: Set<String> = [
+        "the", "and", "who", "whom", "whose", "with", "from", "for", "that", "this", "his", "her", "their",
+        "them", "they", "its", "into", "are", "was", "were", "has", "had", "have", "not", "but", "one",
+        "also", "now", "once", "both", "other", "others", "than", "then", "when", "while", "which", "what",
+        "she", "him", "you", "our", "your", "about", "after", "before", "over", "under", "near", "between",
+        "through", "during", "being", "been", "very", "most", "some", "any", "all", "their", "there",
+    ]
+
+    /// A word without its ending, so that "trains", "trained" and "training" are one word.
+    private static func stem(_ word: String) -> String {
+        for ending in ["ing", "ed", "es", "s"] where word.hasSuffix(ending) && word.count - ending.count >= 3 {
+            return String(word.dropLast(ending.count))
+        }
+        return word
+    }
+
+    private static func words(in text: String) -> [String] {
+        text.lowercased()
+            .replacingOccurrences(of: "\u{2019}s", with: "").replacingOccurrences(of: "'s", with: "")
+            .split(whereSeparator: { !$0.isLetter }).map(String.init)
+    }
+
+    /// The words of a line that say what someone is or how they are tied to others:
+    /// everything but small words and people's names.
+    static func roleWords(in line: String, besides names: Set<String>) -> Set<String> {
+        let people = Set(names.map { $0.lowercased() })
+        return Set(words(in: line).filter { $0.count >= 3 && !small.contains($0) && !people.contains($0) }.map(stem))
+    }
+
+    /// Words that fill a line without saying anything about anyone.
+    private static let empty: Set<String> = [
+        "creature", "person", "being", "figure", "character", "someone", "something", "human", "individual",
+        "entity", "thing", "unknown", "kind", "role", "name", "unnamed", "mentioned",
+    ]
+
+    /// What the model said a name is, from its reply of two labelled lines ("Kind: a cat,
+    /// former child actor" and "Role: ..."), as separate short claims. It sometimes
+    /// writes the name in place of the first label, adds lines nobody asked for, or says
+    /// what happened; all of that is left out, as is anything it marks as unknown.
+    static func claims(from reply: String, name: String, narrator: String? = nil) -> [String] {
+        var result: [String] = []
+        var taken = Set<String>()
+        let unsure = ["unknown", "not mentioned", "not shown", "unclear", "no information", "not specified", "not clear", "n/a"]
+        for raw in reply.split(whereSeparator: \.isNewline) {
+            let line = raw.replacingOccurrences(of: "**", with: "")
+                .trimmingCharacters(in: CharacterSet(charactersIn: " \t-*\u{2022}"))
+            guard let mark = line.firstIndex(where: { $0 == ":" || $0 == "\u{2013}" || $0 == "\u{2014}" }) else { continue }
+            var label = line[..<mark].trimmingCharacters(in: .whitespaces).lowercased()
+            if label == name.lowercased() { label = "kind" }
+            guard label == "kind" || label == "role", taken.insert(label).inserted else { continue }
+            for piece in line[line.index(after: mark)...].split(whereSeparator: { $0 == "," || $0 == ";" }) {
+                let claim = RecapText.naming(
+                    piece.trimmingCharacters(in: CharacterSet(charactersIn: " \t.\"\u{201C}\u{201D}")), narrator: narrator
+                )
+                let lowered = claim.lowercased()
+                // "Princess Donut the Level 13" says the name again, not what it is, and a
+                // number ("Level 50") is a score, not a description.
+                guard !claim.isEmpty, claim.split(separator: " ").count <= 5, !RecapText.looksLikeRefusal(claim),
+                      !unsure.contains(where: { lowered.contains($0) }), !claim.contains(where: \.isNumber),
+                      Pattern.whole(name, caseInsensitive: true)?.firstMatch(in: claim, range: NSRange(claim.startIndex..., in: claim)) == nil
+                else { continue }
+                // "sleeping", "roller-skating", "transformed": how they looked in one scene.
+                if let last = lowered.split(whereSeparator: { !$0.isLetter }).last,
+                   (last.hasSuffix("ing") && last.count > 4) || (last.hasSuffix("ed") && last.count > 4) { continue }
+                result.append(claim)
+            }
+        }
+        return result
+    }
+
+    /// How many things a line says about someone.
+    static let mostClaims = 3
+
+    /// What to keep from two readings of a name. A claim is kept only when the other
+    /// reading says it too, word for word in what matters, and those words are in a
+    /// passage of the book that says who the name is. No line is better than a wrong one.
+    /// Claims kept before (`old`) stay, and only what they don't already say is added.
+    static func settled(
+        _ first: [String], _ second: [String], evidence: String, besides names: Set<String>, keeping old: [String] = []
+    ) -> [String] {
+        func telling(_ claim: String) -> Set<String> { roleWords(in: claim, besides: names).subtracting(empty) }
+        let said = Set(words(in: evidence).map(stem))
+        let sides = [first, second].map { $0.reduce(into: Set<String>()) { $0.formUnion(telling($1)) } }
+        var candidates: [(claim: String, words: Set<String>, side: Int)] = []
+        for (side, claims) in [first, second].enumerated() {
+            for claim in claims { candidates.append((claim, telling(claim), side)) }
+        }
+        var kept = old
+        var covered = old.reduce(into: Set<String>()) { $0.formUnion(telling($1)) }
+        // The fullest claims first, so "former child actor" isn't kept beside "actor".
+        let fullest = candidates.enumerated()
+            .sorted { ($0.element.words.count, $1.offset) > ($1.element.words.count, $0.offset) }
+            .map(\.element)
+        for candidate in fullest {
+            guard kept.count < mostClaims, !candidate.words.isEmpty, candidate.words.isSubset(of: sides[1 - candidate.side]),
+                  candidate.words.isSubset(of: said), !candidate.words.isSubset(of: covered) else { continue }
+            kept.append(candidate.claim)
+            covered.formUnion(candidate.words)
+        }
+        return kept
+    }
+
+    /// The claims about someone as one line: "a cat, former child actor".
+    static func line(_ claims: [String]) -> String? {
+        guard var line = claims.first else { return nil }
+        // "gnome" reads better as "a gnome"; a title ("Ringmaster") or "the owner" is left alone.
+        if let initial = line.first, initial.isLowercase,
+           !["a ", "an ", "the ", "one of ", "his ", "her ", "their "].contains(where: line.hasPrefix)
+        {
+            line = ("aeiou".contains(initial) ? "an " : "a ") + line
+        }
+        return RecapText.trimmed(([line] + claims.dropFirst()).joined(separator: ", "), to: 140)
     }
 }
 
@@ -661,5 +889,88 @@ struct StoryContext: Equatable {
     /// The longer words of a text, which carry what it is about.
     private static func words(_ text: String) -> Set<String> {
         Set(text.lowercased().split(whereSeparator: { !$0.isLetter }).filter { $0.count >= 5 }.map(String.init))
+    }
+}
+
+// MARK: - What isn't the story
+
+/// Tells the story's chapters from the pages around them: the cover, copyright page,
+/// contents, dedication, acknowledgements, "Also by". Those aren't worth a recap, and a
+/// contents page lists the titles of chapters still ahead, which a recap would spoil.
+enum StoryMatter {
+    /// What the book can say about a section.
+    struct Section {
+        var title: String
+        var text: String
+        /// Landmark or guide types pointing into it, and whether one points at its start.
+        var landmarks: [(type: String, atStart: Bool)] = []
+        /// False for a spine item marked `linear="no"`.
+        var linear = true
+        /// Every title in the book's table of contents.
+        var contents: [String] = []
+    }
+
+    /// Landmark and guide types that mark a section as not part of the story.
+    static let notStoryTypes: Set<String> = [
+        "cover", "titlepage", "title-page", "halftitlepage", "copyright-page", "toc", "loi", "lot",
+        "dedication", "acknowledgements", "acknowledgments", "colophon", "other-credits", "credits",
+        "imprint", "imprimatur", "contributors", "index", "glossary", "bibliography", "frontmatter",
+        "backmatter", "errata", "landmarks", "page-list", "advertisement", "teaser",
+    ]
+    /// A landmark pointing part-way into a section counts only when the section is short
+    /// (in UTF-8 bytes, which a string counts without reading it):
+    /// a book that is one long file with a contents list at the top is still a story.
+    static let shortSection = 20_000
+
+    /// Titles of sections that aren't the story, lower case with the punctuation taken out.
+    private static let notStoryTitles: Set<String> = [
+        "copyright", "copyright page", "contents", "table of contents", "toc", "title page", "title",
+        "half title", "cover", "dedication", "acknowledgments", "acknowledgements", "also by",
+        "about the author", "about the authors", "about the publisher", "newsletter", "index",
+        "colophon", "credits", "imprint", "praise", "endorsements", "books in this series",
+    ]
+    private static let notStoryOpenings = [
+        "also by ", "books by ", "other books by ", "other titles by ", "praise for ", "about the author",
+        "copyright", "acknowledg", "table of contents", "a note on the type",
+    ]
+
+    static func isStory(_ section: Section) -> Bool {
+        guard section.linear else { return false }
+        for mark in section.landmarks where notStoryTypes.contains(mark.type.lowercased()) {
+            if mark.atStart || section.text.utf8.count <= shortSection { return false }
+        }
+        let title = plain(section.title)
+        if notStoryTitles.contains(title) || notStoryOpenings.contains(where: { title.hasPrefix($0) }) { return false }
+        return !looksLikeContents(section) && !looksLikeCopyright(section.text)
+    }
+
+    /// A list of the book's chapter titles: most of the table of contents appears in it.
+    static func looksLikeContents(_ section: Section) -> Bool {
+        let own = plain(section.title)
+        let titles = Set(section.contents.map(plain).filter { $0.count >= 4 && $0 != own })
+        guard titles.count >= 4, section.text.utf8.count <= shortSection else { return false }
+        let text = plain(section.text)
+        let found = titles.filter { text.contains($0) }.count
+        return found >= max(4, Int((Double(titles.count) * 0.6).rounded(.up)))
+    }
+
+    /// A short page of rights, ISBNs and printing notices.
+    static func looksLikeCopyright(_ text: String) -> Bool {
+        guard text.utf8.count <= 6_000 else { return false }
+        let lower = text.lowercased()
+        let signs = [
+            "all rights reserved", "isbn", "\u{00A9}", "library of congress", "printed in the united states",
+            "first edition", "this is a work of fiction", "published by", "no part of this book",
+        ]
+        return signs.filter { lower.contains($0) }.count >= 2
+    }
+
+    /// Lower case, letters, digits and single spaces.
+    private static func plain(_ text: String) -> String {
+        text.lowercased()
+            .map { $0.isLetter || $0.isNumber ? $0 : " " }
+            .reduce(into: "") { $0.append($1) }
+            .split(separator: " ")
+            .joined(separator: " ")
     }
 }

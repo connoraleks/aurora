@@ -87,6 +87,26 @@ private func firstPersonStory(rounds: Int) -> String {
     return text
 }
 
+/// Counts calls from inside a `Script`'s reply.
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    /// The number of this call, from 1.
+    func next() -> Int { lock.withLock { count += 1; return count } }
+}
+
+/// A chapter in which Mordecai matters (named five times, acting in three) and the book
+/// says who he is.
+private func mordecaiChapter() -> String {
+    prose(500) + "\nWe met Mordecai, the guide, at the gate.\nMordecai waved and Mordecai laughed.\n"
+        + "Then Mordecai left with us.\nLater Mordecai sang to the guards.\n" + prose(300)
+}
+
+/// A chapter that names Mordecai `times` more, one paragraph each, after `opening`.
+private func moreOfMordecai(_ times: Int, opening: String = "") -> String {
+    prose(300) + "\n" + opening + (1 ... times).map { "On day \($0) Mordecai walked the wall.\n" }.joined() + prose(300)
+}
+
 /// About `characters` of plain sentences, each one different.
 private func prose(_ characters: Int, about word: String = "harbour") -> String {
     var text = ""
@@ -434,22 +454,87 @@ final class StoryMemoryTests: XCTestCase {
         XCTAssertEqual(StoryNames.mentioned(in: "who is mordecai again?", known: ["Mordecai", "Donut"]), ["Mordecai"])
     }
 
-    func testReadsTheModelsLineOnWhoSomeoneIs() {
-        XCTAssertEqual(StoryNames.description(from: "Mordecai: the party's guide and manager.", name: "Mordecai"), "the party's guide and manager.")
-        XCTAssertEqual(StoryNames.description(from: "- **Donut** is Carl's cat, a prize-winning Persian\nMore.", name: "Donut"), "Carl's cat, a prize-winning Persian")
-        XCTAssertEqual(StoryNames.description(from: "A kua-tin who handles their publicity.", name: "Zev"), "A kua-tin who handles their publicity.")
-        // What the model really sends: the name first, a second line, quotation marks.
-        XCTAssertEqual(StoryNames.description(from: "Mordecai, an Incubus, trains Carl and Princess Donut.  \nThe being with wings.", name: "Mordecai"), "an Incubus, trains Carl and Princess Donut.")
-        XCTAssertEqual(StoryNames.description(from: "\"the circus\u{2019}s ringleader\"", name: "Grimaldi"), "the circus\u{2019}s ringleader")
-        XCTAssertNil(StoryNames.description(from: "Unknown", name: "Zev"))
-        XCTAssertNil(StoryNames.description(from: "Zev: not mentioned in the excerpts.", name: "Zev"))
-        XCTAssertNil(StoryNames.description(from: "I'm sorry, I can't help with that.", name: "Zev"))
-        XCTAssertNil(StoryNames.description(from: "\n", name: "Zev"))
-
+    func testFindsWhatTheBookSaysAboutAName() {
         let chapter = "Alpha line.\nZev walked in.\nZevon sang.\nNothing here.\nThen Zev left."
-        XCTAssertEqual(StoryNames.excerpt(about: "Zev", in: chapter), "Zev walked in.\nThen Zev left.")
-        XCTAssertEqual(StoryNames.excerpt(about: "Zev", in: chapter, limit: 20), "Zev walked in.")
-        XCTAssertEqual(StoryNames.excerpt(about: "Mongo", in: chapter), "")
+        XCTAssertEqual(StoryNames.passages(about: "Zev", in: [chapter]).map(\.text), ["Zev walked in.", "Then Zev left."])
+        XCTAssertEqual(StoryNames.passages(about: "Mongo", in: [chapter]), [])
+
+        // Sentences that say who someone is, as against ones where they only do something.
+        for (who, stated) in [
+            ("Mordecai", "We met Mordecai, the guide, at the gate."), ("Zev", "Zev was a liaison for the show."),
+            ("Donut", "I picked up my cat Donut."), ("Mordecai", "\u{201C}You\u{2019}re my manager, Mordecai,\u{201D} Donut said."),
+            ("Gordo", "There was a gnome named Gordo."), ("Heather", "Heather the Bear!"), ("Mordecai", "Mordecai \u{2013} Incubus."),
+            ("Grimaldi", "Grimaldi was more than just the owner."), ("Donut", "He bowed to Princess Donut and left."),
+        ] {
+            XCTAssertTrue(StoryNames.saysWho(who, in: stated), stated)
+        }
+        for (who, plain) in [
+            ("Mordecai", "Mordecai waved at us."), ("Donut", "I kept my eyes on Donut."), ("Donut", "Then Donut ran."),
+            ("Zev", "\u{201C}Run, Zev!\u{201D} I said."),
+        ] {
+            XCTAssertFalse(StoryNames.saysWho(who, in: plain), plain)
+        }
+
+        // What says who they are comes first and goes to both readings; the rest is dealt out.
+        let book = ["Mordecai waved.\nMordecai sat down.\nNobody spoke.", "We met Mordecai, the guide, at the gate.\nMordecai left.\nMordecai sang."]
+        XCTAssertEqual(StoryNames.passages(about: "Mordecai", in: book).map(\.rank), [1, 1, 0, 1, 1])
+        let readings = StoryNames.readings(about: "Mordecai", in: book)
+        XCTAssertEqual(readings?.first, "Mordecai waved.\nWe met Mordecai, the guide, at the gate.\nMordecai left.")
+        XCTAssertEqual(readings?.second, "Mordecai sat down.\nWe met Mordecai, the guide, at the gate.\nMordecai sang.")
+        XCTAssertEqual(readings?.evidence, "We met Mordecai, the guide, at the gate.")
+        // Nothing says who he is, or there is too little to read twice: nothing to ask.
+        XCTAssertNil(StoryNames.readings(about: "Mordecai", in: [book[0]]))
+        XCTAssertNil(StoryNames.readings(about: "Mordecai", in: ["Mordecai \u{2013} Incubus."]))
+        // A long paragraph is cut to the sentences that name them.
+        let long = prose(400) + "Then Zev, the agent, came in. " + prose(200)
+        XCTAssertEqual(StoryNames.passages(about: "Zev", in: [long]).map(\.text), ["Then Zev, the agent, came in."])
+
+        XCTAssertTrue(StoryNames.matters(uses: 5, acts: 3))
+        XCTAssertFalse(StoryNames.matters(uses: 4, acts: 4))
+        XCTAssertFalse(StoryNames.matters(uses: 20, acts: 3), "a term that is named often and seldom acts")
+    }
+
+    func testReadsWhatTheModelSaysSomeoneIs() {
+        // What the model really sends: the name in place of the first label, lines nobody
+        // asked for, "Unknown", scores, and what happened in one scene.
+        XCTAssertEqual(StoryNames.claims(from: "Kind: cat, former child actor  \nRole: Princess Donut the Level 13", name: "Donut"), ["cat", "former child actor"])
+        XCTAssertEqual(StoryNames.claims(from: "Signet: Half Naiad, Half High-Elf Summoner  \nRole: Tsarina", name: "Signet"), ["Half Naiad", "Half High-Elf Summoner", "Tsarina"])
+        XCTAssertEqual(StoryNames.claims(from: "Kind: gnome, sleeping  \nRole: bopca, passed out", name: "Gordo"), ["gnome", "bopca", "passed out"])
+        XCTAssertEqual(StoryNames.claims(from: "Kind: gnome, Unknown\nRole: Unknown", name: "Gordo"), ["gnome"])
+        XCTAssertEqual(StoryNames.claims(from: "Kind: creature, level 50, bowing\nRole: manager\nTie: speaks to Carl", name: "Mordecai"), ["creature", "manager"])
+        XCTAssertEqual(StoryNames.claims(from: "- **Kind**: a friend of the narrator\nKind: again", name: "Bea", narrator: "Carl"), ["a friend of Carl"])
+        XCTAssertEqual(StoryNames.claims(from: "Kind: the one who was seen in the audience that night", name: "Zev"), [])
+        XCTAssertEqual(StoryNames.claims(from: "Unknown", name: "Zev"), [])
+        XCTAssertEqual(StoryNames.claims(from: "I'm sorry, I can't help with that.", name: "Zev"), [])
+    }
+
+    func testALineIsKeptOnlyWhenTwoReadingsAgreeAndTheBookBacksIt() {
+        let book = "You are now Princess Donut the Former Child Actor Cat."
+        let people: Set<String> = ["Donut", "Carl", "Mordecai"]
+        // Both readings say it and the book has the words.
+        XCTAssertEqual(StoryNames.settled(["cat", "former child actor"], ["former child actor cat"], evidence: book, besides: people), ["former child actor cat"])
+        XCTAssertEqual(StoryNames.settled(["cat", "glowing thing"], ["a cat", "princess"], evidence: book, besides: people), ["cat"])
+        // One reading alone is never enough.
+        XCTAssertEqual(StoryNames.settled(["cat"], ["dinosaur"], evidence: book, besides: people), [])
+        XCTAssertEqual(StoryNames.settled(["cat"], [], evidence: book, besides: people), [])
+        // Both readings agree, but the book never says so of this name.
+        XCTAssertEqual(StoryNames.settled(["mother"], ["mother"], evidence: book, besides: people), [])
+        // Words that say nothing, and other people's names, don't make a claim.
+        XCTAssertEqual(StoryNames.settled(["creature", "Mordecai"], ["creature", "Mordecai"], evidence: book + " creature Mordecai", besides: people), [])
+        // "trains" and "trained" are one word; so are "actor" and "actors".
+        XCTAssertEqual(StoryNames.settled(["child actors"], ["a child actor"], evidence: book, besides: people), ["child actors"])
+        // What was settled before stays, and only something new is added, up to three.
+        XCTAssertEqual(StoryNames.settled(["cat", "princess"], ["cat", "princess"], evidence: book, besides: people, keeping: ["cat"]), ["cat", "princess"])
+        XCTAssertEqual(StoryNames.settled(["dog"], ["bird"], evidence: book, besides: people, keeping: ["cat"]), ["cat"])
+        XCTAssertEqual(
+            StoryNames.settled(["princess"], ["princess"], evidence: book, besides: people, keeping: ["cat", "actor", "child"]), ["cat", "actor", "child"]
+        )
+
+        XCTAssertEqual(StoryNames.line(["cat", "former child actor"]), "a cat, former child actor")
+        XCTAssertEqual(StoryNames.line(["owner", "Ringmaster"]), "an owner, Ringmaster")
+        XCTAssertEqual(StoryNames.line(["Incubus"]), "Incubus")
+        XCTAssertEqual(StoryNames.line(["the innkeeper"]), "the innkeeper")
+        XCTAssertNil(StoryNames.line([]))
     }
 
     func testTheNarratorIsCalledByName() {
@@ -491,6 +576,50 @@ final class StoryMemoryTests: XCTestCase {
         // If that would leave nothing, the reply stands.
         XCTAssertEqual(context.withoutRetelling("The lemurs chased everyone through burning alleys.", passage: passage),
                        "The lemurs chased everyone through burning alleys.")
+    }
+}
+
+final class StoryMatterTests: XCTestCase {
+    private let contents = (1 ... 12).map { "Chapter \($0): The Part Where Thing \($0) Happens" }
+
+    private func section(_ title: String, _ text: String, landmarks: [(type: String, atStart: Bool)] = [], linear: Bool = true) -> StoryMatter.Section {
+        StoryMatter.Section(title: title, text: text, landmarks: landmarks, linear: linear, contents: contents)
+    }
+
+    func testAChapterIsStory() {
+        XCTAssertTrue(StoryMatter.isStory(section("Chapter 1: The Part Where Thing 1 Happens", prose(9_000))))
+    }
+
+    func testTheCopyrightPageAndContentsAreNotStoryByTitle() {
+        XCTAssertFalse(StoryMatter.isStory(section("Copyright", prose(900))))
+        XCTAssertFalse(StoryMatter.isStory(section("Table of Contents", prose(900))))
+        XCTAssertFalse(StoryMatter.isStory(section("CONTENTS", prose(900))))
+        XCTAssertFalse(StoryMatter.isStory(section("Also by Matt Dinniman", prose(900))))
+        XCTAssertFalse(StoryMatter.isStory(section("Acknowledgments", prose(3_000))))
+        XCTAssertTrue(StoryMatter.isStory(section("The Copy Room", prose(3_000))), "only whole titles or their openings count")
+    }
+
+    func testALandmarkSaysWhatASectionIs() {
+        XCTAssertFalse(StoryMatter.isStory(section("Page 4", prose(900), landmarks: [(type: "copyright-page", atStart: true)])))
+        XCTAssertFalse(StoryMatter.isStory(section("", prose(2_000), landmarks: [(type: "toc", atStart: false)])))
+        XCTAssertTrue(StoryMatter.isStory(section("Chapter 1", prose(9_000), landmarks: [(type: "bodymatter", atStart: true)])))
+        // A whole book in one file, with its contents list at the top, is still the story.
+        XCTAssertTrue(StoryMatter.isStory(section("Book", prose(60_000), landmarks: [(type: "toc", atStart: false)])))
+        XCTAssertFalse(StoryMatter.isStory(section("Notes", prose(2_000), linear: false)))
+    }
+
+    func testAListOfTheChaptersIsAContentsPageWhateverItsTitle() {
+        let list = contents.joined(separator: "\n")
+        XCTAssertFalse(StoryMatter.isStory(section("Dungeon Crawler Carl", list)))
+        // A chapter that mentions another chapter's title or two is not a contents page.
+        XCTAssertTrue(StoryMatter.isStory(section("Chapter 5", prose(3_000) + contents[0] + " " + contents[1])))
+    }
+
+    func testARightsPageIsNotStoryWhateverItsTitle() {
+        let page = "This is a work of fiction. Copyright \u{00A9} 2022 by the author. All rights reserved. ISBN 978-1-2345-6789-7. Printed in the United States of America."
+        XCTAssertFalse(StoryMatter.isStory(section("Untitled", page)))
+        XCTAssertTrue(StoryMatter.isStory(section("Chapter 2", prose(8_000) + " All rights reserved, he said. ISBN numbers were on the box.")),
+                      "a long chapter that happens to say so is still a chapter")
     }
 }
 
@@ -667,33 +796,34 @@ final class RecapWorkerTests: XCTestCase {
     @MainActor
     func testSomeoneWhoComesBackAfterALongAbsenceIsStillKnown() async {
         let key = newBookKey()
-        let first = prose(500) + "We met Mordecai at the gate and Mordecai waved. Then Mordecai left with us. "
-            + "Later Mordecai laughed, and Mordecai sang. " + prose(300)
+        let first = mordecaiChapter()
         let second = prose(400) + "Soon Mordecai waved again and Mordecai left. " + prose(300)
         let last = prose(500) + "At last Mordecai came back and we thanked Mordecai. " + prose(200)
         var chapters: [(text: String, complete: Bool)] = [(text: first, complete: true), (text: second, complete: true)]
         for _ in 0 ..< 4 { chapters.append((text: prose(800), complete: true)) }
         chapters.append((text: last, complete: true))
         let book = source(key, chapters)
-        let script = Script.story(describe: "Mordecai is the guide who trains them.")
+        let script = Script.story(describe: "Kind: a man\nRole: guide")
         let worker = makeWorker(script)
         worker.refresh(book, eager: false)
         await worker.idle()
 
-        XCTAssertEqual(script.prompts(.describe).count, 1, "asked once, in the chapter where the name first matters")
-        XCTAssertTrue(script.prompts(.describe)[0].contains("Name: Mordecai"))
-        XCTAssertTrue(script.prompts(.describe)[0].contains("We met Mordecai at the gate"))
+        XCTAssertEqual(script.prompts(.describe).count, 2, "asked twice, in the chapter where the name first matters")
+        XCTAssertTrue(script.prompts(.describe).allSatisfy { $0.contains("Name: Mordecai") })
+        XCTAssertTrue(script.prompts(.describe).allSatisfy { $0.contains("We met Mordecai, the guide, at the gate.") })
+        XCTAssertNotEqual(script.prompts(.describe)[0], script.prompts(.describe)[1], "two different readings")
         let prompts = script.recapPrompts
         XCTAssertEqual(prompts.count, 7)
         XCTAssertFalse(prompts[0].contains("Who's who"), "a chapter isn't told about itself")
         XCTAssertTrue(prompts[1].contains("Mordecai waved again"))
         XCTAssertFalse(prompts[1].contains("Who's who"), "someone seen a chapter ago needs no reminder")
-        XCTAssertTrue(prompts[6].contains("- Mordecai: the guide who trains them. Not seen since Chapter 2."))
+        // "a man" is not something the book says of him; "guide" is.
+        XCTAssertTrue(prompts[6].contains("- Mordecai: a guide. Not seen since Chapter 2."))
         XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"]?.chapters, [0, 1, 6])
 
         // The question box is told who he is and where he appears.
         let notes = worker.notes(for: "who is mordecai again?")
-        XCTAssertTrue(notes.contains("- Mordecai: the guide who trains them."))
+        XCTAssertTrue(notes.contains("- Mordecai: a guide"))
         XCTAssertTrue(notes.contains("Chapters that mention Mordecai:\nChapter 1: Chapter 1 happened."))
         XCTAssertTrue(notes.contains("The latest chapters:"))
     }
@@ -701,25 +831,208 @@ final class RecapWorkerTests: XCTestCase {
     @MainActor
     func testAPassingMentionCountsAsSeeingSomeoneAgain() async {
         let key = newBookKey()
-        let first = prose(500) + "We met Mordecai at the gate and Mordecai waved. Then Mordecai left with us. "
-            + "Later Mordecai laughed, and Mordecai sang. " + prose(300)
+        let first = mordecaiChapter()
         var chapters: [(text: String, complete: Bool)] = [(text: first, complete: true)]
         for _ in 0 ..< 3 { chapters.append((text: prose(800), complete: true)) }
         // Only talked about, once a chapter: not enough to find the name afresh.
         chapters.append((text: prose(400) + "That night I thought of Mordecai for a while. " + prose(300), complete: true))
         chapters.append((text: prose(400) + "Nobody had word of Mordecai yet. " + prose(300), complete: true))
         let book = source(key, chapters)
-        let script = Script.story(describe: "Mordecai is the guide who trains them.")
+        let script = Script.story(describe: "Kind: a man\nRole: guide")
         let worker = makeWorker(script)
         worker.refresh(book, eager: false)
         await worker.idle()
 
         let prompts = script.recapPrompts
         XCTAssertEqual(prompts.count, 6)
-        XCTAssertTrue(prompts[4].contains("- Mordecai: the guide who trains them. Not seen since Chapter 1."))
+        XCTAssertTrue(prompts[4].contains("- Mordecai: a guide. Not seen since Chapter 1."))
         XCTAssertTrue(prompts[5].contains("word of Mordecai"))
         XCTAssertFalse(prompts[5].contains("Who's who"), "he was mentioned a chapter ago: no reminder again")
         XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"]?.chapters, [0, 4, 5])
+    }
+
+    @MainActor
+    func testReadingsThatDisagreeSaveNothingAndAreTriedAgainLater() async {
+        let key = newBookKey()
+        let book = source(key, [(mordecaiChapter(), true), (moreOfMordecai(2), true), (moreOfMordecai(3), true)])
+        let calls = Counter()
+        let script = Script { instructions, prompt in
+            switch Script.kind(instructions) {
+            case .describe:
+                // The first two readings disagree; after that they agree.
+                return calls.next() == 2 ? "Kind: a man\nRole: baker" : "Kind: a man\nRole: guide"
+            case .recap: return "\(Script.chapter(of: prompt)) happened."
+            default: return "None"
+            }
+        }
+        let worker = makeWorker(script)
+        worker.refresh(Self.upTo(1, of: book), eager: false)
+        await worker.idle()
+        var entry = RecapCache.load(bookKey: key).names?["Mordecai"]
+        XCTAssertEqual(script.prompts(.describe).count, 2)
+        XCTAssertNil(entry?.about, "no line beats a wrong line")
+        XCTAssertEqual(entry?.weighed, 5)
+
+        // Two more mentions aren't enough to ask again; double the mentions are.
+        worker.refresh(Self.upTo(2, of: book), eager: false)
+        await worker.idle()
+        XCTAssertEqual(script.prompts(.describe).count, 2)
+        worker.refresh(book, eager: false)
+        await worker.idle()
+        entry = RecapCache.load(bookKey: key).names?["Mordecai"]
+        XCTAssertEqual(script.prompts(.describe).count, 4)
+        XCTAssertEqual(entry?.about, "a guide")
+        XCTAssertEqual(entry?.claims, ["guide"])
+        XCTAssertEqual(entry?.aboutFrom, 2)
+        XCTAssertEqual(entry?.aboutUses, 10)
+        XCTAssertEqual(entry?.asked, 2)
+    }
+
+    @MainActor
+    func testALineTheBookDoesNotBackIsDropped() async {
+        let key = newBookKey()
+        // Both readings say the same thing, but nothing in the book says it of him.
+        let script = Script.story(describe: "Kind: wizard\nRole: king")
+        let worker = makeWorker(script)
+        worker.refresh(source(key, [(mordecaiChapter(), true)]), eager: false)
+        await worker.idle()
+        XCTAssertEqual(script.prompts(.describe).count, 2)
+        XCTAssertNil(RecapCache.load(bookKey: key).names?["Mordecai"]?.about)
+
+        // And when the book never says who someone is, the model isn't asked at all.
+        let unsaid = prose(300) + "\nMordecai waved and Mordecai laughed.\nThen Mordecai left.\nLater Mordecai sat.\nMordecai slept.\n"
+        let quiet = Script.story(describe: "Kind: wizard")
+        let other = makeWorker(quiet)
+        other.refresh(source(newBookKey(), [(unsaid, true)]), eager: false)
+        await other.idle()
+        XCTAssertEqual(quiet.prompts(.describe).count, 0)
+    }
+
+    @MainActor
+    func testALineIsCheckedAgainAsSomeoneAppearsMoreAndOnlyEverFromWhatHasBeenRead() async {
+        let key = newBookKey()
+        let book = source(key, [
+            (mordecaiChapter(), true),
+            (moreOfMordecai(5, opening: "Mordecai was a baker once.\n"), true),
+            (moreOfMordecai(12, opening: "Mordecai, the traitor, smiled.\n"), true),
+        ])
+        let calls = Counter()
+        let script = Script { instructions, prompt in
+            switch Script.kind(instructions) {
+            case .describe:
+                switch calls.next() {
+                case 1, 2: return "Kind: a man\nRole: guide"
+                case 3, 4: return "Kind: baker\nRole: guide"
+                // In the last chapter the two readings disagree.
+                case 5: return "Kind: traitor"
+                default: return "Kind: guide"
+                }
+            case .recap: return "\(Script.chapter(of: prompt)) happened."
+            default: return "None"
+            }
+        }
+        let worker = makeWorker(script)
+        worker.refresh(Self.upTo(1, of: book), eager: false)
+        await worker.idle()
+        XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"]?.about, "a guide")
+
+        worker.refresh(book, eager: false)
+        await worker.idle()
+        let asked = script.prompts(.describe)
+        XCTAssertEqual(asked.count, 6, "twice a chapter: his mentions doubled each time")
+        // A reading is made of everything read so far and nothing after it.
+        XCTAssertFalse(asked[0].contains("baker") || asked[1].contains("baker"))
+        XCTAssertTrue(asked[2].contains("We met Mordecai, the guide, at the gate.") && asked[2].contains("Mordecai was a baker once."))
+        XCTAssertFalse(asked[..<4].contains(where: { $0.contains("traitor") }), "the next chapter isn't read ahead")
+        XCTAssertTrue(asked[4].contains("Mordecai, the traitor, smiled."))
+
+        let entry = RecapCache.load(bookKey: key).names?["Mordecai"]
+        XCTAssertEqual(entry?.claims, ["guide", "baker"], "what was settled stays; the new claim is added")
+        XCTAssertEqual(entry?.about, "a guide, baker")
+        XCTAssertEqual(entry?.claimsFrom, [0, 1], "the readings that disagreed in the last chapter changed nothing")
+        XCTAssertEqual(entry?.aboutFrom, 0)
+        // A chapter is only told what was settled before it.
+        XCTAssertNil(entry?.line(before: 0))
+        XCTAssertEqual(entry?.line(before: 1), "a guide")
+        XCTAssertEqual(entry?.line(before: 2), "a guide, baker")
+        XCTAssertEqual(entry?.aboutUses, 11)
+        XCTAssertEqual(entry?.weighed, 24)
+        XCTAssertEqual(entry?.asked, 3)
+        // The recap of the chapter after a line was written is the first that may use it.
+        XCTAssertFalse(script.recapPrompts.contains(where: { $0.contains("Who's who") }), "he is in every chapter: no reminder")
+        XCTAssertTrue(worker.notes(for: "who is Mordecai?").contains("- Mordecai: a guide, baker"))
+    }
+
+    @MainActor
+    func testSomeoneKnownFromAnEarlierBookKeepsThatLine() async {
+        let earlierKey = newBookKey()
+        var earlier = RecapCache()
+        earlier.names = ["Mordecai": .init(about: "the guide who trains them", aboutFrom: 3, chapters: [3])]
+        earlier.save(bookKey: earlierKey)
+
+        let key = newBookKey()
+        var book = source(key, [(mordecaiChapter(), true), (moreOfMordecai(5), true)])
+        book.earlierBooks = [.init(bookKey: earlierKey, title: "Book One")]
+        let script = Script.story(describe: "Kind: a man\nRole: guide")
+        let worker = makeWorker(script)
+        worker.refresh(book, eager: false)
+        await worker.idle()
+
+        XCTAssertEqual(script.prompts(.describe).count, 0, "not described afresh")
+        XCTAssertNil(RecapCache.load(bookKey: key).names?["Mordecai"]?.about)
+        XCTAssertTrue(worker.notes(for: "who is Mordecai?").contains("- Mordecai: the guide who trains them. Known from Book One."))
+    }
+
+    @MainActor
+    func testACacheFromBeforeLinesWereCheckedStillLoads() async throws {
+        // A name as it was saved before there were claims, tallies or a second reading.
+        let saved = #"{"about":"the guide who trains them","aboutFrom":0,"chapters":[0],"asked":1}"#
+        let old = try JSONDecoder().decode(RecapCache.Name.self, from: Data(saved.utf8))
+        XCTAssertEqual(old, .init(about: "the guide who trains them", aboutFrom: 0, chapters: [0], asked: 1))
+        XCTAssertNil(old.claims)
+        XCTAssertEqual(old.line(before: 1), "the guide who trains them")
+        XCTAssertNil(old.line(before: 0))
+        XCTAssertEqual(old.total, .init(uses: 0, acts: 0))
+
+        let key = newBookKey()
+        var cache = RecapCache()
+        cache.names = ["Mordecai": old]
+        cache.indexed = [0: mordecaiChapter().count]
+        cache.save(bookKey: key)
+        XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"], old)
+
+        // The old line is used as it is until two readings agree on a new one.
+        let calls = Counter()
+        let script = Script { instructions, prompt in
+            switch Script.kind(instructions) {
+            case .describe: return calls.next() == 1 ? "Kind: baker" : "Kind: a man\nRole: guide"
+            case .recap: return "\(Script.chapter(of: prompt)) happened."
+            default: return "None"
+            }
+        }
+        let book = source(key, [(mordecaiChapter(), true), (moreOfMordecai(5), true), (moreOfMordecai(5), true)])
+        let worker = makeWorker(script)
+        worker.refresh(Self.upTo(2, of: book), eager: false)
+        await worker.idle()
+        XCTAssertEqual(RecapCache.load(bookKey: key).names?["Mordecai"]?.about, "the guide who trains them", "readings that disagree leave it")
+        worker.refresh(book, eager: false)
+        await worker.idle()
+        let entry = RecapCache.load(bookKey: key).names?["Mordecai"]
+        XCTAssertEqual(entry?.about, "a guide")
+        XCTAssertEqual(entry?.claims, ["guide"])
+        XCTAssertEqual(entry?.aboutFrom, 2)
+        XCTAssertNil(entry?.line(before: 2))
+        XCTAssertEqual(entry?.line(before: 3), "a guide")
+    }
+
+    /// The first `count` chapters of a book, as when the reader has got that far.
+    private static func upTo(_ count: Int, of book: StorySource) -> StorySource {
+        var part = StorySource(
+            bookKey: book.bookKey, bookTitle: book.bookTitle, chapters: Array(book.chapters.prefix(count)),
+            readPercent: book.readPercent, limitLabel: book.limitLabel
+        )
+        part.earlierBooks = book.earlierBooks
+        return part
     }
 
     @MainActor
