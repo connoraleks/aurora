@@ -80,7 +80,7 @@ struct ReaderView: View {
         // Until the book is open (or if it can't be), keep the close button reachable.
         .overlay {
             // Full screen; the safe area's real insets choose the layout.
-            GeometryReader { _ in
+            GeometryReader { geo in
                 let insets = safeInsets
                 if usesSideRail(insets) {
                     if showsChrome || !isReady { sideRail(insets) }
@@ -88,7 +88,7 @@ struct ReaderView: View {
                     VStack(spacing: 0) {
                         if showsChrome || !isReady { topBar }
                         Spacer(minLength: 0)
-                        if showsChrome { bottomBar }
+                        if showsChrome { bottomBar(width: geo.size.width - insets.leading - insets.trailing) }
                     }
                     .safeAreaPadding(insets)
                 }
@@ -147,23 +147,33 @@ struct ReaderView: View {
     }
 
     /// The bottom: after a jump, a "Back to page 212" pill on the left; then a glass card
-    /// with the scrubber, where the reader is and time left, beside the light/dark switch
-    /// and the menu (contents, themes and settings, the story so far).
-    private var bottomBar: some View {
-        VStack(alignment: .leading, spacing: 10) {
+    /// with the scrubber, where the reader is and time left, and the reading tools (the
+    /// story so far, contents, themes and settings, set my place) with the light/dark
+    /// switch. The tools are always on show, the same ones as the folded Duo's side column:
+    /// on a wide screen (the Duo unfolded) beside the card, on a narrow one in a row above it.
+    private func bottomBar(width: CGFloat) -> some View {
+        let sideBySide = width >= Self.sideBySideWidth
+        return VStack(alignment: .leading, spacing: 10) {
             placeNoticeView
             if model.jumpBack.title != nil { jumpBackPill }
-            HStack(alignment: .center, spacing: 10) {
-                progressCard
-                VStack(spacing: 10) {
+            if sideBySide {
+                HStack(alignment: .center, spacing: 10) {
+                    progressCard
+                    toolCapsule(vertical: false)
                     darkPagesButton
-                    readerMenu
                 }
+            } else {
+                HStack(spacing: 10) {
+                    toolCapsule(vertical: false)
+                    Spacer(minLength: 0)
+                    darkPagesButton
+                }
+                progressCard
             }
         }
         // On a wide screen (unfolded, landscape) the controls stay a comfortable width,
         // centred, rather than stretching edge to edge.
-        .frame(maxWidth: 640)
+        .frame(maxWidth: sideBySide ? 680 : 640)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
@@ -213,45 +223,9 @@ struct ReaderView: View {
         .readerGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
-    /// Everything else, in one menu like Apple Books' "⋯" button.
-    private var readerMenu: some View {
-        Menu {
-            Button {
-                showsContents = true
-            } label: {
-                Label("Contents & Bookmarks", systemImage: "list.bullet")
-            }
-            Button {
-                showsSettings = true
-            } label: {
-                Label("Themes & Settings", systemImage: "textformat.size")
-            }
-            if StorySoFar.isSupportedDevice {
-                Button {
-                    showsStory = true
-                } label: {
-                    Label("The Story So Far", systemImage: "sparkles")
-                }
-            }
-            if model.canSetPlace {
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    model.setPlaceHere()
-                } label: {
-                    Label("Set My Place Here", systemImage: "mappin.and.ellipse")
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Color.primary)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-                .readerGlass(in: Circle(), interactive: true)
-        }
-        .menuOrder(.fixed)
-        .accessibilityLabel("Reading options")
-    }
+    /// Below this width (a regular iPhone) the tools sit in a row above the progress card;
+    /// at or above it (the Duo unfolded, either way up) beside it.
+    static let sideBySideWidth: CGFloat = 560
 
     // MARK: - Shared controls
 
@@ -396,21 +370,7 @@ struct ReaderView: View {
                     closeButton
                     Spacer(minLength: 0)
                     if isReady {
-                        VStack(spacing: 2) {
-                            if StorySoFar.isSupportedDevice {
-                                railTool("sparkles", label: "The Story So Far") { showsStory = true }
-                            }
-                            railTool("list.bullet", label: "Contents and bookmarks") { showsContents = true }
-                            railTool("textformat.size", label: "Themes and settings") { showsSettings = true }
-                            if model.canSetPlace {
-                                railTool("mappin.and.ellipse", label: "Set my place here") {
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    model.setPlaceHere()
-                                }
-                            }
-                        }
-                        .padding(.vertical, 6)
-                        .readerGlass(in: Capsule())
+                        toolCapsule(vertical: true)
                         darkPagesButton
                     }
                 }
@@ -434,6 +394,14 @@ struct ReaderView: View {
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                             .lineLimit(1)
+                        // Time left, as the unfolded card shows it.
+                        if scrubPercent == nil, let timeLeftText {
+                            Text(timeLeftText)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
                     }
                     .frame(maxWidth: 280)
                     .frame(maxWidth: .infinity)
@@ -449,13 +417,45 @@ struct ReaderView: View {
         .ignoresSafeArea()
     }
 
-    /// One tool in the side column's glass capsule.
-    private func railTool(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+    // MARK: - Reading tools
+
+    /// The reading tools in one glass capsule: down the folded Duo's side column, or across
+    /// the bottom everywhere else. Same tools, same order, in every layout.
+    private func toolCapsule(vertical: Bool) -> some View {
+        Group {
+            if vertical {
+                VStack(spacing: 2) { toolButtons(vertical: true) }
+                    .padding(.vertical, 6)
+            } else {
+                HStack(spacing: 2) { toolButtons(vertical: false) }
+                    .padding(.horizontal, 6)
+            }
+        }
+        .readerGlass(in: Capsule())
+    }
+
+    @ViewBuilder
+    private func toolButtons(vertical: Bool) -> some View {
+        if StorySoFar.isSupportedDevice {
+            toolButton("sparkles", label: "The Story So Far", vertical: vertical) { showsStory = true }
+        }
+        toolButton("list.bullet", label: "Contents, bookmarks and words", vertical: vertical) { showsContents = true }
+        toolButton("textformat.size", label: "Themes and settings", vertical: vertical) { showsSettings = true }
+        if model.canSetPlace {
+            toolButton("mappin.and.ellipse", label: "Set my place here", vertical: vertical) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                model.setPlaceHere()
+            }
+        }
+    }
+
+    /// One tool in the glass capsule.
+    private func toolButton(_ systemImage: String, label: String, vertical: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Color.primary)
-                .frame(width: 48, height: 46)
+                .frame(width: vertical ? 48 : 46, height: vertical ? 46 : 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
