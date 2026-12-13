@@ -6,10 +6,13 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPassword } from "@/domain/auth";
+import { notifyPrefs } from "@/domain/notifications";
 import { getMyProfile, getMySettings } from "@/lib/data";
+import { getNotifySettings } from "@/lib/notifications";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { DeleteAccount } from "./delete-account";
 import { AppearanceSettings, PrivacySettings, ReadingSettings } from "./preferences";
+import { NotificationSettings } from "./notification-settings";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -18,13 +21,14 @@ const SECTIONS = [
   ["profile", "Profile"],
   ["appearance", "Appearance"],
   ["reading", "Reading"],
+  ["notifications", "Notifications"],
   ["privacy", "Privacy"],
   ["import", "Import"],
   ["account", "Account"],
 ] as const;
 
 export default async function SettingsPage() {
-  const [profile, settings, viewer] = await Promise.all([getMyProfile(), getMySettings(), getViewer()]);
+  const [profile, settings, viewer, notify] = await Promise.all([getMyProfile(), getMySettings(), getViewer(), getNotifySettings()]);
   if (!profile || !viewer) return null;
 
   const year = new Date().getFullYear();
@@ -82,6 +86,18 @@ export default async function SettingsPage() {
             <h3 className="text-sm font-medium text-ink">{year} reading goal</h3>
             <GoalForm year={year} current={(goal?.books as number | undefined) ?? null} />
           </div>
+        </CardBody>
+      </Card>
+
+      <Card id="notifications" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+          <Link href="/notifications" className="text-sm text-ink-muted hover:text-ink">
+            See all
+          </Link>
+        </CardHeader>
+        <CardBody>
+          <NotificationSettings initial={notifyPrefs(notify.notify)} email={viewer.email} />
         </CardBody>
       </Card>
 

@@ -15,6 +15,7 @@ struct HomeView: View {
     @State private var friendCount: Int?
     @State private var importingBooks = false
     @Environment(DeepLinks.self) private var links
+    @Environment(NotificationsModel.self) private var notifications
     @State private var bookActions: BookActions
 
     init(api: AuroraAPI) {
@@ -28,6 +29,8 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     brandBar
                     header
+                    PushPromptCard()
+                    NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
                     ReadingNowStrip(rows: readingNow)
                     if let clubs, let friendCount, !shelf.isLoading {
                         GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
@@ -73,6 +76,7 @@ struct HomeView: View {
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
                 case .stats: StatsView(api: api)
+                case .notifications: NotificationsView(open: openNotification)
                 }
             }
             .socialDestinations(api: api)
@@ -89,6 +93,12 @@ struct HomeView: View {
                     // A Stats widget tap (aurora://stats): stats is a page on Home now.
                     path = NavigationPath([HomeRoute.stats])
                     links.pending = nil
+                } else if case .notification(let href) = links.pending {
+                    links.pending = nil
+                    if let destination = AppNotification.destination(forPath: href) {
+                        path = NavigationPath()
+                        go(to: destination)
+                    }
                 } else {
                     openLinkedBook()
                 }
@@ -149,6 +159,7 @@ struct HomeView: View {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20)).lineLimit(1)
             Spacer()
+            NotificationBell { path.append(HomeRoute.notifications) }
             AccountMenu(size: 42)
         }
         .frame(height: 42)
@@ -280,6 +291,23 @@ struct HomeView: View {
 
     /// Opens the book a widget linked to: straight into the reader when the file is on this
     /// device, else its book page.
+    /// Opens what a notification is about, and marks it read.
+    private func openNotification(_ n: AppNotification) {
+        notifications.markRead(n)
+        go(to: n.destination)
+    }
+
+    private func go(to destination: AppNotification.Destination) {
+        switch destination {
+        case .club(let route): path.append(route)
+        case .person(let username): path.append(PersonRoute(username: username))
+        case .book(let bookId):
+            if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
+        case .friends: links.pending = .friends
+        case .list: path.append(HomeRoute.notifications)
+        }
+    }
+
     private func openLinkedBook() {
         guard case .book(let bookId) = links.pending else { return }
         guard let entry = shelf.entry(bookId: bookId) else {
@@ -498,7 +526,7 @@ struct ShelfRow: View {
 }
 
 /// Pages Home pushes onto its own stack.
-enum HomeRoute: Hashable { case stats }
+enum HomeRoute: Hashable { case stats, notifications }
 
 /// This week's bars plus the yearly goal, like the website's Home card. On Home the whole
 /// card opens the full stats page.

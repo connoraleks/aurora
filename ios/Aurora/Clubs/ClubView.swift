@@ -6,6 +6,7 @@ import SwiftUI
 struct ClubView: View {
     let api: AuroraAPI
     let clubId: UUID
+    @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @Environment(ShelfModel.self) private var shelf
     @State private var club: AuroraAPI.ClubDetail?
     @State private var progress: [MemberProgress] = []
@@ -74,6 +75,7 @@ struct ClubView: View {
             }
         }
         .task { await load() }
+        .task { notificationsModel?.seen(club: clubId) }
         .refreshable { await load() }
         .sheet(isPresented: $choosingBook) {
             BookSearchSheet(api: api, purpose: .club(clubId)) { await load() }

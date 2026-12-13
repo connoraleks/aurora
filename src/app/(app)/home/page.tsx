@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
+import { NewForYou } from "@/components/new-for-you";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
 import { ShelfItem } from "@/components/shelf-item";
@@ -120,6 +121,8 @@ export default async function HomePage() {
           </ul>
         )}
       </header>
+
+      <NewForYou />
 
       <ReadingNowStrip rows={readingNow} />
 

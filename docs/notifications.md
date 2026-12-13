@@ -1,0 +1,61 @@
+# Notifications
+
+What people hear about, and how it reaches them. Web and iPhone show the same things.
+
+## What triggers one
+
+Database triggers (`supabase/migrations/20261223000100_notifications.sql`) write a row per
+recipient into `notifications`:
+
+| Kind | Who gets it | Settings group |
+|---|---|---|
+| `reply` | the author of the comment replied to (if they can read the reply) | Replies to you |
+| `discussion` | club members who can read the new post (anchor at or behind their position) | Club discussions |
+| `meeting_new`, `meeting_changed`, `meeting_cancelled` | club members | Meetings |
+| `meeting_reminder` | members who didn't say "can't go", once, within a day of the meeting | Meetings |
+| `round_nominating`, `round_voting`, `poll`, `club_read` | club members | Club news |
+| `member_joined` | club owner and admins | Club news |
+| `friend_request`, `friend_accepted` | the other person | Friends |
+| `cheer` | whoever was cheered | Cheers |
+
+Rules: never yourself, never across a block, never a comment past your position (spoilers).
+Deleting or hiding a comment removes its words from notifications. Posts in the same
+discussion, cheers and new members fold into one unread row (`group_key`), which is pushed
+and emailed only once until it's read.
+
+Rows hold data, not sentences. `src/domain/notifications.ts` (web, push, email) and
+`ios/Aurora/Notifications/AppNotification.swift` (app) turn them into words and links; keep
+them in step.
+
+## Where it shows
+
+- **Web:** bell in the header with the unread count, `/notifications`, "New for you" at the
+  top of Home, a dot on Clubs and Friends in the nav, Settings → Notifications.
+- **iPhone:** the same card on Home, a bell beside the account photo, the list, badge counts on
+  the Clubs and Friends tabs and the app icon, push notifications, Settings → Notifications.
+- Opening a discussion, a club or the friends page marks what's about it read
+  (`mark_notifications_read_for`).
+
+## Delivery (push and email)
+
+`/api/v1/notifications/deliver` claims undelivered rows (`claim_notification_deliveries`,
+service role) and sends:
+
+- **Push** through APNs to the phones in `push_devices` (the app registers its token after the
+  reader allows notifications; sign-out removes it).
+- **Email** through Resend, from noreply@bookworms.live, for the groups the reader has email on.
+
+It runs when the database wakes it (pg_net, right after rows are written) and once a day from
+Vercel Cron (`vercel.json`), which also queues meeting reminders. pg_cron queues reminders
+hourly too. Calling the endpoint only sends what's already waiting, so it needs no secret.
+
+### Setup (Vercel environment variables)
+
+| Variable | What |
+|---|---|
+| `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API keys → a secret key (`sb_secret_…`). Without it nothing is pushed or emailed; the in-app list still works. |
+| `APNS_KEY_ID`, `APNS_PRIVATE_KEY` | An Apple Push Notifications key: developer.apple.com → Keys → + → Apple Push Notifications service (APNs), Sandbox & Production. Paste the .p8 file's contents. |
+| `RESEND_API_KEY` | resend.com → API Keys (sending access, bookworms.live domain). |
+
+The iPhone app needs the Push Notifications capability (`aps-environment` in
+`Aurora.entitlements`); automatic signing adds it to the App ID on the next build.

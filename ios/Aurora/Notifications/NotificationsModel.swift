@@ -1,0 +1,172 @@
+import SwiftUI
+import UIKit
+import UserNotifications
+
+/// The reader's notifications and unread counts, shared by Home ("New for you"), the list,
+/// the tab badges and the app icon badge. Refreshes when the app comes forward and when a
+/// push arrives.
+@MainActor
+@Observable
+final class NotificationsModel {
+    let api: AuroraAPI
+    private(set) var items: [AppNotification] = []
+    private(set) var badges = NotificationBadges()
+    private(set) var filterProfanity = true
+    private(set) var loaded = false
+
+    init(api: AuroraAPI) {
+        self.api = api
+    }
+
+    var unreadItems: [AppNotification] { items.filter(\.unread) }
+
+    func refresh() async {
+        async let list = api.notifications()
+        async let counts = api.notificationBadges()
+        if let list = try? await list { items = list }
+        if let counts = try? await counts { apply(counts) }
+        loaded = true
+    }
+
+    func loadProfanitySetting() async {
+        if let profile = try? await api.editableProfile() { filterProfanity = profile.filterProfanity }
+    }
+
+    func markRead(_ notification: AppNotification) {
+        guard notification.unread else { return }
+        markLocally { $0.id == notification.id }
+        Task {
+            try? await api.markNotificationsRead([notification.id])
+            await refreshBadges()
+        }
+    }
+
+    func markAllRead() {
+        markLocally { _ in true }
+        Task {
+            try? await api.markNotificationsRead()
+            await refreshBadges()
+        }
+    }
+
+    /// Opening a discussion, a club or the friend list marks what's about it read.
+    func seen(club: UUID? = nil, clubBook: UUID? = nil, friends: Bool = false) {
+        markLocally { n in
+            if let clubBook { return ["reply", "discussion"].contains(n.kind) && n.data.clubBookId == clubBook }
+            if let club { return n.clubId == club && !["reply", "discussion"].contains(n.kind) }
+            return friends && ["friend_request", "friend_accepted"].contains(n.kind)
+        }
+        Task {
+            try? await api.markNotificationsSeen(club: club, clubBook: clubBook, friends: friends)
+            await refreshBadges()
+        }
+    }
+
+    func refreshBadges() async {
+        if let counts = try? await api.notificationBadges() { apply(counts) }
+    }
+
+    private func markLocally(_ matches: (AppNotification) -> Bool) {
+        let now = ISO8601DateFormatter().string(from: Date())
+        items = items.map { n in
+            guard n.unread, matches(n) else { return n }
+            return AppNotification(id: n.id, kind: n.kind, clubId: n.clubId, data: n.data, createdAt: n.createdAt, updatedAt: n.updatedAt, readAt: now)
+        }
+    }
+
+    private func apply(_ counts: NotificationBadges) {
+        badges = counts
+        UNUserNotificationCenter.current().setBadgeCount(counts.unread)
+    }
+}
+
+/// Asking for permission, and sending this phone's push token to the server.
+@MainActor
+@Observable
+final class PushRegistration {
+    static let shared = PushRegistration()
+
+    private(set) var status: UNAuthorizationStatus = .notDetermined
+    private var api: AuroraAPI?
+    private var token: String?
+    /// Taps on a notification, as a website path (`href` in the payload).
+    var openedPath: String?
+    /// Fires when a push arrives while the app is open.
+    private(set) var received = 0
+
+    private static let tokenKey = "aurora.push.token"
+
+    func attach(api: AuroraAPI) async {
+        self.api = api
+        await refreshStatus()
+        if status == .authorized || status == .provisional || status == .ephemeral {
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+        try? await api.saveTimeZone(TimeZone.current.identifier)
+    }
+
+    func refreshStatus() async {
+        status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    /// Shows the system prompt (once; afterwards Settings decides).
+    func request() async {
+        let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])) ?? false
+        await refreshStatus()
+        if granted { UIApplication.shared.registerForRemoteNotifications() }
+    }
+
+    func didRegister(deviceToken: Data) {
+        let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
+        token = hex
+        UserDefaults.standard.set(hex, forKey: Self.tokenKey)
+        guard let api else { return }
+        #if DEBUG
+        let environment = "sandbox"
+        #else
+        let environment = "production"
+        #endif
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+        let appVersion = "\(version ?? "?") (\(build ?? "?"))"
+        Task { try? await api.registerPushDevice(token: hex, environment: environment, appVersion: appVersion) }
+    }
+
+    /// On sign-out, stop pushes for the old account on this phone.
+    func signOut() async {
+        guard let api, let token = token ?? UserDefaults.standard.string(forKey: Self.tokenKey) else { return }
+        try? await api.unregisterPushDevice(token: token)
+    }
+
+    func noteReceived() { received += 1 }
+}
+
+/// Receives the push token and notification taps (SwiftUI has no hook for either).
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { @MainActor in PushRegistration.shared.didRegister(deviceToken: deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        print("push registration failed:", error.localizedDescription)
+    }
+
+    /// In the foreground: show the banner too, and refresh the list.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        await MainActor.run { PushRegistration.shared.noteReceived() }
+        return [.banner, .list, .sound]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let href = response.notification.request.content.userInfo["href"] as? String
+        await MainActor.run {
+            PushRegistration.shared.openedPath = href ?? "/notifications"
+            PushRegistration.shared.noteReceived()
+        }
+    }
+}

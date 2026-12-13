@@ -53,6 +53,7 @@ struct SettingsView: View {
                 if profile != nil { profileSection }
                 appearanceSection
                 readingSection
+                NotificationSettingsSection(api: api)
                 privacySection
                 accountSection
             }

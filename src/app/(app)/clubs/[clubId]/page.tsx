@@ -16,6 +16,7 @@ import { describeInMyFormat } from "@/domain/chapters";
 import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
 import { countOpenReports, getBookChapters, getClub, getClubLeaderboard, getClubRace, getClubWishlists, getMembersProgress, getPolls, getReadingNow, getRounds, getWishlistOverlap } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
+import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
@@ -25,6 +26,7 @@ export const metadata: Metadata = { title: "Club" };
 
 export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">) {
   const { clubId } = await params;
+  const seen = markSeen({ club: clubId });
   const club = await getClub(clubId);
   if (!club) notFound();
   const isAdmin = club.myRole !== "member";
@@ -70,6 +72,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const openRound = rounds.find((r) => r.status !== "closed");
   const memberName = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
 
+  await seen;
   return (
     <>
       <PageHeader eyebrow={`Club · ${club.members.length} ${club.members.length === 1 ? "member" : "members"}`} title={club.name} description={club.description} />

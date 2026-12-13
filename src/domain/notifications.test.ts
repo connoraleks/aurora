@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_NOTIFY_PREFS, categoryOf, describeNotification, notifyPrefs, shortAge, wants } from "./notifications";
+
+const base = { club_id: "c1", subject_id: null };
+
+describe("describeNotification", () => {
+  it("folds discussion posts into one line", () => {
+    const one = describeNotification({ ...base, kind: "discussion", data: { actor_name: "Ana", book_title: "Dune", club_name: "Owls", snippet: "So good", club_book_id: "b1", comment_id: "x", count: 1, actor_ids: ["a"] } });
+    expect(one.title).toBe("Ana posted about Dune");
+    expect(one.body).toBe("Owls: So good");
+    expect(one.href).toBe("/clubs/c1/books/b1#comment-x");
+    const many = describeNotification({ ...base, kind: "discussion", data: { actor_name: "Ben", book_title: "Dune", count: 4, actor_ids: ["a", "b", "c"], club_book_id: "b1" } });
+    expect(many.title).toBe("Ben and 2 others posted about Dune");
+    expect(many.href).toBe("/clubs/c1/books/b1");
+    const same = describeNotification({ ...base, kind: "discussion", data: { actor_name: "Ben", book_title: "Dune", count: 3, actor_ids: ["b"] } });
+    expect(same.title).toBe("Ben posted 3 times about Dune");
+  });
+
+  it("masks strong language when the reader filters it", () => {
+    const n = { ...base, kind: "reply", data: { actor_name: "Ana", book_title: "Dune", snippet: "holy shit" } };
+    expect(describeNotification(n, { filterProfanity: true }).body).toBe("holy s•••");
+    expect(describeNotification(n, { filterProfanity: false }).body).toBe("holy shit");
+  });
+
+  it("writes meeting times in the reader's zone, or the organiser's with its name", () => {
+    const n = { ...base, kind: "meeting_new", data: { club_name: "Owls", title: "Wrap-up", meeting_id: "m1", starts_at: "2026-12-20T00:30:00Z", timezone: "America/New_York" } };
+    expect(describeNotification(n, { timeZone: "Europe/London" }).body).toBe("Sun, Dec 20, 12:30 AM");
+    expect(describeNotification(n).body).toMatch(/^Sat, Dec 19, 7:30 PM EST$/);
+    expect(describeNotification(n).href).toBe("/clubs/c1/meetings/m1");
+  });
+
+  it("links friend notifications to the right place", () => {
+    expect(describeNotification({ ...base, club_id: null, kind: "friend_request", data: { actor_name: "Jo" } }).href).toBe("/friends");
+    expect(describeNotification({ ...base, club_id: null, kind: "friend_accepted", data: { actor_name: "Jo", username: "jo" } }).href).toBe("/people/jo");
+  });
+});
+
+describe("prefs", () => {
+  it("fills in defaults and ignores junk", () => {
+    const prefs = notifyPrefs({ cheers: { push: true }, replies: { email: "yes" }, bogus: 1 });
+    expect(prefs.cheers.push).toBe(true);
+    expect(prefs.replies.email).toBe(DEFAULT_NOTIFY_PREFS.replies.email);
+    expect(wants(prefs, "meeting_reminder", "push")).toBe(true);
+    expect(categoryOf("round_voting")).toBe("clubs");
+    expect(notifyPrefs(null).cheers.push).toBe(false);
+  });
+});
+
+it("gives short ages", () => {
+  const now = Date.parse("2026-12-13T12:00:00Z");
+  expect(shortAge("2026-12-13T11:59:40Z", now)).toBe("now");
+  expect(shortAge("2026-12-13T10:00:00Z", now)).toBe("2h");
+  expect(shortAge("2026-12-10T12:00:00Z", now)).toBe("3d");
+});

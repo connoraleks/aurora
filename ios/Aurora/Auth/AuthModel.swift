@@ -142,6 +142,8 @@ final class AuthModel {
     }
 
     func signOut() async {
+        // While still signed in: this phone stops getting the old account's pushes.
+        await PushRegistration.shared.signOut()
         try? await client.auth.signOut()
         ShelfModel.clearSnapshots()
         state = .signedOut
