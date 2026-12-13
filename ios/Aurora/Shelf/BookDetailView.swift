@@ -126,7 +126,7 @@ struct BookDetailView: View {
         .confirmationDialog("Remove this book from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { remove() }
         } message: {
-            Text("Its progress history, rating and review go too. Books on this phone stay in the reader.")
+            Text("Its progress history, rating and review go too. Books on this \(DeviceName.casual) stay in the reader.")
         }
         .errorAlert($error)
     }

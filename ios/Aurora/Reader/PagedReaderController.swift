@@ -300,6 +300,35 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     func goForward() { turn(forward: true) }
     func goBackward() { turn(forward: false) }
 
+    // MARK: - Hardware keyboard (iPad, or a keyboard paired with a phone)
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Take the keyboard so arrow keys turn pages without tapping the page first.
+        becomeFirstResponder()
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        let commands = [
+            UIKeyCommand(title: "Next Page", action: #selector(keyForward), input: UIKeyCommand.inputRightArrow),
+            UIKeyCommand(title: "Previous Page", action: #selector(keyBackward), input: UIKeyCommand.inputLeftArrow),
+            UIKeyCommand(input: UIKeyCommand.inputDownArrow, modifierFlags: [], action: #selector(keyForward)),
+            UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(keyBackward)),
+            UIKeyCommand(input: UIKeyCommand.inputPageDown, modifierFlags: [], action: #selector(keyForward)),
+            UIKeyCommand(input: UIKeyCommand.inputPageUp, modifierFlags: [], action: #selector(keyBackward)),
+            UIKeyCommand(input: " ", modifierFlags: [], action: #selector(keyForward)),
+            UIKeyCommand(input: " ", modifierFlags: .shift, action: #selector(keyBackward)),
+        ]
+        // The arrow keys would otherwise be taken by the system for focus movement first.
+        commands.forEach { $0.wantsPriorityOverSystemBehavior = true }
+        return commands
+    }
+
+    @objc private func keyForward() { goForward() }
+    @objc private func keyBackward() { goBackward() }
+
     private func turn(forward: Bool, retried: Bool = false) {
         // Tapping again mid-turn lands that turn at once and starts the next, so pages can
         // be flipped through as fast as the reader taps.
@@ -509,14 +538,33 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let top = max(44, safe.top + 6).rounded()
         let bottom = max(36, safe.bottom + 14).rounded()
         let height = max(0, bounds.height - top - bottom).rounded(.down)
+        let measure = Self.maxLineWidth(for: style)
         if spread {
             // Each page gets half the screen: the outer margin, and a gutter at the spine.
             let inner = max(18, (side * 0.9).rounded())
-            let width = max(0, (bounds.width / 2).rounded(.down) - side - inner)
-            return (CGSize(width: width, height: height), UIEdgeInsets(top: top, left: side, bottom: bottom, right: inner))
+            let full = max(0, (bounds.width / 2).rounded(.down) - side - inner)
+            // A wide spread (a big iPad sideways) caps each page's lines too; the spare width
+            // goes to both margins, so the two columns stay balanced around the spine.
+            let extra = max(0, full - measure)
+            let width = full - extra
+            let outer = side + (extra / 2).rounded(.down)
+            let gutter = inner + (extra / 2).rounded(.up)
+            return (CGSize(width: width, height: height), UIEdgeInsets(top: top, left: outer, bottom: bottom, right: gutter))
         }
-        let width = max(0, bounds.width - 2 * side).rounded(.down)
-        return (CGSize(width: width, height: height), UIEdgeInsets(top: top, left: side, bottom: bottom, right: side))
+        let full = max(0, bounds.width - 2 * side).rounded(.down)
+        // On a wide page (an iPad held upright) lines would run twice a comfortable length;
+        // cap them and center the column, like Apple Books. Phones never reach the cap.
+        let width = min(full, measure)
+        let margin = side + ((full - width) / 2).rounded(.down)
+        return (CGSize(width: width, height: height), UIEdgeInsets(top: top, left: margin, bottom: bottom, right: margin))
+    }
+
+    /// The longest comfortable line: about 70 characters of body text (≈36 ems), so it grows
+    /// with the type size. Wider margins in Settings narrow it, narrower ones widen it.
+    static func maxLineWidth(for style: TextStyle) -> CGFloat {
+        let bodySize = style.baseSize * style.sizeScale
+        let marginScale = max(0.5, style.margins).squareRoot()
+        return (CGFloat(bodySize) * 36 / CGFloat(marginScale)).rounded(.down)
     }
 
     /// Pages a chapter occupies in this mode: its page count, plus a blank page to finish an

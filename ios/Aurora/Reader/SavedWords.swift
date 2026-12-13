@@ -66,7 +66,7 @@ struct WordSheet: View {
                         .buttonStyle(.pill)
                     }
                 }
-                Text("Saved words stay on this iPhone. Find them under Contents, or in Stats for every book.")
+                Text("Saved words stay on this \(DeviceName.model). Find them under Contents, or in Stats for every book.")
                     .font(.caption)
                     .foregroundStyle(Theme.inkFaint)
                 Spacer(minLength: 0)
