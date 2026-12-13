@@ -194,8 +194,8 @@ struct LeaderboardView: View {
                             Text(row.userId == me ? "You" : (club.name(of: row.userId).split(separator: " ").first.map(String.init) ?? "Member"))
                                 .lineLimit(1)
                         }
-                        // The name column takes the spare width; the numbers keep theirs.
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // The name column takes the spare width; the numbers keep theirs. (A
+                        // maxWidth: .infinity frame here made the Grid wider than the screen.)
                         .layoutPriority(1)
                         Text("\(row.daysThisWeek)/7").fixedSize()
                         Text(row.streak > 0 ? "🔥 \(row.streak)" : "–").fixedSize()
