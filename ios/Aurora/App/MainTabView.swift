@@ -22,22 +22,9 @@ struct MainTabView: View {
     }
 
     var body: some View {
-        TabView(selection: $selection) {
-            HomeView(api: api)
-                .tabItem { Label("Home", systemImage: "house") }
-                .tag(Tab.home)
-            ShelfView(api: api, incomingFile: $incomingFile)
-                .tabItem { Label("Library", systemImage: "books.vertical") }
-                .tag(Tab.shelf)
-            ClubsView(api: api)
-                .tabItem { Label("Clubs", systemImage: "person.3") }
-                .badge(notifications.badges.clubsTotal)
-                .tag(Tab.clubs)
-            FriendsView(api: api)
-                .tabItem { Label("Friends", systemImage: "person.2") }
-                .badge(notifications.badges.friends)
-                .tag(Tab.friends)
-        }
+        tabs
+            // Cmd-1…4 switch sections with a keyboard (iPad, or a phone with one paired).
+            .background { tabShortcuts }
         // Your name or photo changed in Settings: the account button shows it right away.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
             Task { await shelf.load(force: true) }
@@ -126,5 +113,60 @@ struct MainTabView: View {
             }
         }
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+    }
+
+    /// The four sections. On iPad (iOS 18+) they become a sidebar that folds back into the
+    /// top tab bar when the window is narrow or the reader hides it; iPhone keeps its tab bar.
+    @ViewBuilder private var tabs: some View {
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            TabView(selection: $selection) {
+                SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
+                    HomeView(api: api)
+                }
+                SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
+                    ShelfView(api: api, incomingFile: $incomingFile)
+                }
+                SwiftUI.Tab("Clubs", systemImage: "person.3", value: Tab.clubs) {
+                    ClubsView(api: api)
+                }
+                .badge(notifications.badges.clubsTotal)
+                SwiftUI.Tab("Friends", systemImage: "person.2", value: Tab.friends) {
+                    FriendsView(api: api)
+                }
+                .badge(notifications.badges.friends)
+            }
+            .tabViewStyle(.sidebarAdaptable)
+        } else {
+            TabView(selection: $selection) {
+                HomeView(api: api)
+                    .tabItem { Label("Home", systemImage: "house") }
+                    .tag(Tab.home)
+                ShelfView(api: api, incomingFile: $incomingFile)
+                    .tabItem { Label("Library", systemImage: "books.vertical") }
+                    .tag(Tab.shelf)
+                ClubsView(api: api)
+                    .tabItem { Label("Clubs", systemImage: "person.3") }
+                    .badge(notifications.badges.clubsTotal)
+                    .tag(Tab.clubs)
+                FriendsView(api: api)
+                    .tabItem { Label("Friends", systemImage: "person.2") }
+                    .badge(notifications.badges.friends)
+                    .tag(Tab.friends)
+            }
+        }
+    }
+
+    /// Invisible buttons that carry the Cmd-number shortcuts (they show in the iPad's
+    /// hold-Command list and the menu bar).
+    private var tabShortcuts: some View {
+        Group {
+            Button("Home") { selection = .home }.keyboardShortcut("1", modifiers: .command)
+            Button("Library") { selection = .shelf }.keyboardShortcut("2", modifiers: .command)
+            Button("Clubs") { selection = .clubs }.keyboardShortcut("3", modifiers: .command)
+            Button("Friends") { selection = .friends }.keyboardShortcut("4", modifiers: .command)
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
