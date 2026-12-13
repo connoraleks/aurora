@@ -7,6 +7,10 @@ get a password box (`public.sign_in_method`); new and passwordless accounts are 
 code, which also creates the account. After a code sign-in we offer to add a password. That lookup
 reveals whether an address has a password here, an accepted trade-off for a small friends app.
 
+Email confirmation is on (`auth.email.enable_confirmations`): an account only gets a session once
+its address is proved with a code. Both code emails (`magic_link` for a known address, `confirmation`
+for a new one) use the same 6-digit template, and both are verified with `type: "email"`.
+
 | Way in | Web | iPhone | Setup |
 |---|---|---|---|
 | Email + password | ✓ | ✓ | None. Offered right after an email-code sign-in, and under Profile → Sign-in (web) or the account menu → Set a password (app). |
