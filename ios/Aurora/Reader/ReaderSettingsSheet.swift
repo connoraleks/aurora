@@ -61,7 +61,7 @@ struct ReaderSettingsSheet: View {
                 Section {
                     Toggle("Keep the screen awake", isOn: $model.preferences.keepAwake)
                 } footer: {
-                    Text("Select a word and choose Look Up for the dictionary.")
+                    Text("Press and hold a word on the page to look it up and save it.")
                 }
                 if StorySoFar.isSupportedDevice {
                     Section {
