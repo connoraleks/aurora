@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, bookcaseSections, finishedByYear, parseSort, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, bookcaseSections, filterEntries, finishedByYear, parseSort, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -95,5 +95,33 @@ describe("bookcaseHref", () => {
   it("leaves defaults out", () => {
     expect(bookcaseHref("/shelf", { view: "covers", sort: "recent" })).toBe("/shelf");
     expect(bookcaseHref("/shelf", { view: "list", sort: "title", shelf: "x" })).toBe("/shelf?shelf=x&sort=title&view=list");
+  });
+});
+
+describe("filterEntries", () => {
+  const list = [
+    entry("a", { title: "Jane Eyre", author: "Charlotte Brontë", status: "finished" }),
+    entry("b", { title: "The Way of Kings", author: "Brandon Sanderson", status: "reading" }),
+    entry("c", { title: "Words of Radiance", author: "Brandon Sanderson", status: "want_to_read" }),
+  ];
+
+  it("matches every word against title and author, ignoring case and accents", () => {
+    expect(filterEntries(list, { query: "bronte" }).map((e) => e.id)).toEqual(["a"]);
+    expect(filterEntries(list, { query: "sanderson KINGS" }).map((e) => e.id)).toEqual(["b"]);
+    expect(filterEntries(list, { query: "  " })).toHaveLength(3);
+  });
+
+  it("matches the series, the reader's own fix first", () => {
+    const withSeries = [{ ...list[1], series_name: "Stormlight" }, { ...list[2], book: { ...list[2].book, series_name: "The Stormlight Archive" } }];
+    expect(filterEntries(withSeries, { query: "stormlight" })).toHaveLength(2);
+  });
+
+  it("narrows to one status, with or without words", () => {
+    expect(filterEntries(list, { status: "reading" }).map((e) => e.id)).toEqual(["b"]);
+    expect(filterEntries(list, { query: "sanderson", status: "want_to_read" }).map((e) => e.id)).toEqual(["c"]);
+  });
+
+  it("keeps the search and status in bookcase links", () => {
+    expect(bookcaseHref("/shelf", { query: " kings ", status: "reading", sort: "title" })).toBe("/shelf?q=kings&status=reading&sort=title");
   });
 });

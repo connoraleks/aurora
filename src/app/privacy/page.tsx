@@ -28,7 +28,7 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li>Your email address, and your password if you set one (stored only as a secure hash).</li>
             <li>Your profile: display name, username, bio and photo.</li>
-            <li>Your reading: books on your shelf, progress, reading sessions, goals, ratings and reviews.</li>
+            <li>Your reading: books in your library, progress, reading sessions, goals, ratings and reviews.</li>
             <li>Club activity: clubs you join, comments, votes, polls and meetings.</li>
             <li>Friends, plus anyone you block or report.</li>
           </ul>
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
 
         <Section title="Deleting your account">
           Go to <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link> and
-          choose Delete account. Your profile, shelf and progress are removed, and comments you left in clubs are no
+          choose Delete account. Your profile, library and progress are removed, and comments you left in clubs are no
           longer linked to you.
         </Section>
 

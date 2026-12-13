@@ -39,7 +39,7 @@ export default async function StatsPage() {
           title="No reading logged yet"
           action={
             <ButtonLink href="/shelf" size="sm">
-              Go to your shelf
+              Go to your library
             </ButtonLink>
           }
         >

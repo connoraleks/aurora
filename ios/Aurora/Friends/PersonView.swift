@@ -219,7 +219,7 @@ struct PersonView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassPanel()
             } else if page.shelf.isEmpty {
-                Text("Nothing on the shelf yet.")
+                Text("Nothing in the library yet.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassPanel()

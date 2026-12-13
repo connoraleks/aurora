@@ -124,6 +124,42 @@ export function validateShelfName(name: string, existing: readonly string[]): { 
   return { name: trimmed };
 }
 
+export const STATUS_FILTERS = ["reading", "want_to_read", "finished", "did_not_finish"] as const;
+
+export function parseStatus(value: unknown): BookcaseStatus | null {
+  return STATUS_FILTERS.includes(value as BookcaseStatus) ? (value as BookcaseStatus) : null;
+}
+
+/** Lower case, accents and punctuation dropped, so "bronte" finds "Brontë". */
+function searchKey(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * Search inside a reader's own library: every word typed has to appear in the title,
+ * subtitle, an author or the series. Optionally only one status. The iPhone app mirrors
+ * this in Bookcase.filter.
+ */
+export function filterEntries<T extends BookcaseEntry>(
+  entries: readonly T[],
+  opts: { query?: string | null; status?: BookcaseStatus | null },
+): T[] {
+  const words = searchKey(opts.query ?? "").split(" ").filter(Boolean);
+  return entries.filter((e) => {
+    if (opts.status && e.status !== opts.status) return false;
+    if (words.length === 0) return true;
+    const hay = searchKey(
+      [e.book.title, e.book.subtitle, ...e.book.authors, e.series_name || e.book.series_name].filter(Boolean).join(" "),
+    );
+    return words.every((w) => hay.includes(w));
+  });
+}
+
 export const VIEWS = ["covers", "list"] as const;
 export type BookcaseView = (typeof VIEWS)[number];
 
@@ -181,8 +217,13 @@ export function bookcaseSections<T extends BookcaseEntry>(
 }
 
 /** Link to a bookcase with the given options, leaving defaults out of the URL. */
-export function bookcaseHref(base: string, opts: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null }): string {
+export function bookcaseHref(
+  base: string,
+  opts: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; query?: string | null; status?: BookcaseStatus | null },
+): string {
   const q = new URLSearchParams();
+  if (opts.query?.trim()) q.set("q", opts.query.trim());
+  if (opts.status) q.set("status", opts.status);
   if (opts.shelf) q.set("shelf", opts.shelf);
   if (opts.sort && opts.sort !== "recent") q.set("sort", opts.sort);
   if (opts.view && opts.view !== "covers") q.set("view", opts.view);

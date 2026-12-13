@@ -426,7 +426,7 @@ export default async function BookPage({ params }: PageProps<"/books/[bookId]">)
                 <form action={removeFromShelfAction}>
                   <input type="hidden" name="shelfId" value={shelf.id} />
                   <Button type="submit" size="sm" variant="ghost" className="w-full justify-start text-danger">
-                    Remove from shelf
+                    Remove from library
                   </Button>
                 </form>
               </CardBody>

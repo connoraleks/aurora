@@ -9,7 +9,7 @@ export const tokens = {
     light: {
       bg: "#f5f0e8", surface: "rgba(255,253,249,0.72)", surfaceRaised: "#fffdf9", surfaceSunken: "rgba(33,29,24,0.06)", line: "rgba(33,29,24,0.1)", lineStrong: "rgba(33,29,24,0.2)",
       primary: "#211d18", primaryInk: "#f7f3ec",
-      ink: "#211d18", inkMuted: "#6b6156", inkFaint: "#9a8f82",
+      ink: "#211d18", inkMuted: "#6b6156", inkFaint: "#776d62",
       accent: "#b4532a", accentHover: "#9a4522", accentInk: "#fffaf5", accentSoft: "#f6e4d9",
       success: "#2f7a4f", warning: "#a2630f", danger: "#b42318", focus: "#7b5ea7",
     },
@@ -17,7 +17,7 @@ export const tokens = {
     dark: {
       bg: "#0e0c0b", surface: "rgba(255,255,255,0.05)", surfaceRaised: "#1b1816", surfaceSunken: "rgba(255,255,255,0.07)", line: "rgba(255,255,255,0.1)", lineStrong: "rgba(255,255,255,0.2)",
       primary: "#f4efe4", primaryInk: "#1d1611",
-      ink: "#f4efe4", inkMuted: "rgba(244,239,228,0.66)", inkFaint: "rgba(244,239,228,0.42)",
+      ink: "#f4efe4", inkMuted: "rgba(244,239,228,0.66)", inkFaint: "rgba(244,239,228,0.56)",
       accent: "#f0b768", accentHover: "#f5c787", accentInk: "#1d1611", accentSoft: "rgba(240,183,104,0.14)",
       success: "#7fd0a0", warning: "#f0b768", danger: "#f28b7d", focus: "#b8a2e0",
       glow: ["#7a3b2a", "#3b3a6b", "#6b4a1f"],

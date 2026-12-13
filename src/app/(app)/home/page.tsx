@@ -231,7 +231,7 @@ export default async function HomePage() {
               Up next
             </h2>
             <Link href="/shelf" className="text-sm text-ink-muted hover:text-ink">
-              Shelf →
+              Library →
             </Link>
           </div>
           <ul className="grid grid-cols-3 gap-4 sm:grid-cols-6">
