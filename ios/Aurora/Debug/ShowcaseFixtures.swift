@@ -384,8 +384,20 @@ enum ShowcaseFixtures {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-copyFixture"), i + 1 < args.count else { return nil }
         func link(_ id: String, _ name: String, _ monogram: String, _ detail: String, _ tag: String, _ label: String) -> [String: Any] {
-            ["id": id, "name": name, "monogram": monogram, "detail": detail, "url": "https://example.com/\(id)", "tag": tag, "tagLabel": label]
+            let tone = tag == "check" ? "warn" : tag == "locked" ? "plain" : "good"
+            return ["id": id, "name": name, "monogram": monogram, "detail": detail, "url": "https://example.com/\(id)",
+                    "tag": tag, "tagLabel": label, "tagTone": tone, "allowedEverywhere": id == "apple_books"]
         }
+        let apps: [String: Any] = [
+            "key": "apps", "title": "Popular stores", "purchase": true,
+            "note": ["tone": "plain", "lead": NSNull(), "purchase": true,
+                     "text": "These stores lock books to their own apps, so they won't open in Book Worms. Read or listen there and log your progress here."],
+            "links": [
+                link("kindle", "Kindle", "Ki", "Read in the Kindle app", "locked", "Has DRM"),
+                link("audible", "Audible", "Au", "Listen in the Audible app", "locked", "Has DRM"),
+                link("apple_books", "Apple Books", "AB", "Read in Apple Books", "locked", "Has DRM"),
+            ],
+        ]
         let sure = args[i + 1] == "drmfree"
         let ebookTag = sure ? ("usually_drm_free", "Usually DRM-free") : ("check", "Check store")
         let unsure: [String: Any] = [
@@ -405,7 +417,7 @@ enum ShowcaseFixtures {
             "key": "audiobook", "title": "Audiobook", "purchase": true, "note": NSNull(),
             "links": [link("libro_fm", "Libro.fm", "L", "Every audiobook is DRM-free", "drm_free", "DRM-free")],
         ]
-        let footnote = "Bought an ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."
+        let footnote = "Bought a DRM‑free ebook? Download the file on your iPhone and choose Open in Book Worms. Book Worms doesn't sell books; you buy from the store."
         switch args[i + 1] {
         case "free":
             let free: [String: Any] = [
@@ -422,16 +434,16 @@ enum ShowcaseFixtures {
                     "pageUrl": "https://standardebooks.org/ebooks/example/book",
                     "downloadUrl": "https://standardebooks.org/ebooks/example/book/downloads/example_book.epub",
                 ],
-                "groups": [free, ebooks, audiobooks], "foldPurchases": true, "purchaseFootnote": footnote,
+                "groups": [free, ebooks, audiobooks, apps], "foldPurchases": true, "purchaseFootnote": footnote,
             ]
         case "drmfree":
             return [
                 "note": ["tone": "good", "lead": "Usually works in Book Worms.", "purchase": true,
                          "text": "Tor sells its ebooks without DRM. Check the store page says DRM-free before you buy."],
-                "freeEbook": NSNull(), "groups": [ebooks, audiobooks], "foldPurchases": false, "purchaseFootnote": footnote,
+                "freeEbook": NSNull(), "groups": [ebooks, audiobooks, apps], "foldPurchases": false, "purchaseFootnote": footnote,
             ]
         default:
-            return ["note": NSNull(), "freeEbook": NSNull(), "groups": [audiobooks, ebooks], "foldPurchases": false, "purchaseFootnote": footnote]
+            return ["note": NSNull(), "freeEbook": NSNull(), "groups": [audiobooks, ebooks, apps], "foldPurchases": false, "purchaseFootnote": footnote]
         }
     }
 

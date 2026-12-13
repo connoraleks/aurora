@@ -1,21 +1,22 @@
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
-import type { CopyGroup, CopyLink, CopyNote, CopyTag, GetACopy } from "@/domain/get-a-copy";
+import type { CopyGroup, CopyLink, CopyNote, CopyTone, GetACopy } from "@/domain/get-a-copy";
 import { getBookCopies } from "@/lib/book-sources";
 import { cn } from "@/lib/cn";
 import { Section } from "./sections";
 
-const TAG_TONE: Record<CopyTag, "success" | "warning"> = {
-  free: "success",
-  drm_free: "success",
-  usually_drm_free: "success",
-  check: "warning",
+/** Green for a copy that will open here, amber for "check first", grey for a plain fact. */
+const BADGE_TONE: Record<CopyTone, "success" | "warning" | "neutral"> = { good: "success", warn: "warning", plain: "neutral" };
+const NOTE_TONE: Record<CopyTone, { box: string; dot: string }> = {
+  good: { box: "bg-success-soft", dot: "bg-success" },
+  warn: { box: "bg-warning-soft", dot: "bg-warning" },
+  plain: { box: "bg-surface-sunken", dot: "bg-ink-faint" },
 };
 
 function Note({ note }: { note: CopyNote }) {
   return (
-    <p className={cn("flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm text-ink", note.tone === "good" ? "bg-success-soft" : "bg-warning-soft")}>
-      <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", note.tone === "good" ? "bg-success" : "bg-warning")} />
+    <p className={cn("flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm text-ink", NOTE_TONE[note.tone].box)}>
+      <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", NOTE_TONE[note.tone].dot)} />
       <span>
         {note.lead && <strong className="font-semibold">{note.lead} </strong>}
         {note.text}
@@ -41,7 +42,7 @@ function StoreRow({ link }: { link: CopyLink }) {
           <span className="text-[15px] font-semibold text-ink underline-offset-2 group-hover:underline">{link.name}</span>
           <span className="text-xs text-ink-muted">{link.detail}</span>
         </span>
-        <Badge tone={TAG_TONE[link.tag]} className="shrink-0 whitespace-nowrap">
+        <Badge tone={BADGE_TONE[link.tagTone]} className="shrink-0 whitespace-nowrap">
           {link.tagLabel}
         </Badge>
         <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -68,7 +69,8 @@ function Group({ group }: { group: CopyGroup }) {
 
 /**
  * "Get a copy": a free public-domain ebook when there is one, then stores that sell ebooks
- * and audiobooks without DRM, with what we know about each. Loads after the page, since the
+ * and audiobooks without DRM, with what we know about each, then Kindle, Audible and Apple
+ * Books, marked as locked to their own apps. Loads after the page, since the
  * first visit asks Open Library. The same card as the iPhone app (GET /api/v1/books/:id/copies).
  */
 export async function GetACopyCard({ bookId }: { bookId: string }) {
