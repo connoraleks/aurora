@@ -162,30 +162,48 @@ extension WidgetSnapshot.Book {
 
 /// A widget's + button: logs one step without opening the app. When the step would reach the
 /// end of the book it becomes "Finish", which opens the book in the app instead (100% finishes
-/// a book, so that never happens from a widget by accident).
+/// a book, so that never happens from a widget by accident). Right after a tap it says what was
+/// logged and offers Undo.
 struct LogButton: View {
     let book: WidgetSnapshot.Book
+    let entry: SnapshotEntry
     var compact = false
 
     var body: some View {
-        let step = WidgetLogStep.step(for: book)
-        if WidgetActions.next(step: step, for: book) != nil {
-            Button(intent: LogReadingIntent(entryId: book.id, step: step)) {
-                label(compact ? "+" : step.label, primary: true)
+        let step = WidgetLogStep.step(for: book, pages: entry.pagesPerTap, minutes: entry.minutesPerTap)
+        if let undo = entry.undo, undo.entryId == book.id {
+            Button(intent: UndoReadingLogIntent(logId: undo.logId)) {
+                if compact {
+                    pill(Image(systemName: "arrow.uturn.backward"), primary: false)
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark").foregroundStyle(WidgetTheme.accent)
+                        Text(undo.text).foregroundStyle(WidgetTheme.ink)
+                        Text("Undo").underline()
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(height: 28)
+                }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Log \(step.label.dropFirst()) of \(book.title)")
+            .accessibilityLabel("\(undo.text). Undo")
+        } else if WidgetActions.next(step: step, for: book) != nil {
+            Button(intent: LogReadingIntent(entryId: book.id, step: step)) {
+                pill(Text(compact ? "+" : step.label), primary: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Log \(step.amountText) of \(book.title)")
         } else {
             Link(destination: AuroraLink.book(book.bookId)) {
-                label(compact ? "✓" : "Finish", primary: false)
+                pill(compact ? AnyView(Image(systemName: "checkmark")) : AnyView(Text("Finish")), primary: false)
             }
             .accessibilityLabel("Finish \(book.title) in Book Worms")
         }
     }
 
-    private func label(_ text: String, primary: Bool) -> some View {
-        Text(text)
-            .font(.system(size: compact ? 18 : 12, weight: .semibold))
+    private func pill(_ content: some View, primary: Bool) -> some View {
+        content
+            .font(.system(size: compact ? 17 : 12, weight: .semibold))
             .foregroundStyle(primary ? Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255) : WidgetTheme.ink)
             .padding(.horizontal, compact ? 0 : 12)
             .frame(width: compact ? 34 : nil, height: compact ? 34 : 28)

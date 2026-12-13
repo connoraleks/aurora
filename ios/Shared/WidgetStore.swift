@@ -32,9 +32,9 @@ enum WidgetStore {
 
     /// Returns false when nothing changed (so the caller can skip reloading timelines).
     @discardableResult
-    static func write(_ snapshot: WidgetSnapshot) -> Bool {
+    static func write(_ snapshot: WidgetSnapshot, force: Bool = false) -> Bool {
         guard let url = snapshotURL else { return false }
-        if let current = read(), current.reading == snapshot.reading, current.goal == snapshot.goal, current.streak == snapshot.streak,
+        if !force, let current = read(), current.reading == snapshot.reading, current.lastLog == snapshot.lastLog, current.goal == snapshot.goal, current.streak == snapshot.streak,
            current.rings == snapshot.rings, current.finished == snapshot.finished {
             return false
         }

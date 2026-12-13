@@ -46,6 +46,22 @@ struct WidgetSnapshot: Codable, Equatable {
         var closed: Bool { value >= target }
     }
 
+    /// The last log made from a widget, so the widget can say "Logged 10 pages · Undo" and put
+    /// things back.
+    struct LastLog: Codable, Equatable {
+        let logId: UUID
+        let entryId: UUID
+        /// "Logged 10 pages".
+        let text: String
+        let at: Date
+        /// The saved `progress_events` row, once it reached the server.
+        var eventId: Int?
+        let before: Book
+        let beforeIndex: Int
+        let beforeStreak: Streak?
+        let beforeRings: [Ring]?
+    }
+
     /// A book finished this year, for the bookshelf.
     struct Spine: Codable, Equatable {
         let title: String
@@ -102,6 +118,7 @@ struct WidgetSnapshot: Codable, Equatable {
     var rings: [Ring]? = nil
     /// Books finished this year, oldest first.
     var finished: [Spine]? = nil
+    var lastLog: LastLog? = nil
 
     static let empty = WidgetSnapshot(reading: [], goal: nil, streak: nil, updatedAt: .distantPast)
 

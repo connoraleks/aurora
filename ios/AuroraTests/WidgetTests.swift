@@ -95,7 +95,7 @@ final class WidgetLogTests: XCTestCase {
         let b = book(percent: 50) // page 150 of 300
         let today = WidgetSnapshot.Streak.dayFormatter.string(from: Date())
         var s = snapshot([book(percent: 10), b], streakDay: today, atRisk: true)
-        let log = WidgetActions.apply(step: .pages, to: b.id, in: &s)
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s)
         XCTAssertEqual(log?.page, 160)
         XCTAssertEqual(log?.percent ?? 0, 53.33, accuracy: 0.01)
         XCTAssertEqual(s.reading.first?.id, b.id, "the logged book becomes the current one")
@@ -111,8 +111,8 @@ final class WidgetLogTests: XCTestCase {
         let b = book(percent: 50)
         let today = WidgetSnapshot.Streak.dayFormatter.string(from: Date())
         var s = snapshot([b], streakDay: today, atRisk: true)
-        _ = WidgetActions.apply(step: .pages, to: b.id, in: &s)
-        _ = WidgetActions.apply(step: .pages, to: b.id, in: &s)
+        _ = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s)
+        _ = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s)
         XCTAssertEqual(s.streak?.current, 5)
         XCTAssertEqual(s.ring("today")?.value, 20)
         XCTAssertEqual(s.ring("week")?.value, 3)
@@ -120,22 +120,22 @@ final class WidgetLogTests: XCTestCase {
 
     func testAudiobookAddsFifteenMinutes() {
         let b = book(percent: 50, format: "audiobook", pages: nil, seconds: 36000)
-        XCTAssertEqual(WidgetLogStep.step(for: b), .minutes)
+        XCTAssertEqual(WidgetLogStep.step(for: b), .init(kind: .minutes, amount: 15))
         var s = snapshot([b], streakDay: "2026-01-01", atRisk: false)
-        let log = WidgetActions.apply(step: .minutes, to: b.id, in: &s)
+        let log = WidgetActions.apply(step: .init(kind: .minutes, amount: 15), to: b.id, in: &s)
         XCTAssertEqual(log?.positionSeconds, 18900)
         XCTAssertEqual(s.reading.first?.remaining, "4h 45m left")
     }
 
     func testNoLengthFallsBackToPercent() {
-        XCTAssertEqual(WidgetLogStep.step(for: book(percent: 20, pages: nil)), .percent)
+        XCTAssertEqual(WidgetLogStep.step(for: book(percent: 20, pages: nil)).kind, .percent)
     }
 
     func testNeverFinishesABookFromAWidget() {
         let b = book(percent: 98) // page 294 of 300
         var s = snapshot([b], streakDay: "2026-01-01", atRisk: false)
-        XCTAssertNil(WidgetActions.next(step: .pages, for: b))
-        XCTAssertNil(WidgetActions.apply(step: .pages, to: b.id, in: &s))
+        XCTAssertNil(WidgetActions.next(step: .init(kind: .pages, amount: 10), for: b))
+        XCTAssertNil(WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s))
         XCTAssertEqual(s.reading.first?.percent, 98)
     }
 
@@ -144,5 +144,32 @@ final class WidgetLogTests: XCTestCase {
         let s = try WidgetStore.decoder.decode(WidgetSnapshot.self, from: Data(json.utf8))
         XCTAssertNil(s.rings)
         XCTAssertNil(s.reading.first?.totalPages)
+    }
+
+    func testChosenStepSizes() {
+        let b = book(percent: 0)
+        XCTAssertEqual(WidgetLogStep.step(for: b, pages: 25).label, "+25 pages")
+        var s = snapshot([b], streakDay: "2026-01-01", atRisk: false)
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 50), to: b.id, in: &s)
+        XCTAssertEqual(log?.page, 50)
+        XCTAssertEqual(s.lastLog?.text, "Logged 50 pages")
+    }
+
+    func testUndoPutsEverythingBack() {
+        let first = book(percent: 10)
+        let b = book(percent: 50)
+        let today = WidgetSnapshot.Streak.dayFormatter.string(from: Date())
+        let original = snapshot([first, b], streakDay: today, atRisk: true)
+        var s = original
+        let log = WidgetActions.apply(step: .init(kind: .pages, amount: 10), to: b.id, in: &s)!
+        XCTAssertNotEqual(s.reading, original.reading)
+        let undone = WidgetActions.undo(log.id, in: &s)
+        XCTAssertNotNil(undone)
+        XCTAssertEqual(s.reading, original.reading)
+        XCTAssertEqual(s.streak, original.streak)
+        XCTAssertEqual(s.rings, original.rings)
+        XCTAssertNil(s.lastLog)
+        // A second undo of the same log does nothing.
+        XCTAssertNil(WidgetActions.undo(log.id, in: &s))
     }
 }

@@ -52,6 +52,10 @@ enum WidgetSync {
             finished.append(.init(title: entry.book.title, tint: await tint(for: entry, coverFile: nil)))
         }
         var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished)
+        // Keep a recent widget log's Undo on the widget.
+        if let last = WidgetStore.read()?.lastLog, Date().timeIntervalSince(last.at) < WidgetActions.undoWindow {
+            snapshot.lastLog = last
+        }
         // Logs made from a widget that haven't reached the server yet stay visible.
         for log in WidgetStore.readPending() {
             if let i = snapshot.reading.firstIndex(where: { $0.id == log.shelfEntryId }), snapshot.reading[i].percent < log.percent {
@@ -67,6 +71,7 @@ enum WidgetSync {
     /// Saves widget logs with the signed-in client. Called once the user is signed in.
     static func connect(api: AuroraAPI) {
         WidgetActions.send = { log in try await api.logFromWidget(log) }
+        WidgetActions.remove = { id in try await api.deleteProgressEvent(id) }
     }
 
     // MARK: Cover tints
@@ -149,7 +154,8 @@ enum WidgetSync {
 
 extension AuroraAPI {
     /// Saves a log made from a widget's + button, as if it was logged by hand.
-    func logFromWidget(_ log: WidgetLog) async throws {
+    /// Returns the new row's id, so the widget's Undo can delete it.
+    func logFromWidget(_ log: WidgetLog) async throws -> Int? {
         struct Event: Encodable {
             let user_book_id: UUID
             let format: String
@@ -159,12 +165,17 @@ extension AuroraAPI {
             let source: String
             let created_at: Date
         }
-        try await client
+        struct Row: Decodable { let id: Int }
+        let row: Row = try await client
             .from("progress_events")
             .insert(Event(
                 user_book_id: log.shelfEntryId, format: log.format, percent: min(100, max(0, log.percent)),
                 page: log.page, position_seconds: log.positionSeconds, source: "manual", created_at: log.createdAt
             ))
+            .select("id")
+            .single()
             .execute()
+            .value
+        return row.id
     }
 }

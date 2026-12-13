@@ -7,6 +7,15 @@ struct SnapshotEntry: TimelineEntry {
     let snapshot: WidgetSnapshot?
     /// The book picked in the widget's settings (Continue reading only). Nil means "current book".
     var selectedBookId: UUID?
+    /// How much one tap of + adds (Continue reading's settings).
+    var pagesPerTap = 10
+    var minutesPerTap = 15
+
+    /// The last widget log, while its Undo is still offered.
+    var undo: WidgetSnapshot.LastLog? {
+        guard let last = snapshot?.lastLog, date < last.at.addingTimeInterval(WidgetActions.undoWindow) else { return nil }
+        return last
+    }
 
     var book: WidgetSnapshot.Book? { snapshot?.book(id: selectedBookId) }
     var otherBooks: [WidgetSnapshot.Book] { (snapshot?.reading ?? []).filter { $0.id != book?.id } }
@@ -24,9 +33,17 @@ enum WidgetTimes {
         return [now] + next
     }
 
-    static func timeline(selectedBookId: UUID? = nil) -> Timeline<SnapshotEntry> {
+    static func timeline(selectedBookId: UUID? = nil, pagesPerTap: Int = 10, minutesPerTap: Int = 15) -> Timeline<SnapshotEntry> {
         let snapshot = WidgetStore.read()
-        let entries = dates().map { SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId) }
+        var times = dates()
+        // Take "Logged 10 pages · Undo" down when its time is up.
+        if let last = snapshot?.lastLog {
+            let end = last.at.addingTimeInterval(WidgetActions.undoWindow)
+            if end > times[0] { times.append(end) }
+        }
+        let entries = times.sorted().map {
+            SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId, pagesPerTap: pagesPerTap, minutesPerTap: minutesPerTap)
+        }
         return Timeline(entries: entries, policy: .atEnd)
     }
 }
@@ -56,11 +73,12 @@ struct ReadingProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: SelectBookIntent, in context: Context) async -> SnapshotEntry {
         let snapshot = WidgetStore.read()
         let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
-        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id)
+        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id,
+                             pagesPerTap: configuration.pages.rawValue, minutesPerTap: configuration.minutes.rawValue)
     }
 
     func timeline(for configuration: SelectBookIntent, in context: Context) async -> Timeline<SnapshotEntry> {
-        WidgetTimes.timeline(selectedBookId: configuration.book?.id)
+        WidgetTimes.timeline(selectedBookId: configuration.book?.id, pagesPerTap: configuration.pages.rawValue, minutesPerTap: configuration.minutes.rawValue)
     }
 }
 
@@ -72,6 +90,30 @@ struct SelectBookIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "Book")
     var book: BookEntity?
+
+    @Parameter(title: "Pages per tap", default: .ten)
+    var pages: PagesPerTap
+
+    @Parameter(title: "Minutes per tap (audiobooks)", default: .fifteen)
+    var minutes: MinutesPerTap
+}
+
+enum PagesPerTap: Int, AppEnum {
+    case ten = 10, twentyFive = 25, fifty = 50
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Pages per tap"
+    static var caseDisplayRepresentations: [PagesPerTap: DisplayRepresentation] = [
+        .ten: "10 pages", .twentyFive: "25 pages", .fifty: "50 pages",
+    ]
+}
+
+enum MinutesPerTap: Int, AppEnum {
+    case fifteen = 15, thirty = 30
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Minutes per tap"
+    static var caseDisplayRepresentations: [MinutesPerTap: DisplayRepresentation] = [
+        .fifteen: "15 minutes", .thirty: "30 minutes",
+    ]
 }
 
 struct BookEntity: AppEntity {

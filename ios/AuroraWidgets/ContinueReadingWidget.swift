@@ -44,7 +44,7 @@ struct ContinueReadingView: View {
             HStack(alignment: .top) {
                 WidgetCover(book: book, width: 54)
                 Spacer(minLength: 4)
-                LogButton(book: book, compact: true)
+                LogButton(book: book, entry: entry, compact: true)
             }
             Spacer(minLength: 6)
             Text(book.title)
@@ -87,7 +87,7 @@ struct ContinueReadingView: View {
                     ForEach(entry.otherBooks.prefix(3)) { other in
                         HStack(spacing: 10) {
                             Link(destination: AuroraLink.book(other.bookId)) { row(other) }
-                            LogButton(book: other, compact: true)
+                            LogButton(book: other, entry: entry, compact: true)
                         }
                     }
                 }
@@ -127,18 +127,25 @@ struct ContinueReadingView: View {
             .font(.system(size: 11))
             AuroraBar(percent: book.percent).padding(.top, 2)
             HStack(spacing: 6) {
-                LogButton(book: book)
-                Link(destination: AuroraLink.book(book.bookId)) {
-                    Text("Log…")
-                        .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 12)
-                        .frame(height: 28)
-                        .background(Capsule().fill(Color.white.opacity(0.14)))
+                LogButton(book: book, entry: entry)
+                if entry.undo?.entryId != book.id {
+                    logMore(book)
                 }
             }
             .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Opens the book's page in the app, for an exact page or time.
+    private func logMore(_ book: WidgetSnapshot.Book) -> some View {
+        Link(destination: AuroraLink.book(book.bookId)) {
+            Text("Log…")
+                .font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 12)
+                .frame(height: 28)
+                .background(Capsule().fill(Color.white.opacity(0.14)))
+        }
     }
 
     private func row(_ book: WidgetSnapshot.Book) -> some View {
