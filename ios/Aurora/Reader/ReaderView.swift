@@ -201,11 +201,16 @@ struct ReaderView: View {
                 bookCover = .opening
             }
         } else if now == .folded, was == .unfolded, bookCover == nil, isReady {
-            showsChrome = false
-            model.isBookClosed = true
-            let sitting = model.flush()
-            withAnimation(.easeInOut(duration: 0.25)) { bookCover = .closed(sitting) }
+            closeToCover()
         }
+    }
+
+    /// Closes the book onto its cover, saving the place and the sitting, as folding does.
+    private func closeToCover() {
+        withAnimation(.easeInOut(duration: 0.2)) { showsChrome = false }
+        model.isBookClosed = true
+        let sitting = model.flush()
+        withAnimation(.easeInOut(duration: 0.25)) { bookCover = .closed(sitting) }
     }
 
     /// "Read here": keep reading on the folded screen.
@@ -542,6 +547,10 @@ struct ReaderView: View {
         }
         toolButton("list.bullet", label: "Contents, bookmarks and words", vertical: vertical) { showsContents = true }
         toolButton("textformat.size", label: "Themes and settings", vertical: vertical) { showsSettings = true }
+        // Book mode: close the book onto its cover (folded, after "Read here").
+        if fold == .folded, model.preferences.bookMode {
+            toolButton("book.closed", label: "Close to the cover", vertical: vertical) { closeToCover() }
+        }
         if model.canSetPlace {
             toolButton("mappin.and.ellipse", label: "Set my place here", vertical: vertical) {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()

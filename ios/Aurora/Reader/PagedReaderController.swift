@@ -431,17 +431,15 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         pager.view.layoutIfNeeded()
         for page in [shown.first, shown.last] where page.ref.chapter == position.index {
             guard let line = page.lineRect(atCanonical: position.offset) else { continue }
-            let frame = page.view.convert(line, to: view).insetBy(dx: -8, dy: -2)
+            // A short bar in the margin beside the line, not a wash over the text, which
+            // looked like a text selection.
+            let lineFrame = page.view.convert(line, to: view)
+            let frame = CGRect(x: lineFrame.minX - 12, y: lineFrame.minY + 1, width: 4, height: max(8, lineFrame.height - 2))
             guard view.bounds.intersects(frame) else { continue }
             let marker = UIView(frame: frame)
             marker.isUserInteractionEnabled = false
-            let accent = Self.placeMarkerColour(dark: theme.isDark)
-            marker.backgroundColor = accent.withAlphaComponent(theme.isDark ? 0.22 : 0.2)
-            marker.layer.cornerRadius = 4
-            let bar = UIView(frame: CGRect(x: 0, y: 0, width: 3, height: frame.height))
-            bar.backgroundColor = accent
-            bar.layer.cornerRadius = 1.5
-            marker.addSubview(bar)
+            marker.backgroundColor = Self.placeMarkerColour(dark: theme.isDark)
+            marker.layer.cornerRadius = 2
             marker.alpha = 0
             view.insertSubview(marker, aboveSubview: pager.view)
             placeMarker = marker
