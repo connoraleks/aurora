@@ -12,6 +12,7 @@ import SwiftUI
 ///   account: the photo button's sheet today: your profile at the root, gear menu top right
 ///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
 ///            (one big day, two small ones, nothing today, behind on a yearly goal)
+///   comic:   opens a comic and steps through it by itself (ComicHarness.swift)
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -43,6 +44,8 @@ struct LayoutHarnessView: View {
             ThemeHarness()
         } else if mode == "week" {
             WeekHarness()
+        } else if mode == "comic" {
+            ComicHarnessView()
         } else {
             sheetHarness
         }

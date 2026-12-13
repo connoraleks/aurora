@@ -59,13 +59,26 @@ final class ComicPageCache: @unchecked Sendable {
         }
     }
 
-    /// Decodes neighbours ahead of time so turning the page shows them at once.
-    func prefetch(pages: [Int], maxPixels: Int, crop: Bool) {
+    /// Decodes neighbours ahead of time so turning the page shows them at once. In Panel
+    /// View (`panelsRightToLeft` set) it finds their panels too, so a page can arrive
+    /// already on its first panel.
+    func prefetch(pages: [Int], maxPixels: Int, crop: Bool, panelsRightToLeft: Bool? = nil) {
         for page in pages where page >= 0 && page < document.pageCount {
             let key = "\(page)-\(maxPixels)-\(crop)" as NSString
-            guard cache.object(forKey: key) == nil else { continue }
+            let needsImage = cache.object(forKey: key) == nil
+            let panelKey = panelsRightToLeft.map { "\(page)-\(crop)-\($0)" as NSString }
+            let needsPanels = panelKey.map { panelCache.object(forKey: $0) == nil } ?? false
+            guard needsImage || needsPanels else { continue }
             queue.async { [self] in
-                if let image = decode(page: page, maxPixels: maxPixels, crop: crop) { cache.setObject(image, forKey: key, cost: Self.cost(of: image)) }
+                var image = cache.object(forKey: key)
+                if image == nil, let decoded = decode(page: page, maxPixels: maxPixels, crop: crop) {
+                    cache.setObject(decoded, forKey: key, cost: Self.cost(of: decoded))
+                    image = decoded
+                }
+                if needsPanels, let panelKey, let panelsRightToLeft, let cg = image?.cgImage {
+                    let found = ComicPanels.detect(in: cg, rightToLeft: panelsRightToLeft)
+                    panelCache.setObject(found.map { NSValue(cgRect: $0) } as NSArray, forKey: panelKey)
+                }
             }
         }
     }
@@ -168,6 +181,9 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
         tap.require(toFail: doubleTap)
         tap.delegate = self
         view.addGestureRecognizer(tap)
+        #if DEBUG
+        observeHarness()
+        #endif
     }
 
     /// Taps on the Next Up card are the card's own.
@@ -246,7 +262,7 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
 
     private func prefetch(around index: Int) {
         let nearby = [index + 1, index + 2, index - 1].filter(spreads.indices.contains).flatMap { spreads[$0] }
-        cache.prefetch(pages: nearby, maxPixels: maxPixels, crop: crop)
+        cache.prefetch(pages: nearby, maxPixels: maxPixels, crop: crop, panelsRightToLeft: guided ? rightToLeft : nil)
     }
 
     // The pager's "after" is to the right; in a right-to-left comic that's the page before.
@@ -347,6 +363,12 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
     private let arrival: ComicPanelArrival?
     private var panels: [CGRect] = []
     private var panelIndex: Int?
+    /// Zoomed onto `panelIndex` (not stepped back out to the whole page).
+    private var onPanel = false
+    /// The panel to open on once the page is on screen at its real size.
+    private var pendingPanel: Int?
+    /// The size the page was last laid out for, to redo a panel's zoom after a rotation.
+    private var laidOutSize: CGSize = .zero
     /// Darkens everything but the panel being read.
     private let dim = CAShapeLayer()
 
@@ -368,6 +390,9 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
     var isZoomed: Bool { scrollView.zoomScale > scrollView.minimumZoomScale + 0.01 }
     /// Showing one of the page's panels (Panel View found some).
     var isOnPanel: Bool { panelIndex != nil }
+
+    /// How long moving between panels takes.
+    private static let panelDuration: TimeInterval = 0.32
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -411,10 +436,27 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
         }
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        if pendingPanel != nil { view.setNeedsLayout() }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard scrollView.zoomScale == 1 else { return }
-        layoutPages()
+        let size = scrollView.bounds.size
+        let resized = size != laidOutSize
+        if scrollView.zoomScale == 1 || (resized && onPanel) {
+            // A rotation or fold while on a panel: lay the page out again, then zoom back in.
+            if scrollView.zoomScale != 1 { scrollView.zoomScale = 1 }
+            layoutPages()
+            laidOutSize = size
+            if resized, onPanel, let panelIndex { showPanel(panelIndex, animated: false) }
+        }
+        // Arrive already on the first (or last) panel rather than zooming in after the turn.
+        if let pending = pendingPanel, view.window != nil, size.width > 0, size.height > 0 {
+            pendingPanel = nil
+            showPanel(pending, animated: false)
+        }
     }
 
     /// Fits the pages to the screen at the same height, side by side, centred.
@@ -447,6 +489,10 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
     }
 
     private func centre() {
+        if onPanel, let panelIndex, let placement = placement(ofPanel: panelIndex, scale: scrollView.zoomScale) {
+            scrollView.contentInset = placement.inset
+            return
+        }
         let bounds = scrollView.bounds.size
         let size = scrollView.contentSize
         scrollView.contentInset = UIEdgeInsets(
@@ -461,16 +507,40 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) { centre() }
 
+    /// Pinched all the way out: back to the whole page, as a double tap does.
+    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        guard onPanel, scale <= scrollView.minimumZoomScale + 0.01 else { return }
+        onPanel = false
+        setDim(nil, animated: true)
+        centre()
+    }
+
     // MARK: - Panel View
 
     private func findPanels(in image: UIImage, page: Int) {
         guard let arrival, pages.count == 1 else { return }
+        #if DEBUG
+        let began = Date()
+        #endif
         cache.panels(in: image, page: page, crop: crop, rightToLeft: rightToLeft) { [weak self] found in
-            guard let self, !found.isEmpty, panelIndex == nil else { return }
+            #if DEBUG
+            if let self {
+                let ms = Int(Date().timeIntervalSince(began) * 1000)
+                ComicHarness.log("page \(page + 1): \(found.count) panels in \(ms) ms, inWindow=\(view.window != nil) bounds=\(Int(scrollView.bounds.width))x\(Int(scrollView.bounds.height))")
+            }
+            #endif
+            guard let self, !found.isEmpty, panels.isEmpty else { return }
             panels = found
-            // The page has to be laid out at its real shape before zooming onto part of it.
-            view.layoutIfNeeded()
-            showPanel(arrival == .first ? 0 : found.count - 1, animated: !UIAccessibility.isReduceMotionEnabled)
+            let first = arrival == .first ? 0 : found.count - 1
+            if view.window != nil, scrollView.bounds.width > 0 {
+                // Found after the page came on screen: zoom in from the whole page.
+                view.layoutIfNeeded()
+                showPanel(first, animated: !UIAccessibility.isReduceMotionEnabled)
+            } else {
+                // Found ahead of time: open on the panel once the page has its real size.
+                pendingPanel = first
+                view.setNeedsLayout()
+            }
         }
     }
 
@@ -487,36 +557,95 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
     private func showPanel(_ index: Int, animated: Bool) {
         let size = content.bounds.size
         let bounds = scrollView.bounds.size
-        guard panels.indices.contains(index), size.width > 0, size.height > 0, bounds.width > 0, bounds.height > 0 else { return }
-        panelIndex = index
-        let unit = panels[index]
-        let panel = CGRect(x: unit.minX * size.width, y: unit.minY * size.height, width: unit.width * size.width, height: unit.height * size.height)
-
-        let path = UIBezierPath(rect: CGRect(origin: .zero, size: size).insetBy(dx: -2000, dy: -2000))
-        path.append(UIBezierPath(rect: panel))
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        dim.frame = CGRect(origin: .zero, size: size)
-        dim.path = path.cgPath
-        CATransaction.commit()
-
-        // Fill the screen with the panel, a little air around it, centred.
+        guard panels.indices.contains(index), size.width > 0, size.height > 0, bounds.width > 0, bounds.height > 0 else {
+            #if DEBUG
+            ComicHarness.log("WARN page \(pages.map { $0 + 1 }): panel \(index + 1) not shown, content=\(Int(size.width))x\(Int(size.height)) bounds=\(Int(bounds.width))x\(Int(bounds.height))")
+            #endif
+            return
+        }
+        let panel = rect(ofPanel: index)
+        // Fill the screen with the panel, a little air around it.
         let margin: CGFloat = 10
         let fit = min((bounds.width - 2 * margin) / panel.width, (bounds.height - 2 * margin) / panel.height)
         let scale = min(scrollView.maximumZoomScale, max(scrollView.minimumZoomScale, fit))
-        let visible = CGSize(width: bounds.width / scale, height: bounds.height / scale)
-        let target = CGRect(x: panel.midX - visible.width / 2, y: panel.midY - visible.height / 2, width: visible.width, height: visible.height)
-        scrollView.zoom(to: target, animated: animated)
+        guard let placement = placement(ofPanel: index, scale: scale) else { return }
+
+        panelIndex = index
+        onPanel = true
+        let hole = UIBezierPath(rect: CGRect(origin: .zero, size: size).insetBy(dx: -2000, dy: -2000))
+        hole.append(UIBezierPath(rect: panel))
+        setDim(hole.cgPath, animated: animated)
+
+        // Centred on screen, even a panel at the page's edge: the scroll view's insets
+        // make room past the edge, and the dim covers that side anyway.
+        let move = { [self] in
+            scrollView.zoomScale = scale
+            centre()
+            scrollView.contentOffset = placement.offset
+        }
+        if animated {
+            UIView.animate(withDuration: Self.panelDuration, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction], animations: move)
+        } else {
+            move()
+        }
+    }
+
+    /// A panel in the page's own (unzoomed) coordinates.
+    private func rect(ofPanel index: Int) -> CGRect {
+        let size = content.bounds.size
+        let unit = panels[index]
+        return CGRect(x: unit.minX * size.width, y: unit.minY * size.height, width: unit.width * size.width, height: unit.height * size.height)
+    }
+
+    /// The insets and scroll position that put a panel in the middle of the screen at `scale`.
+    private func placement(ofPanel index: Int, scale: CGFloat) -> (inset: UIEdgeInsets, offset: CGPoint)? {
+        guard panels.indices.contains(index), scale > 0 else { return nil }
+        let bounds = scrollView.bounds.size
+        let page = CGSize(width: content.bounds.width * scale, height: content.bounds.height * scale)
+        let panel = rect(ofPanel: index)
+        let centre = CGPoint(x: panel.midX * scale, y: panel.midY * scale)
+        let inset = UIEdgeInsets(
+            top: max(0, bounds.height / 2 - centre.y),
+            left: max(0, bounds.width / 2 - centre.x),
+            bottom: max(0, centre.y + bounds.height / 2 - page.height),
+            right: max(0, centre.x + bounds.width / 2 - page.width)
+        )
+        return (inset, CGPoint(x: centre.x - bounds.width / 2, y: centre.y - bounds.height / 2))
+    }
+
+    /// The dark surround moves with the zoom instead of jumping ahead of it.
+    private func setDim(_ path: CGPath?, animated: Bool) {
+        let size = content.bounds.size
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dim.frame = CGRect(origin: .zero, size: size)
+        if animated {
+            if let path, let old = dim.path {
+                let move = CABasicAnimation(keyPath: "path")
+                move.fromValue = old
+                move.toValue = path
+                move.duration = Self.panelDuration
+                move.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                dim.add(move, forKey: "path")
+            } else {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = path == nil ? 1 : 0
+                fade.toValue = path == nil ? 0 : 1
+                fade.duration = Self.panelDuration
+                dim.add(fade, forKey: "opacity")
+            }
+        }
+        dim.path = path
+        CATransaction.commit()
     }
 
     /// Back to the whole page (a double tap in Panel View); the next step carries on
     /// from the panel that was showing.
     private func showWholePage() {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        dim.path = nil
-        CATransaction.commit()
+        onPanel = false
+        setDim(nil, animated: true)
         scrollView.setZoomScale(1, animated: true)
+        centre()
     }
 
     func toggleZoom(at point: CGPoint) {
@@ -530,3 +659,78 @@ final class ComicSpreadController: UIViewController, UIScrollViewDelegate {
         scrollView.zoom(to: CGRect(x: inContent.x - size.width / 2, y: inContent.y - size.height / 2, width: size.width, height: size.height), animated: true)
     }
 }
+
+#if DEBUG
+// MARK: - Harness (ComicHarness.swift)
+
+extension ComicPagesController {
+    fileprivate func observeHarness() {
+        guard ComicHarness.isActive else { return }
+        let center = NotificationCenter.default
+        _ = center.addObserver(forName: ComicHarness.step, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.step(forward: true) }
+        }
+        _ = center.addObserver(forName: ComicHarness.report, object: nil, queue: .main) { [weak self] note in
+            let step = note.object as? Int ?? -1
+            MainActor.assumeIsolated { self?.harnessReport(step: step) }
+        }
+    }
+
+    private func harnessReport(step: Int) {
+        guard let page = pager.viewControllers?.first as? ComicSpreadController else {
+            ComicHarness.log("step \(step) slot=\(current) (not a page)")
+            return
+        }
+        let state = page.harnessState()
+        ComicHarness.log("step \(step) spread=\(current + 1) \(state.line)")
+        for warning in state.warnings {
+            ComicHarness.log("WARN step \(step) pages=\(page.harnessPages): \(warning)")
+        }
+    }
+}
+
+extension ComicSpreadController {
+    var harnessPages: [Int] { pages.map { $0 + 1 } }
+
+    /// What's on screen, and anything about it that looks wrong.
+    fileprivate func harnessState() -> (line: String, warnings: [String]) {
+        func f(_ rect: CGRect) -> String { String(format: "(%.0f,%.0f %.0fx%.0f)", rect.minX, rect.minY, rect.width, rect.height) }
+        var parts = [
+            "pages=\(harnessPages)",
+            "loaded=\(images.allSatisfy { $0 != nil })",
+            "panels=\(panels.count)",
+            "panel=\(panelIndex.map { String($0 + 1) } ?? "-")\(onPanel ? "" : " (whole page)")",
+            String(format: "zoom=%.2f offset=(%.0f,%.0f) inset=(%.0f,%.0f)", scrollView.zoomScale,
+                   scrollView.contentOffset.x, scrollView.contentOffset.y, scrollView.contentInset.top, scrollView.contentInset.left),
+            "content=\(f(content.frame))",
+        ]
+        var warnings: [String] = []
+        if arrival != nil, pages.count == 1, !panels.isEmpty, panelIndex == nil {
+            warnings.append("page has \(panels.count) panels but none is showing")
+        }
+        if onPanel, let index = panelIndex, panels.indices.contains(index) {
+            let size = content.bounds.size
+            let onScreen = content.convert(rect(ofPanel: index), to: view)
+            let visible = onScreen.intersection(view.bounds)
+            let shown = visible.isNull ? 0 : (visible.width * visible.height) / max(1, onScreen.width * onScreen.height)
+            let fill = max(onScreen.width / view.bounds.width, onScreen.height / view.bounds.height)
+            let offCentre = CGPoint(x: onScreen.midX - view.bounds.midX, y: onScreen.midY - view.bounds.midY)
+            parts.append("panelOnScreen=\(f(onScreen))")
+            parts.append(String(format: "shown=%.2f fill=%.2f offCentre=(%.0f,%.0f)", shown, fill, offCentre.x, offCentre.y))
+            if shown < 0.97 { warnings.append(String(format: "panel %d cut off: %.0f%% on screen", index + 1, shown * 100)) }
+            if abs(offCentre.x) > 4 || abs(offCentre.y) > 4 {
+                warnings.append(String(format: "panel %d not centred: off by (%.0f, %.0f)", index + 1, offCentre.x, offCentre.y))
+            }
+            if fill < 0.6 { warnings.append(String(format: "panel %d only fills %.0f%% of the screen", index + 1, fill * 100)) }
+            if dim.path == nil { warnings.append("panel \(index + 1) showing without the dim") }
+            if let hole = dim.path?.boundingBoxOfPath, abs(hole.width - (size.width + 4000)) > 1 {
+                warnings.append("dim path looks wrong: \(f(hole))")
+            }
+        } else {
+            if isZoomed, arrival != nil { warnings.append("zoomed in with no panel chosen") }
+            if dim.path != nil { warnings.append("dim left on with no panel") }
+        }
+        return (parts.joined(separator: " "), warnings)
+    }
+}
+#endif
