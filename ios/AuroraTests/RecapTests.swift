@@ -597,6 +597,8 @@ final class StoryMatterTests: XCTestCase {
         XCTAssertFalse(StoryMatter.isStory(section("Also by Matt Dinniman", prose(900))))
         XCTAssertFalse(StoryMatter.isStory(section("Acknowledgments", prose(3_000))))
         XCTAssertTrue(StoryMatter.isStory(section("The Copy Room", prose(3_000))), "only whole titles or their openings count")
+        XCTAssertFalse(StoryMatter.isStory(section("Mailing List! Patreon! Reddit! Twitter! Spotify!?", prose(561))))
+        XCTAssertTrue(StoryMatter.isStory(section("The Newsletter", prose(30_000))), "a long chapter keeps its title")
     }
 
     func testALandmarkSaysWhatASectionIs() {
