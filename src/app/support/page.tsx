@@ -52,7 +52,10 @@ export default function SupportPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-2">Covers and descriptions belong to their publishers and authors.</p>
+        <p className="mt-2">
+          Covers and descriptions belong to their publishers and authors. Rights holders can ask for anything to be
+          removed: see <Link href="/terms" className="underline underline-offset-4">Copyright in the Terms of Use</Link>.
+        </p>
       </Section>
 
       <Section title="More">
