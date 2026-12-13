@@ -38,7 +38,7 @@ enum ShowcaseDriver {
         case "book-more":
             return [.wait(2.5), .scroll(600, 0.6)]
         case "book-end":
-            return [.wait(2.5), .scroll(1500, 0.8)]
+            return [.wait(2.5), .scroll(4000, 0.8)]
         default:
             return []
         }

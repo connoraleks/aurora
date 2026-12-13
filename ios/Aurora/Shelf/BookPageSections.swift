@@ -375,15 +375,18 @@ struct BookPeopleCard: View {
             if club.race.count > 1 {
                 BookRaceLine(rows: club.race, faces: faces, me: model.me)
             }
-            HStack(spacing: 8) {
+            // Side by side when both labels fit, else stacked ("Discussion · 3 new" is long).
+            BookButtonPair {
                 NavigationLink(value: ClubRoute.discussion(clubId: club.clubId, clubBookId: club.clubBookId)) {
                     Label(club.newComments > 0 ? "Discussion · \(club.newComments) new" : "Discussion", systemImage: "bubble.left")
+                        .fixedSize()
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.smallPill(selected: club.newComments > 0))
+            } second: {
                 if let meeting = club.meeting {
                     NavigationLink(value: ClubRoute.meeting(clubId: club.clubId, meetingId: meeting.id)) {
-                        Label("Meeting", systemImage: "calendar").frame(maxWidth: .infinity)
+                        Label("Meeting", systemImage: "calendar").fixedSize().frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.smallPill)
                 }

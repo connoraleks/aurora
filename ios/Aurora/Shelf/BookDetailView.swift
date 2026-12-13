@@ -41,6 +41,9 @@ struct BookDetailView: View {
                         .padding(.bottom, 40)
                         .frame(maxWidth: 1180)
                         .frame(maxWidth: .infinity)
+                } else {
+                    // An empty scroll view has no width to report, so the page would never appear.
+                    Color.clear.frame(maxWidth: .infinity).frame(height: 1)
                 }
             }
         }
