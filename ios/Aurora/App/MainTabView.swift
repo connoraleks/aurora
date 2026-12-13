@@ -99,16 +99,20 @@ struct MainTabView: View {
             case .friends:
                 selection = .friends
                 links.pending = nil
-            case .join:
-                // ClubsView opens the join sheet and clears the link.
+            case .join, .club:
+                // ClubsView opens the join sheet or pushes the club screen, and clears the link.
                 selection = .clubs
             case .book:
                 // HomeView opens the book and clears the link.
                 selection = .home
             case .notification(let path):
-                if AppNotification.destination(forPath: path) == .friends {
+                let destination = AppNotification.destination(forPath: path)
+                if destination == .friends {
                     selection = .friends
                     links.pending = nil
+                } else if case .some(.club(let route)) = destination {
+                    // Club screens open under the Clubs tab.
+                    links.pending = .club(route)
                 } else {
                     // HomeView pushes the screen and clears the link.
                     selection = .home

@@ -42,6 +42,9 @@ struct BookCoverView: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
+            // Tiny covers (lists, rows) show just the colour, as on the website; the title
+            // would only truncate to "…". The accessibility label still carries it.
+            if (width ?? .infinity) >= 60 {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(Theme.display(15))
@@ -56,6 +59,7 @@ struct BookCoverView: View {
                 }
             }
             .padding(10)
+            }
         }
     }
 }
