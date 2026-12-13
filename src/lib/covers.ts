@@ -181,7 +181,15 @@ const KEEP = /^https:\/\/assets\.hardcover\.app\//;
  * yet. Runs as the reader (refresh_book_cover checks they read the book). Returns how many
  * books were looked at and how many covers changed.
  */
-export async function refreshShelfCovers(supabase: SupabaseClient, userId: string, lang: string, limit = 6): Promise<{ checked: number; updated: number }> {
+export async function refreshShelfCovers(
+  supabase: SupabaseClient,
+  userId: string,
+  lang: string,
+  limit = 6,
+  /** Stop starting new books after this long, so the request ends before its time limit. */
+  budgetMs = 20_000,
+): Promise<{ checked: number; updated: number; more: boolean }> {
+  const started = Date.now();
   const { data } = await supabase
     .from("user_books")
     .select("book:books!inner(id, title, authors, isbn13, open_library_id, cover_url, cover_checked_at)")
@@ -194,7 +202,12 @@ export async function refreshShelfCovers(supabase: SupabaseClient, userId: strin
   // One book at a time: Open Library throttles bursts (each book is three requests), and a
   // throttled request leaves the book unchecked, so a burst left whole imports without covers.
   const results: boolean[] = [];
+  let stopped = false;
   for (const book of books) {
+    if (Date.now() - started > budgetMs) {
+      stopped = true;
+      break;
+    }
     const outcome = await (async () => {
       try {
         let pick: AutoPick = { coverUrl: null, workId: null, title: null };
@@ -221,14 +234,16 @@ export async function refreshShelfCovers(supabase: SupabaseClient, userId: strin
     if (outcome === "throttled") break;
     results.push(outcome);
   }
-  return { checked: results.length, updated: results.filter(Boolean).length };
+  // More to do: the batch was full, or time ran out before the end of it.
+  const more = stopped || books.length === limit;
+  return { checked: results.length, updated: results.filter(Boolean).length, more };
 }
 
 /**
  * From a page: once the response is sent, fix a few unchecked covers on the viewer's
  * shelf, so existing books repair themselves and new ones are checked soon after adding.
  */
-export async function scheduleCoverRefresh(supabase: SupabaseClient, userId: string | null | undefined, limit = 6) {
+export async function scheduleCoverRefresh(supabase: SupabaseClient, userId: string | null | undefined, limit = 30) {
   if (!userId) return;
   const lang = preferredLanguage((await headers()).get("accept-language"));
   // Cookies can't be read once the response is gone, so carry the access token over.

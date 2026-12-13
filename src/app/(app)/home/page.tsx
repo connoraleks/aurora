@@ -24,6 +24,9 @@ import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 
+// Room for the cover check that runs after the page is sent (see scheduleCoverRefresh).
+export const maxDuration = 60;
+
 export const metadata: Metadata = { title: "Home" };
 
 function partOfDay(timeZone: string, now = new Date()) {
