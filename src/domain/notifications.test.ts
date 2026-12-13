@@ -21,6 +21,28 @@ describe("describeNotification", () => {
     expect(n.title).toBe("🎉 Ana cheered your Doorstopper stamp");
   });
 
+  it("tells both sides of a duel", () => {
+    const challenge = describeNotification({ ...base, club_id: null, kind: "duel_challenge", data: { actor_name: "Sam", metric: "days", length_days: 14 } });
+    expect(challenge.title).toBe("Sam challenged you to a duel");
+    expect(challenge.body).toBe("Most days read in two weeks. Accept or decline in Friends.");
+    expect(challenge.href).toBe("/friends/league");
+    const accepted = describeNotification({ ...base, club_id: null, kind: "duel_accepted", data: { actor_name: "Sam", metric: "finish", book_title: "Dune" } });
+    expect(accepted.body).toBe("First to finish Dune. It starts now.");
+    const lost = describeNotification({ ...base, club_id: null, kind: "duel_result", data: { actor_name: "Sam", result: "lost" } });
+    expect(lost.title).toBe("Your duel with Sam is over");
+    expect(lost.body).toBe("Sam took this one. Rematch?");
+    expect(describeNotification({ ...base, club_id: null, kind: "duel_result", data: { actor_name: "Sam", result: "won" } }).title).toBe("You won your duel with Sam");
+    expect(categoryOf("duel_challenge")).toBe("friends");
+  });
+
+  it("says which quest a club completed", () => {
+    const n = describeNotification({ ...base, kind: "club_quest", data: { club_name: "Night Owls", quest_kind: "pages", target: 900, month: "2026-12-01" } });
+    expect(n.title).toBe("Night Owls completed a quest");
+    expect(n.body).toBe("Read 900 pages together in December");
+    expect(n.href).toBe("/clubs/c1");
+    expect(categoryOf("club_quest")).toBe("clubs");
+  });
+
   it("masks strong language when the reader filters it", () => {
     const n = { ...base, kind: "reply", data: { actor_name: "Ana", book_title: "Dune", snippet: "holy shit" } };
     expect(describeNotification(n, { filterProfanity: true }).body).toBe("holy s•••");

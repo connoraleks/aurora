@@ -90,6 +90,9 @@ struct MainTabView: View {
             case .friends:
                 selection = .friends
                 links.pending = nil
+            case .league:
+                // FriendsView pushes the league page and clears the link.
+                selection = .friends
             case .join, .club:
                 // ClubsView opens the join sheet or pushes the club screen, and clears the link.
                 selection = .clubs
@@ -101,6 +104,8 @@ struct MainTabView: View {
                 if destination == .friends {
                     selection = .friends
                     links.pending = nil
+                } else if destination == .league {
+                    links.pending = .league
                 } else if destination == .clubs {
                     selection = .clubs
                     links.pending = nil

@@ -12,6 +12,8 @@ struct ClubView: View {
     @State private var progress: [MemberProgress] = []
     @State private var race: [RaceRow] = []
     @State private var board: [BoardRow] = []
+    /// Running quests (bars under this book) and completed ones (seals under the name).
+    @State private var quests: [QuestRow] = []
     @State private var readingIds: Set<UUID> = []
     @State private var polls: [Poll] = []
     @State private var openRound: BookRound?
@@ -113,6 +115,7 @@ struct ClubView: View {
                 if let d = club.description, !d.isEmpty {
                     Text(d).foregroundStyle(Theme.inkMuted)
                 }
+                ClubSeals(quests: quests)
             }
             .padding(.top, 4)
 
@@ -136,6 +139,7 @@ struct ClubView: View {
                 } else {
                     EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
                 }
+                ClubQuestBars(quests: quests)
             }
         }
     }
@@ -397,6 +401,7 @@ struct ClubView: View {
             async let wishlistsTask: [ClubWishlistShare] = api.clubWishlists(clubId: clubId)
             async let boardTask: [BoardRow] = api.clubLeaderboard(clubId: clubId)
             async let readingTask: [ReadingNow] = api.readingNow(userIds: detail.members.map(\.userId))
+            async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
             if let current = detail.current {
                 progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
                 race = (try? await api.clubRace(clubBookId: current.id)) ?? []
@@ -405,6 +410,7 @@ struct ClubView: View {
                 race = []
             }
             board = (try? await boardTask) ?? []
+            quests = (try? await questsTask) ?? []
             readingIds = Set(((try? await readingTask) ?? []).map(\.user.id))
             polls = (try? await pollsTask) ?? []
             openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }

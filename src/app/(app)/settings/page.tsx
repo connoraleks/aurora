@@ -9,10 +9,11 @@ import { hasPassword } from "@/domain/auth";
 import { notifyPrefs } from "@/domain/notifications";
 import { DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
 import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } from "@/lib/data";
+import { getLeagueJoined } from "@/lib/competition";
 import { getNotifySettings } from "@/lib/notifications";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { DeleteAccount } from "./delete-account";
-import { AppearanceSettings, PrivacySettings, ReadingSettings } from "./preferences";
+import { AppearanceSettings, LeagueSetting, PrivacySettings, ReadingSettings } from "./preferences";
 import { NotificationSettings } from "./notification-settings";
 import { ProfileForm } from "./profile-form";
 
@@ -30,13 +31,14 @@ const SECTIONS = [
 ] as const;
 
 export default async function SettingsPage() {
-  const [profile, settings, viewer, notify, operator, openReports] = await Promise.all([
+  const [profile, settings, viewer, notify, operator, openReports, leagueJoined] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getViewer(),
     getNotifySettings(),
     isOperator(),
     countOperatorOpenReports(),
+    getLeagueJoined(),
   ]);
   if (!profile || !viewer) return null;
 
@@ -119,6 +121,9 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardBody>
           <PrivacySettings initial={settings} />
+          <div className="mt-6 border-t border-line pt-6">
+            <LeagueSetting initial={leagueJoined} />
+          </div>
         </CardBody>
       </Card>
 

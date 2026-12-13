@@ -47,6 +47,8 @@ struct WhatsNewItem: Decodable, Hashable {
         case "import": .importBooks
         case "find-book": .findBook
         case "clubs": .clubs
+        case "friends": .friends
+        case "league": .league
         case "stats": .stats
         default: nil
         }
