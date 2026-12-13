@@ -122,7 +122,7 @@ final class ComicReaderModel {
     var showsTwoUp: Bool {
         // Panel by panel is one page at a time.
         if preferences.panelView { return false }
-        switch preferences.spreadMode {
+        return switch preferences.spreadMode {
         case .single: false
         case .double: true
         case .auto: ComicLayout.prefersTwoUp(viewSize: viewSize)
