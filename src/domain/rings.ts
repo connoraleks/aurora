@@ -53,7 +53,14 @@ export function dailyRings(
   const milestone = nextMilestone(streak.current);
   return [
     ring("today", "Today", todayEffort, goal, `${Math.min(todayEffort, 9999)} of ${goal} pages`),
-    ring("week", "This week", readDays, WEEK_DAYS_GOAL, `${readDays} of ${WEEK_DAYS_GOAL} days`),
+    // Past the goal, "6 of 5 days" reads like a mistake: just say how many.
+    ring(
+      "week",
+      "This week",
+      readDays,
+      WEEK_DAYS_GOAL,
+      readDays > WEEK_DAYS_GOAL ? `${readDays} days` : `${readDays} of ${WEEK_DAYS_GOAL} days`,
+    ),
     ring("streak", "Streak", streak.current, milestone, `${streak.current} of ${milestone} days`),
   ];
 }

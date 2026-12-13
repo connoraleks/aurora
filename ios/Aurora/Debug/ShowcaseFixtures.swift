@@ -337,7 +337,7 @@ enum ShowcaseFixtures {
             ],
             "rings": [
                 ["key": "today", "label": "Today", "value": 22, "target": 30, "fraction": 0.73, "closed": false, "caption": "22 of 30 pages"],
-                ["key": "week", "label": "This week", "value": 5, "target": 5, "fraction": 1.0, "closed": true, "caption": "5 of 5 days"],
+                ["key": "week", "label": "This week", "value": 6, "target": 5, "fraction": 1.0, "closed": true, "caption": "6 days"],
                 ["key": "streak", "label": "Streak", "value": 12, "target": 14, "fraction": 0.86, "closed": false, "caption": "12 days"],
             ],
             "dailyGoal": 30,
