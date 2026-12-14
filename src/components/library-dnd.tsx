@@ -8,6 +8,7 @@ import {
   reorderLibraryAction,
   reorderShelfBooksAction,
   reorderShelvesAction,
+  reorderStackAction,
   stackBooksAction,
   toggleShelfBookAction,
 } from "@/app/(app)/shelf/actions";
@@ -19,7 +20,8 @@ import { cn } from "@/lib/cn";
  * app (ios/Aurora/Shelf/BookDrag.swift, BookMenu.swift): drag a cover onto a shelf pill
  * or onto another section (Want to read, Read in 2024, Read, date unknown…) to move it there;
  * in Custom order, drop a cover on another in the same section (or on a custom shelf)
- * on another to move it there; drag shelf pills to arrange them; Select to act on several.
+ * on another to move it there; drop it on the center of a cover with the same status (Read
+ * books of any year) to stack them; drag shelf pills to arrange them; Select to act on several.
  */
 
 export interface DragBook {
@@ -41,8 +43,14 @@ interface LibraryState {
   toast: (text: string) => void;
   /** Ask for the day a dropped book was read. */
   pickDate: (book: DragBook, suggested: string) => void;
-  /** Library section of each book shown (entry id -> section key), for stacking. */
-  sectionOf: Record<string, string>;
+  /** What each book shown can stack with (entry id -> its status): books that share it. */
+  stackGroupOf: Record<string, string>;
+  /**
+   * The tile a hovering book would stack onto, if any. While set, the section around it
+   * doesn't offer to take the book (a book from another year stacks instead of moving).
+   */
+  stackTarget: string | null;
+  setStackTarget: (update: (current: string | null) => string | null) => void;
 }
 
 const Ctx = createContext<LibraryState | null>(null);
@@ -74,10 +82,10 @@ export function readDrag(event: React.DragEvent): DragBook | null {
 export function LibraryProvider({
   children,
   shelves,
-  sectionOf = {},
+  stackGroupOf = {},
 }: {
   children: React.ReactNode;
-  sectionOf?: Record<string, string>;
+  stackGroupOf?: Record<string, string>;
   shelves: { id: string; name: string }[];
 }) {
   const [dragging, setDragging] = useState<DragBook | null>(null);
@@ -85,6 +93,7 @@ export function LibraryProvider({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
   const [dating, setDating] = useState<{ book: DragBook; suggested: string } | null>(null);
+  const [stackTarget, setStackTarget] = useState<string | null>(null);
 
   useEffect(() => {
     if (!message) return;
@@ -95,7 +104,10 @@ export function LibraryProvider({
   // A drag cancelled outside the window never reaches a target; drop the tray anyway.
   useEffect(() => {
     if (!dragging) return;
-    const end = () => setDragging(null);
+    const end = () => {
+      setDragging(null);
+      setStackTarget(null);
+    };
     window.addEventListener("dragend", end);
     window.addEventListener("drop", end);
     return () => {
@@ -123,9 +135,11 @@ export function LibraryProvider({
         }),
       toast: setMessage,
       pickDate: (book, suggested) => setDating({ book, suggested }),
-      sectionOf,
+      stackGroupOf,
+      stackTarget,
+      setStackTarget,
     }),
-    [dragging, selecting, selected, sectionOf],
+    [dragging, selecting, selected, stackGroupOf, stackTarget],
   );
 
   return (
@@ -214,16 +228,18 @@ export function ShelfPillTarget({
   );
 }
 
-/** The books a tile can be rearranged among: its Library section, or a custom shelf. */
+/** The books a tile can be rearranged among: its Library section, a custom shelf, or a stack. */
 export interface Arrange {
   ids: string[];
-  /** The custom shelf being arranged; null = your Library section. */
+  /** The custom shelf being arranged; null = your Library section (or a stack). */
   shelfId: string | null;
+  /** The open stack being arranged. */
+  stackId?: string | null;
 }
 
-/** Whether two books sit in the same Library section, so they can be stacked. */
-function sameSection(lib: LibraryState, a: string | undefined, b: string): boolean {
-  return !!a && a !== b && lib.sectionOf[a] != null && lib.sectionOf[a] === lib.sectionOf[b];
+/** Whether two books can be stacked: they share a status (Read books can be from different years). */
+function stackable(lib: LibraryState, a: string | undefined, b: string): boolean {
+  return !!a && a !== b && lib.stackGroupOf[a] != null && lib.stackGroupOf[a] === lib.stackGroupOf[b];
 }
 
 /** Where the pointer sits over a tile, as fractions of its size. */
@@ -254,10 +270,13 @@ export function LibraryBook({
   const [, start] = useTransition();
   if (!lib) return <>{children}</>;
   const on = lib.selected.has(book.entryId);
-  // Only a book from the same section (or shelf) is rearranged or stacked here; one from
-  // another section passes through to this section, which moves it.
+  // A book from the same section (or shelf) is rearranged here, and one with the same status
+  // stacks when dropped on the center. Anything else passes through to this section, which
+  // moves it: so does a Read book from another year dropped on an edge.
   const arranging = (entryId: string | undefined) => !!arrange && !!entryId && arrange.ids.includes(entryId);
-  const stacking = (entryId: string | undefined) => sameSection(lib, entryId, book.entryId);
+  const stacking = (entryId: string | undefined) => stackable(lib, entryId, book.entryId);
+  const claim = (it: DropIntent | null) =>
+    lib.setStackTarget((current) => (it === "stack" ? book.entryId : current === book.entryId ? null : current));
   const intentFor = (e: React.DragEvent<HTMLElement>, entryId: string | undefined): DropIntent | null => {
     const canStack = stacking(entryId);
     if (!arranging(entryId) && !canStack) return null;
@@ -285,23 +304,28 @@ export function LibraryBook({
         const id = lib.dragging?.entryId;
         if (!e.dataTransfer.types.includes(MIME) || id === book.entryId) return;
         if (!arranging(id) && !stacking(id)) return;
-        // A same-section book is handled here, never passed on to the section.
-        e.preventDefault();
         const next = intentFor(e, id);
-        if (next !== intent) setIntent(next);
+        // Handled here when it would land or stack; otherwise the section may take it.
+        if (next) e.preventDefault();
+        if (next !== intent) {
+          setIntent(next);
+          claim(next);
+        }
       }}
       onDragLeave={(e) => {
         if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
         setIntent(null);
+        claim(null);
       }}
       onDrop={(e) => {
         setIntent(null);
+        claim(null);
         const moved = readDrag(e);
         if (!moved || moved.entryId === book.entryId) return;
-        if (!arranging(moved.entryId) && !stacking(moved.entryId)) return;
+        const it = intentFor(e, moved.entryId);
+        if (!it) return;
         e.preventDefault();
         lib.setDragging(null);
-        const it = intentFor(e, moved.entryId);
         if (it === "stack") {
           start(async () => {
             const { ok } = await stackBooksAction(
@@ -311,7 +335,7 @@ export function LibraryBook({
           });
           return;
         }
-        if (!it || !arrange) return;
+        if (!arrange) return;
         const next = arrange.ids.filter((id) => id !== moved.entryId);
         const at = next.indexOf(book.entryId);
         next.splice(it === "after" ? at + 1 : at, 0, moved.entryId);
@@ -319,7 +343,9 @@ export function LibraryBook({
         start(async () => {
           const { ok } = arrange.shelfId
             ? await reorderShelfBooksAction(form({ shelfId: arrange.shelfId, entryIds: JSON.stringify(next) }))
-            : await reorderLibraryAction(form({ entryIds: JSON.stringify(next) }));
+            : arrange.stackId
+              ? await reorderStackAction(form({ stackId: arrange.stackId, entryIds: JSON.stringify(next) }))
+              : await reorderLibraryAction(form({ entryIds: JSON.stringify(next) }));
           if (!ok) lib.toast("Couldn't save that order. Try again.");
         });
       }}
@@ -357,14 +383,14 @@ export function LibraryBook({
   );
 }
 
-/** A stack tile in your Library: drop a cover from the same section on it to add it. */
+/** A stack tile in your Library: drop a cover with the same status on it to add it. */
 export function StackDropTarget({
   stackId,
   memberId,
   children,
 }: {
   stackId: string;
-  /** Any book in the stack, to tell its section. */
+  /** Any book in the stack, to tell its status. */
   memberId: string;
   children: React.ReactNode;
 }) {
@@ -376,17 +402,23 @@ export function StackDropTarget({
     <div
       className={cn("relative transition", over && "scale-105 rounded-xl ring-4 ring-accent/60")}
       onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(MIME) || !sameSection(lib, lib.dragging?.entryId, memberId)) return;
+        if (!e.dataTransfer.types.includes(MIME) || !stackable(lib, lib.dragging?.entryId, memberId)) return;
         e.preventDefault();
-        setOver(true);
+        if (!over) {
+          setOver(true);
+          lib.setStackTarget(() => stackId);
+        }
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setOver(false);
+        lib.setStackTarget((current) => (current === stackId ? null : current));
       }}
       onDrop={(e) => {
         setOver(false);
+        lib.setStackTarget((current) => (current === stackId ? null : current));
         const moved = readDrag(e);
-        if (!moved || !sameSection(lib, moved.entryId, memberId)) return;
+        if (!moved || !stackable(lib, moved.entryId, memberId)) return;
         e.preventDefault();
         lib.setDragging(null);
         if (moved.stackId === stackId) return;
@@ -481,9 +513,9 @@ function SelectionBar({ shelves }: { shelves: { id: string; name: string }[] }) 
         type="button"
         disabled={count < 2 || pending}
         onClick={() => {
-          const sections = new Set(ids.map((id) => lib.sectionOf[id]));
-          if (sections.size !== 1 || sections.has(undefined as never)) {
-            lib.toast("Pick books from one section to stack them.");
+          const groups = new Set(ids.map((id) => lib.stackGroupOf[id]));
+          if (groups.size !== 1 || groups.has(undefined as never)) {
+            lib.toast("Stacks hold books with one status, like all Read.");
             return;
           }
           run(stackBooksAction, {}, `Stacked ${n}`);
@@ -547,7 +579,8 @@ export function SectionDropTarget({
   return (
     <section
       {...rest}
-      className={cn(className, "rounded-2xl transition", over && "bg-accent/10 outline-2 outline-dashed outline-accent outline-offset-8")}
+      // Not while the book would stack onto a tile inside: it stacks there instead of moving here.
+      className={cn(className, "rounded-2xl transition", over && !lib?.stackTarget && "bg-accent/10 outline-2 outline-dashed outline-accent outline-offset-8")}
       onDragOver={(e) => {
         if (!lib || lib.selecting || !e.dataTransfer.types.includes(MIME)) return;
         // Reordering a custom shelf happens on the covers themselves.

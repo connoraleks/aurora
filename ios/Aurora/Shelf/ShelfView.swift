@@ -145,7 +145,8 @@ struct ShelfView: View {
                                              dropOnBook: isFiltering ? nil : bookDrop(onto:in:_:intent:),
                                              takesBookDrops: { selectedShelf != nil ? shelfSort == .custom : Bookcase.sectionTakesDrops($0.id) },
                                              canStack: { selectedShelf == nil && sort != .series && Bookcase.sectionTakesDrops($0.id) },
-                                             stackItems: stacking ? { Bookcase.sectionItems($0.entries, stackOf: shelf.stackOf, names: shelf.stackNames) } : nil,
+                                             stackLayout: stacking ? Bookcase.libraryLayout(sections, stackOf: shelf.stackOf, names: shelf.stackNames,
+                                                                                            stackOrder: shelf.stackOrder, libraryOrder: shelf.libraryOrder) : nil,
                                              dropOnStack: stacking ? addToStack(_:_:) : nil,
                                              selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
                                              sectionDrops: true,
@@ -460,23 +461,23 @@ struct ShelfView: View {
     /// Stacks show on your whole Library's status sections, not on a shelf or in a search.
     private var stacking: Bool { selectedShelf == nil && !isFiltering && sort != .series }
 
-    /// A book dropped on another. On your Library: from another section, it moves there; on
-    /// the center of the cover, the two are stacked; near an edge, in Custom order, it goes
-    /// before or after that book. On a custom shelf in Custom order, before or after.
+    /// A book dropped on another. On your Library: on the center of the cover of a book with
+    /// the same status (a Read book of any year), the two are stacked; otherwise, from another
+    /// section, it moves there; near an edge, in Custom order, it goes before or after that
+    /// book. On a custom shelf in Custom order, before or after.
     private func bookDrop(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], intent: BookDropIntent) {
         guard let moved = bookActions.entry(dropped: urls), moved.id != target.id else {
             bookActions.endDrag()
             return
         }
         if selectedShelf == nil {
-            let key = { (e: ShelfEntry) in Bookcase.librarySectionKey(status: e.status, finishedOn: e.finishedOn) }
-            guard key(moved) == key(target) else {
-                _ = bookActions.drop(urls, onSection: section.id, title: section.title)
-                return
-            }
-            if intent == .stack {
+            if intent == .stack, moved.status == target.status {
                 bookActions.endDrag()
                 Task { await bookActions.stack([target, moved], into: nil) }
+                return
+            }
+            guard section.entries.contains(where: { $0.id == moved.id }) else {
+                _ = bookActions.drop(urls, onSection: section.id, title: section.title)
                 return
             }
             guard sort == .custom else {
@@ -487,14 +488,14 @@ struct ShelfView: View {
         reorder(moved, onto: target, after: intent == .after, in: section)
     }
 
-    /// A book dropped on a stack tile: into the stack, if it's from the same section.
+    /// A book dropped on a stack tile: into the stack, if it has the same status (a Read book
+    /// can be from another year).
     private func addToStack(_ stack: UUID, _ urls: [URL]) -> Bool {
         bookActions.endDrag()
         guard let moved = bookActions.entry(dropped: urls),
               let member = shelf.entries.first(where: { shelf.stackOf[$0.id] == stack }) else { return false }
-        guard Bookcase.librarySectionKey(status: moved.status, finishedOn: moved.finishedOn)
-                == Bookcase.librarySectionKey(status: member.status, finishedOn: member.finishedOn) else {
-            bookActions.show("Stacks hold books from one section.")
+        guard moved.status == member.status else {
+            bookActions.show("Stacks hold books with one status, like all Read.")
             return false
         }
         if shelf.stackOf[moved.id] != stack {

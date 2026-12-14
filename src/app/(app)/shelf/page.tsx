@@ -9,7 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView } from "@/domain/bookcase";
+import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
 import { getMyCollections, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
@@ -63,6 +63,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     sort === "series" && !shelfId ? shelfLoad.then(getMySeriesGaps) : undefined,
   ]);
   const openStack = stackParam && stacks[stackParam] != null ? { id: stackParam, name: stacks[stackParam] } : null;
+  // "2024–26" when the open stack's books were read over more than one year.
+  const openStackYears = openStack ? stackYears(shelf.filter((e) => e.stack_id === openStack.id)) : null;
   await scheduleCoverRefresh(supabase, viewer?.id);
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const read = shelf.filter((e) => e.status === "finished").length;
@@ -148,6 +150,12 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
                   Drag a cover onto another to rearrange the stack. To take a book out, right-click it (or tap ⋯) and choose
                   Take out of stack. <Link href="/shelf" className="font-medium text-ink underline underline-offset-2">Back to your library</Link>
                 </p>
+                {openStackYears && (
+                  <p className="text-sm text-ink-muted">
+                    You read these over {openStackYears}. The stack sits with the year of your latest finish, and every book still counts
+                    in the year you read it.
+                  </p>
+                )}
                 <form action={renameStackAction} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="stackId" value={openStack.id} />
                   <label className="flex flex-col gap-1 text-sm">

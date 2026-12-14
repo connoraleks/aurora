@@ -190,6 +190,49 @@ describe("stacks", () => {
     expect(left).toHaveLength(0);
   });
 
+  it("keeps a Read book in its stack when its year changes, and saves your order inside a stack", async () => {
+    const a = await shelve("Years A", "finished");
+    const b = await shelve("Years B", "finished");
+    const c = await shelve("Years C", "finished");
+    await db.as(reader, (q) => q("update public.user_books set finished_on = '2024-05-01' where id = $1", [a]));
+    await db.as(reader, (q) => q("update public.user_books set finished_on = '2026-02-01' where id = any($1)", [[b, c]]));
+    const [{ stack_books: stack }] = await db.as(reader, (q) =>
+      q<{ stack_books: string }>("select public.stack_books($1, 'Saga')", [[a, b, c]]),
+    );
+    const place = async (id: string) =>
+      (await db.admin<{ stack_position: number; library_position: number }>("select stack_position, library_position from public.user_books where id = $1", [id]))[0];
+
+    await db.as(reader, (q) => q("select public.reorder_stack($1, $2)", [stack, [c, a, b]]));
+    expect((await place(c)).stack_position).toBe(1);
+    expect((await place(a)).stack_position).toBe(2);
+    expect((await place(b)).stack_position).toBe(3);
+
+    // Read in another year: it gives up its place in the year's order, not its stack.
+    await db.as(reader, (q) => q("select public.reorder_library($1)", [[b, c]]));
+    await db.as(reader, (q) => q("update public.user_books set finished_on = '2025-07-01' where id = $1", [b]));
+    expect(await stackOf(b)).toBe(stack);
+    expect(await place(b)).toEqual({ stack_position: 3, library_position: 0 });
+
+    // Arranging a stack is not an update to its books, and only reaches books in that stack.
+    const stamp = async (id: string) =>
+      (await db.admin<{ updated_at: Date }>("select updated_at from public.user_books where id = $1", [id]))[0].updated_at.getTime();
+    const before = await stamp(a);
+    const outside = await shelve("Years Outside", "finished");
+    await db.as(reader, (q) => q("select public.reorder_stack($1, $2)", [stack, [outside, a, c, b]]));
+    expect(await stamp(a)).toBe(before);
+    expect((await place(outside)).stack_position).toBe(0);
+    expect((await place(a)).stack_position).toBe(2);
+
+    // A change of status still takes it out, and it keeps no place from the stack.
+    await db.as(reader, (q) => q("update public.user_books set status = 'want_to_read' where id = $1", [a]));
+    expect(await stackOf(a)).toBeNull();
+    expect((await place(a)).stack_position).toBe(0);
+
+    // Someone else can't arrange your stack.
+    await db.as(friend, (q) => q("select public.reorder_stack($1, $2)", [stack, [b, c]]));
+    expect((await place(c)).stack_position).toBe(3);
+  });
+
   it("keeps stacks private and to their owner", async () => {
     const a = await shelve("Private A");
     const b = await shelve("Private B");

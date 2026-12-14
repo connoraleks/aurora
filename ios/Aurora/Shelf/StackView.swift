@@ -21,15 +21,32 @@ struct StackView: View {
 
     private var entries: [ShelfEntry] {
         let members = shelf.entries.filter { shelf.stackOf[$0.id] == stackId }
-        return Bookcase.inLibraryOrder(Bookcase.sort(members, by: .recent), shelf.libraryOrder)
+        return Bookcase.stackOrder(members, positions: shelf.stackOrder, libraryOrder: shelf.libraryOrder)
     }
+
+    /// "2024–26" when the stack's books were read over more than one year.
+    private var years: String? { Bookcase.stackYears(entries) }
 
     private var sections: [Bookcase.Section<ShelfEntry>] {
         guard let first = entries.first else { return [] }
-        let title = first.status == "finished"
-            ? first.finishedOn.map { "Read in \($0.prefix(4))" } ?? "Read, date unknown"
-            : Bookcase.statusTitles[first.status] ?? ""
+        let title: String
+        if first.status != "finished" {
+            title = Bookcase.statusTitles[first.status] ?? ""
+        } else if let years {
+            title = "Read \(years)"
+        } else {
+            title = first.finishedOn.map { "Read in \($0.prefix(4))" } ?? "Read, date unknown"
+        }
         return [Bookcase.Section(id: "stack-\(stackId.uuidString)", title: title, entries: entries)]
+    }
+
+    /// Under each book: its number in the series the stack shares, and the year it was read
+    /// when the stack reaches across years ("#2 · 2025").
+    private func caption(_ entry: ShelfEntry) -> String? {
+        let number = Bookcase.sharedSeries(entries) == nil ? nil : SeriesShelf.placement(entry.bookcaseSeries)?.position
+        let year = years != nil && entry.status == "finished" ? entry.finishedOn.map { String($0.prefix(4)) } : nil
+        let parts = [number.map { "#\(seriesNumber($0))" }, year].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     var body: some View {
@@ -37,11 +54,15 @@ struct StackView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Drag a cover onto another to rearrange the stack. Hold a book to take it out.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
+                if let years {
+                    Text("You read these over \(years). The stack sits with the year of your latest finish, and every book still counts in the year you read it.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
                 if sections.isEmpty {
                     EmptyNote("This stack is empty.", detail: "Its books are back in your library.")
                 }
                 BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: inApp,
-                                     eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:intent:))
+                                     eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:intent:), caption: caption)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
@@ -84,17 +105,17 @@ struct StackView: View {
         }
     }
 
-    /// A book dropped on another in the stack goes just before or after it (your Library order).
+    /// A book dropped on another in the stack goes just before or after it (your order inside the stack).
     private func rearrange(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], intent: BookDropIntent) {
         actions.endDrag()
         guard let moved = actions.entry(dropped: urls), moved.id != target.id else { return }
         let current = section.entries.map(\.id)
         guard current.contains(moved.id) else { return }
         let ids = ShelfView.moving(moved.id, onto: target.id, after: intent == .after, in: current)
-        withAnimation(.snappy) { shelf.setLibraryOrder(ids) }
+        withAnimation(.snappy) { shelf.setStackOrder(ids) }
         Haptics.success()
         Task {
-            await perform($error) { try await api.reorderLibrary(entryIds: ids) }
+            await perform($error) { try await api.reorderStack(stackId, entryIds: ids) }
             if error != nil { await shelf.refresh() }
         }
     }

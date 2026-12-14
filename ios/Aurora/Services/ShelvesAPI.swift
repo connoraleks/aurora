@@ -203,21 +203,45 @@ extension AuroraAPI {
 
     // MARK: Stacks (books grouped like iPhone folders; mirrors src/app/(app)/shelf/actions.ts)
 
-    /// Your stacks' names by id, and which stack each stacked book is in, straight from the
-    /// database (both at once). Fails before the stacks migration is deployed; callers carry
-    /// on without stacks. The names are the saved ones: see automaticStackNames.
-    func stacks() async throws -> (names: [UUID: String], stackOf: [UUID: UUID]) {
+    /// Your stacks' names by id, which stack each stacked book is in, and your own order
+    /// inside each stack (entry id -> place, for placed books only), straight from the
+    /// database (at once). Fails before the stacks migration is deployed; callers carry on
+    /// without stacks. The names are the saved ones: see automaticStackNames.
+    func stacks() async throws -> (names: [UUID: String], stackOf: [UUID: UUID], positions: [UUID: Int]) {
         struct Stack: Decodable { let id: UUID; let name: String }
-        struct Member: Decodable { let id: UUID; let stack_id: UUID }
         let userId = try await currentUserId()
         async let stackRows: [Stack] = try await client.from("book_stacks").select("id, name")
             .eq("user_id", value: userId.uuidString).execute().value
-        async let memberRows: [Member] = try await client.from("user_books").select("id, stack_id")
-            .eq("user_id", value: userId.uuidString).not("stack_id", operator: .is, value: "null").execute().value
+        async let memberRows = try await stackMembers(of: userId)
         let (stacks, members) = try await (stackRows, memberRows)
         let names = Dictionary(stacks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         let stackOf = Dictionary(members.map { ($0.id, $0.stack_id) }, uniquingKeysWith: { a, _ in a })
-        return (names, stackOf)
+        var positions: [UUID: Int] = [:]
+        for member in members {
+            if let place = member.stack_position, place > 0 { positions[member.id] = place }
+        }
+        return (names, stackOf, positions)
+    }
+
+    /// Every stacked book with its stack and its place in it.
+    private func stackMembers(of userId: UUID) async throws -> [StackMember] {
+        do {
+            return try await client.from("user_books").select("id, stack_id, stack_position")
+                .eq("user_id", value: userId.uuidString).not("stack_id", operator: .is, value: "null").execute().value
+        } catch {
+            // Before the stack_position column is deployed: the stacks without your order in them.
+            return try await client.from("user_books").select("id, stack_id")
+                .eq("user_id", value: userId.uuidString).not("stack_id", operator: .is, value: "null").execute().value
+        }
+    }
+
+    /// Saves your order of the books inside one stack (rpc reorder_stack).
+    func reorderStack(_ stack: UUID, entryIds: [UUID]) async throws {
+        struct Params: Encodable {
+            let p_stack: UUID
+            let p_entries: [UUID]
+        }
+        try await client.rpc("reorder_stack", params: Params(p_stack: stack, p_entries: entryIds)).execute()
     }
 
     /// Stacks not renamed by hand are named after their books (series, looked up if missing,
@@ -352,4 +376,11 @@ extension AuroraAPI {
             .value
         return rows.first
     }
+}
+
+/// A stacked book: its stack and its place in it (nil before the column is deployed).
+private struct StackMember: Decodable {
+    let id: UUID
+    let stack_id: UUID
+    let stack_position: Int?
 }
