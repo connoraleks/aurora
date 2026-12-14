@@ -241,7 +241,7 @@ enum Samples {
     static let spines: [WidgetSnapshot.Spine] = [
         ("Dungeon Crawler Carl", "#B8312F"), ("Carl's Doomsday Scenario", "#2E6F9E"), ("The Dungeon Anarchist's Cookbook", "#D9A441"),
         ("Project Hail Mary", "#1B1B2F"), ("Piranesi", "#7A6A4F"), ("Dune", "#C8722A"), ("Circe", "#E3B23C"),
-        ("Babel: Or the Necessity of Violence", "#22252B"), ("Doctor Sleep", "#5B1A1A"), ("The Way of Kings", "#3C5A8C"),
+        ("Babel: Or the Necessity of Violence", "#22252B"), ("The Butcher's Masquerade", "#5B1A1A"), ("The Way of Kings", "#3C5A8C"),
         ("Mistborn: The Final Empire", "#8A8F98"), ("Red Rising", "#A3201D"), ("Neuromancer", "#2A9D8F"),
         ("Station Eleven", "#1F3A5F"), ("The Martian", "#D2552B"), ("Klara and the Sun", "#E9D8A6"),
         ("Tress of the Emerald Sea", "#1E6B52"), ("Fern Country", nil),
