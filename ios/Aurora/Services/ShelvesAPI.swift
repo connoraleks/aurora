@@ -78,7 +78,8 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     let status: String
     let progressPercent: Double
     let rating: Int?
-    let finishedOn: String?
+    /// Nil too when they hide when they read each book (profile_shelf() blanks it).
+    var finishedOn: String?
     let updatedAt: String
     let book: BookSummary
     /// Their own cover art for this copy, shown off on their bookcase.
@@ -86,6 +87,9 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     /// Their series fix for this copy, so sorting their bookcase by series matches theirs.
     var seriesName: String?
     var seriesPosition: Double?
+    /// The stack of theirs this book is in, and its place in it (0 or nil = unplaced).
+    var stackId: UUID?
+    var stackPosition: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, status, rating, book
@@ -95,6 +99,8 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
         case ownCoverUrl = "cover_url"
         case seriesName = "own_series_name"
         case seriesPosition = "own_series_position"
+        case stackId = "stack_id"
+        case stackPosition = "stack_position"
     }
 
     var bookcaseTitle: String { book.title }
@@ -331,16 +337,61 @@ extension AuroraAPI {
         }
     }
 
-    /// A friend's whole shelf (empty when it isn't shared with the reader).
+    /// A friend's whole shelf as their profile shows it (empty when it isn't shared with the
+    /// reader). profile_shelf() blanks the dates when the owner hides them from others.
     func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {
-        try await client
-            .from("user_books")
-            .select("id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position, book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind)")
-            .eq("user_id", value: userId.uuidString)
-            .order("updated_at", ascending: false)
-            .limit(2000)
-            .execute()
-            .value
+        let book = "book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind)"
+        let columns = "id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position"
+        struct Params: Encodable { let p_user: UUID }
+        do {
+            return try await client
+                .rpc("profile_shelf", params: Params(p_user: userId))
+                .select("\(columns), stack_id, stack_position, \(book)")
+                .order("updated_at", ascending: false)
+                .limit(2000)
+                .execute()
+                .value
+        } catch let error as PostgrestError where error.code == "PGRST202" {
+            // Before the function is deployed: read the table as before. Any other failure
+            // shows no books rather than books with dates their owner may hide.
+            return try await client
+                .from("user_books")
+                .select("\(columns), \(book)")
+                .eq("user_id", value: userId.uuidString)
+                .order("updated_at", ascending: false)
+                .limit(2000)
+                .execute()
+                .value
+        }
+    }
+
+    /// How someone arranged the bookcase on their profile (the defaults until they choose,
+    /// and when the reader can't see their library).
+    func profileBookcase(userId: UUID) async throws -> ProfileBookcase {
+        struct Params: Encodable { let p_user: UUID }
+        let rows: [ProfileBookcase] = try await client.rpc("profile_bookcase", params: Params(p_user: userId)).execute().value
+        return rows.first ?? ProfileBookcase()
+    }
+
+    /// Someone's stacks' names by id. RLS returns none when their library is hidden from the reader.
+    func stackNames(userId: UUID) async throws -> [UUID: String] {
+        struct Row: Decodable { let id: UUID; let name: String }
+        let rows: [Row] = try await client.from("book_stacks").select("id, name").eq("user_id", value: userId.uuidString).execute().value
+        return Dictionary(rows.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Saves "How others see your bookcase" (your own profile).
+    func saveProfileBookcase(_ choice: ProfileBookcase) async throws {
+        struct Row: Encodable {
+            let user_id: UUID
+            let bookcase_arrange: String
+            let bookcase_stack_series: Bool
+            let bookcase_show_dates: Bool
+            let bookcase_pinned: [String]
+        }
+        let row = Row(user_id: try await currentUserId(), bookcase_arrange: choice.arrange.rawValue, bookcase_stack_series: choice.stackSeries,
+                      bookcase_show_dates: choice.showDates, bookcase_pinned: ProfileBookcase.cleanPins(choice.pinned).filter(Bookcase.pinnable))
+        try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
     }
 
     // MARK: Book page

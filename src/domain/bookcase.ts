@@ -557,9 +557,16 @@ export function stackYears(entries: readonly Pick<BookcaseEntry, "status" | "fin
  * in another section. `alone` when the section shows no other books; `homeTitle` is the title
  * of the section the stack is shown in.
  */
-export function elsewhereLabel(stack: StackElsewhere, alone: boolean, homeTitle: string | null, kind: BookcaseKind | null = null): string {
+export function elsewhereLabel(
+  stack: StackElsewhere,
+  alone: boolean,
+  homeTitle: string | null,
+  kind: BookcaseKind | null = null,
+  /** Your own Library ("your stack"), not someone's profile ("the stack"). */
+  own = true,
+): string {
   const count = alone ? countLabel(stack.count, kind) : `${stack.count} more`;
-  return `${count} in your “${stack.name}” stack${homeTitle ? `, under ${homeTitle}` : ""}`;
+  return `${count} in ${own ? "your" : "the"} “${stack.name}” stack${homeTitle ? `, under ${homeTitle}` : ""}`;
 }
 
 /** The series every one of these books is in (by the Series sort's rules), or null. */

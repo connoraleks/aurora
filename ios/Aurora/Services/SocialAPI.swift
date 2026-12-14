@@ -258,6 +258,10 @@ struct PersonPage {
     let goal: (year: Int, books: Int, finished: Int)?
     /// Books this year and all time, streak and days read this week; nil when their privacy hides it.
     let summary: ReaderSummary?
+    /// How the owner arranged the bookcase on their profile (the defaults until they choose).
+    var bookcase = ProfileBookcase()
+    /// Their stacks' names by id (empty when their library isn't shared with the reader).
+    var stacks: [UUID: String] = [:]
 }
 
 /// public.reader_summary(): the "Reading" panel on a profile.
@@ -1352,6 +1356,8 @@ extension AuroraAPI {
         async let myClubs: [MyClub] = client.from("club_memberships").select("club_id").eq("user_id", value: me.uuidString).execute().value
         async let shelf = friendShelf(userId: person.id)
         async let collections = self.collections(userId: person.id)
+        async let bookcase = profileBookcase(userId: person.id)
+        async let stacks = stackNames(userId: person.id)
         async let goal: [Goal] = client.from("reading_goals").select("books").eq("user_id", value: pid).eq("year", value: year).limit(1).execute().value
         async let finished = client
             .from("user_books")
@@ -1386,7 +1392,9 @@ extension AuroraAPI {
             shelf: (try? await shelf) ?? [],
             collections: (try? await collections) ?? [],
             goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) },
-            summary: (try? await summary)?.first
+            summary: (try? await summary)?.first,
+            bookcase: (try? await bookcase) ?? ProfileBookcase(),
+            stacks: (try? await stacks) ?? [:]
         )
     }
 
