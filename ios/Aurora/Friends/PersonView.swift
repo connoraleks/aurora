@@ -30,6 +30,11 @@ struct PersonView: View {
     @State private var challenging = false
 
     var body: some View {
+        screenBody
+            .usageScreen("Profile")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         ScrollView {
             if let page {
                 content(page)
@@ -157,6 +162,14 @@ struct PersonView: View {
             }
 
             bookcase(page)
+            // Their saved quotes; the database only sends the ones this viewer may see.
+            if preview == nil {
+                ProfileQuotesSection(
+                    api: api, userId: page.person.id,
+                    firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName,
+                    isMe: page.isMe
+                )
+            }
         }
     }
 

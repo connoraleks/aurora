@@ -6,6 +6,8 @@
 - New migrations get a new timestamped file; never edit one that has been applied to a real project.
 - UI uses the tokens in `src/app/globals.css` and components in `src/components/ui`. No raw hex colours in components.
 - The iPhone app lives in `ios/` (SwiftUI + Readium + supabase-swift, committed `Aurora.xcodeproj`, no XcodeGen; source folders are Xcode synchronized folders, so new Swift files need no project change. Edit Info.plist keys in the committed plists and settings in `project.pbxproj`). It reports positions to `progress_events` with `source = 'in_app'`; book files stay on the device.
+- UI changes (see `docs/ux-process.md`): ship on web and iPhone together; check Apple's Human Interface Guidelines basics (44 pt / 44 px tap targets, Dynamic Type and text zoom, contrast on Night and Paper, standard navigation and back behaviour); attach screenshots at both iPhone Duo sizes (folded ~466 pt, unfolded ~626 pt) and the web at 466 px and 1280 px wide.
+- Usage stats: new screens get a name in `screenName()` (`src/domain/usage-stats.ts`) and `.usageScreen("…")` on iPhone, with the same words. Never put names, titles, ids or typed text in a payload.
 - Checks: `npm run typecheck && npm run lint && npm test && npm run test:db && npm run build`.
 
 <!-- BEGIN:nextjs-agent-rules -->

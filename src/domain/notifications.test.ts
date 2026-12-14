@@ -98,3 +98,18 @@ describe("reports for the people who run Book Worms", () => {
     expect(many.title).toBe("3 new reports to review");
   });
 });
+
+describe("feedback for the people who run Book Worms", () => {
+  it("pushes but never emails, whatever the settings", () => {
+    const off = notifyPrefs({});
+    expect(wants(off, "feedback", "push")).toBe(true);
+    expect(wants(off, "feedback", "email")).toBe(false);
+  });
+
+  it("quotes a single note and counts several", () => {
+    const one = describeNotification({ kind: "feedback", club_id: null, subject_id: null, data: { count: 1, platform: "ios", snippet: "Love it" } });
+    expect(one).toEqual({ title: "New feedback from the iPhone app", body: "“Love it”", href: "/reports#feedback" });
+    const many = describeNotification({ kind: "feedback", club_id: null, subject_id: null, data: { count: 4, platform: "web" } });
+    expect(many.title).toBe("4 new feedback notes");
+  });
+});

@@ -7,6 +7,7 @@ import { inviteErrorMessage, type ClubInviteOption } from "@/domain/club-invites
 import { isWellFormedInviteCode, normalizeInviteCode } from "@/domain/invites";
 import { getClubInviteOptions } from "@/lib/club-invites";
 import { createClient } from "@/lib/supabase/server";
+import { trackUsage } from "@/lib/usage-stats";
 
 export interface FormState {
   error?: string;
@@ -102,7 +103,10 @@ export async function respondToClubInviteAction(formData: FormData) {
   const { data, error } = await supabase.rpc("respond_to_club_invite", { p_invite: id, p_accept: accept });
   revalidatePath("/", "layout");
   if (error) redirect("/clubs?invite=gone");
-  if (accept && data) redirect(`/clubs/${data}`);
+  if (accept && data) {
+    await trackUsage("Club.joined", { "Club.via": "in-app invite" });
+    redirect(`/clubs/${data}`);
+  }
   redirect("/clubs");
 }
 

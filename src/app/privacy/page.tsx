@@ -5,7 +5,7 @@ import { SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 13, 2026";
+const updated = "December 14, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -26,6 +26,10 @@ export default function PrivacyPage() {
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
           <li>If you turn on notifications on your iPhone, a token that lets us send them to that device.</li>
+          <li>
+            Feedback you send from Settings, with the screen you were on, the app version and the kind of device or
+            browser, so we can find the problem.
+          </li>
         </ul>
       </Section>
 
@@ -56,12 +60,23 @@ export default function PrivacyPage() {
         <Link href="/settings#notifications" className="underline underline-offset-4">Settings → Notifications</Link>.
       </Section>
 
+      <Section title="Usage stats">
+        To learn which parts of the app are hard to use, the app counts anonymous events such as &ldquo;a screen was
+        opened&rdquo;, &ldquo;progress was logged&rdquo; or &ldquo;a club was joined&rdquo;, with the platform and
+        app version. Each event carries a one-way scrambled code instead of your account, so we can tell how many
+        people did something but not who. Never your name, email, books, clubs or anything you type. The counts go
+        to TelemetryDeck and are not used for ads or shared with anyone else. You can switch them off in{" "}
+        <Link href="/settings#feedback" className="underline underline-offset-4">Settings → Help improve Book Worms</Link>{" "}
+        (and in the iPhone app&rsquo;s Settings).
+      </Section>
+
       <Section title="Services we use">
         <ul className="list-disc space-y-1 pl-5">
           <li>Supabase stores the database and profile photos, and handles sign-in.</li>
           <li>Vercel hosts the website.</li>
           <li>Resend delivers our emails.</li>
           <li>Apple delivers push notifications to your iPhone.</li>
+          <li>TelemetryDeck receives the anonymous usage counts described above.</li>
           <li>
             Open Library, Google Books, Hardcover, Metron and Audnexus receive the words you type when you search
             for a book, comic or audiobook, so they can send back matching titles. They aren&rsquo;t told who you are.

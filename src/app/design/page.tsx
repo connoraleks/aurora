@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/field";
 import { ProgressBar } from "@/components/ui/progress";
 import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
 import { PresenceAvatar } from "@/components/reading-now";
+import { AddQuote, QuoteItem, type QuoteBook } from "@/components/quotes";
+import { COVERED_ON_BOOK, lockedQuotesMessage, type Quote } from "@/domain/quotes";
 import { lockedMessage } from "@/domain/spoilers";
 
 export const metadata: Metadata = { title: "Design system" };
@@ -43,6 +45,36 @@ const SAMPLE_BOARD = [
   { user_id: "me", days_this_week: 5, streak: 5, books_this_year: 18 },
   { user_id: "sam", days_this_week: 3, streak: 0, books_this_year: 22 },
 ];
+
+const SAMPLE_QUOTE_BOOK: QuoteBook = {
+  id: "00000000-0000-4000-8000-000000000001",
+  title: "Piranesi",
+  authors: ["Susanna Clarke"],
+  chapters: [
+    { index: 0, title: "Part 1: Piranesi", startPercent: 0, endPercent: 24, audioStart: null, audioEnd: null },
+    { index: 1, title: "Part 2: The Other", startPercent: 24, endPercent: 51, audioStart: null, audioEnd: null },
+    { index: 2, title: "Part 3: The Prophet", startPercent: 51, endPercent: 100, audioStart: null, audioEnd: null },
+  ],
+  totalPages: 272,
+  startPercent: 34,
+};
+const sampleQuote = (over: Partial<Quote>): Quote => ({
+  id: "00000000-0000-4000-8000-00000000000a",
+  user_id: "me",
+  book_id: SAMPLE_QUOTE_BOOK.id,
+  body: "The Beauty of the House is immeasurable; its Kindness infinite.",
+  note: null,
+  percent: 2,
+  place_label: "Part 1: Piranesi",
+  visibility: "shelf",
+  pinned: false,
+  source: "manual",
+  created_at: "2026-12-13T00:00:00Z",
+  mine: true,
+  covered: false,
+  ...over,
+});
+const SAMPLE_SOURCE = { title: "Piranesi", authors: ["Susanna Clarke"] };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -141,6 +173,42 @@ export default function DesignPage() {
             <RaceLine rows={SAMPLE_RACE} people={SAMPLE_PEOPLE} viewerId="me" readingIds={new Set(["kit"])} />
             <Leaderboard rows={SAMPLE_BOARD} people={SAMPLE_PEOPLE} viewerId="me" />
           </CardBody>
+        </Card>
+      </Section>
+
+      <Section title="Quotes">
+        <Card className="flex max-w-xl flex-col gap-3 p-5">
+          <h3 className="font-display text-lg font-semibold tracking-tight text-ink">Quotes</h3>
+          <ul className="flex flex-col gap-5">
+            <QuoteItem quote={sampleQuote({ pinned: true })} source={SAMPLE_SOURCE} coveredText="" filterProfanity book={SAMPLE_QUOTE_BOOK} />
+            <QuoteItem
+              quote={sampleQuote({ id: "00000000-0000-4000-8000-00000000000b", visibility: "private", percent: null, place_label: null, body: "Perhaps even people you like and admire immensely can make you see the World in ways you would rather not." })}
+              source={SAMPLE_SOURCE}
+              coveredText=""
+              filterProfanity
+              book={SAMPLE_QUOTE_BOOK}
+            />
+          </ul>
+          <AddQuote book={SAMPLE_QUOTE_BOOK} />
+          <div className="h-px bg-line" />
+          <h3 className="text-xs font-medium tracking-wide text-ink-faint uppercase">From your friends and clubs</h3>
+          <ul className="flex flex-col gap-5">
+            <QuoteItem
+              quote={sampleQuote({ id: "00000000-0000-4000-8000-00000000000c", mine: false, percent: 30, place_label: "p. 82", note: "This is the whole book in one line." })}
+              byline={{ name: "Sam Reader", href: "/design", avatar: { name: "Sam Reader", src: null } }}
+              source={SAMPLE_SOURCE}
+              coveredText={COVERED_ON_BOOK}
+              filterProfanity
+            />
+            <QuoteItem
+              quote={sampleQuote({ id: "00000000-0000-4000-8000-00000000000d", mine: false, covered: true })}
+              byline={{ name: "Kit Listener", href: "/design", avatar: { name: "Kit Listener", src: null } }}
+              source={SAMPLE_SOURCE}
+              coveredText={COVERED_ON_BOOK}
+              filterProfanity
+            />
+          </ul>
+          <p className="text-sm text-ink-muted">{lockedQuotesMessage(2, 61)}</p>
         </Card>
       </Section>
 

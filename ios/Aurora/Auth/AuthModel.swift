@@ -57,13 +57,16 @@ final class AuthModel {
                 WidgetSync.storeAuth(session)
                 if let session {
                     state = .signedIn(userId: session.user.id, email: session.user.email)
+                    UsageStats.setUser(session.user.id)
                     hasPassword = session.user.userMetadata["has_password"] == .bool(true)
                 } else {
                     state = .signedOut
+                    UsageStats.setUser(nil)
                 }
             case .signedOut, .userDeleted:
                 WidgetSync.storeAuth(nil)
                 state = .signedOut
+                UsageStats.setUser(nil)
                 hasPassword = false
             default:
                 break

@@ -33,6 +33,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     var highlightsProvider: ((Int) -> [HighlightSpan])?
     /// The book's title and author, for sharing a passage as a quote.
     var quoteSource: (() -> (title: String, author: String?))?
+    /// Whether a selection can be shared as a picture (needs the website, so a signed-in reader).
+    var canShareCard: (() -> Bool)?
     /// Where the reader is: the start of the first page shown, or the exact place they jumped to.
     private(set) var currentPosition: Position?
 

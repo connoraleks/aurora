@@ -470,8 +470,20 @@ final class TextSelectionController: NSObject, UIEditMenuInteractionDelegate {
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard let selection else { return nil }
         let copy = UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in self?.copy() }
-        let share = UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.share() }
+        let shareText = UIAction(title: "Share Text", image: UIImage(systemName: "text.quote")) { [weak self] _ in self?.share() }
+        let sharePicture = UIAction(title: "Share as Picture", image: UIImage(systemName: "photo")) { [weak self] _ in
+            guard let self, let text = self.selectedText() else { return }
+            self.send(.shareCard(text))
+        }
+        // The picture is drawn by the website, so it's only offered when the reader is signed in.
+        let share: UIMenuElement = host?.canShareCard?() == true
+            ? UIMenu(title: "Share", image: UIImage(systemName: "square.and.arrow.up"), children: [shareText, sharePicture])
+            : UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.share() }
         let lookUp = UIAction(title: "Look Up", image: UIImage(systemName: "character.book.closed")) { [weak self] _ in self?.lookUp() }
+        let saveQuote = UIAction(title: "Save Quote", image: UIImage(systemName: "quote.opening")) { [weak self] _ in
+            guard let self, let text = self.selectedText() else { return }
+            self.send(.saveQuote(text))
+        }
 
         if let id = selection.highlight, !selection.isResized {
             let current = host?.highlightColour(id)
@@ -484,20 +496,20 @@ final class TextSelectionController: NSObject, UIEditMenuInteractionDelegate {
                 self?.send(.removeHighlight(id))
             }
             let colour = UIMenu(title: "Colour", image: UIImage(systemName: "paintpalette"), children: colours)
-            return UIMenu(children: [copy, colour, share, remove])
+            return UIMenu(children: [copy, colour, saveQuote, share, remove])
         }
         if let id = selection.highlight {
             let update = UIAction(title: "Update Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
                 guard let self, let text = self.selectedText() else { return }
                 self.send(.resize(id, text))
             }
-            return UIMenu(children: [copy, update, share])
+            return UIMenu(children: [copy, update, saveQuote, share])
         }
         let highlight = UIAction(title: "Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in
             guard let self, let text = self.selectedText() else { return }
             self.send(.highlight(text, HighlightColour.lastUsed))
         }
-        return UIMenu(children: [copy, lookUp, highlight, share])
+        return UIMenu(children: [copy, lookUp, highlight, saveQuote, share])
     }
 
     private static func dot(_ colour: HighlightColour) -> UIImage? {

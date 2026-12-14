@@ -53,6 +53,7 @@ struct SettingsView: View {
     /// Open reports, when this account runs Book Worms; nil for everyone else.
     @State private var operatorReports: Int?
     @State private var saveTask: Task<Void, Never>?
+    @AppStorage(UsageStats.optOutKey) private var usageStatsSetting = ""
     @State private var genreSaveTask: Task<Void, Never>?
     @State private var profileSaveTask: Task<Void, Never>?
 
@@ -71,6 +72,7 @@ struct SettingsView: View {
                 NotificationSettingsSection(api: api)
                 privacySection.id(Self.privacyAnchor)
                 accountSection
+                helpSection
                 aboutSection
             }
             .scrollContentBackground(.hidden)
@@ -305,6 +307,22 @@ struct SettingsView: View {
             Text("Account")
         } footer: {
             Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
+        }
+    }
+
+    /// Send feedback, and anonymous usage stats on or off (same as the website's
+    /// Settings → Help improve Book Worms).
+    private var helpSection: some View {
+        Section {
+            NavigationLink("Send feedback") { FeedbackView(api: api) }
+            Toggle("Share anonymous usage stats", isOn: Binding(
+                get: { usageStatsSetting != "off" },
+                set: { usageStatsSetting = $0 ? "" : "off" }
+            ))
+        } header: {
+            Text("Help improve Book Worms")
+        } footer: {
+            Text("Counts like \u{201C}someone opened Library\u{201D} help us see what's hard to use. Never your name, books, clubs or anything you type.")
         }
     }
 

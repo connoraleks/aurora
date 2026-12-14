@@ -7,8 +7,8 @@ import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { REPORT_REASONS } from "@/domain/notifications";
-import { getOperatorReports, type OperatorReport } from "@/lib/data";
-import { resolveOperatorReportAction } from "./actions";
+import { getOperatorFeedback, getOperatorReports, type OperatorFeedback, type OperatorReport } from "@/lib/data";
+import { markFeedbackAction, resolveOperatorReportAction } from "./actions";
 
 export const metadata: Metadata = { title: "Reports inbox" };
 
@@ -19,12 +19,14 @@ const SUBJECT: Record<OperatorReport["subject_type"], string> = {
   comment: "Comment",
   club: "Club",
   meeting: "Meeting",
+  quote: "Quote",
 };
 
 const REMOVE: Partial<Record<OperatorReport["subject_type"], string>> = {
   comment: "Remove comment",
   meeting: "Delete meeting",
   club: "Delete club",
+  quote: "Remove quote",
 };
 
 /**
@@ -32,7 +34,7 @@ const REMOVE: Partial<Record<OperatorReport["subject_type"], string>> = {
  * act on reports within 24 hours). Anyone else gets a 404.
  */
 export default async function OperatorReportsPage() {
-  const reports = await getOperatorReports();
+  const [reports, feedback] = await Promise.all([getOperatorReports(), getOperatorFeedback()]);
   if (!reports) notFound();
   const open = reports.filter((r) => r.status === "open").length;
 
@@ -108,7 +110,61 @@ export default async function OperatorReportsPage() {
           ))}
         </ul>
       )}
+      <FeedbackList notes={feedback ?? []} />
     </div>
+  );
+}
+
+/** In-app "Send feedback" notes, unhandled first. */
+function FeedbackList({ notes }: { notes: OperatorFeedback[] }) {
+  const open = notes.filter((n) => !n.handled_at).length;
+  return (
+    <section id="feedback" className="mt-12 flex scroll-mt-24 flex-col gap-4">
+      <div>
+        <h2 className="font-display text-2xl text-ink">Feedback</h2>
+        <p className="text-sm text-ink-muted">
+          {notes.length === 0
+            ? "No notes yet. Readers send them from Settings → Help improve Book Worms."
+            : open === 0
+              ? "All read."
+              : `${open} new. Notes from Send feedback on the website and the iPhone app.`}
+        </p>
+      </div>
+      <ul className="flex flex-col gap-3">
+        {notes.map((n) => (
+          <li key={n.id}>
+            <Card className={n.handled_at ? "opacity-70" : undefined}>
+              <CardBody className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <Badge tone={n.handled_at ? "neutral" : "accent"}>{n.source === "testflight" ? "TestFlight" : n.platform === "ios" ? "iPhone" : "Web"}</Badge>
+                  <span className="text-ink-faint">
+                    {n.sender_username ? (
+                      <Link href={`/people/${n.sender_username}`} className="text-accent">
+                        {n.sender_name ?? n.sender_username}
+                      </Link>
+                    ) : n.source === "testflight" ? (
+                      "A tester"
+                    ) : (
+                      "A deleted account"
+                    )}{" "}
+                    · {when.format(new Date(n.created_at))}
+                    {[n.screen, n.app_version, n.device].filter(Boolean).map((x) => ` · ${x}`)}
+                  </span>
+                </div>
+                <p className="whitespace-pre-wrap text-ink">{n.body}</p>
+                <form action={markFeedbackAction} className="-ml-3">
+                  <input type="hidden" name="feedbackId" value={n.id} />
+                  <input type="hidden" name="handled" value={n.handled_at ? "no" : "yes"} />
+                  <Button type="submit" size="sm" variant="ghost">
+                    {n.handled_at ? "Mark as new" : "Mark handled"}
+                  </Button>
+                </form>
+              </CardBody>
+            </Card>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

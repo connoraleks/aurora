@@ -8,6 +8,7 @@ import { APP_STORE_URL, appStoreBanner } from "@/domain/site";
 import { SITE_OPEN_GRAPH } from "@/lib/link-preview";
 import { getMyProfile } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { trackUsage } from "@/lib/usage-stats";
 
 type InvitePreview = { club_id: string; club_name: string; member_count: number; role: string };
 
@@ -43,6 +44,7 @@ async function join(formData: FormData) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("redeem_club_invite", { p_code: code });
   if (error || !data) redirect(`/join/${code}?failed=1`);
+  await trackUsage("Club.joined", { "Club.via": "invite link" });
   // New members pick a name first, then land in the club they just joined.
   const me = await getMyProfile();
   if (me && !me.onboarded_at) redirect(`/welcome?next=${encodeURIComponent(`/clubs/${data}`)}`);

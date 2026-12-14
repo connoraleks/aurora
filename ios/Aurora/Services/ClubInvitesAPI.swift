@@ -133,7 +133,9 @@ extension AuroraAPI {
             let p_accept: Bool
         }
         do {
-            return try await client.rpc("respond_to_club_invite", params: Params(p_invite: inviteId, p_accept: accept)).execute().value
+            let clubId: UUID = try await client.rpc("respond_to_club_invite", params: Params(p_invite: inviteId, p_accept: accept)).execute().value
+            if accept { UsageStats.send(.clubJoined, ["Club.via": "in-app invite"]) }
+            return clubId
         } catch is PostgrestError {
             throw SocialError.message("That invite isn't open any more.")
         }
