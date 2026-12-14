@@ -191,7 +191,7 @@ enum CoverSamples {
     static let ember = snapshot(.init(
         id: UUID(), bookId: UUID(), title: "Ember Crown", authors: ["R. Vale"], percent: 37.6,
         remaining: "6h 10m left", finishText: nil, coverFile: "ember.png", format: "physical", totalPages: 412, pageCount: 412,
-        series: "Book 2 · The Ashfall Cycle",
+        spineTint: "#C2401C", series: "Book 2 · The Ashfall Cycle",
         chapters: chapters(["Prologue", "The Salt Gate", "Cinders", "A Crown of Hours", "Night Market", "The Long Stair", "The Glass Road",
                             "Ashfall", "Kindling", "The Keep", "Embers", "Smoke", "The Crown", "Epilogue", "Afterword", "Notes", "Glossary", "Map", "Thanks", "About"])
     ))
@@ -199,14 +199,14 @@ enum CoverSamples {
     /// No series, no chapter list: the author above, the page below.
     static let paper = snapshot(.init(
         id: UUID(), bookId: UUID(), title: "Saltwater Hymns", authors: ["Ada Okafor"], percent: 41,
-        remaining: "200 pages left", finishText: nil, coverFile: "sea.png", format: "physical", totalPages: 380
+        remaining: "200 pages left", finishText: nil, coverFile: "sea.png", format: "physical", totalPages: 380, spineTint: "#2F7C84"
     ))
 
     /// An audiobook with Audible's chapters, in minutes.
     static let listener = snapshot(.init(
         id: UUID(), bookId: UUID(), title: "The Long Quiet", authors: ["M. Hale"], percent: 64,
         remaining: "3h 55m left", finishText: nil, coverFile: "lighthouse.png", format: "audiobook", totalSeconds: 39600,
-        series: "The Lamplighters",
+        spineTint: "#4B3A8A", series: "The Lamplighters",
         chapters: chapters((1 ... 28).map { "Chapter \($0)" }, audio: 39600)
     ))
 
