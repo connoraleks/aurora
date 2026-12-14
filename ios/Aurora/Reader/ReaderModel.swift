@@ -64,6 +64,13 @@ final class ReaderModel {
     var textStyle: TextStyle { preferences.textStyle() }
     var theme: ReaderTheme { preferences.theme(systemIsDark: systemIsDark) }
 
+    /// The quote sheet, opened by Save Quote in the selection menu.
+    var quoteDraft: QuoteDraft?
+    /// Why a quote can't be saved from this book (it isn't linked), for an alert.
+    var quoteNotice: String?
+    /// The reader's saved quotes from this book, for the list beside the highlights.
+    private(set) var quotes: [SavedQuote] = []
+
     @ObservationIgnored weak var controller: PagedReaderController?
     @ObservationIgnored private let library: LibraryStore
     @ObservationIgnored private let sessions: SessionLog
@@ -593,6 +600,10 @@ final class ReaderModel {
             annotations?.update(id: id) { $0.colour = colour.rawValue }
         case .removeHighlight(let id):
             annotations?.remove(ids: [id])
+        case .saveQuote(let selected):
+            // Opens the quote sheet; the page's highlights are untouched.
+            quoteDraft = makeQuoteDraft(for: selected)
+            return
         }
         controller?.reloadHighlights()
     }
@@ -629,6 +640,69 @@ final class ReaderModel {
     /// A highlight as a quote to share or copy: in quotation marks, with author and title.
     func quote(_ highlight: Annotation) -> String {
         QuoteText.quote(highlight.excerpt, title: title, author: author)
+    }
+
+    // MARK: - Saved quotes
+
+    /// The book's id on Book Worms, once this file is linked to the reader's library.
+    private var auroraBookId: UUID? { library.book(id: bookId)?.auroraBookId }
+
+    /// Quotes are saved to the reader's account, so the book has to be in their library.
+    var canSaveQuotes: Bool { api != nil && auroraBookId != nil }
+    var quoteAPI: AuroraAPI? { api }
+
+    /// A passage on its way to being a saved quote: its words, and where it ends in the
+    /// book (so friends are only shown it once they have read all of it). Nil, with a notice
+    /// for the reader, when the book isn't linked to their library.
+    func makeQuoteDraft(for selected: SelectedText) -> QuoteDraft? {
+        guard api != nil, let auroraBookId else {
+            quoteNotice = api == nil
+                ? "Sign in to Book Worms to save quotes."
+                : "Link this book to your Book Worms library to save quotes from it. Highlights still work, and stay on this \(DeviceName.casual)."
+            return nil
+        }
+        let order = session?.document.readingOrder ?? []
+        let href = order.indices.contains(selected.chapter) ? order[selected.chapter].href : nil
+        let start = Position(index: selected.chapter, offset: selected.offset, href: href)
+        let end = Position(index: selected.chapter, offset: selected.offset + selected.length)
+        let at = session?.progress?.percent(at: end) ?? percent
+        return QuoteDraft(
+            bookId: auroraBookId, bookTitle: title, body: QuoteCopy.clean(selected.text),
+            percent: QuoteCopy.readerPercent(atEnd: at), placeLabel: chapterTitle(for: start), source: "reader"
+        )
+    }
+
+    /// The same for a highlight already on the page.
+    func makeQuoteDraft(for highlight: Annotation) -> QuoteDraft? {
+        makeQuoteDraft(for: SelectedText(
+            chapter: highlight.position.index, offset: highlight.position.offset,
+            length: highlight.length, text: highlight.excerpt
+        ))
+    }
+
+    /// A saved quote, to change from the reader's list.
+    func makeQuoteDraft(editing quote: SavedQuote) -> QuoteDraft {
+        QuoteDraft.editing(quote, title: title, totalPages: nil)
+    }
+
+    /// The reader's quotes from this book, in reading order.
+    func loadQuotes() async {
+        guard let api, let auroraBookId else { return }
+        if let mine = try? await api.myQuotes(bookId: auroraBookId) { quotes = mine }
+    }
+
+    func go(to quote: SavedQuote) {
+        guard let percent = quote.percent else { return }
+        scrub(toPercent: percent)
+    }
+
+    func delete(_ quote: SavedQuote) {
+        guard let api else { return }
+        quotes.removeAll { $0.id == quote.id }
+        Task {
+            try? await api.deleteQuote(id: quote.id)
+            await loadQuotes()
+        }
     }
 
     /// About the first fifteen words from `position`, on one line.

@@ -77,6 +77,8 @@ enum SelectionAction: Equatable {
     case resize(UUID, SelectedText)
     case recolour(UUID, HighlightColour)
     case removeHighlight(UUID)
+    /// Keep the passage as a saved quote (synced, shown on the book's page and the profile).
+    case saveQuote(SelectedText)
 }
 
 /// The arithmetic of a selection, apart from any view, so it can be tested.

@@ -141,6 +141,7 @@ struct BookDetailView: View {
         peopleCard(entry)
         aboutCard(entry)
         readersCard
+        quotesCard(entry)
         comicCard(entry)
         if !copyFirst(entry) { getCopyCard(entry) }
         copyCard(entry)
@@ -153,6 +154,7 @@ struct BookDetailView: View {
             VStack(spacing: 16) {
                 peopleCard(entry)
                 readersCard
+                quotesCard(entry)
                 logCard(entry)
             }
             .frame(maxWidth: .infinity)
@@ -509,6 +511,19 @@ struct BookDetailView: View {
 
     private var readersCard: some View {
         WhatReadersSayView(ratings: model.ratings).id("readers")
+    }
+
+    /// The reader's saved quotes from this book, then their friends' and clubmates'.
+    private func quotesCard(_ entry: ShelfEntry) -> some View {
+        BookQuotesCard(
+            api: api, bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors,
+            totalPages: entry.totalPages ?? model.details?.pageCount,
+            startPercent: entry.status == "reading" ? entry.progressPercent : nil,
+            filterProfanity: model.filterProfanity,
+            // Quotes saved in the reader show when it closes (the shelf reloads then).
+            version: shelf.version
+        )
+        .id("quotes")
     }
 
     /// Catching up on a run, for an issue of a series Metron knows. What kind of comic a
