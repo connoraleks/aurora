@@ -127,25 +127,43 @@ describe("arrangedSections", () => {
     book("dune2", { series: ["Dune", 2], finished_on: "2026-01-01" }),
     book("solo"),
     book("dune1", { series: ["Dune", 1], finished_on: "2024-01-01" }),
+    book("dune3", { series: ["Dune", 3], status: "reading" }),
+    book("dune4", { series: ["Dune", 4], status: "want_to_read" }),
     book("earthsea1", { series: ["Earthsea", 1], status: "want_to_read" }),
+    book("dropped", { status: "did_not_finish" }),
   ];
 
-  it("by series gives each series a shelf in reading order", () => {
+  it("by series gives each series you've read from a shelf in reading order", () => {
     const sections = arrangedSections(series, by("series"));
-    expect(sections.map((s) => s.title)).toEqual(["Dune", "Earthsea", "Not in a series"]);
-    expect(sections[0].entries.map((e) => e.id)).toEqual(["dune1", "dune2"]);
-    expect(sections[0].series?.summary).toContain("2 of 2 read");
+    // Want to read stays its own shelf: Earthsea (nothing read yet) has no shelf of its own.
+    expect(shape(sections)).toEqual([
+      "reading: dune3",
+      "series-dune: dune1 dune2",
+      "standalone: solo",
+      "want_to_read: dune4 earthsea1",
+      "did_not_finish: dropped",
+    ]);
+    expect(sections.map((s) => s.title)).toEqual(["Reading now", "Dune", "Not in a series", "Want to read", "Didn't finish"]);
+    // The series line still counts every book of the series you have.
+    expect(sections[1].series?.summary).toBe("2 of 4 read · Reading dune3");
   });
 
   it("by series with Stack series is one shelf of stacks", () => {
     const sections = arrangedSections(series, by("series", "recent", true));
     expect(sections.map((s) => [s.key, s.title, s.count])).toEqual([
-      [ALL_SERIES_KEY, "Series", "2 series"],
+      ["reading", "Reading now", undefined],
+      [ALL_SERIES_KEY, "Series", "1 series"],
       ["standalone", "Not in a series", undefined],
+      ["want_to_read", "Want to read", undefined],
+      ["did_not_finish", "Didn't finish", undefined],
     ]);
-    const layout = libraryLayout(sections, {}, { stackSeries: true });
-    // A series with one book stays a book.
-    expect(tiles(layout[ALL_SERIES_KEY].items)).toEqual(["[Dune: dune1 dune2]", "earthsea1"]);
+    const more = [...series, book("earthsea2", { series: ["Earthsea", 2], status: "want_to_read" }), book("earthsea0", { series: ["Earthsea", 0.5] })];
+    const stacked = arrangedSections(more, by("series", "recent", true));
+    const layout = libraryLayout(stacked, {}, { stackSeries: true });
+    // A series with one book on a shelf stays a book; Want to read stacks its own.
+    expect(tiles(layout[ALL_SERIES_KEY].items)).toEqual(["[Dune: dune1 dune2]", "earthsea0"]);
+    expect(tiles(layout.want_to_read.items)).toEqual(["dune4", "[Earthsea: earthsea1 earthsea2]"]);
+    expect(tiles(layout.reading.items)).toEqual(["dune3"]);
   });
 
   it("by author shelves anyone with two or more books, most books first", () => {
@@ -162,6 +180,15 @@ describe("arrangedSections", () => {
     expect(sections.map((s) => s.title)).toEqual(["Ursula K. Le Guin", "Ann Leckie", "One book each"]);
     expect(shape(sections)).toEqual(["author-ursula-k-le-guin: l1 l2 l3", "author-ann-leckie: a1 a2", `${SINGLE_AUTHORS_KEY}: anon c1`]);
     expect(arrangedSections([book("x", { author: "A" }), book("y", { author: "B" })], by("author")).map((s) => s.title)).toEqual(["Authors"]);
+    // Authors are shelves of what you've read: a book you only want to read doesn't count toward one.
+    const wanted = [...authors, book("c2", { author: "Susanna Clarke", status: "want_to_read" }), book("l4", { author: "Ursula K. Le Guin", status: "reading" })];
+    expect(shape(arrangedSections(wanted, by("author", "title")))).toEqual([
+      "reading: l4",
+      "author-ursula-k-le-guin: l1 l2 l3",
+      "author-ann-leckie: a1 a2",
+      `${SINGLE_AUTHORS_KEY}: anon c1`,
+      "want_to_read: c2",
+    ]);
   });
 
   it("by your shelves keeps your order, shows a book on each of its shelves, then the rest", () => {
@@ -170,13 +197,15 @@ describe("arrangedSections", () => {
       { id: "s2", name: "Empty", entryIds: [] },
       { id: "s3", name: "Favorites", entryIds: ["y25", "z25"] },
     ];
+    // A shelf holds what you put on it, whatever its status; the status shelves get the rest.
     expect(shape(arrangedSections(library, by("shelves", "mine"), { shelves }))).toEqual([
       "shelf-s1: z25 now",
       "shelf-s3: y25 z25",
-      `${UNSHELVED_KEY}: b26 a26 next`,
+      `${UNSHELVED_KEY}: b26 a26`,
+      "want_to_read: next",
     ]);
     expect(shape(arrangedSections(library, by("shelves", "title"), { shelves }))[0]).toBe("shelf-s1: now z25");
-    expect(arrangedSections(library, by("shelves", "mine")).map((s) => s.title)).toEqual(["No shelves yet"]);
+    expect(arrangedSections(library, by("shelves", "mine")).map((s) => s.title)).toEqual(["Reading now", "No shelves yet", "Want to read"]);
   });
 });
 

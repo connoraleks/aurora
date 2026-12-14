@@ -33,6 +33,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     var caption: (Item) -> String? = { _ in nil }
     /// A book dropped on a stack tile: add it.
     var dropOnStack: ((_ stack: UUID, _ urls: [URL]) -> Bool)?
+    /// Someone's profile: the page a stack of theirs opens (read-only). Nil in your own
+    /// Library, where a stack opens StackView or SeriesStackView by its route.
+    var stackDestination: ((Bookcase.StackRef) -> AnyView)?
     /// Select mode: taps pick books (by id) instead of opening them.
     var selection: Binding<Set<UUID>>?
     /// Your own Library: a book dropped on a status or year section moves there.
@@ -111,7 +114,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         ForEach(elsewhere) { stack in
                             stackNavigation(stack.ref) {
                                 Label(Bookcase.elsewhereLabel(stack, alone: items(section).isEmpty,
-                                                              homeTitle: sections.first { $0.id == stack.home }?.title),
+                                                              homeTitle: sections.first { $0.id == stack.home }?.title,
+                                                              own: stackDestination == nil),
                                       systemImage: "square.stack")
                                     .font(.footnote)
                                     .foregroundStyle(Theme.inkMuted)
@@ -214,11 +218,15 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// Opens one of your stacks (StackView), or a series stacked by itself (SeriesStackView).
     @ViewBuilder
     private func stackNavigation<Content: View>(_ ref: Bookcase.StackRef, @ViewBuilder label: () -> Content) -> some View {
-        switch ref {
-        case .own(let id):
-            NavigationLink(value: StackRoute(id: id)) { label() }.buttonStyle(.plain)
-        case .series(let key):
-            NavigationLink(value: SeriesStackRoute(key: key)) { label() }.buttonStyle(.plain)
+        if let stackDestination {
+            NavigationLink { stackDestination(ref) } label: { label() }.buttonStyle(.plain)
+        } else {
+            switch ref {
+            case .own(let id):
+                NavigationLink(value: StackRoute(id: id)) { label() }.buttonStyle(.plain)
+            case .series(let key):
+                NavigationLink(value: SeriesStackRoute(key: key)) { label() }.buttonStyle(.plain)
+            }
         }
     }
 
@@ -694,6 +702,8 @@ struct BookcaseOptionsMenu: View {
     var status: Binding<String?>? = nil
     /// Only books or only comics (nil = both); offered when the bookcase holds both.
     var kind: Binding<BookcaseKind?>? = nil
+    /// Off for a profile's whole bookcase, which its owner arranged.
+    var showsSort = true
 
     private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil }
 
@@ -717,15 +727,17 @@ struct BookcaseOptionsMenu: View {
                 Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
             }
-            Picker("Sort by", selection: $sort) {
-                if allowsCustom { Text(BookcaseSort.custom.label).tag(BookcaseSort.custom) }
-                ForEach(BookcaseSort.general) { Text($0.label).tag($0) }
+            if showsSort {
+                Picker("Sort by", selection: $sort) {
+                    if allowsCustom { Text(BookcaseSort.custom.label).tag(BookcaseSort.custom) }
+                    ForEach(BookcaseSort.general) { Text($0.label).tag($0) }
+                }
             }
         } label: {
             Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .foregroundStyle(Theme.ink)
         }
-        .accessibilityLabel("Sort and view")
+        .accessibilityLabel(showsSort ? "Sort and view" : "View")
     }
 }
 

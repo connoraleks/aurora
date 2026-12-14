@@ -291,6 +291,8 @@ describe("stacks", () => {
     expect(elsewhereLabel(stack, false, "Read in 2026")).toBe("3 more in your “Dune” stack, under Read in 2026");
     expect(elsewhereLabel({ ...stack, count: 1 }, true, "Read in 2026")).toBe("1 book in your “Dune” stack, under Read in 2026");
     expect(elsewhereLabel(stack, true, null, "comics")).toBe("3 comics in your “Dune” stack");
+    // On someone's profile it isn't yours.
+    expect(elsewhereLabel(stack, false, "Read in 2026", null, false)).toBe("3 more in the “Dune” stack, under Read in 2026");
   });
 
   it("orders a stack by series, else by when its books were read, until you arrange it", () => {

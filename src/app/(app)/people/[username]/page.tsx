@@ -16,6 +16,7 @@ import { describe, showcase } from "@/domain/achievements";
 import { countLabel, filterKind, offersKindFilter, parseKind, parseSort, parseView } from "@/domain/bookcase";
 import { QuoteItem } from "@/components/quotes";
 import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
+import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
 import { getMyProfile, getPerson } from "@/lib/data";
 import { getReaderQuotes } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
@@ -29,10 +30,14 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const sort = parseSort(query.sort, !!shelfId);
   const view = parseView(query.view);
   const kind = parseKind(query.type);
+  const stackId = typeof query.stack === "string" ? query.stack : null;
+  const seriesKey = typeof query.series === "string" ? query.series : null;
   const [page, viewer] = await Promise.all([getPerson(username), getViewer()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
-  const { person, isMe, friendship, sharedClubs, shelf, collections, canSeeShelf, acceptsFriendRequests } = page;
+  const { person, isMe, friendship, sharedClubs, collections, canSeeShelf, acceptsFriendRequests, bookcase } = page;
+  // Your own profile shows what others see: for them the server has already blanked the dates.
+  const shelf = isMe && !bookcase.showDates ? withoutDates(page.shelf) : page.shelf;
   const read = shelf.filter((e) => e.status === "finished").length;
   const achievements = page.achievements.map(describe);
 
@@ -160,7 +165,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         </div>
         {isMe && (
           <p className="text-sm text-ink-muted">
-            This is what people who can see your library see.{" "}
+            This is what people who can see your library see{bookcase.showDates ? "" : ", without when you read each book"}.{" "}
             <Link href="/settings#privacy" className="font-medium text-ink underline-offset-2 hover:underline">
               Change who can see it
             </Link>
@@ -188,6 +193,12 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             view={view}
             sort={sort}
             shelfId={shelfId}
+            arrangement={profileArrangement(bookcase)}
+            pinned={bookcase.pinned}
+            profileSettings={isMe ? bookcase : undefined}
+            stacks={page.stacks}
+            stackId={stackId}
+            seriesKey={seriesKey}
           />
         )}
       </section>

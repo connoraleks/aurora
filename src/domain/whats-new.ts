@@ -41,8 +41,24 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-14c",
+    liveAt: "2026-12-14T06:00:00Z",
+    items: [
+      {
+        title: "Choose how others see your bookcase",
+        how: "On your profile, open How others see it to arrange your bookcase by series, author or your shelves, pin favourites to the top, and hide when you read each book.",
+        icon: "people",
+      },
+      {
+        title: "Friends see your stacks",
+        how: "Stacks you make in your Library now show on your profile too. Friends can open them, and only you can change them.",
+        icon: "book",
+      },
+    ],
+  },
+  {
     id: "2026-12-14b",
-    liveAt: "2026-12-14T03:00:00Z",
+    liveAt: "2026-12-14T02:20:52Z",
     items: [
       {
         title: "Arrange your library your way",

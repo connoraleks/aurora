@@ -3,8 +3,9 @@ import Foundation
 /// "Arrange by" for your own Library: which shelves the bookcase is cut into (years, status,
 /// series, authors, your own shelves), the order inside each, and whether every series shows
 /// as one stack. Mirrors src/domain/arrangement.ts, so the app and the website arrange the
-/// same way. The choice is kept per device (here: an app setting). A custom shelf opened on
-/// its own and someone else's profile still use the plain sorts (BookcaseSort).
+/// same way. The choice is kept per device (here: an app setting). A profile's bookcase is
+/// arranged the same way by its owner (ProfileBookcase). A custom shelf opened on its own
+/// still uses the plain sorts (BookcaseSort).
 enum ArrangeBy: String, CaseIterable, Identifiable {
     case year, status, series, author, shelves
     var id: String { rawValue }
@@ -132,14 +133,30 @@ extension Bookcase {
         "\(name.split(whereSeparator: \.isWhitespace).last.map(String.init) ?? "") \(name)".lowercased()
     }
 
+    /// One of the shelves every arrangement keeps (Reading now, Want to read, Didn't finish),
+    /// or nothing when it has no books. "My order" is your own order within the shelf.
+    private static func statusShelf<T: BookcaseItem>(_ entries: [T], _ status: String, _ order: InsideOrder, libraryOrder: [UUID: Int]) -> [Section<T>] {
+        let list = entries.filter { $0.status == status }
+        guard !list.isEmpty else { return [] }
+        let sorted = order == .mine ? inLibraryOrder(sort(list, by: .recent), libraryOrder) : inOrder(list, order)
+        return [Section(id: status, title: statusTitles[status] ?? status, entries: sorted)]
+    }
+
     /// Your Library cut into shelves by an arrangement. Empty shelves are left out.
-    /// - year: Reading now, Read in each year (newest first), Want to read, Didn't finish.
-    /// - status: the same with Read as one shelf.
+    ///
+    /// Every arrangement keeps Reading now first and Want to read and Didn't finish last, each
+    /// its own shelf: what you arrange by is how the books you've READ are cut, so the books
+    /// you only want to read never mix in with them.
+    /// - year: Read in each year (newest first).
+    /// - status: Read as one shelf.
     /// - series: a shelf per series in reading order, or with `stackSeries` one "Series" shelf
     ///   whose series each show as a stack (see libraryLayout); then the books in no series.
+    ///   A series shelf's "2 of 5 read · Next up" line and "+ Add" slots still count every
+    ///   book of the series you have, whatever its status.
     /// - author: a shelf per author with two or more books, most books first; then the rest.
-    /// - shelves: your custom shelves in your order (a book on two shelves shows on both);
-    ///   then the books on none.
+    /// - shelves: your custom shelves in your order, each with every book you put on it
+    ///   whatever its status (a book on two shelves shows on both); the status shelves then
+    ///   hold only the books on no shelf.
     /// `libraryOrder` is your own place for books within a Library section; `shelves` your
     /// custom shelves with their books in your order. Mirrors arrangedSections in
     /// src/domain/arrangement.ts.
@@ -147,6 +164,16 @@ extension Bookcase {
                                                   missing: [String: [MissingSeriesBook]] = [:], libraryOrder: [UUID: Int] = [:],
                                                   shelves: [(id: UUID, name: String, entryIds: [UUID])] = []) -> [Section<T>] {
         let a = arrangement.normalized
+        let read = entries.filter { $0.status == "finished" }
+        // Series shelves have no order of their own; the shelves around them lead with the latest.
+        let kept: InsideOrder = a.by == .series && a.order != .mine ? .recent : a.order
+        /// The Read shelves of an arrangement between the shelves every arrangement keeps.
+        func around(_ shelves: [Section<T>], from: [T]? = nil) -> [Section<T>] {
+            let all = from ?? entries
+            return statusShelf(all, "reading", kept, libraryOrder: libraryOrder) + shelves
+                + statusShelf(all, "want_to_read", kept, libraryOrder: libraryOrder)
+                + statusShelf(all, "did_not_finish", kept, libraryOrder: libraryOrder)
+        }
         switch a.by {
         case .year:
             if a.order == .mine { return sections(entries, sort: .custom, order: libraryOrder) }
@@ -158,20 +185,28 @@ extension Bookcase {
                 .map { status in Section(id: status, title: statusTitles[status] ?? status, entries: inOrder(entries.filter { $0.status == status }, a.order)) }
                 .filter { !$0.entries.isEmpty }
         case .series:
-            guard a.stackSeries else { return sections(entries, sort: .series, missing: missing) }
-            let (series, standalone) = SeriesShelf.shelves(entries, missing: missing)
+            // Summaries and gaps come from every book of a series; the shelves show the Read ones.
+            let all = SeriesShelf.shelves(entries, missing: missing)
+            let series = all.series
+                .map { (shelf: $0, read: $0.entries.filter { $0.status == "finished" }) }
+                .filter { !$0.read.isEmpty }
+            let standalone = all.standalone.filter { $0.status == "finished" }
             var result: [Section<T>] = []
-            if !series.isEmpty {
-                result.append(Section(id: allSeriesId, title: "Series", entries: series.flatMap(\.entries), count: "\(series.count) series"))
+            if a.stackSeries {
+                if !series.isEmpty {
+                    result.append(Section(id: allSeriesId, title: "Series", entries: series.flatMap(\.read), count: "\(series.count) series"))
+                }
+            } else {
+                result = series.map { Section(id: "series-\($0.shelf.key)", title: $0.shelf.name, entries: $0.read, summary: $0.shelf.summary, missing: $0.shelf.missing) }
             }
             if !standalone.isEmpty {
                 result.append(Section(id: "standalone", title: series.isEmpty ? "No series found yet" : "Not in a series", entries: standalone))
             }
-            return result
+            return around(result)
         case .author:
             var groups: [String: [T]] = [:]
             var seen: [String] = []
-            for e in entries {
+            for e in read {
                 let key = author(of: e).lowercased()
                 if groups[key] == nil { seen.append(key) }
                 groups[key, default: []].append(e)
@@ -189,11 +224,11 @@ extension Bookcase {
                         title: shelf.name, entries: inOrder(shelf.list, a.order))
             }
             let shelved = Set(named.flatMap { $0.list.map(\.id) })
-            let rest = entries.filter { !shelved.contains($0.id) }
+            let rest = read.filter { !shelved.contains($0.id) }
             if !rest.isEmpty {
                 result.append(Section(id: singleAuthorsId, title: named.isEmpty ? "Authors" : "One book each", entries: inOrder(rest, a.order)))
             }
-            return result
+            return around(result)
         case .shelves:
             let byId = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             var result: [Section<T>] = []
@@ -204,11 +239,14 @@ extension Bookcase {
                 shelved.formUnion(own.map(\.id))
                 result.append(Section(id: shelfSectionId(shelf.id), title: shelf.name, entries: a.order == .mine ? own : inOrder(own, a.order)))
             }
+            // Your shelves hold what you put on them; the status shelves get the books on none.
             let rest = entries.filter { !shelved.contains($0.id) }
-            if !rest.isEmpty {
-                result.append(Section(id: unshelvedId, title: result.isEmpty ? "No shelves yet" : "Not on a shelf", entries: inOrder(rest, a.order)))
+            let unshelved = rest.filter { $0.status == "finished" }
+            if !unshelved.isEmpty {
+                result.append(Section(id: unshelvedId, title: result.isEmpty ? "No shelves yet" : "Not on a shelf",
+                                      entries: inOrder(unshelved, a.order == .mine ? .recent : a.order)))
             }
-            return result
+            return around(result, from: rest)
         }
     }
 }

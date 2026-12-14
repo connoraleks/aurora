@@ -3,12 +3,13 @@
  * series, authors, your own shelves), the order inside each, and whether every series shows
  * as one stack. Pure TypeScript; the iPhone app mirrors it in ios/Aurora/Shelf/Arrangement.swift.
  * The choice is kept per device (web: a cookie, so the page arrives arranged; iPhone: app
- * settings). A custom shelf opened on its own and someone else's profile still use the
- * plain sorts in bookcase.ts.
+ * settings). A profile's bookcase is arranged the same way by its owner (profile-bookcase.ts).
+ * A custom shelf opened on its own still uses the plain sorts in bookcase.ts.
  */
 
 import {
   bookcaseSections,
+  byLibraryOrder,
   sortEntries,
   STATUS_TITLES,
   type BookcaseEntry,
@@ -138,14 +139,32 @@ function authorSortKey(name: string): string {
 }
 
 /**
+ * One of the shelves every arrangement keeps (Reading now, Want to read, Didn't finish), or
+ * nothing when it has no books. "My order" is your own order within the shelf.
+ */
+function statusShelf<T extends BookcaseEntry>(entries: readonly T[], status: BookcaseStatus, order: InsideOrder): BookcaseSection<T>[] {
+  const list = entries.filter((e) => e.status === status);
+  if (list.length === 0) return [];
+  const sorted = order === "mine" ? byLibraryOrder(sortEntries(list, "recent")) : inOrder(list, order);
+  return [{ key: status, title: STATUS_TITLES[status], entries: sorted }];
+}
+
+/**
  * Your Library cut into shelves by an arrangement. Empty shelves are left out.
- * - year: Reading now, Read in each year (newest first), Want to read, Didn't finish.
- * - status: the same with Read as one shelf.
+ *
+ * Every arrangement keeps Reading now first and Want to read and Didn't finish last, each
+ * its own shelf: what you arrange by is how the books you've READ are cut, so the books you
+ * only want to read never mix in with them.
+ * - year: Read in each year (newest first).
+ * - status: Read as one shelf.
  * - series: a shelf per series in reading order, or with `stackSeries` one "Series" shelf whose
- *   series each show as a stack (see libraryLayout); then the books in no series.
+ *   series each show as a stack (see libraryLayout); then the books in no series. A series
+ *   shelf's "2 of 5 read · Next up" line and "+ Add" slots still count every book of the
+ *   series you have, whatever its status.
  * - author: a shelf per author with two or more books, most books first; then the rest.
- * - shelves: your custom shelves in your order (a book on two shelves shows on both); then
- *   the books on none.
+ * - shelves: your custom shelves in your order, each with every book you put on it whatever
+ *   its status (a book on two shelves shows on both); the status shelves then hold only the
+ *   books on no shelf.
  */
 export function arrangedSections<T extends BookcaseEntry & { id: string }>(
   entries: readonly T[],
@@ -153,6 +172,17 @@ export function arrangedSections<T extends BookcaseEntry & { id: string }>(
   opts: { missing?: Record<string, MissingBook[]>; shelves?: readonly ArrangeShelf[] } = {},
 ): BookcaseSection<T>[] {
   const { by, order, stackSeries } = normalizeArrangement(arrangement);
+  const isRead = (e: T) => e.status === "finished";
+  const read = entries.filter(isRead);
+  /** The Read shelves of an arrangement between the shelves every arrangement keeps. */
+  // Series shelves have no order of their own; the shelves around them lead with the latest.
+  const kept: InsideOrder = by === "series" && order !== "mine" ? "recent" : order;
+  const around = (shelves: BookcaseSection<T>[], from: readonly T[] = entries): BookcaseSection<T>[] => [
+    ...statusShelf(from, "reading", kept),
+    ...shelves,
+    ...statusShelf(from, "want_to_read", kept),
+    ...statusShelf(from, "did_not_finish", kept),
+  ];
   switch (by) {
     case "year": {
       if (order === "mine") return bookcaseSections(entries, "custom");
@@ -166,25 +196,33 @@ export function arrangedSections<T extends BookcaseEntry & { id: string }>(
         .filter((s) => s.entries.length > 0);
     }
     case "series": {
-      if (!stackSeries) return bookcaseSections(entries, "series", opts.missing);
-      const { series, standalone } = seriesShelves(entries, opts.missing);
+      // Summaries and gaps come from every book of a series; the shelves show the Read ones.
+      const all = seriesShelves(entries, opts.missing);
+      const series = all.series.map((s) => ({ ...s, entries: s.entries.filter(isRead) })).filter((s) => s.entries.length > 0);
+      const standalone = all.standalone.filter(isRead);
       const sections: BookcaseSection<T>[] = [];
-      if (series.length > 0) {
-        sections.push({
-          key: ALL_SERIES_KEY,
-          title: "Series",
-          entries: series.flatMap((s) => s.entries),
-          count: `${series.length} series`,
-        });
+      if (stackSeries) {
+        if (series.length > 0) {
+          sections.push({
+            key: ALL_SERIES_KEY,
+            title: "Series",
+            entries: series.flatMap((s) => s.entries),
+            count: `${series.length} series`,
+          });
+        }
+      } else {
+        sections.push(
+          ...series.map((s) => ({ key: `series-${s.key}`, title: s.name, entries: s.entries, series: { summary: s.summary, missing: s.missing } })),
+        );
       }
       if (standalone.length > 0) {
         sections.push({ key: "standalone", title: series.length > 0 ? "Not in a series" : "No series found yet", entries: standalone });
       }
-      return sections;
+      return around(sections);
     }
     case "author": {
       const groups = new Map<string, T[]>();
-      for (const e of entries) {
+      for (const e of read) {
         const name = authorOf(e);
         groups.set(name.toLowerCase(), [...(groups.get(name.toLowerCase()) ?? []), e]);
       }
@@ -198,11 +236,11 @@ export function arrangedSections<T extends BookcaseEntry & { id: string }>(
         entries: inOrder(s.list, order),
       }));
       const shelved = new Set(shelves.flatMap((s) => s.list.map((e) => e.id)));
-      const rest = entries.filter((e) => !shelved.has(e.id));
+      const rest = read.filter((e) => !shelved.has(e.id));
       if (rest.length > 0) {
         sections.push({ key: SINGLE_AUTHORS_KEY, title: shelves.length > 0 ? "One book each" : "Authors", entries: inOrder(rest, order) });
       }
-      return sections;
+      return around(sections);
     }
     case "shelves": {
       const byId = new Map(entries.map((e) => [e.id, e]));
@@ -214,15 +252,17 @@ export function arrangedSections<T extends BookcaseEntry & { id: string }>(
         own.forEach((e) => shelved.add(e.id));
         sections.push({ key: `shelf-${shelf.id}`, title: shelf.name, entries: order === "mine" ? own : inOrder(own, order) });
       }
+      // Your shelves hold what you put on them; the status shelves get the books on none.
       const rest = entries.filter((e) => !shelved.has(e.id));
-      if (rest.length > 0) {
+      const unshelved = rest.filter(isRead);
+      if (unshelved.length > 0) {
         sections.push({
           key: UNSHELVED_KEY,
           title: sections.length > 0 ? "Not on a shelf" : "No shelves yet",
-          entries: inOrder(rest, order === "mine" ? "recent" : order),
+          entries: inOrder(unshelved, order === "mine" ? "recent" : order),
         });
       }
-      return sections;
+      return around(sections, rest);
     }
   }
 }

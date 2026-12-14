@@ -233,14 +233,19 @@ describe("stacks", () => {
     expect((await place(c)).stack_position).toBe(3);
   });
 
-  it("keeps stacks private and to their owner", async () => {
+  it("shows stacks to people who can see the library and keeps them to their owner", async () => {
     const a = await shelve("Private A");
     const b = await shelve("Private B");
     const [{ stack_books: stack }] = await db.as(reader, (q) =>
       q<{ stack_books: string }>("select public.stack_books($1, 'Mine')", [[a, b]]),
     );
-    const seen = await db.as(friend, (q) => q("select id from public.book_stacks where id = $1", [stack]));
-    expect(seen).toHaveLength(0);
+    // A friend sees the stack on the reader's profile (as they see the shelves); a stranger doesn't.
+    expect(await db.as(friend, (q) => q("select id from public.book_stacks where id = $1", [stack]))).toHaveLength(1);
+    expect(await db.as(stranger, (q) => q("select id from public.book_stacks where id = $1", [stack]))).toHaveLength(0);
+    // Looking is all: a friend can't rename or delete it.
+    await db.as(friend, (q) => q("update public.book_stacks set name = 'Theirs now' where id = $1", [stack]));
+    await db.as(friend, (q) => q("delete from public.book_stacks where id = $1", [stack]));
+    expect(await db.admin("select name from public.book_stacks where id = $1", [stack])).toEqual([{ name: "Mine" }]);
     // A friend can't put their own book in it.
     const [fb] = await db.admin<{ id: string }>("insert into public.books (title) values ('Theirs') returning id");
     const [{ id: theirs }] = await db.as(friend, (q) =>

@@ -536,9 +536,10 @@ extension Bookcase {
     /// "3 more in your “Dune” stack, under Read in 2026": a section's books that sit in a stack
     /// shown in another section. `alone` when the section shows no other books; `homeTitle`
     /// is the title of the section the stack is shown in.
-    static func elsewhereLabel(_ stack: StackElsewhere, alone: Bool, homeTitle: String?, kind: BookcaseKind? = nil) -> String {
+    /// `own`: your own Library ("your stack"), not someone's profile ("the stack").
+    static func elsewhereLabel(_ stack: StackElsewhere, alone: Bool, homeTitle: String?, kind: BookcaseKind? = nil, own: Bool = true) -> String {
         let count = alone ? countLabel(stack.count, kind: kind) : "\(stack.count) more"
-        return "\(count) in your “\(stack.name)” stack" + (homeTitle.map { ", under \($0)" } ?? "")
+        return "\(count) in \(own ? "your" : "the") “\(stack.name)” stack" + (homeTitle.map { ", under \($0)" } ?? "")
     }
 
     /// A name for a new stack: the series they share, else the author they share, else "Stack".

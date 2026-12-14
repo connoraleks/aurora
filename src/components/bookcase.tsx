@@ -42,7 +42,9 @@ import {
   type BookcaseStatus,
   type BookcaseView,
 } from "@/domain/bookcase";
-import { arrangedSections, type LibraryArrangement } from "@/domain/arrangement";
+import { ARRANGE_LABELS, arrangedSections, type LibraryArrangement } from "@/domain/arrangement";
+import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
+import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
 import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
@@ -79,6 +81,8 @@ export function Bookcase({
   offerKinds = false,
   collapsed,
   arrangement,
+  pinned,
+  profileSettings,
   seriesKey = null,
 }: {
   entries: Entry[];
@@ -116,10 +120,15 @@ export function Bookcase({
    */
   collapsed?: readonly string[];
   /**
-   * Your own Library: how the whole bookcase is arranged (Arrange by, Stack series, the order
-   * inside). `sort` then only applies to a custom shelf opened on its own.
+   * How the whole bookcase is arranged (Arrange by, Stack series, the order inside): your own
+   * choice in your Library, the owner's on a profile. `sort` then only applies to a custom
+   * shelf opened on its own.
    */
   arrangement?: LibraryArrangement;
+  /** A profile: the owner's pinned groups (section keys), shown first. */
+  pinned?: readonly string[];
+  /** Your own profile: your "How others see your bookcase" choice, to change it from here. */
+  profileSettings?: ProfileBookcase;
   /** One series opened on its own from its automatic stack (Stack series), in reading order. */
   seriesKey?: string | null;
 }) {
@@ -128,7 +137,7 @@ export function Bookcase({
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; kind?: BookcaseKind | null }) => {
     const shelf = "shelf" in o ? o.shelf : (selected?.id ?? null);
     // Your whole Library goes by its arrangement, so a shelf's sort doesn't follow you back to it.
-    return bookcaseHref(base, { view, sort: menus && !shelf ? undefined : sort, query: search?.query, status: search?.status, kind, own: menus, ...o, shelf });
+    return bookcaseHref(base, { view, sort: (menus || arrangement) && !shelf ? undefined : sort, query: search?.query, status: search?.status, kind, own: menus, ...o, shelf });
   };
   const searching = !!search && (search.query !== "" || search.status != null);
   // Showing part of each section (a search, a status, or only books or comics): your own
@@ -137,8 +146,8 @@ export function Bookcase({
   const openStack = stackId && stacks?.[stackId] != null ? { id: stackId, name: stacks[stackId] } : null;
   const openSeries =
     seriesKey && !openStack && !selected ? (seriesShelves(entries, missing).series.find((s) => s.key === seriesKey) ?? null) : null;
-  // The whole Library, arranged your way (not one shelf, stack or series).
-  const arranged = menus && !selected && !openStack && !openSeries ? (arrangement ?? null) : null;
+  // The whole bookcase, arranged your way or the owner's (not one shelf, stack or series).
+  const arranged = !selected && !openStack && !openSeries ? (arrangement ?? null) : null;
   // Fold sections on the whole Library; a search shows every match, folded or not.
   const foldable = !!collapsed && sectionsFold({ shelf: !!selected, stack: !!openStack || !!openSeries, searching });
   const folded = new Set(collapsed);
@@ -163,7 +172,8 @@ export function Bookcase({
             : shelfOf(section.key)
               ? { ids: shelfOf(section.key)!.entryIds.filter((id) => byId.has(id)), shelfId: shelfOf(section.key)!.id }
               : null;
-  const stacking = !!menus && !!stacks && !selected && !openStack && !openSeries && !filtering;
+  // On a profile the owner's stacks show too (read-only).
+  const stacking = !!stacks && !selected && !openStack && !openSeries && !filtering;
   // Stack series also works on only your books or only your comics; a search shows every match.
   const seriesStacking = !!arranged?.stackSeries && !searching;
   const stackHref = (id: string) => `${base}?stack=${id}${view !== "covers" ? `&view=${view}` : ""}`;
@@ -222,7 +232,7 @@ export function Bookcase({
         },
       ]
     : arranged
-      ? arrangedSections(entries, arranged, { missing, shelves: collections })
+      ? pinSections(arrangedSections(entries, arranged, { missing, shelves: collections }), pinned ?? [])
       : bookcaseSections(entries, sort, missing);
 
   // Your own Library's status sections with stacks folded in: a stack shows once, in the
@@ -329,11 +339,16 @@ export function Bookcase({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        {arranged ? (
+        {arranged && menus ? (
           <ArrangeMenu arrangement={arranged} />
+        ) : arranged && profileSettings ? (
+          <ProfileArrangeMenu bookcase={profileSettings} choices={pinChoices(sections, pinned ?? [])} />
+        ) : arranged ? (
+          // A profile: the owner chose the arrangement.
+          <span className="text-ink-faint">Arranged by {ARRANGE_LABELS[arranged.by].toLowerCase()}</span>
         ) : openStack || openSeries ? (
           <Link href={bookcaseHref(base, { view, kind, own: menus })} className="font-medium text-ink-muted transition-colors hover:text-ink">
-            ← Your library
+            ← {menus ? "Your library" : "The whole bookcase"}
           </Link>
         ) : (
           <div className="flex items-center gap-2">
@@ -474,7 +489,7 @@ export function Bookcase({
                   className="mt-1 inline-flex items-start gap-2 self-start text-sm text-ink-muted transition-colors hover:text-ink"
                 >
                   <StackGlyph />
-                  {elsewhereLabel(stack, itemsOf(section).length === 0, sections.find((s) => s.key === stack.home)?.title ?? null, kind)}
+                  {elsewhereLabel(stack, itemsOf(section).length === 0, sections.find((s) => s.key === stack.home)?.title ?? null, kind, menus)}
                 </Link>
               ))}
             </SectionFold>

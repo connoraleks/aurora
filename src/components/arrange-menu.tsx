@@ -15,8 +15,8 @@ import {
 } from "@/domain/arrangement";
 import { cn } from "@/lib/cn";
 
-const heading = "px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-ink-faint";
-const item =
+export const menuHeading = "px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-ink-faint";
+export const menuItem =
   "flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none sm:min-h-9";
 
 /**
@@ -68,9 +68,9 @@ export function ArrangeMenu({ arrangement }: { arrangement: LibraryArrangement }
       }
     >
       <div role="group" aria-label="Arrange by">
-        <p className={heading}>Arrange by</p>
+        <p className={menuHeading}>Arrange by</p>
         {ARRANGEMENTS.map((by) => (
-          <button key={by} type="button" role="menuitemradio" aria-checked={shown.by === by} onClick={() => choose({ by })} className={item}>
+          <button key={by} type="button" role="menuitemradio" aria-checked={shown.by === by} onClick={() => choose({ by })} className={menuItem}>
             {ARRANGE_LABELS[by]}
             {shown.by === by && <Check />}
           </button>
@@ -82,30 +82,17 @@ export function ArrangeMenu({ arrangement }: { arrangement: LibraryArrangement }
           role="switch"
           aria-checked={shown.stackSeries}
           onClick={() => choose({ stackSeries: !shown.stackSeries })}
-          className={item}
+          className={menuItem}
         >
           <span className="flex flex-col">
             <span>Stack series</span>
             <span className="text-xs text-ink-faint">Each series shows as one stack</span>
           </span>
-          <span
-            aria-hidden
-            className={cn(
-              "relative h-6 w-10 shrink-0 rounded-full transition-colors",
-              shown.stackSeries ? "bg-primary" : "bg-surface-sunken ring-1 ring-inset ring-line-strong",
-            )}
-          >
-            <span
-              className={cn(
-                "absolute top-0.5 size-5 rounded-full transition-[left]",
-                shown.stackSeries ? "left-[18px] bg-primary-ink" : "left-0.5 bg-ink-muted",
-              )}
-            />
-          </span>
+          <SwitchKnob on={shown.stackSeries} />
         </button>
       </div>
       <div role="group" aria-label="Order inside" className="mt-1 border-t border-line pt-1">
-        <p className={heading}>Order inside</p>
+        <p className={menuHeading}>Order inside</p>
         {orders.length === 0 ? (
           <p className="px-3 pb-2 text-sm text-ink-muted">Each series is in reading order.</p>
         ) : (
@@ -116,7 +103,7 @@ export function ArrangeMenu({ arrangement }: { arrangement: LibraryArrangement }
               role="menuitemradio"
               aria-checked={shown.order === order}
               onClick={() => choose({ order })}
-              className={item}
+              className={menuItem}
             >
               {INSIDE_ORDER_LABELS[order]}
               {shown.order === order && <Check />}
@@ -128,7 +115,22 @@ export function ArrangeMenu({ arrangement }: { arrangement: LibraryArrangement }
   );
 }
 
-function Check() {
+/** The knob of a row that is a switch (the row itself is the button). */
+export function SwitchKnob({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "relative h-6 w-10 shrink-0 rounded-full transition-colors",
+        on ? "bg-primary" : "bg-surface-sunken ring-1 ring-inset ring-line-strong",
+      )}
+    >
+      <span className={cn("absolute top-0.5 size-5 rounded-full transition-[left]", on ? "left-[18px] bg-primary-ink" : "left-0.5 bg-ink-muted")} />
+    </span>
+  );
+}
+
+export function Check() {
   return (
     <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4.5 10.5 8.5 14.5 15.5 6" />
@@ -136,7 +138,7 @@ function Check() {
   );
 }
 
-function Chevron() {
+export function Chevron() {
   return (
     <svg aria-hidden viewBox="0 0 20 20" className="size-3.5 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 7.5 10 12.5 15 7.5" />

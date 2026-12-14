@@ -28,6 +28,8 @@ struct PersonView: View {
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
     @State private var challenging = false
+    /// "How others see your bookcase" (your own profile).
+    @State private var arranging = false
 
     var body: some View {
         screenBody
@@ -81,6 +83,19 @@ struct PersonView: View {
         .sheet(isPresented: $challenging) {
             if let page { ChallengeSheet(api: api, friends: [page.person.summary], preselected: page.person.id) }
         }
+        .sheet(isPresented: $arranging) {
+            if let page {
+                ProfileBookcaseSheet(
+                    api: api, initial: page.bookcase,
+                    choices: { choice in
+                        var draft = page
+                        draft.bookcase = choice
+                        return Bookcase.pinChoices(wholeBookcase(draft), pinned: choice.pinned)
+                    },
+                    onSaved: { self.page?.bookcase = $0 }
+                )
+            }
+        }
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
@@ -96,8 +111,10 @@ struct PersonView: View {
     @ViewBuilder
     private func actions(_ page: PersonPage) -> some View {
         if page.canSeeShelf, !page.shelf.isEmpty {
+            // The whole bookcase is arranged by its owner; one shelf on its own can be sorted.
             BookcaseOptionsMenu(sort: $sort, layout: $layout,
-                                kind: Bookcase.offersKindFilter(page.shelf, kind: kind) ? $kind : nil)
+                                kind: Bookcase.offersKindFilter(page.shelf, kind: kind) ? $kind : nil,
+                                showsSort: selectedShelf != nil)
         }
         if page.isMe {
             if showsEditButton {
@@ -246,13 +263,27 @@ struct PersonView: View {
             if page.isMe {
                 // Same note as the website, whose "Change who can see it" opens privacy settings.
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("This is what people who can see your library see.")
+                    Text("This is what people who can see your library see\(page.bookcase.showDates ? "" : ", without when you read each book").")
                         .foregroundStyle(Theme.inkMuted)
                     Button("Change who can see it") { settingsAtPrivacy = true; editingProfile = true }
                         .fontWeight(.semibold)
                         .foregroundStyle(Theme.accent)
                 }
                 .font(.footnote)
+                if preview == nil {
+                    Button { arranging = true } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.grid.2x2")
+                            Text("How others see it: \(page.bookcase.arrangement.summary)")
+                            Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                        }
+                    }
+                    .buttonStyle(.smallPill)
+                    .accessibilityLabel("How others see your bookcase")
+                    .accessibilityValue(page.bookcase.arrangement.summary)
+                }
+            } else if page.canSeeShelf, !page.shelf.isEmpty, selectedShelf == nil {
+                Text("Arranged by \(page.bookcase.arrangeBy.label.lowercased())").font(.footnote).foregroundStyle(Theme.inkFaint)
             }
             if !page.canSeeShelf {
                 Text("\(page.person.displayName)'s library isn't shared with you.")
@@ -265,7 +296,7 @@ struct PersonView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassPanel()
             } else {
-                let shown = Bookcase.filter(page.shelf, kind: kind)
+                let shown = shownShelf(page)
                 if !page.collections.isEmpty {
                     ShelfChips(total: shown.count, collections: page.collections, present: Set(shown.map(\.id)), selected: $selectedShelf,
                                allLabel: kind == .comics ? "All comics" : "All books")
@@ -281,14 +312,50 @@ struct PersonView: View {
                 if let d = chosen?.description, !d.isEmpty {
                     Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 }
-                BookcaseSectionsView(sections: sections(page, shelf: chosen), layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true)
+                let shelves = sections(page, shelf: chosen)
+                BookcaseSectionsView(sections: shelves, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true,
+                                     stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
+                                     stackDestination: { ref in
+                                         let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
+                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption))
+                                     })
             }
         }
     }
 
-    private func sections(_ page: PersonPage, shelf chosen: ShelfCollection?) -> [Bookcase.Section<FriendShelfEntry>] {
+    /// Their books as the profile shows them. Your own profile shows what others see: for
+    /// them the server has already blanked the dates, for you it blanks them here.
+    private func shownShelf(_ page: PersonPage) -> [FriendShelfEntry] {
         let shown = Bookcase.filter(page.shelf, kind: kind)
-        guard let chosen else { return Bookcase.sections(shown, sort: sort) }
+        guard page.isMe, !page.bookcase.showDates else { return shown }
+        return shown.map { entry in
+            var copy = entry
+            copy.finishedOn = nil
+            return copy
+        }
+    }
+
+    /// The whole bookcase as its owner arranged it, pinned groups first.
+    private func wholeBookcase(_ page: PersonPage) -> [Bookcase.Section<FriendShelfEntry>] {
+        let shelves = page.collections.map { (id: $0.id, name: $0.name, entryIds: $0.entryIds) }
+        return Bookcase.pinSections(Bookcase.arrangedSections(shownShelf(page), page.bookcase.arrangement, shelves: shelves),
+                                    pinned: page.bookcase.pinned)
+    }
+
+    /// The whole bookcase's tiles with the owner's stacks folded in (theirs to look at), and
+    /// with Stack series every series as one stack. Their own stacks show on everything or
+    /// nothing, like in the Library: only books or only comics shows them apart.
+    private func stackLayout(_ page: PersonPage, _ sections: [Bookcase.Section<FriendShelfEntry>]) -> [String: Bookcase.SectionLayout<FriendShelfEntry>]? {
+        let names = kind == nil ? page.stacks : [:]
+        guard page.bookcase.stackSeries || !names.isEmpty else { return nil }
+        let stackOf = Dictionary(page.shelf.compactMap { e in e.stackId.map { (e.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        let positions = Dictionary(page.shelf.compactMap { e in e.stackPosition.map { (e.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        return Bookcase.libraryLayout(sections, stackOf: stackOf, names: names, stackOrder: positions, stackSeries: page.bookcase.stackSeries)
+    }
+
+    private func sections(_ page: PersonPage, shelf chosen: ShelfCollection?) -> [Bookcase.Section<FriendShelfEntry>] {
+        guard let chosen else { return wholeBookcase(page) }
+        let shown = shownShelf(page)
         let byId = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, $0) })
         let entries = Bookcase.sort(chosen.entryIds.compactMap { byId[$0] }, by: sort)
         return entries.isEmpty ? [] : [Bookcase.Section(id: chosen.id.uuidString, title: chosen.name, entries: entries)]
