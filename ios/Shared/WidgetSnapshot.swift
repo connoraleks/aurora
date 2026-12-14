@@ -224,27 +224,51 @@ struct WidgetSnapshot: Codable, Equatable {
         return short.isEmpty ? title.trimmingCharacters(in: .whitespacesAndNewlines) : short
     }
 
-    /// The spine title, then shorter and shorter forms that still end on a whole word, for spines
-    /// too short for all of it: "Tress of the Emerald Sea", "Tress of the Emerald", "Tress".
-    /// A form never ends on a small word ("The Way of") and is never a small word alone ("The").
-    /// Forms that end on a possessive ("Carl's") read as a title cut mid-thought, so they come
-    /// last, for a spine that fits nothing better.
+    /// The spine title, then shorter forms for spines too short for all of it, best first:
+    /// 1. the whole title without a leading "The", "A" or "An" ("Butcher's Masquerade"), which
+    ///    keeps every word that says which book it is;
+    /// 2. the title cut back a word at a time, always at a whole word ("Tress of the Emerald",
+    ///    "Tress"), never ending on a small word ("The Way of") or being one alone ("The");
+    /// 3. last of all, cuts that end on a possessive ("The Butcher's"), which read as a title
+    ///    cut mid-thought.
     static func spineTitles(_ title: String) -> [String] {
         let small: Set<String> = ["a", "an", "the", "of", "and", "in", "on", "to", "for", "at", "by", "with", "from", "or", "&"]
         let full = spineTitle(title)
         var words = full.split(separator: " ").map(String.init)
         var forms = [full]
+        if words.count > 2, ["the", "a", "an"].contains(words[0].lowercased()) {
+            forms.append(words.dropFirst().joined(separator: " "))
+        }
         var lastResorts: [String] = []
         while words.count > 1 {
             words.removeLast()
             while words.count > 1, let last = words.last, small.contains(last.lowercased()) { words.removeLast() }
             if words.count == 1, small.contains(words[0].lowercased()) { break }
             let form = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:-–—"))
-            if form.isEmpty || form == forms.last || form == lastResorts.last { continue }
-            let lower = form.lowercased()
-            if ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix) { lastResorts.append(form) } else { forms.append(form) }
+            if form.isEmpty || forms.contains(form) || lastResorts.contains(form) { continue }
+            if endsOnPossessive(form) { lastResorts.append(form) } else { forms.append(form) }
         }
         return forms + lastResorts
+    }
+
+    /// "The Butcher's", "Carl's": a cut that ends on a possessive.
+    static func endsOnPossessive(_ form: String) -> Bool {
+        let lower = form.lowercased()
+        return ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix)
+    }
+
+    /// A title broken into two lines at the word that evens them out most ("Butcher's\nMasquerade"),
+    /// for a spine wide enough to letter it twice. Nil for a single word.
+    static func twoLines(_ form: String) -> String? {
+        let words = form.split(separator: " ").map(String.init)
+        guard words.count > 1 else { return nil }
+        var best: (lines: String, longest: Int)?
+        for i in 1 ..< words.count {
+            let top = words[..<i].joined(separator: " "), bottom = words[i...].joined(separator: " ")
+            let longest = max(top.count, bottom.count)
+            if best == nil || longest < best!.longest { best = (top + "\n" + bottom, longest) }
+        }
+        return best?.lines
     }
 
     /// "12h", "3h 20m", "45m" (the app's `DateFormatting.hours`).
