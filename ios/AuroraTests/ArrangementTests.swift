@@ -43,6 +43,8 @@ final class ArrangementTests: XCTestCase {
     }
 
     func testOrdersAndOldSorts() {
+        // The menus list Status, the default, first.
+        XCTAssertEqual(ArrangeBy.allCases, [.status, .year, .series, .author, .genre, .shelves])
         XCTAssertTrue(ArrangeBy.year.orders.contains(.mine))
         XCTAssertTrue(ArrangeBy.shelves.orders.contains(.mine))
         XCTAssertFalse(ArrangeBy.author.orders.contains(.mine))

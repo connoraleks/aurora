@@ -21,12 +21,13 @@ import {
 import { genre, genreOf, genreRank } from "./genres";
 import { seriesShelves, type MissingBook } from "./series-shelf";
 
-export const ARRANGEMENTS = ["year", "status", "series", "author", "genre", "shelves"] as const;
+/** In the order the Arrange menus list them: Status, how a Library and a profile start, first. */
+export const ARRANGEMENTS = ["status", "year", "series", "author", "genre", "shelves"] as const;
 export type ArrangeBy = (typeof ARRANGEMENTS)[number];
 
 export const ARRANGE_LABELS: Record<ArrangeBy, string> = {
-  year: "Year read",
   status: "Status",
+  year: "Year read",
   series: "Series",
   author: "Author",
   genre: "Genre",

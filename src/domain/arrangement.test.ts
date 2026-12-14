@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_SERIES_KEY,
+  ARRANGEMENTS,
   arrangedSections,
   arrangementFromSort,
   arrangementSummary,
@@ -59,6 +60,11 @@ const tiles = (items: ReturnType<typeof libraryLayout<Entry>>[string]["items"]) 
   items.map((i) => (i.kind === "book" ? i.entry.id : `[${i.name}: ${i.entries.map((x) => x.id).join(" ")}]`));
 
 describe("the arrangement setting", () => {
+  it("lists Status, the default, first", () => {
+    expect(ARRANGEMENTS[0]).toBe(DEFAULT_ARRANGEMENT.by);
+    expect([...ARRANGEMENTS]).toEqual(["status", "year", "series", "author", "genre", "shelves"]);
+  });
+
   it("round-trips through the cookie", () => {
     for (const a of [DEFAULT_ARRANGEMENT, by("series", "recent", true), by("shelves", "mine"), by("author", "rating", true)]) {
       expect(parseArrangement(serializeArrangement(a))).toEqual(a);

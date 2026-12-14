@@ -7,13 +7,14 @@ import Foundation
 /// arranged the same way by its owner (ProfileBookcase). A custom shelf opened on its own
 /// still uses the plain sorts (BookcaseSort).
 enum ArrangeBy: String, CaseIterable, Identifiable {
-    case year, status, series, author, genre, shelves
+    /// In the order the Arrange menus list them: Status, how a Library and a profile start, first.
+    case status, year, series, author, genre, shelves
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .year: return "Year read"
         case .status: return "Status"
+        case .year: return "Year read"
         case .series: return "Series"
         case .author: return "Author"
         case .genre: return "Genre"
