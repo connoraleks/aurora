@@ -126,7 +126,7 @@ struct ComicReaderView: View {
         Menu {
             Section {
                 Toggle(isOn: Binding(get: { model.vertical }, set: { model.setVertical($0) })) {
-                    Label("Vertical Scroll (Webtoon)", systemImage: "arrow.up.and.down")
+                    Label("Vertical scroll (webtoon)", systemImage: "arrow.up.and.down")
                 }
             }
             // Turning pages, pairing them and trimming margins only apply page by page.
@@ -146,17 +146,17 @@ struct ComicReaderView: View {
             Section {
                 if !model.vertical {
                     Toggle(isOn: Binding(get: { model.rightToLeft }, set: { _ in model.toggleDirection() })) {
-                        Label("Right to Left (Manga)", systemImage: "arrow.left")
+                        Label("Right to left (manga)", systemImage: "arrow.left")
                     }
                     Toggle(isOn: $model.preferences.cropBorders) {
-                        Label("Crop Borders", systemImage: "crop")
+                        Label("Crop borders", systemImage: "crop")
                     }
                     Toggle(isOn: $model.preferences.coverAlone) {
-                        Label("Cover on Its Own", systemImage: "book.closed")
+                        Label("Cover on its own", systemImage: "book.closed")
                     }
                 }
                 Toggle(isOn: $model.preferences.keepAwake) {
-                    Label("Keep Screen On", systemImage: "sun.max")
+                    Label("Keep screen on", systemImage: "sun.max")
                 }
             }
         } label: {

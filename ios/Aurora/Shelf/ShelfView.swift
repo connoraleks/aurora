@@ -425,8 +425,8 @@ struct ShelfView: View {
                 // Paper, Kindle or Audible books: put them on the shelf to log progress.
                 Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
                 Button("Import from Goodreads and more", systemImage: "square.and.arrow.down") { importingBooks = true }
-                Button("Import an EPUB or Comic", systemImage: "doc.badge.plus") { showsImporter = true }
-                Button("Read from a Folder", systemImage: "folder") { showsFolders = true }
+                Button("Import an EPUB or comic", systemImage: "doc.badge.plus") { showsImporter = true }
+                Button("Read from a folder", systemImage: "folder") { showsFolders = true }
                 Divider()
                 if !shelf.entries.isEmpty {
                     Button("Select books", systemImage: "checkmark.circle") { selecting = [] }
