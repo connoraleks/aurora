@@ -8,8 +8,9 @@ import WidgetKit
 /// to reload. Does nothing when the build has no App Group (free Personal Team).
 @MainActor
 enum WidgetSync {
-    /// Covers are drawn at most ~120pt wide in a widget; 360px covers @3x.
-    private static let coverWidth: CGFloat = 360
+    /// The Cover widget fills a whole tile with the art (up to ~364pt wide), so covers are kept
+    /// at 720px: sharp enough at 2-3x without blowing the widget's memory budget.
+    private static let coverWidth: CGFloat = 720
 
     static func update(shelf: ShelfModel, library: LibraryStore) async {
         guard WidgetStore.isAvailable, shelf.loadedAt != nil else { return }
@@ -23,6 +24,10 @@ enum WidgetSync {
             let cover = await storeCover(for: entry, source: source, local: local, library: library)
             let tint = await tint(for: entry, source: source, coverFile: cover)
             let spineTint = await spineTint(for: entry, source: source, coverFile: cover)
+            let series = SeriesShelf.placement(entry.bookcaseSeries).map {
+                WidgetSnapshot.Book.seriesLine(name: $0.name, position: $0.position)
+            }
+            let chapters = await chapterMarks(for: entry)
             books.append(.init(
                 id: entry.id,
                 bookId: entry.bookId,
@@ -37,7 +42,9 @@ enum WidgetSync {
                 totalSeconds: entry.totalSeconds,
                 pageCount: entry.totalPages ?? entry.book.pageCount,
                 tint: tint,
-                spineTint: spineTint
+                spineTint: spineTint,
+                series: series,
+                chapters: chapters
             ))
         }
         let goal = stats?.goal.map {
@@ -79,6 +86,7 @@ enum WidgetSync {
     /// Lets widget logs reach the server: the app's flush asks the signed-in client for a fresh
     /// token, and the token is shared with the widget extension (see `WidgetAuth`).
     static func connect(api: AuroraAPI) {
+        self.api = api
         WidgetActions.freshAuth = {
             guard let session = try? await api.client.auth.session else { return nil }
             return await MainActor.run { storeAuth(session) }
@@ -96,6 +104,32 @@ enum WidgetSync {
         let auth = WidgetAuth(url: url, key: key, token: session.accessToken, expiresAt: Date(timeIntervalSince1970: session.expiresAt))
         WidgetStore.writeAuth(auth)
         return auth
+    }
+
+    // MARK: Chapters
+
+    private static var api: AuroraAPI?
+    /// Chapter lists by book, kept for a few hours: they rarely change, and the widgets are
+    /// rewritten after every sync and whenever the app goes to the background.
+    private static var chapterCache: [UUID: (at: Date, marks: [WidgetSnapshot.ChapterMark])] = [:]
+
+    /// The book's chapters as shares of the book, with audio times when the reader's
+    /// narration is the one the list was made from. Nil when there's no list (or no network).
+    private static func chapterMarks(for entry: ShelfEntry) async -> [WidgetSnapshot.ChapterMark]? {
+        if let cached = chapterCache[entry.bookId], Date().timeIntervalSince(cached.at) < 6 * 3600 {
+            return cached.marks.isEmpty ? nil : cached.marks
+        }
+        guard let api, let loaded = try? await api.chapterLists(bookId: entry.bookId) else {
+            return chapterCache[entry.bookId].flatMap { $0.marks.isEmpty ? nil : $0.marks }
+        }
+        let merged = Chapters.merge(loaded.lists)
+        let sameNarration = Chapters.sameAudioEdition(book: loaded.lists.audioSeconds, listener: entry.totalSeconds)
+        let all = merged.map {
+            WidgetSnapshot.ChapterMark(title: $0.title, start: $0.startPercent, end: $0.endPercent,
+                                       audioStart: sameNarration ? $0.audioStart : nil, audioEnd: sameNarration ? $0.audioEnd : nil)
+        }
+        chapterCache[entry.bookId] = (Date(), all)
+        return all.isEmpty ? nil : all
     }
 
     // MARK: Cover tints
@@ -196,7 +230,8 @@ enum WidgetSync {
     /// Saves a downsized copy of the cover into the App Group, once per picture. Returns its file name.
     private static func storeCover(for entry: ShelfEntry, source: String?, local: LocalBook?, library: LibraryStore) async -> String? {
         guard let dir = WidgetStore.coversDirectory, let source else { return nil }
-        let name = coverKey(bookId: entry.bookId, source: source) + ".jpg"
+        // "-720": covers saved before the Cover widget were 360px wide; this name makes new ones.
+        let name = coverKey(bookId: entry.bookId, source: source) + "-720.jpg"
         let url = dir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) { return name }
         var image: UIImage?

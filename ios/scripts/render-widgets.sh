@@ -1,5 +1,5 @@
 #!/bin/sh
-# Draws the Book and stats and Year bookshelf widgets at every size into PNGs (default: /tmp/aurora-widget-previews),
+# Draws the Book and stats, Cover and Year bookshelf widgets at every size into PNGs (default: /tmp/aurora-widget-previews),
 # without Xcode's canvas or a phone. Compiles the widget extension's own sources with
 # scripts/WidgetPreviews.swift into a small tool and runs it on a simulator.
 #
@@ -25,7 +25,7 @@ SOURCES="$(ls Shared/*.swift AuroraWidgets/*.swift | grep -v AuroraWidgetsBundle
 xcrun --sdk iphonesimulator swiftc -parse-as-library -Onone -D DEBUG \
   -target "$(uname -m)-apple-ios17.0-simulator" -sdk "$SDK" \
   -plugin-path "$PLATFORM/Developer/usr/lib/swift/host/plugins" \
-  $SOURCES scripts/WidgetPreviews.swift -o "$BUILD/widget-previews"
+  $SOURCES scripts/WidgetPreviews.swift scripts/CoverWidgetPreviews.swift -o "$BUILD/widget-previews"
 
 mkdir -p "$OUT"
 xcrun simctl spawn "$UDID" "$BUILD/widget-previews" "$OUT"

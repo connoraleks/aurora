@@ -174,6 +174,8 @@ struct LogButton: View {
     let book: WidgetSnapshot.Book
     let entry: SnapshotEntry
     var compact = false
+    /// A see-through + (on cover art, beside a cream Continue button) instead of a cream one.
+    var quiet = false
 
     var body: some View {
         let step = WidgetLogStep.step(for: book, pages: entry.pagesPerTap, minutes: entry.minutesPerTap)
@@ -195,7 +197,7 @@ struct LogButton: View {
             .accessibilityLabel("\(undo.text). Undo")
         } else if WidgetActions.next(step: step, for: book) != nil {
             Button(intent: LogReadingIntent(entryId: book.id, step: step)) {
-                pill(Text(compact ? "+" : step.label), primary: true)
+                pill(Text(compact ? "+" : step.label), primary: !quiet)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Log \(step.amountText) of \(book.title)")
@@ -213,7 +215,8 @@ struct LogButton: View {
             .foregroundStyle(primary ? Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255) : WidgetTheme.ink)
             .padding(.horizontal, compact ? 0 : 12)
             .frame(width: compact ? 34 : nil, height: compact ? 34 : 28)
-            .background(Capsule().fill(primary ? WidgetTheme.ink : Color.white.opacity(0.14)))
+            .background(Capsule().fill(primary ? WidgetTheme.ink : Color.white.opacity(quiet ? 0.18 : 0.14)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(quiet && !primary ? 0.25 : 0), lineWidth: 1))
             .widgetAccentable()
     }
 }

@@ -30,6 +30,11 @@ struct WidgetSnapshot: Codable, Equatable {
         var tint: String? = nil
         /// The cover's main colour, "#RRGGBB" (for its spine on the bookshelf; see `SpineColour`).
         var spineTint: String? = nil
+        /// "Book 2 · The Ashfall Cycle", or just the series name when its number isn't known.
+        var series: String? = nil
+        /// Where each chapter starts and ends (for the Cover widget's chapter line). Nil when the
+        /// book has no chapter list yet.
+        var chapters: [ChapterMark]? = nil
 
         var authorLine: String { authors.joined(separator: ", ") }
 
@@ -44,6 +49,16 @@ struct WidgetSnapshot: Codable, Equatable {
             let total = (pageCount ?? 0) > 0 ? Double(pageCount!) : 300
             return Int((percentPoints / 100 * total).rounded())
         }
+    }
+
+    /// One chapter, as a share of the book (0–100); audiobook times when the reader's narration
+    /// matches the chapter list's.
+    struct ChapterMark: Codable, Equatable {
+        let title: String
+        let start: Double
+        let end: Double
+        var audioStart: Int? = nil
+        var audioEnd: Int? = nil
     }
 
     /// One of the three daily rings ("today" in pages, "week" in days, "streak" in days).

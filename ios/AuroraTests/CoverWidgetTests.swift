@@ -1,0 +1,76 @@
+import XCTest
+@testable import Aurora
+
+/// The Cover widget's chapter line, worked out from the book's percent.
+final class CoverWidgetTests: XCTestCase {
+    private func book(percent: Double, format: String = "physical", pages: Int? = 400, seconds: Int? = nil,
+                      chapters: [WidgetSnapshot.ChapterMark]? = nil, series: String? = nil, authors: [String] = ["A. Writer"]) -> WidgetSnapshot.Book {
+        .init(id: UUID(), bookId: UUID(), title: "Book", authors: authors, percent: percent, remaining: nil, finishText: nil, coverFile: nil,
+              format: format, totalPages: pages, totalSeconds: seconds, series: series, chapters: chapters)
+    }
+
+    private let marks: [WidgetSnapshot.ChapterMark] = [
+        .init(title: "Prologue", start: 0, end: 10),
+        .init(title: "7", start: 10, end: 30),
+        .init(title: "The Glass Road", start: 30, end: 40, audioStart: 3000, audioEnd: 4200),
+    ]
+
+    func testChapterLineForPaperCountsPagesLeft() {
+        let b = book(percent: 35, chapters: marks)
+        XCTAssertEqual(b.chapterTitle, "The Glass Road")
+        // 5% of 400 pages.
+        XCTAssertEqual(b.chapterLeft, "20 pages left in chapter")
+        XCTAssertEqual(b.placeLine, "The Glass Road · 20 pages left in chapter")
+    }
+
+    func testBareNumberGetsTheWordChapter() {
+        XCTAssertEqual(book(percent: 12, chapters: marks).chapterTitle, "Chapter 7")
+    }
+
+    func testAudiobookUsesTheChapterTimes() {
+        // Halfway through a 20-minute chapter.
+        let b = book(percent: 35, format: "audiobook", pages: nil, seconds: 10000, chapters: marks)
+        XCTAssertEqual(b.chapterLeft, "10 min left in chapter")
+    }
+
+    func testAudiobookWithoutChapterTimesUsesItsLength() {
+        let b = book(percent: 15, format: "audiobook", pages: nil, seconds: 36000, chapters: marks)
+        // 15% left of the chapter's 10–30% = 15% of 10 hours.
+        XCTAssertEqual(b.chapterLeft, "1 hr 30 min left in chapter")
+    }
+
+    func testNoChaptersFallsBackToThePage() {
+        XCTAssertEqual(book(percent: 41, pages: 380).placeLine, "Page 156 of 380")
+        XCTAssertNil(book(percent: 41, pages: nil).placeLine)
+    }
+
+    func testNoLengthLeavesOutTimeLeft() {
+        let b = book(percent: 35, pages: nil, chapters: marks)
+        XCTAssertNil(b.chapterLeft)
+        XCTAssertEqual(b.placeLine, "The Glass Road")
+    }
+
+    func testOverlinePrefersTheSeries() {
+        XCTAssertEqual(book(percent: 1, series: "Book 2 · The Ashfall Cycle").overline, "Book 2 · The Ashfall Cycle")
+        XCTAssertEqual(book(percent: 1).overline, "A. Writer")
+        XCTAssertNil(book(percent: 1, authors: []).overline)
+    }
+
+    func testSeriesLine() {
+        XCTAssertEqual(WidgetSnapshot.Book.seriesLine(name: "Mistborn", position: 2), "Book 2 · Mistborn")
+        XCTAssertEqual(WidgetSnapshot.Book.seriesLine(name: "Mistborn", position: 2.5), "Book 2.5 · Mistborn")
+        XCTAssertEqual(WidgetSnapshot.Book.seriesLine(name: "Mistborn", position: nil), "Mistborn")
+    }
+
+    func testOldSnapshotsStillDecode() throws {
+        let json = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","bookId":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"T","authors":[],"percent":5}"#
+        let b = try JSONDecoder().decode(WidgetSnapshot.Book.self, from: Data(json.utf8))
+        XCTAssertNil(b.chapters)
+        XCTAssertNil(b.series)
+    }
+
+    func testDayLetters() {
+        XCTAssertEqual(WidgetSnapshot.dayLetter("2026-12-14"), "M")
+        XCTAssertEqual(WidgetSnapshot.dayLetter("2026-12-13"), "S")
+    }
+}
