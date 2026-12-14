@@ -243,6 +243,8 @@ struct HomeView: View {
                 openBook = local
             } onLog: {
                 logging = current
+            } onOpen: {
+                path.append(current)
             }
         } else if !shelf.isLoading {
             emptyHero
@@ -467,6 +469,10 @@ struct ContinueReadingCard: View {
     var onRead: (LocalBook) -> Void
     /// Opens the log sheet right here (the most common thing people do on Home).
     var onLog: () -> Void = {}
+    /// A tap anywhere else on the card (cover, title, background) opens the book page. The
+    /// Continue and Log buttons keep their own one-tap actions: a Button wins its own taps
+    /// over the card's tap gesture.
+    var onOpen: () -> Void = {}
     @Environment(LibraryStore.self) private var library
 
     var body: some View {
@@ -515,13 +521,16 @@ struct ContinueReadingCard: View {
                     actionButtons(continueTitle: "Continue", logTitle: "Log")
                 }
                 Spacer(minLength: 0)
-                NavigationLink(value: entry) {
-                    Image(systemName: "info.circle").font(.title3).foregroundStyle(Theme.inkMuted)
-                }
-                .accessibilityLabel("Book details")
+                Image(systemName: "chevron.right")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.inkFaint)
+                    .accessibilityHidden(true)
             }
         }
         .glassPanel(padding: 22)
+        .contentShape(.rect(cornerRadius: 24))
+        .onTapGesture(perform: onOpen)
+        .accessibilityAction(named: "Open book page", onOpen)
     }
 
     private func actionButtons(continueTitle: String, logTitle: String) -> some View {
