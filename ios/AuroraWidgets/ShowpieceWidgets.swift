@@ -234,10 +234,10 @@ private enum ShelfItem {
                 .fill(Color(colour))
                 .overlay { SpineTitle(title: book.title, spine: colour) }
                 .overlay(alignment: .top) {
-                    Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -8)
+                    Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -5)
                 }
                 .frame(width: 15)
-                .padding(.top, 6)
+                // Full height: the book you're reading gets the longest spine, so its title fits.
                 .rotationEffect(.degrees(10), anchor: .bottomLeading)
                 .padding(.leading, 6)
                 // Room for the lean, and drawn over the outlines after it, so nothing crosses its title.
