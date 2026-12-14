@@ -7,6 +7,7 @@ import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, 
 import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode } from "@/domain/progress";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
 import { COMIC_KINDS } from "@/domain/comics";
+import { genre } from "@/domain/genres";
 import { parseSeriesFix } from "@/domain/series-shelf";
 import { getBookChapters } from "@/lib/data";
 import { addComicIssue, catchUpSeries } from "@/lib/comics";
@@ -469,6 +470,21 @@ export async function setSeriesAction(formData: FormData) {
   await supabase
     .from("user_books")
     .update({ own_series_name: fix.series_name, own_series_position: fix.series_position })
+    .eq("id", shelfId);
+  revalidatePath(`/books/${bookId}`);
+  revalidatePath("/shelf");
+}
+
+/** The reader's genre for their copy (the shelf it sits on in "Arrange by Genre"), or back to the book's. */
+export async function setGenreAction(formData: FormData) {
+  const shelfId = z.uuid().parse(formData.get("shelfId"));
+  const bookId = z.uuid().parse(formData.get("bookId"));
+  const picked = String(formData.get("genre") ?? "");
+  if (picked !== "" && !genre(picked)) return;
+  const supabase = await createClient();
+  await supabase
+    .from("user_books")
+    .update({ own_genre: picked === "" ? null : picked })
     .eq("id", shelfId);
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");

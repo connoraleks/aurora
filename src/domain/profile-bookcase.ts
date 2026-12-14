@@ -2,12 +2,12 @@
  * "How others see your bookcase": the arrangement of the bookcase on your profile, which you
  * set once for everyone who can see it (your own Library keeps its own, per-device Arrange
  * menu). Arrange by and Stack series work as in the Library; you can also hide when you read
- * each book, and pin groups (a series, an author, one of your shelves) to the top. Stored in
+ * each book, and pin groups (a series, an author, a genre, one of your shelves) to the top. Stored in
  * user_settings.bookcase_*; other people get it from the profile_bookcase() function. Pure
  * TypeScript, mirrored on the iPhone in ios/Aurora/Shelf/ProfileBookcase.swift.
  */
 
-import { ARRANGEMENTS, SINGLE_AUTHORS_KEY, type ArrangeBy, type LibraryArrangement } from "./arrangement";
+import { ARRANGEMENTS, NO_GENRE_KEY, SINGLE_AUTHORS_KEY, type ArrangeBy, type LibraryArrangement } from "./arrangement";
 import type { BookcaseEntry, BookcaseSection } from "./bookcase";
 
 export interface ProfileBookcase {
@@ -65,7 +65,12 @@ export function profileArrangement(p: ProfileBookcase): LibraryArrangement {
 
 /** Whether a section of the profile's arrangement can be pinned: a group, not a status or a year. */
 export function pinnable(key: string): boolean {
-  return key.startsWith("series-") || (key.startsWith("author-") && key !== SINGLE_AUTHORS_KEY) || key.startsWith("shelf-");
+  return (
+    key.startsWith("series-") ||
+    (key.startsWith("author-") && key !== SINGLE_AUTHORS_KEY) ||
+    (key.startsWith("genre-") && key !== NO_GENRE_KEY) ||
+    key.startsWith("shelf-")
+  );
 }
 
 /** The sections with the pinned ones first, in pinned order; the rest keep their order. */

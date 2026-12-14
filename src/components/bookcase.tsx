@@ -42,8 +42,10 @@ import {
   type BookcaseStatus,
   type BookcaseView,
 } from "@/domain/bookcase";
-import { ARRANGE_LABELS, arrangedSections, type LibraryArrangement } from "@/domain/arrangement";
+import { ARRANGE_LABELS, arrangedSections, NO_GENRE_KEY, type LibraryArrangement } from "@/domain/arrangement";
+import { GenreCatchUp } from "@/components/genre-catch-up";
 import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
+import { needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
 import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
@@ -394,6 +396,12 @@ export function Bookcase({
       </div>
 
       {selected?.description && <p className="max-w-prose text-ink-muted">{selected.description}</p>}
+      {(menus || profileSettings) && arranged?.by === "genre" && !filtering && (
+        <GenreCatchUp
+          waiting={entries.filter((e) => needsGenreLookup(e.book)).length}
+          unknown={sections.find((s) => s.key === NO_GENRE_KEY)?.entries.length ?? 0}
+        />
+      )}
 
       {sections.length === 0 || sections.every((s) => s.entries.length === 0) ? (
         <p className="rounded-2xl border border-dashed border-line px-5 py-10 text-center text-sm text-ink-muted">

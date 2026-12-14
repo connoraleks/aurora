@@ -17,9 +17,10 @@ import {
   type BookcaseSort,
   type BookcaseStatus,
 } from "./bookcase";
+import { genre, genreOf, genreRank } from "./genres";
 import { seriesShelves, type MissingBook } from "./series-shelf";
 
-export const ARRANGEMENTS = ["year", "status", "series", "author", "shelves"] as const;
+export const ARRANGEMENTS = ["year", "status", "series", "author", "genre", "shelves"] as const;
 export type ArrangeBy = (typeof ARRANGEMENTS)[number];
 
 export const ARRANGE_LABELS: Record<ArrangeBy, string> = {
@@ -27,6 +28,7 @@ export const ARRANGE_LABELS: Record<ArrangeBy, string> = {
   status: "Status",
   series: "Series",
   author: "Author",
+  genre: "Genre",
   shelves: "My shelves",
 };
 
@@ -118,6 +120,7 @@ export interface ArrangeShelf {
 /** Section keys the arrangements add to bookcaseSections' ("reading", "finished-2024", "series-…"). */
 export const ALL_SERIES_KEY = "series";
 export const SINGLE_AUTHORS_KEY = "author-single";
+export const NO_GENRE_KEY = "genre-none";
 export const UNSHELVED_KEY = "unshelved";
 
 /**
@@ -162,6 +165,8 @@ function statusShelf<T extends BookcaseEntry>(entries: readonly T[], status: Boo
  *   shelf's "2 of 5 read · Next up" line and "+ Add" slots still count every book of the
  *   series you have, whatever its status.
  * - author: a shelf per author with two or more books, most books first; then the rest.
+ * - genre: a shelf per genre (see genreOf: your own pick for the copy, else the catalog's),
+ *   most books first; then the books with no genre yet.
  * - shelves: your custom shelves in your order, each with every book you put on it whatever
  *   its status (a book on two shelves shows on both); the status shelves then hold only the
  *   books on no shelf.
@@ -239,6 +244,22 @@ export function arrangedSections<T extends BookcaseEntry & { id: string }>(
       const rest = read.filter((e) => !shelved.has(e.id));
       if (rest.length > 0) {
         sections.push({ key: SINGLE_AUTHORS_KEY, title: shelves.length > 0 ? "One book each" : "Authors", entries: inOrder(rest, order) });
+      }
+      return around(sections);
+    }
+    case "genre": {
+      const groups = new Map<string, T[]>();
+      const none: T[] = [];
+      for (const e of read) {
+        const slug = genreOf(e);
+        if (slug) groups.set(slug, [...(groups.get(slug) ?? []), e]);
+        else none.push(e);
+      }
+      const sections: BookcaseSection<T>[] = [...groups.entries()]
+        .sort((a, b) => b[1].length - a[1].length || genreRank(a[0]) - genreRank(b[0]))
+        .map(([slug, list]) => ({ key: `genre-${slug}`, title: genre(slug)?.label ?? slug, entries: inOrder(list, order) }));
+      if (none.length > 0) {
+        sections.push({ key: NO_GENRE_KEY, title: sections.length > 0 ? "No genre yet" : "No genres found yet", entries: inOrder(none, order) });
       }
       return around(sections);
     }

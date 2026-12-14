@@ -20,6 +20,7 @@ import { readingSpan } from "@/domain/book-page";
 import { COMIC_KIND_LABEL, COMIC_KINDS, comicLabel } from "@/domain/comics";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { describeProgress, formatDuration } from "@/domain/progress";
+import { genre, GENRES } from "@/domain/genres";
 import { seriesOf } from "@/domain/series-shelf";
 import { shelveNotice } from "@/domain/shelve";
 import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
@@ -42,7 +43,7 @@ import {
 } from "@/lib/data";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { toggleShelfBookAction } from "../../shelf/actions";
-import { removeFromShelfAction, setComicKindAction, setSeriesAction, updateShelfAction } from "../actions";
+import { removeFromShelfAction, setComicKindAction, setGenreAction, setSeriesAction, updateShelfAction } from "../actions";
 import { AddToLibrary } from "./add-to-library";
 import { ChaptersPanel } from "./chapters-panel";
 import { CatchUpForm } from "./comic-panel";
@@ -634,6 +635,7 @@ function MoreMenu({ shelf, book, comic, canSetKind }: { shelf: ShelfEntry; book:
         </Link>
       )}
       <SeriesFixForm shelf={shelf} book={book} />
+      <GenreFixForm shelf={shelf} book={book} />
       {canSetKind && <ComicKindForm bookId={book.id} comic={comic} />}
       <details className="group rounded-lg">
         <summary className={cn(menuItem, "cursor-pointer list-none text-danger")}>Remove from library…</summary>
@@ -830,6 +832,42 @@ function SeriesFixForm({ shelf, book }: { shelf: ShelfEntry; book: BookRow }) {
         </div>
         <p className="text-xs text-ink-faint">Only changes your copy, for sorting your Library by series.</p>
       </div>
+    </details>
+  );
+}
+
+/**
+ * Which genre shelf your copy sits on when your Library is arranged by genre. Sets it for
+ * your copy only, when the catalog has no genre for the book or one you disagree with.
+ */
+function GenreFixForm({ shelf, book }: { shelf: ShelfEntry; book: BookRow }) {
+  const own = shelf.genre ? genre(shelf.genre) : undefined;
+  return (
+    <details className="group rounded-xl">
+      <summary className={cn(menuItem, "cursor-pointer list-none")}>Genre…</summary>
+      <form action={setGenreAction} className="mt-2 flex flex-col gap-2 px-3 pb-2">
+        <input type="hidden" name="shelfId" value={shelf.id} />
+        <input type="hidden" name="bookId" value={book.id} />
+        <label className="flex flex-col gap-1 text-sm text-ink-muted">
+          Shelve this book under
+          <select
+            name="genre"
+            defaultValue={own?.slug ?? ""}
+            className="h-10 rounded-xl border border-line bg-surface px-3 text-base text-ink"
+          >
+            <option value="">The book&apos;s own genre</option>
+            {GENRES.map((g) => (
+              <option key={g.slug} value={g.slug}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" size="sm" variant="secondary">
+          Save
+        </Button>
+        <p className="text-xs text-ink-faint">Only changes your copy, for arranging your Library by genre.</p>
+      </form>
     </details>
   );
 }

@@ -49,6 +49,8 @@ struct ShelfView: View {
     @State private var discoverID = UUID()
     /// Books of your series that you don't have yet, for "+ Add" slots when arranging by series.
     @State private var seriesGaps: [String: [MissingSeriesBook]] = [:]
+    /// Arranged by genre: how many books are still being looked up (nil = not looking).
+    @State private var findingGenres: Int?
     @Environment(DeepLinks.self) private var links
 
     enum LibraryMode: String, CaseIterable {
@@ -152,6 +154,7 @@ struct ShelfView: View {
                         } else if !untracked.isEmpty {
                             notTracked
                         }
+                        if selectedShelf == nil, arrangement.by == .genre, !isFiltering { genreNote }
                         // Laid out up front (exact height) unless the library is very large.
                         BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
                                              eager: shelf.entries.count <= 200, ownEntry: { $0 },
@@ -201,6 +204,11 @@ struct ShelfView: View {
             .task(id: arrangement.by == .series ? shelf.version : -1) {
                 guard arrangement.by == .series, !shelf.entries.isEmpty else { return }
                 if let gaps = try? await api.seriesGaps(for: shelf.entries) { seriesGaps = gaps }
+            }
+            // Once the shelf has loaded, and again when Genre is picked.
+            .task(id: arrangement.by != .genre ? -1 : shelf.entries.isEmpty ? 0 : 1) {
+                guard arrangement.by == .genre else { return }
+                await findGenres()
             }
             .onChange(of: links.pending, initial: true) {
                 switch links.pending {
@@ -467,6 +475,38 @@ struct ShelfView: View {
             .glassPanel(cornerRadius: 18, padding: 14)
         }
         .buttonStyle(.plain)
+    }
+
+    /// Under the chips while the Library is arranged by genre: the lookup in progress, or how
+    /// to shelve a book that still has no genre.
+    @ViewBuilder
+    private var genreNote: some View {
+        if let left = findingGenres {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Finding genres for \(left == 1 ? "1 book" : "\(left) books")… Shelves fill in as they’re found.")
+            }
+            .font(.footnote).foregroundStyle(Theme.inkMuted)
+        } else if sections.contains(where: { $0.id == Bookcase.noGenreId }) {
+            Text("To shelve a book yourself, open it and choose Genre in its ⋯ menu.")
+                .font(.footnote).foregroundStyle(Theme.inkMuted)
+        }
+    }
+
+    /// Arranged by genre: has the website look up the books the catalog was never asked
+    /// about, a few at a time, reloading the shelf as answers arrive.
+    private func findGenres() async {
+        let waiting = shelf.entries.filter { $0.book.needsGenreLookup }.count
+        guard waiting > 0 else { return }
+        findingGenres = waiting
+        defer { findingGenres = nil }
+        for _ in 0 ..< 60 {
+            guard let result = try? await api.fillLibraryGenres(), !Task.isCancelled else { break }
+            if result.checked > 0 { await shelf.refresh() }
+            findingGenres = result.remaining
+            // A call that checks nothing means the catalog can't be reached right now.
+            if result.remaining == 0 || result.checked == 0 { break }
+        }
     }
 
     private func loadCheckCount() async {

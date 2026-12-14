@@ -63,6 +63,9 @@ struct PersonView: View {
             }
         }
         .task { await load() }
+        // Your own profile arranged by genre: books the catalog was never asked about get
+        // looked up (as in your Library), then the shelves redraw.
+        .task(id: page?.isMe == true && page?.bookcase.arrangeBy == .genre) { await findGenres() }
         .refreshable { await load() }
         // Settings saved a change to your profile: show it now, not when Settings closes.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
@@ -401,6 +404,18 @@ struct PersonView: View {
         page = try? await api.person(username: currentUsername ?? username)
         loaded = true
         if let id = page?.person.id { await loadAchievements(id) }
+    }
+
+    private func findGenres() async {
+        guard let page, page.isMe, preview == nil, page.bookcase.arrangeBy == .genre,
+              page.shelf.contains(where: { $0.bookcaseGenre == nil }) else { return }
+        var found = false
+        for _ in 0 ..< 20 {
+            guard let result = try? await api.fillLibraryGenres(), !Task.isCancelled, result.checked > 0 else { break }
+            found = true
+            if result.remaining == 0 { break }
+        }
+        if found { await load() }
     }
 
     private func loadAchievements(_ userId: UUID) async {

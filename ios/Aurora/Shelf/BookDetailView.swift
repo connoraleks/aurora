@@ -21,7 +21,7 @@ struct BookDetailView: View {
     @State private var error: String?
 
     private enum Sheet: String, Identifiable {
-        case review, log, finishDate, cover, series, newShelf, comicKind
+        case review, log, finishDate, cover, series, genre, newShelf, comicKind
         var id: String { rawValue }
     }
 
@@ -214,6 +214,7 @@ struct BookDetailView: View {
                 }
                 Button("Choose cover art", systemImage: "photo") { sheet = .cover }
                 Button("Series…", systemImage: "books.vertical") { sheet = .series }
+                Button("Genre…", systemImage: "tag") { sheet = .genre }
                 if canSetComicKind {
                     Button(comic == nil ? "Mark as a comic…" : "Kind of comic…", systemImage: "text.book.closed") { sheet = .comicKind }
                 }
@@ -665,6 +666,8 @@ struct BookDetailView: View {
             FinishDateSheet(api: api, entry: entry) { await shelf.refresh() }
         case .series:
             SeriesFixSheet(api: api, entry: entry) { await shelf.refresh() }
+        case .genre:
+            GenreFixSheet(api: api, entry: entry) { await shelf.refresh() }
         case .cover:
             CoverPickerSheet(api: api, bookId: entry.bookId, title: entry.book.title,
                              onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },

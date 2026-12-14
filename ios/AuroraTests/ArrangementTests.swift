@@ -13,6 +13,7 @@ private struct Book: BookcaseItem {
     var bookcaseCoverURL: URL? { nil }
     let bookcaseBookId = UUID()
     var bookcaseIsComic = false
+    var bookcaseGenre: String?
 }
 
 /// Mirrors src/domain/arrangement.test.ts.
@@ -36,7 +37,8 @@ final class ArrangementTests: XCTestCase {
         for a in all { XCTAssertEqual(LibraryArrangement(rawValue: a.rawValue), a) }
         XCTAssertEqual(LibraryArrangement(by: .series, order: .recent, stackSeries: true).rawValue, "series.recent.1")
         XCTAssertEqual(LibraryArrangement(rawValue: ""), LibraryArrangement())
-        XCTAssertEqual(LibraryArrangement(rawValue: "genre.title.1"), LibraryArrangement())
+        XCTAssertEqual(LibraryArrangement(rawValue: "colour.title.1"), LibraryArrangement())
+        XCTAssertEqual(LibraryArrangement(rawValue: "genre.title.1"), LibraryArrangement(by: .genre, order: .title, stackSeries: true))
         XCTAssertEqual(LibraryArrangement(rawValue: "author"), LibraryArrangement(by: .author, order: .recent))
     }
 
@@ -45,6 +47,7 @@ final class ArrangementTests: XCTestCase {
         XCTAssertTrue(ArrangeBy.shelves.orders.contains(.mine))
         XCTAssertFalse(ArrangeBy.author.orders.contains(.mine))
         XCTAssertFalse(ArrangeBy.status.orders.contains(.mine))
+        XCTAssertFalse(ArrangeBy.genre.orders.contains(.mine))
         XCTAssertEqual(ArrangeBy.series.orders, [])
         XCTAssertEqual(LibraryArrangement(by: .author, order: .mine).normalized, LibraryArrangement(by: .author, order: .recent))
         XCTAssertEqual(LibraryArrangement(sort: .custom), LibraryArrangement())
@@ -112,6 +115,34 @@ final class ArrangementTests: XCTestCase {
         XCTAssertEqual(sections[3].entries.count, 2)
         // The series line still counts every book of the series you have.
         XCTAssertEqual(sections[1].summary?.hasPrefix("2 of 4 read · Reading"), true)
+    }
+
+    func testArrangedByGenre() {
+        func book(_ title: String, _ genre: String?, status: String = "finished") -> Book {
+            Book(status: status, bookcaseTitle: title, bookcaseGenre: genre)
+        }
+        let books = [book("f1", "fantasy"), book("f2", "fantasy"), book("s1", "science-fiction"), book("h1", "horror"), book("m1", "mystery"),
+                     book("none", nil), book("soon", "fantasy", status: "want_to_read"), book("now", "romance", status: "reading")]
+        let sections = Bookcase.arrangedSections(books, LibraryArrangement(by: .genre, order: .title))
+        // Most books first; genres with as many books keep the genre list's order.
+        XCTAssertEqual(shape(sections), ["reading: now", "genre-fantasy: f1 f2", "genre-science-fiction: s1", "genre-mystery: m1", "genre-horror: h1",
+                                         "genre-none: none", "want_to_read: soon"])
+        XCTAssertEqual(sections.map(\.title)[1 ... 2], ["Fantasy", "Science fiction"])
+        XCTAssertEqual(sections.first { $0.id == Bookcase.noGenreId }?.title, "No genre yet")
+        XCTAssertEqual(Bookcase.arrangedSections([book("a", nil), book("b", nil)], LibraryArrangement(by: .genre, order: .recent)).map(\.title),
+                       ["No genres found yet"])
+    }
+
+    func testACopysGenre() {
+        // Your own pick, else the catalog's best fit, else Graphic novels for a comic.
+        XCTAssertEqual(Genres.of(own: "horror", subjects: ["fantasy"], isComic: false), "horror")
+        XCTAssertEqual(Genres.of(own: nil, subjects: ["fantasy", "adventure"], isComic: false), "fantasy")
+        XCTAssertEqual(Genres.of(own: nil, subjects: [], isComic: true), "graphic-novels")
+        XCTAssertEqual(Genres.of(own: nil, subjects: ["memoir"], isComic: true), "memoir")
+        XCTAssertNil(Genres.of(own: nil, subjects: nil, isComic: false))
+        // Slugs that aren't in the list are ignored.
+        XCTAssertEqual(Genres.of(own: "vibes", subjects: ["steampunk", "mystery"], isComic: false), "mystery")
+        XCTAssertNil(Genres.of(own: "vibes", subjects: ["steampunk"], isComic: false))
     }
 
     func testArrangedByAuthor() {

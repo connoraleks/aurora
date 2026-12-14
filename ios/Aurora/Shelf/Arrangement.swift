@@ -1,13 +1,13 @@
 import Foundation
 
 /// "Arrange by" for your own Library: which shelves the bookcase is cut into (years, status,
-/// series, authors, your own shelves), the order inside each, and whether every series shows
+/// series, authors, genres, your own shelves), the order inside each, and whether every series shows
 /// as one stack. Mirrors src/domain/arrangement.ts, so the app and the website arrange the
 /// same way. The choice is kept per device (here: an app setting). A profile's bookcase is
 /// arranged the same way by its owner (ProfileBookcase). A custom shelf opened on its own
 /// still uses the plain sorts (BookcaseSort).
 enum ArrangeBy: String, CaseIterable, Identifiable {
-    case year, status, series, author, shelves
+    case year, status, series, author, genre, shelves
     var id: String { rawValue }
 
     var label: String {
@@ -16,6 +16,7 @@ enum ArrangeBy: String, CaseIterable, Identifiable {
         case .status: return "Status"
         case .series: return "Series"
         case .author: return "Author"
+        case .genre: return "Genre"
         case .shelves: return "My shelves"
         }
     }
@@ -27,7 +28,7 @@ enum ArrangeBy: String, CaseIterable, Identifiable {
         switch self {
         case .series: return []
         case .year, .shelves: return InsideOrder.allCases
-        case .status, .author: return InsideOrder.allCases.filter { $0 != .mine }
+        case .status, .author, .genre: return InsideOrder.allCases.filter { $0 != .mine }
         }
     }
 }
@@ -109,6 +110,7 @@ extension LibraryArrangement: RawRepresentable {
 extension Bookcase {
     static let allSeriesId = "series"
     static let singleAuthorsId = "author-single"
+    static let noGenreId = "genre-none"
     static let unshelvedId = "unshelved"
 
     /// The id of the section that shows one of your custom shelves (My shelves).
@@ -154,6 +156,8 @@ extension Bookcase {
     ///   A series shelf's "2 of 5 read · Next up" line and "+ Add" slots still count every
     ///   book of the series you have, whatever its status.
     /// - author: a shelf per author with two or more books, most books first; then the rest.
+    /// - genre: a shelf per genre (see Genres.of: your own pick for the copy, else the
+    ///   catalog's), most books first; then the books with no genre yet.
     /// - shelves: your custom shelves in your order, each with every book you put on it
     ///   whatever its status (a book on two shelves shows on both); the status shelves then
     ///   hold only the books on no shelf.
@@ -227,6 +231,19 @@ extension Bookcase {
             let rest = read.filter { !shelved.contains($0.id) }
             if !rest.isEmpty {
                 result.append(Section(id: singleAuthorsId, title: named.isEmpty ? "Authors" : "One book each", entries: inOrder(rest, a.order)))
+            }
+            return around(result)
+        case .genre:
+            var groups: [String: [T]] = [:]
+            var none: [T] = []
+            for e in read {
+                if let slug = e.bookcaseGenre { groups[slug, default: []].append(e) } else { none.append(e) }
+            }
+            var result = groups
+                .sorted { x, y in x.value.count != y.value.count ? x.value.count > y.value.count : Genres.rank(x.key) < Genres.rank(y.key) }
+                .map { Section(id: "genre-\($0.key)", title: Genres.label($0.key), entries: inOrder($0.value, a.order)) }
+            if !none.isEmpty {
+                result.append(Section(id: noGenreId, title: result.isEmpty ? "No genres found yet" : "No genre yet", entries: inOrder(none, a.order)))
             }
             return around(result)
         case .shelves:

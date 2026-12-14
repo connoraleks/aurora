@@ -110,7 +110,8 @@ extension Bookcase {
 
     /// Whether a section of the profile's arrangement can be pinned: a group, not a status or a year.
     static func pinnable(_ key: String) -> Bool {
-        key.hasPrefix("series-") || (key.hasPrefix("author-") && key != singleAuthorsId) || key.hasPrefix("shelf-")
+        key.hasPrefix("series-") || (key.hasPrefix("author-") && key != singleAuthorsId)
+            || (key.hasPrefix("genre-") && key != noGenreId) || key.hasPrefix("shelf-")
     }
 
     /// The sections with the pinned ones first, in pinned order; the rest keep their order.

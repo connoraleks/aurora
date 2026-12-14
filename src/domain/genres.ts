@@ -134,3 +134,48 @@ export function genresFromSubjects(subjects: unknown, max = 4): string[] {
     .slice(0, max)
     .map(([slug]) => slug);
 }
+
+/** The genre comics shelve under when nothing says otherwise. */
+export const COMICS_GENRE = "graphic-novels";
+
+/**
+ * The one genre a copy shelves under in "Arrange by Genre": the reader's own pick for their
+ * copy, else the catalog's best fit, else Graphic novels for a comic. Null = none known yet.
+ */
+export function genreOf(entry: {
+  genre?: string | null;
+  book: { subjects?: readonly string[] | null; comic_kind?: string | null };
+}): string | null {
+  if (entry.genre && BY_SLUG.has(entry.genre)) return entry.genre;
+  const fromCatalog = entry.book.subjects?.find((slug) => BY_SLUG.has(slug));
+  if (fromCatalog) return fromCatalog;
+  return entry.book.comic_kind ? COMICS_GENRE : null;
+}
+
+/** The genre's place in the list, for ordering shelves that tie. */
+export const genreRank = (slug: string): number => {
+  const i = GENRES.findIndex((g) => g.slug === slug);
+  return i < 0 ? GENRES.length : i;
+};
+
+/**
+ * Open Library searches that find a book's subjects, best first: its work when we know it,
+ * else its ISBN, then its title and first author.
+ */
+export function genreLookupQueries(book: {
+  title: string;
+  authors: readonly string[];
+  isbn13?: string | null;
+  open_library_id?: string | null;
+}): string[] {
+  if (book.open_library_id && /^OL\d+W$/.test(book.open_library_id)) return [`key:/works/${book.open_library_id}`];
+  const quoted = (s: string) => `"${s.replace(/["\\]/g, " ").trim()}"`;
+  const author = book.authors[0]?.trim();
+  const byTitle = `title:${quoted(book.title)}${author ? ` author:${quoted(author)}` : ""}`;
+  return book.isbn13 && /^\d{13}$/.test(book.isbn13) ? [`isbn:${book.isbn13}`, byTitle] : [byTitle];
+}
+
+/** A book the catalog was never asked about: "Arrange by Genre" looks its genre up. */
+export function needsGenreLookup(book: { subjects?: readonly string[] | null; subjects_checked_at?: string | null; comic_kind?: string | null }): boolean {
+  return !book.comic_kind && !book.subjects_checked_at && !(book.subjects?.length);
+}

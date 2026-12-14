@@ -244,6 +244,10 @@ export interface BookRow {
   hardcover_series_id?: string | number | null;
   /** Set on comics; only loaded for bookcases (to show only books or only comics). */
   comic_kind?: ComicKind | null;
+  /** Genre slugs from the catalog, most fitting first; only loaded for bookcases. */
+  subjects?: string[] | null;
+  /** When the catalog was last asked for genres (null = never); only loaded for bookcases. */
+  subjects_checked_at?: string | null;
 }
 
 export interface ShelfEntry {
@@ -269,6 +273,8 @@ export interface ShelfEntry {
   /** The reader's series fix for their copy: null = the book's, '' = not in a series. */
   series_name?: string | null;
   series_position?: number | null;
+  /** The reader's own genre for their copy (a slug from src/domain/genres.ts), or null for the book's. */
+  genre?: string | null;
   /** Your own place for it within its Library section (0 = not placed). */
   library_position?: number;
   /** The stack it's grouped into in your Library, if any. */
@@ -329,8 +335,8 @@ export interface ProgressEventRow {
 const BOOK_COLUMNS =
   "id, title, subtitle, authors, cover_url, published_year, page_count, series_name, series_position, series_count, hardcover_series_id";
 
-/** A bookcase's books also carry their comic kind, for the Books / Comics filter. */
-const SHELF_BOOK_COLUMNS = `${BOOK_COLUMNS}, comic_kind`;
+/** A bookcase's books also carry their comic kind (the Books / Comics filter) and genres (Arrange by Genre). */
+const SHELF_BOOK_COLUMNS = `${BOOK_COLUMNS}, comic_kind, subjects, subjects_checked_at`;
 
 /**
  * Books of the reader's series that are in the catalog but not in their library, by series
@@ -365,11 +371,19 @@ const SHELF_COLUMNS =
   "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
 
 /** The reader's own placement columns for a copy, read with the shelf row in one query. */
-const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, library_position, stack_id, stack_position, last_active_at";
+const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, own_genre, library_position, stack_id, stack_position, last_active_at";
+
+/**
+ * A column list without own_genre, for the moment the site is live before the genre
+ * migration (the query fails with 42703, "no such column").
+ */
+const withoutOwnGenre = (columns: string) => columns.replace(" own_genre,", "");
+const NO_SUCH_COLUMN = "42703";
 
 interface ShelfOwnColumns {
   own_series_name?: string | null;
   own_series_position?: number | string | null;
+  own_genre?: string | null;
   library_position?: number | string | null;
   stack_id?: string | null;
   stack_position?: number | string | null;
@@ -377,21 +391,23 @@ interface ShelfOwnColumns {
 
 /**
  * Turns the raw own_* columns into the fields the app reads: the reader's series fix, their
- * place in the Library section (only when placed) and their stack, with their place in it
- * (only when stacked).
+ * genre for the copy, their place in the Library section (only when placed) and their stack,
+ * with their place in it (only when stacked).
  */
 function withOwnPlacement<T extends object>(
   row: T & ShelfOwnColumns,
 ): T & {
   series_name?: string | null;
   series_position?: number | null;
+  genre?: string | null;
   library_position?: number;
   stack_id?: string | null;
   stack_position?: number;
 } {
-  const { own_series_name, own_series_position, library_position, stack_id, stack_position, ...rest } = row;
+  const { own_series_name, own_series_position, own_genre, library_position, stack_id, stack_position, ...rest } = row;
   return {
     ...(rest as T),
+    ...(own_genre ? { genre: own_genre } : {}),
     ...(own_series_name != null
       ? { series_name: own_series_name, series_position: own_series_position == null ? null : Number(own_series_position) }
       : {}),
@@ -413,9 +429,9 @@ export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow 
       .eq("user_id", viewer.id)
       .order("updated_at", { ascending: false });
   let { data, error } = await load(SHELF_OWN_COLUMNS);
-  // Before the stack_position column exists (the site can go live a moment before its
-  // migration): the shelf without it.
-  if (error?.code === "42703") ({ data, error } = await load(SHELF_OWN_COLUMNS.replace(" stack_position,", "")));
+  // Before the own_genre column exists (the site can go live a moment before its migration):
+  // the shelf without it.
+  if (error?.code === NO_SUCH_COLUMN) ({ data, error } = await load(withoutOwnGenre(SHELF_OWN_COLUMNS)));
   if (error) throw error;
   return ((data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((row) =>
     withOwnPlacement(withOwnCover({ ...row, progress_percent: Number(row.progress_percent) })),
@@ -517,14 +533,17 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
 
   // Everything that only needs the book's id goes in one round trip. Only the series
   // neighbours (which need the book's series id) wait for a second one.
+  const ownCopy = (columns: string) =>
+    supabase.from("user_books").select(columns).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle();
   const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows] = await Promise.all([
     supabase.from("books").select(`${BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
-    supabase
-      .from("user_books")
-      .select(`${SHELF_COLUMNS}, own_series_name, own_series_position`)
-      .eq("user_id", viewer.id)
-      .eq("book_id", bookId)
-      .maybeSingle(),
+    (async (): Promise<{ data: (ShelfEntry & ShelfOwnColumns) | null }> => {
+      const columns = `${SHELF_COLUMNS}, own_genre, own_series_name, own_series_position`;
+      let found = await ownCopy(columns);
+      // Before the genre migration is deployed: the copy without its genre.
+      if (found.error?.code === NO_SUCH_COLUMN) found = await ownCopy(withoutOwnGenre(columns));
+      return { data: found.data as unknown as (ShelfEntry & ShelfOwnColumns) | null };
+    })(),
     // RLS limits club_books to clubs the viewer belongs to.
     supabase.from("club_books").select("id, status, club:clubs!inner(id, name)").eq("book_id", bookId),
     // The next meeting about this book in any of the viewer's clubs (RLS limits meetings too).
@@ -1199,7 +1218,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
-  const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, book:books!inner(${SHELF_BOOK_COLUMNS})`;
+  const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:books!inner(${SHELF_BOOK_COLUMNS})`;
   const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections, summary, achievements, bookcase, stacks] = await Promise.all([
     supabase
       .from("friendships")
@@ -1211,11 +1230,11 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     supabase.from("club_memberships").select("club_id").eq("user_id", viewer.id),
     // profile_shelf() blanks the dates when the owner hides them from others.
     (async (): Promise<{ data: unknown[] | null }> => {
-      const served = await supabase
-        .rpc("profile_shelf", { p_user: person.id })
-        .select(shelfColumns)
-        .order("updated_at", { ascending: false })
-        .limit(2000);
+      const serve = (columns: string) =>
+        supabase.rpc("profile_shelf", { p_user: person.id }).select(columns).order("updated_at", { ascending: false }).limit(2000);
+      let served = await serve(shelfColumns);
+      // Before the genre migration is deployed: the shelf without each copy's genre.
+      if (served.error?.code === NO_SUCH_COLUMN) served = await serve(withoutOwnGenre(shelfColumns));
       if (!served.error) return { data: served.data as unknown[] };
       // Any other failure shows no books rather than books with dates their owner may hide.
       if (served.error.code !== "PGRST202") {

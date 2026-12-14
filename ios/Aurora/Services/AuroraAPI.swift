@@ -30,6 +30,8 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
     /// The reader's series fix for this copy: nil = the book's, "" = not in a series.
     var seriesName: String?
     var seriesPosition: Double?
+    /// The reader's own genre for this copy (a slug of Genres); nil = the book's.
+    var genre: String? = nil
     /// When the reader was last in it (read in the app, logged, started); Home leads with the
     /// latest (Bookcase.byRecentActivity). Nil: never, or an import they haven't touched.
     var lastActiveAt: String? = nil
@@ -53,6 +55,13 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         var comicKind: String? = nil
         /// The catalog's page count (turns audiobook listening into pages for the daily ring).
         var pageCount: Int? = nil
+        /// Genre slugs from the catalog, most fitting first.
+        var subjects: [String]? = nil
+        /// When the catalog was last asked for genres (nil = never).
+        var subjectsCheckedAt: String? = nil
+
+        /// A book the catalog was never asked about: "Arrange by Genre" looks its genre up.
+        var needsGenreLookup: Bool { comicKind == nil && subjectsCheckedAt == nil && (subjects ?? []).isEmpty }
 
         enum CodingKeys: String, CodingKey {
             case id, title, authors
@@ -64,6 +73,8 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
             case hardcoverSeriesId = "hardcover_series_id"
             case comicKind = "comic_kind"
             case pageCount = "page_count"
+            case subjects
+            case subjectsCheckedAt = "subjects_checked_at"
         }
     }
 
@@ -85,6 +96,7 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
         case ownCoverUrl = "cover_url"
         case seriesName = "own_series_name"
         case seriesPosition = "own_series_position"
+        case genre = "own_genre"
         case lastActiveAt = "last_active_at"
     }
 }
@@ -166,7 +178,7 @@ struct AuroraAPI {
     let client: SupabaseClient
 
     private static let shelfColumns =
-        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, started_on, spoiler_shield, updated_at, last_active_at, cover_url, own_series_name, own_series_position, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id, comic_kind, page_count)"
+        "id, book_id, status, format, progress_percent, total_pages, total_seconds, rating, review, review_has_spoilers, moods, pace, finished_on, started_on, spoiler_shield, updated_at, last_active_at, cover_url, own_series_name, own_series_position, own_genre, book:books(id, title, authors, cover_url, isbn13, subtitle, series_name, series_position, series_count, hardcover_series_id, comic_kind, page_count, subjects, subjects_checked_at)"
 
     func currentUserId() async throws -> UUID {
         try await client.auth.session.user.id

@@ -25,6 +25,8 @@ export interface BookcaseEntry {
   /** The reader's own series fix for this copy ('' = not in a series). */
   series_name?: string | null;
   series_position?: number | string | null;
+  /** The reader's own genre for this copy (a slug from genres.ts), when they set one. */
+  genre?: string | null;
   book: {
     title: string;
     authors: string[];
@@ -34,6 +36,8 @@ export interface BookcaseEntry {
     series_count?: number | null;
     /** Set on comics (single issues, collected editions, graphic novels, manga). */
     comic_kind?: string | null;
+    /** Genre slugs from the catalog, most fitting first (books.subjects). */
+    subjects?: readonly string[] | null;
   };
 }
 
