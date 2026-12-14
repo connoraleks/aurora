@@ -42,7 +42,7 @@ export type WhatsNewRelease = {
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-14d",
-    liveAt: "2026-12-14T08:00:00Z",
+    liveAt: "2026-12-14T02:53:58Z",
     items: [
       {
         title: "Genre shelves",
