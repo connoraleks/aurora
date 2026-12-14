@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import UIKit
 
 /// Reads and writes `WidgetSnapshot` in the App Group shared by the app and its widgets.
@@ -50,9 +51,31 @@ enum WidgetStore {
         return true
     }
 
-    static func coverImage(_ file: String?) -> UIImage? {
+    /// A saved cover, decoded no bigger than `maxPixels` on its longest side. Covers are saved
+    /// large for the Cover widget, and WidgetKit refuses to draw an image with more pixels than
+    /// the widget itself, so each widget asks for the size it draws.
+    static func coverImage(_ file: String?, maxPixels: Int = 900) -> UIImage? {
         guard let file, let dir = coversDirectory else { return nil }
-        return UIImage(contentsOfFile: dir.appendingPathComponent(file).path)
+        let url = dir.appendingPathComponent(file)
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, maxPixels),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
+    /// The longest side, in pixels, for a 2:3 cover filling a `size`-point tile at `scale`:
+    /// as sharp as the tile can show, capped at twice the tile's pixel count (600x900 covers drew
+    /// fine in small widgets, about 2x their pixels; WidgetKit drops images far past that).
+    static func coverPixels(filling size: CGSize, scale: CGFloat) -> Int {
+        let needed = max(size.height, size.width * 1.5) * scale
+        // A 2:3 picture whose longest side is L covers L*L*2/3 pixels.
+        let allowed = (2 * size.width * size.height * scale * scale * 1.5).squareRoot()
+        return max(300, Int(min(needed, allowed).rounded(.down)))
     }
 
     static func readPending() -> [WidgetLog] {

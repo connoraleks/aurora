@@ -8,9 +8,12 @@ import WidgetKit
 /// to reload. Does nothing when the build has no App Group (free Personal Team).
 @MainActor
 enum WidgetSync {
-    /// The Cover widget fills a whole tile with the art (up to ~364pt wide), so covers are kept
-    /// at 720px: sharp enough at 2-3x without blowing the widget's memory budget.
-    private static let coverWidth: CGFloat = 720
+    /// The Cover widget fills a whole tile with the art (the Duo's tall tile is ~329x544pt, so
+    /// ~1600px tall at 3x), so covers are kept at up to 1100px wide. Each widget decodes them
+    /// at the size it draws (`WidgetStore.coverImage(_:maxPixels:)`).
+    private static let coverWidth: CGFloat = 1100
+    /// Longest side fetched for a widget cover (2:3 art at 1100 wide is 1650 tall).
+    private static let fullPixels = 1700
 
     static func update(shelf: ShelfModel, library: LibraryStore) async {
         guard WidgetStore.isAvailable, shelf.loadedAt != nil else { return }
@@ -230,16 +233,17 @@ enum WidgetSync {
     /// Saves a downsized copy of the cover into the App Group, once per picture. Returns its file name.
     private static func storeCover(for entry: ShelfEntry, source: String?, local: LocalBook?, library: LibraryStore) async -> String? {
         guard let dir = WidgetStore.coversDirectory, let source else { return nil }
-        // "-720": covers saved before the Cover widget were 360px wide; this name makes new ones.
-        let name = coverKey(bookId: entry.bookId, source: source) + "-720.jpg"
+        // "-1100": older saves were 600px or smaller (soft on the Cover widget); this name makes new ones.
+        let name = coverKey(bookId: entry.bookId, source: source) + "-1100.jpg"
         let url = dir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) { return name }
         var image: UIImage?
-        if source.hasPrefix("file:") { image = local.flatMap { library.coverImage(for: $0) } }
+        // Full resolution (the cached app copies are decoded at 900px tall, too soft for a tile).
+        if source.hasPrefix("file:"), let local { image = await library.fullCoverImage(for: local, maxPixels: fullPixels) }
         if image == nil, let remote = (source.hasPrefix("file:") ? entry.book.coverUrl : source).flatMap(URL.init) {
-            image = await CoverLoader.image(for: remote)
+            image = await CoverImages.image(for: remote, maxPixels: fullPixels)
         }
-        guard let image, let data = downsized(image).jpegData(compressionQuality: 0.82) else { return nil }
+        guard let image, let data = downsized(image).jpegData(compressionQuality: 0.9) else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? data.write(to: url, options: .atomic)
         return name

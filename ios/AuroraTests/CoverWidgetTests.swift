@@ -81,4 +81,13 @@ final class CoverWidgetTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot.dayLetter("2026-12-14"), "M")
         XCTAssertEqual(WidgetSnapshot.dayLetter("2026-12-13"), "S")
     }
+
+    func testCoverPixelsMatchWhatTheTileDraws() {
+        // The Duo's tall tile draws the art 544pt tall: 1632px at 3x.
+        XCTAssertEqual(WidgetStore.coverPixels(filling: CGSize(width: 329, height: 544), scale: 3), 1632)
+        // A small tile fills its width: 170pt wide art is 255pt tall, 765px at 3x.
+        XCTAssertEqual(WidgetStore.coverPixels(filling: CGSize(width: 170, height: 170), scale: 3), 765)
+        // A huge ask is capped at twice the tile's pixels.
+        XCTAssertEqual(WidgetStore.coverPixels(filling: CGSize(width: 100, height: 1000), scale: 3), 1643)
+    }
 }

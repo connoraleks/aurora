@@ -33,15 +33,18 @@ struct CoverWidget: Widget {
 /// cover, the book's colour in a soft wash.
 struct CoverArtBackground: View {
     let book: WidgetSnapshot.Book?
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
-        ZStack {
-            WidgetTheme.bg
-            if let book {
-                if let image = WidgetStore.coverImage(book.coverFile) {
-                    CoverArt(image: image)
-                } else {
-                    LinearGradient(colors: [book.tintColor, book.tintColor.opacity(0.45), WidgetTheme.bg], startPoint: .top, endPoint: .bottom)
+        GeometryReader { geo in
+            ZStack {
+                WidgetTheme.bg
+                if let book {
+                    if let image = WidgetStore.coverImage(book.coverFile, maxPixels: WidgetStore.coverPixels(filling: geo.size, scale: scale)) {
+                        CoverArt(image: image)
+                    } else {
+                        LinearGradient(colors: [book.tintColor, book.tintColor.opacity(0.45), WidgetTheme.bg], startPoint: .top, endPoint: .bottom)
+                    }
                 }
             }
         }
@@ -149,7 +152,7 @@ struct CoverWidgetView: View {
     /// The tile's art, blurred, at the tile's size and top-aligned like `CoverArtBackground`, so
     /// the glass shows the blurred version of exactly what's behind it.
     @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book, tile: CGSize) -> some View {
-        if let image = WidgetStore.coverImage(book.coverFile).flatMap(CoverBlur.blurred) {
+        if let image = WidgetStore.coverImage(book.coverFile, maxPixels: 360).flatMap(CoverBlur.blurred) {
             Image(uiImage: image)
                 .resizable()
                 .interpolation(.high)
