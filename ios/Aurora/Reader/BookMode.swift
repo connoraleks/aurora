@@ -1,0 +1,335 @@
+import SwiftUI
+import UIKit
+
+/// Book mode on a foldable (the iPhone Duo): a book opened folded shows its cover, unfolding
+/// opens it to the reader's page, and folding mid-read closes it again (saving the place and
+/// the sitting), like a paper book.
+enum FoldState: Equatable {
+    case folded
+    case unfolded
+    /// Not a foldable, or a window this can't read (a window sharing the screen, say).
+    case unknown
+}
+
+enum FoldDetector {
+    private static let foldsKey = "reader.deviceFolds"
+
+    /// Model identifiers known to fold, so book mode works the first time, before the phone
+    /// has been seen unfolded. (iPhone19,4 is the Duo this was built on.)
+    private static let foldingModels: Set<String> = ["iPhone19,4"]
+
+    /// Whether this phone folds: a known model, or seen unfolded before.
+    static var deviceFolds: Bool {
+        UserDefaults.standard.bool(forKey: foldsKey) || foldingModels.contains(modelIdentifier)
+    }
+
+    /// Reads the fold from the window and the screen it's on.
+    ///
+    /// No iPhone screen is 500 pt across its short side except the Duo's inner one (the
+    /// biggest phones are 440), so a window that big is unfolded. Folded means a phone that
+    /// folds, showing a full-screen window smaller than that. Anything else is `.unknown`,
+    /// so a narrow window beside another app never reads as folded.
+    static func state(window: CGSize, screen: CGSize, isPhone: Bool, deviceFolds: Bool) -> FoldState {
+        guard isPhone, window.width > 0, window.height > 0 else { return .unknown }
+        if min(window.width, window.height) >= 500 { return .unfolded }
+        let fills = (abs(window.width - screen.width) < 2 && abs(window.height - screen.height) < 2)
+            || (abs(window.width - screen.height) < 2 && abs(window.height - screen.width) < 2)
+        guard fills, deviceFolds else { return .unknown }
+        return .folded
+    }
+
+    /// The fold right now, from the app's key window.
+    @MainActor
+    static func current() -> FoldState {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first,
+              let scene = window.windowScene else { return .unknown }
+        let state = state(
+            window: window.bounds.size,
+            screen: scene.screen.bounds.size,
+            isPhone: UIDevice.current.userInterfaceIdiom == .phone,
+            deviceFolds: deviceFolds
+        )
+        if state == .unfolded { UserDefaults.standard.set(true, forKey: foldsKey) }
+        return state
+    }
+
+    private static let modelIdentifier: String = {
+        var info = utsname()
+        uname(&info)
+        return withUnsafeBytes(of: &info.machine) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }()
+}
+
+/// What book mode shows over the pages.
+enum BookCoverState: Equatable {
+    /// The book was opened folded.
+    case opened
+    /// Folded mid-read: the book closed on this sitting.
+    case closed(ReadingSession?)
+    /// Unfolding: the cover swings open onto the page.
+    case opening
+}
+
+enum BookModeText {
+    /// "Chapter 14 · page 212 of 480 · 44%", leaving out what isn't known yet.
+    static func place(chapter: String?, bookPage: Int?, bookPageCount: Int?, percent: Double) -> String {
+        var parts: [String] = []
+        if let chapter, !chapter.isEmpty { parts.append(chapter) }
+        if let bookPage, let bookPageCount, bookPageCount > 0 {
+            parts.append("page \(min(bookPage + 1, bookPageCount)) of \(bookPageCount)")
+        }
+        parts.append("\(Int(min(100, max(0, percent)).rounded(.down)))%")
+        return parts.joined(separator: " · ")
+    }
+
+    /// What the closed book says about the sitting it just ended.
+    static func sitting(_ sitting: ReadingSession?, bookPageCount: Int?) -> String {
+        guard let sitting, sitting.seconds >= 30 || sitting.percentRead > 0 else { return "Your place is saved" }
+        let minutes = max(1, Int((sitting.seconds / 60).rounded()))
+        if let bookPageCount, bookPageCount > 0 {
+            let pages = Int((sitting.percentRead / 100 * Double(bookPageCount)).rounded())
+            if pages > 0 {
+                return "Saved · \(pages) \(pages == 1 ? "page" : "pages") in \(minutes) min"
+            }
+        }
+        return "Saved · \(minutes) min reading"
+    }
+}
+
+/// The closed book: its cover filling the whole folded screen, edge to edge, like holding
+/// the book itself. A tap shows where the reader is and how to open it along the bottom,
+/// for a few seconds.
+struct BookCoverScreen: View {
+    let title: String
+    let author: String?
+    let cover: UIImage?
+    let place: String
+    let percent: Double
+    /// Set when the book closed on a sitting (folded mid-read).
+    let sittingText: String?
+    let onReadHere: () -> Void
+    let onClose: () -> Void
+
+    /// Just the cover until a tap (or with VoiceOver, so its controls can be found).
+    @State private var showsDetails = UIAccessibility.isVoiceOverRunning
+    @State private var hideTask: Task<Void, Never>?
+    /// Pinch out to fill the screen (cropping the edges), pinch in to see the whole cover.
+    @AppStorage("reader.bookModeCoverFills") private var fills = false
+    /// The pinch in progress: the cover follows the fingers, then settles on whole or filled.
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.35, dampingFraction: 0.85)))
+    private var pinch: CGFloat = 1
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            FullBookCover(title: title, author: author, image: cover, fills: fills, liveScale: pinch)
+                .ignoresSafeArea()
+                .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
+                .accessibilityAction(named: fills ? "Show the whole cover" : "Fill the screen") {
+                    fills.toggle()
+                }
+            if showsDetails {
+                details
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { setDetails(!showsDetails) }
+        .simultaneousGesture(
+            MagnifyGesture()
+                .updating($pinch) { value, state, _ in
+                    // Follow the fingers, with resistance past the useful range.
+                    let m = value.magnification
+                    state = m > 1 ? 1 + min(m - 1, 0.6) * 0.6 : 1 - min(1 - m, 0.4) * 0.6
+                }
+                .onEnded { value in
+                    let fill = value.magnification > 1.06 ? true : value.magnification < 0.94 ? false : fills
+                    guard fill != fills else { return }
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fills = fill }
+                }
+        )
+        // Swiping the cover aside opens the book here, like turning it over.
+        .gesture(
+            DragGesture(minimumDistance: 30).onEnded { value in
+                if value.translation.width < -60, abs(value.translation.height) < 80 { onReadHere() }
+            }
+        )
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Read here", onReadHere)
+        .onDisappear { hideTask?.cancel() }
+    }
+
+    /// Shows the details, and hides them again after a few seconds (not with VoiceOver).
+    private func setDetails(_ show: Bool) {
+        hideTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.25)) { showsDetails = show }
+        guard show, !UIAccessibility.isVoiceOverRunning else { return }
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.5)) { showsDetails = false }
+        }
+    }
+
+    private var details: some View {
+        VStack(spacing: 10) {
+            ProgressView(value: min(100, max(0, percent)), total: 100)
+                .tint(Theme.accent)
+                .accessibilityHidden(true)
+            Text(place)
+                .font(.footnote.weight(.medium))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            if let sittingText {
+                Label(sittingText, systemImage: "checkmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.success)
+            }
+            HStack(spacing: 10) {
+                if sittingText == nil {
+                    Label("Unfold to read", systemImage: "book")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    Button("Read here", action: onReadHere)
+                        .buttonStyle(.pillSecondary)
+                } else {
+                    Button("Keep reading here", action: onReadHere)
+                        .buttonStyle(.pillSecondary)
+                    Button("Done", action: onClose)
+                        .buttonStyle(.pillSecondary)
+                }
+            }
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+        .readerGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+        .frame(maxWidth: 420)
+    }
+}
+
+/// A book's cover on the whole screen, with a soft spine shadow down the left edge so it
+/// reads as a closed book. `fills` crops it to the screen; otherwise the whole cover shows,
+/// over a blurred copy of itself where its shape and the screen's differ. Without cover
+/// art, a coloured cover with the title.
+struct FullBookCover: View {
+    let title: String
+    let author: String?
+    let image: UIImage?
+    var fills = true
+    /// A pinch in progress, scaling the cover live.
+    var liveScale: CGFloat = 1
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            if let image {
+                // One image whose fit changes, so switching animates as a smooth zoom.
+                ZStack {
+                    CoverFill(image: image)
+                        .blur(radius: 40)
+                        .overlay(Color.black.opacity(0.35))
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: fills ? .fill : .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .scaleEffect(liveScale)
+                }
+                .clipped()
+            } else {
+                placeholder
+            }
+            // The spine: a hinge crease and a little shade, as on a hardback.
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.38), location: 0),
+                    .init(color: .white.opacity(0.08), location: 0.035),
+                    .init(color: .black.opacity(0.12), location: 0.06),
+                    .init(color: .clear, location: 0.12),
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .allowsHitTesting(false)
+        }
+        .clipped()
+    }
+
+    private var placeholder: some View {
+        let hue = Double(title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % 360) / 360
+        return ZStack {
+            LinearGradient(
+                colors: [Color(hue: hue, saturation: 0.35, brightness: 0.45), Color(hue: hue, saturation: 0.45, brightness: 0.14)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            VStack(spacing: 14) {
+                Text(title)
+                    .font(Theme.display(34))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
+                if let author {
+                    Text(author.uppercased())
+                        .font(.system(size: 13, weight: .semibold))
+                        .tracking(2)
+                        .opacity(0.8)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(40)
+        }
+    }
+}
+
+/// Unfolding: the cover swings open on the hinge, showing the page under it. Unfolded and
+/// sideways the cover is the right-hand page, hinged in the middle; held upright it covers
+/// the screen, hinged at the left edge.
+struct BookCoverSwing: View {
+    let cover: UIImage?
+    let title: String
+    let author: String?
+    let onFinished: () -> Void
+    @State private var open = false
+
+    static let duration: TimeInterval = 0.7
+
+    var body: some View {
+        GeometryReader { geo in
+            let wide = geo.size.width > geo.size.height
+            let pageWidth = wide ? geo.size.width / 2 : geo.size.width
+            let height = geo.size.height
+            ZStack(alignment: .topLeading) {
+                Color.black.opacity(open ? 0 : 0.35)
+                FullBookCover(title: title, author: author, image: cover)
+                    .frame(width: pageWidth, height: height)
+                    .overlay(Color.black.opacity(open ? 0.45 : 0))
+                    .rotation3DEffect(
+                        .degrees(open ? -100 : 0),
+                        axis: (x: 0, y: 1, z: 0),
+                        anchor: .leading,
+                        perspective: 0.45
+                    )
+                    .opacity(open ? 0 : 1)
+                    .offset(x: wide ? pageWidth : 0)
+            }
+            .frame(width: geo.size.width, height: height, alignment: .topLeading)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            withAnimation(.easeInOut(duration: Self.duration)) { open = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.duration) { onFinished() }
+        }
+    }
+}

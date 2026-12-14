@@ -102,6 +102,23 @@ final class ReaderModel {
 
     var isLinked: Bool { library.book(id: bookId)?.isLinked ?? false }
 
+    /// The book's cover and author, for the closed book (book mode on a foldable).
+    /// The book is closed on its cover (book mode): page changes from re-layouts under the
+    /// cover don't start a sitting. Opening it starts one.
+    var isBookClosed = false {
+        didSet { if oldValue, !isBookClosed, case .ready = loadState { touchSession(at: Date()) } }
+    }
+
+    var coverImage: UIImage? { library.book(id: bookId).flatMap { library.coverImage(for: $0) } }
+    var author: String? { library.book(id: bookId)?.authors.first }
+    var shelfEntryId: UUID? { library.book(id: bookId)?.shelfEntryId }
+
+    /// The file's own cover at full screen size, for book mode.
+    func fullCoverImage() async -> UIImage? {
+        guard let book = library.book(id: bookId) else { return nil }
+        return await library.fullCoverImage(for: book)
+    }
+
     func load() async {
         guard case .loading = loadState, let book = library.book(id: bookId) else { return }
         do {
@@ -172,7 +189,7 @@ final class ReaderModel {
         if let progress = session?.progress { percent = progress.percent(at: position) }
         chapter = chapterTitle(for: position) ?? chapter
         updatePages(info)
-        touchSession(at: now)
+        if !isBookClosed { touchSession(at: now) }
 
         // A peek elsewhere in the book (contents, a link) isn't saved or synced until the
         // reader settles in there; closing the book returns them to their place.
@@ -241,13 +258,16 @@ final class ReaderModel {
         }
     }
 
-    /// Sends any unsynced position and closes the sitting (on close or backgrounding).
-    func flush() {
+    /// Sends any unsynced position and closes the sitting (on close or backgrounding, or
+    /// folding the phone in book mode). Returns the sitting it closed.
+    @discardableResult
+    func flush() -> ReadingSession? {
         syncer?.positionChanged(force: true)
-        endSession()
+        let sitting = endSession()
         endPresence()
         recaps.pause()
         UIApplication.shared.isIdleTimerDisabled = false
+        return sitting
     }
 
     /// Resumes keep-awake when the app comes back to the foreground.
@@ -497,7 +517,23 @@ final class ReaderModel {
     // MARK: - Saved words
 
     /// The word the reader long-pressed, for the word sheet.
-    var pickedWord: PickedWord?
+    var pickedWord: PickedWord? {
+        didSet {
+            // "Select text" on the word sheet: once the sheet is closing, the word is
+            // selected on the page with handles to stretch it.
+            guard pickedWord == nil, let word = wordToSelect else { return }
+            wordToSelect = nil
+            controller?.select(word)
+        }
+    }
+
+    @ObservationIgnored private var wordToSelect: PickedWord?
+
+    /// Closes the word sheet and selects its word on the page instead.
+    func selectText(from picked: PickedWord) {
+        wordToSelect = picked
+        pickedWord = nil
+    }
 
     var savedWords: [Annotation] { annotations?.words ?? [] }
 
@@ -522,6 +558,77 @@ final class ReaderModel {
 
     func remove(_ bookmarks: [Annotation]) {
         annotations?.remove(ids: Set(bookmarks.map(\.id)))
+        if bookmarks.contains(where: { $0.kind == .highlight }) { controller?.reloadHighlights() }
+    }
+
+    // MARK: - Highlights
+
+    /// This book's highlights, in reading order.
+    var highlights: [Annotation] { annotations?.highlights ?? [] }
+
+    /// A chapter's highlights as its pages draw them.
+    func highlightSpans(inChapter chapter: Int) -> [HighlightSpan] {
+        (annotations?.highlights(inChapter: chapter) ?? []).map { mark in
+            HighlightSpan(
+                id: mark.id,
+                range: NSRange(location: mark.position.offset, length: mark.length),
+                colour: mark.colour.flatMap(HighlightColour.init) ?? .yellow
+            )
+        }
+    }
+
+    /// What the reader picked from the selection menu.
+    func perform(_ action: SelectionAction) {
+        switch action {
+        case .highlight(let selected, let colour):
+            addHighlight(selected, colour: colour)
+        case .resize(let id, let selected):
+            annotations?.update(id: id) { mark in
+                mark.position.offset = selected.offset
+                mark.length = selected.length
+                mark.excerpt = selected.text
+            }
+        case .recolour(let id, let colour):
+            HighlightColour.lastUsed = colour
+            annotations?.update(id: id) { $0.colour = colour.rawValue }
+        case .removeHighlight(let id):
+            annotations?.remove(ids: [id])
+        }
+        controller?.reloadHighlights()
+    }
+
+    /// Highlights a passage. Highlights it overlaps or touches become part of it, so the
+    /// same words are never highlighted twice.
+    private func addHighlight(_ selected: SelectedText, colour: HighlightColour) {
+        guard let annotations, selected.length > 0 else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let existing = annotations.highlights(inChapter: selected.chapter)
+        let merged = SelectionMath.merged(
+            NSRange(location: selected.offset, length: selected.length),
+            with: existing.map { NSRange(location: $0.position.offset, length: $0.length) }
+        )
+        let range = merged.range
+        let absorbed = merged.absorbed.map { existing[$0] }
+        var text = selected.text
+        if !absorbed.isEmpty, let canonical = session?.cachedContent(at: selected.chapter)?.canonicalText as NSString?,
+           NSMaxRange(range) <= canonical.length
+        {
+            text = QuoteText.clean(canonical.substring(with: range))
+        }
+        let order = session?.document.readingOrder ?? []
+        let href = order.indices.contains(selected.chapter) ? order[selected.chapter].href : nil
+        let position = Position(index: selected.chapter, offset: range.location, href: href)
+        let now = Date()
+        annotations.replace(ids: Set(absorbed.map(\.id)), with: Annotation(
+            id: UUID(), kind: .highlight, position: position, length: range.length, colour: colour.rawValue,
+            excerpt: text, note: nil, chapterTitle: chapterTitle(for: position),
+            createdAt: absorbed.map(\.createdAt).min() ?? now, updatedAt: now, bookTitle: title
+        ))
+    }
+
+    /// A highlight as a quote to share or copy: in quotation marks, with author and title.
+    func quote(_ highlight: Annotation) -> String {
+        QuoteText.quote(highlight.excerpt, title: title, author: author)
     }
 
     /// About the first fifteen words from `position`, on one line.
@@ -620,14 +727,16 @@ final class ReaderModel {
         }
     }
 
-    private func endSession() {
-        guard var current = reading else { return }
+    @discardableResult
+    private func endSession() -> ReadingSession? {
+        guard var current = reading else { return nil }
         // Count the time since the last page turn too, capped so a forgotten tab doesn't inflate it.
         let tail = min(Date().timeIntervalSince(lastActivity), 5 * 60)
         current.endedAt = lastActivity.addingTimeInterval(tail)
         current.endPercent = percent
         sessions.upsert(current)
         reading = nil
+        return current
     }
 }
 

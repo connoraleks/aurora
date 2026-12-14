@@ -20,7 +20,8 @@ func sentenceText(_ sentence: String, word: String) -> Text {
         + Text(sentence[range.upperBound...])
 }
 
-/// What a long press on a word opens: the word in its sentence, Look Up, and Save.
+/// What a long press on a word opens: the word in its sentence, Look Up, Save, and a way
+/// on to selecting a passage from it.
 struct WordSheet: View {
     let model: ReaderModel
     let picked: PickedWord
@@ -66,7 +67,14 @@ struct WordSheet: View {
                         .buttonStyle(.pill)
                     }
                 }
-                Text("Saved words stay on this \(DeviceName.model). Find them under Contents, or in Stats for every book.")
+                Button {
+                    model.selectText(from: picked)
+                } label: {
+                    Label("Select text", systemImage: "text.cursor")
+                }
+                .buttonStyle(.pillSecondary)
+                .accessibilityHint("Selects this word on the page so you can stretch the selection")
+                Text("To select a passage, hold a word and drag. Saved words stay on this \(DeviceName.model), under Contents and in Stats.")
                     .font(.caption)
                     .foregroundStyle(Theme.inkFaint)
                 Spacer(minLength: 0)
@@ -80,7 +88,7 @@ struct WordSheet: View {
                 DictionaryView(term: picked.word).ignoresSafeArea()
             }
         }
-        .presentationDetents([.height(300), .medium])
+        .presentationDetents([.height(350), .medium])
     }
 }
 

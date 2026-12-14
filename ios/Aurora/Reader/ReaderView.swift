@@ -14,6 +14,13 @@ struct ReaderView: View {
     /// The screen's safe-area insets. Read from the reader itself: a view that ignores the
     /// safe area (like the controls' overlay) is told the insets are zero.
     @State private var safeInsets = EdgeInsets()
+    /// Book mode on a foldable: the closed book shown over the pages, if any.
+    @State private var bookCover: BookCoverState?
+    @State private var fold: FoldState = .unknown
+    /// The cover art the reader chose for this copy, when it isn't the file's own.
+    @State private var chosenCover: UIImage?
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -95,11 +102,15 @@ struct ReaderView: View {
             }
             .ignoresSafeArea()
         }
+        // Book mode: the closed book, over everything else.
+        .overlay { bookCoverOverlay }
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { _ in foldChanged() }
+        .onChange(of: bookCover) { _, cover in bookCoverChanged(cover) }
         .statusBarHidden(!showsChrome)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
         .task { await model.keepPresence() }
-        .onAppear { model.setSystemAppearance(isDark: colorScheme == .dark) }
+        .onAppear(perform: appeared)
         .onChange(of: colorScheme) { _, scheme in model.setSystemAppearance(isDark: scheme == .dark) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.resume() } else { model.flush() }
@@ -111,6 +122,106 @@ struct ReaderView: View {
         .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
             WordSheet(model: model, picked: picked)
         }
+    }
+
+    private func appeared() {
+        model.setSystemAppearance(isDark: colorScheme == .dark)
+        // Opened folded: show the cover first, like picking up a closed book.
+        fold = FoldDetector.current()
+        if fold == .folded, model.preferences.bookMode {
+            bookCover = .opened
+            model.isBookClosed = true
+        }
+    }
+
+    // MARK: - Book mode (foldables)
+
+    private func bookCoverChanged(_ cover: BookCoverState?) {
+        model.isBookClosed = cover != nil && cover != .opening
+    }
+
+    @ViewBuilder
+    private var bookCoverOverlay: some View {
+        switch bookCover {
+        case nil:
+            EmptyView()
+        case .opening:
+            BookCoverSwing(cover: bookModeCover, title: model.title, author: model.author) {
+                bookCover = nil
+            }
+        case .opened, .closed:
+            BookCoverScreen(
+                title: model.title,
+                author: model.author,
+                cover: bookModeCover,
+                place: BookModeText.place(
+                    chapter: model.chapter,
+                    bookPage: model.bookPage,
+                    bookPageCount: model.bookPageCount,
+                    percent: model.percent
+                ),
+                percent: model.percent,
+                sittingText: closedSittingText,
+                onReadHere: readFolded,
+                onClose: { dismiss() }
+            )
+            .transition(.opacity)
+            .task { await loadChosenCover() }
+        }
+    }
+
+    /// The cover the reader sees everywhere else: their pick for this copy, else the file's.
+    private var bookModeCover: UIImage? { chosenCover ?? model.coverImage }
+
+    /// The full-screen cover: the reader's pick for this copy, else the file's own, decoded
+    /// at screen size (list covers are decoded at 900 px, which looks soft full screen).
+    private func loadChosenCover() async {
+        guard chosenCover == nil else { return }
+        if let entryId = model.shelfEntryId,
+           let url = shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
+        {
+            chosenCover = await CoverImages.image(for: url, maxPixels: 2400)
+        } else {
+            chosenCover = await model.fullCoverImage()
+        }
+    }
+
+    private var closedSittingText: String? {
+        guard case .closed(let sitting) = bookCover else { return nil }
+        return BookModeText.sitting(sitting, bookPageCount: model.bookPageCount)
+    }
+
+    /// Unfolding opens the closed book onto the page; folding while reading closes it.
+    private func foldChanged() {
+        let now = FoldDetector.current()
+        guard now != fold else { return }
+        let was = fold
+        fold = now
+        guard model.preferences.bookMode else { return }
+        if now == .unfolded, let cover = bookCover, cover != .opening {
+            if case .closed = cover { model.resume() }
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
+            } else {
+                bookCover = .opening
+            }
+        } else if now == .folded, was == .unfolded, bookCover == nil, isReady {
+            closeToCover()
+        }
+    }
+
+    /// Closes the book onto its cover, saving the place and the sitting, as folding does.
+    private func closeToCover() {
+        withAnimation(.easeInOut(duration: 0.2)) { showsChrome = false }
+        model.isBookClosed = true
+        let sitting = model.flush()
+        withAnimation(.easeInOut(duration: 0.25)) { bookCover = .closed(sitting) }
+    }
+
+    /// "Read here": keep reading on the folded screen.
+    private func readFolded() {
+        if case .closed = bookCover { model.resume() }
+        withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
     }
 
     /// Floating glass controls, laid out like Apple Books': close top left, the book and
@@ -439,8 +550,12 @@ struct ReaderView: View {
         if StorySoFar.isSupportedDevice {
             toolButton("sparkles", label: "The Story So Far", vertical: vertical) { showsStory = true }
         }
-        toolButton("list.bullet", label: "Contents, bookmarks and words", vertical: vertical) { showsContents = true }
+        toolButton("list.bullet", label: "Contents, bookmarks, highlights and words", vertical: vertical) { showsContents = true }
         toolButton("textformat.size", label: "Themes and settings", vertical: vertical) { showsSettings = true }
+        // Book mode: close the book onto its cover (folded, after "Read here").
+        if fold == .folded, model.preferences.bookMode {
+            toolButton("book.closed", label: "Close to the cover", vertical: vertical) { closeToCover() }
+        }
         if model.canSetPlace {
             toolButton("mappin.and.ellipse", label: "Set my place here", vertical: vertical) {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -510,6 +625,9 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onTapCenter = onTapCenter
         controller.onWillJump = { [weak model] in model?.willJump() }
         controller.onPickWord = { [weak model] picked in model?.pickedWord = picked }
+        controller.onSelectionAction = { [weak model] action in model?.perform(action) }
+        controller.highlightsProvider = { [weak model] chapter in model?.highlightSpans(inChapter: chapter) ?? [] }
+        controller.quoteSource = { [weak model] in (model?.title ?? "", model?.author) }
         model.controller = controller
         controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))
         return controller
