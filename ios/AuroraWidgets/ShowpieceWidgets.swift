@@ -267,24 +267,52 @@ private struct SpineTitle: View {
 
     /// The lettering sizes tried for each form of the title, as a share of the spine's own size.
     static let steps: [CGFloat] = [1, 0.88, 0.78]
+    /// The smallest lettering on any spine (a 7pt spine at its last step). A wide spine, like the
+    /// book you're reading, starts bigger, so it goes down to this too before losing words.
+    static let smallest: CGFloat = 7 * 0.78
+    /// Two lines go on a spine only if this size fits twice across it; smaller isn't readable.
+    static let smallestTwoLine: CGFloat = 5.3
 
     private var ink: Color { Color(SpineColour.lettering(on: spine)) }
 
+    /// What to try, best first: each whole form of the title on one line, from the spine's own
+    /// size down to the smallest; then the whole title on two lines across a spine wide enough
+    /// ("Butcher's / Masquerade"), as real spines do; only then forms that lose words.
+    static func choices(forms: [String], size: CGFloat, thickness: CGFloat) -> [(text: String, size: CGFloat)] {
+        guard let full = forms.first else { return [] }
+        // The whole title, and the whole title without its "The" (a suffix of it); the rest lose words.
+        let whole = forms.prefix { full.hasSuffix($0) }
+        let shorter = forms.dropFirst(whole.count)
+        let cut = shorter.filter(WidgetSnapshot.endsOnPossessive)
+        let trimmed = shorter.filter { !WidgetSnapshot.endsOnPossessive($0) }
+        var sizes = steps.map { size * $0 }
+        if let last = sizes.last, last > smallest + 0.1 { sizes.append(smallest) }
+        func oneLine(_ list: [String]) -> [(text: String, size: CGFloat)] {
+            list.flatMap { form in sizes.map { (text: form, size: $0) } }
+        }
+        // Two lines of lettering, about 1.2 times its size each, across the spine.
+        let twoLineSize = min(size * steps[1], (thickness - 2) / 2.4)
+        let twoLines: [(text: String, size: CGFloat)] = twoLineSize >= smallestTwoLine
+            ? whole.compactMap { form in WidgetSnapshot.twoLines(form).map { (text: $0, size: twoLineSize) } }
+            : []
+        return oneLine(Array(whole)) + twoLines + oneLine(Array(trimmed)) + oneLine(Array(cut))
+    }
+
     var body: some View {
         let forms = WidgetSnapshot.spineTitles(title)
-        // One flat list, each form at each size: ViewThatFits needs every choice to have its own id.
-        let choices = forms.flatMap { form in Self.steps.map { (form: form, step: $0) } }
         GeometryReader { geo in
             let size = min(8, max(7, geo.size.width * 0.56))
+            // One flat list: ViewThatFits needs every choice to have its own id.
+            let choices = Self.choices(forms: forms, size: size, thickness: geo.size.width)
             // Laid out sideways at the spine's length, then turned; it starts under the top band.
             ViewThatFits(in: .horizontal) {
                 ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
-                    Text(choice.form).font(Self.font(size * choice.step)).fixedSize()
+                    Text(choice.text).font(Self.font(choice.size)).lineSpacing(-1).fixedSize()
                 }
-                Text(forms.last ?? title).font(Self.font(size * (Self.steps.last ?? 1)))
+                Text(forms.last ?? title).font(Self.font(Self.smallest)).lineLimit(1)
             }
             .foregroundStyle(ink)
-            .lineLimit(1)
+            .multilineTextAlignment(.leading)
             // 11pt clear at the top (under the highlight band) and 3pt at the foot, so a long title
             // gets as much of the spine as it can.
             .frame(width: max(0, geo.size.height - 14), alignment: .leading)

@@ -157,6 +157,13 @@ final class WidgetSpineTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot.spineTitle(": A Memoir"), ": A Memoir")
     }
 
+    func testTwoLinesBreakWhereTheLinesComeOutMostEven() {
+        XCTAssertEqual(WidgetSnapshot.twoLines("Butcher's Masquerade"), "Butcher's\nMasquerade")
+        XCTAssertEqual(WidgetSnapshot.twoLines("The Butcher's Masquerade"), "The Butcher's\nMasquerade")
+        XCTAssertEqual(WidgetSnapshot.twoLines("Tress of the Emerald Sea"), "Tress of the\nEmerald Sea")
+        XCTAssertNil(WidgetSnapshot.twoLines("Piranesi"))
+    }
+
     func testShorterFormsEndOnAWholeWordAndPossessivesComeLast() {
         XCTAssertEqual(WidgetSnapshot.spineTitles("Tress of the Emerald Sea"), ["Tress of the Emerald Sea", "Tress of the Emerald", "Tress"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("The Way of Kings"), ["The Way of Kings", "Way of Kings", "The Way"])

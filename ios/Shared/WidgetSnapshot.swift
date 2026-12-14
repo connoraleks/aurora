@@ -246,10 +246,29 @@ struct WidgetSnapshot: Codable, Equatable {
             if words.count == 1, small.contains(words[0].lowercased()) { break }
             let form = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:-–—"))
             if form.isEmpty || forms.contains(form) || lastResorts.contains(form) { continue }
-            let lower = form.lowercased()
-            if ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix) { lastResorts.append(form) } else { forms.append(form) }
+            if endsOnPossessive(form) { lastResorts.append(form) } else { forms.append(form) }
         }
         return forms + lastResorts
+    }
+
+    /// "The Butcher's", "Carl's": a cut that ends on a possessive.
+    static func endsOnPossessive(_ form: String) -> Bool {
+        let lower = form.lowercased()
+        return ["'s", "’s", "s'", "s’"].contains(where: lower.hasSuffix)
+    }
+
+    /// A title broken into two lines at the word that evens them out most ("Butcher's\nMasquerade"),
+    /// for a spine wide enough to letter it twice. Nil for a single word.
+    static func twoLines(_ form: String) -> String? {
+        let words = form.split(separator: " ").map(String.init)
+        guard words.count > 1 else { return nil }
+        var best: (lines: String, longest: Int)?
+        for i in 1 ..< words.count {
+            let top = words[..<i].joined(separator: " "), bottom = words[i...].joined(separator: " ")
+            let longest = max(top.count, bottom.count)
+            if best == nil || longest < best!.longest { best = (top + "\n" + bottom, longest) }
+        }
+        return best?.lines
     }
 
     /// "12h", "3h 20m", "45m" (the app's `DateFormatting.hours`).
