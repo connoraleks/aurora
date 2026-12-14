@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { collapseQuoteSaves } from "@/domain/friend-feed";
 import type { BookQuote, BookQuotes, ReaderQuote, ReaderQuotes } from "@/domain/quotes";
 import { createClient } from "@/lib/supabase/server";
 
@@ -41,4 +42,37 @@ export async function getReaderQuotes(userId: string, limit = 30): Promise<Reade
     total: r.total ?? 0,
     lockedCount: r.locked_count ?? 0,
   };
+}
+
+/** "Sam saved 2 quotes from Dune" in the friends feed. */
+export interface QuoteFeedItem {
+  /** The newest of that day's quotes. */
+  id: string;
+  created_at: string;
+  count: number;
+  user: { id: string; username: string; display_name: string; avatar_url: string | null };
+  book: { id: string; title: string; authors: string[]; cover_url: string | null };
+}
+
+/**
+ * Quotes friends saved in the last two weeks, one row per friend, book and day. Only who,
+ * when and which book are read, never the passage. The quotes policy decides which count:
+ * "Only me" quotes never do, nor do quotes further on than the reader has got in that book.
+ */
+export async function getQuoteFeed(friendIds: string[], limit = 20): Promise<QuoteFeedItem[]> {
+  if (friendIds.length === 0) return [];
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const { data } = await supabase
+    .from("quotes")
+    .select("id, created_at, user:profiles!quotes_user_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url)")
+    .in("user_id", friendIds)
+    .eq("visibility", "shelf")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  type Row = Pick<QuoteFeedItem, "id" | "created_at"> & { user: QuoteFeedItem["user"] | null; book: QuoteFeedItem["book"] | null };
+  return collapseQuoteSaves((data ?? []) as unknown as Row[], limit).flatMap(({ latest, count }) =>
+    latest.user && latest.book ? [{ id: latest.id, created_at: latest.created_at, count, user: latest.user, book: latest.book }] : [],
+  );
 }

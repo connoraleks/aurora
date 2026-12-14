@@ -1,6 +1,16 @@
 import Foundation
 import Supabase
 
+/// "Sam saved 2 quotes from Dune" in the friends feed.
+struct QuoteFeedItem: Identifiable {
+    /// The newest of that day's quotes.
+    let id: UUID
+    let createdAt: String
+    let count: Int
+    let user: Person
+    let book: BookSummary
+}
+
 /// Saved quotes: reading them for a book's page and a profile, and saving, changing,
 /// pinning and deleting your own. Who sees which quote is the database's call
 /// (quotes_select, book_quotes(), reader_quotes()); nothing here filters.
@@ -17,6 +27,36 @@ extension AuroraAPI {
     func readerQuotes(userId: UUID, limit: Int = 12) async throws -> ReaderQuotes {
         struct Params: Encodable { let p_user: UUID; let p_limit: Int }
         return try await client.rpc("reader_quotes", params: Params(p_user: userId, p_limit: limit)).execute().value
+    }
+
+    /// Quotes friends saved in the last two weeks, one row per friend, book and day. Only who,
+    /// when and which book are read, never the passage. The quotes policy decides which count:
+    /// "Only me" quotes never do, nor do quotes further on than the reader has got in that book.
+    func quoteFeed(friendIds: [UUID], limit: Int = 20) async throws -> [QuoteFeedItem] {
+        guard !friendIds.isEmpty else { return [] }
+        struct Row: Decodable {
+            let id: UUID
+            let created_at: String
+            let user: Person?
+            let book: BookSummary?
+        }
+        let since = Timestamp.string(Date().addingTimeInterval(-14 * 86_400))
+        let rows: [Row] = try await client
+            .from("quotes")
+            .select("id, created_at, user:profiles!quotes_user_id_fkey(id, username, display_name, avatar_url), book:books(id, title, authors, cover_url)")
+            .in("user_id", values: friendIds.map(\.uuidString))
+            .eq("visibility", value: "shelf")
+            .gte("created_at", value: since)
+            .order("created_at", ascending: false)
+            .limit(200)
+            .execute()
+            .value
+        let saves = rows.map { FriendFeed.QuoteSave(createdAt: $0.created_at, userId: $0.user?.id, bookId: $0.book?.id) }
+        return FriendFeed.collapseQuotes(saves, limit: limit).compactMap { kept in
+            let row = rows[kept.index]
+            guard let user = row.user, let book = row.book else { return nil }
+            return QuoteFeedItem(id: row.id, createdAt: row.created_at, count: kept.count, user: user, book: book)
+        }
     }
 
     /// Your own quotes from one book, in reading order, for the reader's list.

@@ -25,6 +25,9 @@ struct QuoteRowView: View {
     var onReport: (() -> Void)?
     /// Opens the share card for this quote ("Share as picture").
     var onShareCard: (() -> Void)?
+    /// The reader's clubs that have the book, and what posting this quote to one does.
+    var clubs: [BookClubContext] = []
+    var onPostToClub: ((BookClubContext) -> Void)?
     @State private var revealed = false
     @State private var confirmDelete = false
 
@@ -132,6 +135,15 @@ struct QuoteRowView: View {
             if let onShareCard { Button("Share as picture", systemImage: "photo", action: onShareCard) }
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = shareText }
             if quote.mine {
+                if let onPostToClub, quote.percent != nil {
+                    if clubs.count == 1, let club = clubs.first {
+                        Button("Post to \(club.clubName)", systemImage: "bubble.left") { onPostToClub(club) }
+                    } else if clubs.count > 1 {
+                        Menu("Post to club", systemImage: "bubble.left") {
+                            ForEach(clubs) { club in Button(club.clubName) { onPostToClub(club) } }
+                        }
+                    }
+                }
                 if let onEdit { Button("Edit", systemImage: "pencil", action: onEdit) }
                 if let onPin, !quote.isPrivate {
                     Button(quote.pinned ? "Unpin" : "Pin to profile", systemImage: quote.pinned ? "pin.slash" : "pin", action: onPin)
@@ -418,13 +430,24 @@ struct BookQuotesCard: View {
     @State private var data: BookQuotes?
     /// The book's cover, for the share card.
     var coverUrl: String?
+    /// The reader's clubs that have this book: their own quotes can be posted to those discussions.
+    var clubs: [BookClubContext] = []
     @State private var draft: QuoteDraft?
     @State private var card: QuoteCard.Request?
     @State private var reporting: ReportTarget?
+    @State private var posting: PostTarget?
+    /// "Posted to The Night Owls." after a quote went to a club.
+    @State private var postedNotice: String?
     @State private var error: String?
 
     private struct ReportTarget: Identifiable {
         let id: UUID
+    }
+
+    /// A quote on its way to a club's discussion, waiting for the reader's OK.
+    private struct PostTarget {
+        let quote: SavedQuote
+        let club: BookClubContext
     }
 
     private struct LoadKey: Hashable {
@@ -435,6 +458,7 @@ struct BookQuotesCard: View {
     var body: some View {
         let split = QuoteCopy.split(data?.quotes ?? [])
         let locked = QuoteCopy.lockedMessage(count: data?.lockedCount ?? 0, next: data?.nextLockedPercent)
+        let postable = QuoteCopy.postableClubs(clubs)
         BookPageCard(title: "Quotes") {
             if let count = data?.quotes.count, count > 0 {
                 Text("\(count)").font(.footnote).foregroundStyle(Theme.inkFaint)
@@ -453,8 +477,15 @@ struct BookQuotesCard: View {
                     onEdit: { draft = QuoteDraft.editing(quote, title: title, totalPages: totalPages) },
                     onPin: { change { try await api.pinQuote(id: quote.id, pinned: !quote.pinned) } },
                     onDelete: { change { try await api.deleteQuote(id: quote.id) } },
-                    onShareCard: { card = cardRequest(quote) }
+                    onShareCard: { card = cardRequest(quote) },
+                    clubs: postable,
+                    onPostToClub: { club in posting = PostTarget(quote: quote, club: club) }
                 )
+            }
+            if let postedNotice {
+                Label(postedNotice, systemImage: "checkmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
             }
             Button("Add a quote", systemImage: "plus") {
                 draft = QuoteDraft.new(bookId: bookId, title: title, startPercent: startPercent, totalPages: totalPages)
@@ -490,11 +521,43 @@ struct BookQuotesCard: View {
             ReportSheet(api: api, subject: .quote, subjectId: target.id, title: "Report quote")
         }
         .sheet(item: $card) { QuoteCardSheet(api: api, request: $0) }
+        .confirmationDialog(
+            posting.map { "Post this quote to \($0.club.clubName)?" } ?? "",
+            isPresented: Binding(get: { posting != nil }, set: { if !$0 { posting = nil } }),
+            titleVisibility: .visible,
+            presenting: posting
+        ) { target in
+            Button("Post") { post(target) }
+        } message: { target in
+            Text(postMessage(target.quote))
+        }
         .errorAlert($error)
     }
 
     private func cardRequest(_ quote: SavedQuote) -> QuoteCard.Request {
         QuoteCard.Request(body: quote.body, title: title, author: authors.first, coverUrl: coverUrl)
+    }
+
+    private func postMessage(_ quote: SavedQuote) -> String {
+        let place = QuoteCopy.placeText(percent: quote.percent, label: quote.placeLabel).map { " at \($0)" } ?? ""
+        return "It goes in the club's discussion\(place), with your note. Members who haven't read that far won't see it."
+    }
+
+    private func post(_ target: PostTarget) {
+        guard let percent = target.quote.percent else { return }
+        Task {
+            postedNotice = nil
+            do {
+                try await api.postComment(
+                    clubBookId: target.club.clubBookId, parentId: nil,
+                    body: QuoteCopy.commentBody(target.quote.body, note: target.quote.note),
+                    anchorPercent: percent, anchorLabel: target.quote.placeLabel
+                )
+                postedNotice = "Posted to \(target.club.clubName)."
+            } catch {
+                self.error = (error as? SocialError)?.errorDescription ?? "Couldn't post that. Try again."
+            }
+        }
     }
 
     private func load() async {

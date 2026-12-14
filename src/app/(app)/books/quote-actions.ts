@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { NOTE_MAX, cleanQuote, quoteProblem, resolvePlace } from "@/domain/quotes";
+import { NOTE_MAX, cleanQuote, quoteCommentBody, quoteProblem, resolvePlace } from "@/domain/quotes";
 import { getBookChapters } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -106,4 +106,49 @@ export async function pinQuoteAction(_prev: PinState, formData: FormData): Promi
   }
   refresh(p.bookId);
   return {};
+}
+
+export interface PostQuoteState {
+  error?: string;
+  /** The discussion the quote went to. */
+  posted?: { clubId: string; clubBookId: string };
+}
+
+const postSchema = z.object({ quoteId: z.uuid(), clubBookId: z.uuid() });
+
+/**
+ * Post one of your quotes to a club's discussion of the book, at the quote's place, so
+ * members who haven't read that far don't see it. The post is an ordinary comment: the
+ * comments policies decide who may post, and it can be edited or deleted like any other.
+ */
+export async function postQuoteToClubAction(_prev: PostQuoteState, formData: FormData): Promise<PostQuoteState> {
+  const parsed = postSchema.safeParse({ quoteId: formData.get("quoteId"), clubBookId: formData.get("clubBookId") });
+  if (!parsed.success) return { error: "Couldn't post that. Try again." };
+  const p = parsed.data;
+  const [supabase, viewer] = await Promise.all([createClient(), getViewer()]);
+  if (!viewer) return { error: "Sign in to post quotes." };
+  const [{ data: quote }, { data: clubBook }] = await Promise.all([
+    supabase
+      .from("quotes")
+      .select("body, note, percent, place_label, book_id")
+      .eq("id", p.quoteId)
+      .eq("user_id", viewer.id)
+      .maybeSingle<{ body: string; note: string | null; percent: number | null; place_label: string | null; book_id: string }>(),
+    // RLS limits club_books to clubs the viewer belongs to.
+    supabase.from("club_books").select("id, club_id, book_id").eq("id", p.clubBookId).maybeSingle<{ id: string; club_id: string; book_id: string }>(),
+  ]);
+  if (!quote) return { error: "That quote is gone." };
+  if (!clubBook || clubBook.book_id !== quote.book_id) return { error: "That club isn't reading this book." };
+  if (quote.percent == null) return { error: "Say where in the book the quote is first, so the club's spoiler shield knows who can see it." };
+
+  const { error } = await supabase.from("comments").insert({
+    club_book_id: clubBook.id,
+    parent_id: null,
+    body: quoteCommentBody(quote.body, quote.note),
+    anchor_percent: Math.round(quote.percent * 100) / 100,
+    anchor_label: quote.place_label,
+  });
+  if (error) return { error: "Couldn't post that. Are you still in this club?" };
+  revalidatePath(`/clubs/${clubBook.club_id}/books/${clubBook.id}`);
+  return { posted: { clubId: clubBook.club_id, clubBookId: clubBook.id } };
 }

@@ -278,6 +278,26 @@ enum QuoteCopy {
         QuoteText.quote(body, title: title, author: authors.first)
     }
 
+    /// A quote as a post in a club's discussion: the passage in quotation marks, then the
+    /// reader's note as a paragraph of its own. Same as quoteCommentBody on the website.
+    static func commentBody(_ body: String, note: String? = nil) -> String {
+        let passage = "\u{201C}\(body.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}"
+        let words = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return words.isEmpty ? passage : "\(passage)\n\n\(words)"
+    }
+
+    /// The reader's clubs a quote can be posted to: reading the book now first, then those
+    /// that finished it. A book still on a club's "up next" isn't being discussed yet.
+    static func postableClubs(_ clubs: [BookClubContext]) -> [BookClubContext] {
+        clubs.filter { $0.status != "upcoming" }
+            .enumerated()
+            .sorted { a, b in
+                let first = a.element.status == "current", second = b.element.status == "current"
+                return first == second ? a.offset < b.offset : first
+            }
+            .map(\.element)
+    }
+
     /// Why a quote can't be saved as it stands, or nil when it can.
     static func problem(body: String, percent: Double?, onlyMe: Bool) -> String? {
         if body.isEmpty { return "Type or paste the passage first." }

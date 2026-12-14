@@ -245,6 +245,11 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                 totalPages: shelf?.total_pages ?? book.page_count,
                 startPercent: shelf?.status === "reading" ? shelf.progress_percent : null,
                 coverUrl: book.cover_url,
+                // Clubs first by what they're reading now; a book only on a club's "up next" has no discussion yet worth posting to.
+                clubs: clubReads
+                  .filter((cr) => cr.status !== "upcoming")
+                  .sort((a, b) => Number(b.status === "current") - Number(a.status === "current"))
+                  .map((cr) => ({ clubBookId: cr.id, clubId: cr.club.id, name: cr.club.name })),
               }}
               filterProfanity={filterProfanity}
             />

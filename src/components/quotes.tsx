@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
-import { deleteQuoteAction, pinQuoteAction, saveQuoteAction, type PinState, type QuoteFormState } from "@/app/(app)/books/quote-actions";
+import {
+  deleteQuoteAction,
+  pinQuoteAction,
+  postQuoteToClubAction,
+  saveQuoteAction,
+  type PinState,
+  type PostQuoteState,
+  type QuoteFormState,
+} from "@/app/(app)/books/quote-actions";
 import { ReportButton } from "@/components/report-button";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
@@ -12,7 +20,7 @@ import { Input, Textarea } from "@/components/ui/field";
 import { chapterAt, type Chapter } from "@/domain/chapters";
 import { displayText } from "@/domain/moderation";
 import { quoteCardFileName, quoteCardProblem, type QuoteCardShape, type QuoteCardTheme } from "@/domain/quote-card";
-import { NOTE_MAX, QUOTE_MAX, cleanQuote, placeText, quoteShareText, type Quote } from "@/domain/quotes";
+import { NOTE_MAX, QUOTE_MAX, cleanQuote, placeText, quoteShareText, type Quote, type QuoteClub } from "@/domain/quotes";
 import { cn } from "@/lib/cn";
 
 /** What the form needs to know about the book to place a quote in it. */
@@ -27,6 +35,8 @@ export interface QuoteBook {
   startPercent: number | null;
   /** For the share card. */
   coverUrl?: string | null;
+  /** The reader's clubs that have this book: their own quotes can be posted to those discussions. */
+  clubs?: QuoteClub[];
 }
 
 type Editable = Pick<Quote, "id" | "body" | "note" | "percent" | "place_label" | "visibility">;
@@ -360,6 +370,48 @@ function ShareCardPanel({ body, source, onDone }: { body: string; source: QuoteS
   );
 }
 
+/**
+ * Post your quote to a club's discussion of the book. It lands at the quote's place, so
+ * members who haven't read that far aren't shown it.
+ */
+function PostToClubPanel({ quote, clubs, onDone }: { quote: Pick<Quote, "id" | "percent" | "place_label">; clubs: QuoteClub[]; onDone: () => void }) {
+  const [state, action, pending] = useActionState<PostQuoteState, FormData>(postQuoteToClubAction, {});
+  const posted = state.posted && clubs.find((c) => c.clubBookId === state.posted?.clubBookId);
+  const place = placeText(quote.percent, quote.place_label);
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
+      {posted ? (
+        <p className="text-sm text-ink" role="status">
+          Posted to {posted.name}.{" "}
+          <Link href={`/clubs/${posted.clubId}/books/${posted.clubBookId}`} className="font-medium text-accent hover:underline">
+            Open the discussion
+          </Link>
+        </p>
+      ) : (
+        <p className="text-sm text-ink-muted">
+          It goes in the club&apos;s discussion{place ? ` at ${place}` : ""}, with your note. Members who haven&apos;t read that far won&apos;t see it.
+        </p>
+      )}
+      {state.error && <Alert tone="danger">{state.error}</Alert>}
+      <div className="flex flex-wrap gap-2">
+        {!posted &&
+          clubs.map((club) => (
+            <form key={club.clubBookId} action={action} className="contents">
+              <input type="hidden" name="quoteId" value={quote.id} />
+              <input type="hidden" name="clubBookId" value={club.clubBookId} />
+              <Button type="submit" size="sm" disabled={pending}>
+                Post to {club.name}
+              </Button>
+            </form>
+          ))}
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          {posted ? "Done" : "Cancel"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function PinButton({ quote }: { quote: Pick<Quote, "id" | "book_id" | "pinned"> }) {
   const [state, action] = useActionState<PinState, FormData>(pinQuoteAction, {});
   return (
@@ -428,6 +480,8 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
   const [revealed, setRevealed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [sharingCard, setSharingCard] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const clubs = quote.mine && quote.percent != null ? (book?.clubs ?? []) : [];
   const place = placeText(quote.percent, quote.place_label);
 
   const who = byline && (
@@ -477,6 +531,11 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
           <Button size="sm" variant="ghost" aria-expanded={sharingCard} onClick={() => setSharingCard((open) => !open)}>
             Share as picture
           </Button>
+          {clubs.length > 0 && (
+            <Button size="sm" variant="ghost" aria-expanded={posting} onClick={() => setPosting((open) => !open)}>
+              Post to club
+            </Button>
+          )}
           {quote.mine && book && (
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
               Edit
@@ -492,6 +551,7 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
           {!quote.mine && <ReportButton subjectType="quote" subjectId={quote.id} label="Report" />}
         </div>
         {sharingCard && <ShareCardPanel body={quote.body} source={source} onDone={() => setSharingCard(false)} />}
+        {posting && clubs.length > 0 && <PostToClubPanel quote={quote} clubs={clubs} onDone={() => setPosting(false)} />}
       </figure>
     </li>
   );

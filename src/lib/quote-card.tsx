@@ -115,7 +115,7 @@ export async function renderQuoteCard(input: QuoteCardInput): Promise<ImageRespo
         }}
       >
         {/* A story has room to spare: the passage sits in the middle of it. */}
-        <div style={{ display: "flex", flexDirection: "column", flex: tall ? 1 : undefined, justifyContent: tall ? "center" : "flex-start", paddingBottom: tall ? 40 : 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", ...(tall ? { flex: 1, justifyContent: "center", paddingBottom: 40 } : {}) }}>
           <div style={{ display: "flex", height: 96, fontSize: 220, lineHeight: 1, color: look.mark }}>“</div>
           <div style={{ display: "flex", marginTop: 20, fontSize: fit.fontSize, lineHeight: fit.lineHeight, letterSpacing: "-0.005em", whiteSpace: "pre-wrap" }}>
             {input.body}

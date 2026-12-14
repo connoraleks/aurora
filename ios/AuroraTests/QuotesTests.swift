@@ -173,4 +173,60 @@ final class QuotesTests: XCTestCase {
         XCTAssertEqual(draft.source, "reader")
         XCTAssertNil(QuoteDraft.new(bookId: quote.bookId, title: "Piranesi", startPercent: nil, totalPages: nil).quoteId)
     }
+
+    // MARK: Posting to a club
+
+    func testCommentBodyPutsTheNoteInItsOwnParagraph() {
+        XCTAssertEqual(QuoteCopy.commentBody("Beware."), "\u{201C}Beware.\u{201D}")
+        XCTAssertEqual(QuoteCopy.commentBody("Beware.", note: "  "), "\u{201C}Beware.\u{201D}")
+        XCTAssertEqual(
+            QuoteCopy.commentBody("Beware.\nI am fearless.", note: " Chills. "),
+            "\u{201C}Beware.\nI am fearless.\u{201D}\n\nChills."
+        )
+    }
+
+    func testPostableClubsPutCurrentReadsFirstAndLeaveOutUpNext() {
+        func club(_ name: String, _ status: String) -> BookClubContext {
+            BookClubContext(clubBookId: UUID(), clubId: UUID(), clubName: name, status: status)
+        }
+        let clubs = [club("Finished A", "finished"), club("Up next", "upcoming"), club("Now", "current"), club("Finished B", "finished")]
+        XCTAssertEqual(QuoteCopy.postableClubs(clubs).map(\.clubName), ["Now", "Finished A", "Finished B"])
+    }
+
+    // MARK: Share card (same cases as src/domain/quote-card.test.ts)
+
+    private let sentence = "Nothing is so painful to the human mind as a great and sudden change. "
+
+    private func passage(_ times: Int) -> String {
+        String(repeating: sentence, count: times).trimmingCharacters(in: .whitespaces)
+    }
+
+    func testCardGivesAShortLineTheLargestTypeAndShrinksAsItGrows() throws {
+        XCTAssertEqual(QuoteCard.fontSize(for: "Beware; for I am fearless, and therefore powerful.", shape: .square), 76)
+        let short = try XCTUnwrap(QuoteCard.fontSize(for: passage(2), shape: .square))
+        let long = try XCTUnwrap(QuoteCard.fontSize(for: passage(8), shape: .square))
+        XCTAssertLessThan(long, short)
+    }
+
+    func testCardStopsAtAFloorAndTheTallOneHoldsMore() {
+        XCTAssertNil(QuoteCard.fontSize(for: passage(14), shape: .square))
+        XCTAssertNotNil(QuoteCard.fontSize(for: passage(14), shape: .tall))
+        XCTAssertGreaterThan(QuoteCard.capacity(.tall), QuoteCard.capacity(.square))
+        // Anything a quote can hold fits the tall card.
+        XCTAssertNotNil(QuoteCard.fontSize(for: String(String(repeating: sentence, count: 15).prefix(1000)), shape: .tall))
+    }
+
+    func testCardCountsEachParagraphsOwnLines() throws {
+        let oneBlock = try XCTUnwrap(QuoteCard.fontSize(for: String(repeating: "a", count: 120), shape: .square))
+        let manyLines = try XCTUnwrap(QuoteCard.fontSize(for: Array(repeating: "Short line.", count: 12).joined(separator: "\n"), shape: .square))
+        XCTAssertLessThan(manyLines, oneBlock)
+    }
+
+    func testCardProblemAndFileName() {
+        XCTAssertNil(QuoteCard.problem(body: "Beware.", shape: .square))
+        XCTAssertTrue(QuoteCard.problem(body: passage(14), shape: .square)?.contains("Try the tall one") == true)
+        XCTAssertTrue(QuoteCard.problem(body: "  ", shape: .tall)?.contains("no passage") == true)
+        XCTAssertEqual(QuoteCard.fileName(title: "Frankenstein; or, The Modern Prometheus"), "frankenstein-or-the-modern-prometheus-quote.png")
+        XCTAssertEqual(QuoteCard.fileName(title: ""), "book-quote.png")
+    }
 }

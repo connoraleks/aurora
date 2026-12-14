@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collapseFriendActivity, gainLabel } from "./friend-feed";
+import { collapseFriendActivity, collapseQuoteSaves, gainLabel, quoteFeedVerb } from "./friend-feed";
 
 let nextId = 1;
 const ev = (user: string, book: string, percent: number, created_at: string) => ({
@@ -51,5 +51,47 @@ describe("friend feed", () => {
     expect(gainLabel(0.4, 50)).toBeNull();
     expect(gainLabel(null, 50)).toBeNull();
     expect(gainLabel(12, 100)).toBeNull();
+  });
+});
+
+describe("collapseQuoteSaves", () => {
+  const save = (user: string | null, book: string | null, created_at: string) => ({
+    id: `q${nextId++}`,
+    created_at,
+    user: user ? { id: user } : null,
+    book: book ? { id: book } : null,
+  });
+
+  it("keeps one row per friend, book and day, and counts the quotes", () => {
+    const saves = [
+      save("sam", "dune", "2026-12-13T21:00:00Z"),
+      save("kit", "dune", "2026-12-13T20:30:00Z"),
+      save("sam", "dune", "2026-12-13T20:00:00Z"),
+      save("sam", "emma", "2026-12-13T19:00:00Z"),
+      save("sam", "dune", "2026-12-12T23:00:00Z"),
+    ];
+    const rows = collapseQuoteSaves(saves);
+    expect(rows.map((r) => [r.latest.user?.id, r.latest.book?.id, r.latest.created_at.slice(0, 10), r.count])).toEqual([
+      ["sam", "dune", "2026-12-13", 2],
+      ["kit", "dune", "2026-12-13", 1],
+      ["sam", "emma", "2026-12-13", 1],
+      ["sam", "dune", "2026-12-12", 1],
+    ]);
+    // The row carries the day's newest save.
+    expect(rows[0].latest.created_at).toBe("2026-12-13T21:00:00Z");
+  });
+
+  it("skips saves whose friend or book can't be seen, and stops at the limit", () => {
+    expect(collapseQuoteSaves([save(null, "dune", "2026-12-13T21:00:00Z"), save("sam", null, "2026-12-13T21:00:00Z")])).toEqual([]);
+    const many = Array.from({ length: 30 }, (_, i) => save(`u${i % 10}`, "b", "2026-12-13T04:00:00Z"));
+    const rows = collapseQuoteSaves(many, 5);
+    expect(rows).toHaveLength(5);
+    // Later saves still count toward the rows that made it.
+    expect(rows[0].count).toBe(3);
+  });
+
+  it("words the line", () => {
+    expect(quoteFeedVerb(1)).toBe("saved a quote from");
+    expect(quoteFeedVerb(3)).toBe("saved 3 quotes from");
   });
 });

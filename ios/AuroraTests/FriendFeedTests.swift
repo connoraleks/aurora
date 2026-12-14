@@ -42,4 +42,35 @@ final class FriendFeedTests: XCTestCase {
         XCTAssertNil(FriendFeed.gainLabel(nil, percent: 50))
         XCTAssertNil(FriendFeed.gainLabel(12, percent: 100))
     }
+
+    // MARK: Saved quotes
+
+    private func save(_ user: UUID?, _ book: UUID?, _ at: String) -> FriendFeed.QuoteSave {
+        FriendFeed.QuoteSave(createdAt: at, userId: user, bookId: book)
+    }
+
+    func testQuoteSavesBecomeOneRowPerFriendBookAndDayWithACount() {
+        let saves = [
+            save(sam, dune, "2026-12-13T21:00:00Z"),
+            save(kit, dune, "2026-12-13T20:30:00Z"),
+            save(sam, dune, "2026-12-13T20:00:00Z"),
+            save(sam, piranesi, "2026-12-13T19:00:00Z"),
+            save(sam, dune, "2026-12-12T23:00:00Z"),
+        ]
+        let rows = FriendFeed.collapseQuotes(saves)
+        XCTAssertEqual(rows.map(\.index), [0, 1, 3, 4])
+        XCTAssertEqual(rows.map(\.count), [2, 1, 1, 1])
+    }
+
+    func testQuoteSavesSkipHiddenPeopleAndBooksAndStopAtTheLimit() {
+        XCTAssertTrue(FriendFeed.collapseQuotes([save(nil, dune, "2026-12-13T21:00:00Z"), save(sam, nil, "2026-12-13T21:00:00Z")]).isEmpty)
+        let people = (0..<10).map { _ in UUID() }
+        let many = (0..<30).map { save(people[$0 % 10], dcc, "2026-12-13T04:00:00Z") }
+        let rows = FriendFeed.collapseQuotes(many, limit: 5)
+        XCTAssertEqual(rows.count, 5)
+        // Later saves still count toward the rows that made it.
+        XCTAssertEqual(rows.first?.count, 3)
+        XCTAssertEqual(FriendFeed.quoteVerb(1), "saved a quote from")
+        XCTAssertEqual(FriendFeed.quoteVerb(3), "saved 3 quotes from")
+    }
 }

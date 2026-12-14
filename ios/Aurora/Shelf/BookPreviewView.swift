@@ -251,7 +251,7 @@ struct BookPreviewView: View {
             BookQuotesCard(
                 api: api, bookId: bookId, title: book.title, authors: book.authors,
                 totalPages: model.details?.pageCount, filterProfanity: model.filterProfanity,
-                coverUrl: book.coverUrl
+                coverUrl: book.coverUrl, clubs: model.clubs
             )
             .id("quotes")
         }

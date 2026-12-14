@@ -39,4 +39,35 @@ enum FriendFeed {
         let points = Int(gain.rounded(.down))
         return points >= 1 ? "+\(points)%" : nil
     }
+
+    /// A quote a friend saved, as the feed reads it: when, who and from which book. Never the passage.
+    struct QuoteSave {
+        let createdAt: String
+        let userId: UUID?
+        let bookId: UUID?
+    }
+
+    /// Collapses newest-first quote saves to one row per friend, book and day: the index of
+    /// the day's newest save, and how many quotes it stands for. "Sam saved 3 quotes from
+    /// Dune", not three rows. Same as collapseQuoteSaves on the website.
+    static func collapseQuotes(_ saves: [QuoteSave], limit: Int = 20) -> [(index: Int, count: Int)] {
+        var out: [(index: Int, count: Int)] = []
+        var rows: [String: Int] = [:]
+        for (i, save) in saves.enumerated() {
+            guard let user = save.userId, let book = save.bookId else { continue }
+            let key = "\(user):\(book):\(save.createdAt.prefix(10))"
+            if let row = rows[key] {
+                out[row].count += 1
+            } else if out.count < limit {
+                rows[key] = out.count
+                out.append((i, 1))
+            }
+        }
+        return out
+    }
+
+    /// "saved a quote from" or "saved 3 quotes from", between the friend's name and the book's title.
+    static func quoteVerb(_ count: Int) -> String {
+        count == 1 ? "saved a quote from" : "saved \(count) quotes from"
+    }
 }

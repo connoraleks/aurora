@@ -14,6 +14,8 @@ struct FriendsView: View {
     @State private var activity: [FriendActivity] = []
     /// Friends' new achievements, shown in the same timeline as their progress.
     @State private var achievements: [AchievementFeedItem] = []
+    /// Quotes friends saved lately, one line per friend, book and day, in the same timeline.
+    @State private var quoteSaves: [QuoteFeedItem] = []
     @State private var readingNow: [ReadingNow] = []
     @State private var me: UUID?
     @State private var loaded = false
@@ -120,7 +122,7 @@ struct FriendsView: View {
     private var activityCard: some View {
         SectionCard(title: "What friends are reading") {
             if feed.isEmpty {
-                EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress, it shows up here." : nil)
+                EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress or save a quote, it shows up here." : nil)
             } else {
                 VStack(spacing: 0) {
                     ForEach(feed) { entry in
@@ -139,6 +141,8 @@ struct FriendsView: View {
                                     toggleAchievementCheer(cheer, on: item.id, give: give)
                                 }
                             }
+                        case .quotes(let item):
+                            QuoteActivityRow(item: item)
                         }
                         if entry.id != feed.last?.id { RowDivider() }
                     }
@@ -204,11 +208,13 @@ struct FriendsView: View {
             async let a = api.friendActivity(friendIds: ids)
             async let r = api.readingNow(userIds: ids)
             async let ach = api.achievementFeed(userIds: ids)
+            async let saved = api.quoteFeed(friendIds: ids)
             async let leagueTask = api.league()
             async let duelsTask = api.myDuels()
             activity = (try? await a) ?? []
             readingNow = (try? await r) ?? []
             achievements = (try? await ach) ?? []
+            quoteSaves = (try? await saved) ?? []
             if let board = try? await leagueTask { league = board }
             if let mine = try? await duelsTask { duels = mine }
         } catch {
@@ -233,9 +239,9 @@ struct FriendsView: View {
         searching = false
     }
 
-    /// Progress and new achievements in one timeline, newest first.
+    /// Progress, new achievements and saved quotes in one timeline, newest first.
     private var feed: [FeedEntry] {
-        (activity.map(FeedEntry.progress) + achievements.map(FeedEntry.achievement))
+        (activity.map(FeedEntry.progress) + achievements.map(FeedEntry.achievement) + quoteSaves.map(FeedEntry.quotes))
             .sorted { $0.date > $1.date }
     }
 
@@ -286,11 +292,13 @@ struct FriendsView: View {
 enum FeedEntry: Identifiable {
     case progress(FriendActivity)
     case achievement(AchievementFeedItem)
+    case quotes(QuoteFeedItem)
 
     var id: String {
         switch self {
         case .progress(let a): "p\(a.id)"
         case .achievement(let item): "a\(item.id)"
+        case .quotes(let item): "q\(item.id)"
         }
     }
 
@@ -299,7 +307,30 @@ enum FeedEntry: Identifiable {
         switch self {
         case .progress(let a): a.createdAt
         case .achievement(let item): item.earnedAt
+        case .quotes(let item): item.createdAt
         }
+    }
+}
+
+/// "Sam saved 2 quotes from Dune" with the cover and when. Opens the book, where the quotes are.
+struct QuoteActivityRow: View {
+    let item: QuoteFeedItem
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            BookCoverView(title: item.book.title, author: item.book.authors.first, url: item.book.coverURL, width: 34)
+            NavigationLink(value: BookRoute(bookId: item.book.id)) {
+                (Text(item.user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
+                    + Text(" \(FriendFeed.quoteVerb(item.count)) ").foregroundColor(Theme.inkMuted)
+                    + Text(item.book.title).fontWeight(.semibold).foregroundColor(Theme.ink))
+                    .font(.subheadline)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            Text(Timestamp.short(item.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+        }
+        .padding(.vertical, 8)
     }
 }
 

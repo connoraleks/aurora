@@ -522,7 +522,8 @@ struct BookDetailView: View {
             filterProfanity: model.filterProfanity,
             // Quotes saved in the reader show when it closes (the shelf reloads then).
             version: shelf.version,
-            coverUrl: entry.coverUrl
+            coverUrl: entry.coverUrl,
+            clubs: model.clubs
         )
         .id("quotes")
     }

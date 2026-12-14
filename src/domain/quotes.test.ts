@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanQuote, lockedQuotesMessage, placeText, quoteProblem, quoteShareText, resolvePlace, splitQuotes } from "./quotes";
+import { cleanQuote, lockedQuotesMessage, placeText, quoteCommentBody, quoteProblem, quoteShareText, resolvePlace, splitQuotes } from "./quotes";
 
 describe("cleanQuote", () => {
   it("closes up spaces and keeps paragraphs", () => {
@@ -65,6 +65,14 @@ describe("wording", () => {
   it("writes a quote out with its source", () => {
     expect(quoteShareText("Beware.", "Frankenstein", ["Mary Shelley", "Someone Else"])).toBe("“Beware.”\nMary Shelley, Frankenstein");
     expect(quoteShareText("Beware.", "", [])).toBe("“Beware.”");
+  });
+});
+
+describe("quoteCommentBody", () => {
+  it("writes a quote as a discussion post, with the note as its own paragraph", () => {
+    expect(quoteCommentBody("Beware.")).toBe("“Beware.”");
+    expect(quoteCommentBody("Beware.", "  ")).toBe("“Beware.”");
+    expect(quoteCommentBody("Beware.\nI am fearless.", " Chills. ")).toBe("“Beware.\nI am fearless.”\n\nChills.");
   });
 });
 

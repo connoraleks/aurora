@@ -155,6 +155,24 @@ export function quoteShareText(body: string, title: string, authors: readonly st
   return source ? `${passage}\n${source}` : passage;
 }
 
+/** A club reading the quote's book, where the quote can be posted to the discussion. */
+export interface QuoteClub {
+  clubBookId: string;
+  clubId: string;
+  name: string;
+}
+
+/**
+ * A quote as a post in a club's discussion: the passage in quotation marks, then the
+ * reader's note as a paragraph of its own. The post sits at the quote's place in the book,
+ * so the club's spoiler shield covers it like any other comment.
+ */
+export function quoteCommentBody(body: string, note: string | null = null): string {
+  const passage = `“${body.trim()}”`;
+  const words = note?.trim();
+  return words ? `${passage}\n\n${words}` : passage;
+}
+
 /** Why a quote can't be saved as it stands, or null when it can. */
 export function quoteProblem(body: string, percent: number | null, visibility: QuoteVisibility): string | null {
   if (!body) return "Type or paste the passage first.";
