@@ -67,7 +67,14 @@ enum CoverImages {
 
     static func image(for url: URL, maxPixels: Int) async -> UIImage? {
         if let hit = memory.object(forKey: key(url, maxPixels)) { return hit }
-        guard let (data, _) = try? await session.data(from: sourceURL(url, maxPixels: maxPixels)) else { return nil }
+        // Big displays get the full-size art for the same cover when there is one.
+        var source = sourceURL(url, maxPixels: maxPixels)
+        if LargeCoverArt.wantsLarge(url, maxPixels: maxPixels) {
+            source = await LargeCoverArt.shared.url(for: url)
+        }
+        var fetched = try? await session.data(from: source)
+        if fetched == nil, source != url { fetched = try? await session.data(from: url) }
+        guard let (data, _) = fetched else { return nil }
         let image = await Task.detached(priority: .userInitiated) { downsample(data, maxPixels: maxPixels) }.value
         if let image {
             let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
