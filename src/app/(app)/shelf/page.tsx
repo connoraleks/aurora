@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ARRANGE_COOKIE, arrangementFromSort, parseArrangement } from "@/domain/arrangement";
 import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
 import { getMyCollections, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
@@ -33,6 +34,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const params = await searchParams;
   const shelfId = typeof params.shelf === "string" ? params.shelf : null;
   const stackParam = typeof params.stack === "string" ? params.stack : null;
+  const seriesParam = typeof params.series === "string" ? params.series.slice(0, 200) : null;
   const sort = parseSort(params.sort, true);
   const view = parseView(params.view);
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
@@ -43,6 +45,10 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const [viewer, supabase, timeZone, cookieStore] = await Promise.all([getViewer(), createClient(), getViewerTimeZone(), cookies()]);
   // Sections folded shut on this device (SectionFold keeps the cookie).
   const collapsed = parseCollapsed(cookieStore.get(COLLAPSED_COOKIE)?.value);
+  // How the whole Library is arranged on this device (ArrangeMenu keeps the cookie). An old
+  // link's ?sort= still shows what that sort did.
+  const arrangement =
+    typeof params.sort === "string" && !shelfId ? arrangementFromSort(sort) : parseArrangement(cookieStore.get(ARRANGE_COOKIE)?.value);
   // One round of requests for the whole page; only the series gaps need the shelf first.
   const shelfLoad = getMyShelf();
   const [shelf, collections, settings, stacks, stats, toCheck, gaps] = await Promise.all([
@@ -60,7 +66,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
           .then((res) => res.count ?? 0)
       : 0,
     // "+ Add" slots for books of your series you don't have yet.
-    sort === "series" && !shelfId ? shelfLoad.then(getMySeriesGaps) : undefined,
+    !shelfId && (arrangement.by === "series" || seriesParam) ? shelfLoad.then(getMySeriesGaps) : undefined,
   ]);
   const openStack = stackParam && stacks[stackParam] != null ? { id: stackParam, name: stacks[stackParam] } : null;
   // "2024–26" when the open stack's books were read over more than one year.
@@ -138,8 +144,15 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             missing={gaps}
             stacks={stacks}
             stackId={openStack?.id ?? null}
+            arrangement={arrangement}
+            seriesKey={seriesParam}
             collapsed={collapsed}
           />
+          {seriesParam && !openStack && !selected && (
+            <p className="text-sm text-ink-muted">
+              Every book of this series in your library, in reading order. Books you add later join the stack by themselves.
+            </p>
+          )}
           {openStack && (
             <Card>
               <CardHeader>

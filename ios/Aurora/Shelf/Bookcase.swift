@@ -75,6 +75,8 @@ enum Bookcase {
         /// Set on series shelves when sorting by series: "2 of 5 read · Next up", and "+ Add" slots.
         var summary: String? = nil
         var missing: [MissingSeriesBook] = []
+        /// Shown in place of the book count ("4 series").
+        var count: String? = nil
     }
 
     static let statusTitles: [String: String] = [
@@ -359,31 +361,58 @@ extension Bookcase {
 // MARK: - Stacks (mirrors libraryLayout, stackOrder, stackYears, stackName in src/domain/bookcase.ts)
 
 extension Bookcase {
+    /// Which stack a tile is: one of your own (book_stacks), or a whole series stacked by
+    /// itself (Stack series), by the series' key.
+    enum StackRef: Hashable {
+        case own(UUID)
+        case series(String)
+
+        var key: String {
+            switch self {
+            case .own(let id): return id.uuidString
+            case .series(let key): return "series:\(key)"
+            }
+        }
+    }
+
     /// One tile of a Library section: a book, or a stack of books grouped like an iPhone folder.
     enum SectionItem<T: BookcaseItem>: Identifiable {
         case book(T)
-        case stack(id: UUID, name: String, entries: [T])
-        var id: UUID {
+        case stack(ref: StackRef, name: String, entries: [T])
+        var id: String {
             switch self {
-            case .book(let e): return e.id
-            case .stack(let id, _, _): return id
+            case .book(let e): return e.id.uuidString
+            case .stack(let ref, _, _): return ref.key
             }
         }
     }
 
     /// Books of a section that sit in a stack shown in another section ("3 more in your “Dune” stack").
     struct StackElsewhere: Identifiable, Equatable {
-        let id: UUID
+        let ref: StackRef
         let name: String
         /// How many of this section's books are in it.
         var count: Int
         /// Id of the section the stack is shown in.
         let home: String
+        var id: String { ref.key }
     }
 
     struct SectionLayout<T: BookcaseItem> {
         var items: [SectionItem<T>] = []
         var elsewhere: [StackElsewhere] = []
+    }
+
+    /// A stack within the sections it reaches across: Read by year shares one, any other
+    /// section keeps to itself.
+    private struct StackSlot: Hashable {
+        let scope: String
+        let ref: StackRef
+
+        init(section: String, ref: StackRef) {
+            scope = section.hasPrefix("finished") ? "finished" : section
+            self.ref = ref
+        }
     }
 
     /// Your Library's sections with stacks folded in. A stack of two or more books shows as one
@@ -392,37 +421,73 @@ extension Bookcase {
     /// over several years stays together. The tile stands where the first of that section's
     /// own stacked books would be. In the other sections its books are left out of the tiles
     /// and listed under `elsewhere`, so every book still counts in the year it was read. A
-    /// stack with one book showing shows that book on its own. Only the status sections
-    /// (sectionTakesDrops) hold stacks. Keyed by section id.
+    /// stack with one book showing shows that book on its own.
+    ///
+    /// Your own stacks show on the status sections (sectionTakesDrops). With `stackSeries`,
+    /// every series with two or more books on a shelf is stacked too, on any shelf except
+    /// Reading now and the one-series shelves; a stack of your own that is exactly a series
+    /// gives way to it, so books you add to the series later join by themselves. Stacks reach
+    /// across the Read-by-year sections only; any other shelf stacks its own books.
+    /// Keyed by section id. Mirrors libraryLayout in src/domain/bookcase.ts.
     static func libraryLayout<T: BookcaseItem>(_ sections: [Section<T>], stackOf: [UUID: UUID], names: [UUID: String],
-                                               stackOrder positions: [UUID: Int] = [:], libraryOrder: [UUID: Int] = [:]) -> [String: SectionLayout<T>] {
-        var members: [UUID: [T]] = [:]
-        var home: [UUID: String] = [:]
-        for section in sections where sectionTakesDrops(section.id) {
+                                               stackOrder positions: [UUID: Int] = [:], libraryOrder: [UUID: Int] = [:],
+                                               stackSeries: Bool = false) -> [String: SectionLayout<T>] {
+        // Your own stacks that are exactly one series: Stack series takes those over.
+        var superseded = Set<UUID>()
+        if stackSeries {
+            var own: [UUID: [T]] = [:]
+            var seen = Set<UUID>()
+            for e in sections.flatMap(\.entries) where seen.insert(e.id).inserted {
+                if let s = stackOf[e.id], names[s] != nil { own[s, default: []].append(e) }
+            }
+            for (id, list) in own where sharedSeries(list) != nil { superseded.insert(id) }
+        }
+        /// The stack a book belongs to on a section, if any.
+        func stack(of e: T, in section: String) -> (ref: StackRef, name: String)? {
+            if let s = stackOf[e.id], let name = names[s], !superseded.contains(s), sectionTakesDrops(section) {
+                return (.own(s), name)
+            }
+            guard stackSeries, section != "reading", !section.hasPrefix("series-"),
+                  let placement = SeriesShelf.placement(e.bookcaseSeries) else { return nil }
+            return (.series(placement.key), placement.name)
+        }
+
+        var members: [StackSlot: [T]] = [:]
+        var home: [StackSlot: String] = [:]
+        for section in sections {
             for e in section.entries {
-                guard let s = stackOf[e.id], names[s] != nil else { continue }
-                members[s, default: []].append(e)
-                if home[s] == nil { home[s] = section.id }
+                guard let found = stack(of: e, in: section.id) else { continue }
+                let slot = StackSlot(section: section.id, ref: found.ref)
+                members[slot, default: []].append(e)
+                if home[slot] == nil { home[slot] = section.id }
             }
         }
         var layout: [String: SectionLayout<T>] = [:]
         for section in sections {
             var result = SectionLayout<T>()
-            var placed = Set<UUID>()
-            let stacks = sectionTakesDrops(section.id)
+            var placed = Set<StackRef>()
             for e in section.entries {
-                guard stacks, let s = stackOf[e.id], let stack = members[s], stack.count >= 2, let name = names[s] else {
+                guard let found = stack(of: e, in: section.id),
+                      let books = members[StackSlot(section: section.id, ref: found.ref)], books.count >= 2 else {
                     result.items.append(.book(e))
                     continue
                 }
-                if home[s] != section.id {
-                    if let i = result.elsewhere.firstIndex(where: { $0.id == s }) {
+                let slot = StackSlot(section: section.id, ref: found.ref)
+                // A series goes by its confirmed name (the reader's or the catalog's) over a title's guess.
+                var name = found.name
+                if case .series = found.ref { name = sharedSeries(books) ?? found.name }
+                if home[slot] != section.id {
+                    if let i = result.elsewhere.firstIndex(where: { $0.ref == found.ref }) {
                         result.elsewhere[i].count += 1
                     } else {
-                        result.elsewhere.append(StackElsewhere(id: s, name: name, count: 1, home: home[s] ?? section.id))
+                        result.elsewhere.append(StackElsewhere(ref: found.ref, name: name, count: 1, home: home[slot] ?? section.id))
                     }
-                } else if placed.insert(s).inserted {
-                    result.items.append(.stack(id: s, name: name, entries: stackOrder(stack, positions: positions, libraryOrder: libraryOrder)))
+                } else if placed.insert(found.ref).inserted {
+                    if case .series = found.ref {
+                        result.items.append(.stack(ref: found.ref, name: name, entries: sort(books, by: .series)))
+                    } else {
+                        result.items.append(.stack(ref: found.ref, name: name, entries: stackOrder(books, positions: positions, libraryOrder: libraryOrder)))
+                    }
                 }
             }
             layout[section.id] = result
