@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 struct MainTabView: View {
@@ -10,6 +11,8 @@ struct MainTabView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
+    private var reviewPrompt = ReviewPrompt.shared
 
     /// Four tabs. Stats is a page behind Home's "This week" card and your own profile.
     enum Tab: Hashable { case home, shelf, clubs, friends }
@@ -38,6 +41,13 @@ struct MainTabView: View {
             await notifications.refresh()
         }
         .onChange(of: push.received) { _, _ in Task { await notifications.refresh() } }
+        // Just finished a book: let the sheet close, then let iOS decide whether to ask for a rating.
+        .onChange(of: reviewPrompt.askCount) { _, _ in
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                requestReview()
+            }
+        }
         .onChange(of: push.openedPath, initial: true) { _, path in
             guard let path else { return }
             push.openedPath = nil
