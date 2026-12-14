@@ -92,11 +92,12 @@ enum AppleArtwork {
 
     // MARK: Same picture?
 
-    /// Bigger, the same shape, and alike when both are shrunk to 8x12 pixels.
+    /// Bigger, about the same shape (stores trim covers a little differently), and alike when both
+    /// are shrunk to 8x12 pixels.
     static func isSamePicture(_ candidate: UIImage, as cover: UIImage) -> Bool {
         let c = candidate.size, o = cover.size
         guard c.height * candidate.scale >= o.height * cover.scale * 1.4, o.width > 0, c.width > 0 else { return false }
-        guard abs(c.height / c.width - o.height / o.width) < 0.08 else { return false }
+        guard abs(c.height / c.width - o.height / o.width) < 0.12 else { return false }
         guard let a = fingerprint(candidate), let b = fingerprint(cover) else { return false }
         return difference(a, b) < 0.12
     }

@@ -244,6 +244,12 @@ enum WidgetSync {
         if image == nil, let remote = (source.hasPrefix("file:") ? entry.book.coverUrl : source).flatMap(URL.init) {
             image = await CoverImages.image(for: remote, maxPixels: fullPixels)
         }
+        // An imported book file often has the same art bigger than Open Library's (~500px tall).
+        if !source.hasPrefix("file:"), let small = image, let local,
+           let fileCover = await library.fullCoverImage(for: local, maxPixels: fullPixels),
+           AppleArtwork.isSamePicture(fileCover, as: small) {
+            image = fileCover
+        }
         // Open Library tops out around 500px tall: use Apple Books' copy of the same art when it has one.
         if let small = image, let sharper = await AppleArtwork.sharper(than: small, title: entry.book.title, authors: entry.book.authors) {
             image = sharper
