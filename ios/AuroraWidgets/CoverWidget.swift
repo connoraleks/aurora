@@ -228,7 +228,7 @@ struct CoverWidgetView: View {
             Text(book.title)
                 .font(WidgetTheme.display(tall ? 25 : 21, weight: .bold))
                 .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
                 .padding(.top, 4)
             if let place = book.placeLine {
                 Text(place)
