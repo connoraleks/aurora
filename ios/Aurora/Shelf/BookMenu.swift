@@ -449,11 +449,10 @@ struct SelectionBar: View {
         }
     }
 
-    /// Stacks the picked books, if they're all in one Library section.
+    /// Stacks the picked books, if they share a status (Read books can be from different years).
     private func stack() {
-        let sections = Set(selected.map { Bookcase.librarySectionKey(status: $0.status, finishedOn: $0.finishedOn) })
-        guard sections.count == 1 else {
-            actions.show("Pick books from one section to stack them.")
+        guard Set(selected.map(\.status)).count == 1 else {
+            actions.show("Stacks hold books with one status, like all Read.")
             return
         }
         run { await actions.stack(selected, into: nil) }

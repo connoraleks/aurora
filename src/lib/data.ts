@@ -272,6 +272,8 @@ export interface ShelfEntry {
   library_position?: number;
   /** The stack it's grouped into in your Library, if any. */
   stack_id?: string | null;
+  /** Your own place for it inside its stack (0 = not placed). */
+  stack_position?: number;
   /** When you were last in it (read in the app, logged, started); Home leads with the latest. Your own shelf only. */
   last_active_at?: string | null;
 }
@@ -362,23 +364,31 @@ const SHELF_COLUMNS =
   "id, book_id, status, format, total_pages, total_seconds, progress_percent, spoiler_shield, started_on, finished_on, updated_at, rating, review, review_has_spoilers, moods, pace, cover_url";
 
 /** The reader's own placement columns for a copy, read with the shelf row in one query. */
-const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, library_position, stack_id, last_active_at";
+const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, library_position, stack_id, stack_position, last_active_at";
 
 interface ShelfOwnColumns {
   own_series_name?: string | null;
   own_series_position?: number | string | null;
   library_position?: number | string | null;
   stack_id?: string | null;
+  stack_position?: number | string | null;
 }
 
 /**
  * Turns the raw own_* columns into the fields the app reads: the reader's series fix, their
- * place in the Library section (only when placed) and their stack (only when stacked).
+ * place in the Library section (only when placed) and their stack, with their place in it
+ * (only when stacked).
  */
 function withOwnPlacement<T extends object>(
   row: T & ShelfOwnColumns,
-): T & { series_name?: string | null; series_position?: number | null; library_position?: number; stack_id?: string | null } {
-  const { own_series_name, own_series_position, library_position, stack_id, ...rest } = row;
+): T & {
+  series_name?: string | null;
+  series_position?: number | null;
+  library_position?: number;
+  stack_id?: string | null;
+  stack_position?: number;
+} {
+  const { own_series_name, own_series_position, library_position, stack_id, stack_position, ...rest } = row;
   return {
     ...(rest as T),
     ...(own_series_name != null
@@ -386,6 +396,7 @@ function withOwnPlacement<T extends object>(
       : {}),
     ...(Number(library_position ?? 0) > 0 ? { library_position: Number(library_position) } : {}),
     ...(stack_id ? { stack_id } : {}),
+    ...(stack_id && Number(stack_position ?? 0) > 0 ? { stack_position: Number(stack_position) } : {}),
   };
 }
 
@@ -394,11 +405,16 @@ export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow 
   if (!viewer) return [];
   const supabase = await createClient();
   // One round trip: the series fix, Library order and stack ride along with the row.
-  const { data, error } = await supabase
-    .from("user_books")
-    .select(`${SHELF_COLUMNS}, ${SHELF_OWN_COLUMNS}, book:books!inner(${SHELF_BOOK_COLUMNS})`)
-    .eq("user_id", viewer.id)
-    .order("updated_at", { ascending: false });
+  const load = (own: string) =>
+    supabase
+      .from("user_books")
+      .select(`${SHELF_COLUMNS}, ${own}, book:books!inner(${SHELF_BOOK_COLUMNS})`)
+      .eq("user_id", viewer.id)
+      .order("updated_at", { ascending: false });
+  let { data, error } = await load(SHELF_OWN_COLUMNS);
+  // Before the stack_position column exists (the site can go live a moment before its
+  // migration): the shelf without it.
+  if (error?.code === "42703") ({ data, error } = await load(SHELF_OWN_COLUMNS.replace(" stack_position,", "")));
   if (error) throw error;
   return ((data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((row) =>
     withOwnPlacement(withOwnCover({ ...row, progress_percent: Number(row.progress_percent) })),

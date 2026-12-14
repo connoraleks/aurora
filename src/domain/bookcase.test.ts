@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, parseCollapsed, serializeCollapsed, toggleCollapsed, sectionsFold, MAX_COLLAPSED, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, sectionItems, sharedSeries, stackName, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, parseCollapsed, serializeCollapsed, toggleCollapsed, sectionsFold, MAX_COLLAPSED, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, elsewhereLabel, libraryLayout, sharedSeries, stackGroupKey, stackName, stackOrder, stackYears, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -242,18 +242,77 @@ describe("stacks", () => {
     book: { title: id, authors, series_name },
   });
 
+  const show = (items: ReturnType<typeof libraryLayout<BookcaseEntry & { id: string }>>[string]["items"]) =>
+    items.map((i) => (i.kind === "book" ? i.entry.id : `${i.name}:${i.entries.map((x) => x.id).join("")}`));
+  /** A Read book: finished on a day, optionally stacked, in a series at a position, placed in its stack. */
+  const read = (id: string, finished_on: string | null, stack_id: string | null = null, position: number | null = null, stack_position = 0) => ({
+    ...e(id, stack_id, ["A. Writer"], position == null ? null : "Dune"),
+    status: "finished" as const,
+    finished_on,
+    stack_position,
+    book: { title: id, authors: ["A. Writer"], series_name: position == null ? null : "Dune", series_position: position },
+  });
+
   it("folds a stack into one tile where its first book was", () => {
-    const items = sectionItems([e("a"), e("b", "s"), e("c"), e("d", "s")], { s: "Cozy" });
-    expect(items.map((i) => (i.kind === "book" ? i.entry.id : `${i.name}:${i.entries.map((x) => x.id).join("")}`))).toEqual([
-      "a",
-      "Cozy:bd",
-      "c",
-    ]);
+    const layout = libraryLayout([{ key: "want_to_read", entries: [e("a"), e("b", "s"), e("c"), e("d", "s")] }], { s: "Cozy" });
+    expect(show(layout.want_to_read.items)).toEqual(["a", "Cozy:bd", "c"]);
+    expect(layout.want_to_read.elsewhere).toEqual([]);
   });
 
   it("shows a lone member, or one of an unknown stack, as a book", () => {
-    expect(sectionItems([e("a", "s"), e("b")], { s: "Cozy" }).every((i) => i.kind === "book")).toBe(true);
-    expect(sectionItems([e("a", "x"), e("b", "x")], {}).every((i) => i.kind === "book")).toBe(true);
+    const one = (entries: (BookcaseEntry & { id: string })[], names: Record<string, string>) =>
+      libraryLayout([{ key: "want_to_read", entries }], names).want_to_read.items;
+    expect(one([e("a", "s"), e("b")], { s: "Cozy" }).every((i) => i.kind === "book")).toBe(true);
+    expect(one([e("a", "x"), e("b", "x")], {}).every((i) => i.kind === "book")).toBe(true);
+  });
+
+  it("keeps a series read over several years in one stack, in the year of the latest finish", () => {
+    const entries = [read("three", "2026-02-01", "s", 3), read("solo", "2026-01-05"), read("two", "2025-06-01", "s", 2), read("other", "2025-03-01"), read("one", "2024-09-01", "s", 1)];
+    const sections = bookcaseSections(entries, "custom");
+    expect(sections.map((s) => s.key)).toEqual(["finished-2026", "finished-2025", "finished-2024"]);
+    const layout = libraryLayout(sections, { s: "Dune" });
+    // The tile holds every book, in reading order, where the 2026 book stood.
+    expect(show(layout["finished-2026"].items)).toEqual(["Dune:onetwothree", "solo"]);
+    // The older years keep counting their books, and say where they are.
+    expect(show(layout["finished-2025"].items)).toEqual(["other"]);
+    expect(layout["finished-2025"].elsewhere).toEqual([{ id: "s", name: "Dune", count: 1, home: "finished-2026" }]);
+    expect(show(layout["finished-2024"].items)).toEqual([]);
+    expect(layout["finished-2024"].elsewhere).toEqual([{ id: "s", name: "Dune", count: 1, home: "finished-2026" }]);
+    expect(sections.map((s) => s.entries.length)).toEqual([2, 2, 1]);
+  });
+
+  it("leaves series shelves without stacks", () => {
+    const sections = [{ key: "series-dune", entries: [read("one", "2024-09-01", "s", 1), read("two", "2025-06-01", "s", 2)] }];
+    expect(show(libraryLayout(sections, { s: "Dune" })["series-dune"].items)).toEqual(["one", "two"]);
+  });
+
+  it("says where a year's stacked books are", () => {
+    const stack = { id: "s", name: "Dune", count: 3, home: "finished-2026" };
+    expect(elsewhereLabel(stack, false, "Read in 2026")).toBe("3 more in your “Dune” stack, under Read in 2026");
+    expect(elsewhereLabel({ ...stack, count: 1 }, true, "Read in 2026")).toBe("1 book in your “Dune” stack, under Read in 2026");
+    expect(elsewhereLabel(stack, true, null, "comics")).toBe("3 comics in your “Dune” stack");
+  });
+
+  it("orders a stack by series, else by when its books were read, until you arrange it", () => {
+    const ids = (list: { id: string }[]) => list.map((x) => x.id).join("");
+    expect(ids(stackOrder([read("c", "2024-01-01", "s", 3), read("a", "2026-01-01", "s", 1), read("b", null, "s", 2)]))).toBe("abc");
+    expect(ids(stackOrder([read("c", "2026-01-01", "s"), read("a", null, "s"), read("b", "2024-01-01", "s")]))).toBe("abc");
+    // Your own order wins; a book added since goes last.
+    expect(ids(stackOrder([read("a", "2024-01-01", "s", 1), read("b", "2025-01-01", "s", 2, 1), read("c", "2026-01-01", "s", 3, 2)]))).toBe("bca");
+    // Other statuses keep their section's order.
+    expect(ids(stackOrder([{ ...e("b", "s"), library_position: 2 }, { ...e("a", "s"), library_position: 1 }]))).toBe("ab");
+  });
+
+  it("gives the years a stack was read over, only when more than one", () => {
+    expect(stackYears([read("a", "2024-05-01"), read("b", "2026-01-01"), read("c", null)])).toBe("2024–26");
+    expect(stackYears([read("a", "1999-05-01"), read("b", "2003-01-01")])).toBe("1999–2003");
+    expect(stackYears([read("a", "2024-05-01"), read("b", "2024-12-01")])).toBeNull();
+    expect(stackYears([e("a"), e("b")])).toBeNull();
+  });
+
+  it("stacks books by status, whatever year they were read", () => {
+    expect(stackGroupKey(read("a", "2024-05-01"))).toBe(stackGroupKey(read("b", "2026-01-01")));
+    expect(stackGroupKey(read("a", "2024-05-01"))).not.toBe(stackGroupKey(e("b")));
   });
 
   it("names a new stack after a shared series, then a shared author", () => {

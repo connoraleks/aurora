@@ -18,6 +18,8 @@ final class ShelfModel {
     /// Your stacks (books grouped like iPhone folders): names by id, and each stacked book's stack.
     private(set) var stackNames: [UUID: String] = [:]
     private(set) var stackOf: [UUID: UUID] = [:]
+    /// Your own order inside each stack: entry id -> place (unplaced books absent).
+    private(set) var stackOrder: [UUID: Int] = [:]
     /// The reader's custom shelves ("Favorites", "Cozy fantasy").
     private(set) var collections: [ShelfCollection] = []
     private(set) var isLoading = false
@@ -104,6 +106,7 @@ final class ShelfModel {
         if let freshStacks {
             stackNames = freshStacks.names
             stackOf = freshStacks.stackOf
+            stackOrder = freshStacks.positions
         }
         isLoading = false
         version += 1
@@ -147,6 +150,7 @@ final class ShelfModel {
         var libraryOrder: [UUID: Int]?
         var stackNames: [UUID: String]?
         var stackOf: [UUID: UUID]?
+        var stackOrder: [UUID: Int]?
     }
 
     nonisolated private static let snapshotDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -171,11 +175,12 @@ final class ShelfModel {
         libraryOrder = snapshot.libraryOrder ?? [:]
         stackNames = snapshot.stackNames ?? [:]
         stackOf = snapshot.stackOf ?? [:]
+        stackOrder = snapshot.stackOrder ?? [:]
     }
 
     private func saveSnapshot() {
         guard let url = snapshotURL else { return }
-        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, stackNames: stackNames, stackOf: stackOf)
+        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, stackNames: stackNames, stackOf: stackOf, stackOrder: stackOrder)
         Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
             try? FileManager.default.createDirectory(at: Self.snapshotDirectory, withIntermediateDirectories: true)
@@ -212,25 +217,37 @@ final class ShelfModel {
     // MARK: - Changes shown before the next reload
 
     /// Shows a book in another status at once (the caller saves it, then refreshes). Like the
-    /// database, a book that changes section loses its place and its stack.
+    /// database, a book that changes status loses its place and its stack.
     func setStatus(_ status: String, for ids: [UUID]) {
         loadGeneration += 1
         let moving = Set(ids)
+        var changed = Set<UUID>()
         // Starting a book makes it Home's main book, as the database will (last_active_at).
         let now = ISO8601DateFormatter().string(from: Date())
         for i in entries.indices where moving.contains(entries[i].id) && entries[i].status != status {
             entries[i].status = status
             libraryOrder[entries[i].id] = nil
+            changed.insert(entries[i].id)
             if status == "reading" { entries[i].lastActiveAt = now }
         }
-        leaveStacks(moving)
+        leaveStacks(changed)
     }
 
     /// Shows books in a stack at once: the stack `stackBooks` just returned, named `name` when new.
     func setStack(_ stack: UUID, name: String?, for ids: [UUID]) {
         loadGeneration += 1
         if stackNames[stack] == nil { stackNames[stack] = name ?? "Stack" }
-        for id in ids { stackOf[id] = stack }
+        // A book starts unplaced in the stack it joins, as in the database.
+        for id in ids where stackOf[id] != stack {
+            stackOf[id] = stack
+            stackOrder[id] = nil
+        }
+        saveSnapshot()
+    }
+
+    /// Shows a stack's new order at once (saved separately): places 1, 2, 3…
+    func setStackOrder(_ ids: [UUID]) {
+        for (i, id) in ids.enumerated() { stackOrder[id] = i + 1 }
         saveSnapshot()
     }
 
@@ -256,11 +273,17 @@ final class ShelfModel {
 
     private func leaveStacks(_ ids: Set<UUID>) {
         let left = Set(ids.compactMap { stackOf[$0] })
-        for id in ids { stackOf[id] = nil }
+        for id in ids {
+            stackOf[id] = nil
+            stackOrder[id] = nil
+        }
         for stack in left {
             let rest = stackOf.filter { $0.value == stack }.map(\.key)
             guard rest.count < 2 else { continue }
-            for id in rest { stackOf[id] = nil }
+            for id in rest {
+                stackOf[id] = nil
+                stackOrder[id] = nil
+            }
             stackNames[stack] = nil
         }
     }

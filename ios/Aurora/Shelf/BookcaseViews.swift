@@ -26,8 +26,11 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// Which sections' books take drops, and where dropping on the middle of a cover stacks.
     var takesBookDrops: (Bookcase.Section<Item>) -> Bool = { _ in true }
     var canStack: (Bookcase.Section<Item>) -> Bool = { _ in false }
-    /// Your Library: a section's tiles with stacks folded in (nil: books only).
-    var stackItems: ((Bookcase.Section<Item>) -> [Bookcase.SectionItem<Item>])?
+    /// Your Library: each section's tiles with stacks folded in, by section id (nil: books
+    /// only). A stack shows once, in the year of its latest finish; see Bookcase.libraryLayout.
+    var stackLayout: [String: Bookcase.SectionLayout<Item>]?
+    /// A small line under a cover or in a row ("#2 · 2025" inside a stack).
+    var caption: (Item) -> String? = { _ in nil }
     /// A book dropped on a stack tile: add it.
     var dropOnStack: ((_ stack: UUID, _ urls: [URL]) -> Bool)?
     /// Select mode: taps pick books (by id) instead of opening them.
@@ -63,6 +66,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 if isFolded {
                     // Folded: the title and count stand on an empty shelf.
                     Capsule().fill(Theme.line).frame(height: 1).padding(.top, -6)
+                } else if items(section).isEmpty && section.missing.isEmpty {
+                    // Every book of this section sits in a stack shown in another one.
+                    EmptyView()
                 } else if layout == .covers {
                     coverGrid(section, numbered: section.summary != nil)
                         // The shelf the covers stand on.
@@ -76,7 +82,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         ForEach(tiles) { tile in
                             switch tile {
                             case .book(let item):
-                                bookLink(item, in: section) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item)) }
+                                bookLink(item, in: section) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: caption(item)) }
                                     .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
                             case .stack(let id, let name, let entries):
                                 stackLink(id) { StackRow(name: name, entries: entries, image: localCover) }
@@ -99,6 +105,23 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                         }
                     }
                     .glassPanel(padding: 14)
+                }
+                if !isFolded, let elsewhere = stackLayout?[section.id]?.elsewhere, !elsewhere.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(elsewhere) { stack in
+                            NavigationLink(value: StackRoute(id: stack.id)) {
+                                Label(Bookcase.elsewhereLabel(stack, alone: items(section).isEmpty,
+                                                              homeTitle: sections.first { $0.id == stack.home }?.title),
+                                      systemImage: "square.stack")
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.inkMuted)
+                                    .multilineTextAlignment(.leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(selection != nil)
+                        }
+                    }
                 }
             }
             .modifier(SectionDropTarget(id: section.id, title: section.title, enabled: sectionDrops && selection == nil))
@@ -172,10 +195,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     }
 
     private func items(_ section: Bookcase.Section<Item>) -> [Bookcase.SectionItem<Item>] {
-        stackItems?(section) ?? section.entries.map { .book($0) }
+        stackLayout?[section.id]?.items ?? section.entries.map { .book($0) }
     }
 
-    /// A stack tile: opens the stack; takes a book from its section dropped on it.
+    /// A stack tile: opens the stack; takes a book with the same status dropped on it.
     @ViewBuilder
     private func stackLink<Content: View>(_ id: UUID, @ViewBuilder label: () -> Content) -> some View {
         if selection != nil {
@@ -195,7 +218,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 case .book(let item):
                     bookLink(item, in: section) {
                         CoverTile(item: item, image: localCover(item), inApp: inApp(item),
-                                  number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil)
+                                  number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil,
+                                  caption: caption(item))
                     }
                 case .stack(let id, let name, let entries):
                     stackLink(id) { StackTile(name: name, entries: entries, image: localCover) }
@@ -384,10 +408,14 @@ private struct StackTile<Item: BookcaseItem>: View {
                 Spacer(minLength: 4)
                 Text("\(entries.count)").font(.caption2).foregroundStyle(Theme.inkFaint)
             }
+            // Read over more than one year: "2024–26".
+            if let years = Bookcase.stackYears(entries) {
+                Text(years).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.top, -5)
+            }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Stack \(name), \(Bookcase.countLabel(entries.count))")
+        .accessibilityLabel("Stack \(name), \(Bookcase.countLabel(entries.count))" + (Bookcase.stackYears(entries).map { ", read \($0)" } ?? ""))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -409,7 +437,8 @@ private struct StackRow<Item: BookcaseItem>: View {
             .frame(width: 56, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
                 Text(name).font(Theme.display(17)).foregroundStyle(Theme.ink).lineLimit(2)
-                Text("Stack of \(Bookcase.countLabel(entries.count))").font(.caption).foregroundStyle(Theme.inkMuted)
+                Text("Stack of \(Bookcase.countLabel(entries.count))" + (Bookcase.stackYears(entries).map { ", read \($0)" } ?? ""))
+                    .font(.caption).foregroundStyle(Theme.inkMuted)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.inkFaint)
@@ -473,6 +502,8 @@ private struct CoverTile<Item: BookcaseItem>: View {
     var inApp = false
     /// The book's number in its series, when sorting by series.
     var number: Double? = nil
+    /// A small line under the cover ("#2 · 2025" inside a stack).
+    var caption: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -480,6 +511,8 @@ private struct CoverTile<Item: BookcaseItem>: View {
                 .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
             if let number {
                 Text("#\(seriesNumber(number))").font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
+            } else if let caption {
+                Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
             }
             if item.status == "reading" {
                 AuroraProgressBar(fraction: item.progressPercent / 100, height: 3)
@@ -497,7 +530,7 @@ private struct CoverTile<Item: BookcaseItem>: View {
 
     private var accessibility: String {
         var parts = [item.bookcaseTitle]
-        if let number { parts.append("book \(seriesNumber(number))") }
+        if let number { parts.append("book \(seriesNumber(number))") } else if let caption { parts.append(caption) }
         if let author = item.bookcaseAuthors.first { parts.append("by \(author)") }
         if item.status == "reading" { parts.append("\(Int(item.progressPercent.rounded()))% read") }
         if let rating = item.rating { parts.append(Review.formatStars(rating)) }
@@ -510,6 +543,8 @@ private struct BookcaseRow<Item: BookcaseItem>: View {
     let item: Item
     let image: UIImage?
     var inApp = false
+    /// A small extra line ("#2 · 2025" inside a stack).
+    var caption: String? = nil
 
     var body: some View {
         HStack(spacing: 14) {
@@ -517,6 +552,9 @@ private struct BookcaseRow<Item: BookcaseItem>: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(item.bookcaseTitle).font(Theme.display(17)).foregroundStyle(Theme.ink).lineLimit(2)
                 Text(item.bookcaseAuthors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                if let caption {
+                    Text(caption).font(.caption2).foregroundStyle(Theme.inkFaint)
+                }
                 if inApp {
                     Label("Read in app", systemImage: "book.fill").font(.caption2.weight(.semibold)).foregroundStyle(Theme.accent)
                 }

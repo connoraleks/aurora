@@ -11,11 +11,14 @@ export function ShelfItem({
   entry,
   estimate,
   today,
+  caption = null,
 }: {
   entry: ShelfEntry & { book: BookRow };
   /** Time left and finish date, when the caller has the reader's pace. */
   estimate?: FinishEstimate;
   today?: string;
+  /** A small extra line, e.g. "#2 · 2025" inside a stack. */
+  caption?: string | null;
 }) {
   const finish = estimate && today ? describeFinish(estimate, today) : null;
   const { book } = entry;
@@ -25,6 +28,7 @@ export function ShelfItem({
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="truncate font-medium group-hover:text-accent">{book.title}</span>
         <span className="truncate text-sm text-ink-muted">{book.authors.join(", ")}</span>
+        {caption && <span className="text-xs text-ink-faint">{caption}</span>}
         {entry.status === "reading" && (
           <span className="flex items-center gap-3">
             <ProgressBar value={entry.progress_percent} label={`${book.title} progress`} className="max-w-48" />

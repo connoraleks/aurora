@@ -356,7 +356,7 @@ extension Bookcase {
     }
 }
 
-// MARK: - Stacks (mirrors sectionItems, stackName, librarySectionKey in src/domain/bookcase.ts)
+// MARK: - Stacks (mirrors libraryLayout, stackOrder, stackYears, stackName in src/domain/bookcase.ts)
 
 extension Bookcase {
     /// One tile of a Library section: a book, or a stack of books grouped like an iPhone folder.
@@ -371,23 +371,109 @@ extension Bookcase {
         }
     }
 
-    /// A section's books with stacks folded in: a stack of two or more of these books shows as
-    /// one tile where its first book would be. A stack with one book here shows that book.
-    static func sectionItems<T: BookcaseItem>(_ entries: [T], stackOf: [UUID: UUID], names: [UUID: String]) -> [SectionItem<T>] {
-        var members: [UUID: [T]] = [:]
-        for e in entries {
-            if let s = stackOf[e.id], names[s] != nil { members[s, default: []].append(e) }
-        }
+    /// Books of a section that sit in a stack shown in another section ("3 more in your “Dune” stack").
+    struct StackElsewhere: Identifiable, Equatable {
+        let id: UUID
+        let name: String
+        /// How many of this section's books are in it.
+        var count: Int
+        /// Id of the section the stack is shown in.
+        let home: String
+    }
+
+    struct SectionLayout<T: BookcaseItem> {
         var items: [SectionItem<T>] = []
-        var placed = Set<UUID>()
-        for e in entries {
-            guard let s = stackOf[e.id], let stack = members[s], stack.count >= 2, let name = names[s] else {
-                items.append(.book(e))
-                continue
+        var elsewhere: [StackElsewhere] = []
+    }
+
+    /// Your Library's sections with stacks folded in. A stack of two or more books shows as one
+    /// tile holding all of them, in the first section (top to bottom) that has one of its
+    /// books: with Read split by year that is the year of the latest finish, so a series read
+    /// over several years stays together. The tile stands where the first of that section's
+    /// own stacked books would be. In the other sections its books are left out of the tiles
+    /// and listed under `elsewhere`, so every book still counts in the year it was read. A
+    /// stack with one book showing shows that book on its own. Only the status sections
+    /// (sectionTakesDrops) hold stacks. Keyed by section id.
+    static func libraryLayout<T: BookcaseItem>(_ sections: [Section<T>], stackOf: [UUID: UUID], names: [UUID: String],
+                                               stackOrder positions: [UUID: Int] = [:], libraryOrder: [UUID: Int] = [:]) -> [String: SectionLayout<T>] {
+        var members: [UUID: [T]] = [:]
+        var home: [UUID: String] = [:]
+        for section in sections where sectionTakesDrops(section.id) {
+            for e in section.entries {
+                guard let s = stackOf[e.id], names[s] != nil else { continue }
+                members[s, default: []].append(e)
+                if home[s] == nil { home[s] = section.id }
             }
-            if placed.insert(s).inserted { items.append(.stack(id: s, name: name, entries: stack)) }
         }
-        return items
+        var layout: [String: SectionLayout<T>] = [:]
+        for section in sections {
+            var result = SectionLayout<T>()
+            var placed = Set<UUID>()
+            let stacks = sectionTakesDrops(section.id)
+            for e in section.entries {
+                guard stacks, let s = stackOf[e.id], let stack = members[s], stack.count >= 2, let name = names[s] else {
+                    result.items.append(.book(e))
+                    continue
+                }
+                if home[s] != section.id {
+                    if let i = result.elsewhere.firstIndex(where: { $0.id == s }) {
+                        result.elsewhere[i].count += 1
+                    } else {
+                        result.elsewhere.append(StackElsewhere(id: s, name: name, count: 1, home: home[s] ?? section.id))
+                    }
+                } else if placed.insert(s).inserted {
+                    result.items.append(.stack(id: s, name: name, entries: stackOrder(stack, positions: positions, libraryOrder: libraryOrder)))
+                }
+            }
+            layout[section.id] = result
+        }
+        return layout
+    }
+
+    /// The books of one stack in order: your own order once you've arranged the stack (books
+    /// added since go last); until then a series in reading order, other Read books in the
+    /// order you finished them (undated first), and anything else as its section orders it.
+    /// `positions` is each book's place in its stack (user_books.stack_position; absent = unplaced).
+    static func stackOrder<T: BookcaseItem>(_ entries: [T], positions: [UUID: Int] = [:], libraryOrder: [UUID: Int] = [:]) -> [T] {
+        let natural: [T]
+        if sharedSeries(entries) != nil {
+            natural = sort(entries, by: .series)
+        } else if entries.allSatisfy({ $0.status == "finished" }) {
+            natural = entries.enumerated()
+                .sorted { a, b in
+                    let fa = a.element.finishedOn ?? "", fb = b.element.finishedOn ?? ""
+                    if fa != fb { return fa < fb }
+                    if a.element.updatedAt != b.element.updatedAt { return a.element.updatedAt < b.element.updatedAt }
+                    return a.offset < b.offset
+                }
+                .map(\.element)
+        } else {
+            natural = inLibraryOrder(sort(entries, by: .recent), libraryOrder)
+        }
+        func place(_ e: T) -> Int { positions[e.id].flatMap { $0 > 0 ? $0 : nil } ?? Int.max }
+        guard natural.contains(where: { place($0) != Int.max }) else { return natural }
+        return natural.enumerated()
+            .sorted { a, b in
+                let pa = place(a.element), pb = place(b.element)
+                return pa != pb ? pa < pb : a.offset < b.offset
+            }
+            .map(\.element)
+    }
+
+    /// The years a stack's books were read over, when more than one: "2024–26" (or
+    /// "1999–2003"). Nil for a stack read within one year, or with no dated books.
+    static func stackYears<T: BookcaseItem>(_ entries: [T]) -> String? {
+        let years = entries.filter { $0.status == "finished" }.compactMap { $0.finishedOn.flatMap { Int($0.prefix(4)) } }
+        guard let first = years.min(), let last = years.max(), first != last else { return nil }
+        return first / 100 == last / 100 ? "\(first)–\(String(last).suffix(2))" : "\(first)–\(last)"
+    }
+
+    /// "3 more in your “Dune” stack, under Read in 2026": a section's books that sit in a stack
+    /// shown in another section. `alone` when the section shows no other books; `homeTitle`
+    /// is the title of the section the stack is shown in.
+    static func elsewhereLabel(_ stack: StackElsewhere, alone: Bool, homeTitle: String?, kind: BookcaseKind? = nil) -> String {
+        let count = alone ? countLabel(stack.count, kind: kind) : "\(stack.count) more"
+        return "\(count) in your “\(stack.name)” stack" + (homeTitle.map { ", under \($0)" } ?? "")
     }
 
     /// A name for a new stack: the series they share, else the author they share, else "Stack".
@@ -406,10 +492,5 @@ extension Bookcase {
         let authors = entries.map { $0.bookcaseAuthors.first?.trimmingCharacters(in: .whitespaces) }
         if let first = authors.first, let name = first, !name.isEmpty, authors.allSatisfy({ $0 == name }) { return name }
         return "Stack"
-    }
-
-    /// The Library section a book belongs to by status (finished books by year): stacks stay within one.
-    static func librarySectionKey(status: String, finishedOn: String?) -> String {
-        status == "finished" ? "finished-\(finishedOn.map { String($0.prefix(4)) } ?? "undated")" : status
     }
 }

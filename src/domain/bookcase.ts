@@ -20,6 +20,8 @@ export interface BookcaseEntry {
   library_position?: number | null;
   /** The stack it's grouped into in the reader's Library, if any. */
   stack_id?: string | null;
+  /** The reader's own place for it inside its stack (0 = not placed: see stackOrder). */
+  stack_position?: number | null;
   /** The reader's own series fix for this copy ('' = not in a series). */
   series_name?: string | null;
   series_position?: number | string | null;
@@ -405,31 +407,107 @@ function dayInYear(year: string, from: string | null, today: string): string {
 /** One tile of a Library section: a book, or a stack of books grouped like an iPhone folder. */
 export type SectionItem<T> = { kind: "book"; entry: T } | { kind: "stack"; id: string; name: string; entries: T[] };
 
+/** Books of this section that sit in a stack shown in another section ("3 more in your “Dune” stack"). */
+export interface StackElsewhere {
+  id: string;
+  name: string;
+  /** How many of this section's books are in it. */
+  count: number;
+  /** Key of the section the stack is shown in. */
+  home: string;
+}
+
+export interface SectionLayout<T> {
+  items: SectionItem<T>[];
+  elsewhere: StackElsewhere[];
+}
+
 /**
- * A section's books with stacks folded in: a stack of two or more of these books shows as
- * one tile where its first book would be, holding its books in the section's order. A stack
- * with one book here (the rest elsewhere or filtered out) shows that book on its own.
+ * Your Library's sections with stacks folded in. A stack of two or more books shows as one
+ * tile holding all of them, in the first section (top to bottom) that has one of its books:
+ * with Read split by year that is the year of the latest finish, so a series read over
+ * several years stays together. The tile stands where the first of that section's own
+ * stacked books would be. In the other sections its books are left out of the tiles and
+ * listed under `elsewhere`, so every book still counts in the year it was read. A stack
+ * with one book showing (the rest filtered out) shows that book on its own. Only the status
+ * sections (see sectionTakesDrops) hold stacks. Keyed by section key. Mirrored by
+ * Bookcase.libraryLayout in ios/Aurora/Shelf/Bookcase.swift.
  */
-export function sectionItems<T extends BookcaseEntry & { id: string }>(
-  entries: readonly T[],
+export function libraryLayout<T extends BookcaseEntry & { id: string }>(
+  sections: readonly { key: string; entries: readonly T[] }[],
   stackNames: Readonly<Record<string, string>>,
-): SectionItem<T>[] {
+): Record<string, SectionLayout<T>> {
   const members = new Map<string, T[]>();
-  for (const e of entries) {
-    if (e.stack_id && stackNames[e.stack_id] != null) members.set(e.stack_id, [...(members.get(e.stack_id) ?? []), e]);
-  }
-  const items: SectionItem<T>[] = [];
-  const placed = new Set<string>();
-  for (const e of entries) {
-    const stack = e.stack_id ? members.get(e.stack_id) : undefined;
-    if (!stack || stack.length < 2) {
-      items.push({ kind: "book", entry: e });
-    } else if (!placed.has(e.stack_id!)) {
-      placed.add(e.stack_id!);
-      items.push({ kind: "stack", id: e.stack_id!, name: stackNames[e.stack_id!], entries: stack });
+  const home = new Map<string, string>();
+  for (const section of sections) {
+    if (!sectionTakesDrops(section.key)) continue;
+    for (const e of section.entries) {
+      if (!e.stack_id || stackNames[e.stack_id] == null) continue;
+      members.set(e.stack_id, [...(members.get(e.stack_id) ?? []), e]);
+      if (!home.has(e.stack_id)) home.set(e.stack_id, section.key);
     }
   }
-  return items;
+  const layout: Record<string, SectionLayout<T>> = {};
+  for (const section of sections) {
+    const items: SectionItem<T>[] = [];
+    const elsewhere = new Map<string, StackElsewhere>();
+    const placed = new Set<string>();
+    for (const e of section.entries) {
+      const stack = e.stack_id && sectionTakesDrops(section.key) ? members.get(e.stack_id) : undefined;
+      if (!stack || stack.length < 2) {
+        items.push({ kind: "book", entry: e });
+      } else if (home.get(e.stack_id!) !== section.key) {
+        const row = elsewhere.get(e.stack_id!) ?? { id: e.stack_id!, name: stackNames[e.stack_id!], count: 0, home: home.get(e.stack_id!)! };
+        elsewhere.set(e.stack_id!, { ...row, count: row.count + 1 });
+      } else if (!placed.has(e.stack_id!)) {
+        placed.add(e.stack_id!);
+        items.push({ kind: "stack", id: e.stack_id!, name: stackNames[e.stack_id!], entries: stackOrder(stack) });
+      }
+    }
+    layout[section.key] = { items, elsewhere: [...elsewhere.values()] };
+  }
+  return layout;
+}
+
+/**
+ * The books of one stack in order: your own order once you've arranged the stack (books
+ * added since go last); until then a series in reading order, other Read books in the order
+ * you finished them (undated first), and anything else as its section orders it.
+ */
+export function stackOrder<T extends BookcaseEntry>(entries: readonly T[]): T[] {
+  const natural = sharedSeries(entries)
+    ? sortEntries(entries, "series")
+    : entries.every((e) => e.status === "finished")
+      ? [...entries].sort(
+          (a, b) => (a.finished_on ?? "").localeCompare(b.finished_on ?? "") || a.updated_at.localeCompare(b.updated_at),
+        )
+      : byLibraryOrder(sortEntries(entries, "recent"));
+  if (!entries.some((e) => (e.stack_position ?? 0) > 0)) return natural;
+  const place = (e: T) => ((e.stack_position ?? 0) > 0 ? e.stack_position! : Number.MAX_SAFE_INTEGER);
+  return natural.sort((a, b) => place(a) - place(b));
+}
+
+/**
+ * The years a stack's books were read over, when more than one: "2024–26" (or "1999–2003").
+ * Null for a stack read within one year, or with no dated books.
+ */
+export function stackYears(entries: readonly Pick<BookcaseEntry, "status" | "finished_on">[]): string | null {
+  const years = entries.filter((e) => e.status === "finished" && e.finished_on).map((e) => Number(e.finished_on!.slice(0, 4)));
+  if (years.length === 0) return null;
+  const first = Math.min(...years);
+  const last = Math.max(...years);
+  if (first === last) return null;
+  return Math.floor(first / 100) === Math.floor(last / 100) ? `${first}–${String(last).slice(2)}` : `${first}–${last}`;
+}
+
+/**
+ * "3 more in your “Dune” stack, under Read in 2026": a section's books that sit in a stack shown
+ * in another section. `alone` when the section shows no other books; `homeTitle` is the title
+ * of the section the stack is shown in.
+ */
+export function elsewhereLabel(stack: StackElsewhere, alone: boolean, homeTitle: string | null, kind: BookcaseKind | null = null): string {
+  const count = alone ? countLabel(stack.count, kind) : `${stack.count} more`;
+  return `${count} in your “${stack.name}” stack${homeTitle ? `, under ${homeTitle}` : ""}`;
 }
 
 /** The series every one of these books is in (by the Series sort's rules), or null. */
@@ -450,9 +528,9 @@ export function stackName(entries: readonly BookcaseEntry[]): string {
   return "Stack";
 }
 
-/** The Library section a book belongs to by its status (finished books by year): stacks stay within one. */
-export function librarySectionKey(e: Pick<BookcaseEntry, "status" | "finished_on">): string {
-  return e.status === "finished" ? `finished-${e.finished_on ? e.finished_on.slice(0, 4) : "undated"}` : e.status;
+/** What the books of one stack share: their status. Read books can be from different years. */
+export function stackGroupKey(e: Pick<BookcaseEntry, "status">): string {
+  return e.status;
 }
 
 export type DropIntent = "stack" | "before" | "after";

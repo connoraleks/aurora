@@ -165,21 +165,73 @@ final class BookcaseTests: XCTestCase {
         let c = Item(status: "want_to_read", bookcaseTitle: "c")
         let d = Item(status: "want_to_read", bookcaseTitle: "d")
         let s = UUID()
-        let items = Bookcase.sectionItems([a, b, c, d], stackOf: [b.id: s, d.id: s], names: [s: "Cozy"])
-        XCTAssertEqual(items.map { item -> String in
-            switch item {
-            case .book(let e): return e.bookcaseTitle
-            case .stack(_, let name, let entries): return "\(name):" + entries.map(\.bookcaseTitle).joined()
+        func show(_ items: [Bookcase.SectionItem<Item>]) -> [String] {
+            items.map { item in
+                switch item {
+                case .book(let e): return e.bookcaseTitle
+                case .stack(_, let name, let entries): return "\(name):" + entries.map(\.bookcaseTitle).joined()
+                }
             }
-        }, ["a", "Cozy:bd", "c"])
-        let lone = Bookcase.sectionItems([a, b], stackOf: [a.id: s], names: [s: "Cozy"])
-        XCTAssertEqual(lone.count, 2)
+        }
+        let want = Bookcase.Section(id: "want_to_read", title: "Want to read", entries: [a, b, c, d])
+        let layout = Bookcase.libraryLayout([want], stackOf: [b.id: s, d.id: s], names: [s: "Cozy"])
+        XCTAssertEqual(show(layout["want_to_read"]?.items ?? []), ["a", "Cozy:bd", "c"])
+        XCTAssertEqual(layout["want_to_read"]?.elsewhere, [])
+        let lone = Bookcase.libraryLayout([Bookcase.Section(id: "want_to_read", title: "Want to read", entries: [a, b])],
+                                          stackOf: [a.id: s], names: [s: "Cozy"])
+        XCTAssertEqual(lone["want_to_read"]?.items.count, 2)
         XCTAssertEqual(Bookcase.stackName([Item(status: "x", bookcaseTitle: "1", bookcaseAuthors: ["Ursula K. Le Guin"]),
                                            Item(status: "x", bookcaseTitle: "2", bookcaseAuthors: ["Ursula K. Le Guin"])]), "Ursula K. Le Guin")
         XCTAssertEqual(Bookcase.stackName([Item(status: "x", bookcaseTitle: "1", bookcaseAuthors: ["X"]),
                                            Item(status: "x", bookcaseTitle: "2", bookcaseAuthors: ["Y"])]), "Stack")
-        XCTAssertEqual(Bookcase.librarySectionKey(status: "finished", finishedOn: "2026-03-01"), "finished-2026")
-        XCTAssertEqual(Bookcase.librarySectionKey(status: "finished", finishedOn: nil), "finished-undated")
+    }
+
+    /// Same cases as "keeps a series read over several years in one stack" and the stack
+    /// order and year tests in src/domain/bookcase.test.ts.
+    func testStacksAcrossYears() {
+        func read(_ title: String, _ day: String?) -> Item { Item(status: "finished", finishedOn: day, bookcaseTitle: title) }
+        let three = read("Three (Dune, #3)", "2026-02-01")
+        let solo = read("Solo", "2026-01-05")
+        let two = read("Two (Dune, #2)", "2025-06-01")
+        let other = read("Other", "2025-03-01")
+        let one = read("One (Dune, #1)", "2024-09-01")
+        let s = UUID()
+        let stackOf = [three.id: s, two.id: s, one.id: s]
+        let sections = Bookcase.sections([three, solo, two, other, one], sort: .custom)
+        XCTAssertEqual(sections.map(\.id), ["finished-2026", "finished-2025", "finished-2024"])
+        let layout = Bookcase.libraryLayout(sections, stackOf: stackOf, names: [s: "Dune"])
+        func show(_ id: String) -> [String] {
+            (layout[id]?.items ?? []).map { item in
+                switch item {
+                case .book(let e): return e.bookcaseTitle
+                case .stack(_, let name, let entries): return "\(name):\(entries.count)"
+                }
+            }
+        }
+        // The tile holds every book, where the 2026 book stood; older years say where theirs are.
+        XCTAssertEqual(show("finished-2026"), ["Dune:3", "Solo"])
+        XCTAssertEqual(show("finished-2025"), ["Other"])
+        XCTAssertEqual(show("finished-2024"), [])
+        let away = Bookcase.StackElsewhere(id: s, name: "Dune", count: 1, home: "finished-2026")
+        XCTAssertEqual(layout["finished-2025"]?.elsewhere, [away])
+        XCTAssertEqual(layout["finished-2024"]?.elsewhere, [away])
+        XCTAssertEqual(sections.map(\.entries.count), [2, 2, 1])
+        XCTAssertEqual(Bookcase.elsewhereLabel(Bookcase.StackElsewhere(id: s, name: "Dune", count: 3, home: "finished-2026"), alone: false, homeTitle: "Read in 2026"),
+                       "3 more in your “Dune” stack, under Read in 2026")
+        XCTAssertEqual(Bookcase.elsewhereLabel(away, alone: true, homeTitle: "Read in 2026"), "1 book in your “Dune” stack, under Read in 2026")
+        XCTAssertEqual(Bookcase.elsewhereLabel(away, alone: true, homeTitle: nil, kind: .comics), "1 comic in your “Dune” stack")
+
+        // A series in reading order; your own order wins, and a book added since goes last.
+        XCTAssertEqual(Bookcase.stackOrder([three, one, two]).map(\.id), [one.id, two.id, three.id])
+        XCTAssertEqual(Bookcase.stackOrder([one, two, three], positions: [two.id: 1, three.id: 2]).map(\.id), [two.id, three.id, one.id])
+        // No series: the order they were read in, undated first.
+        let old = read("Old", nil)
+        XCTAssertEqual(Bookcase.stackOrder([solo, old, other]).map(\.id), [old.id, other.id, solo.id])
+
+        XCTAssertEqual(Bookcase.stackYears([one, three, old]), "2024–26")
+        XCTAssertEqual(Bookcase.stackYears([read("a", "1999-05-01"), read("b", "2003-01-01")]), "1999–2003")
+        XCTAssertNil(Bookcase.stackYears([three, solo]))
+        XCTAssertNil(Bookcase.stackYears([Item(status: "want_to_read", bookcaseTitle: "x")]))
     }
 
     /// Mirrors the "folded sections" tests in src/domain/bookcase.test.ts.

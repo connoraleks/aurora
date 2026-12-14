@@ -204,6 +204,15 @@ export async function reorderLibraryAction(formData: FormData): Promise<{ ok: bo
   return { ok: !error };
 }
 
+/** Save your own order of the books inside one stack (drag a cover onto another on its page). */
+export async function reorderStackAction(formData: FormData): Promise<{ ok: boolean }> {
+  const stackId = z.uuid().parse(formData.get("stackId"));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reorder_stack", { p_stack: stackId, p_entries: ids(formData) });
+  refresh();
+  return { ok: !error };
+}
+
 /** Save the order of the books on a custom shelf (drag a cover onto another). */
 export async function reorderShelfBooksAction(formData: FormData): Promise<{ ok: boolean }> {
   const shelfId = z.uuid().parse(formData.get("shelfId"));
