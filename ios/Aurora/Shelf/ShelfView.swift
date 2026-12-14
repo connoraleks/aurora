@@ -12,9 +12,9 @@ struct ShelfView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
 
-    /// Your Library opens in your own order (a new key: everyone starts there once, since it
-    /// reads as Recently updated until you arrange a section).
-    @AppStorage("library.sort") private var sort: BookcaseSort = .custom
+    /// How your whole Library is arranged on this phone: Arrange by, Stack series and the order
+    /// inside each shelf. It starts from the sort this phone used before Arrange by.
+    @AppStorage("library.arrange") private var arrangement: LibraryArrangement = .migrated()
     @AppStorage("shelf.layout") private var layout: BookcaseLayout = .covers
     /// Custom shelves have their own sort, Custom order by default (drag covers to arrange).
     @AppStorage("shelf.collectionSort") private var shelfSort: BookcaseSort = .custom
@@ -47,7 +47,7 @@ struct ShelfView: View {
     @State private var kindFilter: BookcaseKind?
     @State private var showsSearch = false
     @State private var discoverID = UUID()
-    /// Books of your series that you don't have yet, for "+ Add" slots when sorting by series.
+    /// Books of your series that you don't have yet, for "+ Add" slots when arranging by series.
     @State private var seriesGaps: [String: [MissingSeriesBook]] = [:]
     @Environment(DeepLinks.self) private var links
 
@@ -86,7 +86,22 @@ struct ShelfView: View {
             return entries.isEmpty ? [] : [Bookcase.Section(id: c.id.uuidString, title: c.name, entries: entries)]
         }
         // "+ Add" slots for missing series books would be noise in search results.
-        return Bookcase.sections(visibleEntries, sort: sort, missing: isFiltering ? [:] : seriesGaps, order: shelf.libraryOrder)
+        return Bookcase.arrangedSections(visibleEntries, arrangement, missing: isFiltering ? [:] : seriesGaps, libraryOrder: shelf.libraryOrder,
+                                         shelves: shelf.collections.map { (id: $0.id, name: $0.name, entryIds: $0.entryIds) })
+    }
+
+    /// The custom shelf a "My shelves" section shows.
+    private func shelfShown(in section: Bookcase.Section<ShelfEntry>) -> ShelfCollection? {
+        guard selectedShelf == nil, arrangement.by == .shelves else { return nil }
+        return shelf.collections.first { Bookcase.shelfSectionId($0.id) == section.id }
+    }
+
+    /// Whether dragging rearranges the books of a section: a custom shelf in Custom order, or
+    /// your Library in your own order (its status and year sections, or a shelf's section).
+    private func rearranges(_ section: Bookcase.Section<ShelfEntry>) -> Bool {
+        if selectedShelf != nil { return shelfSort == .custom }
+        guard arrangement.normalized.order == .mine else { return false }
+        return Bookcase.sectionTakesDrops(section.id) || shelfShown(in: section) != nil
     }
 
     var body: some View {
@@ -143,10 +158,9 @@ struct ShelfView: View {
                                              // A search shows only part of a section, so its order can't be saved from there.
                                              // A search shows only part of a section, so nothing is arranged or stacked there.
                                              dropOnBook: isFiltering ? nil : bookDrop(onto:in:_:intent:),
-                                             takesBookDrops: { selectedShelf != nil ? shelfSort == .custom : Bookcase.sectionTakesDrops($0.id) },
-                                             canStack: { selectedShelf == nil && sort != .series && Bookcase.sectionTakesDrops($0.id) },
-                                             stackLayout: stacking ? Bookcase.libraryLayout(sections, stackOf: shelf.stackOf, names: shelf.stackNames,
-                                                                                            stackOrder: shelf.stackOrder, libraryOrder: shelf.libraryOrder) : nil,
+                                             takesBookDrops: { selectedShelf == nil && Bookcase.sectionTakesDrops($0.id) || rearranges($0) },
+                                             canStack: { selectedShelf == nil && Bookcase.sectionTakesDrops($0.id) },
+                                             stackLayout: stackLayout,
                                              dropOnStack: stacking ? addToStack(_:_:) : nil,
                                              selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
                                              sectionDrops: true,
@@ -184,8 +198,8 @@ struct ShelfView: View {
                 await loadCheckCount()
             }
             .onChange(of: mode) { selecting = nil }
-            .task(id: sort == .series ? shelf.version : -1) {
-                guard sort == .series, !shelf.entries.isEmpty else { return }
+            .task(id: arrangement.by == .series ? shelf.version : -1) {
+                guard arrangement.by == .series, !shelf.entries.isEmpty else { return }
                 if let gaps = try? await api.seriesGaps(for: shelf.entries) { seriesGaps = gaps }
             }
             .onChange(of: links.pending, initial: true) {
@@ -210,6 +224,9 @@ struct ShelfView: View {
             .navigationDestination(for: PhoneBooksRoute.self) { _ in PhoneBooksView(api: api) }
             .navigationDestination(for: StackRoute.self) { route in
                 StackView(api: api, stackId: route.id, layout: layout, localCover: localCover, inApp: isInApp)
+            }
+            .navigationDestination(for: SeriesStackRoute.self) { route in
+                SeriesStackView(api: api, seriesKey: route.key, kind: kindFilter, layout: layout, localCover: localCover, inApp: isInApp)
             }
             .socialDestinations(api: api)
             .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
@@ -380,7 +397,7 @@ struct ShelfView: View {
                 if selectedShelf != nil {
                     BookcaseOptionsMenu(sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding)
                 } else {
-                    BookcaseOptionsMenu(sort: $sort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding)
+                    LibraryOptionsMenu(arrangement: $arrangement, layout: $layout, status: $statusFilter, kind: kindBinding)
                 }
             }
             if mode == .books, let c = selectedShelf {
@@ -458,29 +475,38 @@ struct ShelfView: View {
 
     // MARK: Actions
 
-    /// Stacks show on your whole Library's status sections, not on a shelf or in a search.
-    private var stacking: Bool { selectedShelf == nil && !isFiltering && sort != .series }
+    /// Your own stacks show on your whole Library's status sections, not on a shelf or in a search.
+    private var stacking: Bool { selectedShelf == nil && !isFiltering }
+    /// Stack series also works on only your books or only your comics; a search shows every match.
+    private var stackingSeries: Bool { selectedShelf == nil && arrangement.stackSeries && !isSearching }
+
+    private var stackLayout: [String: Bookcase.SectionLayout<ShelfEntry>]? {
+        guard stacking || stackingSeries else { return nil }
+        return Bookcase.libraryLayout(sections, stackOf: stacking ? shelf.stackOf : [:], names: shelf.stackNames,
+                                      stackOrder: shelf.stackOrder, libraryOrder: shelf.libraryOrder, stackSeries: stackingSeries)
+    }
 
     /// A book dropped on another. On your Library: on the center of the cover of a book with
     /// the same status (a Read book of any year), the two are stacked; otherwise, from another
-    /// section, it moves there; near an edge, in Custom order, it goes before or after that
-    /// book. On a custom shelf in Custom order, before or after.
+    /// status or year section, it moves there; near an edge, in your own order, it goes before
+    /// or after that book. On a custom shelf in Custom order, before or after.
     private func bookDrop(onto target: ShelfEntry, in section: Bookcase.Section<ShelfEntry>, _ urls: [URL], intent: BookDropIntent) {
         guard let moved = bookActions.entry(dropped: urls), moved.id != target.id else {
             bookActions.endDrag()
             return
         }
         if selectedShelf == nil {
-            if intent == .stack, moved.status == target.status {
+            let status = Bookcase.sectionTakesDrops(section.id)
+            if status, intent == .stack, moved.status == target.status {
                 bookActions.endDrag()
                 Task { await bookActions.stack([target, moved], into: nil) }
                 return
             }
-            guard section.entries.contains(where: { $0.id == moved.id }) else {
+            if status, !section.entries.contains(where: { $0.id == moved.id }) {
                 _ = bookActions.drop(urls, onSection: section.id, title: section.title)
                 return
             }
-            guard sort == .custom else {
+            guard rearranges(section) else {
                 bookActions.endDrag()
                 return
             }
@@ -506,11 +532,12 @@ struct ShelfView: View {
 
     /// Custom order: the moved book goes just before or after the target in the section (or shelf).
     private func reorder(_ moved: ShelfEntry, onto target: ShelfEntry, after: Bool, in section: Bookcase.Section<ShelfEntry>) {
-        let current = selectedShelf?.entryIds ?? section.entries.map(\.id)
+        let collection = selectedShelf ?? shelfShown(in: section)
+        let current = collection?.entryIds ?? section.entries.map(\.id)
         bookActions.endDrag()
         guard current.contains(moved.id) else { return }
         let ids = Self.moving(moved.id, onto: target.id, after: after, in: current)
-        if let c = selectedShelf {
+        if let c = collection {
             withAnimation(.snappy) { shelf.setOrder(of: c.id, entryIds: ids) }
             Haptics.success()
             Task {

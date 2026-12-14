@@ -245,6 +245,8 @@ export interface BookcaseSection<T> {
   entries: T[];
   /** Set on series shelves when sorting by series. */
   series?: { summary: string; missing: MissingBook[] };
+  /** Shown in place of the book count ("4 series"). */
+  count?: string;
 }
 
 /**
@@ -404,8 +406,12 @@ function dayInYear(year: string, from: string | null, today: string): string {
   return monthDay === "-02-29" && Number(year) % 4 !== 0 ? `${year}-02-28` : `${year}${monthDay}`;
 }
 
-/** One tile of a Library section: a book, or a stack of books grouped like an iPhone folder. */
-export type SectionItem<T> = { kind: "book"; entry: T } | { kind: "stack"; id: string; name: string; entries: T[] };
+/**
+ * One tile of a Library section: a book, or a stack of books grouped like an iPhone folder.
+ * `series` is set on an automatic series stack (Stack series): the series' key; `id` is then
+ * seriesStackId(key), not a book_stacks id.
+ */
+export type SectionItem<T> = { kind: "book"; entry: T } | { kind: "stack"; id: string; name: string; entries: T[]; series?: string };
 
 /** Books of this section that sit in a stack shown in another section ("3 more in your “Dune” stack"). */
 export interface StackElsewhere {
@@ -415,11 +421,18 @@ export interface StackElsewhere {
   count: number;
   /** Key of the section the stack is shown in. */
   home: string;
+  /** The series' key, on an automatic series stack. */
+  series?: string;
 }
 
 export interface SectionLayout<T> {
   items: SectionItem<T>[];
   elsewhere: StackElsewhere[];
+}
+
+/** The id an automatic series stack goes by in a layout. */
+export function seriesStackId(key: string): string {
+  return `series:${key}`;
 }
 
 /**
@@ -429,22 +442,51 @@ export interface SectionLayout<T> {
  * several years stays together. The tile stands where the first of that section's own
  * stacked books would be. In the other sections its books are left out of the tiles and
  * listed under `elsewhere`, so every book still counts in the year it was read. A stack
- * with one book showing (the rest filtered out) shows that book on its own. Only the status
- * sections (see sectionTakesDrops) hold stacks. Keyed by section key. Mirrored by
- * Bookcase.libraryLayout in ios/Aurora/Shelf/Bookcase.swift.
+ * with one book showing (the rest filtered out) shows that book on its own.
+ *
+ * Your own stacks (stack_id) show on the status sections (see sectionTakesDrops). With
+ * `stackSeries`, every series with two or more books on a shelf is stacked too, on any shelf
+ * except Reading now and the one-series shelves; a stack of your own that is exactly a series
+ * gives way to it, so books you add to the series later join by themselves. Stacks reach
+ * across the Read-by-year sections only; any other shelf stacks its own books.
+ * Keyed by section key. Mirrored by Bookcase.libraryLayout in ios/Aurora/Shelf/Bookcase.swift.
  */
 export function libraryLayout<T extends BookcaseEntry & { id: string }>(
   sections: readonly { key: string; entries: readonly T[] }[],
   stackNames: Readonly<Record<string, string>>,
+  opts: { stackSeries?: boolean } = {},
 ): Record<string, SectionLayout<T>> {
+  // Your own stacks that are exactly one series: Stack series takes those over.
+  const superseded = new Set<string>();
+  if (opts.stackSeries) {
+    const own = new Map<string, T[]>();
+    for (const e of new Set(sections.flatMap((s) => s.entries))) {
+      if (e.stack_id && stackNames[e.stack_id] != null) own.set(e.stack_id, [...(own.get(e.stack_id) ?? []), e]);
+    }
+    for (const [id, list] of own) if (sharedSeries(list) != null) superseded.add(id);
+  }
+  /** The stack a book belongs to on a section, if any. */
+  const stackOf = (e: T, sectionKey: string): { id: string; name: string; series?: string } | null => {
+    if (e.stack_id && stackNames[e.stack_id] != null && !superseded.has(e.stack_id) && sectionTakesDrops(sectionKey)) {
+      return { id: e.stack_id, name: stackNames[e.stack_id] };
+    }
+    if (!opts.stackSeries || sectionKey === "reading" || sectionKey.startsWith("series-")) return null;
+    const placement = seriesOf(e);
+    return placement ? { id: seriesStackId(placement.key), name: placement.name, series: placement.key } : null;
+  };
+  // Stacks reach across the Read-by-year sections; every other section keeps to itself.
+  const scopeOf = (sectionKey: string) => (sectionKey.startsWith("finished") ? "finished" : sectionKey);
+  const slot = (sectionKey: string, id: string) => `${scopeOf(sectionKey)}\n${id}`;
+
   const members = new Map<string, T[]>();
   const home = new Map<string, string>();
   for (const section of sections) {
-    if (!sectionTakesDrops(section.key)) continue;
     for (const e of section.entries) {
-      if (!e.stack_id || stackNames[e.stack_id] == null) continue;
-      members.set(e.stack_id, [...(members.get(e.stack_id) ?? []), e]);
-      if (!home.has(e.stack_id)) home.set(e.stack_id, section.key);
+      const stack = stackOf(e, section.key);
+      if (!stack) continue;
+      const at = slot(section.key, stack.id);
+      members.set(at, [...(members.get(at) ?? []), e]);
+      if (!home.has(at)) home.set(at, section.key);
     }
   }
   const layout: Record<string, SectionLayout<T>> = {};
@@ -453,15 +495,25 @@ export function libraryLayout<T extends BookcaseEntry & { id: string }>(
     const elsewhere = new Map<string, StackElsewhere>();
     const placed = new Set<string>();
     for (const e of section.entries) {
-      const stack = e.stack_id && sectionTakesDrops(section.key) ? members.get(e.stack_id) : undefined;
-      if (!stack || stack.length < 2) {
+      const stack = stackOf(e, section.key);
+      const at = stack ? slot(section.key, stack.id) : "";
+      const books = stack ? members.get(at) : undefined;
+      if (!stack || !books || books.length < 2) {
         items.push({ kind: "book", entry: e });
-      } else if (home.get(e.stack_id!) !== section.key) {
-        const row = elsewhere.get(e.stack_id!) ?? { id: e.stack_id!, name: stackNames[e.stack_id!], count: 0, home: home.get(e.stack_id!)! };
-        elsewhere.set(e.stack_id!, { ...row, count: row.count + 1 });
-      } else if (!placed.has(e.stack_id!)) {
-        placed.add(e.stack_id!);
-        items.push({ kind: "stack", id: e.stack_id!, name: stackNames[e.stack_id!], entries: stackOrder(stack) });
+        continue;
+      }
+      // A series goes by its confirmed name (the reader's or the catalog's) over a title's guess.
+      const name = stack.series ? (sharedSeries(books) ?? stack.name) : stack.name;
+      if (home.get(at) !== section.key) {
+        const row = elsewhere.get(stack.id) ?? { id: stack.id, name, count: 0, home: home.get(at)!, ...(stack.series ? { series: stack.series } : {}) };
+        elsewhere.set(stack.id, { ...row, count: row.count + 1 });
+      } else if (!placed.has(stack.id)) {
+        placed.add(stack.id);
+        items.push(
+          stack.series
+            ? { kind: "stack", id: stack.id, name, entries: sortEntries(books, "series"), series: stack.series }
+            : { kind: "stack", id: stack.id, name, entries: stackOrder(books) },
+        );
       }
     }
     layout[section.key] = { items, elsewhere: [...elsewhere.values()] };

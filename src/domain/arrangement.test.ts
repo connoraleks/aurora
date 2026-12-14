@@ -1,0 +1,246 @@
+import { describe, expect, it } from "vitest";
+import {
+  ALL_SERIES_KEY,
+  arrangedSections,
+  arrangementFromSort,
+  arrangementSummary,
+  DEFAULT_ARRANGEMENT,
+  normalizeArrangement,
+  ordersFor,
+  parseArrangement,
+  serializeArrangement,
+  SINGLE_AUTHORS_KEY,
+  UNSHELVED_KEY,
+  type LibraryArrangement,
+} from "./arrangement";
+import { libraryLayout, seriesStackId, type BookcaseEntry } from "./bookcase";
+
+type Entry = BookcaseEntry & { id: string };
+
+const book = (
+  id: string,
+  over: Partial<Pick<Entry, "status" | "rating" | "finished_on" | "updated_at" | "library_position" | "stack_id">> & {
+    author?: string;
+    series?: [string, number];
+  } = {},
+): Entry => ({
+  id,
+  status: over.status ?? "finished",
+  rating: over.rating ?? null,
+  finished_on: over.finished_on ?? null,
+  updated_at: over.updated_at ?? "2026-01-01T00:00:00Z",
+  library_position: over.library_position ?? 0,
+  stack_id: over.stack_id ?? null,
+  book: {
+    title: id,
+    authors: over.author ? [over.author] : [],
+    series_name: over.series?.[0] ?? null,
+    series_position: over.series?.[1] ?? null,
+  },
+});
+
+const by = (by: LibraryArrangement["by"], order: LibraryArrangement["order"] = "recent", stackSeries = false): LibraryArrangement => ({
+  by,
+  order,
+  stackSeries,
+});
+const shape = (sections: { key: string; entries: { id: string }[] }[]) => sections.map((s) => `${s.key}: ${s.entries.map((e) => e.id).join(" ")}`);
+const tiles = (items: ReturnType<typeof libraryLayout<Entry>>[string]["items"]) =>
+  items.map((i) => (i.kind === "book" ? i.entry.id : `[${i.name}: ${i.entries.map((x) => x.id).join(" ")}]`));
+
+describe("the arrangement setting", () => {
+  it("round-trips through the cookie", () => {
+    for (const a of [DEFAULT_ARRANGEMENT, by("series", "recent", true), by("shelves", "mine"), by("author", "rating", true)]) {
+      expect(parseArrangement(serializeArrangement(a))).toEqual(a);
+    }
+    expect(serializeArrangement(by("series", "recent", true))).toBe("series.recent.1");
+  });
+
+  it("falls back to the default for anything unreadable", () => {
+    expect(parseArrangement(null)).toEqual(DEFAULT_ARRANGEMENT);
+    expect(parseArrangement("")).toEqual(DEFAULT_ARRANGEMENT);
+    expect(parseArrangement("genre.title.1")).toEqual(DEFAULT_ARRANGEMENT);
+    expect(parseArrangement("author")).toEqual(by("author", "recent"));
+  });
+
+  it("offers your own order only where it exists", () => {
+    expect(ordersFor("year")).toContain("mine");
+    expect(ordersFor("shelves")).toContain("mine");
+    expect(ordersFor("author")).not.toContain("mine");
+    expect(ordersFor("status")).not.toContain("mine");
+    expect(ordersFor("series")).toEqual([]);
+    expect(normalizeArrangement(by("author", "mine"))).toEqual(by("author", "recent"));
+    expect(normalizeArrangement(by("series", "mine", true))).toEqual(by("series", "mine", true));
+  });
+
+  it("turns each old sort into the arrangement that shows the same thing", () => {
+    expect(arrangementFromSort("custom")).toEqual(DEFAULT_ARRANGEMENT);
+    expect(arrangementFromSort("recent")).toEqual(by("year", "recent"));
+    expect(arrangementFromSort("finished")).toEqual(by("year", "recent"));
+    expect(arrangementFromSort("title")).toEqual(by("status", "title"));
+    expect(arrangementFromSort("rating")).toEqual(by("status", "rating"));
+    expect(arrangementFromSort("author")).toEqual(by("author", "recent"));
+    expect(arrangementFromSort("series")).toEqual(by("series", "recent"));
+  });
+
+  it("names itself for the menu's button", () => {
+    expect(arrangementSummary(by("year"))).toBe("Year read");
+    expect(arrangementSummary(by("shelves", "mine", true))).toBe("My shelves · series stacked");
+  });
+});
+
+describe("arrangedSections", () => {
+  const library = [
+    book("now", { status: "reading" }),
+    book("b26", { finished_on: "2026-03-01", library_position: 2 }),
+    book("a26", { finished_on: "2026-01-01", library_position: 1 }),
+    book("z25", { finished_on: "2025-05-01", rating: 4 }),
+    book("y25", { finished_on: "2025-02-01", rating: 9 }),
+    book("next", { status: "want_to_read" }),
+  ];
+
+  it("by year in your own order matches the Library's custom order", () => {
+    expect(shape(arrangedSections(library, by("year", "mine")))).toEqual([
+      "reading: now",
+      "finished-2026: a26 b26",
+      "finished-2025: z25 y25",
+      "want_to_read: next",
+    ]);
+  });
+
+  it("by year in another order keeps the years and reorders inside", () => {
+    expect(shape(arrangedSections(library, by("year", "recent")))[1]).toBe("finished-2026: b26 a26");
+    expect(shape(arrangedSections(library, by("year", "rating")))[2]).toBe("finished-2025: y25 z25");
+  });
+
+  it("by status keeps Read as one shelf", () => {
+    expect(shape(arrangedSections(library, by("status", "title")))).toEqual([
+      "reading: now",
+      "finished: a26 b26 y25 z25",
+      "want_to_read: next",
+    ]);
+    // Recently updated leads with the latest finish.
+    expect(shape(arrangedSections(library, by("status", "recent")))[1]).toBe("finished: b26 a26 z25 y25");
+  });
+
+  const series = [
+    book("dune2", { series: ["Dune", 2], finished_on: "2026-01-01" }),
+    book("solo"),
+    book("dune1", { series: ["Dune", 1], finished_on: "2024-01-01" }),
+    book("earthsea1", { series: ["Earthsea", 1], status: "want_to_read" }),
+  ];
+
+  it("by series gives each series a shelf in reading order", () => {
+    const sections = arrangedSections(series, by("series"));
+    expect(sections.map((s) => s.title)).toEqual(["Dune", "Earthsea", "Not in a series"]);
+    expect(sections[0].entries.map((e) => e.id)).toEqual(["dune1", "dune2"]);
+    expect(sections[0].series?.summary).toContain("2 of 2 read");
+  });
+
+  it("by series with Stack series is one shelf of stacks", () => {
+    const sections = arrangedSections(series, by("series", "recent", true));
+    expect(sections.map((s) => [s.key, s.title, s.count])).toEqual([
+      [ALL_SERIES_KEY, "Series", "2 series"],
+      ["standalone", "Not in a series", undefined],
+    ]);
+    const layout = libraryLayout(sections, {}, { stackSeries: true });
+    // A series with one book stays a book.
+    expect(tiles(layout[ALL_SERIES_KEY].items)).toEqual(["[Dune: dune1 dune2]", "earthsea1"]);
+  });
+
+  it("by author shelves anyone with two or more books, most books first", () => {
+    const authors = [
+      book("a1", { author: "Ann Leckie" }),
+      book("c1", { author: "Susanna Clarke" }),
+      book("l1", { author: "Ursula K. Le Guin" }),
+      book("l2", { author: "Ursula K. Le Guin" }),
+      book("l3", { author: "ursula k. le guin" }),
+      book("a2", { author: "Ann Leckie" }),
+      book("anon"),
+    ];
+    const sections = arrangedSections(authors, by("author", "title"));
+    expect(sections.map((s) => s.title)).toEqual(["Ursula K. Le Guin", "Ann Leckie", "One book each"]);
+    expect(shape(sections)).toEqual(["author-ursula-k-le-guin: l1 l2 l3", "author-ann-leckie: a1 a2", `${SINGLE_AUTHORS_KEY}: anon c1`]);
+    expect(arrangedSections([book("x", { author: "A" }), book("y", { author: "B" })], by("author")).map((s) => s.title)).toEqual(["Authors"]);
+  });
+
+  it("by your shelves keeps your order, shows a book on each of its shelves, then the rest", () => {
+    const shelves = [
+      { id: "s1", name: "Cozy", entryIds: ["z25", "now", "gone"] },
+      { id: "s2", name: "Empty", entryIds: [] },
+      { id: "s3", name: "Favorites", entryIds: ["y25", "z25"] },
+    ];
+    expect(shape(arrangedSections(library, by("shelves", "mine"), { shelves }))).toEqual([
+      "shelf-s1: z25 now",
+      "shelf-s3: y25 z25",
+      `${UNSHELVED_KEY}: b26 a26 next`,
+    ]);
+    expect(shape(arrangedSections(library, by("shelves", "title"), { shelves }))[0]).toBe("shelf-s1: now z25");
+    expect(arrangedSections(library, by("shelves", "mine")).map((s) => s.title)).toEqual(["No shelves yet"]);
+  });
+});
+
+describe("Stack series", () => {
+  const dune = (id: string, n: number, over: Parameters<typeof book>[1] = {}) => book(id, { series: ["Dune", n], ...over });
+
+  it("stacks a series read over several years in the year of the latest finish", () => {
+    const entries = [
+      dune("three", 3, { finished_on: "2026-02-01" }),
+      book("solo", { finished_on: "2026-01-05" }),
+      dune("two", 2, { finished_on: "2025-06-01" }),
+      dune("one", 1, { finished_on: "2024-09-01" }),
+    ];
+    const sections = arrangedSections(entries, by("year", "recent", true));
+    const layout = libraryLayout(sections, {}, { stackSeries: true });
+    expect(tiles(layout["finished-2026"].items)).toEqual(["[Dune: one two three]", "solo"]);
+    expect(layout["finished-2025"].elsewhere).toEqual([
+      { id: seriesStackId("dune"), name: "Dune", count: 1, home: "finished-2026", series: "dune" },
+    ]);
+    expect(tiles(layout["finished-2024"].items)).toEqual([]);
+  });
+
+  it("is off unless asked for", () => {
+    const sections = arrangedSections([dune("one", 1), dune("two", 2)], by("status", "title"));
+    expect(tiles(libraryLayout(sections, {}).finished.items)).toEqual(["one", "two"]);
+  });
+
+  it("stacks each shelf's own books, and never Reading now or a one-series shelf", () => {
+    const entries = [
+      dune("one", 1),
+      dune("two", 2),
+      dune("three", 3, { status: "want_to_read" }),
+      dune("four", 4, { status: "want_to_read" }),
+      dune("r1", 5, { status: "reading" }),
+      dune("r2", 6, { status: "reading" }),
+    ];
+    const layout = libraryLayout(arrangedSections(entries, by("status", "title", true)), {}, { stackSeries: true });
+    expect(tiles(layout.reading.items)).toEqual(["r1", "r2"]);
+    expect(tiles(layout.finished.items)).toEqual(["[Dune: one two]"]);
+    expect(tiles(layout.want_to_read.items)).toEqual(["[Dune: three four]"]);
+    expect(layout.want_to_read.elsewhere).toEqual([]);
+    const shelf = libraryLayout([{ key: "series-dune", entries }], {}, { stackSeries: true });
+    expect(shelf["series-dune"].items.every((i) => i.kind === "book")).toBe(true);
+  });
+
+  it("takes over a stack of your own that is exactly one series, and leaves your other stacks", () => {
+    const entries = [
+      dune("one", 1, { stack_id: "mine" }),
+      dune("two", 2, { stack_id: "mine" }),
+      dune("three", 3),
+      book("x", { stack_id: "cozy" }),
+      book("y", { stack_id: "cozy" }),
+    ];
+    const layout = libraryLayout([{ key: "finished", entries }], { mine: "My Dune", cozy: "Cozy" }, { stackSeries: true });
+    const items = layout.finished.items;
+    expect(tiles(items)).toEqual(["[Dune: one two three]", "[Cozy: x y]"]);
+    expect(items[0]).toMatchObject({ id: seriesStackId("dune"), series: "dune" });
+    expect(items[1]).toMatchObject({ id: "cozy" });
+    expect((items[1] as { series?: string }).series).toBeUndefined();
+  });
+
+  it("keeps a stack of your own that mixes a series with other books", () => {
+    const entries = [dune("one", 1, { stack_id: "mix" }), book("x", { stack_id: "mix" }), dune("two", 2), dune("three", 3)];
+    const layout = libraryLayout([{ key: "finished", entries }], { mix: "Mixed" }, { stackSeries: true });
+    expect(tiles(layout.finished.items)).toEqual(["[Mixed: one x]", "[Dune: two three]"]);
+  });
+});

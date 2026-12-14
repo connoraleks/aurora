@@ -84,8 +84,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                             case .book(let item):
                                 bookLink(item, in: section) { BookcaseRow(item: item, image: localCover(item), inApp: inApp(item), caption: caption(item)) }
                                     .bookSwipeActions(ifOwn: selection == nil ? ownEntry(item) : nil)
-                            case .stack(let id, let name, let entries):
-                                stackLink(id) { StackRow(name: name, entries: entries, image: localCover) }
+                            case .stack(let ref, let name, let entries):
+                                stackLink(ref) { StackRow(name: name, entries: entries, image: localCover) }
                             }
                             if tile.id != tiles.last?.id || !section.missing.isEmpty { RowDivider() }
                         }
@@ -109,7 +109,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                 if !isFolded, let elsewhere = stackLayout?[section.id]?.elsewhere, !elsewhere.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(elsewhere) { stack in
-                            NavigationLink(value: StackRoute(id: stack.id)) {
+                            stackNavigation(stack.ref) {
                                 Label(Bookcase.elsewhereLabel(stack, alone: items(section).isEmpty,
                                                               homeTitle: sections.first { $0.id == stack.home }?.title),
                                       systemImage: "square.stack")
@@ -118,7 +118,6 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                                     .multilineTextAlignment(.leading)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
                             .disabled(selection != nil)
                         }
                     }
@@ -142,7 +141,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
             }
             Spacer()
             if section.summary == nil {
-                Text(Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
+                Text(section.count ?? Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
             }
         }
         if let folded {
@@ -198,15 +197,28 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         stackLayout?[section.id]?.items ?? section.entries.map { .book($0) }
     }
 
-    /// A stack tile: opens the stack; takes a book with the same status dropped on it.
+    /// A stack tile: opens the stack. One of your own stacks takes a book with the same
+    /// status dropped on it; a series stack fills itself.
     @ViewBuilder
-    private func stackLink<Content: View>(_ id: UUID, @ViewBuilder label: () -> Content) -> some View {
+    private func stackLink<Content: View>(_ ref: Bookcase.StackRef, @ViewBuilder label: () -> Content) -> some View {
         if selection != nil {
             label().opacity(0.4)
-        } else {
-            NavigationLink(value: StackRoute(id: id)) { label() }
-                .buttonStyle(.plain)
+        } else if case .own(let id) = ref {
+            stackNavigation(ref, label: label)
                 .modifier(StackDropTarget(enabled: dropOnStack != nil) { urls in dropOnStack?(id, urls) ?? false })
+        } else {
+            stackNavigation(ref, label: label)
+        }
+    }
+
+    /// Opens one of your stacks (StackView), or a series stacked by itself (SeriesStackView).
+    @ViewBuilder
+    private func stackNavigation<Content: View>(_ ref: Bookcase.StackRef, @ViewBuilder label: () -> Content) -> some View {
+        switch ref {
+        case .own(let id):
+            NavigationLink(value: StackRoute(id: id)) { label() }.buttonStyle(.plain)
+        case .series(let key):
+            NavigationLink(value: SeriesStackRoute(key: key)) { label() }.buttonStyle(.plain)
         }
     }
 
@@ -221,8 +233,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                                   number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil,
                                   caption: caption(item))
                     }
-                case .stack(let id, let name, let entries):
-                    stackLink(id) { StackTile(name: name, entries: entries, image: localCover) }
+                case .stack(let ref, let name, let entries):
+                    stackLink(ref) { StackTile(name: name, entries: entries, image: localCover) }
                 }
             }
             ForEach(section.missing) { book in
@@ -253,6 +265,9 @@ private struct SelectionMark: View {
 
 /// Opens one stack of your Library (StackView).
 struct StackRoute: Hashable { let id: UUID }
+
+/// Opens one series of your Library on its own, from its automatic stack (SeriesStackView).
+struct SeriesStackRoute: Hashable { let key: String }
 
 /// Where a book dropped on another goes: stacked with it, or just before or after it.
 enum BookDropIntent: Equatable { case stack, before, after }
@@ -711,6 +726,75 @@ struct BookcaseOptionsMenu: View {
                 .foregroundStyle(Theme.ink)
         }
         .accessibilityLabel("Sort and view")
+    }
+}
+
+/// Your whole Library's menu: how it's arranged (Arrange by, Stack series, the order inside
+/// each shelf) and covers or a list. Matches the website's Arrange menu.
+struct LibraryOptionsMenu: View {
+    @Binding var arrangement: LibraryArrangement
+    @Binding var layout: BookcaseLayout
+    /// Narrow to one status (nil = any).
+    @Binding var status: String?
+    /// Only books or only comics (nil = both); offered when the Library holds both.
+    var kind: Binding<BookcaseKind?>? = nil
+
+    private var narrowed: Bool { status != nil || kind?.wrappedValue != nil }
+
+    private var by: Binding<ArrangeBy> {
+        Binding(get: { arrangement.by },
+                set: { arrangement = LibraryArrangement(by: $0, order: arrangement.order, stackSeries: arrangement.stackSeries).normalized })
+    }
+
+    var body: some View {
+        Menu {
+            Section("Arrange by") {
+                Picker("Arrange by", selection: by) {
+                    ForEach(ArrangeBy.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+            Section {
+                Toggle(isOn: $arrangement.stackSeries) {
+                    Label("Stack series", systemImage: "square.stack")
+                }
+                // Submenus, so the menu stays short enough for a folded Duo.
+                if !arrangement.by.orders.isEmpty {
+                    Picker("Order inside", selection: $arrangement.order) {
+                        ForEach(arrangement.by.orders) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+            Picker("Show as", selection: $layout) {
+                Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
+                Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Section {
+                Picker("Status", selection: $status) {
+                    Text("Any status").tag(String?.none)
+                    ForEach(Bookcase.statusFilters, id: \.self) { s in
+                        Text(Bookcase.statusTitles[s] ?? s).tag(String?.some(s))
+                    }
+                }
+                .pickerStyle(.menu)
+                if let kind {
+                    Picker("Books and comics", selection: kind) {
+                        Text("Books and comics").tag(BookcaseKind?.none)
+                        ForEach(BookcaseKind.allCases) { Text("Only \($0.label.lowercased())").tag(BookcaseKind?.some($0)) }
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+        } label: {
+            Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                .foregroundStyle(Theme.ink)
+        }
+        .accessibilityLabel("Arrange and view")
+        .accessibilityValue(arrangement.summary)
     }
 }
 

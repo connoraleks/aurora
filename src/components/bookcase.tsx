@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrangeMenu } from "@/components/arrange-menu";
 import { BookMenu } from "@/components/book-menu";
 import {
   LibraryBook,
@@ -36,11 +37,13 @@ import {
   stackOrder,
   stackYears,
   type BookcaseKind,
+  type BookcaseSection,
   type BookcaseSort,
   type BookcaseStatus,
   type BookcaseView,
 } from "@/domain/bookcase";
-import { seriesOf, type MissingBook } from "@/domain/series-shelf";
+import { arrangedSections, type LibraryArrangement } from "@/domain/arrangement";
+import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
@@ -75,6 +78,8 @@ export function Bookcase({
   kind = null,
   offerKinds = false,
   collapsed,
+  arrangement,
+  seriesKey = null,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -110,35 +115,61 @@ export function Bookcase({
    * can be folded only when this is set.
    */
   collapsed?: readonly string[];
+  /**
+   * Your own Library: how the whole bookcase is arranged (Arrange by, Stack series, the order
+   * inside). `sort` then only applies to a custom shelf opened on its own.
+   */
+  arrangement?: LibraryArrangement;
+  /** One series opened on its own from its automatic stack (Stack series), in reading order. */
+  seriesKey?: string | null;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
-  const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; kind?: BookcaseKind | null }) =>
-    bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search?.query, status: search?.status, kind, own: menus, ...o });
+  const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; kind?: BookcaseKind | null }) => {
+    const shelf = "shelf" in o ? o.shelf : (selected?.id ?? null);
+    // Your whole Library goes by its arrangement, so a shelf's sort doesn't follow you back to it.
+    return bookcaseHref(base, { view, sort: menus && !shelf ? undefined : sort, query: search?.query, status: search?.status, kind, own: menus, ...o, shelf });
+  };
   const searching = !!search && (search.query !== "" || search.status != null);
   // Showing part of each section (a search, a status, or only books or comics): your own
   // order and stacks can't be edited from there.
   const filtering = searching || kind != null;
   const openStack = stackId && stacks?.[stackId] != null ? { id: stackId, name: stacks[stackId] } : null;
+  const openSeries =
+    seriesKey && !openStack && !selected ? (seriesShelves(entries, missing).series.find((s) => s.key === seriesKey) ?? null) : null;
+  // The whole Library, arranged your way (not one shelf, stack or series).
+  const arranged = menus && !selected && !openStack && !openSeries ? (arrangement ?? null) : null;
   // Fold sections on the whole Library; a search shows every match, folded or not.
-  const foldable = !!collapsed && sectionsFold({ shelf: !!selected, stack: !!openStack, searching });
+  const foldable = !!collapsed && sectionsFold({ shelf: !!selected, stack: !!openStack || !!openSeries, searching });
   const folded = new Set(collapsed);
 
+  /** The custom shelf a "My shelves" section shows. */
+  const shelfOf = (key: string) => (arranged?.by === "shelves" ? (collections.find((c) => `shelf-${c.id}` === key) ?? null) : null);
   // Custom order: drag a cover onto another in the same section (or shelf) to rearrange. A
   // search shows only part of a section, so its order can't be saved from there.
   const arrangeFor = (section: { key: string; entries: Entry[] }): Arrange | null =>
     openStack && menus
       ? { ids: section.entries.map((e) => e.id), shelfId: null, stackId: openStack.id }
-      : !menus || sort !== "custom" || filtering
+      : !menus || filtering
       ? null
       : selected
-        ? { ids: selected.entryIds.filter((id) => byId.has(id)), shelfId: selected.id }
-        : sectionTakesDrops(section.key)
-          ? { ids: section.entries.map((e) => e.id), shelfId: null }
-          : null;
-
-  const stacking = !!menus && !!stacks && !selected && !openStack && !filtering;
+        ? sort === "custom"
+          ? { ids: selected.entryIds.filter((id) => byId.has(id)), shelfId: selected.id }
+          : null
+        : (arranged ? arranged.order !== "mine" : sort !== "custom")
+          ? null
+          : sectionTakesDrops(section.key)
+            ? { ids: section.entries.map((e) => e.id), shelfId: null }
+            : shelfOf(section.key)
+              ? { ids: shelfOf(section.key)!.entryIds.filter((id) => byId.has(id)), shelfId: shelfOf(section.key)!.id }
+              : null;
+  const stacking = !!menus && !!stacks && !selected && !openStack && !openSeries && !filtering;
+  // Stack series also works on only your books or only your comics; a search shows every match.
+  const seriesStacking = !!arranged?.stackSeries && !searching;
   const stackHref = (id: string) => `${base}?stack=${id}${view !== "covers" ? `&view=${view}` : ""}`;
+  const seriesHref = (key: string) =>
+    `${base}?series=${encodeURIComponent(key)}${kind ? `&type=${kind}` : ""}${view !== "covers" ? `&view=${view}` : ""}`;
+  const tileHref = (stack: { id: string; series?: string }) => (stack.series ? seriesHref(stack.series) : stackHref(stack.id));
 
   const withMenu = (entry: Entry, child: React.ReactNode, arrange: Arrange | null) =>
     menus ? (
@@ -162,12 +193,21 @@ export function Bookcase({
       child
     );
 
-  const sections = openStack
+  const sections: BookcaseSection<Entry>[] = openStack
     ? [
         {
           key: `stack-${openStack.id}`,
           title: openStack.name,
           entries: stackOrder(entries.filter((e) => e.stack_id === openStack.id)),
+        },
+      ]
+    : openSeries
+    ? [
+        {
+          key: `series-${openSeries.key}`,
+          title: openSeries.name,
+          entries: openSeries.entries,
+          series: { summary: openSeries.summary, missing: openSeries.missing },
         },
       ]
     : selected
@@ -181,11 +221,14 @@ export function Bookcase({
           ),
         },
       ]
-    : bookcaseSections(entries, sort, missing);
+    : arranged
+      ? arrangedSections(entries, arranged, { missing, shelves: collections })
+      : bookcaseSections(entries, sort, missing);
 
   // Your own Library's status sections with stacks folded in: a stack shows once, in the
   // first section that has one of its books (the latest year), holding all of them.
-  const layout = stacking ? libraryLayout(sections, stacks!) : null;
+  // With Stack series, every series with two or more books on a shelf is one stack too.
+  const layout = stacking || seriesStacking ? libraryLayout(sections, stacking ? stacks! : {}, { stackSeries: seriesStacking }) : null;
   const itemsOf = (section: { key: string; entries: Entry[] }) =>
     layout?.[section.key]?.items ?? section.entries.map((entry) => ({ kind: "book" as const, entry }));
   // Inside an open stack: each book's number in the series, and the year it was read when
@@ -286,10 +329,18 @@ export function Bookcase({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="text-ink-faint">Sort</span>
-          <SortLinks current={sort} sorts={selected || menus ? SORTS : GENERAL_SORTS} hrefFor={(s) => href({ sort: s })} />
-        </div>
+        {arranged ? (
+          <ArrangeMenu arrangement={arranged} />
+        ) : openStack || openSeries ? (
+          <Link href={bookcaseHref(base, { view, kind, own: menus })} className="font-medium text-ink-muted transition-colors hover:text-ink">
+            ← Your library
+          </Link>
+        ) : (
+          <div className="flex items-center gap-2">
+            <span className="text-ink-faint">Sort</span>
+            <SortLinks current={sort} sorts={selected || menus ? SORTS : GENERAL_SORTS} hrefFor={(s) => href({ sort: s })} />
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {offerKinds && (
             <div role="group" aria-label="Books or comics" className="glass inline-flex rounded-full border border-line p-0.5">
@@ -343,7 +394,7 @@ export function Bookcase({
             <SectionFold
               sectionKey={section.key}
               title={section.title}
-              count={section.series ? section.series.summary : countLabel(section.entries.length, kind)}
+              count={section.count ?? (section.series ? section.series.summary : countLabel(section.entries.length, kind))}
               countMuted={!!section.series}
               foldable={foldable}
               initiallyCollapsed={folded.has(section.key)}
@@ -353,9 +404,13 @@ export function Bookcase({
                   {itemsOf(section).map((item) =>
                     item.kind === "stack" ? (
                       <li key={item.id}>
-                        <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
-                          <StackRow href={stackHref(item.id)} name={item.name} entries={item.entries} />
-                        </StackDropTarget>
+                        {item.series ? (
+                          <StackRow href={tileHref(item)} name={item.name} entries={item.entries} />
+                        ) : (
+                          <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+                            <StackRow href={tileHref(item)} name={item.name} entries={item.entries} />
+                          </StackDropTarget>
+                        )}
                       </li>
                     ) : (
                       <li key={item.entry.id}>
@@ -384,9 +439,13 @@ export function Bookcase({
                   {itemsOf(section).map((item) =>
                     item.kind === "stack" ? (
                       <li key={item.id}>
-                        <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
-                          <StackTile href={stackHref(item.id)} name={item.name} entries={item.entries} />
-                        </StackDropTarget>
+                        {item.series ? (
+                          <StackTile href={tileHref(item)} name={item.name} entries={item.entries} />
+                        ) : (
+                          <StackDropTarget stackId={item.id} memberId={item.entries[0].id}>
+                            <StackTile href={tileHref(item)} name={item.name} entries={item.entries} />
+                          </StackDropTarget>
+                        )}
                       </li>
                     ) : (
                       <li key={item.entry.id}>
@@ -411,7 +470,7 @@ export function Bookcase({
               {layout?.[section.key]?.elsewhere.map((stack) => (
                 <Link
                   key={stack.id}
-                  href={stackHref(stack.id)}
+                  href={tileHref(stack)}
                   className="mt-1 inline-flex items-start gap-2 self-start text-sm text-ink-muted transition-colors hover:text-ink"
                 >
                   <StackGlyph />

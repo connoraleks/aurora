@@ -212,11 +212,11 @@ final class BookcaseTests: XCTestCase {
         XCTAssertEqual(show("finished-2026"), ["Dune:3", "Solo"])
         XCTAssertEqual(show("finished-2025"), ["Other"])
         XCTAssertEqual(show("finished-2024"), [])
-        let away = Bookcase.StackElsewhere(id: s, name: "Dune", count: 1, home: "finished-2026")
+        let away = Bookcase.StackElsewhere(ref: .own(s), name: "Dune", count: 1, home: "finished-2026")
         XCTAssertEqual(layout["finished-2025"]?.elsewhere, [away])
         XCTAssertEqual(layout["finished-2024"]?.elsewhere, [away])
         XCTAssertEqual(sections.map(\.entries.count), [2, 2, 1])
-        XCTAssertEqual(Bookcase.elsewhereLabel(Bookcase.StackElsewhere(id: s, name: "Dune", count: 3, home: "finished-2026"), alone: false, homeTitle: "Read in 2026"),
+        XCTAssertEqual(Bookcase.elsewhereLabel(Bookcase.StackElsewhere(ref: .own(s), name: "Dune", count: 3, home: "finished-2026"), alone: false, homeTitle: "Read in 2026"),
                        "3 more in your “Dune” stack, under Read in 2026")
         XCTAssertEqual(Bookcase.elsewhereLabel(away, alone: true, homeTitle: "Read in 2026"), "1 book in your “Dune” stack, under Read in 2026")
         XCTAssertEqual(Bookcase.elsewhereLabel(away, alone: true, homeTitle: nil, kind: .comics), "1 comic in your “Dune” stack")
