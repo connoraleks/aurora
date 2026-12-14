@@ -1,6 +1,6 @@
 import { addDays, dayEffort, type DayActivity, type Streaks } from "./stats";
 
-/** The default daily target, in pages (a minute of listening counts as a page). */
+/** The default daily target, in pages (listening counts as the pages heard; see dayEffort). */
 export const DEFAULT_DAILY_GOAL = 20;
 export const DAILY_GOAL_MIN = 1;
 export const DAILY_GOAL_MAX = 500;

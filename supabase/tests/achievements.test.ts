@@ -107,6 +107,16 @@ describe("achievements", () => {
     expect(Number(rows.read_and_listen.value)).toBe(1);
   });
 
+  it("closes the daily ring by the pages listened, not by minutes", async () => {
+    const ears = await db.createUser("ach-ears@example.com");
+    // 10 hours for a 300-page book: 5% is 30 minutes but only 15 pages; 10% is 30 pages.
+    const audio = await addBook(ears, "Long Listen", { pages: 300, format: "audiobook", seconds: 36_000 });
+    await log(ears, audio, 5, daysAgo(2), "audiobook");
+    await log(ears, audio, 15, daysAgo(1), "audiobook");
+    const [{ v }] = await db.admin<{ v: string }>("select app.achievement_values($1, 'UTC') ->> 'ring_closer' as v", [ears]);
+    expect(Number(v)).toBe(1); // 30 pages closes the 20-page ring; 15 pages (half an hour) doesn't
+  });
+
   it("caps a single day's credit from one book and keeps hidden ones hidden until earned", async () => {
     const big = await addBook(listener, "Big Book", { pages: 1000 });
     await log(listener, big, 100, daysAgo(3, 2)); // 0 to 100% in one tap at 2 am UTC

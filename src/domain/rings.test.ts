@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dailyRings, nextMilestone } from "./rings";
 
-const day = (date: string, pages = 0, seconds = 0) => ({ date, pages, seconds, percent: 0 });
+const day = (date: string, pages = 0, seconds = 0, listenedPages = 0) => ({ date, pages, seconds, listenedPages, percent: 0 });
 
 describe("nextMilestone", () => {
   it("steps through milestones, then repeats the last one", () => {
@@ -18,17 +18,17 @@ describe("dailyRings", () => {
   const week = [
     day("2026-12-04", 10),
     day("2026-12-05"),
-    day("2026-12-06", 0, 600),
+    day("2026-12-06", 0, 600, 5),
     day("2026-12-07"),
     day("2026-12-08", 5),
     day("2026-12-09", 30),
-    day(today, 12, 120),
+    day(today, 12, 120, 3),
   ];
 
-  it("counts today's pages with listening minutes as pages", () => {
+  it("counts today's pages plus the pages listened, not minutes", () => {
     const [todayRing] = dailyRings(week, today, { current: 3, longest: 5, atRisk: false });
-    expect(todayRing).toMatchObject({ key: "today", value: 14, target: 20, closed: false, caption: "14 of 20 pages" });
-    expect(todayRing.fraction).toBeCloseTo(0.7);
+    expect(todayRing).toMatchObject({ key: "today", value: 15, target: 20, closed: false, caption: "15 of 20 pages" });
+    expect(todayRing.fraction).toBeCloseTo(0.75);
   });
 
   it("closes the week ring at five reading days and fills the streak toward its milestone", () => {

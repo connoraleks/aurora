@@ -23,7 +23,7 @@ export function DailyGoalForm({ current }: { current: number }) {
           defaultValue={current}
           className="w-20"
         />
-        <span>pages (a minute of listening counts as a page)</span>
+        <span>pages (listening counts as the pages you heard)</span>
         <Button type="submit" size="sm" variant="secondary" disabled={pending}>
           {pending ? "Saving…" : "Save"}
         </Button>

@@ -35,6 +35,7 @@ enum WidgetSync {
                 format: entry.format,
                 totalPages: entry.totalPages,
                 totalSeconds: entry.totalSeconds,
+                pageCount: entry.totalPages ?? entry.book.pageCount,
                 tint: tint,
                 spineTint: spineTint
             ))
@@ -56,7 +57,9 @@ enum WidgetSync {
             finished.append(.init(title: entry.book.title, tint: await spineTint(for: entry, source: entry.coverUrl, coverFile: nil)))
         }
         var snapshot = WidgetSnapshot(reading: books, goal: goal, streak: streak, updatedAt: Date(), rings: rings, finished: finished)
-        snapshot.days = stats?.lastSevenDays.map { .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent) }
+        snapshot.days = stats?.lastSevenDays.map {
+            .init(date: $0.date, pages: $0.pages, seconds: $0.seconds, percent: $0.percent, listenedPages: $0.listenedPages)
+        }
         // Keep a recent widget log's Undo on the widget.
         if let last = WidgetStore.read()?.lastLog, Date().timeIntervalSince(last.at) < WidgetActions.undoWindow {
             snapshot.lastLog = last
