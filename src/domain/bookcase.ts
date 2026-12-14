@@ -18,6 +18,8 @@ export interface BookcaseEntry {
   progress_percent?: number | null;
   /** The reader's own place for it within its Library section (0 = not placed: newest first). */
   library_position?: number | null;
+  /** The reader's own place for it on the one Read shelf of "Arrange by Status" (0 = not placed). */
+  read_position?: number | null;
   /** The stack it's grouped into in the reader's Library, if any. */
   stack_id?: string | null;
   /** The reader's own place for it inside its stack (0 = not placed: see stackOrder). */
@@ -74,6 +76,15 @@ export function parseSort(value: unknown, arrangeable = false): BookcaseSort {
 /** Your own order within a Library section: placed books by place, the rest keep `list`'s order (stable). */
 export function byLibraryOrder<T extends { library_position?: number | null }>(list: readonly T[]): T[] {
   return [...list].sort((a, b) => (a.library_position ?? 0) - (b.library_position ?? 0));
+}
+
+/**
+ * Your own order of the one Read shelf ("Arrange by Status"): the books you haven't placed
+ * keep `list`'s order (most recently finished first) ahead of the ones you have, so the shelf
+ * reads by date read until you move a book and a book you just finished lands on top.
+ */
+export function byReadOrder<T extends { read_position?: number | null }>(list: readonly T[]): T[] {
+  return [...list].sort((a, b) => (a.read_position ?? 0) - (b.read_position ?? 0));
 }
 
 /**

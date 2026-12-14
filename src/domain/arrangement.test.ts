@@ -20,7 +20,7 @@ type Entry = BookcaseEntry & { id: string };
 
 const book = (
   id: string,
-  over: Partial<Pick<Entry, "status" | "rating" | "finished_on" | "updated_at" | "library_position" | "stack_id">> & {
+  over: Partial<Pick<Entry, "status" | "rating" | "finished_on" | "updated_at" | "library_position" | "read_position" | "stack_id">> & {
     author?: string;
     series?: [string, number];
     /** The reader's own genre for the copy. */
@@ -36,6 +36,7 @@ const book = (
   finished_on: over.finished_on ?? null,
   updated_at: over.updated_at ?? "2026-01-01T00:00:00Z",
   library_position: over.library_position ?? 0,
+  read_position: over.read_position ?? 0,
   stack_id: over.stack_id ?? null,
   genre: over.genre ?? null,
   book: {
@@ -77,7 +78,7 @@ describe("the arrangement setting", () => {
     expect(ordersFor("year")).toContain("mine");
     expect(ordersFor("shelves")).toContain("mine");
     expect(ordersFor("author")).not.toContain("mine");
-    expect(ordersFor("status")).not.toContain("mine");
+    expect(ordersFor("status")).toContain("mine");
     expect(ordersFor("genre")).not.toContain("mine");
     expect(ordersFor("series")).toEqual([]);
     expect(normalizeArrangement(by("author", "mine"))).toEqual(by("author", "recent"));
@@ -85,7 +86,7 @@ describe("the arrangement setting", () => {
   });
 
   it("turns each old sort into the arrangement that shows the same thing", () => {
-    expect(arrangementFromSort("custom")).toEqual(DEFAULT_ARRANGEMENT);
+    expect(arrangementFromSort("custom")).toEqual(by("year", "mine"));
     expect(arrangementFromSort("recent")).toEqual(by("year", "recent"));
     expect(arrangementFromSort("finished")).toEqual(by("year", "recent"));
     expect(arrangementFromSort("title")).toEqual(by("status", "title"));
@@ -132,6 +133,28 @@ describe("arrangedSections", () => {
     ]);
     // Recently updated leads with the latest finish.
     expect(shape(arrangedSections(library, by("status", "recent")))[1]).toBe("finished: b26 a26 z25 y25");
+  });
+
+  it("starts by status, Read by date read until you move a book", () => {
+    expect(DEFAULT_ARRANGEMENT).toEqual(by("status", "mine"));
+    // Your places within a year (library_position) don't shuffle the one Read shelf.
+    expect(shape(arrangedSections(library, DEFAULT_ARRANGEMENT))).toEqual([
+      "reading: now",
+      "finished: b26 a26 z25 y25",
+      "want_to_read: next",
+    ]);
+    // Moved books keep their place (read_position); one finished since lands on top.
+    const moved = [
+      book("b26", { finished_on: "2026-03-01", read_position: 2 }),
+      book("a26", { finished_on: "2026-01-01", read_position: 3 }),
+      book("y25", { finished_on: "2025-02-01", read_position: 1 }),
+      book("new", { finished_on: "2026-12-01" }),
+      book("undated", { finished_on: null }),
+    ];
+    expect(shape(arrangedSections(moved, DEFAULT_ARRANGEMENT))).toEqual(["finished: new undated y25 b26 a26"]);
+    // The other shelves keep your own order within them.
+    const reading = [book("r1", { status: "reading", library_position: 2 }), book("r2", { status: "reading", library_position: 1 })];
+    expect(shape(arrangedSections(reading, DEFAULT_ARRANGEMENT))).toEqual(["reading: r2 r1"]);
   });
 
   const series = [

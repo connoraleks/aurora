@@ -46,11 +46,11 @@ final class ArrangementTests: XCTestCase {
         XCTAssertTrue(ArrangeBy.year.orders.contains(.mine))
         XCTAssertTrue(ArrangeBy.shelves.orders.contains(.mine))
         XCTAssertFalse(ArrangeBy.author.orders.contains(.mine))
-        XCTAssertFalse(ArrangeBy.status.orders.contains(.mine))
+        XCTAssertTrue(ArrangeBy.status.orders.contains(.mine))
         XCTAssertFalse(ArrangeBy.genre.orders.contains(.mine))
         XCTAssertEqual(ArrangeBy.series.orders, [])
         XCTAssertEqual(LibraryArrangement(by: .author, order: .mine).normalized, LibraryArrangement(by: .author, order: .recent))
-        XCTAssertEqual(LibraryArrangement(sort: .custom), LibraryArrangement())
+        XCTAssertEqual(LibraryArrangement(sort: .custom), LibraryArrangement(by: .year, order: .mine))
         XCTAssertEqual(LibraryArrangement(sort: .finished), LibraryArrangement(by: .year, order: .recent))
         XCTAssertEqual(LibraryArrangement(sort: .title), LibraryArrangement(by: .status, order: .title))
         XCTAssertEqual(LibraryArrangement(sort: .rating), LibraryArrangement(by: .status, order: .rating))
@@ -76,8 +76,16 @@ final class ArrangementTests: XCTestCase {
         let library = [now, b26, a26, z25, y25, next]
 
         // By year in your own order is the Library's custom order.
-        XCTAssertEqual(shape(Bookcase.arrangedSections(library, LibraryArrangement(), libraryOrder: [a26.id: 1, b26.id: 2])),
+        XCTAssertEqual(shape(Bookcase.arrangedSections(library, LibraryArrangement(by: .year, order: .mine), libraryOrder: [a26.id: 1, b26.id: 2])),
                        ["reading: now", "finished-2026: a26 b26", "finished-2025: z25 y25", "want_to_read: next"])
+        // A Library starts by status, Read by date read until you move a book: your places
+        // within a year don't shuffle the one Read shelf, your places on it do, and a book
+        // you haven't placed (just finished) comes first.
+        XCTAssertEqual(LibraryArrangement(), LibraryArrangement(by: .status, order: .mine))
+        XCTAssertEqual(shape(Bookcase.arrangedSections(library, LibraryArrangement(), libraryOrder: [a26.id: 1, b26.id: 2])),
+                       ["reading: now", "finished: b26 a26 z25 y25", "want_to_read: next"])
+        XCTAssertEqual(shape(Bookcase.arrangedSections(library, LibraryArrangement(), readOrder: [y25.id: 1, b26.id: 2, a26.id: 3]))[1],
+                       "finished: z25 y25 b26 a26")
         XCTAssertEqual(shape(Bookcase.arrangedSections(library, LibraryArrangement(by: .year, order: .recent)))[1], "finished-2026: b26 a26")
         XCTAssertEqual(shape(Bookcase.arrangedSections(library, LibraryArrangement(by: .year, order: .rating)))[2], "finished-2025: y25 z25")
         // By status keeps Read as one shelf.

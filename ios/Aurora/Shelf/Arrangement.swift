@@ -22,18 +22,19 @@ enum ArrangeBy: String, CaseIterable, Identifiable {
     }
 
     /// The orders an arrangement offers. Your own order lives inside a Library section (a
-    /// status, Read books by year) or a custom shelf, so only those arrangements have it.
-    /// Series shelves are always in reading order.
+    /// status, Read books by year or as one shelf) or a custom shelf, so only those
+    /// arrangements have it. Series shelves are always in reading order.
     var orders: [InsideOrder] {
         switch self {
         case .series: return []
-        case .year, .shelves: return InsideOrder.allCases
-        case .status, .author, .genre: return InsideOrder.allCases.filter { $0 != .mine }
+        case .year, .status, .shelves: return InsideOrder.allCases
+        case .author, .genre: return InsideOrder.allCases.filter { $0 != .mine }
         }
     }
 }
 
-/// The order of the books inside each shelf. `mine` is your own drag-and-drop order.
+/// The order of the books inside each shelf. `mine` is your own drag-and-drop order: until you
+/// move a book, Read books go by when you finished them and the rest by latest change.
 enum InsideOrder: String, CaseIterable, Identifiable {
     case mine, recent, title, rating
     var id: String { rawValue }
@@ -48,8 +49,9 @@ enum InsideOrder: String, CaseIterable, Identifiable {
     }
 }
 
+/// A Library starts as one shelf per status, Read books by date read until you move one.
 struct LibraryArrangement: Equatable {
-    var by: ArrangeBy = .year
+    var by: ArrangeBy = .status
     var order: InsideOrder = .mine
     /// Every series with two or more books on a shelf shows as one stack.
     var stackSeries = false
@@ -77,7 +79,7 @@ struct LibraryArrangement: Equatable {
         }
     }
 
-    init(by: ArrangeBy = .year, order: InsideOrder = .mine, stackSeries: Bool = false) {
+    init(by: ArrangeBy = .status, order: InsideOrder = .mine, stackSeries: Bool = false) {
         self.by = by
         self.order = order
         self.stackSeries = stackSeries
@@ -150,7 +152,8 @@ extension Bookcase {
     /// its own shelf: what you arrange by is how the books you've READ are cut, so the books
     /// you only want to read never mix in with them.
     /// - year: Read in each year (newest first).
-    /// - status: Read as one shelf.
+    /// - status: Read as one shelf; in your own order it goes by date read until you move a
+    ///   book (`readOrder`: the book's read_position, apart from its place within a year).
     /// - series: a shelf per series in reading order, or with `stackSeries` one "Series" shelf
     ///   whose series each show as a stack (see libraryLayout); then the books in no series.
     ///   A series shelf's "2 of 5 read · Next up" line and "+ Add" slots still count every
@@ -161,11 +164,12 @@ extension Bookcase {
     /// - shelves: your custom shelves in your order, each with every book you put on it
     ///   whatever its status (a book on two shelves shows on both); the status shelves then
     ///   hold only the books on no shelf.
-    /// `libraryOrder` is your own place for books within a Library section; `shelves` your
-    /// custom shelves with their books in your order. Mirrors arrangedSections in
+    /// `libraryOrder` is your own place for books within a Library section, `readOrder` on the
+    /// one Read shelf; `shelves` your custom shelves with their books in your order. Mirrors arrangedSections in
     /// src/domain/arrangement.ts.
     static func arrangedSections<T: BookcaseItem>(_ entries: [T], _ arrangement: LibraryArrangement,
                                                   missing: [String: [MissingSeriesBook]] = [:], libraryOrder: [UUID: Int] = [:],
+                                                  readOrder: [UUID: Int] = [:],
                                                   shelves: [(id: UUID, name: String, entryIds: [UUID])] = []) -> [Section<T>] {
         let a = arrangement.normalized
         let read = entries.filter { $0.status == "finished" }
@@ -185,6 +189,11 @@ extension Bookcase {
             guard a.order != .recent else { return byYear }
             return byYear.map { Section(id: $0.id, title: $0.title, entries: inOrder($0.entries, a.order)) }
         case .status:
+            if a.order == .mine {
+                // Unplaced books first, most recently finished first; then the ones you moved.
+                let shelf = inLibraryOrder(sort(read, by: .finished), readOrder)
+                return around(shelf.isEmpty ? [] : [Section(id: "finished", title: statusTitles["finished"] ?? "Read", entries: shelf)])
+            }
             return ["reading", "finished", "want_to_read", "did_not_finish"]
                 .map { status in Section(id: status, title: statusTitles[status] ?? status, entries: inOrder(entries.filter { $0.status == status }, a.order)) }
                 .filter { !$0.entries.isEmpty }

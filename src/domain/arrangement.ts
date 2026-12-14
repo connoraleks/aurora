@@ -10,6 +10,7 @@
 import {
   bookcaseSections,
   byLibraryOrder,
+  byReadOrder,
   sortEntries,
   STATUS_TITLES,
   type BookcaseEntry,
@@ -32,7 +33,10 @@ export const ARRANGE_LABELS: Record<ArrangeBy, string> = {
   shelves: "My shelves",
 };
 
-/** The order of the books inside each shelf. "mine" is your own drag-and-drop order. */
+/**
+ * The order of the books inside each shelf. "mine" is your own drag-and-drop order: until you
+ * move a book, Read books go by when you finished them and the rest by latest change.
+ */
 export const INSIDE_ORDERS = ["mine", "recent", "title", "rating"] as const;
 export type InsideOrder = (typeof INSIDE_ORDERS)[number];
 
@@ -50,16 +54,17 @@ export interface LibraryArrangement {
   stackSeries: boolean;
 }
 
-export const DEFAULT_ARRANGEMENT: LibraryArrangement = { by: "year", order: "mine", stackSeries: false };
+/** How a Library starts: one shelf per status, Read books by date read until you move one. */
+export const DEFAULT_ARRANGEMENT: LibraryArrangement = { by: "status", order: "mine", stackSeries: false };
 
 /**
  * The orders an arrangement offers. Your own order lives inside a Library section (a status,
- * Read books by year) or a custom shelf, so only those arrangements have it. Series shelves
- * are always in reading order.
+ * Read books by year or as one shelf) or a custom shelf, so only those arrangements have it.
+ * Series shelves are always in reading order.
  */
 export function ordersFor(by: ArrangeBy): readonly InsideOrder[] {
   if (by === "series") return [];
-  return by === "year" || by === "shelves" ? INSIDE_ORDERS : INSIDE_ORDERS.filter((o) => o !== "mine");
+  return by === "year" || by === "status" || by === "shelves" ? INSIDE_ORDERS : INSIDE_ORDERS.filter((o) => o !== "mine");
 }
 
 /** The arrangement with an order it offers (falling back to its first), so stale choices still work. */
@@ -159,7 +164,8 @@ function statusShelf<T extends BookcaseEntry>(entries: readonly T[], status: Boo
  * its own shelf: what you arrange by is how the books you've READ are cut, so the books you
  * only want to read never mix in with them.
  * - year: Read in each year (newest first).
- * - status: Read as one shelf.
+ * - status: Read as one shelf; in your own order it goes by date read until you move a book
+ *   (byReadOrder; the place is the book's read_position, apart from its place within a year).
  * - series: a shelf per series in reading order, or with `stackSeries` one "Series" shelf whose
  *   series each show as a stack (see libraryLayout); then the books in no series. A series
  *   shelf's "2 of 5 read · Next up" line and "+ Add" slots still count every book of the
@@ -195,6 +201,10 @@ export function arrangedSections<T extends BookcaseEntry & { id: string }>(
       return order === "recent" ? sections : sections.map((s) => ({ ...s, entries: sortEntries(s.entries, order) }));
     }
     case "status": {
+      if (order === "mine") {
+        const shelf = byReadOrder(sortEntries(read, "finished"));
+        return around(shelf.length > 0 ? [{ key: "finished", title: STATUS_TITLES.finished, entries: shelf }] : []);
+      }
       const statuses: BookcaseStatus[] = ["reading", "finished", "want_to_read", "did_not_finish"];
       return statuses
         .map((status) => ({ key: status, title: STATUS_TITLES[status], entries: inOrder(entries.filter((e) => e.status === status), order) }))

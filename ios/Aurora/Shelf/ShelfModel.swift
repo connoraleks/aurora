@@ -15,6 +15,8 @@ final class ShelfModel {
     private(set) var avatarUrl: String?
     /// Your own order within each Library section: entry id -> place (unplaced books absent).
     private(set) var libraryOrder: [UUID: Int] = [:]
+    /// Your own places on the one Read shelf of "Arrange by Status" (placed books only).
+    private(set) var readOrder: [UUID: Int] = [:]
     /// Your stacks (books grouped like iPhone folders): names by id, and each stacked book's stack.
     private(set) var stackNames: [UUID: String] = [:]
     private(set) var stackOf: [UUID: UUID] = [:]
@@ -70,6 +72,7 @@ final class ShelfModel {
         async let profile = api.myProfile()
         async let collections = api.myCollections()
         async let order = api.libraryOrder()
+        async let read = api.readOrder()
         async let stacks = api.stacks()
 
         let loaded: (entries: [ShelfEntry], me: ProfileSummary?)?
@@ -83,6 +86,7 @@ final class ShelfModel {
         // Before the custom shelves, Library order or stacks migrations these fail; carry on without.
         let freshCollections = try? await collections
         let freshOrder = try? await order
+        let freshRead = try? await read
         let freshStacks = try? await stacks
         // A newer load, or a change shown ahead of its save, is in charge now.
         guard generation == loadGeneration else {
@@ -103,6 +107,7 @@ final class ShelfModel {
         error = failure
         self.collections = freshCollections ?? self.collections
         libraryOrder = freshOrder ?? libraryOrder
+        readOrder = freshRead ?? readOrder
         if let freshStacks {
             stackNames = freshStacks.names
             stackOf = freshStacks.stackOf
@@ -148,6 +153,7 @@ final class ShelfModel {
         var displayName: String?
         var avatarUrl: String?
         var libraryOrder: [UUID: Int]?
+        var readOrder: [UUID: Int]?
         var stackNames: [UUID: String]?
         var stackOf: [UUID: UUID]?
         var stackOrder: [UUID: Int]?
@@ -173,6 +179,7 @@ final class ShelfModel {
         displayName = snapshot.displayName
         avatarUrl = snapshot.avatarUrl
         libraryOrder = snapshot.libraryOrder ?? [:]
+        readOrder = snapshot.readOrder ?? [:]
         stackNames = snapshot.stackNames ?? [:]
         stackOf = snapshot.stackOf ?? [:]
         stackOrder = snapshot.stackOrder ?? [:]
@@ -180,7 +187,7 @@ final class ShelfModel {
 
     private func saveSnapshot() {
         guard let url = snapshotURL else { return }
-        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, stackNames: stackNames, stackOf: stackOf, stackOrder: stackOrder)
+        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, readOrder: readOrder, stackNames: stackNames, stackOf: stackOf, stackOrder: stackOrder)
         Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
             try? FileManager.default.createDirectory(at: Self.snapshotDirectory, withIntermediateDirectories: true)
@@ -227,6 +234,7 @@ final class ShelfModel {
         for i in entries.indices where moving.contains(entries[i].id) && entries[i].status != status {
             entries[i].status = status
             libraryOrder[entries[i].id] = nil
+            readOrder[entries[i].id] = nil
             changed.insert(entries[i].id)
             if status == "reading" { entries[i].lastActiveAt = now }
         }
@@ -264,7 +272,10 @@ final class ShelfModel {
         let gone = Set(ids)
         entries.removeAll { gone.contains($0.id) }
         leaveStacks(gone)
-        for id in gone { libraryOrder[id] = nil }
+        for id in gone {
+            libraryOrder[id] = nil
+            readOrder[id] = nil
+        }
         collections = collections.map { c in
             ShelfCollection(id: c.id, name: c.name, description: c.description, entryIds: c.entryIds.filter { !gone.contains($0) })
         }
@@ -324,6 +335,12 @@ final class ShelfModel {
            let i = entries.firstIndex(where: { $0.id == first }), entries[i].status == "reading" {
             entries[i].lastActiveAt = ISO8601DateFormatter().string(from: Date())
         }
+        saveSnapshot()
+    }
+
+    /// Shows the Read shelf's new order at once (saved separately): places 1, 2, 3…
+    func setReadOrder(_ ids: [UUID]) {
+        for (i, id) in ids.enumerated() { readOrder[id] = i + 1 }
         saveSnapshot()
     }
 

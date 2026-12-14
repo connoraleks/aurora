@@ -208,6 +208,28 @@ extension AuroraAPI {
         return Dictionary(rows.map { ($0.id, $0.library_position) }, uniquingKeysWith: { a, _ in a })
     }
 
+    /// Your own order of the one Read shelf ("Arrange by Status"): entry id -> place, for placed
+    /// books only. Separate from the shelf query so the shelf still loads before the column
+    /// is deployed.
+    func readOrder() async throws -> [UUID: Int] {
+        struct Row: Decodable { let id: UUID; let read_position: Int }
+        let userId = try await currentUserId()
+        let rows: [Row] = try await client
+            .from("user_books")
+            .select("id, read_position")
+            .eq("user_id", value: userId.uuidString)
+            .gt("read_position", value: 0)
+            .execute()
+            .value
+        return Dictionary(rows.map { ($0.id, $0.read_position) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Saves your order of the Read shelf (rpc reorder_read_shelf).
+    func reorderReadShelf(entryIds: [UUID]) async throws {
+        struct Params: Encodable { let p_entries: [UUID] }
+        try await client.rpc("reorder_read_shelf", params: Params(p_entries: entryIds)).execute()
+    }
+
     /// Saves your order of the books in one Library section (rpc reorder_library).
     func reorderLibrary(entryIds: [UUID]) async throws {
         struct Params: Encodable { let p_entries: [UUID] }

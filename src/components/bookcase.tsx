@@ -170,7 +170,7 @@ export function Bookcase({
         : (arranged ? arranged.order !== "mine" : sort !== "custom")
           ? null
           : sectionTakesDrops(section.key)
-            ? { ids: section.entries.map((e) => e.id), shelfId: null }
+            ? { ids: section.entries.map((e) => e.id), shelfId: null, readShelf: section.key === "finished" }
             : shelfOf(section.key)
               ? { ids: shelfOf(section.key)!.entryIds.filter((id) => byId.has(id)), shelfId: shelfOf(section.key)!.id }
               : null;

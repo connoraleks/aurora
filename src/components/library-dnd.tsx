@@ -6,6 +6,7 @@ import {
   moveBooksAction,
   removeBooksAction,
   reorderLibraryAction,
+  reorderReadShelfAction,
   reorderShelfBooksAction,
   reorderShelvesAction,
   reorderStackAction,
@@ -235,6 +236,8 @@ export interface Arrange {
   shelfId: string | null;
   /** The open stack being arranged. */
   stackId?: string | null;
+  /** The one Read shelf of "Arrange by Status": its order is saved apart from the year shelves'. */
+  readShelf?: boolean;
 }
 
 /** Whether two books can be stacked: they share a status (Read books can be from different years). */
@@ -345,7 +348,9 @@ export function LibraryBook({
             ? await reorderShelfBooksAction(form({ shelfId: arrange.shelfId, entryIds: JSON.stringify(next) }))
             : arrange.stackId
               ? await reorderStackAction(form({ stackId: arrange.stackId, entryIds: JSON.stringify(next) }))
-              : await reorderLibraryAction(form({ entryIds: JSON.stringify(next) }));
+              : arrange.readShelf
+                ? await reorderReadShelfAction(form({ entryIds: JSON.stringify(next) }))
+                : await reorderLibraryAction(form({ entryIds: JSON.stringify(next) }));
           if (!ok) lib.toast("Couldn't save that order. Try again.");
         });
       }}
