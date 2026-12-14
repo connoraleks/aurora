@@ -102,6 +102,9 @@ export function AccountOptionsMenu({ email }: { email: string | null }) {
           <Link role="menuitem" href="/whats-new" className={itemClass}>
             What&apos;s new
           </Link>
+          <Link role="menuitem" href="/settings#feedback" className={itemClass}>
+            Send feedback
+          </Link>
           <form action="/auth/sign-out" method="post" className="mt-1 border-t border-line pt-1">
             <button role="menuitem" type="submit" className={itemClass}>
               Sign out

@@ -30,6 +30,11 @@ struct PersonView: View {
     @State private var challenging = false
 
     var body: some View {
+        screenBody
+            .usageScreen("Profile")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         ScrollView {
             if let page {
                 content(page)

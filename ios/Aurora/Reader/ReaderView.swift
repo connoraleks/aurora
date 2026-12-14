@@ -42,6 +42,12 @@ struct ReaderView: View {
     }
 
     var body: some View {
+        screenBody
+            .usageScreen("Reader")
+            .onAppear { UsageStats.send(.readerOpened) }
+    }
+
+    @ViewBuilder private var screenBody: some View {
         ZStack {
             // The Save Quote sheet hangs here, off the long chain of modifiers below.
             pageBackground.ignoresSafeArea().modifier(ReaderQuoteSheets(model: model))

@@ -90,6 +90,11 @@ struct ShelfView: View {
     }
 
     var body: some View {
+        screenBody
+            .usageScreen("Library")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

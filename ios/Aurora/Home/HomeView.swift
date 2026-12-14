@@ -33,6 +33,11 @@ struct HomeView: View {
     }
 
     var body: some View {
+        screenBody
+            .usageScreen("Home")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {

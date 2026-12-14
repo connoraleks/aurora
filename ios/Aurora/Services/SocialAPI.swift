@@ -1460,7 +1460,9 @@ extension AuroraAPI {
 
     func redeemInvite(code: String) async throws -> UUID {
         struct Params: Encodable { let p_code: String }
-        return try await client.rpc("redeem_club_invite", params: Params(p_code: code)).execute().value
+        let clubId: UUID = try await client.rpc("redeem_club_invite", params: Params(p_code: code)).execute().value
+        UsageStats.send(.clubJoined, ["Club.via": "invite link"])
+        return clubId
     }
 
     struct ClubDetail {
@@ -1685,6 +1687,7 @@ extension AuroraAPI {
             .value
         guard let entry = existing.first else {
             try await shelve(bookId: bookId, status: status, pages: pages)
+            UsageStats.send(.bookAdded, ["Book.status": status])
             return .added(bookId)
         }
         if entry.status == status { return .alreadyThere(bookId, status: status) }

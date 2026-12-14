@@ -43,3 +43,14 @@ export async function resolveOperatorReportAction(formData: FormData) {
   }
   revalidatePath("/reports");
 }
+
+/** Mark a feedback note handled, or open again. The database checks the operator. */
+export async function markFeedbackAction(formData: FormData) {
+  const { feedbackId, handled } = z
+    .object({ feedbackId: z.uuid(), handled: z.enum(["yes", "no"]) })
+    .parse(Object.fromEntries(formData));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("operator_mark_feedback", { p_feedback: feedbackId, p_handled: handled === "yes" });
+  if (error) throw new Error("Couldn't update that note.");
+  revalidatePath("/reports");
+}

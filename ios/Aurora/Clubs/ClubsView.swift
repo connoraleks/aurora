@@ -17,6 +17,11 @@ struct ClubsView: View {
     @Environment(NotificationsModel.self) private var notifications: NotificationsModel?
 
     var body: some View {
+        screenBody
+            .usageScreen("Clubs")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {

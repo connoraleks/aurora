@@ -12,6 +12,7 @@ import { getBookChapters } from "@/lib/data";
 import { addComicIssue, catchUpSeries } from "@/lib/comics";
 import { MetronError } from "@/lib/metron";
 import { createClient } from "@/lib/supabase/server";
+import { trackUsage } from "@/lib/usage-stats";
 
 export interface FormState {
   error?: string;
@@ -228,6 +229,7 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
   }
   revalidatePath("/shelf");
   revalidatePath("/home");
+  await trackUsage("Book.added", { "Book.status": place.data.status ?? "want_to_read" });
   redirect(was ? `/books/${bookId}?was=${was}` : `/books/${bookId}`);
 }
 
@@ -397,6 +399,7 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
   revalidatePath("/home");
+  await trackUsage("Progress.logged", { "Progress.format": format, "Progress.mode": mode, "Progress.finished": String(entry.percent >= 100) });
   if (entry.percent >= 100) return { ok: "Finished! Nice work." };
   return { ok: `Saved: ${Math.floor(entry.percent)}%${chapterLabel ? `, ${chapterLabel}` : ""}.` };
 }

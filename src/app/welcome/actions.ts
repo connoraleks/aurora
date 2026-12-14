@@ -6,6 +6,7 @@ import { z } from "zod";
 import { displayNameSchema, usernameSchema } from "@/domain/usernames";
 import { safeNextPath } from "@/lib/safe-next";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { trackUsage } from "@/lib/usage-stats";
 
 export interface WelcomeState {
   error?: string;
@@ -35,5 +36,6 @@ export async function completeProfileAction(_prev: WelcomeState, formData: FormD
   // The browser still remembers "/home sends you to /welcome" from a moment ago. Without
   // clearing that, it bounced between the two pages until a reload.
   revalidatePath("/", "layout");
+  await trackUsage("Onboarding.finished");
   redirect(safeNextPath(String(formData.get("next") ?? "")));
 }

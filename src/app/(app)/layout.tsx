@@ -13,15 +13,19 @@ import { getMyProfile, getMySettings } from "@/lib/data";
 import { NotificationBadgesProvider, NotificationBell } from "@/components/notification-badges";
 import { getNotificationBadges, getNotifySettings } from "@/lib/notifications";
 import { StickyHeader } from "@/components/sticky-header";
+import { UsageStats } from "@/components/usage-stats";
+import { getViewer } from "@/lib/supabase/server";
+import { hashUser, usageStatsAppId } from "@/lib/usage-stats";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // In parallel: these were two back-to-back trips to the database on every page.
-  const [profile, settings, badges, notify] = await Promise.all([
+  const [profile, settings, badges, notify, viewer] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getNotificationBadges(),
     getNotifySettings(),
+    getViewer(),
   ]);
   if (!profile) redirect("/sign-in");
   if (!profile.onboarded_at) redirect("/welcome");
@@ -34,6 +38,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       style={{ "--backdrop-scale": backdropScale(settings) } as CSSProperties}
     >
       <TimeZoneSync saved={notify.time_zone} />
+      {viewer && usageStatsAppId() && (
+        <UsageStats appId={usageStatsAppId()} clientUser={hashUser(viewer.id)} testMode={process.env.VERCEL_ENV !== "production"} />
+      )}
       <AchievementUnlocks />
       <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />

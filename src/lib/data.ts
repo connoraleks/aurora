@@ -1311,6 +1311,28 @@ export async function getOperatorReports(): Promise<OperatorReport[] | null> {
   return (data ?? []) as OperatorReport[];
 }
 
+export interface OperatorFeedback {
+  id: string;
+  body: string;
+  platform: "web" | "ios";
+  screen: string | null;
+  app_version: string | null;
+  device: string | null;
+  source: "app" | "testflight";
+  created_at: string;
+  handled_at: string | null;
+  sender_name: string | null;
+  sender_username: string | null;
+}
+
+/** In-app feedback for the people who run Book Worms; null for everyone else. */
+export async function getOperatorFeedback(): Promise<OperatorFeedback[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("operator_feedback", { p_limit: 200 });
+  if (error) return null;
+  return (data ?? []) as OperatorFeedback[];
+}
+
 export async function countOperatorOpenReports(): Promise<number> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("operator_open_report_count");
