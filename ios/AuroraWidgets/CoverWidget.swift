@@ -109,13 +109,16 @@ struct CoverWidgetView: View {
         }
     }
 
-    // MARK: The glass
+    // MARK: The wash
 
-    /// Frosted glass across the bottom of the tile, edge to edge, fading in from the art above.
-    /// Widgets can't blur what's behind them, so the glass draws the same art, blurred ahead of
-    /// time (a SwiftUI blur in a widget comes out blocky), lined up exactly with the art behind.
+    /// The lower part of the tile turns into the cover's own colour: the art blurs and melts into
+    /// a deep wash of the cover's main colour, edge to edge, so the words sit on the poster itself
+    /// rather than on a panel. Widgets can't blur what's behind them, so the wash draws the same
+    /// art, blurred ahead of time (a SwiftUI blur in a widget comes out blocky), lined up exactly
+    /// with the art behind.
     private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, @ViewBuilder _ content: () -> some View) -> some View {
-        content()
+        let wash = Self.washColor(for: book)
+        return content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
@@ -123,11 +126,24 @@ struct CoverWidgetView: View {
                         Color.clear
                             .overlay(alignment: .bottom) { frosted(book, tile: tile) }
                             .clipped()
+                        wash.opacity(0.72)
                     }
-                    LinearGradient(colors: [.black.opacity(0.12), .black.opacity(showsBackground ? 0.42 : 0.2)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [.clear, .black.opacity(showsBackground ? 0.32 : 0.2)], startPoint: .top, endPoint: .bottom)
                 }
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22)], startPoint: .top, endPoint: .bottom))
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.85), location: 0.3), .init(color: .black, location: 0.5)],
+                                     startPoint: .top, endPoint: .bottom))
             }
+    }
+
+    /// The cover's main colour, deepened so cream text reads on it: kept rich (not grey), never
+    /// brighter than a dusky tone.
+    static func washColor(for book: WidgetSnapshot.Book) -> Color {
+        let base = UIColor(Color(hex: book.spineTint) ?? Color(hex: book.tint) ?? book.tintColor)
+        var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard base.getHue(&h, saturation: &sat, brightness: &b, alpha: &a) else { return Color(base) }
+        // Near-grey covers keep their grey; coloured ones get a little richer.
+        let saturation = sat < 0.12 ? sat : min(0.85, max(sat, 0.55))
+        return Color(hue: Double(h), saturation: Double(saturation), brightness: Double(min(b, 0.42)))
     }
 
     /// The tile's art, blurred, at the tile's size and top-aligned like `CoverArtBackground`, so
@@ -172,7 +188,7 @@ struct CoverWidgetView: View {
                 .frame(width: 29, height: 29)
         }
         .padding(.horizontal, 12)
-        .padding(.top, 22)
+        .padding(.top, 34)
         .padding(.bottom, 12)
     }
 
@@ -196,7 +212,7 @@ struct CoverWidgetView: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 12)
-        .padding(.top, 26)
+        .padding(.top, 40)
         .padding(.bottom, 12)
     }
 
@@ -210,7 +226,7 @@ struct CoverWidgetView: View {
                     .lineLimit(1)
             }
             Text(book.title)
-                .font(WidgetTheme.display(tall ? 22 : 20))
+                .font(WidgetTheme.display(tall ? 25 : 21, weight: .bold))
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .padding(.top, 4)
@@ -247,7 +263,7 @@ struct CoverWidgetView: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, tall ? 40 : 34)
+        .padding(.top, tall ? 76 : 56)
         .padding(.bottom, 16)
     }
 
@@ -258,12 +274,13 @@ struct CoverWidgetView: View {
         Link(destination: AuroraLink.book(book.bookId)) {
             Text(compact ? "Continue" : "Continue · \(book.percentText)")
                 .font(.system(size: compact ? 12 : 13, weight: .semibold))
-                .foregroundStyle(Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255))
+                .foregroundStyle(WidgetTheme.ink)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, compact ? 11 : 14)
-                .frame(height: compact ? 30 : 34)
-                .background(Capsule().fill(WidgetTheme.ink))
+                .frame(height: compact ? 30 : 32)
+                .background(Capsule().fill(Color.white.opacity(0.12)))
+                .overlay(Capsule().strokeBorder(WidgetTheme.ink.opacity(0.55), lineWidth: 1))
                 .widgetAccentable()
         }
         .accessibilityLabel("Continue \(book.title), \(book.percentText) read")
