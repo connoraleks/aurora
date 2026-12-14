@@ -182,7 +182,7 @@ enum CoverSamples {
     }
 
     private static func snapshot(_ book: WidgetSnapshot.Book) -> WidgetSnapshot {
-        var s = WidgetSnapshot(reading: [book], goal: nil, streak: .init(current: 4, atRisk: false, day: day(-1), longest: 9), updatedAt: Date(), rings: rings)
+        var s = WidgetSnapshot(reading: [book], goal: nil, streak: .init(current: 4, atRisk: false, day: day(0), longest: 9), updatedAt: Date(), rings: rings)
         s.days = week
         return s
     }

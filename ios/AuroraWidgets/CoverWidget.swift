@@ -120,7 +120,7 @@ struct CoverWidgetView: View {
                     if showsBackground {
                         frosted(book)
                     }
-                    Color.black.opacity(showsBackground ? 0.34 : 0.12)
+                    Color.black.opacity(showsBackground ? 0.26 : 0.12)
                 }
                 .clipShape(shape)
             }
