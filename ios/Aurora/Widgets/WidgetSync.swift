@@ -233,8 +233,9 @@ enum WidgetSync {
     /// Saves a downsized copy of the cover into the App Group, once per picture. Returns its file name.
     private static func storeCover(for entry: ShelfEntry, source: String?, local: LocalBook?, library: LibraryStore) async -> String? {
         guard let dir = WidgetStore.coversDirectory, let source else { return nil }
-        // "-1100": older saves were 600px or smaller (soft on the Cover widget); this name makes new ones.
-        let name = coverKey(bookId: entry.bookId, source: source) + "-1100.jpg"
+        // "-1100b": older saves were 600px or smaller, or skipped the Apple Books look-up; this
+        // name makes new ones.
+        let name = coverKey(bookId: entry.bookId, source: source) + "-1100b.jpg"
         let url = dir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) { return name }
         var image: UIImage?
@@ -242,6 +243,10 @@ enum WidgetSync {
         if source.hasPrefix("file:"), let local { image = await library.fullCoverImage(for: local, maxPixels: fullPixels) }
         if image == nil, let remote = (source.hasPrefix("file:") ? entry.book.coverUrl : source).flatMap(URL.init) {
             image = await CoverImages.image(for: remote, maxPixels: fullPixels)
+        }
+        // Open Library tops out around 500px tall: use Apple Books' copy of the same art when it has one.
+        if let small = image, let sharper = await AppleArtwork.sharper(than: small, title: entry.book.title, authors: entry.book.authors) {
+            image = sharper
         }
         guard let image, let data = downsized(image).jpegData(compressionQuality: 0.9) else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
