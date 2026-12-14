@@ -57,6 +57,13 @@ extension WidgetSnapshot.Book {
         return nil
     }
 
+    /// Time or pages left in the book. "28% to go" is left out: beside "Continue · 73%" it only
+    /// repeats the percent, and the two round apart (72.5% read is 73% read and 28% to go).
+    var leftInBook: String? {
+        guard let remaining, !remaining.contains("%") else { return nil }
+        return remaining
+    }
+
     /// The small line above the title: the series ("Book 2 · The Ashfall Cycle"), else the author.
     var overline: String? {
         if let series, !series.isEmpty { return series }
