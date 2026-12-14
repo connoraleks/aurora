@@ -118,7 +118,7 @@ struct SignInView: View {
             .buttonStyle(.pillWide)
             .disabled(isWorking || !email.contains("@"))
             // App Store guideline 1.2: people agree to the terms (no abusive content) before posting.
-            Text("By continuing you agree to the [Terms of Use](https://bookworms.live/terms) and [Privacy policy](https://bookworms.live/privacy). No abusive or objectionable content.")
+            Text("By continuing you agree to the [Terms of Use](https://bookworms.live/terms) and [Privacy Policy](https://bookworms.live/privacy). No abusive or objectionable content.")
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
                 .tint(Theme.ink)

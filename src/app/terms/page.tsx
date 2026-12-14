@@ -14,7 +14,7 @@ export default function TermsPage() {
       <Section title="The short version">
         Book Worms is a place to read with friends. Be kind, don&rsquo;t post anything abusive or illegal, and
         don&rsquo;t share book files. By creating an account or signing in you agree to these terms and to our{" "}
-        <Link href="/privacy" className="underline underline-offset-4">Privacy policy</Link>.
+        <Link href="/privacy" className="underline underline-offset-4">Privacy Policy</Link>.
       </Section>
 
       <Section title="Your account">

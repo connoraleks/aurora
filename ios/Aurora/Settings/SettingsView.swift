@@ -351,7 +351,7 @@ struct SettingsView: View {
                 Link("How it's paid for", destination: paidFor)
             }
             Link("Terms of Use", destination: AppConfig.webURL.appending(path: "terms"))
-            Link("Privacy policy", destination: AppConfig.webURL.appending(path: "privacy"))
+            Link("Privacy Policy", destination: AppConfig.webURL.appending(path: "privacy"))
             NavigationLink("Book data credits") {
                 List {
                     Section {
