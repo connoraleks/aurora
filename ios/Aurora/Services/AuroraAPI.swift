@@ -265,6 +265,8 @@ struct AuroraAPI {
     /// (a book never logged before counts no reading time; see `dailyActivity` on the web).
     func finishToday(_ entry: ShelfEntry) async throws {
         try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: entry.format ?? "physical", source: "manual")
+        // A happy moment: the one place the app may ask for an App Store rating.
+        await ReviewPrompt.shared.bookFinished()
     }
 
     /// A book read before it was shelved, finished on `day` (YYYY-MM-DD) or on a date the
