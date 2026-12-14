@@ -31,6 +31,11 @@ struct BookDetailView: View {
     private var today: String { shelf.stats?.today ?? FinishDateSheet.localDay.string(from: Date()) }
 
     var body: some View {
+        screenBody
+            .usageScreen("Book")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 // Wait for the width, so the page isn't built once narrow and again wide.

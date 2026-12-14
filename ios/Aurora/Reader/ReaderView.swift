@@ -42,6 +42,12 @@ struct ReaderView: View {
     }
 
     var body: some View {
+        screenBody
+            .usageScreen("Reader")
+            .onAppear { UsageStats.send(.readerOpened) }
+    }
+
+    @ViewBuilder private var screenBody: some View {
         ZStack {
             pageBackground.ignoresSafeArea()
 

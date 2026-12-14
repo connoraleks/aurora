@@ -183,5 +183,6 @@ extension AuroraAPI {
                 source: "manual"
             ))
             .execute()
+        UsageStats.send(.progressLogged, ["Progress.format": format, "Progress.finished": String(percent >= 100)])
     }
 }

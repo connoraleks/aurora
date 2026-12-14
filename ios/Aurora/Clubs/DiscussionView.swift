@@ -33,6 +33,11 @@ struct DiscussionView: View {
     }
 
     var body: some View {
+        screenBody
+            .usageScreen("Club discussion")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         ScrollView {
             if let discussion {
                 content(discussion)

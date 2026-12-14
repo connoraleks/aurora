@@ -23,6 +23,11 @@ struct FriendsView: View {
     @State private var error: String?
 
     var body: some View {
+        screenBody
+            .usageScreen("Friends")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

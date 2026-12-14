@@ -31,6 +31,7 @@ export const NOTIFICATION_KINDS = [
   "duel_accepted",
   "duel_result",
   "club_quest",
+  "feedback",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -90,6 +91,8 @@ export function wants(prefs: NotifyPrefs, kind: string, channel: NotifyChannel):
   // Reports only go to the people who run Book Worms, who have to act on them within a day:
   // always pushed and emailed, whatever their settings.
   if (kind === "report") return true;
+  // Feedback is for operators too: a push (folded while unread), never an email.
+  if (kind === "feedback") return channel === "push";
   return prefs[categoryOf(kind)][channel];
 }
 
@@ -129,6 +132,9 @@ export interface NotificationData {
   emoji?: string;
   reason?: string;
   subject_type?: string;
+  /** feedback: where it was sent from. */
+  platform?: "web" | "ios";
+  source?: "app" | "testflight";
   /** Duels: what decides it, how long, and how it ended for the person being told. */
   metric?: string;
   length_days?: number | null;
@@ -316,6 +322,17 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         href: "/reports",
       };
     }
+    case "feedback":
+      return {
+        title:
+          count > 1
+            ? `${count} new feedback notes`
+            : d.source === "testflight"
+              ? "New TestFlight feedback"
+              : `New feedback from the ${d.platform === "web" ? "website" : "iPhone app"}`,
+        body: count <= 1 && d.snippet ? `“${d.snippet}”` : "Read them in the inbox.",
+        href: "/reports#feedback",
+      };
     default:
       return { title: "Something new in Book Worms", body: null, href: "/notifications" };
   }

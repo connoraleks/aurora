@@ -36,6 +36,11 @@ struct ClubView: View {
     @State private var logging: ShelfEntry?
 
     var body: some View {
+        screenBody
+            .usageScreen("Club")
+    }
+
+    @ViewBuilder private var screenBody: some View {
         ScrollView {
             if let club {
                 content(club)

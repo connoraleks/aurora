@@ -117,6 +117,7 @@ extension AuroraAPI {
                 ))
                 .eq("id", value: userId.uuidString)
                 .execute()
+            UsageStats.send(.onboardingFinished)
         } catch let error as PostgrestError where error.code == "23505" {
             throw AccountError.usernameTaken
         }

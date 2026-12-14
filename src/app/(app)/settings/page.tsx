@@ -12,7 +12,9 @@ import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } fro
 import { getLeagueJoined } from "@/lib/competition";
 import { getNotifySettings } from "@/lib/notifications";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { usageStatsOff } from "@/lib/usage-stats";
 import { DeleteAccount } from "./delete-account";
+import { FeedbackForm, UsageStatsSetting } from "./feedback";
 import { AppearanceSettings, LeagueSetting, PrivacySettings, ReadingSettings } from "./preferences";
 import { NotificationSettings } from "./notification-settings";
 import { ProfileForm } from "./profile-form";
@@ -27,11 +29,12 @@ const SECTIONS = [
   ["privacy", "Privacy"],
   ["import", "Import"],
   ["account", "Account"],
+  ["feedback", "Feedback"],
   ["about", "About"],
 ] as const;
 
 export default async function SettingsPage() {
-  const [profile, settings, viewer, notify, operator, openReports, leagueJoined] = await Promise.all([
+  const [profile, settings, viewer, notify, operator, openReports, leagueJoined, statsOff] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getViewer(),
@@ -39,6 +42,7 @@ export default async function SettingsPage() {
     isOperator(),
     countOperatorOpenReports(),
     getLeagueJoined(),
+    usageStatsOff(),
   ]);
   if (!profile || !viewer) return null;
 
@@ -189,6 +193,18 @@ export default async function SettingsPage() {
           </div>
 
           <DeleteAccount username={profile.username} />
+        </CardBody>
+      </Card>
+
+      <Card id="feedback" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Help improve Book Worms</CardTitle>
+        </CardHeader>
+        <CardBody className="flex flex-col gap-6">
+          <FeedbackForm />
+          <div className="border-t border-line pt-5">
+            <UsageStatsSetting initialOn={!statsOff} />
+          </div>
         </CardBody>
       </Card>
 

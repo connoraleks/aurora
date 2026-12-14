@@ -356,5 +356,9 @@ struct AuroraAPI {
             .from("progress_events")
             .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, chapter_label: label, source: source))
             .execute()
+        // The reader saves its place on its own; only count what the reader logged by hand.
+        if source == "manual" {
+            UsageStats.send(.progressLogged, ["Progress.format": format, "Progress.finished": String(percent >= 100)])
+        }
     }
 }

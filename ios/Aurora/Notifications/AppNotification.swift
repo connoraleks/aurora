@@ -37,6 +37,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var emoji: String?
         var reason: String?
         var subjectType: String?
+        /// Feedback: "web" or "ios".
+        var platform: String?
+        var source: String?
         /// Cheers on an achievement carry its key instead of a book.
         var achievementKey: String?
         /// Duels: what decides it, how long, and how it ended for the person being told.
@@ -55,7 +58,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case startsAt = "starts_at", timezone, location, roundTitle = "round_title"
             case nominationsPerMember = "nominations_per_member", question, status
             case fromVote = "from_vote", emoji, achievementKey = "achievement_key"
-            case reason, subjectType = "subject_type"
+            case reason, subjectType = "subject_type", platform, source
             case metric, lengthDays = "length_days", result
             case questKind = "quest_kind", target, month
         }
@@ -159,6 +162,14 @@ struct AppNotification: Codable, Identifiable, Hashable {
                 title: count <= 1 ? "New report about \(about)" : "\(count) new reports to review",
                 body: count <= 1 ? d.reason.map { "Reason: \(reasons[$0] ?? $0). Review it within 24 hours." } : "Review them within 24 hours."
             )
+        case "feedback":
+            // Only for the people who run Book Worms.
+            return Text(
+                title: count > 1 ? "\(count) new feedback notes"
+                    : d.source == "testflight" ? "New TestFlight feedback"
+                    : "New feedback from the \(d.platform == "web" ? "website" : "iPhone app")",
+                body: count <= 1 ? d.snippet.map { "\u{201C}\($0)\u{201D}" } : "Read them in the inbox."
+            )
         default:
             return Text(title: "Something new in Book Worms", body: nil)
         }
@@ -214,6 +225,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "duel_challenge", "duel_accepted", "duel_result":
             return .league
         case "report":
+            return .web("reports")
+        case "feedback":
             return .web("reports")
         default:
             break

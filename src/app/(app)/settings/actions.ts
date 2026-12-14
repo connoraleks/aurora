@@ -1,13 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { describeBrowser, feedbackSchema } from "@/domain/feedback";
 import { parseGenres, type UserSettings } from "@/domain/settings";
 import { settingsSchema } from "@/domain/settings-schema";
 import { displayNameSchema, usernameSchema } from "@/domain/usernames";
 import { publicEnv } from "@/lib/env";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { trackUsage } from "@/lib/usage-stats";
 
 export interface FormState {
   ok?: boolean;
@@ -137,4 +140,27 @@ export async function deleteAccountAction(_prev: FormState, form: FormData): Pro
 
   await supabase.auth.signOut({ scope: "local" });
   redirect("/?account=deleted");
+}
+
+// ---------------------------------------------------------------------------
+// Feedback
+// ---------------------------------------------------------------------------
+
+/** "Send feedback": a note to the people who run Book Worms (operator inbox at /reports). */
+export async function sendFeedbackAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/sign-in");
+  const parsed = feedbackSchema.safeParse({ body: form.get("body") ?? "", screen: form.get("screen") || undefined });
+  if (!parsed.success) return { error: z.flattenError(parsed.error).fieldErrors.body?.[0] ?? "Check your note." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("feedback").insert({
+    body: parsed.data.body,
+    platform: "web",
+    screen: parsed.data.screen ?? null,
+    device: describeBrowser((await headers()).get("user-agent")),
+  });
+  if (error) return { error: "Couldn't send that. Try again, or email us." };
+  await trackUsage("Feedback.sent");
+  return { ok: true };
 }
