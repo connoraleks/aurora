@@ -130,13 +130,15 @@ struct CoverWidgetView: View {
 
     @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book) -> some View {
         if let image = WidgetStore.coverImage(book.coverFile) {
-            // The bottom of the cover, where the panel sits, blurred.
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .blur(radius: 18)
-                .saturation(1.3)
+            // The bottom of the cover, where the panel sits, blurred. Drawn as an overlay on a
+            // clear view so the filled image can't grow the panel's background past the panel.
+            Color.clear.overlay(alignment: .bottom) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 18)
+                    .saturation(1.3)
+            }
         } else {
             book.tintColor.opacity(0.5)
         }
