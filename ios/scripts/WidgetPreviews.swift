@@ -105,7 +105,11 @@ struct ShelfSheet: View {
     let sizes: Sizes
 
     var body: some View {
-        let full = SnapshotEntry(date: Date(), snapshot: Samples.reader)
+        // Reading a long possessive title, the hardest case for the leaning book's spine.
+        var reading = Samples.reader
+        reading.reading = [.init(id: UUID(), bookId: UUID(), title: "The Butcher's Masquerade", authors: ["Matt Dinniman"], percent: 72,
+                                 remaining: nil, finishText: nil, coverFile: nil, format: "audiobook", totalSeconds: 90000, tint: "#3FA34D")]
+        let full = SnapshotEntry(date: Date(), snapshot: reading)
         let early = SnapshotEntry(date: Date(), snapshot: Samples.earlyYear)
         VStack(alignment: .leading, spacing: 28) {
             labelled("Medium") { ShelfWidget(entry: full, family: .systemMedium, size: sizes.medium) }
