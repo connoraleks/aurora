@@ -30,10 +30,12 @@ enum WidgetPreviews {
                                      ("large", .systemLarge, Sizes.large.large)] {
             try png(HomeWidget(entry: reader, family: family, size: size), scale: 3).write(to: out.appendingPathComponent("book-stats-\(name).png"))
         }
+        // First: it paints the cover art the glass shelf draws behind it.
+        try CoverPreviews.render(to: out, covers: covers)
         for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
             try png(ShelfSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("year-shelf-\(name).png"))
+            try png(ShelfSheet(sizes: sizes, style: .glass), scale: 3).write(to: out.appendingPathComponent("year-shelf-glass-\(name).png"))
         }
-        try CoverPreviews.render(to: out, covers: covers)
         print("Wrote previews to \(out.path)")
     }
 
@@ -91,12 +93,13 @@ struct ShelfWidget: View {
     let entry: SnapshotEntry
     let family: WidgetFamily
     let size: CGSize
+    var style: ShelfStyle = .cozy
 
     var body: some View {
-        YearShelfView(entry: entry, size: family)
+        YearShelfView(entry: entry, size: family, style: style)
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(YearShelfBackground())
+            .background(YearShelfBackground(style: style, book: entry.snapshot?.reading.first))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
@@ -104,12 +107,14 @@ struct ShelfWidget: View {
 /// The Year bookshelf: a full year, and a year that has just begun.
 struct ShelfSheet: View {
     let sizes: Sizes
+    var style: ShelfStyle = .cozy
 
     /// Reading a long possessive title, the hardest case for the leaning book's spine.
     private var reading: WidgetSnapshot {
         var reading = Samples.reader
         reading.reading = [.init(id: UUID(), bookId: UUID(), title: "The Butcher's Masquerade", authors: ["Matt Dinniman"], percent: 72,
-                                 remaining: nil, finishText: nil, coverFile: nil, format: "audiobook", totalSeconds: 90000, tint: "#3FA34D")]
+                                 remaining: nil, finishText: nil, coverFile: style == .glass ? "ember.png" : nil, format: "audiobook",
+                                 totalSeconds: 90000, tint: style == .glass ? "#C4512A" : "#3FA34D")]
         return reading
     }
 
@@ -117,9 +122,9 @@ struct ShelfSheet: View {
         let full = SnapshotEntry(date: Date(), snapshot: reading)
         let early = SnapshotEntry(date: Date(), snapshot: Samples.earlyYear)
         VStack(alignment: .leading, spacing: 28) {
-            labelled("Medium") { ShelfWidget(entry: full, family: .systemMedium, size: sizes.medium) }
-            labelled("Large") { ShelfWidget(entry: full, family: .systemLarge, size: sizes.large) }
-            labelled("Medium, early in the year") { ShelfWidget(entry: early, family: .systemMedium, size: sizes.medium) }
+            labelled("Medium") { ShelfWidget(entry: full, family: .systemMedium, size: sizes.medium, style: style) }
+            labelled("Large") { ShelfWidget(entry: full, family: .systemLarge, size: sizes.large, style: style) }
+            labelled("Medium, early in the year") { ShelfWidget(entry: early, family: .systemMedium, size: sizes.medium, style: style) }
         }
         .padding(32)
         .background(

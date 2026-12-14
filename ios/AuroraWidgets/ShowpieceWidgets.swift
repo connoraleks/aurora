@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -121,9 +122,11 @@ struct CoverPosterView: View {
 
 struct YearShelfWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "YearShelf", provider: SnapshotProvider()) { entry in
-            YearShelfView(entry: entry)
-                .containerBackground(for: .widget) { YearShelfBackground() }
+        AppIntentConfiguration(kind: "YearShelf", intent: ShelfStyleIntent.self, provider: ShelfProvider()) { shelf in
+            YearShelfView(entry: shelf.entry, style: shelf.style)
+                .containerBackground(for: .widget) {
+                    YearShelfBackground(style: shelf.style, book: shelf.entry.snapshot?.reading.first)
+                }
         }
         .configurationDisplayName("Year bookshelf")
         .description("Every book you finish this year adds a spine in its cover's colour, with its title down the side.")
@@ -131,9 +134,72 @@ struct YearShelfWidget: Widget {
     }
 }
 
+/// How the bookshelf looks. Cozy, the wooden shelf, is what every bookshelf widget had before
+/// there was a choice, so widgets already on a Home Screen keep it.
+enum ShelfStyle: String, AppEnum {
+    case cozy, glass
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Style"
+    static var caseDisplayRepresentations: [ShelfStyle: DisplayRepresentation] = [
+        .cozy: "Cozy: a wooden shelf",
+        .glass: "Glass: your book's art behind",
+    ]
+}
+
+struct ShelfStyleIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Bookshelf style"
+    static var description = IntentDescription("A wooden shelf, or a glass one over the cover of the book you're reading.")
+
+    @Parameter(title: "Style", default: .cozy)
+    var style: ShelfStyle
+}
+
+struct ShelfEntry: TimelineEntry {
+    let entry: SnapshotEntry
+    let style: ShelfStyle
+    var date: Date { entry.date }
+}
+
+/// The same timeline as the other snapshot widgets, with the chosen style.
+struct ShelfProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> ShelfEntry {
+        ShelfEntry(entry: SnapshotEntry(date: Date(), snapshot: .sample), style: .cozy)
+    }
+
+    func snapshot(for configuration: ShelfStyleIntent, in context: Context) async -> ShelfEntry {
+        let snapshot = WidgetStore.read()
+        let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
+        return ShelfEntry(entry: SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot), style: configuration.style)
+    }
+
+    func timeline(for configuration: ShelfStyleIntent, in context: Context) async -> Timeline<ShelfEntry> {
+        let timeline = WidgetTimes.timeline()
+        return Timeline(entries: timeline.entries.map { ShelfEntry(entry: $0, style: configuration.style) }, policy: timeline.policy)
+    }
+}
+
 struct YearShelfBackground: View {
+    var style: ShelfStyle = .cozy
+    /// The book you're reading: its cover goes behind the glass shelf.
+    var book: WidgetSnapshot.Book?
+
     var body: some View {
-        LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
+        switch style {
+        case .cozy:
+            LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
+        case .glass:
+            ZStack {
+                // The cover, blurred and a little enlarged so the blur's soft edge stays off the tile.
+                CoverArtBackground(book: book)
+                    .blur(radius: 22)
+                    .saturation(1.1)
+                    .scaleEffect(1.25)
+                // Darker at the top for the heading and at the foot under the lowest shelf.
+                LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.25), location: 0.5),
+                                       .init(color: .black.opacity(0.55), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+        }
     }
 }
 
@@ -141,6 +207,7 @@ struct YearShelfView: View {
     let entry: SnapshotEntry
     /// Set to draw a size outside a widget (the preview renderer); nil follows the widget.
     var size: WidgetFamily?
+    var style: ShelfStyle = .cozy
     @Environment(\.widgetFamily) private var widgetFamily
 
     private var family: WidgetFamily { size ?? widgetFamily }
@@ -156,16 +223,14 @@ struct YearShelfView: View {
                 Text("\(String(entry.snapshot?.goal?.year ?? Calendar.current.component(.year, from: entry.date))) shelf")
                     .font(WidgetTheme.display(17))
                 Spacer()
-                Text(goal.map { "\(finished.count) of \($0.target)" } ?? "\(finished.count) finished")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(WidgetTheme.inkMuted)
+                count(goal.map { "\(finished.count) of \($0.target)" } ?? "\(finished.count) finished")
             }
             ForEach(0 ..< rows, id: \.self) { row in
                 let slice = Array(items.dropFirst(row * perRow).prefix(perRow))
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom, spacing: 2) {
                         ForEach(Array(slice.enumerated()), id: \.offset) { _, item in
-                            item.view
+                            item.view(style)
                         }
                         Spacer(minLength: 0)
                     }
@@ -174,12 +239,36 @@ struct YearShelfView: View {
                     // width, so a wide row can't push the heading and the other shelves sideways.
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    Plank()
+                    switch style {
+                    case .cozy: Plank()
+                    case .glass: GlassLedge()
+                    }
                 }
             }
         }
         .foregroundStyle(WidgetTheme.ink)
         .widgetURL(AuroraLink.stats)
+    }
+
+    /// The count at the right of the heading; on glass, in a frosted capsule drawn around it, so
+    /// the heading (and the spines' room below it) stays the same height as on the cozy shelf.
+    @ViewBuilder private func count(_ text: String) -> some View {
+        let label = Text(text).font(.system(size: 11, weight: .semibold))
+        switch style {
+        case .cozy:
+            label.foregroundStyle(WidgetTheme.inkMuted)
+        case .glass:
+            label
+                .padding(.trailing, 2)
+                .background {
+                    Capsule()
+                        .fill(.white.opacity(0.14))
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
+                        .padding(.horizontal, -8)
+                        .padding(.vertical, -3)
+                }
+                .padding(.trailing, 6)
+        }
     }
 
     /// Spines, then the book you're reading (leaning), then outlines for the rest of the goal.
@@ -211,15 +300,12 @@ private enum ShelfItem {
         SpineColour.shelf(SpineColour.RGB(hex: hex) ?? SpineColour.RGB(h: WidgetCover.hue(for: title), s: 0.45, b: 0.5))
     }
 
-    @ViewBuilder var view: some View {
+    @ViewBuilder func view(_ style: ShelfStyle) -> some View {
         switch self {
         case .spine(let index, let spine):
             let seed = Int(WidgetCover.hue(for: spine.title) * 360) % 7 + index
             let colour = ShelfItem.colour(spine.tint, title: spine.title)
-            RoundedRectangle(cornerRadius: 2)
-                .fill(Color(colour))
-                .overlay(alignment: .trailing) { Rectangle().fill(.black.opacity(0.25)).frame(width: 2) }
-                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
+            ShelfItem.cloth(colour, style: style)
                 .widgetAccentable()
                 // The title goes on after the accent, so a tinted Home Screen keeps it readable.
                 .overlay { SpineTitle(title: spine.title, spine: colour) }
@@ -230,8 +316,7 @@ private enum ShelfItem {
                 .accessibilityLabel(spine.title)
         case .reading(let book, let gap):
             let colour = ShelfItem.colour(book.spineTint ?? book.tint, title: book.title)
-            RoundedRectangle(cornerRadius: 2)
-                .fill(Color(colour))
+            ShelfItem.cloth(colour, style: style, reading: true)
                 .overlay { SpineTitle(title: book.title, spine: colour) }
                 .overlay(alignment: .top) {
                     Rectangle().fill(Color(red: 0.85, green: 0.39, blue: 0.35)).frame(width: 4, height: 14).offset(y: -5)
@@ -251,6 +336,33 @@ private enum ShelfItem {
                 .foregroundStyle(WidgetTheme.ink.opacity(0.25))
                 .frame(width: 13)
                 .padding(.top, 18)
+        }
+    }
+
+    /// A spine without its title. Cozy: flat cloth with a shadowed edge and a band near the top.
+    /// Glass: rounder, with light catching its left edge and a soft shadow on the ledge.
+    @ViewBuilder static func cloth(_ colour: SpineColour.RGB, style: ShelfStyle, reading: Bool = false) -> some View {
+        switch style {
+        case .cozy:
+            if reading {
+                RoundedRectangle(cornerRadius: 2).fill(Color(colour))
+            } else {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color(colour))
+                    .overlay(alignment: .trailing) { Rectangle().fill(.black.opacity(0.25)).frame(width: 2) }
+                    .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
+            }
+        case .glass:
+            let shape = UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 1.5, bottomTrailingRadius: 1.5, topTrailingRadius: 3)
+            shape
+                .fill(Color(colour))
+                .overlay {
+                    shape.fill(LinearGradient(stops: [.init(color: .white.opacity(0.2), location: 0), .init(color: .clear, location: 0.3),
+                                                      .init(color: .black.opacity(0.28), location: 1)],
+                                              startPoint: .leading, endPoint: .trailing))
+                }
+                .overlay { shape.strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 1.5)
         }
     }
 }
@@ -325,6 +437,17 @@ private struct SpineTitle: View {
 
     private static func font(_ size: CGFloat) -> Font {
         .system(size: size, weight: .semibold, design: .serif)
+    }
+}
+
+/// The glass shelf's ledge: a frosted strip, lit along its top edge. As tall as the plank.
+private struct GlassLedge: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 3)
+            .fill(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.1)], startPoint: .top, endPoint: .bottom))
+            .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.55)).frame(height: 0.5).padding(.horizontal, 2) }
+            .frame(height: 6)
+            .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
     }
 }
 
