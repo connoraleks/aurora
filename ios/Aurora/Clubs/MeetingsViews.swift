@@ -162,7 +162,7 @@ struct MeetingDetailView: View {
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
             } else if loaded {
-                ContentUnavailableView("Meeting not found", systemImage: "calendar", description: Text("It may have been cancelled."))
+                ContentUnavailableView("Meeting not found", systemImage: "calendar", description: Text("It may have been canceled."))
                     .padding(.top, 60)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)

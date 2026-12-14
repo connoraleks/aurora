@@ -371,7 +371,7 @@ export function getACopy(
     note: publisher || freeEbook ? null : UNSURE_NOTE,
     links: [
       link("bookshop", "Bookshop.org", "B", "Supports local bookshops", `https://bookshop.org/search?keywords=${q}`, ebookTag),
-      link("kobo", "Kobo", "K", publisher ? "Download the EPUB after buying" : "Biggest catalogue", `https://www.kobo.com/search?query=${q}`, ebookTag),
+      link("kobo", "Kobo", "K", publisher ? "Download the EPUB after buying" : "Biggest catalog", `https://www.kobo.com/search?query=${q}`, ebookTag),
       link("ebooks_com", "eBooks.com", "e", `Labels ${DRM_FREE} clearly`, `https://www.ebooks.com/en-us/searchapp/searchresults.net?term=${q}`, ebookTag),
     ],
   };

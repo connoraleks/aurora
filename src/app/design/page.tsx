@@ -99,7 +99,7 @@ export default function DesignPage() {
         gradient is reserved for progress and the brand.
       </p>
 
-      <Section title="Colour">
+      <Section title="Color">
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
           {swatches.map(([name, cls]) => (
             <div key={name} className="flex flex-col gap-1.5">

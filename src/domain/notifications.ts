@@ -44,7 +44,7 @@ export type NotifyPrefs = Record<NotifyCategory, Record<NotifyChannel, boolean>>
 export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: string }> = {
   replies: { label: "Replies to you", hint: "When someone answers your comment." },
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
-  meetings: { label: "Meetings", hint: "New, moved and cancelled meetings, and a reminder the day before." },
+  meetings: { label: "Meetings", hint: "New, moved and canceled meetings, and a reminder the day before." },
   clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, and new members (for admins)." },
   friends: { label: "Friends and invites", hint: "Friend requests, duels, invites to join a club, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
@@ -241,7 +241,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
     }
     case "meeting_cancelled": {
       const when = meetingWhen(d, opts);
-      return { title: `${d.title ?? "A meeting"} was cancelled`, body: when ? `${club} · was ${when}` : club, href: `${clubPath}/meetings` };
+      return { title: `${d.title ?? "A meeting"} was canceled`, body: when ? `${club} · was ${when}` : club, href: `${clubPath}/meetings` };
     }
     case "round_nominating": {
       const per = d.nominations_per_member;

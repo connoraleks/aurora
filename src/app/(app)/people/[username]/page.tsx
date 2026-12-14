@@ -254,7 +254,7 @@ async function ProfileQuotes({ userId, firstName, isMe }: { userId: string; firs
         <Card>
           <CardBody>
             <p className="text-sm text-ink-muted">
-              Lines you save from your books show here. Add one from any book&apos;s page, or select text in the iPhone reader. Pin up to three favourites to the top.
+              Lines you save from your books show here. Add one from any book&apos;s page, or select text in the iPhone reader. Pin up to three favorites to the top.
             </p>
           </CardBody>
         </Card>

@@ -23,7 +23,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="Community rules">
-        <p>There is no tolerance for objectionable content or abusive behaviour. Don&rsquo;t post, in a profile, club,
+        <p>There is no tolerance for objectionable content or abusive behavior. Don&rsquo;t post, in a profile, club,
         comment, review, meeting or anywhere else:</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>Harassment, threats or bullying.</li>
@@ -49,7 +49,7 @@ export default function TermsPage() {
 
       <Section title="Books and files">
         Book files you open in the app stay on your device, and Book Worms never shares them with anyone. Only open
-        files you have the right to use. Book details and covers come from public catalogues and belong to their
+        files you have the right to use. Book details and covers come from public catalogs and belong to their
         owners.
       </Section>
 
@@ -65,7 +65,7 @@ export default function TermsPage() {
         Book Worms is provided as is, without warranties. We work to keep it running and your data safe, but we
         can&rsquo;t promise it will always be available or free of mistakes, and to the extent the law allows we
         aren&rsquo;t liable for losses from using it. We may change or end the service, and we&rsquo;ll update these
-        terms when they change. If you got the app from the App Store, Apple&rsquo;s standard licence agreement also
+        terms when they change. If you got the app from the App Store, Apple&rsquo;s standard license agreement also
         applies, and Apple isn&rsquo;t responsible for the app or its content.
       </Section>
 

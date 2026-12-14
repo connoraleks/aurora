@@ -282,8 +282,8 @@ struct SignInView: View {
         if text.contains("rate") || text.contains("seconds") {
             return "Too many tries. Wait a minute and try again."
         }
-        if text.contains("canceled") || text.contains("cancelled") {
-            return "Sign-in was cancelled."
+        if text.contains("canceled") || text.contains("cancelled") { // spelling-ok: matches either spelling in system errors
+            return "Sign-in was canceled."
         }
         return error.localizedDescription
     }

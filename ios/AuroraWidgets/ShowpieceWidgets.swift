@@ -138,7 +138,7 @@ struct YearShelfWidget: Widget {
                 }
         }
         .configurationDisplayName("Year bookshelf")
-        .description("Every book you finish this year adds a spine in its cover's colour, with its title down the side.")
+        .description("Every book you finish this year adds a spine in its cover's color, with its title down the side.")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }

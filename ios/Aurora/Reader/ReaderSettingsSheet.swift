@@ -11,7 +11,7 @@ struct ReaderSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Page colour") {
+                Section("Page color") {
                     AppearanceSwatches(selection: $model.preferences.appearance, systemIsDark: model.systemIsDark)
                 }
                 Section {

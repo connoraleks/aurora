@@ -81,7 +81,7 @@ struct VoteView: View {
             title: d.round.title,
             subtitle: d.round.status == "nominating"
                 ? "Suggest up to \(d.round.nominationsPerMember) \(d.round.nominationsPerMember == 1 ? "book" : "books"). Voting opens when an admin moves the round on."
-                : "Rank the books, favourite first. Results stay hidden until the round closes."
+                : "Rank the books, favorite first. Results stay hidden until the round closes."
         ) {
             TagBadge(text: d.round.status == "nominating" ? "Nominating" : "Voting", accent: true)
         } content: {
