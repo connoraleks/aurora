@@ -301,9 +301,9 @@ final class DeepLinkTests: XCTestCase {
 }
 
 final class WidgetLogTests: XCTestCase {
-    private func book(percent: Double, format: String = "physical", pages: Int? = 300, seconds: Int? = nil) -> WidgetSnapshot.Book {
+    private func book(percent: Double, format: String = "physical", pages: Int? = 300, seconds: Int? = nil, pageCount: Int? = nil) -> WidgetSnapshot.Book {
         .init(id: UUID(), bookId: UUID(), title: "Book", authors: [], percent: percent, remaining: nil, finishText: nil, coverFile: nil,
-              format: format, totalPages: pages, totalSeconds: seconds)
+              format: format, totalPages: pages, totalSeconds: seconds, pageCount: pageCount)
     }
 
     private func snapshot(_ books: [WidgetSnapshot.Book], streakDay: String, atRisk: Bool, current: Int = 4) -> WidgetSnapshot {
@@ -353,6 +353,21 @@ final class WidgetLogTests: XCTestCase {
         let log = WidgetActions.apply(step: .init(kind: .minutes, amount: 15), to: b.id, in: &s)
         XCTAssertEqual(log?.positionSeconds, 18900)
         XCTAssertEqual(s.reading.first?.remaining, "4h 45m left")
+        // 15 minutes of a 10-hour book is 2.5% of it; with no page count the book counts as 300 pages.
+        XCTAssertEqual(s.ring("today")?.value, 8)
+    }
+
+    func testListeningFillsTodayByThePagesHeard() {
+        // 15 minutes of a 10-hour, 400-page book: 2.5% of it, so 10 pages, not 15.
+        let b = book(percent: 50, format: "audiobook", pages: nil, seconds: 36000, pageCount: 400)
+        let today = WidgetSnapshot.Streak.dayFormatter.string(from: Date())
+        var s = snapshot([b], streakDay: today, atRisk: true)
+        s.days = [.init(date: today, pages: 4, seconds: 0, percent: 0)]
+        _ = WidgetActions.apply(step: .init(kind: .minutes, amount: 15), to: b.id, in: &s)
+        XCTAssertEqual(s.ring("today")?.value, 10)
+        XCTAssertEqual(s.days?.last?.seconds, 900)
+        XCTAssertEqual(s.days?.last?.listenedPages, 10)
+        XCTAssertEqual(s.days?.last?.effort, 14)
     }
 
     func testNoLengthFallsBackToPercent() {

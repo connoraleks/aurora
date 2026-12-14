@@ -36,9 +36,17 @@ export interface DayActivity {
   date: string;
   pages: number;
   seconds: number;
+  /**
+   * Listening turned into pages: the share of the audiobook heard times the book's page count
+   * (else DEFAULT_BOOK_PAGES), so hearing 10% of a 400-page book counts like reading 40 pages.
+   */
+  listenedPages: number;
   /** Percent of a book moved through, summed across books. */
   percent: number;
 }
+
+/** Pages assumed for a book with no page count, as achievements and the league do. */
+export const DEFAULT_BOOK_PAGES = 300;
 
 // Bulk imports land as one big jump on the import date; they say nothing about that day.
 const IMPORTED: ReadonlySet<ReadingSource> = new Set(["goodreads", "storygraph", "hardcover"]);
@@ -75,7 +83,8 @@ export function daysBetween(a: string, b: string): number {
 /**
  * What was read each day. Events may come in any order. Pages come from paper and ebook
  * entries when the copy's page count is known; listening time from audiobook entries when
- * its length is known. Percent is always counted.
+ * its length is known, and listened pages from every audiobook entry (the share of the book
+ * heard times its page count, else DEFAULT_BOOK_PAGES). Percent is always counted.
  */
 export function dailyActivity(
   events: readonly StatEvent[],
@@ -99,10 +108,11 @@ export function dailyActivity(
     if (delta <= 0 || IMPORTED.has(e.source)) continue;
 
     const date = dayKey(e.createdAt, timeZone);
-    const day = days.get(date) ?? { date, pages: 0, seconds: 0, percent: 0 };
+    const day = days.get(date) ?? { date, pages: 0, seconds: 0, listenedPages: 0, percent: 0 };
     const copy = copies.get(e.userBookId);
     if (e.format === "audiobook") {
       if (copy?.seconds) day.seconds += (delta / 100) * copy.seconds;
+      day.listenedPages += (delta / 100) * (copy?.pages || DEFAULT_BOOK_PAGES);
     } else if (copy?.pages) {
       day.pages += (delta / 100) * copy.pages;
     }
@@ -113,6 +123,7 @@ export function dailyActivity(
   for (const day of days.values()) {
     day.pages = Math.round(day.pages);
     day.seconds = Math.round(day.seconds);
+    day.listenedPages = Math.round(day.listenedPages);
     day.percent = Math.round(day.percent * 100) / 100;
   }
   return days;
@@ -148,12 +159,12 @@ export function streaks(activeDays: Iterable<string>, today: string): Streaks {
 }
 
 /**
- * One number per day for the heatmap: pages, with a minute of listening counted as a page
- * (roughly how long a page takes), falling back to percent points when neither is known.
+ * One number per day for the rings, the week chart and the heatmap: pages read plus pages
+ * listened (see DayActivity.listenedPages), falling back to percent points when neither is known.
  */
 export function dayEffort(day: DayActivity | undefined): number {
   if (!day) return 0;
-  const effort = day.pages + day.seconds / 60;
+  const effort = day.pages + (day.listenedPages ?? 0);
   return effort > 0 ? effort : day.percent;
 }
 

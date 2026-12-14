@@ -101,7 +101,7 @@ struct DailyRingsPanel: View {
                     Stepper(value: $draft, in: 1...500, step: 5) {
                         Text("\(draft) pages a day")
                     }
-                    Text("A minute of listening counts as a page.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Listening counts as the pages you heard: half of a 400-page audiobook is 200 pages.").font(.footnote).foregroundStyle(.secondary)
                 }
                 .navigationTitle("Daily goal")
                 .navigationBarTitleDisplayMode(.inline)

@@ -43,8 +43,10 @@ struct WidgetLogStep: Equatable {
 
     var label: String { "+" + amountText }
 
-    /// Today's ring counts a minute of listening as a page.
-    var effort: Int { kind == .percent ? 0 : amount }
+    /// What one tap adds to today's ring for a printed or e-book: its pages (a percent step on a
+    /// copy with no page count adds none). Listening is counted by `WidgetActions.apply` as the
+    /// pages heard, from how far the tap moves the book.
+    var effort: Int { kind == .pages ? amount : 0 }
 }
 
 /// Widget buttons and how their logs reach the server.
@@ -103,8 +105,10 @@ enum WidgetActions {
         snapshot.reading.remove(at: index)
         // The book you just logged becomes the current one.
         snapshot.reading.insert(book, at: 0)
-        markReadToday(&snapshot, effort: step.effort, now: now, calendar: calendar)
-        addToToday(&snapshot, step: step, now: now)
+        // Listening counts as the share of the book heard times its page count, as on the website.
+        let listened = before.isAudio ? before.pages(forPercent: move.percent - before.percent) : 0
+        markReadToday(&snapshot, effort: before.isAudio ? listened : step.effort, now: now, calendar: calendar)
+        addToToday(&snapshot, step: step, listenedPages: listened, now: now)
         snapshot.updatedAt = now
         snapshot.lastLog = undo
         return WidgetLog(id: undo.logId, shelfEntryId: entryId, format: book.format ?? "physical", percent: move.percent,
@@ -155,7 +159,7 @@ enum WidgetActions {
     }
 
     /// Adds one tap to today's totals, so "this week" on the Book and stats widget moves too.
-    static func addToToday(_ snapshot: inout WidgetSnapshot, step: WidgetLogStep, now: Date) {
+    static func addToToday(_ snapshot: inout WidgetSnapshot, step: WidgetLogStep, listenedPages: Int = 0, now: Date) {
         guard var days = snapshot.days else { return }
         let today = WidgetSnapshot.Streak.dayFormatter.string(from: now)
         var day = days.first { $0.date == today } ?? .init(date: today, pages: 0, seconds: 0, percent: 0)
@@ -164,6 +168,7 @@ enum WidgetActions {
         case .minutes: day.seconds += step.amount * 60
         case .percent: day.percent += Double(step.amount)
         }
+        if listenedPages > 0 { day.listenedPages = (day.listenedPages ?? 0) + listenedPages }
         days.removeAll { $0.date == today }
         days.append(day)
         snapshot.days = Array(days.sorted { $0.date < $1.date }.suffix(7))

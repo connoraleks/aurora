@@ -3,6 +3,7 @@ import { averageStars, formatStars, toStars, topMoods } from "./reviews";
 import {
   addDays,
   dailyActivity,
+  dayEffort,
   dayKey,
   describeFinish,
   estimateFinish,
@@ -59,8 +60,8 @@ describe("dailyActivity", () => {
       copies,
       "UTC",
     );
-    expect(days.get("2027-01-01")).toEqual({ date: "2027-01-01", pages: 40, seconds: 0, percent: 10 });
-    expect(days.get("2027-01-02")).toEqual({ date: "2027-01-02", pages: 60, seconds: 18_000, percent: 65 });
+    expect(days.get("2027-01-01")).toEqual({ date: "2027-01-01", pages: 40, seconds: 0, listenedPages: 0, percent: 10 });
+    expect(days.get("2027-01-02")).toEqual({ date: "2027-01-02", pages: 60, seconds: 18_000, listenedPages: 150, percent: 65 });
   });
 
   it("sorts events and ignores corrections and imports", () => {
@@ -90,12 +91,30 @@ describe("dailyActivity", () => {
       copies,
       "UTC",
     );
-    expect(days.get("2027-01-05")).toEqual({ date: "2027-01-05", pages: 0, seconds: 7_200, percent: 20 });
+    expect(days.get("2027-01-05")).toEqual({ date: "2027-01-05", pages: 0, seconds: 7_200, listenedPages: 60, percent: 20 });
+  });
+
+  it("counts listening as the share of the book heard times its page count", () => {
+    const withPages = new Map<string, StatCopy>([
+      ["paper", { pages: 400, seconds: null }],
+      ["audio", { pages: 400, seconds: null }], // length unknown: logged by chapter or percent
+    ]);
+    const days = dailyActivity(
+      [
+        ev("paper", 10, "2027-01-01T10:00:00Z"),
+        ev("audio", 10, "2027-01-01T11:00:00Z", { format: "audiobook" }),
+      ],
+      withPages,
+      "UTC",
+    );
+    // Hearing 10% of a 400-page book counts the same as reading 10% of it.
+    expect(days.get("2027-01-01")).toEqual({ date: "2027-01-01", pages: 40, seconds: 0, listenedPages: 40, percent: 20 });
+    expect(dayEffort(days.get("2027-01-01"))).toBe(80);
   });
 
   it("still counts percent when the copy's size is unknown", () => {
     const days = dailyActivity([ev("mystery", 12.5, "2027-01-01T10:00:00Z", { format: "ebook" })], copies, "UTC");
-    expect(days.get("2027-01-01")).toMatchObject({ pages: 0, seconds: 0, percent: 12.5 });
+    expect(days.get("2027-01-01")).toMatchObject({ pages: 0, seconds: 0, listenedPages: 0, percent: 12.5 });
   });
 });
 
@@ -142,7 +161,7 @@ describe("streaks", () => {
 
 describe("heatmap", () => {
   it("lays out Monday-first weeks ending this week", () => {
-    const days = new Map([["2026-12-08", { date: "2026-12-08", pages: 35, seconds: 0, percent: 9 }]]);
+    const days = new Map([["2026-12-08", { date: "2026-12-08", pages: 35, seconds: 0, listenedPages: 0, percent: 9 }]]);
     const grid = heatmap(days, "2026-12-09", 2);
     expect(grid).toHaveLength(2);
     expect(grid[0][0].date).toBe("2026-11-30");
@@ -154,8 +173,8 @@ describe("heatmap", () => {
 describe("yearSummary", () => {
   it("totals a year's finishes and reading", () => {
     const days = new Map([
-      ["2026-12-31", { date: "2026-12-31", pages: 100, seconds: 0, percent: 10 }],
-      ["2027-02-01", { date: "2027-02-01", pages: 20, seconds: 600, percent: 10 }],
+      ["2026-12-31", { date: "2026-12-31", pages: 100, seconds: 0, listenedPages: 0, percent: 10 }],
+      ["2027-02-01", { date: "2027-02-01", pages: 20, seconds: 600, listenedPages: 0, percent: 10 }],
     ]);
     const s = yearSummary(
       [

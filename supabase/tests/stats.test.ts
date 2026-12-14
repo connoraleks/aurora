@@ -69,8 +69,8 @@ async function seedReader(user: string, seed: number) {
 
 async function compare(user: string, timeZone: string) {
   return db.as(user, async (q) => {
-    const sqlRows = await q<{ day: Date | string; pages: number; seconds: number; percent: number }>(
-      "select to_char(day, 'YYYY-MM-DD') as day, pages, seconds, percent from public.reading_days($1)",
+    const sqlRows = await q<{ day: Date | string; pages: number; seconds: number; listened_pages: number; percent: number }>(
+      "select to_char(day, 'YYYY-MM-DD') as day, pages, seconds, listened_pages, percent from public.reading_days($1)",
       [timeZone],
     );
     const events = await q<{ user_book_id: string; format: StatEvent["format"]; percent: string; source: StatEvent["source"]; created_at: Date }>(
@@ -109,6 +109,7 @@ describe("reading_days", () => {
         // Float sums can land either side of .5 in a different order: allow one unit.
         expect(Math.abs(row.pages - day.pages), `${tz} ${day.date} pages`).toBeLessThanOrEqual(1);
         expect(Math.abs(row.seconds - day.seconds), `${tz} ${day.date} seconds`).toBeLessThanOrEqual(1);
+        expect(Math.abs(row.listened_pages - day.listenedPages), `${tz} ${day.date} listened pages`).toBeLessThanOrEqual(1);
         expect(Math.abs(row.percent - day.percent), `${tz} ${day.date} percent`).toBeLessThanOrEqual(0.011);
       });
     }

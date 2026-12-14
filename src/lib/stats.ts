@@ -41,7 +41,7 @@ export interface ReadingStats {
   goal: GoalPace | null;
   /** Time left and finish estimate for each book being read, by shelf entry id. */
   estimates: Record<string, FinishEstimate>;
-  /** Daily target in pages (listening minutes count as pages). */
+  /** Daily target in pages (listening counts as the pages heard). */
   dailyGoal: number;
   /** Today, this week and streak rings. */
   rings: Ring[];
@@ -98,8 +98,13 @@ function toStatEvents(rows: EventRow[]): StatEvent[] {
 async function loadDays(supabase: SupabaseClient, timeZone: string): Promise<Map<string, DayActivity> | null> {
   const { data, error } = await supabase.rpc("reading_days", { p_tz: timeZone });
   if (error || !Array.isArray(data)) return null;
-  const rows = data as { day: string; pages: number; seconds: number; percent: number }[];
-  return new Map(rows.map((r) => [r.day, { date: r.day, pages: r.pages, seconds: r.seconds, percent: Number(r.percent) }]));
+  const rows = data as { day: string; pages: number; seconds: number; listened_pages?: number; percent: number }[];
+  return new Map(
+    rows.map((r) => [
+      r.day,
+      { date: r.day, pages: r.pages, seconds: r.seconds, listenedPages: r.listened_pages ?? 0, percent: Number(r.percent) },
+    ]),
+  );
 }
 
 /**
@@ -168,7 +173,7 @@ export async function loadReadingStats(
   const streakInfo = streaks(days.keys(), today);
   const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(today, i - 6);
-    return days.get(date) ?? { date, pages: 0, seconds: 0, percent: 0 };
+    return days.get(date) ?? { date, pages: 0, seconds: 0, listenedPages: 0, percent: 0 };
   });
 
   return {

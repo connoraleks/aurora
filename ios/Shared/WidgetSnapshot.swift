@@ -23,6 +23,9 @@ struct WidgetSnapshot: Codable, Equatable {
         /// The reader's copy: pages, or audiobook length in seconds (for the widget's log buttons).
         var totalPages: Int? = nil
         var totalSeconds: Int? = nil
+        /// Pages the book counts as (the reader's copy, else the catalog's), so listening fills
+        /// today's ring by the share of the book heard.
+        var pageCount: Int? = nil
         /// The cover's average colour, "#RRGGBB" (for glows).
         var tint: String? = nil
         /// The cover's main colour, "#RRGGBB" (for its spine on the bookshelf; see `SpineColour`).
@@ -34,6 +37,13 @@ struct WidgetSnapshot: Codable, Equatable {
         var currentPage: Int? { totalPages.map { Int((percent / 100 * Double($0)).rounded()) } }
         var currentSeconds: Int? { totalSeconds.map { Int((percent / 100 * Double($0)).rounded()) } }
         var isAudio: Bool { format == "audiobook" }
+
+        /// Pages that `percentPoints` of this book counts as on the daily ring (300 when the page
+        /// count is unknown, as on the website).
+        func pages(forPercent percentPoints: Double) -> Int {
+            let total = (pageCount ?? 0) > 0 ? Double(pageCount!) : 300
+            return Int((percentPoints / 100 * total).rounded())
+        }
     }
 
     /// One of the three daily rings ("today" in pages, "week" in days, "streak" in days).
@@ -74,10 +84,12 @@ struct WidgetSnapshot: Codable, Equatable {
         var seconds: Int
         /// Percent points logged on copies with no length.
         var percent: Double
+        /// Listening as pages (the share of the book heard times its page count); nil in older snapshots.
+        var listenedPages: Int? = nil
 
-        /// Pages, with a minute of listening as a page, else percent points (the app's `effort`).
+        /// Pages read plus pages listened, else percent points (the app's `effort`).
         var effort: Double {
-            let effort = Double(pages) + Double(seconds) / 60
+            let effort = Double(pages) + Double(listenedPages ?? 0)
             return effort > 0 ? effort : percent
         }
 

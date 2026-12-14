@@ -165,7 +165,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             eyebrow="Progress"
             title={<>One tap to log. One sheet for every format.</>}
             body="Pages, percent, listening time or chapter: the same simple sheet for every book. Audiobook chapters line up with page counts, so a listener and a reader can see exactly where the other is."
-            points={["Quick +10, +25 and +50 page buttons", "Time left in the chapter and the book", "A daily goal, where a minute of listening counts as a page"]}
+            points={["Quick +10, +25 and +50 page buttons", "Time left in the chapter and the book", "A daily goal where listening counts as the pages you heard"]}
             art={<AppShot name="iphone-log-night" video="iphone-log" alt="Logging progress on iPhone: switching to pages, adding ten pages twice and saving, and Home moves from 42 to 47 percent." />}
           />
           <Feature

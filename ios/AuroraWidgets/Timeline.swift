@@ -177,7 +177,8 @@ extension WidgetSnapshot {
             .map { Spine(title: $0, tint: nil) },
         days: zip([22, 0, 35, 18, 41, 9, 14], [0, 1500, 0, 0, 1200, 0, 0]).enumerated().map { i, amount in
             let day = Calendar.current.date(byAdding: .day, value: i - 6, to: Calendar.current.startOfDay(for: Date())) ?? Date()
-            return Day(date: Streak.dayFormatter.string(from: day), pages: amount.0, seconds: amount.1, percent: 0)
+            // About half a page per listened minute, as a typical audiobook works out.
+            return Day(date: Streak.dayFormatter.string(from: day), pages: amount.0, seconds: amount.1, percent: 0, listenedPages: amount.1 / 120)
         }
     )
 }

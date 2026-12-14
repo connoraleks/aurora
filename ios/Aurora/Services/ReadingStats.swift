@@ -20,12 +20,15 @@ struct ReadingStats: Codable {
         let date: String
         let pages: Int
         let seconds: Int
+        /// Listening as pages: the share of the audiobook heard times the book's page count
+        /// (nil from an older website).
+        var listenedPages: Int? = nil
         let percent: Double
         var id: String { date }
 
-        /// Pages, with a minute of listening as a page, else percent points (mirrors `dayEffort`).
+        /// Pages read plus pages listened, else percent points (mirrors `dayEffort`).
         var effort: Double {
-            let effort = Double(pages) + Double(seconds) / 60
+            let effort = Double(pages) + Double(listenedPages ?? 0)
             return effort > 0 ? effort : percent
         }
     }
