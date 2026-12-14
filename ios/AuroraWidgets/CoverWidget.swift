@@ -149,21 +149,31 @@ struct CoverWidgetView: View {
     // MARK: Sizes
 
     private func smallPanel(_ book: WidgetSnapshot.Book) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(book.percentText)
                     .font(.system(size: 12, weight: .semibold))
                     .monospacedDigit()
                 AuroraBar(percent: book.percent, height: 3)
             }
+            .accessibilityElement(children: .combine)
+            // No room for "Continue": a round resume button opens the book instead.
+            Link(destination: AuroraLink.book(book.bookId)) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255))
+                    .frame(width: 29, height: 29)
+                    .background(Circle().fill(WidgetTheme.ink))
+                    .widgetAccentable()
+            }
+            .accessibilityLabel("Continue \(book.title)")
             LogButton(book: book, entry: entry, compact: true, quiet: true)
                 .scaleEffect(0.85)
-                .frame(width: 30, height: 30)
+                .frame(width: 29, height: 29)
         }
         .padding(.horizontal, 12)
         .padding(.top, 22)
         .padding(.bottom, 12)
-        .accessibilityElement(children: .combine)
     }
 
     private func mediumPanel(_ book: WidgetSnapshot.Book) -> some View {
