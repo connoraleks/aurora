@@ -87,6 +87,9 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     /// Their series fix for this copy, so sorting their bookcase by series matches theirs.
     var seriesName: String?
     var seriesPosition: Double?
+    /// The series it's named after (SeriesShelf.titleSeries), worked out for the whole bookcase
+    /// after it loads; not stored.
+    var titleSeries: TitleSeries? = nil
     /// Their own genre for this copy (a slug of Genres); nil = the book's.
     var genre: String? = nil
     /// The stack of theirs this book is in, and its place in it (0 or nil = unplaced).
@@ -113,7 +116,7 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     var bookcaseIsComic: Bool { book.comicKind != nil }
     var bookcaseGenre: String? { Genres.of(own: genre, subjects: book.subjects, isComic: book.comicKind != nil) }
     var bookcaseSeries: SeriesSource {
-        SeriesSource(ownName: seriesName, ownPosition: seriesPosition, title: book.title, subtitle: book.subtitle,
+        SeriesSource(ownName: seriesName, ownPosition: seriesPosition, named: titleSeries, title: book.title, subtitle: book.subtitle,
                      catalogName: book.seriesName, catalogPosition: book.seriesPosition, catalogCount: book.seriesCount)
     }
 }
@@ -347,8 +350,9 @@ extension AuroraAPI {
         let book = "book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects)"
         let columns = "id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position"
         struct Params: Encodable { let p_user: UUID }
+        let rows: [FriendShelfEntry]
         do {
-            return try await client
+            rows = try await client
                 .rpc("profile_shelf", params: Params(p_user: userId))
                 .select("\(columns), own_genre, stack_id, stack_position, \(book)")
                 .order("updated_at", ascending: false)
@@ -358,7 +362,7 @@ extension AuroraAPI {
         } catch let error as PostgrestError where error.code == "PGRST202" {
             // Before the function is deployed: read the table as before. Any other failure
             // shows no books rather than books with dates their owner may hide.
-            return try await client
+            rows = try await client
                 .from("user_books")
                 .select("\(columns), \(book)")
                 .eq("user_id", value: userId.uuidString)
@@ -367,6 +371,7 @@ extension AuroraAPI {
                 .execute()
                 .value
         }
+        return SeriesShelf.withTitleSeries(rows)
     }
 
     /// How someone arranged the bookcase on their profile (the defaults until they choose,

@@ -92,7 +92,7 @@ final class ShelfModel {
         }
         // Everything at once, so the Library draws the new state in one pass.
         if let loaded {
-            entries = loaded.entries
+            entries = SeriesShelf.withTitleSeries(loaded.entries)
             if let name = loaded.me?.displayName.split(separator: " ").first { firstName = String(name) }
             username = loaded.me?.username
             displayName = loaded.me?.displayName
@@ -166,7 +166,7 @@ final class ShelfModel {
         guard let url = snapshotURL, let data = try? Data(contentsOf: url),
               let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data)
         else { return }
-        entries = snapshot.entries
+        entries = SeriesShelf.withTitleSeries(snapshot.entries)
         stats = snapshot.stats
         firstName = snapshot.firstName
         username = snapshot.username

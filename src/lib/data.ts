@@ -10,7 +10,7 @@ import { type BoardRow, type RaceRow, rankBoard } from "@/domain/race";
 import type { ClubCard } from "@/domain/club-cards";
 import type { DiscussionNews } from "@/domain/discussion";
 import { seriesKey } from "@/domain/discovery";
-import type { MissingBook } from "@/domain/series-shelf";
+import { withTitleSeries, type MissingBook, type TitleSeries } from "@/domain/series-shelf";
 import { nameStacks } from "@/lib/stack-names";
 import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-bookcase";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
@@ -275,8 +275,12 @@ export interface ShelfEntry {
   series_position?: number | null;
   /** The reader's own genre for their copy (a slug from src/domain/genres.ts), or null for the book's. */
   genre?: string | null;
+  /** The series it's named after, when the catalog doesn't say (see withTitleSeries). */
+  title_series?: TitleSeries | null;
   /** Your own place for it within its Library section (0 = not placed). */
   library_position?: number;
+  /** Your own place for it on the one Read shelf of "Arrange by Status" (0 = not placed). */
+  read_position?: number;
   /** The stack it's grouped into in your Library, if any. */
   stack_id?: string | null;
   /** Your own place for it inside its stack (0 = not placed). */
@@ -378,6 +382,8 @@ const SHELF_OWN_COLUMNS = "own_series_name, own_series_position, own_genre, libr
  * migration (the query fails with 42703, "no such column").
  */
 const withoutOwnGenre = (columns: string) => columns.replace(" own_genre,", "");
+/** Your own Library only: your place for a book on the Read shelf of "Arrange by Status". */
+const READ_ORDER_COLUMN = "read_position";
 const NO_SUCH_COLUMN = "42703";
 
 interface ShelfOwnColumns {
@@ -385,14 +391,15 @@ interface ShelfOwnColumns {
   own_series_position?: number | string | null;
   own_genre?: string | null;
   library_position?: number | string | null;
+  read_position?: number | string | null;
   stack_id?: string | null;
   stack_position?: number | string | null;
 }
 
 /**
  * Turns the raw own_* columns into the fields the app reads: the reader's series fix, their
- * genre for the copy, their place in the Library section (only when placed) and their stack,
- * with their place in it (only when stacked).
+ * genre for the copy, their place in the Library section and on the Read shelf (only when
+ * placed) and their stack, with their place in it (only when stacked).
  */
 function withOwnPlacement<T extends object>(
   row: T & ShelfOwnColumns,
@@ -401,10 +408,11 @@ function withOwnPlacement<T extends object>(
   series_position?: number | null;
   genre?: string | null;
   library_position?: number;
+  read_position?: number;
   stack_id?: string | null;
   stack_position?: number;
 } {
-  const { own_series_name, own_series_position, own_genre, library_position, stack_id, stack_position, ...rest } = row;
+  const { own_series_name, own_series_position, own_genre, library_position, read_position, stack_id, stack_position, ...rest } = row;
   return {
     ...(rest as T),
     ...(own_genre ? { genre: own_genre } : {}),
@@ -412,6 +420,7 @@ function withOwnPlacement<T extends object>(
       ? { series_name: own_series_name, series_position: own_series_position == null ? null : Number(own_series_position) }
       : {}),
     ...(Number(library_position ?? 0) > 0 ? { library_position: Number(library_position) } : {}),
+    ...(Number(read_position ?? 0) > 0 ? { read_position: Number(read_position) } : {}),
     ...(stack_id ? { stack_id } : {}),
     ...(stack_id && Number(stack_position ?? 0) > 0 ? { stack_position: Number(stack_position) } : {}),
   };
@@ -428,13 +437,16 @@ export const getMyShelf = cache(async (): Promise<(ShelfEntry & { book: BookRow 
       .select(`${SHELF_COLUMNS}, ${own}, book:books!inner(${SHELF_BOOK_COLUMNS})`)
       .eq("user_id", viewer.id)
       .order("updated_at", { ascending: false });
-  let { data, error } = await load(SHELF_OWN_COLUMNS);
-  // Before the own_genre column exists (the site can go live a moment before its migration):
-  // the shelf without it.
+  let { data, error } = await load(`${SHELF_OWN_COLUMNS}, ${READ_ORDER_COLUMN}`);
+  // Before a new column exists (the site can go live a moment before its migration): the
+  // shelf without read_position, then without own_genre too.
+  if (error?.code === NO_SUCH_COLUMN) ({ data, error } = await load(SHELF_OWN_COLUMNS));
   if (error?.code === NO_SUCH_COLUMN) ({ data, error } = await load(withoutOwnGenre(SHELF_OWN_COLUMNS)));
   if (error) throw error;
-  return ((data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((row) =>
-    withOwnPlacement(withOwnCover({ ...row, progress_percent: Number(row.progress_percent) })),
+  return withTitleSeries(
+    ((data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((row) =>
+      withOwnPlacement(withOwnCover({ ...row, progress_percent: Number(row.progress_percent) })),
+    ),
   );
 });
 
@@ -1288,8 +1300,10 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
       .map((r) => r.club)
       .filter((c): c is { id: string; name: string } => !!c && mine.has(c.id)),
     collections,
-    shelf: ((shelf.data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((e) =>
-      withOwnPlacement(withOwnCover({ ...e, progress_percent: Number(e.progress_percent) })),
+    shelf: withTitleSeries(
+      ((shelf.data ?? []) as unknown as (ShelfEntry & ShelfOwnColumns & { book: BookRow })[]).map((e) =>
+        withOwnPlacement(withOwnCover({ ...e, progress_percent: Number(e.progress_percent) })),
+      ),
     ),
     goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
     summary: summary.data ?? null,

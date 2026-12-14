@@ -5,7 +5,7 @@
  * in ios/Aurora/Shelf/Bookcase.swift.
  */
 
-import { seriesOf, seriesShelves, type MissingBook } from "./series-shelf";
+import { seriesOf, seriesShelves, type MissingBook, type TitleSeries } from "./series-shelf";
 
 export type BookcaseStatus = "reading" | "want_to_read" | "finished" | "did_not_finish";
 
@@ -25,6 +25,8 @@ export interface BookcaseEntry {
   /** The reader's own series fix for this copy ('' = not in a series). */
   series_name?: string | null;
   series_position?: number | string | null;
+  /** The series it's named after (series-shelf.ts withTitleSeries), when the catalog doesn't say. */
+  title_series?: TitleSeries | null;
   /** The reader's own genre for this copy (a slug from genres.ts), when they set one. */
   genre?: string | null;
   book: {

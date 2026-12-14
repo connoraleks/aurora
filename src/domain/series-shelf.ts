@@ -7,6 +7,10 @@
  * 1. The reader's own fix for their copy (user_books.series_name; '' means "not in a series").
  * 2. The catalog (books.series_*, filled by a Hardcover import).
  * 3. The title or subtitle, when it says so ("Words of Radiance (The Stormlight Archive, #2)").
+ *
+ * One more, worked out across a whole library (titleSeries): a book named after a series the
+ * reader has other books of ("The Three-Body Problem") is that series' first book, even when
+ * the catalog doesn't say so. Only the reader's own fix outranks it.
  */
 
 import { seriesHint, seriesKey } from "./discovery";
@@ -18,13 +22,22 @@ export interface SeriesSource {
   /** The reader's fix for their copy. null/undefined: use the book's. */
   series_name?: string | null;
   series_position?: number | string | null;
+  /** The series it's named after, set for a whole library by withTitleSeries. */
+  title_series?: TitleSeries | null;
   book: {
     title: string;
     subtitle?: string | null;
+    authors?: readonly string[];
     series_name?: string | null;
     series_position?: number | string | null;
     series_count?: number | null;
   };
+}
+
+/** The series a book joins because it carries the series' name (see titleSeries). */
+export interface TitleSeries {
+  name: string;
+  position: number | null;
 }
 
 export interface SeriesPlacement {
@@ -45,6 +58,16 @@ function num(value: number | string | null | undefined): number | null {
 }
 
 export function seriesOf(entry: SeriesSource): SeriesPlacement | null {
+  const named = entry.series_name == null ? entry.title_series : null;
+  if (named) {
+    const key = seriesKey(named.name);
+    if (key) return { key, name: named.name, position: named.position, count: null, confirmed: false };
+  }
+  return statedSeriesOf(entry);
+}
+
+/** The series a book says it's in by itself: the reader's fix, the catalog, then its title's hint. */
+function statedSeriesOf(entry: SeriesSource): SeriesPlacement | null {
   const book = entry.book;
   const catalogName = book.series_name?.trim() || null;
   const own = entry.series_name;
@@ -79,6 +102,47 @@ export function seriesOf(entry: SeriesSource): SeriesPlacement | null {
     if (key) return { key, name: hint.name, position: hint.position, count: null, confirmed: false };
   }
   return null;
+}
+
+/**
+ * Books that belong to a series because they carry its name: "The Three-Body Problem" next to
+ * "The Dark Forest (The Three-Body Problem Series, 2)". A series is usually named after its
+ * first book, and catalogs often leave that book without a series (or file it under another
+ * name, "Remembrance of Earth's Past"), so it went missing from the series' shelf.
+ *
+ * A book joins when its title is the name of a series the library has other books of, one of
+ * them by the same author, unless the reader fixed its series themselves or it already sits
+ * in another series with more of the reader's books. It becomes book 1 if nothing else is.
+ * By entry id. Mirrored by SeriesShelf.titleSeries in ios/Aurora/Shelf/SeriesShelf.swift.
+ */
+export function titleSeries<T extends SeriesSource & { id: string }>(entries: readonly T[]): Map<string, TitleSeries> {
+  const stated = entries.map((entry) => ({ entry, placement: statedSeriesOf(entry) }));
+  const groups = new Map<string, { entry: T; placement: SeriesPlacement }[]>();
+  for (const { entry, placement } of stated) {
+    if (placement) groups.set(placement.key, [...(groups.get(placement.key) ?? []), { entry, placement }]);
+  }
+  const authors = (e: T) => (e.book.authors ?? []).map((a) => a.trim().toLowerCase()).filter(Boolean);
+  const found = new Map<string, TitleSeries>();
+  for (const { entry, placement } of stated) {
+    if (entry.series_name != null) continue;
+    const key = seriesKey(entry.book.title);
+    const members = key ? groups.get(key) : undefined;
+    if (!members || placement?.key === key) continue;
+    if (placement && (groups.get(placement.key)?.length ?? 0) > 1) continue;
+    const mine = authors(entry);
+    if (!members.some((m) => authors(m.entry).some((a) => mine.includes(a)))) continue;
+    found.set(entry.id, {
+      name: (members.find((m) => m.placement.confirmed) ?? members[0]).placement.name,
+      position: members.some((m) => m.placement.position === 1) ? null : 1,
+    });
+  }
+  return found;
+}
+
+/** A library's entries, each marked with the series it's named after (see titleSeries). */
+export function withTitleSeries<T extends SeriesSource & { id: string }>(entries: readonly T[]): T[] {
+  const found = titleSeries(entries);
+  return found.size === 0 ? [...entries] : entries.map((e) => (found.has(e.id) ? { ...e, title_series: found.get(e.id) } : e));
 }
 
 /** A book of the series in the catalog that isn't in the reader's library. */
