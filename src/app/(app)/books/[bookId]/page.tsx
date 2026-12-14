@@ -49,7 +49,7 @@ import { CatchUpForm } from "./comic-panel";
 import { Popover } from "@/components/ui/popover";
 import { GetACopyCard } from "./get-a-copy";
 import { ProgressLogger } from "./progress-logger";
-import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, ReadingLog, Section, type ClubContext } from "./sections";
+import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, QuotesCard, ReadingLog, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
 
 export const metadata: Metadata = { title: "Book" };
@@ -233,6 +233,20 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
 
           <Suspense fallback={null}>
             <WhatReadersSay bookId={book.id} id="readers" />
+          </Suspense>
+
+          <Suspense fallback={null}>
+            <QuotesCard
+              book={{
+                id: book.id,
+                title: book.title,
+                authors: book.authors,
+                chapters: chapterData.chapters,
+                totalPages: shelf?.total_pages ?? book.page_count,
+                startPercent: shelf?.status === "reading" ? shelf.progress_percent : null,
+              }}
+              filterProfanity={filterProfanity}
+            />
           </Suspense>
 
           {shelf && comic?.metron_series_id && comic.kind === "issue" && (

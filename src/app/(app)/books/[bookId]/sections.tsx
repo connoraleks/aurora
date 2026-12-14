@@ -23,6 +23,9 @@ import type { RaceRow } from "@/domain/race";
 import { cn } from "@/lib/cn";
 import { getBookDetails, getBookPeople, getBookRatings } from "@/lib/book-details";
 import type { BookReview, ProgressEventRow } from "@/lib/data";
+import { AddQuote, QuoteItem, type QuoteBook } from "@/components/quotes";
+import { COVERED_ON_BOOK, lockedQuotesMessage, splitQuotes } from "@/domain/quotes";
+import { getBookQuotes } from "@/lib/quotes";
 import { deleteProgressEventAction } from "../actions";
 import { Description } from "./description";
 
@@ -434,6 +437,62 @@ export function ReadingLog({ events, bookId, summary }: { events: ProgressEventR
               <ol className="flex flex-col divide-y divide-line border-t border-line">{events.slice(SHOWN).map((e, i) => row(e, i + SHOWN))}</ol>
             </details>
           )}
+        </>
+      )}
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Quotes
+// ---------------------------------------------------------------------------
+
+/**
+ * Quotes from this book: yours (with "Add a quote" for any copy, paper included), then the
+ * ones friends and clubmates saved. Quotes further on than you've read are only counted;
+ * the database never sends them.
+ */
+export async function QuotesCard({ book, filterProfanity }: { book: QuoteBook; filterProfanity: boolean }) {
+  const data = await getBookQuotes(book.id);
+  const { mine, others } = splitQuotes(data.quotes);
+  const locked = lockedQuotesMessage(data.lockedCount, data.nextLockedPercent);
+  const source = { title: book.title, authors: book.authors };
+  return (
+    <Section
+      id="quotes"
+      title="Quotes"
+      aside={data.quotes.length > 0 ? <span className="text-sm text-ink-faint">{data.quotes.length}</span> : undefined}
+    >
+      {mine.length === 0 && (
+        <p className="text-sm text-ink-muted">Keep the lines you love, from any copy. Type or paste one here, or select text in the iPhone reader.</p>
+      )}
+      {mine.length > 0 && (
+        <ul className="flex flex-col gap-5">
+          {mine.map((q) => (
+            <QuoteItem key={q.id} quote={q} source={source} coveredText="" filterProfanity={filterProfanity} book={book} />
+          ))}
+        </ul>
+      )}
+      <AddQuote book={book} />
+      {(others.length > 0 || locked) && (
+        <>
+          <Rule />
+          <h3 className="text-xs font-medium tracking-wide text-ink-faint uppercase">From your friends and clubs</h3>
+          {others.length > 0 && (
+            <ul className="flex flex-col gap-5">
+              {others.map((q) => (
+                <QuoteItem
+                  key={q.id}
+                  quote={q}
+                  byline={{ name: q.display_name, href: `/people/${q.username}`, avatar: { name: q.display_name, src: q.avatar_url } }}
+                  source={source}
+                  coveredText={COVERED_ON_BOOK}
+                  filterProfanity={filterProfanity}
+                />
+              ))}
+            </ul>
+          )}
+          {locked && <p className="text-sm text-ink-muted">{locked}</p>}
         </>
       )}
     </Section>

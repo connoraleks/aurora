@@ -19,12 +19,14 @@ const SUBJECT: Record<OperatorReport["subject_type"], string> = {
   comment: "Comment",
   club: "Club",
   meeting: "Meeting",
+  quote: "Quote",
 };
 
 const REMOVE: Partial<Record<OperatorReport["subject_type"], string>> = {
   comment: "Remove comment",
   meeting: "Delete meeting",
   club: "Delete club",
+  quote: "Remove quote",
 };
 
 /**

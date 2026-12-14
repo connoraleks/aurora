@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { AccountOptionsMenu } from "@/components/account-menu";
 import { ReportButton } from "@/components/report-button";
 import { Bookcase } from "@/components/bookcase";
@@ -13,7 +14,10 @@ import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
 import { countLabel, filterKind, offersKindFilter, parseKind, parseSort, parseView } from "@/domain/bookcase";
-import { getPerson } from "@/lib/data";
+import { QuoteItem } from "@/components/quotes";
+import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
+import { getMyProfile, getPerson } from "@/lib/data";
+import { getReaderQuotes } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
 
@@ -188,6 +192,10 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         )}
       </section>
 
+      <Suspense fallback={null}>
+        <ProfileQuotes userId={person.id} firstName={person.display_name.split(" ")[0]} isMe={isMe} />
+      </Suspense>
+
       {!isMe && (
         <div className="flex flex-wrap items-start gap-1 border-t border-line pt-4">
           <form action={blockAction}>
@@ -210,5 +218,55 @@ function StatFact({ label, value }: { label: string; value: number }) {
       <dd className="font-display text-2xl font-semibold text-ink tabular-nums">{value}</dd>
       <dt className="order-first text-xs text-ink-muted">{label}</dt>
     </div>
+  );
+}
+
+/**
+ * The reader's saved quotes under the bookcase: up to three pinned favourites first, then
+ * the newest. Covered when the person looking hasn't started the book; left out (and only
+ * counted) when they're reading it and haven't got that far.
+ */
+async function ProfileQuotes({ userId, firstName, isMe }: { userId: string; firstName: string; isMe: boolean }) {
+  const [data, me] = await Promise.all([getReaderQuotes(userId, 12), getMyProfile()]);
+  const locked = lockedProfileMessage(data.lockedCount);
+  if (data.quotes.length === 0 && !locked && !isMe) return null;
+  const more = data.total - data.quotes.length;
+  return (
+    <section aria-labelledby="quotes-title" className="flex flex-col gap-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="quotes-title" className="font-display text-3xl font-semibold tracking-tight">
+          {isMe ? "Your quotes" : `${firstName}'s quotes`}
+        </h2>
+        {data.total > 0 && <span className="text-sm text-ink-faint">{data.total}</span>}
+      </div>
+      {data.quotes.length === 0 && isMe && (
+        <Card>
+          <CardBody>
+            <p className="text-sm text-ink-muted">
+              Lines you save from your books show here. Add one from any book&apos;s page, or select text in the iPhone reader. Pin up to three favourites to the top.
+            </p>
+          </CardBody>
+        </Card>
+      )}
+      {data.quotes.length > 0 && (
+        <ul className="grid gap-4 sm:grid-cols-2">
+          {data.quotes.map((q) => (
+            <QuoteItem
+              key={q.id}
+              quote={q}
+              byline={{ name: q.book_title, href: `/books/${q.book_id}#quotes` }}
+              source={{ title: q.book_title, authors: q.book_authors }}
+              coveredText={COVERED_ON_PROFILE}
+              filterProfanity={me?.filter_profanity ?? true}
+              editHref={`/books/${q.book_id}#quotes`}
+              className="glass rounded-2xl p-5"
+            />
+          ))}
+        </ul>
+      )}
+      {(locked || more > 0) && (
+        <p className="text-sm text-ink-muted">{[more > 0 ? `${more} more on ${isMe ? "your" : "their"} books' pages.` : null, locked].filter(Boolean).join(" ")}</p>
+      )}
+    </section>
   );
 }
