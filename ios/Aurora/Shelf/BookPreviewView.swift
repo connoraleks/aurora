@@ -105,6 +105,7 @@ struct BookPreviewView: View {
                 peopleCard
                 aboutCard
                 readersCard
+                quotesCard
             }
         case .twoCards:
             VStack(spacing: 16) {
@@ -128,6 +129,7 @@ struct BookPreviewView: View {
                         peopleCard
                         aboutCard
                         readersCard
+                        quotesCard
                     }
                 }
             }
@@ -139,6 +141,7 @@ struct BookPreviewView: View {
             VStack(spacing: 16) {
                 peopleCard
                 readersCard
+                quotesCard
             }
             .frame(maxWidth: .infinity)
             VStack(spacing: 16) { aboutCard }
@@ -239,6 +242,19 @@ struct BookPreviewView: View {
 
     private var readersCard: some View {
         WhatReadersSayView(ratings: model.ratings).id("readers")
+    }
+
+    /// Quotes can be saved from a book that isn't in the library yet (a paper copy, say).
+    @ViewBuilder
+    private var quotesCard: some View {
+        if let book {
+            BookQuotesCard(
+                api: api, bookId: bookId, title: book.title, authors: book.authors,
+                totalPages: model.details?.pageCount, filterProfanity: model.filterProfanity,
+                coverUrl: book.coverUrl, clubs: model.clubs
+            )
+            .id("quotes")
+        }
     }
 
     private func add(_ status: String) {

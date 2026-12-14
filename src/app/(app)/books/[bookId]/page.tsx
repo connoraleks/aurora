@@ -49,7 +49,7 @@ import { CatchUpForm } from "./comic-panel";
 import { Popover } from "@/components/ui/popover";
 import { GetACopyCard } from "./get-a-copy";
 import { ProgressLogger } from "./progress-logger";
-import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, ReadingLog, Section, type ClubContext } from "./sections";
+import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, QuotesCard, ReadingLog, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
 
 export const metadata: Metadata = { title: "Book" };
@@ -233,6 +233,26 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
 
           <Suspense fallback={null}>
             <WhatReadersSay bookId={book.id} id="readers" />
+          </Suspense>
+
+          <Suspense fallback={null}>
+            <QuotesCard
+              book={{
+                id: book.id,
+                title: book.title,
+                authors: book.authors,
+                chapters: chapterData.chapters,
+                totalPages: shelf?.total_pages ?? book.page_count,
+                startPercent: shelf?.status === "reading" ? shelf.progress_percent : null,
+                coverUrl: book.cover_url,
+                // Clubs first by what they're reading now; a book only on a club's "up next" has no discussion yet worth posting to.
+                clubs: clubReads
+                  .filter((cr) => cr.status !== "upcoming")
+                  .sort((a, b) => Number(b.status === "current") - Number(a.status === "current"))
+                  .map((cr) => ({ clubBookId: cr.id, clubId: cr.club.id, name: cr.club.name })),
+              }}
+              filterProfanity={filterProfanity}
+            />
           </Suspense>
 
           {shelf && comic?.metron_series_id && comic.kind === "issue" && (

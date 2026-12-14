@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { supabase, userId } = auth;
 
-  const [profile, settings, shelf, collections, goals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers] = await Promise.all([
+  const [profile, settings, shelf, collections, goals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
     supabase.from("user_books").select("*, book:books(title, authors, isbn13)").eq("user_id", userId),
@@ -23,6 +23,12 @@ export async function GET(request: Request) {
     supabase.from("round_ballots").select("*").eq("user_id", userId),
     supabase.from("poll_votes").select("*").eq("user_id", userId),
     supabase.from("cheers").select("progress_event_id, emoji, created_at").eq("from_user", userId),
+    supabase
+      .from("quotes")
+      .select("body, note, percent, place_label, visibility, pinned_at, source, created_at, updated_at, book:books(title, authors, isbn13)")
+      .eq("user_id", userId)
+      .order("created_at")
+      .limit(10_000),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -54,6 +60,7 @@ export async function GET(request: Request) {
     round_ballots: ballots.data ?? [],
     poll_votes: pollVotes.data ?? [],
     cheers_given: cheers.data ?? [],
+    quotes: quotes.data ?? [],
   };
 
   const date = new Date().toISOString().slice(0, 10);

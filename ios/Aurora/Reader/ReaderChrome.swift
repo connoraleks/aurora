@@ -124,6 +124,9 @@ struct ReaderContentsSheet: View {
     let model: ReaderModel
     @Binding var isPresented: Bool
     @State private var tab: Tab = .contents
+    /// A highlight being saved as a quote, or a saved quote being changed.
+    @State private var quoteDraft: QuoteDraft?
+    @State private var quoteCard: QuoteCard.Request?
 
     var body: some View {
         NavigationStack {
@@ -149,6 +152,17 @@ struct ReaderContentsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { isPresented = false }
+                }
+            }
+            .task { await model.loadQuotes() }
+            .sheet(item: $quoteDraft) { draft in
+                if let api = model.quoteAPI {
+                    QuoteEditorSheet(api: api, draft: draft) { _ in Task { await model.loadQuotes() } }
+                }
+            }
+            .sheet(item: $quoteCard) { request in
+                if let api = model.quoteAPI {
+                    QuoteCardSheet(api: api, request: request)
                 }
             }
         }
@@ -250,40 +264,98 @@ struct ReaderContentsSheet: View {
 }
 
 extension ReaderContentsSheet {
+    /// Highlights (kept on this device) with the reader's saved quotes from this book above
+    /// them (kept on their account, and shown on the book's page and their profile).
     @ViewBuilder
     var highlights: some View {
         let marks = model.highlights
-        if marks.isEmpty {
+        let quotes = model.quotes
+        if marks.isEmpty, quotes.isEmpty {
             ContentUnavailableView(
-                "No highlights yet",
+                "No highlights or quotes yet",
                 systemImage: "highlighter",
-                description: Text("Hold a word on the page and drag to select a passage, then tap Highlight.")
+                description: Text("Hold a word on the page and drag to select a passage, then tap Highlight or Save Quote.")
             )
         } else {
             List {
-                ForEach(marks) { mark in
-                    Button {
-                        isPresented = false
-                        model.go(to: mark)
-                    } label: {
-                        HighlightRow(mark: mark)
-                    }
-                    .contextMenu {
-                        Button {
-                            UIPasteboard.general.string = mark.excerpt
-                        } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
-                        }
-                        ShareLink(item: model.quote(mark)) {
-                            Label("Share quote", systemImage: "square.and.arrow.up")
+                if !quotes.isEmpty {
+                    Section("Saved quotes") {
+                        ForEach(quotes) { quote in
+                            Button {
+                                isPresented = false
+                                model.go(to: quote)
+                            } label: {
+                                SavedQuoteRow(quote: quote)
+                            }
+                            .contextMenu {
+                                Button {
+                                    UIPasteboard.general.string = quote.body
+                                } label: {
+                                    Label("Copy", systemImage: "doc.on.doc")
+                                }
+                                ShareLink(item: QuoteText.quote(quote.body, title: model.title, author: model.author)) {
+                                    Label("Share quote", systemImage: "square.and.arrow.up")
+                                }
+                                Button {
+                                    quoteCard = QuoteCard.Request(body: quote.body, title: model.title, author: model.author)
+                                } label: {
+                                    Label("Share as picture", systemImage: "photo")
+                                }
+                                Button {
+                                    quoteDraft = model.makeQuoteDraft(editing: quote)
+                                } label: {
+                                    Label("Edit", systemImage: "pencil")
+                                }
+                                Button(role: .destructive) {
+                                    model.delete(quote)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
                         }
                     }
                 }
-                .onDelete { offsets in
-                    model.remove(offsets.map { marks[$0] })
+                if !marks.isEmpty {
+                    // Under a heading only when the quotes above need telling apart.
+                    if quotes.isEmpty {
+                        highlightRows(marks)
+                    } else {
+                        Section("Highlights") { highlightRows(marks) }
+                    }
                 }
             }
             .listStyle(.plain)
+        }
+    }
+
+    private func highlightRows(_ marks: [Annotation]) -> some View {
+        ForEach(marks) { mark in
+            Button {
+                isPresented = false
+                model.go(to: mark)
+            } label: {
+                HighlightRow(mark: mark)
+            }
+            .contextMenu {
+                Button {
+                    UIPasteboard.general.string = mark.excerpt
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                }
+                if model.canSaveQuotes {
+                    Button {
+                        quoteDraft = model.makeQuoteDraft(for: mark)
+                    } label: {
+                        Label("Save as quote", systemImage: "quote.opening")
+                    }
+                }
+                ShareLink(item: model.quote(mark)) {
+                    Label("Share quote", systemImage: "square.and.arrow.up")
+                }
+            }
+        }
+        .onDelete { offsets in
+            model.remove(offsets.map { marks[$0] })
         }
     }
 
@@ -312,6 +384,84 @@ extension ReaderContentsSheet {
             }
             .listStyle(.plain)
         }
+    }
+}
+
+/// One saved quote in the reader's list: the passage, the reader's note, and where it's from.
+struct SavedQuoteRow: View {
+    let quote: SavedQuote
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "quote.opening")
+                .font(.caption)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 14)
+                .padding(.top, 3)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(quote.body)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                    .lineLimit(5)
+                    .multilineTextAlignment(.leading)
+                if let note = quote.note, !note.isEmpty {
+                    Text(note)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                HStack {
+                    Text(QuoteCopy.placeText(percent: quote.percent, label: quote.placeLabel) ?? "Quote")
+                        .lineLimit(1)
+                    Spacer()
+                    if quote.isPrivate { Text("Only me") }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Saved quote: \(quote.body)")
+    }
+}
+
+/// The reader's Save Quote and share card sheets, and the notice when quotes can't be saved from this book.
+struct ReaderQuoteSheets: ViewModifier {
+    @Bindable var model: ReaderModel
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $model.quoteDraft) { draft in
+                if let api = model.quoteAPI {
+                    QuoteEditorSheet(api: api, draft: draft) { _ in Task { await model.loadQuotes() } }
+                }
+            }
+            .sheet(item: $model.quoteCard) { request in
+                if let api = model.quoteAPI {
+                    QuoteCardSheet(api: api, request: withCover(request))
+                }
+            }
+            .alert(
+                "Quotes need your library",
+                isPresented: Binding(get: { model.quoteNotice != nil }, set: { if !$0 { model.quoteNotice = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(model.quoteNotice ?? "")
+            }
+    }
+
+    /// The card shows the cover the reader chose for this copy, when the book is in their library.
+    private func withCover(_ request: QuoteCard.Request) -> QuoteCard.Request {
+        var filled = request
+        if filled.coverUrl == nil, let entryId = model.shelfEntryId {
+            filled.coverUrl = shelf?.entry(id: entryId)?.coverUrl
+        }
+        return filled
     }
 }
 

@@ -58,3 +58,39 @@ export function gainLabel(gain: number | null, percent: number): string | null {
   const points = Math.floor(gain);
   return points >= 1 ? `+${points}%` : null;
 }
+
+/** A quote a friend saved, as the feed reads it: when, who, and from which book. Never the passage. */
+export interface QuoteSave {
+  id: string;
+  created_at: string;
+  user: { id: string } | null;
+  book: { id: string } | null;
+}
+
+export interface QuoteFeedRow<Q extends QuoteSave> {
+  /** The day's newest save: its time is what the row shows. */
+  latest: Q;
+  /** How many quotes that friend saved from that book that day. */
+  count: number;
+}
+
+/**
+ * Collapses newest-first quote saves to one row per friend, book and day, counting the
+ * quotes: "Sam saved 3 quotes from Dune", not three rows.
+ */
+export function collapseQuoteSaves<Q extends QuoteSave>(saves: Q[], limit = 20, dayOf: (iso: string) => string = utcDay): QuoteFeedRow<Q>[] {
+  const rows = new Map<string, QuoteFeedRow<Q>>();
+  for (const save of saves) {
+    if (!save.user || !save.book) continue;
+    const key = `${save.user.id}:${save.book.id}:${dayOf(save.created_at)}`;
+    const row = rows.get(key);
+    if (row) row.count += 1;
+    else if (rows.size < limit) rows.set(key, { latest: save, count: 1 });
+  }
+  return [...rows.values()];
+}
+
+/** "saved a quote from" or "saved 3 quotes from", between the friend's name and the book's title. */
+export function quoteFeedVerb(count: number): string {
+  return count === 1 ? "saved a quote from" : `saved ${count} quotes from`;
+}
