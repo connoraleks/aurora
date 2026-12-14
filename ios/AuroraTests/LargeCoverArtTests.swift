@@ -34,3 +34,22 @@ private actor Counter {
         return value
     }
 }
+
+final class CoverUpscalerTests: XCTestCase {
+    func testOnlySmallCoversDrawnBigAreUpscaled() {
+        XCTAssertTrue(CoverUpscaler.shouldUpscale(pixelHeight: 500, maxPixels: 2400))
+        XCTAssertFalse(CoverUpscaler.shouldUpscale(pixelHeight: 500, maxPixels: 540)) // a shelf tile
+        XCTAssertFalse(CoverUpscaler.shouldUpscale(pixelHeight: 1500, maxPixels: 2400)) // already big
+        XCTAssertFalse(CoverUpscaler.shouldUpscale(pixelHeight: 0, maxPixels: 2400))
+    }
+
+    func testFitShrinksOnlyWhenTooBig() {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let big = UIGraphicsImageRenderer(size: CGSize(width: 1324, height: 2000), format: format).image { _ in }
+        let fitted = CoverImages.fit(big, maxPixels: 1000)
+        XCTAssertEqual(fitted.cgImage?.height, 1000)
+        XCTAssertEqual(fitted.cgImage?.width, 662)
+        XCTAssertTrue(CoverImages.fit(fitted, maxPixels: 2000) === fitted)
+    }
+}
