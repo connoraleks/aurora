@@ -30,6 +30,9 @@ struct ShelfEntry: Codable, Identifiable, Hashable {
     /// The reader's series fix for this copy: nil = the book's, "" = not in a series.
     var seriesName: String?
     var seriesPosition: Double?
+    /// The series it's named after (SeriesShelf.titleSeries), worked out for the whole library
+    /// after each load; not stored.
+    var titleSeries: TitleSeries? = nil
     /// The reader's own genre for this copy (a slug of Genres); nil = the book's.
     var genre: String? = nil
     /// When the reader was last in it (read in the app, logged, started); Home leads with the

@@ -7,7 +7,8 @@ import Foundation
 /// user_settings.bookcase_*; other people get it from the profile_bookcase() function.
 /// Mirrors src/domain/profile-bookcase.ts.
 struct ProfileBookcase: Equatable {
-    var arrange: ArrangeBy = .year
+    /// A profile starts as the Library does: one shelf per status, Read with the latest first.
+    var arrange: ArrangeBy = .status
     /// Every series with two or more books on a shelf shows as one stack.
     var stackSeries = false
     /// Whether the profile shows when each book was read (the year shelves, dates in the list).
@@ -93,7 +94,7 @@ extension ProfileBookcase: Decodable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            arrange: (try? c.decode(String.self, forKey: .arrange)).flatMap(ArrangeBy.init(rawValue:)) ?? .year,
+            arrange: (try? c.decode(String.self, forKey: .arrange)).flatMap(ArrangeBy.init(rawValue:)) ?? .status,
             stackSeries: (try? c.decode(Bool.self, forKey: .stackSeries)) ?? false,
             showDates: (try? c.decode(Bool.self, forKey: .showDates)) ?? true,
             pinned: Self.cleanPins((try? c.decode([String].self, forKey: .pinned)) ?? [])

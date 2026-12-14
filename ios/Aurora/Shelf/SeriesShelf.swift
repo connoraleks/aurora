@@ -6,9 +6,15 @@ import SwiftUI
 ///
 /// Where a book's series comes from, first match wins: the reader's own fix for their copy
 /// ("" = not in a series), the catalog (a Hardcover import), then the title ("Mistborn #2").
+///
+/// One more, worked out across a whole library (SeriesShelf.titleSeries): a book named after a
+/// series the reader has other books of ("The Three-Body Problem") is that series' first book,
+/// even when the catalog doesn't say so. Only the reader's own fix outranks it.
 struct SeriesSource: Equatable {
     var ownName: String? = nil
     var ownPosition: Double? = nil
+    /// The series it's named after (SeriesShelf.titleSeries), set for a whole library.
+    var named: TitleSeries? = nil
     var title: String
     var subtitle: String? = nil
     var catalogName: String? = nil
@@ -19,6 +25,12 @@ struct SeriesSource: Equatable {
 extension BookcaseItem {
     /// Without series details, only the title can say which series a book is in.
     var bookcaseSeries: SeriesSource { SeriesSource(title: bookcaseTitle) }
+}
+
+/// The series a book joins because it carries the series' name (see SeriesShelf.titleSeries).
+struct TitleSeries: Hashable {
+    let name: String
+    let position: Double?
 }
 
 struct SeriesPlacement: Equatable {
@@ -92,6 +104,15 @@ enum SeriesShelf {
     }
 
     static func placement(_ s: SeriesSource) -> SeriesPlacement? {
+        if s.ownName == nil, let named = s.named {
+            let k = key(named.name)
+            if !k.isEmpty { return SeriesPlacement(key: k, name: named.name, position: named.position, count: nil, confirmed: false) }
+        }
+        return stated(s)
+    }
+
+    /// The series a book says it's in by itself: the reader's fix, the catalog, then its title's hint.
+    private static func stated(_ s: SeriesSource) -> SeriesPlacement? {
         let catalog = s.catalogName?.trimmingCharacters(in: .whitespaces).nilIfEmpty
         if let own = s.ownName {
             let name = own.trimmingCharacters(in: .whitespaces)
@@ -111,6 +132,49 @@ enum SeriesShelf {
             if !k.isEmpty { return SeriesPlacement(key: k, name: name, position: Double(h.position), count: nil, confirmed: false) }
         }
         return nil
+    }
+
+    /// Books that belong to a series because they carry its name: "The Three-Body Problem" next
+    /// to "The Dark Forest (The Three-Body Problem Series, 2)". A series is usually named after
+    /// its first book, and catalogs often leave that book without a series (or file it under
+    /// another name, "Remembrance of Earth's Past"), so it went missing from the series' shelf.
+    ///
+    /// A book joins when its title is the name of a series the library has other books of, one
+    /// of them by the same author, unless the reader fixed its series themselves or it already
+    /// sits in another series with more of the reader's books. It becomes book 1 if nothing
+    /// else is. By entry id. Mirrors titleSeries in src/domain/series-shelf.ts.
+    static func titleSeries<T: BookcaseItem>(_ entries: [T]) -> [UUID: TitleSeries] {
+        let placed = entries.map { (entry: $0, source: $0.bookcaseSeries, placement: stated($0.bookcaseSeries)) }
+        var groups: [String: [(entry: T, placement: SeriesPlacement)]] = [:]
+        for item in placed {
+            if let p = item.placement { groups[p.key, default: []].append((item.entry, p)) }
+        }
+        func authors(_ e: T) -> [String] {
+            e.bookcaseAuthors.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
+        }
+        var found: [UUID: TitleSeries] = [:]
+        for item in placed where item.source.ownName == nil {
+            let k = key(item.entry.bookcaseTitle)
+            guard !k.isEmpty, item.placement?.key != k, let members = groups[k] else { continue }
+            if let p = item.placement, (groups[p.key]?.count ?? 0) > 1 { continue }
+            let mine = authors(item.entry)
+            guard members.contains(where: { m in authors(m.entry).contains { mine.contains($0) } }) else { continue }
+            let name = (members.first { $0.placement.confirmed } ?? members[0]).placement.name
+            found[item.entry.id] = TitleSeries(name: name, position: members.contains { $0.placement.position == 1 } ? nil : 1)
+        }
+        return found
+    }
+
+    /// Your library with each book marked with the series it's named after (see titleSeries).
+    static func withTitleSeries(_ entries: [ShelfEntry]) -> [ShelfEntry] {
+        let named = titleSeries(entries)
+        return entries.map { var e = $0; e.titleSeries = named[e.id]; return e }
+    }
+
+    /// The same for a friend's bookcase.
+    static func withTitleSeries(_ entries: [FriendShelfEntry]) -> [FriendShelfEntry] {
+        let named = titleSeries(entries)
+        return entries.map { var e = $0; e.titleSeries = named[e.id]; return e }
     }
 
     private static func positive(_ n: Double?) -> Double? {

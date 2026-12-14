@@ -20,7 +20,8 @@ export interface ProfileBookcase {
   pinned: string[];
 }
 
-export const DEFAULT_PROFILE_BOOKCASE: ProfileBookcase = { arrange: "year", stackSeries: false, showDates: true, pinned: [] };
+/** A profile starts as the Library does: one shelf per status, Read with the latest first. */
+export const DEFAULT_PROFILE_BOOKCASE: ProfileBookcase = { arrange: "status", stackSeries: false, showDates: true, pinned: [] };
 
 /** As many groups as fit comfortably at the top of a profile (the database allows a few more). */
 export const MAX_PINNED = 12;

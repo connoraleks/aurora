@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookcaseSections, sortEntries, type BookcaseEntry } from "./bookcase";
-import { parseSeriesFix, seriesOf, seriesShelves } from "./series-shelf";
+import { parseSeriesFix, seriesOf, seriesShelves, titleSeries, withTitleSeries } from "./series-shelf";
 
 let n = 0;
 function entry(
@@ -145,5 +145,51 @@ describe("parseSeriesFix", () => {
     expect(parseSeriesFix({ mode: "reset" })).toEqual({ series_name: null, series_position: null });
     expect(parseSeriesFix({ mode: "set", name: "" })).toHaveProperty("error");
     expect(parseSeriesFix({ mode: "set", name: "X", position: "abc" })).toHaveProperty("error");
+  });
+});
+
+describe("titleSeries", () => {
+  const by = (e: BookcaseEntry, author: string): BookcaseEntry => ({ ...e, book: { ...e.book, authors: [author] } });
+  const sequels = () => [
+    by(entry("The Dark Forest (The Three-Body Problem Series, #2)", { id: "two", status: "finished" }), "Cixin Liu"),
+    by(entry("Death's End (The Three-Body Problem Series, #3)", { id: "three", status: "finished" }), "Cixin Liu"),
+    by(entry("The Redemption of Time", { id: "four", status: "finished", series_name: "Three-Body Problem", series_position: 4 }), "Baoshu"),
+  ];
+
+  it("a book named after a series on the shelf is its first book", () => {
+    const first = by(entry("The Three-Body Problem", { id: "one", status: "finished" }), "Cixin Liu");
+    const library = withTitleSeries([first, ...sequels()]);
+    expect(seriesOf(library[0])).toMatchObject({ key: "threebodyproblem", position: 1 });
+    const { series, standalone } = seriesShelves(library);
+    expect(standalone).toEqual([]);
+    expect(series).toHaveLength(1);
+    expect(series[0].entries.map((e) => e.id)).toEqual(["one", "two", "three", "four"]);
+    expect(series[0].summary).toBe("4 of 4 read · Series finished");
+  });
+
+  it("also when the catalog files it under another name, alone", () => {
+    const first = by(
+      entry("The Three-Body Problem", { id: "one", catalog: { name: "Remembrance of Earth's Past", position: 1, count: 3 } }),
+      "Cixin Liu",
+    );
+    expect(titleSeries([first, ...sequels()]).get("one")).toEqual({ name: "Three-Body Problem", position: 1 });
+    // With another of the reader's books in that series, the catalog's series stands.
+    const second = by(entry("The Dark Forest", { id: "df", catalog: { name: "Remembrance of Earth's Past", position: 2 } }), "Cixin Liu");
+    expect(titleSeries([first, second, ...sequels()]).has("one")).toBe(false);
+  });
+
+  it("leaves alone what the reader fixed, another author's book and a series with no other book", () => {
+    const fixed = by(entry("The Three-Body Problem", { id: "one", series_name: "" }), "Cixin Liu");
+    expect(titleSeries([fixed, ...sequels()]).size).toBe(0);
+    const other = by(entry("The Three-Body Problem", { id: "one" }), "Someone Else");
+    expect(titleSeries([other, ...sequels()]).size).toBe(0);
+    const alone = by(entry("The Three-Body Problem", { id: "one" }), "Cixin Liu");
+    expect(titleSeries([alone]).size).toBe(0);
+  });
+
+  it("goes unnumbered when the series already has a book 1", () => {
+    const one = by(entry("Dune: The Graphic Novel (Dune, #1)", { id: "p" }), "Frank Herbert");
+    const dune = by(entry("Dune", { id: "d" }), "Frank Herbert");
+    expect(titleSeries([one, dune]).get("d")).toEqual({ name: "Dune", position: null });
   });
 });

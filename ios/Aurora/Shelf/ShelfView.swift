@@ -89,6 +89,7 @@ struct ShelfView: View {
         }
         // "+ Add" slots for missing series books would be noise in search results.
         return Bookcase.arrangedSections(visibleEntries, arrangement, missing: isFiltering ? [:] : seriesGaps, libraryOrder: shelf.libraryOrder,
+                                         readOrder: shelf.readOrder,
                                          shelves: shelf.collections.map { (id: $0.id, name: $0.name, entryIds: $0.entryIds) })
     }
 
@@ -583,6 +584,14 @@ struct ShelfView: View {
             Task {
                 await perform($error) { try await api.reorderCollectionBooks(c.id, entryIds: ids) }
                 if error != nil { await shelf.reloadCollections() }
+            }
+        } else if section.id == "finished" {
+            // The one Read shelf of "Arrange by Status" keeps its own order, apart from the year shelves'.
+            withAnimation(.snappy) { shelf.setReadOrder(ids) }
+            Haptics.success()
+            Task {
+                await perform($error) { try await api.reorderReadShelf(entryIds: ids) }
+                if error != nil { await shelf.refresh() }
             }
         } else {
             withAnimation(.snappy) { shelf.setLibraryOrder(ids) }

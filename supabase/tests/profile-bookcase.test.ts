@@ -47,7 +47,7 @@ afterAll(async () => {
 
 describe("how others see your bookcase", () => {
   it("gives people who can see the reader the defaults until the reader chooses", async () => {
-    const defaults = { arrange: "year", stack_series: false, show_dates: true, pinned: [] };
+    const defaults = { arrange: "status", stack_series: false, show_dates: true, pinned: [] };
     expect(await db.as(friend, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([defaults]);
     expect(await db.as(reader, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([defaults]);
     expect(await db.as(stranger, (q) => q("select * from public.profile_bookcase($1)", [reader]))).toEqual([]);

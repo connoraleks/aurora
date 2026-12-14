@@ -5,7 +5,7 @@
  * in ios/Aurora/Shelf/Bookcase.swift.
  */
 
-import { seriesOf, seriesShelves, type MissingBook } from "./series-shelf";
+import { seriesOf, seriesShelves, type MissingBook, type TitleSeries } from "./series-shelf";
 
 export type BookcaseStatus = "reading" | "want_to_read" | "finished" | "did_not_finish";
 
@@ -18,6 +18,8 @@ export interface BookcaseEntry {
   progress_percent?: number | null;
   /** The reader's own place for it within its Library section (0 = not placed: newest first). */
   library_position?: number | null;
+  /** The reader's own place for it on the one Read shelf of "Arrange by Status" (0 = not placed). */
+  read_position?: number | null;
   /** The stack it's grouped into in the reader's Library, if any. */
   stack_id?: string | null;
   /** The reader's own place for it inside its stack (0 = not placed: see stackOrder). */
@@ -25,6 +27,8 @@ export interface BookcaseEntry {
   /** The reader's own series fix for this copy ('' = not in a series). */
   series_name?: string | null;
   series_position?: number | string | null;
+  /** The series it's named after (series-shelf.ts withTitleSeries), when the catalog doesn't say. */
+  title_series?: TitleSeries | null;
   /** The reader's own genre for this copy (a slug from genres.ts), when they set one. */
   genre?: string | null;
   book: {
@@ -72,6 +76,15 @@ export function parseSort(value: unknown, arrangeable = false): BookcaseSort {
 /** Your own order within a Library section: placed books by place, the rest keep `list`'s order (stable). */
 export function byLibraryOrder<T extends { library_position?: number | null }>(list: readonly T[]): T[] {
   return [...list].sort((a, b) => (a.library_position ?? 0) - (b.library_position ?? 0));
+}
+
+/**
+ * Your own order of the one Read shelf ("Arrange by Status"): the books you haven't placed
+ * keep `list`'s order (most recently finished first) ahead of the ones you have, so the shelf
+ * reads by date read until you move a book and a book you just finished lands on top.
+ */
+export function byReadOrder<T extends { read_position?: number | null }>(list: readonly T[]): T[] {
+  return [...list].sort((a, b) => (a.read_position ?? 0) - (b.read_position ?? 0));
 }
 
 /**

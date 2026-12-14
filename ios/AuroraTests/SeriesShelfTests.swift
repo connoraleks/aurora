@@ -19,9 +19,10 @@ private struct Book: BookcaseItem {
     var catalogName: String?
     var catalogPosition: Double?
     var catalogCount: Int?
+    var named: TitleSeries?
 
     var bookcaseSeries: SeriesSource {
-        SeriesSource(ownName: ownName, ownPosition: ownPosition, title: bookcaseTitle,
+        SeriesSource(ownName: ownName, ownPosition: ownPosition, named: named, title: bookcaseTitle,
                      catalogName: catalogName, catalogPosition: catalogPosition, catalogCount: catalogCount)
     }
 }
@@ -40,6 +41,42 @@ final class SeriesShelfTests: XCTestCase {
         XCTAssertEqual(SeriesShelf.placement(Book(bookcaseTitle: "Some Book", ownName: "Cosmere", ownPosition: 4).bookcaseSeries)?.position, 4)
         XCTAssertNil(SeriesShelf.placement(Book(bookcaseTitle: "A Standalone").bookcaseSeries))
         XCTAssertEqual(SeriesShelf.placement(Book(bookcaseTitle: "Words of Radiance (The Stormlight Archive, #2)").bookcaseSeries)?.key, "stormlightarchive")
+    }
+
+    /// "The Three-Body Problem" next to its sequels: named after the series, so it's book 1.
+    func testABookNamedAfterItsSeriesJoinsIt() {
+        func liu(_ title: String, own: String? = nil, ownPosition: Double? = nil, catalog: String? = nil, catalogPosition: Double? = nil, author: String = "Cixin Liu") -> Book {
+            Book(status: "finished", bookcaseTitle: title, bookcaseAuthors: [author], ownName: own, ownPosition: ownPosition,
+                 catalogName: catalog, catalogPosition: catalogPosition)
+        }
+        let sequels = [liu("The Dark Forest (The Three-Body Problem Series, #2)"), liu("Death's End (The Three-Body Problem Series, #3)"),
+                       liu("The Redemption of Time", own: "Three-Body Problem", ownPosition: 4, author: "Baoshu")]
+        var first = liu("The Three-Body Problem")
+        let found = SeriesShelf.titleSeries([first] + sequels)
+        XCTAssertEqual(found[first.id], TitleSeries(name: "Three-Body Problem", position: 1))
+        first.named = found[first.id]
+        XCTAssertEqual(SeriesShelf.placement(first.bookcaseSeries)?.key, "threebodyproblem")
+        let (series, standalone) = SeriesShelf.shelves([first] + sequels)
+        XCTAssertTrue(standalone.isEmpty)
+        XCTAssertEqual(series.count, 1)
+        XCTAssertEqual(series[0].entries.map(\.bookcaseTitle).first, "The Three-Body Problem")
+        XCTAssertEqual(series[0].summary, "4 of 4 read · Series finished")
+
+        // Filed alone under another name by the catalog: still joins. With company there: stays.
+        let filed = liu("The Three-Body Problem", catalog: "Remembrance of Earth's Past", catalogPosition: 1)
+        XCTAssertEqual(SeriesShelf.titleSeries([filed] + sequels)[filed.id]?.position, 1)
+        let company = liu("The Dark Forest", catalog: "Remembrance of Earth's Past", catalogPosition: 2)
+        XCTAssertNil(SeriesShelf.titleSeries([filed, company] + sequels)[filed.id])
+
+        // The reader's own fix, another author's book, and a series with no other book stay as they are.
+        XCTAssertTrue(SeriesShelf.titleSeries([liu("The Three-Body Problem", own: "")] + sequels).isEmpty)
+        XCTAssertTrue(SeriesShelf.titleSeries([liu("The Three-Body Problem", author: "Someone Else")] + sequels).isEmpty)
+        XCTAssertTrue(SeriesShelf.titleSeries([liu("The Three-Body Problem")]).isEmpty)
+
+        // A series that already has a book 1 takes it unnumbered.
+        let dune = liu("Dune", author: "Frank Herbert")
+        let one = liu("Dune: The Graphic Novel (Dune, #1)", author: "Frank Herbert")
+        XCTAssertEqual(SeriesShelf.titleSeries([one, dune])[dune.id], TitleSeries(name: "Dune", position: nil))
     }
 
     func testShelvesInReadingOrderWithNextUp() {

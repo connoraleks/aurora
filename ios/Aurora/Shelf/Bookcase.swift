@@ -33,7 +33,7 @@ extension ShelfEntry: BookcaseItem {
     var bookcaseBookId: UUID { bookId }
     var bookcaseIsComic: Bool { book.comicKind != nil }
     var bookcaseSeries: SeriesSource {
-        SeriesSource(ownName: seriesName, ownPosition: seriesPosition, title: book.title, subtitle: book.subtitle,
+        SeriesSource(ownName: seriesName, ownPosition: seriesPosition, named: titleSeries, title: book.title, subtitle: book.subtitle,
                      catalogName: book.seriesName, catalogPosition: book.seriesPosition, catalogCount: book.seriesCount)
     }
 }
