@@ -285,10 +285,12 @@ private struct SpineTitle: View {
             }
             .foregroundStyle(ink)
             .lineLimit(1)
-            .frame(width: max(0, geo.size.height - 18), alignment: .leading)
+            // 11pt clear at the top (under the highlight band) and 3pt at the foot, so a long title
+            // gets as much of the spine as it can.
+            .frame(width: max(0, geo.size.height - 14), alignment: .leading)
             .rotationEffect(.degrees(90))
             .frame(width: geo.size.width, height: geo.size.height)
-            .offset(x: -0.5, y: 3.5)
+            .offset(x: -0.5, y: 4)
         }
         .accessibilityHidden(true)
     }
