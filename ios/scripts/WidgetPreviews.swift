@@ -33,6 +33,7 @@ enum WidgetPreviews {
         for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
             try png(ShelfSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("year-shelf-\(name).png"))
         }
+        try CoverPreviews.render(to: out, covers: covers)
         print("Wrote previews to \(out.path)")
     }
 

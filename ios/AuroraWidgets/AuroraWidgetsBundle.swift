@@ -8,6 +8,7 @@ struct AuroraWidgetsBundle: WidgetBundle {
     var body: some Widget {
         ContinueReadingWidget()
         BookStatsWidget()
+        CoverWidget()
         TodayRingsWidget()
         CoverPosterWidget()
         YearShelfWidget()
