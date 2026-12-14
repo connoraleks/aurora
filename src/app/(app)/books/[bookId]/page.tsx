@@ -244,6 +244,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                 chapters: chapterData.chapters,
                 totalPages: shelf?.total_pages ?? book.page_count,
                 startPercent: shelf?.status === "reading" ? shelf.progress_percent : null,
+                coverUrl: book.cover_url,
               }}
               filterProfanity={filterProfanity}
             />

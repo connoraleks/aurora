@@ -23,6 +23,8 @@ struct QuoteRowView: View {
     var onPin: (() -> Void)?
     var onDelete: (() -> Void)?
     var onReport: (() -> Void)?
+    /// Opens the share card for this quote ("Share as picture").
+    var onShareCard: (() -> Void)?
     @State private var revealed = false
     @State private var confirmDelete = false
 
@@ -127,6 +129,7 @@ struct QuoteRowView: View {
     private var actions: some View {
         Menu {
             ShareLink(item: shareText) { Label("Share", systemImage: "square.and.arrow.up") }
+            if let onShareCard { Button("Share as picture", systemImage: "photo", action: onShareCard) }
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = shareText }
             if quote.mine {
                 if let onEdit { Button("Edit", systemImage: "pencil", action: onEdit) }
@@ -413,7 +416,10 @@ struct BookQuotesCard: View {
     /// Changes when the quotes may have (the reader was open): loads them again.
     var version = 0
     @State private var data: BookQuotes?
+    /// The book's cover, for the share card.
+    var coverUrl: String?
     @State private var draft: QuoteDraft?
+    @State private var card: QuoteCard.Request?
     @State private var reporting: ReportTarget?
     @State private var error: String?
 
@@ -446,7 +452,8 @@ struct BookQuotesCard: View {
                     shareText: QuoteCopy.shareText(quote.body, title: title, authors: authors),
                     onEdit: { draft = QuoteDraft.editing(quote, title: title, totalPages: totalPages) },
                     onPin: { change { try await api.pinQuote(id: quote.id, pinned: !quote.pinned) } },
-                    onDelete: { change { try await api.deleteQuote(id: quote.id) } }
+                    onDelete: { change { try await api.deleteQuote(id: quote.id) } },
+                    onShareCard: { card = cardRequest(quote) }
                 )
             }
             Button("Add a quote", systemImage: "plus") {
@@ -466,7 +473,8 @@ struct BookQuotesCard: View {
                         shareText: QuoteCopy.shareText(quote.body, title: title, authors: authors),
                         coveredText: QuoteCopy.coveredOnBook,
                         filterProfanity: filterProfanity,
-                        onReport: { reporting = ReportTarget(id: quote.id) }
+                        onReport: { reporting = ReportTarget(id: quote.id) },
+                        onShareCard: { card = cardRequest(quote) }
                     )
                 }
                 if let locked {
@@ -481,7 +489,12 @@ struct BookQuotesCard: View {
         .sheet(item: $reporting) { target in
             ReportSheet(api: api, subject: .quote, subjectId: target.id, title: "Report quote")
         }
+        .sheet(item: $card) { QuoteCardSheet(api: api, request: $0) }
         .errorAlert($error)
+    }
+
+    private func cardRequest(_ quote: SavedQuote) -> QuoteCard.Request {
+        QuoteCard.Request(body: quote.body, title: title, author: authors.first, coverUrl: coverUrl)
     }
 
     private func load() async {
@@ -510,6 +523,7 @@ struct ProfileQuotesSection: View {
     @State private var data: ReaderQuotes?
     @State private var filterProfanity = true
     @State private var draft: QuoteDraft?
+    @State private var card: QuoteCard.Request?
     @State private var reporting: ReportTarget?
     @State private var error: String?
 
@@ -554,6 +568,7 @@ struct ProfileQuotesSection: View {
         .sheet(item: $reporting) { target in
             ReportSheet(api: api, subject: .quote, subjectId: target.id, title: "Report quote")
         }
+        .sheet(item: $card) { QuoteCardSheet(api: api, request: $0) }
         .errorAlert($error)
     }
 
@@ -568,7 +583,10 @@ struct ProfileQuotesSection: View {
             onEdit: { draft = QuoteDraft.editing(quote, title: title, totalPages: shelf?.entry(bookId: quote.bookId)?.totalPages) },
             onPin: { change { try await api.pinQuote(id: quote.id, pinned: !quote.pinned) } },
             onDelete: { change { try await api.deleteQuote(id: quote.id) } },
-            onReport: { reporting = ReportTarget(id: quote.id) }
+            onReport: { reporting = ReportTarget(id: quote.id) },
+            onShareCard: {
+                card = QuoteCard.Request(body: quote.body, title: quote.bookTitle ?? "", author: quote.bookAuthors?.first, coverUrl: quote.bookCoverUrl)
+            }
         )
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -590,6 +608,124 @@ struct ProfileQuotesSection: View {
         Task {
             await perform($error, work)
             await load()
+        }
+    }
+}
+
+// MARK: - Share card
+
+/// A quote as a picture to share: square or tall, Night or Paper. The website draws it, so
+/// it is the same card from the app and the site; this shows it and hands it to the share sheet.
+struct QuoteCardSheet: View {
+    let api: AuroraAPI
+    let request: QuoteCard.Request
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("quoteCard.shape") private var shapeName = QuoteCard.Shape.square.rawValue
+    @AppStorage("quoteCard.look") private var lookName = QuoteCard.Look.night.rawValue
+    @State private var image: UIImage?
+    @State private var file: URL?
+    @State private var isDrawing = false
+    @State private var error: String?
+
+    private var shape: QuoteCard.Shape { QuoteCard.Shape(rawValue: shapeName) ?? .square }
+    private var look: QuoteCard.Look { QuoteCard.Look(rawValue: lookName) ?? .night }
+
+    private struct Choice: Hashable {
+        let shape: String
+        let look: String
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    preview
+                    Picker("Shape", selection: $shapeName) {
+                        ForEach(QuoteCard.Shape.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    Picker("Look", selection: $lookName) {
+                        ForEach(QuoteCard.Look.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    if let file {
+                        ShareLink(item: file) {
+                            Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.pillWide)
+                    }
+                    Text("The card names the book and its author, not you.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.inkFaint)
+                }
+                .padding(20)
+                .readableColumn(520)
+            }
+            .ambientBackground()
+            .navigationTitle("Share as picture")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .task(id: Choice(shape: shapeName, look: lookName)) { await draw() }
+        }
+        .presentationDetents([.large])
+    }
+
+    @ViewBuilder
+    private var preview: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.surfaceSunken)
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .opacity(isDrawing ? 0.5 : 1)
+                    .accessibilityLabel("The quote on a card")
+            }
+            if isDrawing { ProgressView() }
+            if let error {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(20)
+            }
+        }
+        .aspectRatio(shape.aspect, contentMode: .fit)
+        .frame(maxHeight: 440)
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line))
+    }
+
+    private func draw() async {
+        error = nil
+        file = nil
+        if let problem = QuoteCard.problem(body: QuoteCopy.clean(request.body), shape: shape) {
+            image = nil
+            error = problem
+            return
+        }
+        isDrawing = true
+        do {
+            let data = try await api.quoteCard(request, shape: shape, look: look)
+            try Task.checkCancellation()
+            guard let drawn = UIImage(data: data) else { throw SocialError.message("The card couldn't be drawn. Try again.") }
+            // The share sheet is given a file, so apps receive a PNG with a sensible name.
+            let folder = FileManager.default.temporaryDirectory.appending(path: "quote-cards", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appending(path: QuoteCard.fileName(title: request.title))
+            try data.write(to: url, options: .atomic)
+            image = drawn
+            file = url
+            isDrawing = false
+        } catch is CancellationError {
+            // The shape or look changed while this one was being drawn: the next draw owns the spinner.
+        } catch {
+            guard !Task.isCancelled else { return }
+            isDrawing = false
+            image = nil
+            self.error = (error as? SocialError)?.errorDescription ?? "The card couldn't be drawn. Check your connection and try again."
         }
     }
 }

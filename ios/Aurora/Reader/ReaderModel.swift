@@ -66,6 +66,8 @@ final class ReaderModel {
 
     /// The quote sheet, opened by Save Quote in the selection menu.
     var quoteDraft: QuoteDraft?
+    /// A passage being shared as a picture, for the share card sheet.
+    var quoteCard: QuoteCard.Request?
     /// Why a quote can't be saved from this book (it isn't linked), for an alert.
     var quoteNotice: String?
     /// The reader's saved quotes from this book, for the list beside the highlights.
@@ -603,6 +605,9 @@ final class ReaderModel {
         case .saveQuote(let selected):
             // Opens the quote sheet; the page's highlights are untouched.
             quoteDraft = makeQuoteDraft(for: selected)
+            return
+        case .shareCard(let selected):
+            quoteCard = QuoteCard.Request(body: QuoteCopy.clean(selected.text), title: title, author: author)
             return
         }
         controller?.reloadHighlights()

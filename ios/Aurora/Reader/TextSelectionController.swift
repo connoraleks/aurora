@@ -470,7 +470,15 @@ final class TextSelectionController: NSObject, UIEditMenuInteractionDelegate {
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard let selection else { return nil }
         let copy = UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in self?.copy() }
-        let share = UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.share() }
+        let shareText = UIAction(title: "Share Text", image: UIImage(systemName: "text.quote")) { [weak self] _ in self?.share() }
+        let sharePicture = UIAction(title: "Share as Picture", image: UIImage(systemName: "photo")) { [weak self] _ in
+            guard let self, let text = self.selectedText() else { return }
+            self.send(.shareCard(text))
+        }
+        // The picture is drawn by the website, so it's only offered when the reader is signed in.
+        let share: UIMenuElement = host?.canShareCard?() == true
+            ? UIMenu(title: "Share", image: UIImage(systemName: "square.and.arrow.up"), children: [shareText, sharePicture])
+            : UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.share() }
         let lookUp = UIAction(title: "Look Up", image: UIImage(systemName: "character.book.closed")) { [weak self] _ in self?.lookUp() }
         let saveQuote = UIAction(title: "Save Quote", image: UIImage(systemName: "quote.opening")) { [weak self] _ in
             guard let self, let text = self.selectedText() else { return }

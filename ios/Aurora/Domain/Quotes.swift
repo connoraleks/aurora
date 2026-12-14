@@ -314,3 +314,87 @@ enum QuoteCopy {
         return !digits.isEmpty && digits.allSatisfy(\.isNumber) ? Int(digits) : nil
     }
 }
+
+/// The share card: a quote drawn as a picture by the website (POST /api/v1/quote-card),
+/// square for feeds or tall for stories, in the Night or Paper look. This holds what the app
+/// needs to ask for one and to know beforehand when a passage is too long for a shape.
+/// The same numbers as src/domain/quote-card.ts.
+enum QuoteCard {
+    enum Shape: String, CaseIterable, Identifiable {
+        case square, tall
+        var id: String { rawValue }
+        var label: String { self == .square ? "Square" : "Tall (stories)" }
+        var size: (width: Double, height: Double, padding: Double, reserved: Double) {
+            switch self {
+            case .square: (1080, 1080, 96, 330)
+            case .tall: (1080, 1920, 96, 620)
+            }
+        }
+        var aspect: Double { size.width / size.height }
+    }
+
+    enum Look: String, CaseIterable, Identifiable {
+        case night, paper
+        var id: String { rawValue }
+        var label: String { self == .night ? "Night" : "Paper" }
+    }
+
+    /// A passage to draw, with the book it's from.
+    struct Request: Identifiable, Equatable {
+        let id = UUID()
+        var body: String
+        var title: String
+        var author: String?
+        var coverUrl: String?
+    }
+
+    private static let sizes: [Double] = [76, 66, 58, 50, 44, 38, 34, 30]
+    private static let lineHeight = 1.3
+    private static let charWidth = 0.5
+
+    private static func lines(_ body: String, fontSize: Double, textWidth: Double) -> Int {
+        let perLine = max(8, Int(textWidth / (fontSize * charWidth)))
+        return body.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { total, paragraph in
+            total + max(1, Int((Double(paragraph.utf16.count) / Double(perLine)).rounded(.up)))
+        }
+    }
+
+    /// The largest type the passage fits the shape at, or nil when it doesn't fit even at
+    /// the smallest: longer passages get smaller type down to a floor, then need trimming.
+    static func fontSize(for body: String, shape: Shape) -> Double? {
+        let size = shape.size
+        let textWidth = size.width - size.padding * 2
+        let room = size.height - size.padding * 2 - size.reserved
+        return sizes.first { Double(lines(body, fontSize: $0, textWidth: textWidth)) * $0 * lineHeight <= room }
+    }
+
+    /// About how many characters of plain prose a shape holds at the smallest type.
+    static func capacity(_ shape: Shape) -> Int {
+        let size = shape.size
+        let floor = sizes[sizes.count - 1]
+        let perLine = Int((size.width - size.padding * 2) / (floor * charWidth))
+        let lines = Int((size.height - size.padding * 2 - size.reserved) / (floor * lineHeight))
+        return Int(Double(perLine * lines) * 0.9 / 10) * 10
+    }
+
+    /// Why a passage can't be drawn on a card of this shape, or nil when it can.
+    static func problem(body: String, shape: Shape) -> String? {
+        if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "There's no passage to put on a card." }
+        if fontSize(for: body, shape: shape) != nil { return nil }
+        let max = capacity(shape).formatted()
+        return shape == .square && fontSize(for: body, shape: .tall) != nil
+            ? "That's too long for a square card (about \(max) characters fit). Try the tall one, or trim the passage."
+            : "That's too long for a card (about \(max) characters fit). Trim the passage to share it as a picture."
+    }
+
+    /// "frankenstein-quote.png"
+    static func fileName(title: String) -> String {
+        let folded = title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US")).lowercased()
+        let words = folded
+            .map { $0.isLetter || $0.isNumber ? $0 : " " }
+            .split(separator: " ")
+            .map { String($0) }
+        let slug = String(words.joined(separator: "-").prefix(40)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        return "\(slug.isEmpty ? "book" : slug)-quote.png"
+    }
+}

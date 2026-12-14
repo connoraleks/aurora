@@ -456,7 +456,7 @@ export async function QuotesCard({ book, filterProfanity }: { book: QuoteBook; f
   const data = await getBookQuotes(book.id);
   const { mine, others } = splitQuotes(data.quotes);
   const locked = lockedQuotesMessage(data.lockedCount, data.nextLockedPercent);
-  const source = { title: book.title, authors: book.authors };
+  const source = { title: book.title, authors: book.authors, coverUrl: book.coverUrl };
   return (
     <Section
       id="quotes"

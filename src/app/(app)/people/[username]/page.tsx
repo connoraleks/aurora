@@ -255,7 +255,7 @@ async function ProfileQuotes({ userId, firstName, isMe }: { userId: string; firs
               key={q.id}
               quote={q}
               byline={{ name: q.book_title, href: `/books/${q.book_id}#quotes` }}
-              source={{ title: q.book_title, authors: q.book_authors }}
+              source={{ title: q.book_title, authors: q.book_authors, coverUrl: q.book_cover_url }}
               coveredText={COVERED_ON_PROFILE}
               filterProfanity={me?.filter_profanity ?? true}
               editHref={`/books/${q.book_id}#quotes`}

@@ -126,6 +126,7 @@ struct ReaderContentsSheet: View {
     @State private var tab: Tab = .contents
     /// A highlight being saved as a quote, or a saved quote being changed.
     @State private var quoteDraft: QuoteDraft?
+    @State private var quoteCard: QuoteCard.Request?
 
     var body: some View {
         NavigationStack {
@@ -157,6 +158,11 @@ struct ReaderContentsSheet: View {
             .sheet(item: $quoteDraft) { draft in
                 if let api = model.quoteAPI {
                     QuoteEditorSheet(api: api, draft: draft) { _ in Task { await model.loadQuotes() } }
+                }
+            }
+            .sheet(item: $quoteCard) { request in
+                if let api = model.quoteAPI {
+                    QuoteCardSheet(api: api, request: request)
                 }
             }
         }
@@ -291,6 +297,11 @@ extension ReaderContentsSheet {
                                     Label("Share quote", systemImage: "square.and.arrow.up")
                                 }
                                 Button {
+                                    quoteCard = QuoteCard.Request(body: quote.body, title: model.title, author: model.author)
+                                } label: {
+                                    Label("Share as picture", systemImage: "photo")
+                                }
+                                Button {
                                     quoteDraft = model.makeQuoteDraft(editing: quote)
                                 } label: {
                                     Label("Edit", systemImage: "pencil")
@@ -417,15 +428,21 @@ struct SavedQuoteRow: View {
     }
 }
 
-/// The reader's Save Quote sheet, and the notice when quotes can't be saved from this book.
+/// The reader's Save Quote and share card sheets, and the notice when quotes can't be saved from this book.
 struct ReaderQuoteSheets: ViewModifier {
     @Bindable var model: ReaderModel
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
 
     func body(content: Content) -> some View {
         content
             .sheet(item: $model.quoteDraft) { draft in
                 if let api = model.quoteAPI {
                     QuoteEditorSheet(api: api, draft: draft) { _ in Task { await model.loadQuotes() } }
+                }
+            }
+            .sheet(item: $model.quoteCard) { request in
+                if let api = model.quoteAPI {
+                    QuoteCardSheet(api: api, request: withCover(request))
                 }
             }
             .alert(
@@ -436,6 +453,15 @@ struct ReaderQuoteSheets: ViewModifier {
             } message: {
                 Text(model.quoteNotice ?? "")
             }
+    }
+
+    /// The card shows the cover the reader chose for this copy, when the book is in their library.
+    private func withCover(_ request: QuoteCard.Request) -> QuoteCard.Request {
+        var filled = request
+        if filled.coverUrl == nil, let entryId = model.shelfEntryId {
+            filled.coverUrl = shelf?.entry(id: entryId)?.coverUrl
+        }
+        return filled
     }
 }
 

@@ -125,4 +125,28 @@ extension AuroraAPI {
             throw SocialError.message("Three quotes can be pinned. Unpin one first.")
         }
     }
+
+    /// The quote drawn as a picture to share (PNG). The website draws it, so the card looks
+    /// the same from the app and the site. Nothing is saved.
+    func quoteCard(_ request: QuoteCard.Request, shape: QuoteCard.Shape, look: QuoteCard.Look) async throws -> Data {
+        struct Body: Encodable {
+            let body: String
+            let title: String
+            let author: String?
+            let coverUrl: String?
+            let shape: String
+            let theme: String
+        }
+        let body = QuoteCopy.clean(request.body)
+        if let problem = QuoteCard.problem(body: body, shape: shape) { throw SocialError.message(problem) }
+        let payload = try JSONEncoder().encode(Body(
+            body: body, title: request.title, author: request.author, coverUrl: request.coverUrl,
+            shape: shape.rawValue, theme: look.rawValue
+        ))
+        do {
+            return try await webRequest("api/v1/quote-card", method: "POST", body: payload)
+        } catch {
+            throw SocialError.message("The card couldn't be drawn. Check your connection and try again.")
+        }
+    }
 }

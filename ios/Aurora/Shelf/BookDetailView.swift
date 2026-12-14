@@ -521,7 +521,8 @@ struct BookDetailView: View {
             startPercent: entry.status == "reading" ? entry.progressPercent : nil,
             filterProfanity: model.filterProfanity,
             // Quotes saved in the reader show when it closes (the shelf reloads then).
-            version: shelf.version
+            version: shelf.version,
+            coverUrl: entry.coverUrl
         )
         .id("quotes")
     }

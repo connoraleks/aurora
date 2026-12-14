@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { deleteQuoteAction, pinQuoteAction, saveQuoteAction, type PinState, type QuoteFormState } from "@/app/(app)/books/quote-actions";
 import { ReportButton } from "@/components/report-button";
 import { Alert } from "@/components/ui/alert";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { chapterAt, type Chapter } from "@/domain/chapters";
 import { displayText } from "@/domain/moderation";
+import { quoteCardFileName, quoteCardProblem, type QuoteCardShape, type QuoteCardTheme } from "@/domain/quote-card";
 import { NOTE_MAX, QUOTE_MAX, cleanQuote, placeText, quoteShareText, type Quote } from "@/domain/quotes";
 import { cn } from "@/lib/cn";
 
@@ -24,6 +25,8 @@ export interface QuoteBook {
   totalPages: number | null;
   /** Where the reader is now, for a new quote's starting place. */
   startPercent: number | null;
+  /** For the share card. */
+  coverUrl?: string | null;
 }
 
 type Editable = Pick<Quote, "id" | "body" | "note" | "percent" | "place_label" | "visibility">;
@@ -230,6 +233,133 @@ function ShareQuoteButton({ text }: { text: string }) {
   );
 }
 
+/** What the share card needs to know about the book. */
+export interface QuoteSource {
+  title: string;
+  authors: string[];
+  coverUrl?: string | null;
+}
+
+const SHAPES: { value: QuoteCardShape; label: string }[] = [
+  { value: "square", label: "Square" },
+  { value: "tall", label: "Tall (stories)" },
+];
+const THEMES: { value: QuoteCardTheme; label: string }[] = [
+  { value: "night", label: "Night" },
+  { value: "paper", label: "Paper" },
+];
+
+/**
+ * The quote as a picture to share: square or tall, Night or Paper. The website draws it
+ * (POST /api/v1/quote-card); this shows it and hands it to the share sheet or saves it.
+ */
+function ShareCardPanel({ body, source, onDone }: { body: string; source: QuoteSource; onDone: () => void }) {
+  const [shape, setShape] = useState<QuoteCardShape>("square");
+  const [theme, setTheme] = useState<QuoteCardTheme>("night");
+  const [card, setCard] = useState<{ key: string; url: string; file: File } | null>(null);
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
+  const key = `${shape}:${theme}`;
+  const tooLong = quoteCardProblem(body, shape);
+
+  useEffect(() => {
+    if (tooLong) return;
+    const stop = new AbortController();
+    let made: string | null = null;
+    (async () => {
+      try {
+        const res = await fetch("/api/v1/quote-card", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body, title: source.title, author: source.authors[0] ?? null, coverUrl: source.coverUrl ?? null, shape, theme }),
+          signal: stop.signal,
+        });
+        if (!res.ok) {
+          const problem = (await res.json().catch(() => null)) as { message?: string } | null;
+          setFailed({ key, message: problem?.message ?? "The card couldn't be drawn. Try again." });
+          return;
+        }
+        const blob = await res.blob();
+        made = URL.createObjectURL(blob);
+        setCard({ key, url: made, file: new File([blob], quoteCardFileName(source.title), { type: "image/png" }) });
+      } catch {
+        if (!stop.signal.aborted) setFailed({ key, message: "The card couldn't be drawn. Check your connection and try again." });
+      }
+    })();
+    return () => {
+      stop.abort();
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [body, source.title, source.authors, source.coverUrl, shape, theme, key, tooLong]);
+
+  const ready = card?.key === key ? card : null;
+  const error = tooLong ?? (failed?.key === key ? failed.message : null);
+  const canShareFile = ready != null && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: [ready.file] });
+
+  async function share() {
+    if (!ready) return;
+    try {
+      await navigator.share({ files: [ready.file] });
+    } catch {
+      // Cancelled: nothing to do.
+    }
+  }
+
+  const chip = (on: boolean) =>
+    cn("h-8 rounded-full border px-3 text-sm font-medium", on ? "border-transparent bg-primary text-primary-ink" : "border-line text-ink-muted hover:text-ink");
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line p-3">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Card shape and look">
+        {SHAPES.map((s) => (
+          <button key={s.value} type="button" aria-pressed={shape === s.value} onClick={() => setShape(s.value)} className={chip(shape === s.value)}>
+            {s.label}
+          </button>
+        ))}
+        <span className="w-px self-stretch bg-line" aria-hidden />
+        {THEMES.map((t) => (
+          <button key={t.value} type="button" aria-pressed={theme === t.value} onClick={() => setTheme(t.value)} className={chip(theme === t.value)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {error ? (
+        <Alert tone="danger">{error}</Alert>
+      ) : (
+        <div
+          className={cn("w-full max-w-64 overflow-hidden rounded-xl border border-line bg-surface-sunken", shape === "tall" ? "aspect-[9/16] max-w-44" : "aspect-square")}
+          aria-busy={!ready}
+        >
+          {ready && (
+            // eslint-disable-next-line @next/next/no-img-element -- a picture made for this quote, held in memory
+            <img src={ready.url} alt={`“${body}” on a card to share`} className="size-full object-cover" />
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {canShareFile && (
+          <Button size="sm" onClick={share}>
+            Share
+          </Button>
+        )}
+        {ready && (
+          <a
+            href={ready.url}
+            download={ready.file.name}
+            className={cn(
+              "inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold",
+              canShareFile ? "text-ink-muted hover:bg-surface-sunken hover:text-ink" : "bg-primary text-primary-ink",
+            )}
+          >
+            Save picture
+          </a>
+        )}
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function PinButton({ quote }: { quote: Pick<Quote, "id" | "book_id" | "pinned"> }) {
   const [state, action] = useActionState<PinState, FormData>(pinQuoteAction, {});
   return (
@@ -277,8 +407,8 @@ export interface QuoteItemProps {
   quote: Quote;
   /** Who saved it (a book page) or which book it's from (a profile): shown under the passage. */
   byline?: { name: string; href: string; avatar?: { name: string; src: string | null } };
-  /** For the share text. */
-  source: { title: string; authors: string[] };
+  /** For the share text and the share card. */
+  source: QuoteSource;
   /** What a covered quote says instead of its text. */
   coveredText: string;
   filterProfanity: boolean;
@@ -297,6 +427,7 @@ export interface QuoteItemProps {
 export function QuoteItem({ quote, byline, source, coveredText, filterProfanity, book, editHref, className }: QuoteItemProps) {
   const [revealed, setRevealed] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [sharingCard, setSharingCard] = useState(false);
   const place = placeText(quote.percent, quote.place_label);
 
   const who = byline && (
@@ -343,6 +474,9 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
         </figcaption>
         <div className="flex flex-wrap items-center gap-1 pl-1">
           <ShareQuoteButton text={quoteShareText(quote.body, source.title, source.authors)} />
+          <Button size="sm" variant="ghost" aria-expanded={sharingCard} onClick={() => setSharingCard((open) => !open)}>
+            Share as picture
+          </Button>
           {quote.mine && book && (
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
               Edit
@@ -357,6 +491,7 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
           {quote.mine && <DeleteButton quote={quote} />}
           {!quote.mine && <ReportButton subjectType="quote" subjectId={quote.id} label="Report" />}
         </div>
+        {sharingCard && <ShareCardPanel body={quote.body} source={source} onDone={() => setSharingCard(false)} />}
       </figure>
     </li>
   );

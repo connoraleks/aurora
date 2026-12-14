@@ -79,6 +79,8 @@ enum SelectionAction: Equatable {
     case removeHighlight(UUID)
     /// Keep the passage as a saved quote (synced, shown on the book's page and the profile).
     case saveQuote(SelectedText)
+    /// Share the passage as a picture (the share card), without saving it.
+    case shareCard(SelectedText)
 }
 
 /// The arithmetic of a selection, apart from any view, so it can be tested.

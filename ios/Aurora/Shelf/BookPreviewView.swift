@@ -250,7 +250,8 @@ struct BookPreviewView: View {
         if let book {
             BookQuotesCard(
                 api: api, bookId: bookId, title: book.title, authors: book.authors,
-                totalPages: model.details?.pageCount, filterProfanity: model.filterProfanity
+                totalPages: model.details?.pageCount, filterProfanity: model.filterProfanity,
+                coverUrl: book.coverUrl
             )
             .id("quotes")
         }
