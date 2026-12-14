@@ -159,14 +159,17 @@ final class WidgetSpineTests: XCTestCase {
 
     func testShorterFormsEndOnAWholeWordAndPossessivesComeLast() {
         XCTAssertEqual(WidgetSnapshot.spineTitles("Tress of the Emerald Sea"), ["Tress of the Emerald Sea", "Tress of the Emerald", "Tress"])
-        XCTAssertEqual(WidgetSnapshot.spineTitles("The Way of Kings"), ["The Way of Kings", "The Way"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("The Way of Kings"), ["The Way of Kings", "Way of Kings", "The Way"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("The Dungeon Anarchist's Cookbook"),
-                       ["The Dungeon Anarchist's Cookbook", "The Dungeon", "The Dungeon Anarchist's"])
+                       ["The Dungeon Anarchist's Cookbook", "Dungeon Anarchist's Cookbook", "The Dungeon", "The Dungeon Anarchist's"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("Carl's Doomsday Scenario"), ["Carl's Doomsday Scenario", "Carl's Doomsday", "Carl's"])
-        XCTAssertEqual(WidgetSnapshot.spineTitles("The Handmaid’s Tale"), ["The Handmaid’s Tale", "The Handmaid’s"])
+        XCTAssertEqual(WidgetSnapshot.spineTitles("The Handmaid’s Tale"), ["The Handmaid’s Tale", "Handmaid’s Tale", "The Handmaid’s"])
+        // Every word that names the book comes before a cut one.
+        XCTAssertEqual(WidgetSnapshot.spineTitles("The Butcher's Masquerade"), ["The Butcher's Masquerade", "Butcher's Masquerade", "The Butcher's"])
+        // A two-word title keeps its "The": "Martian" alone isn't the book's name.
+        XCTAssertEqual(WidgetSnapshot.spineTitles("The Martian"), ["The Martian"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("Dungeon Crawler Carl"), ["Dungeon Crawler Carl", "Dungeon Crawler", "Dungeon"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("Mistborn: The Final Empire"), ["Mistborn"])
-        XCTAssertEqual(WidgetSnapshot.spineTitles("The Martian"), ["The Martian"])
         XCTAssertEqual(WidgetSnapshot.spineTitles("Eleanor, Park and Me"), ["Eleanor, Park and Me", "Eleanor, Park", "Eleanor"])
     }
 }
