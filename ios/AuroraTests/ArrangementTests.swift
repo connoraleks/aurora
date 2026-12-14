@@ -90,11 +90,28 @@ final class ArrangementTests: XCTestCase {
             (id: s3, name: "Favorites", entryIds: [y25.id, z25.id]),
         ]
         let mine = Bookcase.arrangedSections(library, LibraryArrangement(by: .shelves, order: .mine), shelves: shelves)
-        XCTAssertEqual(shape(mine), ["\(Bookcase.shelfSectionId(s1)): z25 now", "\(Bookcase.shelfSectionId(s3)): y25 z25", "unshelved: b26 a26 next"])
-        XCTAssertEqual(mine.map(\.title), ["Cozy", "Favorites", "Not on a shelf"])
+        // A shelf holds what you put on it, whatever its status; the status shelves get the rest.
+        XCTAssertEqual(shape(mine), ["\(Bookcase.shelfSectionId(s1)): z25 now", "\(Bookcase.shelfSectionId(s3)): y25 z25", "unshelved: b26 a26", "want_to_read: next"])
+        XCTAssertEqual(mine.map(\.title), ["Cozy", "Favorites", "Not on a shelf", "Want to read"])
         let byTitle = Bookcase.arrangedSections(library, LibraryArrangement(by: .shelves, order: .title), shelves: shelves)
         XCTAssertEqual(byTitle.first?.entries.map(\.bookcaseTitle), ["now", "z25"])
-        XCTAssertEqual(Bookcase.arrangedSections(library, LibraryArrangement(by: .shelves, order: .mine)).map(\.title), ["No shelves yet"])
+        XCTAssertEqual(Bookcase.arrangedSections(library, LibraryArrangement(by: .shelves, order: .mine)).map(\.title),
+                       ["Reading now", "No shelves yet", "Want to read"])
+    }
+
+    /// Want to read stays its own shelf in every arrangement (so do Reading now and Didn't finish).
+    func testArrangedBySeriesKeepsTheStatusShelves() {
+        func dune(_ n: Int, _ status: String = "finished") -> Book { Book(status: status, bookcaseTitle: "D\(n) (Dune, #\(n))") }
+        let library = [dune(2), Book(bookcaseTitle: "solo"), dune(1), dune(3, "reading"), dune(4, "want_to_read"),
+                       Book(status: "want_to_read", bookcaseTitle: "E1 (Earthsea, #1)"), Book(status: "did_not_finish", bookcaseTitle: "dropped")]
+        let sections = Bookcase.arrangedSections(library, LibraryArrangement(by: .series, order: .recent))
+        // Earthsea (nothing read yet) has no shelf of its own.
+        XCTAssertEqual(sections.map(\.id), ["reading", "series-dune", "standalone", "want_to_read", "did_not_finish"])
+        XCTAssertEqual(sections.map(\.title), ["Reading now", "Dune", "Not in a series", "Want to read", "Didn't finish"])
+        XCTAssertEqual(sections[1].entries.map(\.bookcaseTitle), ["D1 (Dune, #1)", "D2 (Dune, #2)"])
+        XCTAssertEqual(sections[3].entries.count, 2)
+        // The series line still counts every book of the series you have.
+        XCTAssertEqual(sections[1].summary?.hasPrefix("2 of 4 read · Reading"), true)
     }
 
     func testArrangedByAuthor() {
@@ -105,6 +122,11 @@ final class ArrangementTests: XCTestCase {
         XCTAssertEqual(sections.map(\.title), ["Ursula K. Le Guin", "Ann Leckie", "One book each"])
         XCTAssertEqual(shape(sections), ["author-ursula-k-le-guin: l1 l2 l3", "author-ann-leckie: a1 a2", "author-single: anon c1"])
         XCTAssertEqual(Bookcase.arrangedSections([by("x", "A"), by("y", "B")], LibraryArrangement(by: .author, order: .recent)).map(\.title), ["Authors"])
+        // Authors are shelves of what you've read: a book you only want to read doesn't count toward one.
+        let wanted = authors + [Book(status: "want_to_read", bookcaseTitle: "c2", bookcaseAuthors: ["Susanna Clarke"]),
+                                Book(status: "reading", bookcaseTitle: "l4", bookcaseAuthors: ["Ursula K. Le Guin"])]
+        XCTAssertEqual(shape(Bookcase.arrangedSections(wanted, LibraryArrangement(by: .author, order: .title))),
+                       ["reading: l4", "author-ursula-k-le-guin: l1 l2 l3", "author-ann-leckie: a1 a2", "author-single: anon c1", "want_to_read: c2"])
     }
 
     func testStackSeries() {
@@ -136,12 +158,15 @@ final class ArrangementTests: XCTestCase {
         XCTAssertEqual(shelf["series-dune"]?.items.count, 6)
 
         // By series with Stack series: one shelf of stacks; a series with one book stays a book.
-        let earthsea = Book(status: "want_to_read", bookcaseTitle: "E1 (Earthsea, #1)")
-        let series = Bookcase.arrangedSections([two, solo, one, earthsea], LibraryArrangement(by: .series, order: .recent, stackSeries: true))
-        XCTAssertEqual(series.map(\.id), [Bookcase.allSeriesId, "standalone"])
+        // Want to read stays its own shelf and stacks its own series.
+        let earthsea = Book(bookcaseTitle: "E0 (Earthsea, #1)")
+        let e2 = Book(status: "want_to_read", bookcaseTitle: "E2 (Earthsea, #2)"), e3 = Book(status: "want_to_read", bookcaseTitle: "E3 (Earthsea, #3)")
+        let series = Bookcase.arrangedSections([two, solo, one, earthsea, e2, e3], LibraryArrangement(by: .series, order: .recent, stackSeries: true))
+        XCTAssertEqual(series.map(\.id), [Bookcase.allSeriesId, "standalone", "want_to_read"])
         XCTAssertEqual(series.first?.count, "2 series")
         let bySeries = Bookcase.libraryLayout(series, stackOf: [:], names: [:], stackSeries: true)
-        XCTAssertEqual(short(tiles(bySeries[Bookcase.allSeriesId]?.items)).sorted(), ["E1 (Earthsea, #1)", "[Dune: D1 D2]"])
+        XCTAssertEqual(short(tiles(bySeries[Bookcase.allSeriesId]?.items)).sorted(), ["E0 (Earthsea, #1)", "[Dune: D1 D2]"])
+        XCTAssertEqual(tiles(bySeries["want_to_read"]?.items), ["[Earthsea: E2 (Earthsea, #2) E3 (Earthsea, #3)]"])
 
         // A stack of your own that is exactly one series gives way; your other stacks stay.
         let d1 = dune(1), d2 = dune(2), d3 = dune(3)
