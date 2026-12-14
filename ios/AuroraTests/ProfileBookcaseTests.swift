@@ -38,14 +38,15 @@ final class ProfileBookcaseTests: XCTestCase {
     }
 
     func testArrangesByStatusInsteadOfYearOnceTheDatesAreHidden() {
-        XCTAssertEqual(ProfileBookcase().arrangement, LibraryArrangement(by: .year, order: .recent))
-        XCTAssertEqual(ProfileBookcase(showDates: false).arrangeBy, .status)
+        XCTAssertEqual(ProfileBookcase().arrangement, LibraryArrangement(by: .status, order: .recent))
+        XCTAssertEqual(ProfileBookcase(arrange: .year).arrangement, LibraryArrangement(by: .year, order: .recent))
+        XCTAssertEqual(ProfileBookcase(arrange: .year, showDates: false).arrangeBy, .status)
         XCTAssertEqual(ProfileBookcase(arrange: .shelves, stackSeries: true).arrangement, LibraryArrangement(by: .shelves, order: .mine, stackSeries: true))
         XCTAssertEqual(ProfileBookcase(arrange: .author, showDates: false).arrangement, LibraryArrangement(by: .author, order: .recent))
     }
 
     func testMovesYearReadToStatusWhenTheDatesAreHiddenAndKeepsThemHidden() {
-        XCTAssertEqual(ProfileBookcase().showingDates(false), ProfileBookcase(arrange: .status, showDates: false))
+        XCTAssertEqual(ProfileBookcase(arrange: .year).showingDates(false), ProfileBookcase(arrange: .status, showDates: false))
         let hidden = ProfileBookcase(arrange: .series, showDates: false)
         XCTAssertEqual(hidden.arranged(by: .year), hidden)
         XCTAssertEqual(hidden.arranged(by: .author), ProfileBookcase(arrange: .author, showDates: false))

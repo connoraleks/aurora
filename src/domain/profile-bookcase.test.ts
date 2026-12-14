@@ -34,10 +34,11 @@ describe("how others see your bookcase", () => {
   });
 
   it("arranges by status instead of year once the dates are hidden", () => {
-    expect(profileArrangeBy({ ...DEFAULT_PROFILE_BOOKCASE })).toBe("year");
-    expect(profileArrangeBy({ ...DEFAULT_PROFILE_BOOKCASE, showDates: false })).toBe("status");
+    expect(profileArrangeBy({ ...DEFAULT_PROFILE_BOOKCASE })).toBe("status");
+    expect(profileArrangeBy({ ...DEFAULT_PROFILE_BOOKCASE, arrange: "year" })).toBe("year");
+    expect(profileArrangeBy({ ...DEFAULT_PROFILE_BOOKCASE, arrange: "year", showDates: false })).toBe("status");
     expect(profileArrangeBy({ ...DEFAULT_PROFILE_BOOKCASE, arrange: "series", showDates: false })).toBe("series");
-    expect(profileArrangement({ ...DEFAULT_PROFILE_BOOKCASE, showDates: false, stackSeries: true })).toEqual({
+    expect(profileArrangement({ ...DEFAULT_PROFILE_BOOKCASE, arrange: "year", showDates: false, stackSeries: true })).toEqual({
       by: "status",
       order: "recent",
       stackSeries: true,
@@ -93,7 +94,7 @@ describe("how others see your bookcase", () => {
   });
 
   it("moves Year read to Status when the dates are hidden, and keeps them hidden", () => {
-    expect(changeProfileBookcase(DEFAULT_PROFILE_BOOKCASE, { showDates: false })).toMatchObject({ arrange: "status", showDates: false });
+    expect(changeProfileBookcase({ ...DEFAULT_PROFILE_BOOKCASE, arrange: "year" }, { showDates: false })).toMatchObject({ arrange: "status", showDates: false });
     const hidden = { ...DEFAULT_PROFILE_BOOKCASE, arrange: "series" as const, showDates: false };
     expect(changeProfileBookcase(hidden, { arrange: "year" })).toMatchObject({ arrange: "series", showDates: false });
     expect(changeProfileBookcase(hidden, { showDates: true })).toMatchObject({ arrange: "series", showDates: true });
