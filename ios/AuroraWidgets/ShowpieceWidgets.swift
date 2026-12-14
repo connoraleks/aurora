@@ -24,12 +24,21 @@ struct CoverPosterWidget: Widget {
 struct PosterBackground: View {
     let book: WidgetSnapshot.Book?
     @Environment(\.widgetFamily) private var family
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
+        GeometryReader { geo in
+            content(maxPixels: WidgetStore.coverPixels(filling: geo.size, scale: scale))
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
+        }
+    }
+
+    private func content(maxPixels: Int) -> some View {
         ZStack {
             WidgetTheme.bg
             if let book {
-                if let image = WidgetStore.coverImage(book.coverFile) {
+                if let image = WidgetStore.coverImage(book.coverFile, maxPixels: maxPixels) {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()

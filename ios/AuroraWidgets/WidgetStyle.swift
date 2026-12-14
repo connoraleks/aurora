@@ -110,7 +110,7 @@ struct NightBackground: View {
         ZStack {
             WidgetTheme.bg
             if let cover {
-                if let image = WidgetStore.coverImage(cover.coverFile) {
+                if let image = WidgetStore.coverImage(cover.coverFile, maxPixels: 360) {
                     Image(uiImage: image).resizable().scaledToFill().blur(radius: 28).opacity(0.5)
                 } else {
                     let hue = WidgetCover.hue(for: cover.title)
