@@ -54,7 +54,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-14c",
-    liveAt: "2026-12-14T06:00:00Z",
+    liveAt: "2026-12-14T02:48:38Z",
     items: [
       {
         title: "Choose how others see your bookcase",
