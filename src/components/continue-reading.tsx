@@ -23,24 +23,32 @@ export function ContinueReading({
   return (
     // Sized by its own width, not the screen's: on an unfolded phone it sits in a narrow column
     // beside "This week", where the cover stays small and the progress runs full width below.
-    <section aria-label="Continue reading" className="glass @container relative overflow-hidden rounded-2xl p-6 @md:p-7">
+    // The whole card opens the book page (a link stretched under the content); the buttons sit
+    // above it and keep their own one-tap actions.
+    <section
+      aria-label="Continue reading"
+      className="glass group @container relative overflow-hidden rounded-2xl p-6 transition-colors hover:border-line-strong @md:p-7"
+    >
       <CoverTint book={entry.book} />
-      <div className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-5 @md:grid-rows-[auto_1fr] @md:gap-x-7">
-        <Link href={`/books/${entry.book.id}`} className="self-start @md:row-span-2">
+      <Link
+        href={`/books/${entry.book.id}`}
+        aria-label={`Open ${entry.book.title}`}
+        className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      />
+      <div className="pointer-events-none relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-5 @md:grid-rows-[auto_1fr] @md:gap-x-7">
+        <div className="self-start @md:row-span-2">
           <BookCover
             title={entry.book.title}
             authors={entry.book.authors}
             src={entry.book.cover_url}
-            className="w-24 @md:w-40"
+            className="w-24 transition-transform group-hover:-translate-y-0.5 @md:w-40"
             priority
           />
-        </Link>
+        </div>
         <div className="flex min-w-0 flex-col">
           <p className="text-xs font-semibold tracking-[0.2em] text-accent uppercase">Continue reading</p>
           <h2 className="mt-2 font-display text-xl leading-tight font-semibold break-words text-balance @xs:text-2xl @md:text-3xl">
-            <Link href={`/books/${entry.book.id}`} className="hover:text-accent">
-              {entry.book.title}
-            </Link>
+            <span className="group-hover:text-accent">{entry.book.title}</span>
           </h2>
           <p className="mt-1 truncate text-ink-muted">{entry.book.authors.join(", ")}</p>
         </div>
@@ -55,7 +63,7 @@ export function ContinueReading({
             )}
           </div>
           <ProgressBar value={entry.progress_percent} label={`${entry.book.title} progress`} />
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="pointer-events-auto relative z-[2] mt-5 flex flex-wrap gap-2">
             <ButtonLink href={`/books/${entry.book.id}#log`}>Log progress</ButtonLink>
             {othersReading > 0 && (
               <ButtonLink href="/shelf" variant="secondary">
