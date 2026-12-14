@@ -267,13 +267,21 @@ private struct SpineTitle: View {
 
     /// The lettering sizes tried for each form of the title, as a share of the spine's own size.
     static let steps: [CGFloat] = [1, 0.88, 0.78]
+    /// One size smaller again, only for keeping a title whole instead of cutting it at a possessive.
+    static let lastStep: CGFloat = 0.7
 
     private var ink: Color { Color(SpineColour.lettering(on: spine)) }
 
     var body: some View {
         let forms = WidgetSnapshot.spineTitles(title)
         // One flat list, each form at each size: ViewThatFits needs every choice to have its own id.
-        let choices = forms.flatMap { form in Self.steps.map { (form: form, step: $0) } }
+        // Cuts that end on a possessive ("The Butcher's") read as a mistake, so before falling
+        // back to one, the whole title gets one more, smaller size.
+        let cut = forms.filter(WidgetSnapshot.endsOnPossessive)
+        let whole = forms.filter { !WidgetSnapshot.endsOnPossessive($0) }
+        let choices = whole.flatMap { form in Self.steps.map { (form: form, step: $0) } }
+            + (cut.isEmpty ? [] : whole.prefix(2).map { (form: $0, step: Self.lastStep) })
+            + cut.flatMap { form in Self.steps.map { (form: form, step: $0) } }
         GeometryReader { geo in
             let size = min(8, max(7, geo.size.width * 0.56))
             // Laid out sideways at the spine's length, then turned; it starts under the top band.
