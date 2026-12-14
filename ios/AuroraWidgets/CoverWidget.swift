@@ -92,7 +92,8 @@ struct CoverWidgetView: View {
         }
         .foregroundStyle(WidgetTheme.ink)
         .multilineTextAlignment(.leading)
-        .widgetURL(entry.book.map { AuroraLink.book($0.bookId) } ?? AuroraLink.home)
+        // Only Continue opens the book; a tap anywhere else opens the app at Home (Connor, 2026-12-14).
+        .widgetURL(AuroraLink.home)
     }
 
     @ViewBuilder private func content(_ book: WidgetSnapshot.Book, in size: CGSize) -> some View {
