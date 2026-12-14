@@ -193,9 +193,11 @@ struct BookSummary: Decodable, Hashable, Identifiable {
     var seriesCount: Int? = nil
     /// Only loaded on a friend's shelf: set on comics, for the Books / Comics filter.
     var comicKind: String? = nil
+    /// Only loaded on a friend's shelf: genre slugs from the catalog, most fitting first.
+    var subjects: [String]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, title, authors, subtitle
+        case id, title, authors, subtitle, subjects
         case coverUrl = "cover_url"
         case seriesName = "series_name"
         case seriesPosition = "series_position"
@@ -214,6 +216,7 @@ struct BookSummary: Decodable, Hashable, Identifiable {
         copy.seriesPosition = seriesPosition
         copy.seriesCount = seriesCount
         copy.comicKind = comicKind
+        copy.subjects = subjects
         return copy
     }
 }

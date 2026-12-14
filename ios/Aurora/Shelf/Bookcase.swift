@@ -17,9 +17,16 @@ protocol BookcaseItem: Identifiable, Hashable where ID == UUID {
     var bookcaseSeries: SeriesSource { get }
     /// Marked as a comic (single issue, collected edition, graphic novel or manga).
     var bookcaseIsComic: Bool { get }
+    /// The genre it shelves under in "Arrange by Genre" (a slug of Genres), nil when none is known.
+    var bookcaseGenre: String? { get }
+}
+
+extension BookcaseItem {
+    var bookcaseGenre: String? { nil }
 }
 
 extension ShelfEntry: BookcaseItem {
+    var bookcaseGenre: String? { Genres.of(own: genre, subjects: book.subjects, isComic: book.comicKind != nil) }
     var bookcaseTitle: String { book.title }
     var bookcaseAuthors: [String] { book.authors }
     var bookcaseCoverURL: URL? { coverUrl.flatMap(URL.init(string:)) }

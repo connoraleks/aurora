@@ -9,6 +9,7 @@ import {
   ordersFor,
   parseArrangement,
   serializeArrangement,
+  NO_GENRE_KEY,
   SINGLE_AUTHORS_KEY,
   UNSHELVED_KEY,
   type LibraryArrangement,
@@ -22,6 +23,11 @@ const book = (
   over: Partial<Pick<Entry, "status" | "rating" | "finished_on" | "updated_at" | "library_position" | "stack_id">> & {
     author?: string;
     series?: [string, number];
+    /** The reader's own genre for the copy. */
+    genre?: string;
+    /** The catalog's genres for the book. */
+    subjects?: string[];
+    comic?: boolean;
   } = {},
 ): Entry => ({
   id,
@@ -31,11 +37,14 @@ const book = (
   updated_at: over.updated_at ?? "2026-01-01T00:00:00Z",
   library_position: over.library_position ?? 0,
   stack_id: over.stack_id ?? null,
+  genre: over.genre ?? null,
   book: {
     title: id,
     authors: over.author ? [over.author] : [],
     series_name: over.series?.[0] ?? null,
     series_position: over.series?.[1] ?? null,
+    subjects: over.subjects ?? [],
+    comic_kind: over.comic ? "graphic_novel" : null,
   },
 });
 
@@ -59,7 +68,8 @@ describe("the arrangement setting", () => {
   it("falls back to the default for anything unreadable", () => {
     expect(parseArrangement(null)).toEqual(DEFAULT_ARRANGEMENT);
     expect(parseArrangement("")).toEqual(DEFAULT_ARRANGEMENT);
-    expect(parseArrangement("genre.title.1")).toEqual(DEFAULT_ARRANGEMENT);
+    expect(parseArrangement("colour.title.1")).toEqual(DEFAULT_ARRANGEMENT);
+    expect(parseArrangement("genre.title.1")).toEqual(by("genre", "title", true));
     expect(parseArrangement("author")).toEqual(by("author", "recent"));
   });
 
@@ -68,6 +78,7 @@ describe("the arrangement setting", () => {
     expect(ordersFor("shelves")).toContain("mine");
     expect(ordersFor("author")).not.toContain("mine");
     expect(ordersFor("status")).not.toContain("mine");
+    expect(ordersFor("genre")).not.toContain("mine");
     expect(ordersFor("series")).toEqual([]);
     expect(normalizeArrangement(by("author", "mine"))).toEqual(by("author", "recent"));
     expect(normalizeArrangement(by("series", "mine", true))).toEqual(by("series", "mine", true));
@@ -189,6 +200,38 @@ describe("arrangedSections", () => {
       `${SINGLE_AUTHORS_KEY}: anon c1`,
       "want_to_read: c2",
     ]);
+  });
+
+  it("by genre shelves what you've read under one genre each, most books first", () => {
+    const books = [
+      book("f1", { subjects: ["fantasy", "adventure"] }),
+      book("f2", { subjects: ["fantasy"] }),
+      book("s1", { subjects: ["science-fiction", "fantasy"] }),
+      // Your own pick for a copy wins over the catalog's.
+      book("mine", { subjects: ["fantasy"], genre: "horror" }),
+      // A pick that isn't a genre we know is ignored; so is a subject we don't know.
+      book("odd", { subjects: ["steampunk", "mystery"], genre: "vibes" }),
+      // A comic with no genre of its own is a graphic novel.
+      book("comic", { comic: true }),
+      book("none"),
+      book("soon", { subjects: ["fantasy"], status: "want_to_read" }),
+      book("now", { subjects: ["romance"], status: "reading" }),
+    ];
+    const sections = arrangedSections(books, by("genre", "title"));
+    expect(shape(sections)).toEqual([
+      "reading: now",
+      "genre-fantasy: f1 f2",
+      // One book each: in the genre list's own order.
+      "genre-science-fiction: s1",
+      "genre-mystery: odd",
+      "genre-horror: mine",
+      "genre-graphic-novels: comic",
+      `${NO_GENRE_KEY}: none`,
+      "want_to_read: soon",
+    ]);
+    expect(sections.map((s) => s.title).slice(1, 3)).toEqual(["Fantasy", "Science fiction"]);
+    expect(sections.find((s) => s.key === NO_GENRE_KEY)?.title).toBe("No genre yet");
+    expect(arrangedSections([book("a"), book("b")], by("genre")).map((s) => s.title)).toEqual(["No genres found yet"]);
   });
 
   it("by your shelves keeps your order, shows a book on each of its shelves, then the rest", () => {

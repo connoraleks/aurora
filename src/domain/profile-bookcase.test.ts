@@ -19,7 +19,7 @@ describe("how others see your bookcase", () => {
   it("reads the server's row, falling back to the defaults", () => {
     expect(parseProfileBookcase(null)).toEqual(DEFAULT_PROFILE_BOOKCASE);
     expect(parseProfileBookcase({})).toEqual(DEFAULT_PROFILE_BOOKCASE);
-    expect(parseProfileBookcase({ arrange: "genre", stack_series: "yes", show_dates: null, pinned: "x" })).toEqual(DEFAULT_PROFILE_BOOKCASE);
+    expect(parseProfileBookcase({ arrange: "colour", stack_series: "yes", show_dates: null, pinned: "x" })).toEqual(DEFAULT_PROFILE_BOOKCASE);
     expect(parseProfileBookcase({ arrange: "author", stack_series: true, show_dates: false, pinned: ["author-le-guin", "author-le-guin", 3] })).toEqual({
       arrange: "author",
       stackSeries: true,
@@ -53,8 +53,8 @@ describe("how others see your bookcase", () => {
   });
 
   it("offers groups to pin, not statuses or years", () => {
-    expect(["series-dune", "author-le-guin", "shelf-123"].every(pinnable)).toBe(true);
-    expect(["reading", "finished-2025", "finished", "standalone", "series", "author-single", "unshelved"].some(pinnable)).toBe(false);
+    expect(["series-dune", "author-le-guin", "genre-fantasy", "shelf-123"].every(pinnable)).toBe(true);
+    expect(["reading", "finished-2025", "finished", "standalone", "series", "author-single", "genre-none", "unshelved"].some(pinnable)).toBe(false);
     const sections = [
       { key: "series-a", title: "A", entries: [] },
       { key: "series-b", title: "B", entries: [] },

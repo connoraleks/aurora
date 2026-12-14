@@ -87,6 +87,8 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     /// Their series fix for this copy, so sorting their bookcase by series matches theirs.
     var seriesName: String?
     var seriesPosition: Double?
+    /// Their own genre for this copy (a slug of Genres); nil = the book's.
+    var genre: String? = nil
     /// The stack of theirs this book is in, and its place in it (0 or nil = unplaced).
     var stackId: UUID?
     var stackPosition: Int?
@@ -99,6 +101,7 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
         case ownCoverUrl = "cover_url"
         case seriesName = "own_series_name"
         case seriesPosition = "own_series_position"
+        case genre = "own_genre"
         case stackId = "stack_id"
         case stackPosition = "stack_position"
     }
@@ -108,6 +111,7 @@ struct FriendShelfEntry: Decodable, BookcaseItem {
     var bookcaseCoverURL: URL? { ownCoverUrl.flatMap(URL.init(string:)) ?? book.coverURL }
     var bookcaseBookId: UUID { book.id }
     var bookcaseIsComic: Bool { book.comicKind != nil }
+    var bookcaseGenre: String? { Genres.of(own: genre, subjects: book.subjects, isComic: book.comicKind != nil) }
     var bookcaseSeries: SeriesSource {
         SeriesSource(ownName: seriesName, ownPosition: seriesPosition, title: book.title, subtitle: book.subtitle,
                      catalogName: book.seriesName, catalogPosition: book.seriesPosition, catalogCount: book.seriesCount)
@@ -340,13 +344,13 @@ extension AuroraAPI {
     /// A friend's whole shelf as their profile shows it (empty when it isn't shared with the
     /// reader). profile_shelf() blanks the dates when the owner hides them from others.
     func friendShelf(userId: UUID) async throws -> [FriendShelfEntry] {
-        let book = "book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind)"
+        let book = "book:books!inner(id, title, authors, cover_url, subtitle, series_name, series_position, series_count, comic_kind, subjects)"
         let columns = "id, status, progress_percent, rating, finished_on, updated_at, cover_url, own_series_name, own_series_position"
         struct Params: Encodable { let p_user: UUID }
         do {
             return try await client
                 .rpc("profile_shelf", params: Params(p_user: userId))
-                .select("\(columns), stack_id, stack_position, \(book)")
+                .select("\(columns), own_genre, stack_id, stack_position, \(book)")
                 .order("updated_at", ascending: false)
                 .limit(2000)
                 .execute()
@@ -392,6 +396,42 @@ extension AuroraAPI {
         let row = Row(user_id: try await currentUserId(), bookcase_arrange: choice.arrange.rawValue, bookcase_stack_series: choice.stackSeries,
                       bookcase_show_dates: choice.showDates, bookcase_pinned: ProfileBookcase.cleanPins(choice.pinned).filter(Bookcase.pinnable))
         try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
+    }
+
+    // MARK: Genres
+
+    /// The reader's genre for their copy (the shelf it sits on in "Arrange by Genre"), or nil
+    /// for the book's own. Never changes the book for anyone else.
+    func setGenre(shelfEntryId: UUID, genre: String?) async throws {
+        struct Update: Encodable {
+            let genre: String?
+            enum CodingKeys: String, CodingKey { case own_genre }
+            // Writes nil as null; the synthesized encoder would leave the key out.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(genre, forKey: .own_genre)
+            }
+        }
+        try await client
+            .from("user_books")
+            .update(Update(genre: genre), returning: .minimal)
+            .eq("id", value: shelfEntryId.uuidString)
+            .execute()
+    }
+
+    struct GenreFill: Decodable {
+        /// Books looked up this time (with or without a genre found).
+        let checked: Int
+        /// Books of the reader's still never looked up.
+        let remaining: Int
+    }
+
+    /// Asks the website to look up genres for a few of the reader's books the catalog was
+    /// never asked about (POST /api/v1/me/library/genres). Call again while `remaining` is
+    /// above 0 and the last call checked some.
+    func fillLibraryGenres() async throws -> GenreFill {
+        let data = try await webRequest("api/v1/me/library/genres", method: "POST")
+        return try JSONDecoder().decode(GenreFill.self, from: data)
     }
 
     // MARK: Book page

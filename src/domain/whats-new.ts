@@ -41,8 +41,20 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-14d",
+    liveAt: "2026-12-14T08:00:00Z",
+    items: [
+      {
+        title: "Genre shelves",
+        how: "Arrange your Library, or the bookcase on your profile, by Genre. Books get their genre from the catalog, and you can change a book's shelf with Genre in its ⋯ menu.",
+        icon: "book",
+        action: { label: "Your library", to: "library" },
+      },
+    ],
+  },
+  {
     id: "2026-12-14c",
-    liveAt: "2026-12-14T06:00:00Z",
+    liveAt: "2026-12-14T02:48:38Z",
     items: [
       {
         title: "Choose how others see your bookcase",

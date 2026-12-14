@@ -178,6 +178,23 @@ enum Genres {
                           "historical-fiction", "horror", "memoir", "history", "science", "young-adult"]
 
     static func label(_ slug: String) -> String { all.first { $0.slug == slug }?.label ?? slug }
+
+    /// The genre comics shelve under when nothing says otherwise.
+    static let comics = "graphic-novels"
+
+    static func known(_ slug: String) -> Bool { all.contains { $0.slug == slug } }
+
+    /// The genre's place in the list, for ordering shelves that tie.
+    static func rank(_ slug: String) -> Int { all.firstIndex { $0.slug == slug } ?? all.count }
+
+    /// The one genre a copy shelves under in "Arrange by Genre": the reader's own pick for
+    /// their copy, else the catalog's best fit, else Graphic novels for a comic. Nil = none
+    /// known yet. Mirrors genreOf in src/domain/genres.ts.
+    static func of(own: String?, subjects: [String]?, isComic: Bool) -> String? {
+        if let own, known(own) { return own }
+        if let fromCatalog = subjects?.first(where: known) { return fromCatalog }
+        return isComic ? comics : nil
+    }
 }
 
 /// Discover's length chips, as on the website (src/domain/discovery.ts LENGTHS).

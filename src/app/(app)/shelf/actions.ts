@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { stackName, validateShelfName, type BookcaseEntry } from "@/domain/bookcase";
+import { fillLibraryGenres } from "@/lib/genre-catch-up";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface ShelfFormState {
@@ -228,4 +229,20 @@ export async function reorderShelvesAction(formData: FormData): Promise<{ ok: bo
   const { error } = await supabase.rpc("reorder_collections", { p_ids: ids(formData, "shelfIds") });
   refresh();
   return { ok: !error };
+}
+
+/**
+ * "Arrange by Genre" with books the catalog was never asked about: looks a few of them up.
+ * The Library calls it again while `remaining` is above 0 and the last call checked some.
+ */
+export async function fillGenresAction(): Promise<{ checked: number; remaining: number }> {
+  const viewer = await getViewer();
+  if (!viewer) return { checked: 0, remaining: 0 };
+  const { checked, remaining } = await fillLibraryGenres(await createClient(), viewer.id);
+  if (checked > 0) {
+    revalidatePath("/shelf");
+    // Your own profile shows the same shelves when it's arranged by genre.
+    revalidatePath("/people/[username]", "page");
+  }
+  return { checked, remaining };
 }

@@ -27,7 +27,7 @@ final class ProfileBookcaseTests: XCTestCase {
     func testReadsTheServersRowFallingBackToTheDefaults() throws {
         XCTAssertEqual(try decode(#"{"arrange":"series","stack_series":true,"show_dates":false,"pinned":["series-dune","series-dune",""]}"#),
                        ProfileBookcase(arrange: .series, stackSeries: true, showDates: false, pinned: ["series-dune"]))
-        XCTAssertEqual(try decode(#"{"arrange":"genre","pinned":null}"#), ProfileBookcase())
+        XCTAssertEqual(try decode(#"{"arrange":"colour","pinned":null}"#), ProfileBookcase())
         XCTAssertEqual(try decode("{}"), ProfileBookcase())
     }
 
@@ -68,6 +68,8 @@ final class ProfileBookcaseTests: XCTestCase {
         XCTAssertEqual(choices.map(\.pinned), [true, true, false])
         XCTAssertFalse(Bookcase.pinnable("finished-2026"))
         XCTAssertFalse(Bookcase.pinnable(Bookcase.singleAuthorsId))
+        XCTAssertTrue(Bookcase.pinnable("genre-fantasy"))
+        XCTAssertFalse(Bookcase.pinnable(Bookcase.noGenreId))
     }
 
     func testPinsUpToTheLimitLettingGoOfPinsThatNoLongerShowFirst() throws {
