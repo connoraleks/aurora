@@ -1,3 +1,4 @@
+import CoreImage
 import SwiftUI
 import WidgetKit
 
@@ -97,50 +98,50 @@ struct CoverWidgetView: View {
     @ViewBuilder private func content(_ book: WidgetSnapshot.Book, in size: CGSize) -> some View {
         switch family {
         case .systemSmall:
-            panel(book, inset: 8, radius: 16) { smallPanel(book) }
+            panel(book, tile: size) { smallPanel(book) }
         case .systemMedium:
-            panel(book, inset: 10, radius: 18) { mediumPanel(book) }
+            panel(book, tile: size) { mediumPanel(book) }
         default:
             // Large, and the tall size: the tall one has room for today's ring and the week.
             let tall = size.height > size.width * 1.3
-            panel(book, inset: 12, radius: 20) { largePanel(book, tall: tall, width: size.width) }
+            panel(book, tile: size) { largePanel(book, tall: tall, width: size.width) }
         }
     }
 
-    // MARK: The glass panel
+    // MARK: The glass
 
-    /// A frosted panel along the bottom: the cover blurred behind it, darkened for contrast.
-    /// (Widgets can't blur what's behind them, so the panel draws its own blurred copy.)
-    private func panel(_ book: WidgetSnapshot.Book, inset: CGFloat, radius: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return content()
+    /// Frosted glass across the bottom of the tile, edge to edge, fading in from the art above.
+    /// Widgets can't blur what's behind them, so the glass draws the same art, blurred ahead of
+    /// time (a SwiftUI blur in a widget comes out blocky), lined up exactly with the art behind.
+    private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, @ViewBuilder _ content: () -> some View) -> some View {
+        content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
                     if showsBackground {
-                        frosted(book)
+                        Color.clear
+                            .overlay(alignment: .bottom) { frosted(book, tile: tile) }
+                            .clipped()
                     }
-                    Color.black.opacity(showsBackground ? 0.26 : 0.12)
+                    LinearGradient(colors: [.black.opacity(0.12), .black.opacity(showsBackground ? 0.42 : 0.2)], startPoint: .top, endPoint: .bottom)
                 }
-                .clipShape(shape)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22)], startPoint: .top, endPoint: .bottom))
             }
-            .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-            .padding(inset)
     }
 
-    @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book) -> some View {
-        if let image = WidgetStore.coverImage(book.coverFile) {
-            // The bottom of the cover, where the panel sits, blurred. Drawn as an overlay on a
-            // clear view so the filled image can't grow the panel's background past the panel.
-            Color.clear.overlay(alignment: .bottom) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .blur(radius: 18)
-                    .saturation(1.3)
-            }
+    /// The tile's art, blurred, at the tile's size and top-aligned like `CoverArtBackground`, so
+    /// the glass shows the blurred version of exactly what's behind it.
+    @ViewBuilder private func frosted(_ book: WidgetSnapshot.Book, tile: CGSize) -> some View {
+        if let image = WidgetStore.coverImage(book.coverFile).flatMap(CoverBlur.blurred) {
+            Image(uiImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFill()
+                .frame(width: tile.width, height: tile.height, alignment: .top)
+                .clipped()
+                .saturation(1.2)
         } else {
-            book.tintColor.opacity(0.5)
+            book.tintColor.opacity(0.6)
         }
     }
 
@@ -158,8 +159,9 @@ struct CoverWidgetView: View {
                 .scaleEffect(0.85)
                 .frame(width: 30, height: 30)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.top, 22)
+        .padding(.bottom, 12)
         .accessibilityElement(children: .combine)
     }
 
@@ -181,9 +183,10 @@ struct CoverWidgetView: View {
             continueButton(book, compact: true)
             LogButton(book: book, entry: entry, compact: true, quiet: true)
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 8)
-        .padding(.vertical, 8)
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .padding(.top, 26)
+        .padding(.bottom, 12)
     }
 
     private func largePanel(_ book: WidgetSnapshot.Book, tall: Bool, width: CGFloat) -> some View {
@@ -196,7 +199,7 @@ struct CoverWidgetView: View {
                     .lineLimit(1)
             }
             Text(book.title)
-                .font(WidgetTheme.display(tall ? 26 : 23))
+                .font(WidgetTheme.display(tall ? 22 : 20))
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .padding(.top, 4)
@@ -212,7 +215,7 @@ struct CoverWidgetView: View {
                 continueButton(book, compact: false)
                 LogButton(book: book, entry: entry, compact: true, quiet: true)
                 Spacer(minLength: 4)
-                if let left = book.remaining {
+                if let left = book.leftInBook {
                     Text(left)
                         .font(.system(size: 12))
                         .foregroundStyle(WidgetTheme.inkMuted)
@@ -232,9 +235,9 @@ struct CoverWidgetView: View {
                 .padding(.top, 14)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 18)
+        .padding(.top, tall ? 40 : 34)
+        .padding(.bottom, 16)
     }
 
     // MARK: Pieces
@@ -261,6 +264,10 @@ struct CoverWidgetView: View {
             HStack(spacing: 9) {
                 ZStack {
                     Circle().stroke(Color.white.opacity(0.18), lineWidth: 4)
+                    if today.fraction == 0 {
+                        // Nothing yet today: a dot where the ring starts, so it reads as a ring.
+                        Circle().fill(WidgetTheme.accent).frame(width: 4, height: 4).offset(y: -14)
+                    }
                     Circle()
                         .trim(from: 0, to: today.fraction)
                         .stroke(WidgetTheme.aurora, style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -319,4 +326,17 @@ struct CoverWidgetView: View {
     CoverWidget()
 } timeline: {
     SnapshotEntry(date: .now, snapshot: .sample)
+}
+
+/// The cover blurred once on the CPU and kept small: drawn scaled up it's a smooth frost.
+enum CoverBlur {
+    static func blurred(_ image: UIImage) -> UIImage? {
+        guard let cg = image.cgImage else { return nil }
+        let source = CIImage(cgImage: cg)
+        let scale = 120 / max(1, source.extent.width)
+        let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let blurred = small.clampedToExtent().applyingGaussianBlur(sigma: 7).cropped(to: small.extent)
+        guard let out = CIContext().createCGImage(blurred, from: small.extent) else { return nil }
+        return UIImage(cgImage: out)
+    }
 }

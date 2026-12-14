@@ -56,6 +56,14 @@ final class CoverWidgetTests: XCTestCase {
         XCTAssertNil(book(percent: 1, authors: []).overline)
     }
 
+    func testPercentLeftIsNotRepeated() {
+        var b = book(percent: 72.5)
+        b.remaining = "28% to go"
+        XCTAssertNil(b.leftInBook)
+        b.remaining = "4h 10m left"
+        XCTAssertEqual(b.leftInBook, "4h 10m left")
+    }
+
     func testSeriesLine() {
         XCTAssertEqual(WidgetSnapshot.Book.seriesLine(name: "Mistborn", position: 2), "Book 2 · Mistborn")
         XCTAssertEqual(WidgetSnapshot.Book.seriesLine(name: "Mistborn", position: 2.5), "Book 2.5 · Mistborn")
