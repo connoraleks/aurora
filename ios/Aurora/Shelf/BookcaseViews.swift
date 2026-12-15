@@ -253,10 +253,69 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     .buttonStyle(.plain)
             }
         }
-        if eager {
-            CoverGridLayout(minimum: coverMin, maximum: coverMax, spacing: 14, rowSpacing: 22) { tiles }
-        } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: coverMin, maximum: coverMax), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
+        CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager) { tiles }
+    }
+}
+
+/// A grid of covers, as many columns as fit (like `GridItem(.adaptive)`). `eager` lays it
+/// out up front (`CoverGridLayout`) instead of lazily. On a Duo half open like a book the
+/// columns split either side of the crease, with the crease as the gutter between them.
+struct CoverGrid<Tiles: View>: View {
+    let minimum: CGFloat
+    let maximum: CGFloat
+    var eager = false
+    @ViewBuilder var tiles: Tiles
+    @Environment(\.foldPosture) private var posture
+    @State private var frame: CGRect = .zero
+
+    var body: some View {
+        let crease = CreaseGridColumns(posture, in: frame, minimum: minimum, maximum: maximum, spacing: 14)
+        Group {
+            if eager {
+                CoverGridLayout(minimum: minimum, maximum: maximum, spacing: 14, rowSpacing: 22, crease: crease) { tiles }
+            } else if let crease {
+                LazyVGrid(columns: crease.gridItems, alignment: .leading, spacing: 22) { tiles }
+                    .frame(width: crease.totalWidth, alignment: .leading)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum, maximum: maximum), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame = $0 }
+    }
+}
+
+/// Cover grid columns either side of the crease: the same column width on both sides, the
+/// left ones ending before the crease and the right ones starting after it (`CreaseGutter`).
+struct CreaseGridColumns: Equatable {
+    let columnWidth: CGFloat
+    /// Each column's leading x, from the grid's leading edge.
+    let xs: [CGFloat]
+    let spacing: CGFloat
+
+    init?(_ posture: FoldPosture, in frame: CGRect, minimum: CGFloat, maximum: CGFloat, spacing: CGFloat) {
+        guard let gutter = CreaseGutter(posture, in: frame, minimumColumn: minimum) else { return nil }
+        let left = gutter.leadingWidth
+        let rightStart = left + gutter.spacing
+        let right = frame.width - rightStart
+        func count(_ w: CGFloat) -> Int { max(1, Int((w + spacing) / (minimum + spacing))) }
+        let nLeft = count(left), nRight = count(right)
+        let width = min(maximum,
+                        (left - spacing * CGFloat(nLeft - 1)) / CGFloat(nLeft),
+                        (right - spacing * CGFloat(nRight - 1)) / CGFloat(nRight))
+        columnWidth = width
+        self.spacing = spacing
+        xs = (0..<nLeft).map { CGFloat($0) * (width + spacing) }
+            + (0..<nRight).map { rightStart + CGFloat($0) * (width + spacing) }
+    }
+
+    var totalWidth: CGFloat { (xs.last ?? 0) + columnWidth }
+
+    /// Fixed columns for a `LazyVGrid`, with the wide gap after the last left-hand column.
+    var gridItems: [GridItem] {
+        xs.indices.map { i in
+            let next = i + 1 < xs.count ? xs[i + 1] - xs[i] - columnWidth : 0
+            return GridItem(.fixed(columnWidth), spacing: next, alignment: .top)
         }
     }
 }
@@ -482,8 +541,11 @@ struct CoverGridLayout: Layout {
     let maximum: CGFloat
     let spacing: CGFloat
     let rowSpacing: CGFloat
+    /// Half open like a book: the columns either side of the crease (see `CoverGrid`).
+    var crease: CreaseGridColumns? = nil
 
     private func columns(for width: CGFloat) -> (count: Int, width: CGFloat) {
+        if let crease { return (crease.xs.count, crease.columnWidth) }
         let count = max(1, Int((width + spacing) / (minimum + spacing)))
         let w = min(maximum, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
         return (count, w)
@@ -513,7 +575,7 @@ struct CoverGridLayout: Layout {
             for column in 0..<count {
                 let index = row * count + column
                 guard index < subviews.count else { break }
-                let x = bounds.minX + CGFloat(column) * (columnWidth + spacing)
+                let x = bounds.minX + (crease?.xs[column] ?? CGFloat(column) * (columnWidth + spacing))
                 subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading,
                                       proposal: ProposedViewSize(width: columnWidth, height: nil))
             }

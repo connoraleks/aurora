@@ -208,15 +208,16 @@ extension View {
 extension View {
     /// A floating action pinned above the bottom edge (Discussion's "Add a comment"). The
     /// content scrolling under it fades out on iOS 26 and later, and sits behind a soft
-    /// material before that, so the button never lands on top of readable text.
+    /// material before that, so the button never lands on top of readable text. On a Duo
+    /// half open like a book the button centres in one pane instead of on the crease.
     @ViewBuilder func bottomActionBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .bottom) { bar() }
+            safeAreaBar(edge: .bottom) { bar().readableColumn() }
                 .scrollEdgeEffectStyle(.soft, for: .bottom)
         } else {
             safeAreaInset(edge: .bottom) {
                 bar()
-                    .frame(maxWidth: .infinity)
+                    .readableColumn()
                     .padding(.top, 10)
                     .background(.ultraThinMaterial)
             }

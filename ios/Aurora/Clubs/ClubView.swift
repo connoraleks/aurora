@@ -53,8 +53,8 @@ struct ClubView: View {
                 content(club)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 32)
-                    .frame(maxWidth: 720)
-                    .frame(maxWidth: .infinity)
+                    // Centred when flat; in one pane when the Duo is half open like a book.
+                    .readableColumn(720)
             } else if loaded {
                 ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club."))
                     .padding(.top, 60)

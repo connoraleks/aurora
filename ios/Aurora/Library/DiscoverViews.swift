@@ -321,7 +321,7 @@ struct DiscoverSection: View {
             }
             if all {
                 // Laid out up front (not lazy), so the page knows its real height.
-                CoverGridLayout(minimum: 130, maximum: 180, spacing: 14, rowSpacing: 22) {
+                CoverGrid(minimum: 130, maximum: 180, eager: true) {
                     ForEach(row.items) { card($0, width: nil) }
                 }
             } else {

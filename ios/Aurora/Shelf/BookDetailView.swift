@@ -128,7 +128,8 @@ struct BookDetailView: View {
                 cardColumns(entry)
             }
         case .sideBySide(let twoCards):
-            HStack(alignment: .top, spacing: 24) {
+            // Half open like a book, the gutter between the two sides sits on the crease.
+            PageColumns {
                 VStack(spacing: 16) {
                     hero(entry, proxy: proxy, wide: false)
                     stateCard(entry)
@@ -137,7 +138,7 @@ struct BookDetailView: View {
                     // about the same height, so the left half isn't empty as you scroll.
                     if !twoCards { moreCard(entry) }
                 }
-                .frame(width: 360)
+            } trailing: {
                 if twoCards {
                     cardColumns(entry)
                 } else {

@@ -117,14 +117,15 @@ struct BookPreviewView: View {
                 cardColumns
             }
         case .sideBySide(let twoCards):
-            HStack(alignment: .top, spacing: 24) {
+            // Half open like a book, the gutter between the two sides sits on the crease.
+            PageColumns {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
                     addCard
                     // As on a book in your library: "More" fills the left side here.
                     if !twoCards { moreCard }
                 }
-                .frame(width: 360)
+            } trailing: {
                 if twoCards {
                     cardColumns
                 } else {
