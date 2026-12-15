@@ -27,6 +27,7 @@ struct SocialHero: View {
                     .accessibilityAddTraits(.isHeader)
                 if let meta, !meta.isEmpty {
                     Text(meta).font(.subheadline).foregroundStyle(Theme.inkFaint)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let description {
                     Text(description).font(.subheadline).foregroundStyle(Theme.inkMuted)

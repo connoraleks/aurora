@@ -121,11 +121,11 @@ struct ClubsView: View {
                 clubGrid(columns: layout == .twoCards ? 2 : 1)
             }
         case .sideBySide(let twoCards):
-            HStack(alignment: .top, spacing: 24) {
+            // Half open like a book, the gutter between the two sides sits on the crease.
+            PageColumns {
                 VStack(spacing: 16) { side }
-                    .frame(width: 360)
+            } trailing: {
                 clubGrid(columns: twoCards ? 2 : 1)
-                    .frame(maxWidth: .infinity)
             }
         }
     }

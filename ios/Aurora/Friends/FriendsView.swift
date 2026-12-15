@@ -168,12 +168,13 @@ struct FriendsView: View {
                 }
             }
         case .sideBySide(let twoCards):
-            HStack(alignment: .top, spacing: 24) {
+            // Half open like a book, the gutter between the two sides sits on the crease.
+            PageColumns {
                 VStack(spacing: 16) {
                     hero
                     sideCards
                 }
-                .frame(width: 360)
+            } trailing: {
                 if twoCards {
                     HStack(alignment: .top, spacing: 16) {
                         activityCard.frame(maxWidth: .infinity)

@@ -43,8 +43,8 @@ struct DiscussionView: View {
                 content(discussion)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 100)
-                    .frame(maxWidth: 720)
-                    .frame(maxWidth: .infinity)
+                    // Centred when flat; in one pane when the Duo is half open like a book.
+                    .readableColumn(720)
             } else if loaded {
                 ContentUnavailableView("Discussion not found", systemImage: "bubble.left.and.bubble.right", description: Text("The book may have been removed from the club."))
                     .padding(.top, 60)

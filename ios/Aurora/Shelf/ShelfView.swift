@@ -129,6 +129,7 @@ struct ShelfView: View {
                     }
                     .pickerStyle(.segmented)
                     .frame(maxWidth: 480)
+                    .beforeCrease()
                     if mode == .discover {
                         DiscoverSection(api: api).id(discoverID).usageScreen("Discover")
                     } else if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {
@@ -147,6 +148,8 @@ struct ShelfView: View {
                             allLabel: kindFilter == .comics ? "All comics" : "All books",
                             bleed: 20
                         )
+                        // The row bleeds 20pt past its frame, so it then ends at the crease.
+                        .beforeCrease(margin: 20)
                         if isFiltering { filterNote }
                         if isSearching {
                             if sections.isEmpty {

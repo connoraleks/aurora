@@ -161,78 +161,84 @@ struct PersonView: View {
 
     private func content(_ page: PersonPage) -> some View {
         let firstName = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
-        return VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 12) {
-                // At accessibility sizes the photo sits above the name, so the name and
-                // username get the full width instead of breaking mid-word.
-                let header = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                    : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
-                header {
-                    AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                        .frame(width: 76, height: 76)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
-                        Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+        // One column when flat. Half open like a book: who they are and their reading on
+        // the left of the crease, their bookcase, quotes and guestbook on the right.
+        return PageColumns(flat: .stacked(spacing: 20)) {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 12) {
+                    // At accessibility sizes the photo sits above the name, so the name and
+                    // username get the full width instead of breaking mid-word.
+                    let header = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                        : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+                    header {
+                        AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
+                            .frame(width: 76, height: 76)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
+                            Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                        }
+                    }
+                    if let status = space.status {
+                        StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
+                    }
+                    if let bio = page.person.bio, !bio.isEmpty {
+                        Text(bio).foregroundStyle(Theme.inkMuted)
+                    }
+                    if !page.person.favoriteGenres.isEmpty {
+                        Text("Loves \(page.person.favoriteGenres.joined(separator: " · "))").font(.footnote).foregroundStyle(Theme.inkFaint)
                     }
                 }
-                if let status = space.status {
-                    StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
-                }
-                if let bio = page.person.bio, !bio.isEmpty {
-                    Text(bio).foregroundStyle(Theme.inkMuted)
-                }
-                if !page.person.favoriteGenres.isEmpty {
-                    Text("Loves \(page.person.favoriteGenres.joined(separator: " · "))").font(.footnote).foregroundStyle(Theme.inkFaint)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(ThemedHeaderBackground(theme: space.theme))
-            if !page.sharedClubs.isEmpty {
-                PageRow {
-                    HStack(spacing: 8) {
-                        ForEach(page.sharedClubs) { club in
-                            NavigationLink(value: ClubRoute.club(club.id)) { Chip(text: club.name) }
-                                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+                .background(ThemedHeaderBackground(theme: space.theme))
+                if !page.sharedClubs.isEmpty {
+                    PageRow {
+                        HStack(spacing: 8) {
+                            ForEach(page.sharedClubs) { club in
+                                NavigationLink(value: ClubRoute.club(club.id)) { Chip(text: club.name) }
+                                    .buttonStyle(.plain)
+                            }
                         }
                     }
                 }
-            }
-            if !page.isMe { friendActions(page) }
+                if !page.isMe { friendActions(page) }
 
-            if let themeBook = space.themeBook {
-                ThemeBookView(themeBook: themeBook, isMe: page.isMe, theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
-            }
-            if space.showsBooks || page.isMe {
-                TopEightView(books: space.topBooks, isMe: page.isMe && preview == nil, firstName: firstName, theme: space.theme) { customizing = true }
-            }
+                if let themeBook = space.themeBook {
+                    ThemeBookView(themeBook: themeBook, isMe: page.isMe, theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
+                }
+                if space.showsBooks || page.isMe {
+                    TopEightView(books: space.topBooks, isMe: page.isMe && preview == nil, firstName: firstName, theme: space.theme) { customizing = true }
+                }
 
-            if page.summary != nil || page.goal != nil { readingPanel(page) }
-            if !achievements.isEmpty {
-                TrophyCaseView(
-                    api: api,
-                    entries: achievements,
-                    isMe: page.isMe,
-                    firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
-                ) {
-                    await loadAchievements(page.person.id)
+                if page.summary != nil || page.goal != nil { readingPanel(page) }
+                if !achievements.isEmpty {
+                    TrophyCaseView(
+                        api: api,
+                        entries: achievements,
+                        isMe: page.isMe,
+                        firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
+                    ) {
+                        await loadAchievements(page.person.id)
+                    }
                 }
             }
-
-            bookcase(page)
-            // Their saved quotes; the database only sends the ones this viewer may see.
-            if preview == nil {
-                ProfileQuotesSection(
-                    api: api, userId: page.person.id,
-                    firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName,
-                    isMe: page.isMe
-                )
-                if page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
-                    GuestbookSection(
-                        api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
-                        canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme
+        } trailing: {
+            VStack(alignment: .leading, spacing: 20) {
+                bookcase(page)
+                // Their saved quotes; the database only sends the ones this viewer may see.
+                if preview == nil {
+                    ProfileQuotesSection(
+                        api: api, userId: page.person.id,
+                        firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName,
+                        isMe: page.isMe
                     )
+                    if page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
+                        GuestbookSection(
+                            api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
+                            canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme
+                        )
+                    }
                 }
             }
         }

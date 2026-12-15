@@ -233,6 +233,13 @@ enum ShowcaseRouter {
             if Showcase.homeState.contains("noclubs"), name == "club_cards" { return (200, json([Any]()), [:]) }
             if Showcase.homeState.contains("noalmost"), name == "achievement_board" { return (200, json([Any]()), [:]) }
             let params = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            // A profile's bookcase: that reader's rows of the user_books table, as the table
+            // read would give them, so the profile shows the same shelf as the Library.
+            if name == "profile_shelf", let user = params["p_user"] as? String {
+                let rows = query(table: "user_books", items: items + [URLQueryItem(name: "user_id", value: "eq.\(user)")])
+                log("RPC \(name) -> \(rows.count)")
+                return (200, json(rows), [:])
+            }
             if let value = ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, json(value), [:])
