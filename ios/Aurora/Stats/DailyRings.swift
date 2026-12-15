@@ -72,23 +72,27 @@ struct DailyRingsPanel: View {
     let onChange: () async -> Void
     @State private var editing = false
     @State private var draft = 20
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())) {
                 Text("Daily rings").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Button("Daily goal") { draft = dailyGoal; editing = true }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
             }
-            HStack(spacing: 18) {
+            // At the largest text sizes the legend goes under the rings, so its words have the full width.
+            AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 18))) {
                 RingStackView(rings: rings, size: 104)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(rings) { ring in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Circle().fill(ring.color).frame(width: 9, height: 9)
-                            Text(ring.label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                        AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Circle().fill(ring.color).frame(width: 9, height: 9)
+                                Text(ring.label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                            }
                             Text(ring.caption + (ring.closed ? " ✓" : ""))
                                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
                         }

@@ -5,6 +5,18 @@ struct StatsView: View {
     @Environment(ShelfModel.self) private var shelf
     @Environment(SessionLog.self) private var sessions
     @State private var showsGoalEditor = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// A card's title with its link at the far end, or the link under the title at the largest text sizes,
+    /// where side by side the link broke mid-word ("Chang/e").
+    private var headerRow: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+    }
+
+    /// Rows of three small figures become a column at the largest text sizes, where three across cut and broke their words.
+    private var factRow: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     /// Pushed from Home's "This week" card and from your own profile, so it has no stack of its own.
     var body: some View {
@@ -56,7 +68,7 @@ struct StatsView: View {
             }
             .buttonStyle(.plain)
 
-            HStack(spacing: 12) {
+            factRow {
                 StatTile(label: "Streak", value: "\(stats.streaks.current)", hint: "Longest \(stats.streaks.longest)")
                 StatTile(label: "This week", value: stats.thisWeek.pages > 0 ? stats.thisWeek.pages.formatted() : DateFormatting.hours(stats.thisWeek.seconds),
                          hint: stats.thisWeek.pages > 0 ? "pages" : "listened")
@@ -72,9 +84,9 @@ struct StatsView: View {
             .glassPanel()
 
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
+                headerRow {
                     Text("Goal for \(String(stats.year.year))").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                    Spacer()
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     Button(stats.goal == nil ? "Set a goal" : "Change") { showsGoalEditor = true }
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.accent)
@@ -91,7 +103,7 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("The year").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 MonthBars(counts: stats.year.finishedByMonth, currentMonth: Calendar.current.component(.month, from: Date()) - 1)
-                HStack {
+                factRow {
                     yearFact("\(stats.year.finishedPages.formatted())", "pages finished")
                     yearFact(DateFormatting.hours(stats.year.finishedSeconds), "listened")
                     yearFact("\(stats.year.activeDays)", "reading days")
@@ -129,12 +141,12 @@ struct StatsView: View {
         let days = ReadingSessionSummary.daily(sessions.sessions, days: 7)
         let max = Swift.max(60, days.map(\.seconds).max() ?? 60)
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
+            headerRow {
                 Text("Reading time").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text("in the app, on this \(DeviceName.casual)").font(.caption).foregroundStyle(Theme.inkFaint)
             }
-            HStack {
+            factRow {
                 yearFact(DateFormatting.hours(Int(todayTotals.seconds)), "today")
                 yearFact(DateFormatting.hours(Int(weekTotals.seconds)), "last 7 days")
                 yearFact("\(weekTotals.sessions)", weekTotals.sessions == 1 ? "sitting" : "sittings")
