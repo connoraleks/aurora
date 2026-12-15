@@ -5,6 +5,7 @@ import SwiftUI
 struct ReaderSettingsSheet: View {
     @Bindable var model: ReaderModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isPublisher: Bool { model.preferences.layoutMode == .publisher }
 
@@ -36,7 +37,9 @@ struct ReaderSettingsSheet: View {
                 } header: {
                     Text("Pages")
                 } footer: {
-                    Text("Two pages show side by side when the screen is wider than it is tall, like the Duo unfolded and turned sideways.")
+                    Text(reduceMotion
+                        ? "Reduce Motion is on in the iPhone's Accessibility settings, so pages change without the curl. Two pages show side by side when the screen is wider than it is tall, like the Duo unfolded and turned sideways."
+                        : "Two pages show side by side when the screen is wider than it is tall, like the Duo unfolded and turned sideways.")
                 }
                 if FoldDetector.deviceFolds {
                     Section {

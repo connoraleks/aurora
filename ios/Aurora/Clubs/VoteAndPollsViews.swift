@@ -324,9 +324,12 @@ struct PollCard: View {
                         if poll.isOpen, let onClose { Button("Close poll", systemImage: "lock", action: onClose) }
                         if let onDelete { Button("Delete poll", systemImage: "trash", role: .destructive, action: onDelete) }
                     } label: {
-                        Image(systemName: "ellipsis").foregroundStyle(Theme.inkFaint).frame(width: 28, height: 22)
+                        Image(systemName: "ellipsis").foregroundStyle(Theme.inkFaint).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .accessibilityLabel("Poll options")
+                    // A 44 pt tap area that takes up the room of the 28 x 22 pt mark it is drawn as.
+                    .padding(.horizontal, -8)
+                    .padding(.vertical, -11)
                 }
             }
             ForEach(poll.sortedOptions) { option in

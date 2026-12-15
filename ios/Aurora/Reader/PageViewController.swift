@@ -1,6 +1,15 @@
 import ReaderKit
 import UIKit
 
+/// What VoiceOver can ask of the reader from a page.
+@MainActor
+protocol PageAccessibilityHost: AnyObject {
+    /// Turns the page. False when there is no page that way.
+    func accessibilityTurnPage(forward: Bool) -> Bool
+    /// Shows or hides the reader's controls, like a tap in the middle of the page.
+    func accessibilityShowControls()
+}
+
 /// One page of a laid-out chapter: the page's text drawn straight from its text container,
 /// plus a small footer. A page index equal to the chapter's page count is the blank page that
 /// pads an odd chapter out to a full spread.
@@ -14,6 +23,10 @@ final class PageViewController: UIViewController {
     }
     private(set) var pageView: PageTextView?
     private let footerLabel = UILabel()
+    /// The reader, for VoiceOver's page turns (see `PageTextView.accessibilityScroll`).
+    weak var accessibilityHost: PageAccessibilityHost? {
+        didSet { pageView?.accessibilityHost = accessibilityHost }
+    }
 
     var isBlank: Bool { ref.page >= layout.pageCount }
 
@@ -46,10 +59,13 @@ final class PageViewController: UIViewController {
         )
         pageView.highlightsOnDark = theme.isDark
         pageView.highlights = highlights
+        pageView.accessibilityHost = accessibilityHost
         root.addSubview(pageView)
         self.pageView = pageView
 
         footerLabel.text = footer
+        // "3 of 12" alone doesn't say of what.
+        footerLabel.accessibilityLabel = footer.isEmpty ? nil : "Page \(footer) in this chapter"
         footerLabel.font = .preferredFont(forTextStyle: .caption2)
         footerLabel.textColor = theme.text.mixed(with: theme.background, amount: 0.5).platformColor
         footerLabel.textAlignment = .center
@@ -218,7 +234,9 @@ final class PageTextView: UIView {
         backgroundColor = .clear
         contentMode = .redraw
         isAccessibilityElement = true
-        accessibilityTraits = .staticText
+        // causesPageTurn: when VoiceOver reads to the end of the page it asks for the next one
+        // (accessibilityScroll below) and carries on reading, as it does in Apple Books.
+        accessibilityTraits = [.staticText, .causesPageTurn]
     }
 
     @available(*, unavailable)
@@ -244,6 +262,41 @@ final class PageTextView: UIView {
                 UIBezierPath(roundedRect: box.insetBy(dx: -2, dy: -1), cornerRadius: 3).fill()
             }
         }
+    }
+
+    /// The reader, for VoiceOver's page turns.
+    weak var accessibilityHost: PageAccessibilityHost?
+
+    /// VoiceOver's three-finger swipe on the page turns it. False at either end of the book,
+    /// so VoiceOver plays its "nothing further" sound.
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        guard let accessibilityHost else { return false }
+        switch direction {
+        case .left, .next: return accessibilityHost.accessibilityTurnPage(forward: true)
+        case .right, .previous: return accessibilityHost.accessibilityTurnPage(forward: false)
+        default: return false
+        }
+    }
+
+    /// The same turns in VoiceOver's Actions rotor, for anyone who finds the three-finger swipe hard.
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get {
+            guard accessibilityHost != nil else { return nil }
+            return [
+                UIAccessibilityCustomAction(name: "Next page") { [weak self] _ in
+                    self?.accessibilityHost?.accessibilityTurnPage(forward: true) ?? false
+                },
+                UIAccessibilityCustomAction(name: "Previous page") { [weak self] _ in
+                    self?.accessibilityHost?.accessibilityTurnPage(forward: false) ?? false
+                },
+                UIAccessibilityCustomAction(name: "Show reader controls") { [weak self] _ in
+                    guard let host = self?.accessibilityHost else { return false }
+                    host.accessibilityShowControls()
+                    return true
+                },
+            ]
+        }
+        set {}
     }
 
     override var accessibilityLabel: String? {

@@ -259,6 +259,7 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
     @State private var catalog: [String: (thresholds: [Int], yearly: Bool)] = [:]
     @State private var lastCheck = Date.distantPast
     @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -287,7 +288,7 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
                         AchievementStamp(symbol: Achievements.copy(for: u.key).symbol, tone: tone(u), size: 76)
                     }
                 }
-                .scaleEffect(appeared ? 1 : 1.5)
+                .scaleEffect(appeared || reduceMotion ? 1 : 1.5)
                 .opacity(appeared ? 1 : 0)
                 Text("You've earned \(Set(summary.map(\.key)).count) achievements")
                     .font(Theme.display(24)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
@@ -298,8 +299,8 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
                 let levelCount = info?.thresholds.count ?? 1
                 let yearly = info?.yearly ?? false
                 AchievementStamp(symbol: Achievements.copy(for: u.key).symbol, tone: tone(u), size: 128)
-                    .scaleEffect(appeared ? 1 : 1.6)
-                    .rotationEffect(.degrees(appeared ? 0 : -14))
+                    .scaleEffect(appeared || reduceMotion ? 1 : 1.6)
+                    .rotationEffect(.degrees(appeared || reduceMotion ? 0 : -14))
                     .opacity(appeared ? 1 : 0)
                 Text("ACHIEVEMENT UNLOCKED").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkMuted)
                 Text(Achievements.unlockTitle(key: u.key, level: u.level, levelCount: levelCount, yearly: yearly))
@@ -328,7 +329,8 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
 
     private func stampIn() {
         appeared = false
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { appeared = true }
+        // With Reduce Motion the stamp fades in where it lands: no drop, spin or bounce.
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.6)) { appeared = true }
     }
 
     private func check(force: Bool = false) async {

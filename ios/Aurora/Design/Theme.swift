@@ -10,19 +10,22 @@ enum Theme {
     static let surface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
     static let surfaceRaised = dynamic(light: .hex(0xFFFDF9), dark: .hex(0x1B1816))
     static let surfaceSunken = dynamic(light: .hex(0x211D18, 0.06), dark: .hex(0xFFFFFF, 0.07))
-    static let line = dynamic(light: .hex(0x211D18, 0.10), dark: .hex(0xFFFFFF, 0.10))
-    static let lineStrong = dynamic(light: .hex(0x211D18, 0.20), dark: .hex(0xFFFFFF, 0.20))
+    // The `highContrast` values are used with Increase Contrast on (Settings > Accessibility >
+    // Display & Text Size): firmer hairlines and darker secondary text. The website does the
+    // same for `prefers-contrast: more` in globals.css; keep the two in step.
+    static let line = dynamic(light: .hex(0x211D18, 0.10), dark: .hex(0xFFFFFF, 0.10), highContrastLight: .hex(0x211D18, 0.50), highContrastDark: .hex(0xFFFFFF, 0.36))
+    static let lineStrong = dynamic(light: .hex(0x211D18, 0.20), dark: .hex(0xFFFFFF, 0.20), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
     static let ink = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
-    static let inkMuted = dynamic(light: .hex(0x6B6156), dark: .hex(0xF4EFE4, 0.66))
+    static let inkMuted = dynamic(light: .hex(0x5F564C), dark: .hex(0xF4EFE4, 0.66), highContrastLight: .hex(0x453D35), highContrastDark: .hex(0xF4EFE4, 0.84))
     /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
-    static let inkFaint = dynamic(light: .hex(0x776D62), dark: .hex(0xF4EFE4, 0.56))
+    static let inkFaint = dynamic(light: .hex(0x6C6359), dark: .hex(0xF4EFE4, 0.56), highContrastLight: .hex(0x514940), highContrastDark: .hex(0xF4EFE4, 0.76))
     /// Primary actions: cream pills with dark text at night, ink pills on paper.
     static let primary = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
     static let primaryInk = dynamic(light: .hex(0xF7F3EC), dark: .hex(0x1D1611))
-    static let accent = dynamic(light: .hex(0xB4532A), dark: .hex(0xF0B768))
+    static let accent = dynamic(light: .hex(0xA24B26), dark: .hex(0xF0B768))
     static let accentInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
     static let accentSoft = dynamic(light: .hex(0xF6E4D9), dark: .hex(0xF0B768, 0.14))
-    static let success = dynamic(light: .hex(0x2F7A4F), dark: .hex(0x7FD0A0))
+    static let success = dynamic(light: .hex(0x2B7149), dark: .hex(0x7FD0A0))
     static let danger = dynamic(light: .hex(0xB42318), dark: .hex(0xF28B7D))
 
     /// Ambient glow colours behind every screen.
@@ -73,8 +76,17 @@ enum Theme {
         return current.isAccessibilityCategory ? max(capped, body * 1.05) : capped
     }
 
-    static func dynamic(light: UIColor, dark: UIColor) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    static func dynamic(light: UIColor, dark: UIColor, highContrastLight: UIColor? = nil, highContrastDark: UIColor? = nil) -> Color {
+        Color(dynamicColor(light: light, dark: dark, highContrastLight: highContrastLight, highContrastDark: highContrastDark))
+    }
+
+    /// Night or Paper, and the firmer value for each when Increase Contrast is on (if given).
+    static func dynamicColor(light: UIColor, dark: UIColor, highContrastLight: UIColor? = nil, highContrastDark: UIColor? = nil) -> UIColor {
+        UIColor { traits in
+            let high = traits.accessibilityContrast == .high
+            if traits.userInterfaceStyle == .dark { return (high ? highContrastDark : nil) ?? dark }
+            return (high ? highContrastLight : nil) ?? light
+        }
     }
 }
 
@@ -403,7 +415,8 @@ struct AuroraProgressBar: View {
         .frame(height: height)
         .accessibilityElement()
         .accessibilityLabel("Progress")
-        .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
+        // Rounded down, like the number beside it: 99.6% is not "100 percent".
+        .accessibilityValue("\(Int((max(0, min(1, fraction)) * 100).rounded(.down))) percent")
     }
 }
 

@@ -330,9 +330,12 @@ private struct CommentRow: View {
                                 Button("Report", systemImage: "flag") { onReport() }
                             }
                         } label: {
-                            Image(systemName: "ellipsis").foregroundStyle(Theme.inkFaint).frame(width: 28, height: 22)
+                            Image(systemName: "ellipsis").foregroundStyle(Theme.inkFaint).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .accessibilityLabel("Comment options")
+                        // A 44 pt tap area that takes up the room of the 28 x 22 pt mark it is drawn as.
+                        .padding(.horizontal, -8)
+                        .padding(.vertical, -11)
                     }
                     HStack(spacing: 6) {
                         Text(Timestamp.dayTime(comment.createdAt) + (comment.editedAt != nil ? " · edited" : ""))

@@ -15,7 +15,7 @@ enum PageTurn: String, Codable, CaseIterable, Identifiable {
 /// The engine only knows pages. A spread is two consecutive pages of one chapter; a chapter
 /// with an odd page count gets a blank page at its end, so every chapter opens on a left page.
 @MainActor
-final class PagedReaderController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
+final class PagedReaderController: UIViewController, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate, PageAccessibilityHost {
     let session: BookSession
     private(set) var style: TextStyle
     private(set) var theme: ReaderTheme
@@ -196,6 +196,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         NotificationCenter.default.addObserver(self, selector: #selector(willResignActive), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive), name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(reduceMotionChanged), name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
@@ -218,6 +219,17 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         relayoutIfNeeded(force: false)
     }
 
+    /// Reduce Motion was switched on or off: swap the curl in or out.
+    @objc private func reduceMotionChanged() {
+        relayoutIfNeeded(force: false)
+    }
+
+    /// How pages turn right now. With Reduce Motion on (Settings > Accessibility > Motion) the
+    /// page curl is off: a tap changes the page in place, and a swipe slides it under the finger.
+    private var effectiveTurn: PageTurn {
+        UIAccessibility.isReduceMotionEnabled ? .slide : pageTurn
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         relayoutIfNeeded(force: false)
@@ -232,7 +244,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let spread = wantsSpread()
         let (size, newInsets) = metrics(spread: spread)
         guard size.width >= 80, size.height >= 80 else { return }
-        let newMode = Mode(turn: pageTurn, spread: spread)
+        let newMode = Mode(turn: effectiveTurn, spread: spread)
         // Pages on screen laid out for another size (a rotation or fold the pager swallowed)
         // are stale even when the stored size is current.
         let stale = !isShowing && visiblePages().map { $0.first.layout.pageSize != size } == true
@@ -414,6 +426,13 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             startCurl()
             return
         }
+        if UIAccessibility.isReduceMotionEnabled {
+            // No slide: the next page simply takes this one's place.
+            pager.setViewControllers(next, direction: forward ? .forward : .reverse, animated: false)
+            didLand()
+            runDeferredShow()
+            return
+        }
         isTransitioning = true
         pager.setViewControllers(next, direction: forward ? .forward : .reverse, animated: true) { [weak self] _ in
             DispatchQueue.main.async {
@@ -506,6 +525,26 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         UIAccessibility.post(notification: .layoutChanged, argument: page.pageView)
     }
 
+    // MARK: - VoiceOver page turns (PageAccessibilityHost)
+
+    /// A turn VoiceOver asked for is under way: when it lands, VoiceOver moves to the new page.
+    private var movesVoiceOverOnLanding = false
+
+    /// A three-finger swipe on the page, the page's Next/Previous actions, or VoiceOver
+    /// reaching the end of the page while reading.
+    func accessibilityTurnPage(forward: Bool) -> Bool {
+        guard !isTransitioning, let shown = pager?.viewControllers, !shown.isEmpty,
+              neighbours(of: shown, forward: forward) != nil || edgeChapter(of: shown, forward: forward) != nil
+        else { return false }
+        movesVoiceOverOnLanding = true
+        turn(forward: forward)
+        return true
+    }
+
+    func accessibilityShowControls() {
+        onTapCenter?()
+    }
+
     private func clearPlaceMarker() {
         placeMarker?.removeFromSuperview()
         placeMarker = nil
@@ -513,7 +552,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
 
     /// The app's accent for the page colour: amber on dark pages, terracotta on light ones.
     private static func placeMarkerColour(dark: Bool) -> UIColor {
-        dark ? .hex(0xF0B768) : .hex(0xB4532A)
+        dark ? .hex(0xF0B768) : .hex(0xA24B26)
     }
 
     /// After a completed turn, records the pages now showing.
@@ -522,6 +561,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         target = nil
         guard let shown = visiblePages() else { return }
         settle(chapter: shown.first.ref.chapter, firstPage: shown.first.ref.page, layout: shown.first.layout, exact: nil, isJump: false)
+        if movesVoiceOverOnLanding {
+            // The page VoiceOver was on has left the screen: put it on the new one, which it reads.
+            movesVoiceOverOnLanding = false
+            accessibilityAnnouncePlace(page: shown.first)
+        }
         if isSelectionTurn {
             isSelectionTurn = false
             textSelection.turnEnded()
@@ -698,11 +742,13 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let key = PageKey(layout: ObjectIdentifier(layout), page: page)
         if let cached = pages[key], cached.layout === layout {
             cached.insets = pageInsets
+            cached.accessibilityHost = self
             return cached
         }
         let footer = page < layout.pageCount && layout.pageCount > 1 ? "\(page + 1) of \(layout.pageCount)" : ""
         let controller = PageViewController(layout: layout, ref: PageRef(chapter: chapter, page: page), theme: theme, footer: footer, insets: pageInsets)
         controller.setHighlights(highlightsProvider?(chapter) ?? [])
+        controller.accessibilityHost = self
         pages[key] = controller
         return controller
     }
