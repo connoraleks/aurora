@@ -20,7 +20,8 @@ struct LogAudibleScreenshotIntent: AppIntent {
     @Parameter(
         title: "Screenshot",
         description: "A screenshot of the Audible player, like the one Take Screenshot makes.",
-        supportedContentTypes: [.image],
+        // The iOS 16 form: the `supportedContentTypes:` one needs iOS 18, and the app supports 17.
+        supportedTypeIdentifiers: ["public.image"],
         inputConnectionBehavior: .connectToPreviousIntentResult
     )
     var screenshot: IntentFile?
