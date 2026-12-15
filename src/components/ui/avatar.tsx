@@ -27,8 +27,8 @@ export function Avatar({
 }) {
   const classes = cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold", sizes[size], className);
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element -- avatars come from arbitrary hosts
-    return <img src={src} alt={name} className={cn(classes, "object-cover")} />;
+    // eslint-disable-next-line @next/next/no-img-element -- photos come from the project's storage
+    return <img src={src} alt={name} referrerPolicy="no-referrer" className={cn(classes, "object-cover")} />;
   }
   return (
     <span

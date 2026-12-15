@@ -67,6 +67,7 @@ export function BookCover({
         srcSet={!small && large && sizes ? `${src} 330w, ${large.url} ${large.width}w` : undefined}
         sizes={!small && large && sizes ? sizes : undefined}
         alt={alt}
+        referrerPolicy="no-referrer"
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         fetchPriority={priority ? "high" : undefined}
