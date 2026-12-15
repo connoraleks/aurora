@@ -45,6 +45,30 @@ export const getMyNotifications = cache(async (limit = 60): Promise<Notification
   return (data ?? []) as NotificationRow[];
 });
 
+/**
+ * Unread comment and reply notifications in one club, counted per club book. These keep the
+ * Clubs badge lit until that book's discussion is opened, so the club page shows where they are.
+ */
+export async function getClubDiscussionUnread(clubId: string): Promise<Record<string, number>> {
+  const viewer = await getViewer();
+  if (!viewer) return {};
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("notifications")
+    .select("club_book_id:data->>club_book_id, count:data->>count")
+    .eq("user_id", viewer.id)
+    .eq("club_id", clubId)
+    .is("read_at", null)
+    .in("kind", ["reply", "discussion"])
+    .limit(500);
+  const counts: Record<string, number> = {};
+  // New comments on one book are grouped into one notification with a running count.
+  for (const row of (data ?? []) as { club_book_id: string | null; count: string | null }[]) {
+    if (row.club_book_id) counts[row.club_book_id] = (counts[row.club_book_id] ?? 0) + Math.max(1, Number(row.count) || 1);
+  }
+  return counts;
+}
+
 /** Mark notifications about a place read when someone opens it (best effort). */
 export async function markSeen(where: { club?: string; clubBook?: string; friends?: boolean }) {
   const viewer = await getViewer();

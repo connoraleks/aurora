@@ -31,6 +31,34 @@ extension AuroraAPI {
         try await client.rpc("mark_notifications_read", params: Params(p_ids: ids)).execute()
     }
 
+    /// Unread comment and reply notifications in one club, counted per club book. These keep the
+    /// Clubs badge lit until that book's discussion is opened, so the club page shows where they are.
+    func clubDiscussionUnread(clubId: UUID) async throws -> [UUID: Int] {
+        let userId = try await currentUserId()
+        struct Row: Decodable {
+            let club_book_id: String?
+            let count: String?
+        }
+        let rows: [Row] = try await client
+            .from("notifications")
+            .select("club_book_id:data->>club_book_id, count:data->>count")
+            .eq("user_id", value: userId.uuidString)
+            .eq("club_id", value: clubId.uuidString)
+            .is("read_at", value: nil)
+            .in("kind", values: ["reply", "discussion"])
+            .limit(500)
+            .execute()
+            .value
+        var counts: [UUID: Int] = [:]
+        // New comments on one book are grouped into one notification with a running count.
+        for row in rows {
+            if let raw = row.club_book_id, let id = UUID(uuidString: raw) {
+                counts[id, default: 0] += max(1, Int(row.count ?? "") ?? 1)
+            }
+        }
+        return counts
+    }
+
     /// Marks read what's about a place the reader just opened.
     func markNotificationsSeen(club: UUID? = nil, clubBook: UUID? = nil, friends: Bool = false) async throws {
         struct Params: Encodable {

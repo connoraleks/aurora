@@ -17,6 +17,9 @@ struct ClubView: View {
     @State private var readingIds: Set<UUID> = []
     @State private var polls: [Poll] = []
     @State private var openRound: BookRound?
+    @State private var pastBooks: [ClubBook] = []
+    /// Unread comments and replies per club book (what keeps the Clubs badge lit).
+    @State private var unread: [UUID: Int] = [:]
     @State private var overlaps: [WishlistOverlap] = []
     @State private var wishlists: [ClubWishlistShare] = []
     @State private var openReports = 0
@@ -145,6 +148,51 @@ struct ClubView: View {
                     EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
                 }
                 ClubQuestBars(quests: quests)
+                if !pastBooks.isEmpty {
+                    RowDivider()
+                    pastBooksList(club)
+                }
+            }
+        }
+    }
+
+    /// "Discussion" plus "3 new" when that book has unread comments or replies.
+    private func discussionLabel(_ clubBookId: UUID) -> some View {
+        HStack(spacing: 6) {
+            Text("Discussion")
+            if let n = unread[clubBookId], n > 0 {
+                Text("\(n > 99 ? "99+" : String(n)) new")
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .foregroundStyle(Theme.bg)
+                    .background(Capsule().fill(Theme.accent))
+            }
+        }
+    }
+
+    /// Finished books, so their discussions stay reachable: any with unread comments first, five at most.
+    private func pastBooksList(_ club: AuroraAPI.ClubDetail) -> some View {
+        let hasNew: (ClubBook) -> Bool = { (unread[$0.id] ?? 0) > 0 }
+        let shown = Array((pastBooks.filter(hasNew) + pastBooks.filter { !hasNew($0) }).prefix(5))
+        let more = pastBooks.count - shown.count
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Past books").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+            ForEach(shown) { cb in
+                HStack(spacing: 12) {
+                    BookCoverView(title: cb.book.title, author: cb.book.authors.first, url: cb.book.coverURL, width: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(cb.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                        Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: cb.id)) { discussionLabel(cb.id) }
+                        .buttonStyle(.smallPill(selected: (unread[cb.id] ?? 0) > 0))
+                        .accessibilityLabel(unread[cb.id].map { "Discussion for \(cb.book.title), \($0) new" } ?? "Discussion for \(cb.book.title)")
+                }
+            }
+            if more > 0 {
+                Text("\(more) older \(more == 1 ? "book" : "books") not shown").font(.caption).foregroundStyle(Theme.inkFaint)
             }
         }
     }
@@ -170,8 +218,9 @@ struct ClubView: View {
 
     @ViewBuilder
     private func currentButtons(_ current: ClubBook, club: AuroraAPI.ClubDetail, mine: ShelfEntry?) -> some View {
-        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: current.id)) { Text("Discussion") }
+        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: current.id)) { discussionLabel(current.id) }
             .buttonStyle(.smallPill(selected: true))
+            .accessibilityLabel(unread[current.id].map { "Discussion, \($0) new" } ?? "Discussion")
         if let mine {
             Button("Log progress") { logging = mine }
                 .buttonStyle(.smallPill)
@@ -418,6 +467,8 @@ struct ClubView: View {
             async let boardTask: [BoardRow] = api.clubLeaderboard(clubId: clubId)
             async let readingTask: [ReadingNow] = api.readingNow(userIds: detail.members.map(\.userId))
             async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
+            async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId)
+            async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
             if let current = detail.current {
                 progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
                 race = (try? await api.clubRace(clubBookId: current.id)) ?? []
@@ -427,6 +478,8 @@ struct ClubView: View {
             }
             board = (try? await boardTask) ?? []
             quests = (try? await questsTask) ?? []
+            pastBooks = (try? await pastTask) ?? []
+            unread = (try? await unreadTask) ?? [:]
             readingIds = Set(((try? await readingTask) ?? []).map(\.user.id))
             polls = (try? await pollsTask) ?? []
             openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }

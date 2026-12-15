@@ -1588,6 +1588,19 @@ extension AuroraAPI {
         try await client.from("club_invites").update(Revoke(revoked_at: Timestamp.string(Date())), returning: .minimal).eq("id", value: inviteId.uuidString).execute()
     }
 
+    /// A club's finished books, newest first, so their discussions stay reachable from the club page.
+    func finishedClubBooks(clubId: UUID, limit: Int = 20) async throws -> [ClubBook] {
+        try await client
+            .from("club_books")
+            .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
+            .eq("club_id", value: clubId.uuidString)
+            .eq("status", value: "finished")
+            .order("created_at", ascending: false)
+            .limit(limit)
+            .execute()
+            .value
+    }
+
     /// Admins move a club book between up next, reading now and finished, or remove it.
     func setClubBookStatus(clubId: UUID, clubBookId: UUID, status: String) async throws {
         let cid = clubId.uuidString

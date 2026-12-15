@@ -289,6 +289,19 @@ export interface ShelfEntry {
   last_active_at?: string | null;
 }
 
+/** A club's finished books, newest first, so their discussions stay reachable from the club page. */
+export async function getFinishedClubBooks(clubId: string, limit = 20): Promise<ClubDetail["currentBooks"]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("club_books")
+    .select("id, status, book_id, finish_by, cover_url, book:books(id, title, authors, cover_url)")
+    .eq("club_id", clubId)
+    .eq("status", "finished")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return ((data ?? []) as unknown as (ClubDetail["currentBooks"][number] & { cover_url: string | null })[]).map(withClubCover);
+}
+
 /** Shows a club's cover art (club_books.cover_url) in place of the book's. */
 function withClubCover<T extends { cover_url: string | null; book: { cover_url: string | null } | null }>(cb: T): T {
   return cb.cover_url && cb.book ? { ...cb, book: { ...cb.book, cover_url: cb.cover_url } } : cb;

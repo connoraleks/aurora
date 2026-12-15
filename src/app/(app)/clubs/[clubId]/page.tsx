@@ -16,10 +16,10 @@ import { describeInMyFormat } from "@/domain/chapters";
 import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
 import { ClubQuestBars, ClubSeals } from "@/components/league";
 import { getClubQuests } from "@/lib/competition";
-import { countOpenReports, getBookChapters, getClub, getClubLeaderboard, getClubRace, getClubWishlists, getMembersProgress, getPolls, getReadingNow, getRounds, getWishlistOverlap } from "@/lib/data";
+import { countOpenReports, getBookChapters, getClub, getClubLeaderboard, getClubRace, getClubWishlists, getFinishedClubBooks, getMembersProgress, getPolls, getReadingNow, getRounds, getWishlistOverlap } from "@/lib/data";
 import { getClubInviteOptions, getClubPendingInvites } from "@/lib/club-invites";
 import { getViewerTimeZone } from "@/lib/time-zone";
-import { markSeen } from "@/lib/notifications";
+import { getClubDiscussionUnread, markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
@@ -37,7 +37,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
   // One round of queries once the club is known (these used to run in four steps).
-  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites, quests] =
+  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites, quests, finished, unread] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -53,6 +53,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       isAdmin ? getClubInviteOptions(club.id) : Promise.resolve([]),
       isAdmin ? getClubPendingInvites(club.id) : Promise.resolve([]),
       getClubQuests(club.id),
+      getFinishedClubBooks(club.id),
+      getClubDiscussionUnread(club.id),
     ]);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
   const chapters = chapterData?.chapters ?? [];
@@ -80,6 +82,9 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   // running and no vote round is, the poll stands in for the vote and the row folds
   // into a quiet "Book vote" link beside "All polls".
   const showVoteRow = Boolean(openRound) || openPolls.length === 0;
+  // Past books: any with unread comments first, then the most recent, five at most.
+  const pastBooks = [...finished].sort((a, b) => Number(Boolean(unread[b.id])) - Number(Boolean(unread[a.id]))).slice(0, 5);
+  const morePast = finished.length - pastBooks.length;
   const memberName = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
 
   await seen;
@@ -128,8 +133,13 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                       </span>
                     )}
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
+                      <ButtonLink
+                        href={`/clubs/${club.id}/books/${current.id}`}
+                        size="sm"
+                        aria-label={unread[current.id] ? `Discussion, ${unread[current.id]} new` : undefined}
+                      >
                         Discussion
+                        {unread[current.id] ? <NewCount n={unread[current.id]} /> : null}
                       </ButtonLink>
                       <ButtonLink href={`/books/${current.book.id}#log`} size="sm" variant="secondary">
                         {myProgress ? "Log progress" : "Start reading"}
@@ -175,6 +185,38 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             <ClubQuestBars quests={quests} />
           </CardBody>
         </Card>
+        {pastBooks.length > 0 && (
+          <Card>
+            <CardBody className="flex flex-col gap-3">
+              <h3 className="text-sm font-semibold text-ink-muted">Past books</h3>
+              <ul className="flex flex-col gap-3">
+                {pastBooks.map((cb) => (
+                  <li key={cb.id} className="flex items-center gap-3">
+                    <BookCover title={cb.book.title} authors={cb.book.authors} src={cb.book.cover_url} className="w-10" />
+                    <Link href={`/books/${cb.book.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
+                      <span className="truncate font-medium">{cb.book.title}</span>
+                      <span className="truncate text-sm text-ink-muted">{cb.book.authors.join(", ")}</span>
+                    </Link>
+                    <ButtonLink
+                      href={`/clubs/${club.id}/books/${cb.id}`}
+                      size="sm"
+                      variant={unread[cb.id] ? "secondary" : "ghost"}
+                      aria-label={unread[cb.id] ? `Discussion, ${unread[cb.id]} new` : undefined}
+                    >
+                      Discussion
+                      {unread[cb.id] ? <NewCount n={unread[cb.id]} /> : null}
+                    </ButtonLink>
+                  </li>
+                ))}
+              </ul>
+              {morePast > 0 && (
+                <p className="text-xs text-ink-faint">
+                  {morePast} older {morePast === 1 ? "book" : "books"} not shown
+                </p>
+              )}
+            </CardBody>
+          </Card>
+        )}
       </section>
 
       <section aria-labelledby="club-meeting" className="flex flex-col gap-3">
@@ -391,5 +433,14 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       </section>
       </div>
     </>
+  );
+}
+
+/** "3 new" on a Discussion button: unread comments and replies in that book's discussion. */
+function NewCount({ n }: { n: number }) {
+  return (
+    <span aria-hidden className="ml-1.5 rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold leading-4 text-bg tabular-nums">
+      {n > 99 ? "99+" : n} new
+    </span>
   );
 }
