@@ -1189,16 +1189,30 @@ export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceiv
   if (!viewer) return [];
   const supabase = await createClient();
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
-  const { data } = await supabase
-    .from("cheers")
-    .select(
-      `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(percent, book:books(id, title)), achievement:user_achievements(key, level)`,
-    )
-    .eq("to_user", viewer.id)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  return ((data ?? []) as unknown as CheerReceived[]).filter((c) => c.from && isCheer(c.emoji));
+  const [{ data }, { data: settings }] = await Promise.all([
+    supabase
+      .from("cheers")
+      .select(
+        `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(percent, book:books(id, title)), achievement:user_achievements(key, level)`,
+      )
+      .eq("to_user", viewer.id)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(limit),
+    // Cheers you cleared (the ✕ on Home, or reading the cheer notification) stay off Home.
+    supabase.from("user_settings").select("cheers_cleared_at").eq("user_id", viewer.id).maybeSingle(),
+  ]);
+  const cleared = settings?.cheers_cleared_at ? Date.parse(settings.cheers_cleared_at) : 0;
+  return ((data ?? []) as unknown as CheerReceived[]).filter(
+    (c) => c.from && isCheer(c.emoji) && Date.parse(c.created_at) > cleared,
+  );
+}
+
+/** Takes the cheers line off Home (on every device) and marks your cheer notifications read. */
+export async function clearMyCheers(): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("clear_my_cheers");
+  return !error;
 }
 
 export interface PersonPage {
