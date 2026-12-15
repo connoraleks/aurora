@@ -132,8 +132,10 @@ export async function deleteAccountAction(_prev: FormState, form: FormData): Pro
   }
 
   // Photos first: storage objects can't be removed from SQL.
-  const { data: files } = await supabase.storage.from("avatars").list(viewer.id);
-  if (files?.length) await supabase.storage.from("avatars").remove(files.map((f) => `${viewer.id}/${f.name}`));
+  for (const bucket of ["avatars", "covers"]) {
+    const { data: files } = await supabase.storage.from(bucket).list(viewer.id);
+    if (files?.length) await supabase.storage.from(bucket).remove(files.map((f) => `${viewer.id}/${f.name}`));
+  }
 
   const { error } = await supabase.rpc("delete_my_account");
   if (error) return { error: "Couldn't delete your account. Try again, or contact the club organiser." };

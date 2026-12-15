@@ -21,11 +21,18 @@ enum CoverUpscaler {
     }
 
     static func upscale(_ image: UIImage) async -> UIImage? {
+        #if targetEnvironment(simulator)
+        // The super-resolution API exists only on real devices.
+        return nil
+        #else
         guard #available(iOS 26.0, *), let cgImage = image.cgImage else { return nil }
         guard let result = await SuperResolution.shared.upscale(cgImage) else { return nil }
         return UIImage(cgImage: result)
+        #endif
     }
 }
+
+#if !targetEnvironment(simulator)
 
 /// One cover at a time: the scaler holds GPU memory while a session is open.
 @available(iOS 26.0, *)
@@ -129,3 +136,4 @@ actor SuperResolution {
         return status == kCVReturnSuccess ? buffer : nil
     }
 }
+#endif
