@@ -939,6 +939,14 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         if let cached = curlTextures[key], cached.page === page, cached.size == size, cached.insets == page.insets {
             return cached.texture
         }
+        #if DEBUG
+        if let sink = CurlTiming.sink {
+            let why = curlTextures[key].map { old in
+                old.page !== page ? "another page had its place" : old.size != size ? "size \(old.size) to \(size)" : "margins \(old.insets) to \(page.insets)"
+            } ?? "none yet"
+            sink("picture of page \(page.ref.chapter).\(page.ref.page) made (\(why)), in window: \(page.viewIfLoaded?.window != nil)")
+        }
+        #endif
         guard let texture = curlView.texture(of: page, size: size) else { return nil }
         picturesMade += 1
         curlTextures[key] = CurlTexture(page: page, size: size, insets: page.insets, texture: texture)
