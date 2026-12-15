@@ -63,7 +63,7 @@ final class CoverDetailTests: XCTestCase {
         // Library and profile bookcase tiles, stack tiles and the profile's top books take
         // the width their grid gives them.
         XCTAssertEqual(CoverImages.detail(forWidth: nil), .catalog)
-        XCTAssertEqual(CoverImages.detail(forWidth: 200), .full)
+        XCTAssertEqual(CoverImages.detail(forWidth: 172), .full)
     }
 
     func testGridTileNeverAsksForBiggerArtOrSharpening() {
@@ -77,10 +77,10 @@ final class CoverDetailTests: XCTestCase {
     }
 
     func testBigDisplaysKeepBiggerArtAndSharpening() {
-        // The book page's cover (stated width), the reader's full-screen cover, widgets.
-        let page = CoverImages.maxPixels(forWidth: 200)
-        XCTAssertTrue(CoverImages.usesLargeArt(openLibrary, maxPixels: page, detail: CoverImages.detail(forWidth: 200)))
-        XCTAssertTrue(CoverImages.sharpens(pixelHeight: 500, maxPixels: page, detail: .full))
+        // Home's big Continue reading cover (172 pt), the reader's full-screen cover, widgets.
+        let hero = CoverImages.maxPixels(forWidth: 172)
+        XCTAssertTrue(CoverImages.usesLargeArt(openLibrary, maxPixels: hero, detail: CoverImages.detail(forWidth: 172)))
+        XCTAssertTrue(CoverImages.sharpens(pixelHeight: 500, maxPixels: hero, detail: .full))
         XCTAssertTrue(CoverImages.usesLargeArt(openLibrary, maxPixels: 2400, detail: .full))
         // The widget looks for real art elsewhere before sharpening.
         XCTAssertFalse(CoverImages.sharpens(pixelHeight: 500, maxPixels: 2400, detail: .full, upscale: false))

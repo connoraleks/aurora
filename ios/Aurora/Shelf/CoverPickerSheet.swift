@@ -215,7 +215,8 @@ struct CoverPickerSheet: View {
         dismiss()
         Task {
             if let url = coverUrl.flatMap(URL.init(string:)) {
-                Task { _ = await CoverImages.image(for: url, maxPixels: CoverImages.maxPixels(forWidth: nil)) }
+                // Warms the copy the Library's tiles draw.
+                Task { _ = await CoverImages.image(for: url, maxPixels: CoverImages.maxPixels(forWidth: nil), detail: CoverImages.detail(forWidth: nil)) }
             }
             do {
                 if let club {

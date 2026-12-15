@@ -678,7 +678,9 @@ struct ContinueReadingCard: View {
             author: entry.book.authors.first,
             image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
             url: entry.coverUrl.flatMap(URL.init),
-            width: width
+            width: width,
+            // The one big cover on Home keeps its full-size art when it fills its space.
+            detail: .full
         )
     }
 
