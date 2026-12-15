@@ -100,7 +100,7 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
       {clubs.length === 0 ? (
         <EmptyState title="You're not in any clubs yet">Start one for your friends, or join with an invite someone sent you.</EmptyState>
       ) : (
-        <ul className="grid gap-4 min-[600px]:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 min-[600px]:grid-cols-2">
           {clubs.map((club) => (
             <li key={club.id}>
               <ClubCardView club={club} card={cards.get(club.id)} timeZone={timeZone} />

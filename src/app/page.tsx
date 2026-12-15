@@ -48,7 +48,7 @@ function Feature({
   flip?: boolean;
 }) {
   return (
-    <section id={id} className="grid scroll-mt-8 items-center gap-10 md:grid-cols-2 md:gap-16">
+    <section id={id} className="grid grid-cols-1 scroll-mt-8 items-center gap-10 md:grid-cols-2 md:gap-16">
       <div className={cn("flex flex-col gap-5", flip && "md:order-2")}>
         <Eyebrow>{eyebrow}</Eyebrow>
         <h2 className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">{title}</h2>
@@ -91,9 +91,9 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         </nav>
       </header>
 
-      <main className="flex flex-col gap-28 pt-8 pb-24 sm:gap-36">
+      <main id="main" tabIndex={-1} className="flex flex-col gap-28 pt-8 pb-24 sm:gap-36">
         {/* Hero */}
-        <section className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
+        <section className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
           <div className="flex flex-col gap-6">
             <Eyebrow>For book clubs and reading friends</Eyebrow>
             <h1 className="font-display text-5xl leading-[1.03] font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl">
@@ -208,7 +208,13 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
               page curl, widgets for your Home Screen and notifications that keep the club on track.
             </p>
           </div>
-          <div className="-mx-5 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+          {/* Focusable so the keyboard can scroll the strip sideways on phones. */}
+          <div
+            tabIndex={0}
+            role="group"
+            aria-label="What the iPhone app adds"
+            className="-mx-5 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0"
+          >
             {[
               { art: <AppShot name="iphone-reader-night" video="iphone-reader" alt="The iPhone reader turning three pages of a novel with a page curl." />, title: "Your own reader", body: "Open your EPUBs with a real page turn, typography you control and progress that logs itself." },
               { art: <WidgetsScene />, title: "Widgets", body: "Log pages with a tap from the Home Screen, close your rings and keep the streak alive." },
@@ -226,7 +232,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         </section>
 
         {/* Get the iPhone app (App Store) */}
-        <section id="get-the-app" aria-labelledby="get-the-app-title" className="glass grid scroll-mt-8 gap-8 rounded-[2rem] p-6 sm:p-10 md:grid-cols-[1fr_1.1fr] md:items-center">
+        <section id="get-the-app" aria-labelledby="get-the-app-title" className="glass grid grid-cols-1 scroll-mt-8 gap-8 rounded-[2rem] p-6 sm:p-10 md:grid-cols-[1fr_1.1fr] md:items-center">
           <div className="flex flex-col gap-4">
             <Eyebrow>On the App Store</Eyebrow>
             <h2 id="get-the-app-title" className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
@@ -272,7 +278,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           <h2 id="more" className="font-display text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
             And the little things.
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {extras.map((e) => (
               <div key={e.title} className="glass flex flex-col gap-2 rounded-2xl p-6">
                 <h3 className="font-display text-lg font-semibold">{e.title}</h3>

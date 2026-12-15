@@ -158,10 +158,12 @@ struct QuoteRowView: View {
             Image(systemName: "ellipsis")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.inkMuted)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("Quote options")
+        // A 44 pt tap area that takes up the room of the 36 pt mark it is drawn as.
+        .padding(-4)
     }
 }
 

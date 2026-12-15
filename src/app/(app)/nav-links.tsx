@@ -34,7 +34,10 @@ export function NavLinks({ mobile = false, me }: { mobile?: boolean; me?: string
             >
               {MAIN_TAB_LABELS[tab]}
               {tab === "social" && socialDot && (
-                <span aria-label="(new)" className="absolute top-1 right-1.5 size-2 rounded-full bg-accent ring-2 ring-bg" />
+                <>
+                  <span aria-hidden className="absolute top-1 right-1.5 size-2 rounded-full bg-accent ring-2 ring-bg" />
+                  <span className="sr-only">, new</span>
+                </>
               )}
             </Link>
           </li>

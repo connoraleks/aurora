@@ -40,7 +40,7 @@ function GenreChips({
           <label
             key={g.slug}
             className={cn(
-              "cursor-pointer rounded-full px-3 py-1 text-sm font-medium transition-colors has-focus-visible:ring-2 has-focus-visible:ring-accent",
+              "tap-target-y cursor-pointer rounded-full px-3 py-1 text-sm font-medium transition-colors has-focus-visible:ring-2 has-focus-visible:ring-accent",
               on
                 ? tone === "like"
                   ? "bg-primary text-primary-ink"

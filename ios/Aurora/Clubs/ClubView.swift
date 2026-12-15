@@ -343,9 +343,11 @@ struct ClubView: View {
                                 act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "remove") }
                             }
                         } label: {
-                            Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 32, height: 32)
+                            Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .accessibilityLabel("Options for \(cb.book.title)")
+                        // A 44 pt tap area that takes up the room of the 32 pt mark it is drawn as.
+                        .padding(-6)
                     }
                 }
             }

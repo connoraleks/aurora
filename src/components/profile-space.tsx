@@ -50,7 +50,7 @@ export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_
       <div className="flex items-baseline justify-between gap-3">
         <PageHeading id="top8-title">{isMe ? "Your Top 8" : `${firstName}'s Top 8`}</PageHeading>
         {isMe && (
-          <Link href="/profile/customize#top8" className="text-sm font-medium text-ink underline-offset-2 hover:underline">
+          <Link href="/profile/customize#top8" className="tap-target text-sm font-medium text-ink underline-offset-2 hover:underline">
             {books.length ? "Change" : "Pick your Top 8"}
           </Link>
         )}

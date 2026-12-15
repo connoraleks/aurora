@@ -18,6 +18,8 @@
   --surface-sunken: rgb(255 255 255 / 0.07);
   --line: rgb(255 255 255 / 0.1);
   --line-strong: rgb(255 255 255 / 0.2);
+  /* The edge of a text field: 3:1 against the page, a card and the field's own fill (WCAG 1.4.11). */
+  --field-edge: rgb(255 255 255 / 0.34);
   --ink: #f4efe4;
   --ink-muted: rgb(244 239 228 / 0.66);
   --ink-faint: rgb(244 239 228 / 0.56);
@@ -70,22 +72,23 @@
   --surface-sunken: rgb(33 29 24 / 0.06);
   --line: rgb(33 29 24 / 0.1);
   --line-strong: rgb(33 29 24 / 0.2);
+  --field-edge: rgb(33 29 24 / 0.52);
   --ink: #211d18;
-  --ink-muted: #6b6156;
-  --ink-faint: #776d62;
+  --ink-muted: #5f564c;
+  --ink-faint: #6c6359;
 
   --primary: #211d18;
   --primary-hover: #3a332b;
   --primary-ink: #f7f3ec;
 
-  --accent: #b4532a;
-  --accent-hover: #9a4522;
+  --accent: #a24b26;
+  --accent-hover: #8a3f1f;
   --accent-ink: #fffaf5;
   --accent-soft: #f6e4d9;
 
-  --success: #2f7a4f;
+  --success: #2b7149;
   --success-soft: #e1f0e6;
-  --warning: #a2630f;
+  --warning: #8f580d;
   --warning-soft: #f8ecd6;
   /* The Streak ring: a hue of its own beside Today (accent) and This week (success). */
   --ring-streak: #e8a34a;
@@ -120,22 +123,23 @@
     --surface-sunken: rgb(33 29 24 / 0.06);
     --line: rgb(33 29 24 / 0.1);
     --line-strong: rgb(33 29 24 / 0.2);
+    --field-edge: rgb(33 29 24 / 0.52);
     --ink: #211d18;
-    --ink-muted: #6b6156;
-    --ink-faint: #776d62;
+    --ink-muted: #5f564c;
+    --ink-faint: #6c6359;
 
     --primary: #211d18;
     --primary-hover: #3a332b;
     --primary-ink: #f7f3ec;
 
-    --accent: #b4532a;
-    --accent-hover: #9a4522;
+    --accent: #a24b26;
+    --accent-hover: #8a3f1f;
     --accent-ink: #fffaf5;
     --accent-soft: #f6e4d9;
 
-    --success: #2f7a4f;
+    --success: #2b7149;
     --success-soft: #e1f0e6;
-    --warning: #a2630f;
+    --warning: #8f580d;
     --warning-soft: #f8ecd6;
     /* The Streak ring: a hue of its own beside Today (accent) and This week (success). */
     --ring-streak: #e8a34a;
@@ -160,6 +164,52 @@
   }
 }
 
+/*
+ * "Increase contrast" (prefers-contrast: more; iPhone: Settings > Accessibility > Display &
+ * Text Size). Hairlines reach 3:1 against the page, field edges get firmer still, and the two quieter inks
+ * move toward full ink. Declared for each theme so it also follows "Match device".
+ * Mirrored in ios/Aurora/Design/Theme.swift (`highContrast:` values).
+ */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="night"] {
+    --line: rgb(255 255 255 / 0.36);
+    --line-strong: rgb(255 255 255 / 0.56);
+    --field-edge: rgb(255 255 255 / 0.56);
+    --ink-muted: rgb(244 239 228 / 0.84);
+    --ink-faint: rgb(244 239 228 / 0.76);
+  }
+  [data-theme="paper"] {
+    --line: rgb(33 29 24 / 0.5);
+    --line-strong: rgb(33 29 24 / 0.7);
+    --field-edge: rgb(33 29 24 / 0.7);
+    --ink-muted: #453d35;
+    --ink-faint: #514940;
+  }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: light) {
+  [data-theme="system"] {
+    --line: rgb(33 29 24 / 0.5);
+    --line-strong: rgb(33 29 24 / 0.7);
+    --field-edge: rgb(33 29 24 / 0.7);
+    --ink-muted: #453d35;
+    --ink-faint: #514940;
+  }
+}
+
+/*
+ * Field edges. A text field has to be findable by its outline alone, so the edge keeps 3:1
+ * against what is around it in both themes, and Increase Contrast takes it further. One rule
+ * for every field, so a new form cannot forget it; `border-field-edge` does the same for a
+ * wrapper that draws the edge around an inner field. Focus and error colors still win.
+ */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):not(:focus, [aria-invalid="true"]) {
+  border-color: var(--field-edge);
+}
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):hover:not(:focus, [aria-invalid="true"], :disabled) {
+  border-color: var(--ink-faint);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -170,6 +220,7 @@
   --color-surface-sunken: var(--surface-sunken);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-field-edge: var(--field-edge);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-ink-faint: var(--ink-faint);
@@ -236,9 +287,41 @@
     outline-offset: 2px;
   }
 
+  /* Text fields keep the ring tight to their edge. (They used to drop it: Tailwind's
+     focus:outline-none also switched off the focus-visible outline meant to replace it.) */
+  :is(input, textarea, select):focus-visible {
+    outline-offset: 0;
+  }
+
+  /* Jumping to #main (the skip link) shouldn't draw a ring around the whole page; nor should
+     a pop-up that takes focus when it opens. */
+  main:focus,
+  [role="dialog"]:focus {
+    outline: none;
+  }
+
   ::selection {
     background: var(--accent-soft);
     color: var(--ink);
+  }
+
+  /*
+   * Touch screens: every standalone control takes taps across at least 44px, even when it is
+   * drawn smaller (an icon button, a chip, a row of a menu). An invisible pad centered on the
+   * control does it, so nothing on screen moves. Mouse pointers keep the drawn size.
+   * Links get it only when they are laid out as a box (flex, block, grid, or padded like a
+   * pill): a link inside a sentence keeps its own line. Utilities can still reshape the pad (after:inset-x-0 ...).
+   */
+  @media (pointer: coarse) {
+    :where(button, summary, [role="button"], a:where([class*="flex"], [class*="block"], [class*="grid"], [class*="px-"], [class*="py-"])) {
+      position: relative;
+    }
+    :where(button, summary, [role="button"], a:where([class*="flex"], [class*="block"], [class*="grid"], [class*="px-"], [class*="py-"]))::after {
+      content: "";
+      position: absolute;
+      inset-block: min(0px, calc((100% - 2.75rem) / 2));
+      inset-inline: min(0px, calc((100% - 2.75rem) / 2));
+    }
   }
 }
 
@@ -257,7 +340,60 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* Once, not forever: a looping animation at 0.01ms would flicker instead of stopping. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * "Skip to content": the first stop for keyboard and switch users, hidden until it has focus.
+ * It jumps past the header and the tab bar to the page's <main id="main">.
+ */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--primary-ink);
+  padding: 0.6875rem 1.125rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/*
+ * Opt a control into the 44px touch pad by hand (see the base rule "Touch screens" above):
+ * for links that aren't laid out as a box, such as a text link in a card header.
+ * `tap-target-y` pads only up and down, for controls packed side by side (the half stars).
+ */
+@utility tap-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: min(0px, calc((100% - 2.75rem) / 2));
+      inset-inline: min(0px, calc((100% - 2.75rem) / 2));
+    }
+  }
+}
+@utility tap-target-y {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: min(0px, calc((100% - 2.75rem) / 2));
+      inset-inline: 0;
+    }
   }
 }
 

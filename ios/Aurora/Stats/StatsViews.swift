@@ -143,6 +143,12 @@ struct StatTile: View {
 struct ActivityHeatmap: View {
     let weeks: [[ReadingStats.HeatmapCell]]
 
+    /// What VoiceOver says for the grid of squares: how many of those days had reading.
+    static func summary(of weeks: [[ReadingStats.HeatmapCell]]) -> String {
+        let days = weeks.joined().filter { !$0.future && $0.day != nil }.count
+        return days == 1 ? "1 day with reading" : "\(days) days with reading"
+    }
+
     private func fill(_ level: Int) -> Color {
         switch level {
         case 0: return Theme.surfaceSunken
@@ -184,6 +190,7 @@ struct ActivityHeatmap: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Reading activity over the last year")
+        .accessibilityValue(Self.summary(of: weeks))
     }
 }
 
@@ -192,6 +199,18 @@ struct MonthBars: View {
     let counts: [Int]
     let currentMonth: Int
     private let labels = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
+
+    /// What VoiceOver says for the bars: each month with a finished book, by name.
+    static func summary(of counts: [Int], through currentMonth: Int) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "en_US")
+        let names = calendar.monthSymbols
+        let parts = counts.enumerated().compactMap { index, n -> String? in
+            guard n > 0, index <= currentMonth, names.indices.contains(index) else { return nil }
+            return "\(names[index]) \(n)"
+        }
+        return parts.isEmpty ? "None yet this year" : parts.joined(separator: ", ")
+    }
 
     var body: some View {
         let max = Swift.max(1, counts.max() ?? 1)
@@ -221,6 +240,7 @@ struct MonthBars: View {
         .frame(height: 110)
         .accessibilityElement()
         .accessibilityLabel("Books finished each month")
+        .accessibilityValue(Self.summary(of: counts, through: currentMonth))
     }
 }
 

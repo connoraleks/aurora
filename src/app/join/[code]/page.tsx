@@ -59,7 +59,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   const invite = await previewInvite(code);
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
+    <main id="main" tabIndex={-1} className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
       {viewer && <UsageStatsMount />}
       <div className="flex w-full max-w-sm flex-col gap-8">
         <Wordmark />
@@ -106,6 +106,6 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
           </p>
         )}
       </div>
-    </div>
+    </main>
   );
 }

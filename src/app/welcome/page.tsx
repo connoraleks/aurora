@@ -16,7 +16,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/welcome"
   if (profile.onboarded_at) redirect(next);
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
+    <main id="main" tabIndex={-1} className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
       <UsageStatsMount />
       <div className="flex w-full max-w-sm flex-col gap-8">
         <Wordmark />
@@ -26,6 +26,6 @@ export default async function WelcomePage({ searchParams }: PageProps<"/welcome"
         </div>
         <WelcomeForm username={profile.username} displayName={profile.display_name} next={next} />
       </div>
-    </div>
+    </main>
   );
 }

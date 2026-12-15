@@ -66,7 +66,7 @@ export default async function ChooseCoverPage({ params, searchParams }: PageProp
       <div className="flex flex-col gap-1">
         <Link
           href={forClub ? `/clubs/${forClub.club_id}/books/${forClub.id}` : `/books/${book.id}`}
-          className="text-sm text-ink-muted hover:text-ink"
+          className="tap-target text-sm text-ink-muted hover:text-ink"
         >
           ← {forClub ? forClub.club.name : book.title}
         </Link>

@@ -15,7 +15,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
       <header>
         <Wordmark />
       </header>
-      <main className="flex flex-col gap-8 text-ink">
+      <main id="main" tabIndex={-1} className="flex flex-col gap-8 text-ink">
         <div className="flex flex-col gap-2">
           <h1 className="font-display text-4xl font-semibold tracking-tight">{title}</h1>
           {updated && <p className="text-ink-muted">Last updated {updated}</p>}

@@ -425,7 +425,7 @@ function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous
         <form action={deleteProgressEventAction}>
           <input type="hidden" name="eventId" value={event.id} />
           <input type="hidden" name="bookId" value={bookId} />
-          <Button type="submit" size="sm" variant="ghost" aria-label="Delete this entry">
+          <Button type="submit" size="sm" variant="ghost" aria-label="Undo: delete this entry">
             Undo
           </Button>
         </form>

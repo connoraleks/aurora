@@ -43,14 +43,17 @@ export function NotificationSettings({ initial, email }: { initial: NotifyPrefs;
               </td>
               {(["push", "email"] as const).map((channel) => (
                 <td key={channel} className="py-3 text-center align-top">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    aria-label={`${CATEGORY_LABELS[category].label}: ${channel === "push" ? "iPhone" : "email"}`}
-                    checked={prefs[category][channel]}
-                    onChange={(e) => toggle(category, channel, e.target.checked)}
-                    className="mt-1 size-5 accent-accent"
-                  />
+                  {/* The label is the 44px tap area around the 20px box. */}
+                  <label className="-mt-2 -mb-3 inline-grid size-11 cursor-pointer place-items-center">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label={`${CATEGORY_LABELS[category].label}: ${channel === "push" ? "iPhone" : "email"}`}
+                      checked={prefs[category][channel]}
+                      onChange={(e) => toggle(category, channel, e.target.checked)}
+                      className="size-5 accent-accent"
+                    />
+                  </label>
                 </td>
               ))}
             </tr>

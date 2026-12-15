@@ -387,7 +387,7 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
     /// The colours follow the page: amber on dark pages, terracotta on light ones.
     func themeChanged() {
         guard let host else { return }
-        overlay.tint = host.theme.isDark ? .hex(0xF0B768) : .hex(0xB4532A)
+        overlay.tint = host.theme.isDark ? .hex(0xF0B768) : .hex(0xA24B26)
         overlay.washAlpha = host.theme.isDark ? 0.3 : 0.22
     }
 

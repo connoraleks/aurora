@@ -38,10 +38,9 @@ export function RaceLine({
       <div
         className="relative mr-8 ml-4"
         style={{ height: 44 + tallest * STACK_STEP }}
-        role="img"
-        aria-label={markers
-          .map((m) => `${people.get(m.user_id)?.display_name ?? "Member"} ${m.position >= 100 ? "finished" : `${Math.floor(m.position)}%`}`)
-          .join(", ")}
+        // A group, not an image: each photo inside is a link to that member, named with their place.
+        role="group"
+        aria-label="Everyone's place in the book"
       >
         <div className="absolute inset-x-0 bottom-3 h-1.5 rounded-full bg-surface-sunken" />
         <span className="absolute -right-8 bottom-0.5 text-base" aria-hidden>
@@ -51,6 +50,7 @@ export function RaceLine({
           const person = people.get(m.user_id);
           const me = m.user_id === viewerId;
           const reading = readingIds.has(m.user_id);
+          const at = m.position >= 100 ? "finished" : `${Math.floor(m.position)}%`;
           const photo = (
             <span
               className={cn(
@@ -66,9 +66,20 @@ export function RaceLine({
               key={m.user_id}
               className="absolute -translate-x-1/2"
               style={{ left: `${m.position}%`, bottom: 6 + m.stack * STACK_STEP, zIndex: me ? 10 : 5 - m.stack }}
-              title={`${person?.display_name ?? "Member"} · ${m.position >= 100 ? "finished" : `${Math.floor(m.position)}%`}`}
+              title={`${person?.display_name ?? "Member"} · ${at}`}
             >
-              {person ? <Link href={`/people/${person.username}`}>{photo}</Link> : photo}
+              {/* The photo carries the name; the place follows it for screen readers. */}
+              {person ? (
+                <Link href={`/people/${person.username}`} className="inline-flex rounded-full">
+                  {photo}
+                  <span className="sr-only">, {at}</span>
+                </Link>
+              ) : (
+                <>
+                  {photo}
+                  <span className="sr-only">, {at}</span>
+                </>
+              )}
             </span>
           );
         })}

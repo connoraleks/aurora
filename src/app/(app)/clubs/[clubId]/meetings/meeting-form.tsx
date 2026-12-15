@@ -67,7 +67,7 @@ export function MeetingForm({
         {(p) => <Input {...p} name="title" defaultValue={values.title} maxLength={120} required placeholder="Piranesi, part one" />}
       </Field>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label="Starts" error={err.startsLocal}>
           {(p) => <Input {...p} name="startsLocal" type="datetime-local" defaultValue={values.startsLocal} required />}
         </Field>

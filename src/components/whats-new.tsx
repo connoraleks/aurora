@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { releaseLabel, releaseToShow, type WhatsNewIcon, type WhatsNewItem, type WhatsNewRelease, type WhatsNewTarget } from "@/domain/whats-new";
 import { Button } from "./ui/button";
+import { useDialogFocus } from "./ui/use-dialog-focus";
 
 /** Remembered per browser, like the iPhone app remembers it per phone. */
 export const WHATS_NEW_SEEN_KEY = "whatsNew.seen";
@@ -36,7 +37,7 @@ const ICON: Record<WhatsNewIcon, string> = {
 /** The list of features in one release: icon, name, how-to and a button to the feature. */
 export function WhatsNewItems({ items, onFollow, columns = false }: { items: WhatsNewItem[]; onFollow?: () => void; columns?: boolean }) {
   return (
-    <ul className={columns ? "grid gap-3 sm:grid-cols-2" : "flex flex-col gap-3"}>
+    <ul className={columns ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "flex flex-col gap-3"}>
       {items.map((item) => (
         <li key={item.title} className="flex gap-3 rounded-2xl border border-line bg-surface-sunken/40 p-3.5">
           <span aria-hidden className="flex size-10 flex-none items-center justify-center rounded-xl bg-accent-soft text-accent">
@@ -77,6 +78,8 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
   // Undefined on the server and until the browser has read what this device has seen.
   const seenId = useSyncExternalStore(subscribe, () => localStorage.getItem(WHATS_NEW_SEEN_KEY), () => undefined);
   const release = seenId === undefined ? null : releaseToShow(releases, { seenId, joinedAt });
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog, release !== null);
 
   useEffect(() => {
     if (!release) return;
@@ -99,9 +102,13 @@ export function WhatsNewPopup({ releases, joinedAt }: { releases: WhatsNewReleas
       }}
     >
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
+        // Focus lands on the pop-up itself, so a screen reader starts at its title.
+        tabIndex={-1}
+        data-autofocus
         className="glass flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-md)] sm:rounded-3xl sm:px-8 sm:pt-8 sm:pb-7"
       >
         <div className="flex items-start justify-between gap-4">

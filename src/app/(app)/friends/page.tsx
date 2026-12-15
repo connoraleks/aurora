@@ -68,7 +68,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     <>
       <SocialTabs active="friends" />
       <PageHeader eyebrow="Friends" title="Your reading friends" description="Friends see your library and progress, even outside a club." />
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-6">
           <ReadingNowStrip rows={readingNow} />
           {overview.incoming.length > 0 && (

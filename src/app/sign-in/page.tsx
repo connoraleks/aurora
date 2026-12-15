@@ -41,7 +41,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   const providers = await getAuthProviders();
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
+    <main id="main" tabIndex={-1} className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
       <div className="flex w-full max-w-sm flex-col gap-8">
         <Wordmark />
         <SignInForm
@@ -53,6 +53,6 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
           googleEnabled={providers.google}
         />
       </div>
-    </div>
+    </main>
   );
 }

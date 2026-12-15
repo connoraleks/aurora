@@ -38,7 +38,7 @@ export async function NextReadCard() {
     <Card>
       <CardHeader>
         <CardTitle>Find your next read</CardTitle>
-        <Link href="/shelf/discover" className="text-sm text-ink-muted hover:text-ink">
+        <Link href="/shelf/discover" className="tap-target text-sm text-ink-muted hover:text-ink">
           See more →
         </Link>
       </CardHeader>

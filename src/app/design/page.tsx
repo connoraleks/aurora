@@ -88,7 +88,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 /** Living style guide. Use the toggle to compare Night and Paper. */
 export default function DesignPage() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
+    <main id="main" tabIndex={-1} className="mx-auto max-w-4xl px-6 py-10">
       <div className="flex items-center justify-between gap-4">
         <Wordmark />
         <ThemeToggle />
@@ -217,6 +217,6 @@ export default function DesignPage() {
           Start one for your friends, or open an invite link someone sent you.
         </EmptyState>
       </Section>
-    </div>
+    </main>
   );
 }

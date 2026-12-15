@@ -146,13 +146,13 @@ export function ProfileForm({ profile, userId }: { profile: Profile; userId: str
       <AvatarPicker profile={profile} userId={userId} />
       <form action={action} className="flex flex-col gap-5">
         {state.error && <Alert tone="danger">{state.error}</Alert>}
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Name" error={state.fieldErrors?.display_name}>
             {(props) => <Input {...props} name="display_name" defaultValue={profile.display_name} maxLength={60} required autoComplete="name" />}
           </Field>
           <Field label="Username" error={state.fieldErrors?.username}>
             {(props) => (
-              <div className="flex items-center rounded-xl border border-line bg-surface-sunken focus-within:border-focus">
+              <div className="flex items-center rounded-xl border border-field-edge bg-surface-sunken focus-within:border-focus">
                 <span className="pl-3 text-ink-faint">@</span>
                 <Input
                   {...props}

@@ -32,7 +32,7 @@ const LOOKS: Record<QuoteCardTheme, { base: string; glow: string; ink: string; s
     glow: "radial-gradient(circle at 18% 8%, rgba(143,208,168,0.5), rgba(143,208,168,0) 58%), radial-gradient(circle at 92% 96%, rgba(201,184,232,0.6), rgba(201,184,232,0) 60%)",
     ink: "#211d18",
     soft: "rgba(33,29,24,0.66)",
-    mark: "#b4532a",
+    mark: "#a24b26",
     edge: "rgba(33,29,24,0.14)",
   },
 };

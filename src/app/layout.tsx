@@ -57,6 +57,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="relative isolate min-h-full">
+        {/* First stop for keyboard and screen reader users: past the header to the page itself. */}
+        <a href="#main" className="skip-link">
+          Skip to content
+        </a>
         <AmbientGlow />
         {children}
       </body>
