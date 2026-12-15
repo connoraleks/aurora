@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
-import { cleanDescription, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
+import { cleanDescription, descriptionSourceUrl, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
 import { genre, genresFromSubjects } from "@/domain/genres";
 import { loadBookRatings, type BookRatings } from "@/lib/discovery";
 import { saveToCatalog } from "@/lib/catalog-writes";
@@ -26,6 +26,8 @@ async function getJson(url: string): Promise<unknown> {
 export interface BookDetails {
   description: string | null;
   descriptionSource: DescriptionSource | null;
+  /** The book's page at that catalog, for the credit link. */
+  descriptionUrl: string | null;
   genres: { slug: string; label: string }[];
   publishedYear: number | null;
   pageCount: number | null;
@@ -39,6 +41,7 @@ interface DetailsRow {
   authors: string[];
   isbn13: string | null;
   open_library_id: string | null;
+  google_books_id: string | null;
   description: string | null;
   published_year: number | null;
   page_count: number | null;
@@ -49,7 +52,7 @@ interface DetailsRow {
   subjects_checked_at?: string | null;
 }
 
-const BASE = "id, title, authors, isbn13, open_library_id, description, published_year, page_count, audio_seconds";
+const BASE = "id, title, authors, isbn13, open_library_id, google_books_id, description, published_year, page_count, audio_seconds";
 
 const labels = (slugs: readonly string[] | null | undefined) =>
   (slugs ?? []).flatMap((slug) => {
@@ -145,6 +148,16 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
   return {
     description,
     descriptionSource: description ? source : null,
+    descriptionUrl:
+      description && source
+        ? descriptionSourceUrl(source, {
+            title: book.title,
+            authors: book.authors,
+            isbn13: book.isbn13,
+            openLibraryId: book.open_library_id,
+            googleBooksId: book.google_books_id,
+          })
+        : null,
     genres: labels(subjects).slice(0, 3),
     publishedYear: book.published_year,
     pageCount: book.page_count,

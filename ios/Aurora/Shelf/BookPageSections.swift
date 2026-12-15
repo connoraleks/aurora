@@ -622,8 +622,8 @@ struct BookAboutCard: View {
                 }
             }
             SeriesLineView(api: api, bookId: bookId, alignment: .leading)
-            if details.description?.isEmpty == false, let source = details.sourceLabel {
-                Text("Description from \(source).").font(.caption).foregroundStyle(Theme.inkFaint)
+            if let credit = details.descriptionCredit {
+                Text(credit).font(.caption).foregroundStyle(Theme.inkFaint).tint(Theme.inkMuted)
             }
         }
     }

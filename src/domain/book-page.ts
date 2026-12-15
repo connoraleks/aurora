@@ -55,6 +55,28 @@ export const DESCRIPTION_SOURCE_LABEL: Record<DescriptionSource, string> = {
   google_books: "Google Books",
 };
 
+/**
+ * This book's own page at the catalog its description came from, for the credit under
+ * "About this book". Google's terms ask for a link to the book on Google Books beside
+ * anything of theirs we show; Open Library gets the same courtesy.
+ */
+export function descriptionSourceUrl(
+  source: DescriptionSource,
+  book: { title: string; authors: readonly string[]; isbn13: string | null; openLibraryId: string | null; googleBooksId: string | null },
+): string {
+  if (source === "google_books") {
+    if (book.googleBooksId) return `https://books.google.com/books?id=${encodeURIComponent(book.googleBooksId)}`;
+    if (book.isbn13) return `https://books.google.com/books?vid=ISBN${book.isbn13}`;
+    const q = [book.title, book.authors[0]].filter(Boolean).join(" ");
+    return `https://www.google.com/search?tbm=bks&q=${encodeURIComponent(q)}`;
+  }
+  const id = book.openLibraryId ?? "";
+  if (/^OL\d+W$/.test(id)) return `https://openlibrary.org/works/${id}`;
+  if (/^OL\d+M$/.test(id)) return `https://openlibrary.org/books/${id}`;
+  if (book.isbn13) return `https://openlibrary.org/isbn/${book.isbn13}`;
+  return "https://openlibrary.org";
+}
+
 /** 950 → "950", 12431 → "12.4k", 1250000 → "1.3M". */
 export function compactCount(n: number): string {
   if (n < 1000) return String(Math.max(0, Math.round(n)));
