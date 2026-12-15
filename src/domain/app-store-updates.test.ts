@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   compareVersions,
@@ -108,6 +110,26 @@ describe("App Store updates for Discord", () => {
     expect(message.embeds[0]).toMatchObject({ title: "What's new in 1.1.0", url: APP_STORE_URL, description: "Save quotes.\nArrange your Library." });
     // A first version has no What's New text: still a link, no empty box.
     expect(releaseMessage(live("1.0.0", "")).embeds[0]).not.toHaveProperty("description");
+  });
+
+  it("gives every post the app icon, and release posts the share card", () => {
+    const storeIcon = "https://is1-ssl.mzstatic.com/image/thumb/icon/512x512bb.jpg";
+    const release = { ...live("1.1.0"), icon: storeIcon };
+    const { posts } = plan({ release: "1.0.0", testflight: 11 }, { release, builds: [build(12)] }, ALL);
+    expect(posts.map((p) => p.message.avatar_url)).toEqual([storeIcon, storeIcon]);
+    expect(posts[0].message.embeds[0].image).toEqual({ url: script.SHARE_CARD_URL });
+    expect(posts[1].message.embeds[0].thumbnail).toEqual({ url: storeIcon });
+    // The App Store couldn't be read: the icon comes from the repository instead.
+    const alone = plan({ testflight: 11 }, { builds: [build(12)] }, ["testflight"]).posts[0].message;
+    expect(alone.avatar_url).toBe(script.FALLBACK_ICON_URL);
+    expect(script.testMessage().avatar_url).toBe(script.FALLBACK_ICON_URL);
+  });
+
+  it("points its pictures at files that exist", () => {
+    // The share card is the website's link-preview image; the icon is the iPhone app's.
+    expect(existsSync(join(process.cwd(), "src/app", new URL(script.SHARE_CARD_URL).pathname))).toBe(true);
+    const iconPath = new URL(script.FALLBACK_ICON_URL).pathname.split("/main/")[1];
+    expect(existsSync(join(process.cwd(), iconPath))).toBe(true);
   });
 
   it("puts What to Test in the TestFlight post, and keeps long notes inside Discord's limit", () => {
