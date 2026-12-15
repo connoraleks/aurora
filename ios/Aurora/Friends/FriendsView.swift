@@ -1,75 +1,104 @@
 import SwiftUI
 
-/// The Friends tab, matching the website's /friends: requests, what friends are reading,
-/// finding people, your friends, sent requests and blocked people.
+/// What the Friends half of Social last loaded. SocialView keeps it, so switching to Clubs
+/// and back shows the feed at once instead of loading it again.
+@Observable final class FriendsData {
+    /// Your place in this week's league and your duels, for the card that opens them.
+    var league = League()
+    var duels: [Duel] = []
+    var overview = FriendsOverview()
+    var activity: [FriendActivity] = []
+    /// Friends' new achievements, shown in the same timeline as their progress.
+    var achievements: [AchievementFeedItem] = []
+    /// Quotes friends saved lately, one line per friend, book and day, in the same timeline.
+    var quoteSaves: [QuoteFeedItem] = []
+    var readingNow: [ReadingNow] = []
+    var me: UUID?
+    var loaded = false
+}
+
+/// Social's Friends half, matching the website's /friends: requests, what friends are
+/// reading, finding people, your friends, sent requests and blocked people. SocialView owns
+/// the navigation stack; this is its first screen while the switch is on Friends.
 struct FriendsView: View {
     let api: AuroraAPI
+    let data: FriendsData
+    @Binding var section: SocialSection
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
-    @Environment(DeepLinks.self) private var links
-    @State private var path = NavigationPath()
-    /// Your place in this week's league and your duels, for the card that opens them.
-    @State private var league = League()
-    @State private var duels: [Duel] = []
-    @State private var overview = FriendsOverview()
-    @State private var activity: [FriendActivity] = []
-    /// Friends' new achievements, shown in the same timeline as their progress.
-    @State private var achievements: [AchievementFeedItem] = []
-    /// Quotes friends saved lately, one line per friend, book and day, in the same timeline.
-    @State private var quoteSaves: [QuoteFeedItem] = []
-    @State private var readingNow: [ReadingNow] = []
-    @State private var me: UUID?
-    @State private var loaded = false
     @State private var query = ""
     @State private var results: [Person] = []
     @State private var searching = false
     @State private var error: String?
 
-    var body: some View {
-        screenBody
-            .usageScreen("Friends")
-            .popsToRoot(on: .friends, path: $path)
+    private var league: League {
+        get { data.league }
+        nonmutating set { data.league = newValue }
+    }
+    private var duels: [Duel] {
+        get { data.duels }
+        nonmutating set { data.duels = newValue }
+    }
+    private var overview: FriendsOverview {
+        get { data.overview }
+        nonmutating set { data.overview = newValue }
+    }
+    private var activity: [FriendActivity] {
+        get { data.activity }
+        nonmutating set { data.activity = newValue }
+    }
+    private var achievements: [AchievementFeedItem] {
+        get { data.achievements }
+        nonmutating set { data.achievements = newValue }
+    }
+    private var quoteSaves: [QuoteFeedItem] {
+        get { data.quoteSaves }
+        nonmutating set { data.quoteSaves = newValue }
+    }
+    private var readingNow: [ReadingNow] {
+        get { data.readingNow }
+        nonmutating set { data.readingNow = newValue }
+    }
+    private var me: UUID? {
+        get { data.me }
+        nonmutating set { data.me = newValue }
+    }
+    private var loaded: Bool {
+        get { data.loaded }
+        nonmutating set { data.loaded = newValue }
     }
 
-    @ViewBuilder private var screenBody: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("Friends see your library and progress, even outside a club.")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.inkMuted)
-                    ReadingNowStrip(rows: readingNow)
-                    findPeople
-                    if !overview.incoming.isEmpty { requests }
-                    if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
-                    // An empty feed says "Quiet for now"; skip it while the strip above shows friends reading.
-                    if !(loaded && feed.isEmpty && !readingNow.isEmpty) { activityCard }
-                    friendsCard
-                    if !overview.blocked.isEmpty { blockedCard }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                SocialSwitch(section: $section)
+                Text("Friends see your library and progress, even outside a club.")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+                ReadingNowStrip(rows: readingNow)
+                findPeople
+                if !overview.incoming.isEmpty { requests }
+                if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
+                // An empty feed says "Quiet for now"; skip it while the strip above shows friends reading.
+                if !(loaded && feed.isEmpty && !readingNow.isEmpty) { activityCard }
+                friendsCard
+                if !overview.blocked.isEmpty { blockedCard }
             }
-            .ambientBackground()
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Friends")
-            .wideTitleInline()
-            .floatingNavigationBar()
-            .socialDestinations(api: api)
-            .refreshable { await load() }
-            .task { if !loaded { await load() } }
-            .task { notificationsModel?.seen(friends: true) }
-            // A duel notification or a "What's new" button: open the league page.
-            .onChange(of: links.pending, initial: true) { _, route in
-                guard route == .league else { return }
-                links.pending = nil
-                path = NavigationPath([LeagueRoute()])
-            }
-            .task(id: query) { await search() }
-            .errorAlert($error)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
+        .ambientBackground()
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .floatingNavigationBar()
+        .usageScreen("Friends")
+        .refreshable { await load() }
+        .task { if !loaded { await load() } }
+        // Opening this half marks friend requests and duel news read.
+        .task { notificationsModel?.seen(friends: true) }
+        .task(id: query) { await search() }
+        .errorAlert($error)
     }
 
     // MARK: Sections

@@ -116,6 +116,20 @@ final class BookPageTests: XCTestCase {
         XCTAssertEqual(details.sourceLabel, "Open Library")
         XCTAssertTrue(details.hasAbout)
         XCTAssertNil(details.audioSeconds)
+        // An older website sends no link: the credit is plain words.
+        XCTAssertNil(details.descriptionUrl)
+        XCTAssertEqual(details.descriptionCredit.map { String($0.characters) }, "Description from Open Library.")
+        XCTAssertFalse(details.descriptionCredit?.runs.contains { $0.link != nil } ?? true)
+    }
+
+    func testDescriptionCreditLinksToTheBookAtItsCatalog() throws {
+        let json = #"{"description":"A Victorian inventor travels far into the future.","descriptionSource":"google_books","descriptionUrl":"https://books.google.com/books?id=abc_123","genres":[],"publishedYear":null,"pageCount":null,"audioSeconds":null}"#
+        let details = try JSONDecoder().decode(BookDetails.self, from: Data(json.utf8))
+        let credit = try XCTUnwrap(details.descriptionCredit)
+        XCTAssertEqual(String(credit.characters), "Description from Google Books.")
+        let linked = credit.runs.first { $0.link != nil }
+        XCTAssertEqual(linked?.link?.absoluteString, "https://books.google.com/books?id=abc_123")
+        XCTAssertEqual(linked.map { String(credit[$0.range].characters) }, "Google Books")
     }
 
     func testPersonDecodesNumericProgressAsText() throws {

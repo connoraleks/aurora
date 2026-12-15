@@ -231,6 +231,7 @@ export default async function SettingsPage() {
                 ["/support#paid-for", "How it's paid for"],
                 ["/terms", "Terms of Use"],
                 ["/privacy", "Privacy"],
+                ["/acknowledgements", "Acknowledgements"],
                 [APP_STORE_URL, "Get the iPhone app"],
               ] as const
             ).map(([href, label]) => (

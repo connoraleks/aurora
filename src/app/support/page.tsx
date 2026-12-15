@@ -25,7 +25,7 @@ export default function SupportPage() {
             so you don&rsquo;t need a code next time.
           </Faq>
           <Faq q="How do I join my friends' club?">
-            Ask them for the club&rsquo;s invite link and open it, or enter the invite code under Clubs.
+            Ask them for the club&rsquo;s invite link and open it, or enter the invite code in Social, under Clubs.
           </Faq>
           <Faq q="Can I log books I read on Kindle, Audible or paper?">
             Yes. Add the book to your library and log pages, percent, chapters or audiobook time, however you read.

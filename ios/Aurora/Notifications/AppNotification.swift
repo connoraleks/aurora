@@ -102,7 +102,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: count <= 1 ? "\(actor) signed your guestbook" : "\(actor) left \(count) notes in your guestbook",
                         body: count <= 1 ? snippet : nil)
         case "club_invite":
-            return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Clubs.")
+            return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Social.")
         case "reply":
             return Text(title: "\(actor) replied to you about \(book)", body: snippet)
         case "discussion":
@@ -147,7 +147,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "duel_challenge", "duel_accepted":
             let what = Competition.duelTitle(metric: DuelMetric(rawValue: d.metric ?? "") ?? .pages, lengthDays: d.lengthDays ?? 7, bookTitle: d.bookTitle)
             return kind == "duel_challenge"
-                ? Text(title: "\(actor) challenged you to a duel", body: "\(what). Accept or decline in Friends.")
+                ? Text(title: "\(actor) challenged you to a duel", body: "\(what). Accept or decline in Social.")
                 : Text(title: "\(actor) accepted your duel", body: "\(what). It starts now.")
         case "duel_result":
             let title = d.result == "won" ? "You won your duel with \(actor)"
@@ -215,7 +215,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "guestbook":
             return d.profileUsername.map { .person($0) } ?? .list
         case "club_invite":
-            // You can't open the club until you've joined: the invite is on the Clubs tab.
+            // You can't open the club until you've joined: the invite is in Social, under Clubs.
             return .clubs
         case "reply", "discussion", "club_read":
             if let clubId, let clubBookId = d.clubBookId { return .club(.discussion(clubId: clubId, clubBookId: clubBookId)) }
@@ -250,9 +250,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case person(String)
         case book(UUID)
         case friends
-        /// League and duels, a page under the Friends tab.
+        /// League and duels, a page under Social's Friends half.
         case league
-        /// The Clubs tab itself (a club invite waits there).
+        /// Social's Clubs half itself (a club invite waits there).
         case clubs
         case list
         /// A page that only exists on the website (the reports inbox), by its path.

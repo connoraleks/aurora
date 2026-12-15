@@ -233,9 +233,10 @@ enum WidgetSync {
     /// Saves a downsized copy of the cover into the App Group, once per picture. Returns its file name.
     private static func storeCover(for entry: ShelfEntry, source: String?, local: LocalBook?, library: LibraryStore) async -> String? {
         guard let dir = WidgetStore.coversDirectory, let source else { return nil }
-        // "-1100c": older saves were 600px or smaller, skipped the Apple Books look-up, or came
-        // before full-size art and upscaling (PR 214); this name makes new ones.
-        let name = coverKey(bookId: entry.bookId, source: source) + "-1100c.jpg"
+        // "-1100d": older saves were 600px or smaller, came before full-size art and upscaling
+        // (PR 214), or held Apple Books' copy of the art, which Apple's Search API terms keep
+        // for pages that promote the book. This name makes new ones; the old files are pruned.
+        let name = coverKey(bookId: entry.bookId, source: source) + "-1100d.jpg"
         let url = dir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) { return name }
         var image: UIImage?
@@ -248,12 +249,8 @@ enum WidgetSync {
         // An imported book file often has the same art bigger than Open Library's (~500px tall).
         if !source.hasPrefix("file:"), let small = image, let local,
            let fileCover = await library.fullCoverImage(for: local, maxPixels: fullPixels),
-           AppleArtwork.isSamePicture(fileCover, as: small) {
+           SamePicture.isSame(fileCover, as: small) {
             image = fileCover
-        }
-        // Open Library tops out around 500px tall: use Apple Books' copy of the same art when it has one.
-        if let small = image, let sharper = await AppleArtwork.sharper(than: small, title: entry.book.title, authors: entry.book.authors) {
-            image = sharper
         }
         // Still small with no real art anywhere bigger: sharpen it on the phone (iOS 26+).
         if let small = image, let cg = small.cgImage, CoverUpscaler.shouldUpscale(pixelHeight: cg.height, maxPixels: fullPixels),

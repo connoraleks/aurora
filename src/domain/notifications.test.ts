@@ -32,7 +32,7 @@ describe("describeNotification", () => {
   it("tells both sides of a duel", () => {
     const challenge = describeNotification({ ...base, club_id: null, kind: "duel_challenge", data: { actor_name: "Sam", metric: "days", length_days: 14 } });
     expect(challenge.title).toBe("Sam challenged you to a duel");
-    expect(challenge.body).toBe("Most days read in two weeks. Accept or decline in Friends.");
+    expect(challenge.body).toBe("Most days read in two weeks. Accept or decline in Social.");
     expect(challenge.href).toBe("/friends/league");
     const accepted = describeNotification({ ...base, club_id: null, kind: "duel_accepted", data: { actor_name: "Sam", metric: "finish", book_title: "Dune" } });
     expect(accepted.body).toBe("First to finish Dune. It starts now.");

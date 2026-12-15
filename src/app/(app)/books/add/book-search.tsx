@@ -216,6 +216,15 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
             ))}
           </ul>
         )}
+        {results.some((book) => book.googleBooksId) && (
+          <p className="text-xs text-ink-faint">
+            Some results powered by{" "}
+            <a href="https://books.google.com" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink-muted">
+              Google
+            </a>
+            .
+          </p>
+        )}
       </div>
 
       <details className="glass rounded-2xl p-4">
