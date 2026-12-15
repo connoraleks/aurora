@@ -146,7 +146,7 @@ struct ShowcaseRoot: View {
                 // The ebook, so the sheet doesn't open on another company's audiobook app.
                 logEntry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)
             }
-            if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.script(named: name)) }
+            if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.steps(named: name)) }
         }
     }
 }
