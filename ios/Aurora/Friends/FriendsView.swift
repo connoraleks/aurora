@@ -221,6 +221,7 @@ struct FriendsView: View {
                                     // Two lines in a narrow column, so "for 18 min" isn't cut off.
                                     Text("\(row.book.title) · \(row.readingFor)").font(.caption).foregroundStyle(Theme.inkMuted)
                                         .lineLimit(2)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
