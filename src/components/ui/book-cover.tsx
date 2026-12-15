@@ -39,6 +39,8 @@ export function BookCover({
   src,
   className,
   priority = false,
+  large,
+  sizes,
 }: {
   title: string;
   authors?: string[];
@@ -46,6 +48,10 @@ export function BookCover({
   className?: string;
   /** The page's main cover: load it straight away instead of lazily. */
   priority?: boolean;
+  /** A bigger copy of the same art (src/lib/cover-art.ts), offered to sharp screens. */
+  large?: { url: string; width: number } | null;
+  /** The drawn width, for choosing between src and large, e.g. "128px". */
+  sizes?: string;
 }) {
   const alt = `Cover of ${title}${authors?.length ? ` by ${authors.join(", ")}` : ""}`;
   // Callers size covers with a width class; only fall back to w-24 when they don't.
@@ -57,6 +63,9 @@ export function BookCover({
       // eslint-disable-next-line @next/next/no-img-element -- covers come from Google Books / Open Library
       <img
         src={small ? smallerCover(src) : src}
+        // Open Library's -L copies are about 330px wide; 3x screens get the large art.
+        srcSet={!small && large && sizes ? `${src} 330w, ${large.url} ${large.width}w` : undefined}
+        sizes={!small && large && sizes ? sizes : undefined}
         alt={alt}
         loading={priority ? "eager" : "lazy"}
         decoding="async"

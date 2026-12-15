@@ -142,6 +142,10 @@ describe("book covers", () => {
 
     await expect(choose(other, ol(12))).rejects.toThrow(/shelf/);
     await expect(choose(reader, "https://x.test/c.jpg")).rejects.toThrow(/Open Library/);
+    // Their own uploads are fine; someone else's are not.
+    const upload = (user: string) => `https://abc.supabase.co/storage/v1/object/public/covers/${user}/${bookId}-1.jpg`;
+    await choose(reader, upload(reader));
+    await expect(choose(reader, upload(other))).rejects.toThrow(/Open Library/);
     // Nor straight into the table.
     await expect(
       db.as(reader, (q) => q("update public.user_books set cover_url = 'https://x.test/c.jpg' where book_id = $1", [bookId])),
@@ -201,5 +205,11 @@ describe("club cover art", () => {
     // Reset: back to the owner's art.
     await db.as(owner, (q) => q("select public.set_club_book_cover($1, null)", [clubBookId]));
     expect(await cover()).toEqual({ cover_url: ol(24), cover_chosen: false });
+
+    // The owner's own photo stays theirs: the club shows the book's cover instead.
+    const photo = `https://abc.supabase.co/storage/v1/object/public/covers/${owner}/${bookId}-2.jpg`;
+    await db.as(owner, (q) => q("select public.set_my_book_cover($1, $2)", [bookId, photo]));
+    expect(await cover()).toEqual({ cover_url: null, cover_chosen: false });
+    await expect(db.as(owner, (q) => q("select public.set_club_book_cover($1, $2)", [clubBookId, photo]))).rejects.toThrow(/Open Library/);
   });
 });

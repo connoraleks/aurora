@@ -61,6 +61,8 @@ struct AppServices {
         let api = AuroraAPI(client: client)
         // Widget + buttons save with this client's access token (see WidgetActions).
         WidgetSync.connect(api: api)
+        // Big covers ask the website for full-size art (see LargeCoverArt).
+        Task { await LargeCoverArt.shared.connect { url in await api.largeCoverURL(for: url) } }
         return AppServices(auth: AuthModel(client: client), library: LibraryStore(), sessions: SessionLog(), api: api)
     }
 }

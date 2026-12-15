@@ -284,6 +284,7 @@ extension AuroraAPI {
     /// since storage can't be cleaned up from SQL.
     func deleteAccount() async throws {
         try? await removeAvatars(except: nil)
+        try? await removeUnusedCovers(all: true)
         try await client.rpc("delete_my_account").execute()
     }
 

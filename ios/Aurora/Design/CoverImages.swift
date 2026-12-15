@@ -65,15 +65,42 @@ enum CoverImages {
         memory.object(forKey: key(url, maxPixels)) ?? provisional[url]
     }
 
-    static func image(for url: URL, maxPixels: Int) async -> UIImage? {
-        if let hit = memory.object(forKey: key(url, maxPixels)) { return hit }
-        guard let (data, _) = try? await session.data(from: sourceURL(url, maxPixels: maxPixels)) else { return nil }
-        let image = await Task.detached(priority: .userInitiated) { downsample(data, maxPixels: maxPixels) }.value
+    /// `upscale: false` leaves a small cover as it is, for callers that try other sources
+    /// first and upscale last (the widget: an imported file's or Apple Books' real art wins).
+    static func image(for url: URL, maxPixels: Int, upscale: Bool = true) async -> UIImage? {
+        // Kept apart from the upscaled copies, so each caller gets what it asked for.
+        let cacheKey = upscale ? key(url, maxPixels) : "\(url.absoluteString)#\(maxPixels)#plain" as NSString
+        if let hit = memory.object(forKey: cacheKey) { return hit }
+        // Big displays get the full-size art for the same cover when there is one.
+        var source = sourceURL(url, maxPixels: maxPixels)
+        if LargeCoverArt.wantsLarge(url, maxPixels: maxPixels) {
+            source = await LargeCoverArt.shared.url(for: url)
+        }
+        var fetched = try? await session.data(from: source)
+        if fetched == nil, source != url { fetched = try? await session.data(from: url) }
+        guard let (data, _) = fetched else { return nil }
+        var image = await Task.detached(priority: .userInitiated) { downsample(data, maxPixels: maxPixels) }.value
+        // Still small with nowhere bigger to get it: sharpen it on the phone (iOS 26+).
+        if upscale, let small = image, let cg = small.cgImage, CoverUpscaler.shouldUpscale(pixelHeight: cg.height, maxPixels: maxPixels),
+           let big = await CoverUpscaler.upscale(small)
+        {
+            image = fit(big, maxPixels: maxPixels)
+        }
         if let image {
             let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
-            memory.setObject(image, forKey: key(url, maxPixels), cost: cost)
+            memory.setObject(image, forKey: cacheKey, cost: cost)
         }
         return image
+    }
+
+    /// `image` shrunk so its longer side is at most `maxPixels` (unchanged when it already fits).
+    static func fit(_ image: UIImage, maxPixels: Int) -> UIImage {
+        guard let cg = image.cgImage, max(cg.width, cg.height) > maxPixels else { return image }
+        let ratio = CGFloat(maxPixels) / CGFloat(max(cg.width, cg.height))
+        let size = CGSize(width: (CGFloat(cg.width) * ratio).rounded(), height: (CGFloat(cg.height) * ratio).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
     }
 
     /// Decodes straight to a thumbnail, never holding the full-size bitmap.

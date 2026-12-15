@@ -9,6 +9,7 @@ import { preferredLanguage, type CoverOption } from "@/domain/covers";
 import { listCoverOptions, type CoverBook } from "@/lib/covers";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { chooseClubCoverAction, chooseCoverAction } from "../../cover-actions";
+import { UploadCover } from "./upload-cover";
 
 export const metadata: Metadata = { title: "Choose cover art" };
 
@@ -83,6 +84,7 @@ export default async function ChooseCoverPage({ params, searchParams }: PageProp
             {forClub ? "That didn't save. Only the club's owner and admins can choose its cover." : "That didn't save. Try again."}
           </p>
         )}
+        {!forClub && viewer && canSave && <UploadCover bookId={book.id} userId={viewer.id} />}
         {(forClub ? forClub.cover_chosen : !!mine?.cover_url) && (
           <form action={action}>
             {hidden}

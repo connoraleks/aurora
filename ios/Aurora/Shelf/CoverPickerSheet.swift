@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// Choose cover art for your copy: the edition you own, shown off on your shelf, your
@@ -21,6 +22,8 @@ struct CoverPickerSheet: View {
     @State private var custom = false
     @State private var saving: String?
     @State private var error: String?
+    @State private var photoItem: PhotosPickerItem?
+    @State private var uploading = false
 
     private let columns = [GridItem(.adaptive(minimum: 96), spacing: 14)]
     private static let thumbPixels = 280
@@ -33,6 +36,18 @@ struct CoverPickerSheet: View {
                         ?? "Show off the edition you own. Your pick appears in your library, on your profile and in what friends see you reading.")
                         .font(.footnote)
                         .foregroundStyle(Theme.inkMuted)
+                    if club == nil {
+                        VStack(alignment: .leading, spacing: 4) {
+                            PhotosPicker(selection: $photoItem, matching: .images) {
+                                Label(uploading ? "Uploading…" : "Upload your own", systemImage: "photo.badge.plus")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .disabled(uploading || saving != nil)
+                            Text("A photo of your copy, or art for an edition that isn't listed. Friends see it too; clubs keep the standard cover.")
+                                .font(.caption)
+                                .foregroundStyle(Theme.inkMuted)
+                        }
+                    }
                     if (custom && epubCover == nil) || club != nil {
                         Button(club == nil ? "Go back to the standard cover" : "Follow the owner's cover art") { save(nil) }
                             .font(.footnote.weight(.semibold))
@@ -68,6 +83,9 @@ struct CoverPickerSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .task { await load() }
+            .onChange(of: photoItem) { _, item in
+                if let item { upload(item) }
+            }
         }
     }
 
@@ -161,6 +179,29 @@ struct CoverPickerSheet: View {
         }
     }
 
+    /// Uploads the chosen photo as this copy's cover art, shows it at once and closes.
+    private func upload(_ item: PhotosPickerItem) {
+        uploading = true
+        error = nil
+        Task {
+            defer { uploading = false; photoItem = nil }
+            guard let data = try? await item.loadTransferable(type: Data.self), let photo = CoverUpload.jpeg(from: data) else {
+                error = "Couldn't read that picture. Try another one."
+                return
+            }
+            do {
+                let url = try await api.uploadCover(bookId: bookId, jpeg: photo.jpeg)
+                if let remote = URL(string: url) { CoverImages.seed(remote, with: photo.image) }
+                onPicked?(url)
+                let reload = onChosen
+                dismiss()
+                Task { await reload() }
+            } catch {
+                self.error = "Couldn't upload that picture. Try again."
+            }
+        }
+    }
+
     private func save(_ coverUrl: String?) {
         // Show the pick everywhere straight away and close; the save and the full-size art
         // follow in the background. The tapped thumbnail stands in until the art arrives.
@@ -182,6 +223,8 @@ struct CoverPickerSheet: View {
                     picked?(coverUrl)
                 } else {
                     try await api.chooseCover(bookId: bookId, coverUrl: coverUrl)
+                    // A photo they uploaded earlier may no longer be used.
+                    try? await api.removeUnusedCovers()
                 }
             } catch {
                 // Not saved: the reload below puts the shelf back as the server has it.

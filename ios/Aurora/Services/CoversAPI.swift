@@ -1,4 +1,6 @@
 import Foundation
+import Supabase
+import UIKit
 
 /// One edition's cover the reader can choose (from Open Library, via the website).
 struct CoverOption: Decodable, Identifiable, Hashable {
@@ -71,5 +73,57 @@ extension AuroraAPI {
             if let more = result.more { if !more || result.checked == 0 { break } } else if result.checked < result.batch { break }
         }
         return updated
+    }
+}
+
+/// Cover art readers upload for their own copy (covers/<user id>/<book id>-<time>.jpg).
+/// The website does the same: src/domain/uploaded-covers.ts.
+enum CoverUpload {
+    /// Longest side in pixels: sharp on the biggest widget tile.
+    static let maxSide: CGFloat = 1800
+
+    /// A photo shrunk to at most 1800px on its longer side, upright, as JPEG.
+    static func jpeg(from data: Data) -> (jpeg: Data, image: UIImage)? {
+        guard let image = CoverImages.downsample(data, maxPixels: Int(maxSide)),
+              let jpeg = image.jpegData(compressionQuality: 0.88)
+        else { return nil }
+        return (jpeg, image)
+    }
+}
+
+extension AuroraAPI {
+    /// Uploads a cover photo and makes it the art for the reader's copy. Returns its URL.
+    func uploadCover(bookId: UUID, jpeg: Data) async throws -> String {
+        let folder = try await currentUserId().uuidString.lowercased()
+        let path = "\(folder)/\(bookId.uuidString.lowercased())-\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
+        let bucket = client.storage.from("covers")
+        _ = try await bucket.upload(path, data: jpeg, options: FileOptions(contentType: "image/jpeg"))
+        let url = try bucket.getPublicURL(path: path).absoluteString
+        try await chooseCover(bookId: bookId, coverUrl: url)
+        try? await removeUnusedCovers()
+        return url
+    }
+
+    /// Removes uploaded covers none of the reader's books use any more (pass all to empty the folder).
+    func removeUnusedCovers(all: Bool = false) async throws {
+        struct Row: Decodable { let cover_url: String? }
+        let userId = try await currentUserId()
+        let folder = userId.uuidString.lowercased()
+        let bucket = client.storage.from("covers")
+        let files = try await bucket.list(path: folder).map(\.name)
+        guard !files.isEmpty else { return }
+        var used = Set<String>()
+        if !all {
+            let rows: [Row] = try await client
+                .from("user_books")
+                .select("cover_url")
+                .eq("user_id", value: userId.uuidString)
+                .like("cover_url", pattern: "%/storage/v1/object/public/covers/\(folder)/%")
+                .execute()
+                .value
+            used = Set(rows.compactMap { $0.cover_url?.split(separator: "/").last.map(String.init) })
+        }
+        let stale = files.filter { !used.contains($0) }.map { "\(folder)/\($0)" }
+        if !stale.isEmpty { _ = try await bucket.remove(paths: stale) }
     }
 }

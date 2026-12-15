@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import type { RacePerson } from "@/components/race-line";
@@ -17,6 +18,7 @@ import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
 import { WhatReadersSay } from "@/components/what-readers-say";
 import { readingSpan } from "@/domain/book-page";
+import { coverIdFromUrl } from "@/domain/covers";
 import { COMIC_KIND_LABEL, COMIC_KINDS, comicLabel } from "@/domain/comics";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { describeProgress, formatDuration } from "@/domain/progress";
@@ -25,6 +27,7 @@ import { seriesOf } from "@/domain/series-shelf";
 import { shelveNotice } from "@/domain/shelve";
 import { dayKey, describeFinish, estimateFinish, projectedPercent } from "@/domain/stats";
 import { getBookPeople } from "@/lib/book-details";
+import { largeCoverArt } from "@/lib/cover-art";
 import { cn } from "@/lib/cn";
 import {
   getBookChapters,
@@ -373,9 +376,33 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   );
 }
 
+/**
+ * Bigger art for the same cover when it's already known (or found quickly); otherwise the
+ * lookup finishes after the page is sent, so the next visit has it.
+ */
+async function sharperArt(coverUrl: string | null) {
+  const id = coverIdFromUrl(coverUrl);
+  if (id === null) return null;
+  const lookup = largeCoverArt(id).catch(() => null);
+  after(() => lookup.then(() => undefined));
+  const art = await Promise.race([lookup, new Promise<null>((resolve) => setTimeout(() => resolve(null), 300))]);
+  return art && art.width > 400 ? { url: art.url, width: art.width } : null;
+}
+
 /** The cover; on a book of yours it opens "Choose cover art" (the pencil says so). */
-function Cover({ book, editable }: { book: BookRow; editable: boolean }) {
-  const cover = <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-28 sm:w-32" priority />;
+async function Cover({ book, editable }: { book: BookRow; editable: boolean }) {
+  const large = await sharperArt(book.cover_url);
+  const cover = (
+    <BookCover
+      title={book.title}
+      authors={book.authors}
+      src={book.cover_url}
+      large={large}
+      sizes="(min-width: 640px) 128px, 112px"
+      className="w-28 sm:w-32"
+      priority
+    />
+  );
   if (!editable) return cover;
   return (
     <Link href={`/books/${book.id}/cover`} aria-label="Choose cover art" title="Choose cover art" className="group relative shrink-0">
