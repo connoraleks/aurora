@@ -240,9 +240,11 @@ struct PageColumns<Leading: View, Trailing: View>: View {
                 // when the second column's content was wider than its share; the page then
                 // re-centred, which moved this view, which moved the gutter, and so on: a
                 // layout loop that froze the app when it was folded (see `CreaseColumnsLayout`).
-                CreaseColumnsLayout(leadingWidth: gutter.leadingWidth, spacing: gutter.spacing) {
+                let layout = CreaseColumnsLayout(leadingWidth: gutter.leadingWidth, spacing: gutter.spacing)
+                layout {
                     column(leading, width: gutter.leadingWidth, crease: .init(trailing: true))
-                    column(trailing, width: nil, crease: .init(leading: true))
+                    // Its share exactly, from the gutter: anything wider runs on to the right.
+                    column(trailing, width: layout.trailingWidth(in: frame.width), crease: .init(leading: true))
                 }
             } else {
                 switch flat {
@@ -266,7 +268,7 @@ struct PageColumns<Leading: View, Trailing: View>: View {
 
     private func column(_ content: some View, width: CGFloat?, crease: SideStatusColumn.Sides) -> some View {
         VStack(alignment: .leading, spacing: 0) { content }
-            .frame(width: width)
+            .frame(width: width, alignment: .topLeading)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .topLeading)
             .environment(\.creaseSides, crease)
     }
