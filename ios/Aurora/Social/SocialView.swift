@@ -11,6 +11,8 @@ struct SocialView: View {
     /// What each half last loaded, kept here so flipping the switch shows it at once.
     @State private var clubs = ClubsData()
     @State private var friends = FriendsData()
+    /// The gear at the top right: Settings, as from the You tab.
+    @State private var showsSettings = false
     @Environment(DeepLinks.self) private var links
 
     var body: some View {
@@ -24,6 +26,13 @@ struct SocialView: View {
             .navigationTitle("Social")
             // Each half has its own big serif title in its header, as a book's page does.
             .navigationBarTitleDisplayMode(.inline)
+            // Settings from any tab: the same gear as on Home and Library.
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                        .foregroundStyle(Theme.ink)
+                }
+            }
             .socialDestinations(api: api)
             // A duel notification or a "What's new" button: open the league page, which
             // lives under Friends.
@@ -35,6 +44,7 @@ struct SocialView: View {
             }
         }
         .popsToRoot(on: .social, path: $path)
+        .settingsSheet(isPresented: $showsSettings, api: api)
     }
 }
 

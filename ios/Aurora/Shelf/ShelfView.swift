@@ -37,6 +37,8 @@ struct ShelfView: View {
     @State private var openBook: LocalBook?
     @State private var linkingBook: LocalBook?
     @State private var newShelf = false
+    /// The gear at the top right: Settings, as from the You tab.
+    @State private var showsSettings = false
     @State private var editingShelf: ShelfCollection?
     @State private var confirmDelete = false
     @State private var error: String?
@@ -445,6 +447,11 @@ struct ShelfView: View {
             }
             .accessibilityLabel("Add")
             .disabled(isImporting)
+        }
+        // Settings from any tab: the same gear as on Home and Social, rightmost.
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                .foregroundStyle(Theme.ink)
         }
     }
 
