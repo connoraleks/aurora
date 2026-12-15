@@ -51,7 +51,7 @@ struct BookCoverView: View {
             let narrow = (width ?? .infinity) < 96
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(Theme.display(narrow ? 11 : 15))
+                    .font(Theme.displayFixed(narrow ? 11 : 15))
                     .foregroundStyle(.white)
                     .lineLimit(narrow ? 4 : 3)
                     .minimumScaleFactor(0.7)

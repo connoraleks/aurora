@@ -34,10 +34,19 @@ struct ClubCardView: View {
         .glassPanel(padding: 18)
     }
 
+    @Environment(\.dynamicTypeSize) private var nameTypeSize
+
+    /// At accessibility sizes the role badge goes under the name, so neither is cut ("App Revie…", "Own-er").
     private var name: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
+        let stacked = nameTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return layout {
+            Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink)
+                .lineLimit(stacked ? 4 : 2).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if !stacked { Spacer(minLength: 0) }
             if club.role != .member { TagBadge(text: club.role.rawValue.capitalized, accent: club.role == .owner) }
         }
     }

@@ -16,6 +16,11 @@ struct ClubsView: View {
     @Environment(DeepLinks.self) private var links
     @Environment(NotificationsModel.self) private var notifications: NotificationsModel?
 
+    @ViewBuilder private var clubButtons: some View {
+        Button("Start a club") { creating = true }.buttonStyle(.pill)
+        Button("Join with a code") { joining = true }.buttonStyle(.pillSecondary)
+    }
+
     var body: some View {
         screenBody
             .usageScreen("Clubs")
@@ -48,9 +53,10 @@ struct ClubsView: View {
                                 .hoverEffect(.lift)
                         }
                     }
-                    HStack(spacing: 10) {
-                        Button("Start a club") { creating = true }.buttonStyle(.pill)
-                        Button("Join with a code") { joining = true }.buttonStyle(.pillSecondary)
+                    // Side by side when both labels fit; stacked with large text, so neither truncates.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { clubButtons }
+                        VStack(alignment: .leading, spacing: 10) { clubButtons }
                     }
                     .padding(.top, 4)
                 }

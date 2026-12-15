@@ -39,8 +39,24 @@ enum Theme {
     static let auroraVertical = LinearGradient(colors: auroraColors, startPoint: .top, endPoint: .bottom)
 
     /// Display type: the system serif (New York) stands in for the web's Fraunces.
+    /// Follows the reader's text size like the body text around it, but grows at most
+    /// `displayMaxScale` times so headings don't swamp a screen at accessibility sizes.
     static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        .system(size: scaledDisplaySize(size), weight: weight, design: .serif)
+    }
+
+    /// Display type at exactly `size`, for text drawn inside a fixed shape (cover art,
+    /// avatar initials) that must not grow with the text size.
+    static func displayFixed(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
         .system(size: size, weight: weight, design: .serif)
+    }
+
+    static let displayMaxScale: CGFloat = 1.5
+
+    static func scaledDisplaySize(_ size: CGFloat, category: UIContentSizeCategory? = nil) -> CGFloat {
+        let traits = category.map { UITraitCollection(preferredContentSizeCategory: $0) }
+        let scaled = UIFontMetrics(forTextStyle: .title3).scaledValue(for: size, compatibleWith: traits)
+        return min(scaled, size * displayMaxScale)
     }
 
     static func dynamic(light: UIColor, dark: UIColor) -> Color {
@@ -206,6 +222,7 @@ struct PillButtonStyle: ButtonStyle {
         configuration.label
             .font(.body.weight(.semibold))
             .lineLimit(1)
+            .minimumScaleFactor(0.75) // shrink a little before truncating ("Log progr…") at large sizes
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.vertical, 13)
             .padding(.horizontal, 22)

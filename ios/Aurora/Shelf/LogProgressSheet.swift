@@ -203,12 +203,12 @@ struct LogProgressSheet: View {
                     // the way the summary below writes it.
                     TextField("0", text: percentText)
                         .keyboardType(.numberPad)
-                        .font(Theme.display(28))
+                        .font(Theme.displayFixed(28)) // the field is a fixed 64 points wide
                         .monospacedDigit()
                         .multilineTextAlignment(.trailing)
                         .frame(width: 64)
                         .accessibilityLabel("Percent read")
-                    Text("%").font(Theme.display(28)).foregroundStyle(Theme.ink)
+                    Text("%").font(Theme.displayFixed(28)).foregroundStyle(Theme.ink)
                     Slider(value: $percent, in: 0 ... 100, step: 1).padding(.leading, 12)
                 }
             } footer: {

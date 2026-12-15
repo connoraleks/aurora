@@ -164,7 +164,7 @@ struct StatsView: View {
 
     private func yearFact(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(Theme.display(20)).monospacedDigit().foregroundStyle(Theme.ink)
+            Text(value).font(Theme.display(20)).monospacedDigit().foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(.caption).foregroundStyle(Theme.inkMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
