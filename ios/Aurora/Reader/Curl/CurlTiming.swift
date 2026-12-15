@@ -133,8 +133,9 @@ final class CurlTiming {
     }
 
     @objc private func watchFrame(_ link: CADisplayLink) {
-        if watchLastAt > 0 {
-            landed?.afterGapMs = max(landed?.afterGapMs ?? 0, (link.timestamp - watchLastAt) * 1000)
+        if watchLastAt > 0, var turn = landed {
+            turn.afterGapMs = max(turn.afterGapMs, (link.timestamp - watchLastAt) * 1000)
+            landed = turn
         }
         watchLastAt = link.timestamp
         if link.timestamp >= watchUntil { report() }
