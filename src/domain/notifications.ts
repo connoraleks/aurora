@@ -32,6 +32,7 @@ export const NOTIFICATION_KINDS = [
   "duel_result",
   "club_quest",
   "feedback",
+  "guestbook",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -46,7 +47,7 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and canceled meetings, and a reminder the day before." },
   clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, and new members (for admins)." },
-  friends: { label: "Friends and invites", hint: "Friend requests, duels, invites to join a club, and when someone accepts your request." },
+  friends: { label: "Friends and invites", hint: "Friend requests, duels, invites to join a club, notes in your guestbook, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
 };
 
@@ -67,7 +68,7 @@ export function categoryOf(kind: string): NotifyCategory {
   if (kind === "reply") return "replies";
   if (kind === "discussion") return "discussion";
   if (kind.startsWith("meeting_")) return "meetings";
-  if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite" || kind.startsWith("duel_")) return "friends";
+  if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite" || kind === "guestbook" || kind.startsWith("duel_")) return "friends";
   if (kind === "cheer") return "cheers";
   return "clubs";
 }
@@ -118,6 +119,8 @@ export interface NotificationData {
   club_book_id?: string;
   comment_id?: string;
   snippet?: string;
+  /** Guestbook: the page's owner (the person notified), for the link. */
+  profile_username?: string;
   anchor_label?: string | null;
   meeting_id?: string;
   title?: string;
@@ -207,6 +210,14 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       return { title: `${actor} sent you a friend request`, body: null, href: "/friends" };
     case "friend_accepted":
       return { title: `${actor} accepted your friend request`, body: null, href: d.username ? `/people/${d.username}` : "/friends" };
+    case "guestbook": {
+      const who = people(d);
+      return {
+        title: who <= 1 ? (count <= 1 ? `${actor} signed your guestbook` : `${actor} left ${count} notes in your guestbook`) : `${actor} and ${others(who - 1)} signed your guestbook`,
+        body: count <= 1 ? snippet : null,
+        href: d.profile_username ? `/people/${d.profile_username}#guestbook` : "/home",
+      };
+    }
     case "club_invite":
       return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Clubs.", href: "/clubs" };
     case "reply":
@@ -315,7 +326,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         href: clubPath,
       };
     case "report": {
-      const about = d.subject_type === "user" ? "a person" : d.subject_type ? `a ${d.subject_type}` : "something";
+      const about = d.subject_type === "user" ? "a person" : d.subject_type === "guestbook" ? "a guestbook note" : d.subject_type ? `a ${d.subject_type}` : "something";
       return {
         title: count <= 1 ? `New report about ${about}` : `${count} new reports to review`,
         body: count <= 1 && d.reason ? `Reason: ${REPORT_REASONS[d.reason] ?? d.reason}. Review it within 24 hours.` : "Review them within 24 hours.",

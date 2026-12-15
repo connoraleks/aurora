@@ -1,0 +1,70 @@
+import XCTest
+@testable import Aurora
+
+/// Mirrors src/domain/profile-space.test.ts.
+final class ProfileSpaceTests: XCTestCase {
+    private func decode(_ json: String) throws -> ProfileSpace {
+        try JSONDecoder().decode(ProfileSpace.self, from: Data(json.utf8))
+    }
+
+    func testReadsWhatProfileSpaceReturns() throws {
+        let s = try decode(#"""
+        {"status":{"text":"Ch. 32","set_at":"2026-12-14T10:00:00+00:00","pinned":false},
+         "theme":{"backdrop":"rain","accent":"sage","font":"mono"},
+         "shows_books":true,
+         "top_books":[{"id":"6f1f2a3b-0000-4000-8000-000000000001","title":"Piranesi","authors":["Susanna Clarke"],"cover_url":null},{"nope":true}],
+         "theme_book":{"id":"6f1f2a3b-0000-4000-8000-000000000002","title":"Dune","authors":[],"cover_url":"x","note":""}}
+        """#)
+        XCTAssertEqual(s.status?.text, "Ch. 32")
+        XCTAssertEqual(s.theme, PageTheme(backdrop: .rain, accent: .sage, font: .mono))
+        XCTAssertEqual(s.topBooks.map(\.title), ["Piranesi"])
+        XCTAssertTrue(s.showsBooks)
+        XCTAssertEqual(s.themeBook?.book.title, "Dune")
+        XCTAssertNil(s.themeBook?.note)
+    }
+
+    func testFallsBackToThePlainTheme() throws {
+        let s = try decode(#"{"theme":{"backdrop":"neon","accent":"rose"},"top_books":[]}"#)
+        XCTAssertEqual(s.theme, PageTheme(backdrop: .glow, accent: .rose, font: .serif))
+        XCTAssertNil(s.status)
+        XCTAssertFalse(s.showsBooks)
+    }
+
+    func testTidiesAStatusLine() {
+        XCTAssertEqual(ProfileSpaceRules.cleanLine("  Reading   in \n the bath  ", max: 80), "Reading in the bath")
+        XCTAssertEqual(ProfileSpaceRules.cleanLine(String(repeating: "x", count: 100), max: 80).count, 80)
+    }
+
+    func testSaysHowOldAStatusIs() {
+        let now = Timestamp.date("2026-12-15T12:00:00+00:00")!
+        XCTAssertEqual(ProfileSpaceRules.statusAge(setAt: "2026-12-15T09:00:00+00:00", pinned: false, now: now), "Set today")
+        XCTAssertEqual(ProfileSpaceRules.statusAge(setAt: "2026-12-14T09:00:00+00:00", pinned: false, now: now), "Set yesterday")
+        XCTAssertEqual(ProfileSpaceRules.statusAge(setAt: "2026-12-11T09:00:00+00:00", pinned: false, now: now), "Set 4 days ago")
+        XCTAssertEqual(ProfileSpaceRules.statusAge(setAt: "2026-12-01T09:00:00+00:00", pinned: true, now: now), "Pinned")
+    }
+
+    func testTimesGuestbookNotes() {
+        let now = Timestamp.date("2026-12-15T12:00:00+00:00")!
+        XCTAssertEqual(ProfileSpaceRules.noteTime("2026-12-15T11:59:40+00:00", now: now), "Just now")
+        XCTAssertEqual(ProfileSpaceRules.noteTime("2026-12-15T11:40:00+00:00", now: now), "20 min ago")
+        XCTAssertEqual(ProfileSpaceRules.noteTime("2026-12-15T07:00:00+00:00", now: now), "5 h ago")
+    }
+
+    func testExplainsARefusedNote() {
+        XCTAssertTrue(ProfileSpaceRules.guestbookError("guestbook_rate_limit").contains("tomorrow"))
+        XCTAssertTrue(ProfileSpaceRules.guestbookError("new row violates row-level security policy").contains("Only friends"))
+    }
+
+    func testMovesABookWithinTheTopEight() {
+        XCTAssertEqual(["a", "b", "c"].moving(from: 2, to: 0), ["c", "a", "b"])
+        XCTAssertEqual(["a", "b"].moving(from: 0, to: 5), ["a", "b"])
+    }
+
+    func testGuestbookNotificationsReadAndLink() throws {
+        let json = #"{"id":"6f1f2a3b-0000-4000-8000-000000000003","kind":"guestbook","club_id":null,"data":{"actor_name":"Sam","snippet":"Read Piranesi!","profile_username":"connor","count":1,"actor_ids":["s"]},"created_at":"2026-12-15T12:00:00+00:00","updated_at":"2026-12-15T12:00:00+00:00","read_at":null}"#
+        let n = try JSONDecoder().decode(AppNotification.self, from: Data(json.utf8))
+        XCTAssertEqual(n.text().title, "Sam signed your guestbook")
+        XCTAssertEqual(n.text().body, "Read Piranesi!")
+        XCTAssertEqual(n.destination, .person("connor"))
+    }
+}

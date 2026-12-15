@@ -100,6 +100,8 @@ export function screenName(pathname: string): string {
       return second === "league" ? "League" : "Friends";
     case "people":
       return second ? "Profile" : "People";
+    case "profile":
+      return "Customize page";
     case "stats":
       return "Stats";
     case "notifications":

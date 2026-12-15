@@ -9,6 +9,7 @@ describe("usage stats", () => {
       "Club discussion",
     );
     expect(screenName("/people/connor")).toBe("Profile");
+    expect(screenName("/profile/customize")).toBe("Customize page");
     expect(screenName("/join/ABCD-1234")).toBe("Join a club");
     expect(screenName("/shelf?q=dune&status=reading")).toBe("Library");
     expect(screenName("/something-new")).toBe("Other");

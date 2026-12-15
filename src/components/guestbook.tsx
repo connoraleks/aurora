@@ -1,0 +1,124 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useState, useTransition } from "react";
+import { deleteGuestbookNoteAction, signGuestbookAction, type GuestbookState } from "@/app/(app)/people/[username]/guestbook-actions";
+import { ReportButton } from "@/components/report-button";
+import { Alert } from "@/components/ui/alert";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/field";
+import { displayText } from "@/domain/moderation";
+import { GUESTBOOK_MAX, noteTime } from "@/domain/profile-space";
+
+export interface GuestbookNoteView {
+  id: string;
+  body: string;
+  created_at: string;
+  author: { id: string; username: string; display_name: string; avatar_url: string | null } | null;
+}
+
+/** Friends write a short note on someone's page. */
+export function SignGuestbook({ profileId, firstName }: { profileId: string; firstName: string }) {
+  const [state, action, pending] = useActionState<GuestbookState, FormData>(signGuestbookAction, {});
+  const [body, setBody] = useState("");
+  // A note went up: clear the box (adjusting state while rendering, not in an effect).
+  const [seen, setSeen] = useState(state.posted);
+  if (state.posted !== seen) {
+    setSeen(state.posted);
+    setBody("");
+  }
+  return (
+    <form action={action} className="glass flex flex-col gap-3 rounded-2xl p-4">
+      <input type="hidden" name="profileId" value={profileId} />
+      <label htmlFor="guestbook-body" className="text-sm font-medium text-ink">
+        Sign {firstName}&apos;s guestbook
+      </label>
+      <Textarea
+        id="guestbook-body"
+        name="body"
+        rows={2}
+        maxLength={GUESTBOOK_MAX}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        placeholder="You HAVE to read Piranesi next…"
+      />
+      {state.error && <Alert tone="danger">{state.error}</Alert>}
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs text-ink-faint tabular-nums">
+          {body.length}/{GUESTBOOK_MAX}
+        </span>
+        <Button type="submit" size="sm" disabled={pending || !body.trim()}>
+          {pending ? "Posting…" : "Post note"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** One note, with Remove for its author and the page's owner, and Report for everyone else. */
+export function GuestbookNoteItem({
+  note,
+  viewerId,
+  ownerId,
+  filterProfanity,
+}: {
+  note: GuestbookNoteView;
+  viewerId: string;
+  ownerId: string;
+  filterProfanity: boolean;
+}) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
+  const mine = note.author?.id === viewerId;
+  const canRemove = mine || ownerId === viewerId;
+  const name = note.author?.display_name ?? "Someone";
+  return (
+    <li className="glass flex gap-3 rounded-2xl p-4">
+      {note.author ? (
+        <Link href={`/people/${note.author.username}`} className="shrink-0">
+          <Avatar name={name} src={note.author.avatar_url} />
+        </Link>
+      ) : (
+        <Avatar name={name} />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          {note.author ? (
+            <Link href={`/people/${note.author.username}`} className="font-medium text-ink hover:underline">
+              {name}
+            </Link>
+          ) : (
+            <span className="font-medium text-ink">{name}</span>
+          )}
+          <time dateTime={note.created_at} className="text-xs text-ink-faint">
+            {noteTime(note.created_at)}
+          </time>
+        </div>
+        <p className="whitespace-pre-line break-words text-ink">{displayText(note.body, filterProfanity)}</p>
+        {error && <p className="text-sm text-danger">{error}</p>}
+        <div className="-ml-3 flex flex-wrap gap-1">
+          {canRemove && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const r = await deleteGuestbookNoteAction(note.id);
+                  if (r.error) setError(r.error);
+                  else setGone(true);
+                })
+              }
+            >
+              {pending ? "Removing…" : "Remove"}
+            </Button>
+          )}
+          {!mine && <ReportButton subjectType="guestbook" subjectId={note.id} />}
+        </div>
+      </div>
+    </li>
+  );
+}

@@ -870,7 +870,7 @@ enum ShelveOutcome: Equatable {
 
 /// What a report is about.
 enum ReportSubject: String {
-    case user, comment, club, meeting, quote
+    case user, comment, club, meeting, quote, guestbook
 }
 
 enum ReportReason: String, CaseIterable, Identifiable {

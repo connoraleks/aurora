@@ -50,6 +50,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var questKind: String?
         var target: Int?
         var month: String?
+        /// Guestbook: the page's owner (the person told), for the link.
+        var profileUsername: String?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
@@ -61,6 +63,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case reason, subjectType = "subject_type", platform, source
             case metric, lengthDays = "length_days", result
             case questKind = "quest_kind", target, month
+            case profileUsername = "profile_username"
         }
     }
 
@@ -94,6 +97,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: "\(actor) sent you a friend request", body: nil)
         case "friend_accepted":
             return Text(title: "\(actor) accepted your friend request", body: nil)
+        case "guestbook":
+            if people > 1 { return Text(title: "\(actor) and \(others(people - 1)) signed your guestbook", body: nil) }
+            return Text(title: count <= 1 ? "\(actor) signed your guestbook" : "\(actor) left \(count) notes in your guestbook",
+                        body: count <= 1 ? snippet : nil)
         case "club_invite":
             return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Clubs.")
         case "reply":
@@ -153,7 +160,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             )
         case "report":
             // Only for the people who run Book Worms.
-            let about = d.subjectType == "user" ? "a person" : d.subjectType.map { "a \($0)" } ?? "something"
+            let about = d.subjectType == "user" ? "a person" : d.subjectType == "guestbook" ? "a guestbook note" : d.subjectType.map { "a \($0)" } ?? "something"
             let reasons = [
                 "spam": "Spam", "harassment": "Harassment", "hate": "Hate speech", "sexual": "Sexual content",
                 "spoilers": "Unmarked spoilers", "piracy": "Piracy", "other": "Other",
@@ -205,6 +212,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return .friends
         case "friend_accepted":
             return d.username.map { .person($0) } ?? .friends
+        case "guestbook":
+            return d.profileUsername.map { .person($0) } ?? .list
         case "club_invite":
             // You can't open the club until you've joined: the invite is on the Clubs tab.
             return .clubs
@@ -304,7 +313,7 @@ struct NotifyPrefs: Equatable {
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and canceled meetings, and a reminder the day before."),
         ("clubs", "Club news", "Votes, polls, the next club read, finished quests, and new members (for admins)."),
-        ("friends", "Friends and invites", "Friend requests, duels, invites to join a club, and when someone accepts your request."),
+        ("friends", "Friends and invites", "Friend requests, duels, invites to join a club, notes in your guestbook, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
     ]
 

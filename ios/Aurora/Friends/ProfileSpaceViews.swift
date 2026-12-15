@@ -1,0 +1,547 @@
+import SwiftUI
+
+// MARK: - On the profile
+
+/// The profile header's themed backdrop: the chosen gradient, softened toward the page at
+/// the bottom so text stays readable on Night and Paper.
+struct ThemedHeaderBackground: View {
+    let theme: PageTheme
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 28, style: .continuous)
+            .fill(theme.backdrop.gradient)
+            .opacity(scheme == .dark ? 0.5 : 0.22)
+            .overlay {
+                LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg.opacity(0.3), Theme.bg.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            }
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Theme.line, lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A section title in the page's heading font, with a short rule in its accent.
+struct PageSectionTitle: View {
+    let text: String
+    let theme: PageTheme
+    var size: CGFloat = 26
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Capsule().fill(theme.accent.color).frame(width: 5, height: size * 0.8).accessibilityHidden(true)
+            Text(text).font(theme.font.font(size)).foregroundStyle(Theme.ink)
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// "Ch. 32, do not talk to me" under the name, like an away message.
+struct StatusLineView: View {
+    let status: ProfileSpace.Status
+    let theme: PageTheme
+    let filterProfanity: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Circle().fill(theme.accent.color).frame(width: 9, height: 9).accessibilityHidden(true)
+            Text(DiscussionCopy.display(status.text, filter: filterProfanity)).italic().foregroundStyle(Theme.ink)
+            Text(ProfileSpaceRules.statusAge(setAt: status.setAt, pinned: status.pinned)).font(.caption).foregroundStyle(Theme.inkFaint)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Status: \(status.text)")
+    }
+}
+
+/// Up to eight favorite books in the owner's order, four to a row.
+struct TopEightView: View {
+    let books: [SpaceBook]
+    let isMe: Bool
+    let firstName: String
+    let theme: PageTheme
+    var onEdit: () -> Void = {}
+
+    var body: some View {
+        if !books.isEmpty || isMe {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    PageSectionTitle(text: isMe ? "Your Top 8" : "\(firstName)'s Top 8", theme: theme)
+                    Spacer()
+                    if isMe {
+                        Button(books.isEmpty ? "Pick" : "Change", action: onEdit)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                            .frame(minHeight: 44)
+                    }
+                }
+                if books.isEmpty {
+                    Text("Your eight all-time favorite books, in your order, right at the top of your page.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassPanel()
+                } else {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 4), spacing: 14) {
+                        ForEach(Array(books.enumerated()), id: \.element.id) { index, book in
+                            NavigationLink(value: BookRoute(bookId: book.id)) {
+                                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)))
+                                    .overlay(alignment: .topLeading) {
+                                        Text("\(index + 1)")
+                                            .font(.caption.weight(.bold).monospacedDigit())
+                                            .foregroundStyle(Color(UIColor.hex(0x1D1611)))
+                                            .frame(width: 24, height: 24)
+                                            .background(Circle().fill(theme.accent.color))
+                                            .offset(x: -6, y: -6)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Number \(index + 1): \(book.title)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The theme book: one cover shown big, with the owner's line about it.
+struct ThemeBookView: View {
+    let themeBook: ProfileSpace.ThemeBook
+    let isMe: Bool
+    let theme: PageTheme
+    let filterProfanity: Bool
+    var onEdit: () -> Void = {}
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 16) {
+            NavigationLink(value: BookRoute(bookId: themeBook.book.id)) {
+                BookCoverView(title: themeBook.book.title, author: themeBook.book.authors.first,
+                              url: themeBook.book.coverUrl.flatMap(URL.init(string:)), width: 92)
+            }
+            .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("THEME BOOK").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(theme.accent.color)
+                Text(themeBook.book.title).font(theme.font.font(22)).foregroundStyle(Theme.ink).lineLimit(3)
+                if !themeBook.book.authors.isEmpty {
+                    Text(themeBook.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                }
+                if let note = themeBook.note {
+                    Text("\u{201C}\(DiscussionCopy.display(note, filter: filterProfanity))\u{201D}").foregroundStyle(Theme.ink)
+                }
+                if isMe {
+                    Button("Change", action: onEdit)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .glassPanel()
+    }
+}
+
+/// Notes friends left on a page, newest first, with the sign box for friends.
+struct GuestbookSection: View {
+    let api: AuroraAPI
+    let ownerId: UUID
+    let firstName: String
+    let isMe: Bool
+    let canSign: Bool
+    let theme: PageTheme
+    @State private var notes: [GuestbookNote]?
+    @State private var me: UUID?
+    @State private var filterProfanity = true
+    @State private var draft = ""
+    @State private var posting = false
+    @State private var error: String?
+    @State private var reporting: GuestbookNote?
+    @FocusState private var writing: Bool
+
+    var body: some View {
+        Group {
+            if let notes, isMe || canSign || !notes.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    PageSectionTitle(text: ProfileSpaceRules.guestbookTitle(firstName: firstName, isMe: isMe), theme: theme)
+                    if canSign { signBox }
+                    if notes.isEmpty {
+                        Text(isMe ? "Friends can leave you notes here: a rec, a hello, a \u{201C}you HAVE to read this.\u{201D}" : "No notes yet. Be the first.")
+                            .font(.footnote).foregroundStyle(Theme.inkMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .glassPanel()
+                    }
+                    ForEach(notes) { note in row(note) }
+                }
+            }
+        }
+        .task(id: ownerId) { await load() }
+        .sheet(item: $reporting) { note in
+            ReportSheet(api: api, subject: .guestbook, subjectId: note.id, title: "Report note")
+        }
+        .errorAlert($error)
+    }
+
+    private var signBox: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Sign \(firstName)'s guestbook").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+            TextField("You HAVE to read Piranesi next\u{2026}", text: $draft, axis: .vertical)
+                .lineLimit(2 ... 5)
+                .focused($writing)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.surfaceSunken))
+                .onChange(of: draft) { _, new in
+                    if new.count > ProfileSpaceRules.guestbookMax { draft = String(new.prefix(ProfileSpaceRules.guestbookMax)) }
+                }
+            HStack {
+                Text("\(draft.count)/\(ProfileSpaceRules.guestbookMax)").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
+                Spacer()
+                Button(posting ? "Posting\u{2026}" : "Post note") { post() }
+                    .buttonStyle(.pill)
+                    .disabled(posting || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .glassPanel()
+    }
+
+    private func row(_ note: GuestbookNote) -> some View {
+        let name = note.author?.displayName ?? "Someone"
+        let mine = note.author?.id == me
+        return HStack(alignment: .top, spacing: 12) {
+            if let author = note.author {
+                NavigationLink(value: PersonRoute(username: author.username)) {
+                    AvatarImage(url: author.avatarUrl, name: name).frame(width: 36, height: 36)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name)
+            } else {
+                AvatarImage(url: nil, name: name).frame(width: 36, height: 36)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    Text(ProfileSpaceRules.noteTime(note.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+                }
+                Text(DiscussionCopy.display(note.body, filter: filterProfanity)).foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Menu {
+                if mine || isMe {
+                    Button("Remove", systemImage: "trash", role: .destructive) { remove(note) }
+                }
+                if !mine {
+                    Button("Report", systemImage: "flag") { reporting = note }
+                }
+            } label: {
+                Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("More")
+        }
+        .glassPanel(padding: 14)
+    }
+
+    private func load() async {
+        async let fresh = api.guestbook(profileId: ownerId)
+        async let profile = api.editableProfile()
+        async let id = api.currentUserId()
+        notes = (try? await fresh) ?? []
+        if let p = try? await profile { filterProfanity = p.filterProfanity }
+        me = try? await id
+    }
+
+    private func post() {
+        posting = true
+        Task {
+            await perform($error) { try await api.signGuestbook(profileId: ownerId, body: draft) }
+            if error == nil {
+                draft = ""
+                writing = false
+            }
+            posting = false
+            await load()
+        }
+    }
+
+    private func remove(_ note: GuestbookNote) {
+        Task {
+            await perform($error) { try await api.deleteGuestbookNote(note.id) }
+            await load()
+        }
+    }
+}
+
+// MARK: - Customize your page
+
+/// Status line, theme, theme book and Top 8, saved together.
+struct CustomizePageSheet: View {
+    let api: AuroraAPI
+    var onSaved: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
+    @State private var settings = MyPageSettings()
+    @State private var original = MyPageSettings()
+    @State private var library: [SpaceBook] = []
+    @State private var loaded = false
+    @State private var saving = false
+    @State private var error: String?
+    @State private var picking: Picking?
+
+    private enum Picking: String, Identifiable {
+        case themeBook, topBook
+        var id: String { rawValue }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if loaded {
+                    statusSection
+                    themeSection
+                    themeBookSection
+                    topEightSection
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.bg)
+            .navigationTitle("Customize your page")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(saving ? "Saving\u{2026}" : "Save") { save() }
+                        .disabled(!loaded || saving || settings == original)
+                }
+            }
+            .task { await load() }
+            .sheet(item: $picking) { kind in
+                LibraryBookPicker(
+                    books: library,
+                    exclude: kind == .topBook ? Set(settings.topBooks.map(\.id)) : [],
+                    title: kind == .topBook ? "Add to your Top 8" : "Pick a theme book"
+                ) { book in
+                    if kind == .topBook {
+                        if settings.topBooks.count < ProfileSpaceRules.topBooksMax { settings.topBooks.append(book) }
+                    } else {
+                        settings.themeBook = book
+                    }
+                }
+            }
+            .errorAlert($error)
+        }
+        .usageScreen("Customize page")
+    }
+
+    private var statusSection: some View {
+        Section {
+            TextField("Ch. 32 of Wind and Truth, do not talk to me", text: $settings.statusText, axis: .vertical)
+                .lineLimit(1 ... 3)
+                .onChange(of: settings.statusText) { _, new in
+                    if new.count > ProfileSpaceRules.statusMax { settings.statusText = String(new.prefix(ProfileSpaceRules.statusMax)) }
+                }
+            Toggle("Pin it so it stays", isOn: $settings.statusPinned)
+                .disabled(settings.statusText.trimmingCharacters(in: .whitespaces).isEmpty)
+        } header: {
+            Text("Status line")
+        } footer: {
+            let trimmed = settings.statusText.trimmingCharacters(in: .whitespaces)
+            let changed = trimmed != original.statusText
+            Text(trimmed.isEmpty
+                 ? "A line under your name, like an away message. It disappears after 7 days unless you pin it."
+                 : settings.statusPinned ? "Stays until you change it. \(settings.statusText.count)/\(ProfileSpaceRules.statusMax)"
+                 : "\(ProfileSpaceRules.statusUntil(setAt: changed ? nil : original.statusSetAt)). \(settings.statusText.count)/\(ProfileSpaceRules.statusMax)")
+        }
+    }
+
+    private var themeSection: some View {
+        Section {
+            // How the header will look.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("How your page looks").font(settings.theme.font.font(22)).foregroundStyle(Theme.ink)
+                HStack(spacing: 8) {
+                    Circle().fill(settings.theme.accent.color).frame(width: 9, height: 9)
+                    Text(settings.statusText.isEmpty ? "Your status line" : settings.statusText).italic().foregroundStyle(Theme.ink)
+                }
+                .font(.subheadline)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(ThemedHeaderBackground(theme: settings.theme))
+            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            .accessibilityElement(children: .combine)
+
+            choiceGrid(PageBackdrop.allCases, selected: settings.theme.backdrop, label: \.label) { b in
+                RoundedRectangle(cornerRadius: 8).fill(b.gradient).frame(height: 32)
+            } pick: { settings.theme.backdrop = $0 }
+            choiceGrid(PageAccent.allCases, selected: settings.theme.accent, label: \.label) { a in
+                Circle().fill(a.color).frame(width: 24, height: 24)
+            } pick: { settings.theme.accent = $0 }
+            choiceGrid(PageFont.allCases, selected: settings.theme.font, label: \.label) { f in
+                Text("Aa").font(f.font(20)).foregroundStyle(Theme.ink)
+            } pick: { settings.theme.font = $0 }
+        } header: {
+            Text("Theme")
+        } footer: {
+            Text("The backdrop behind your name, a color for the little touches, and the font for your headings.")
+        }
+    }
+
+    private func choiceGrid<T: Identifiable & Equatable, Swatch: View>(
+        _ items: [T], selected: T, label: KeyPath<T, String>,
+        @ViewBuilder swatch: @escaping (T) -> Swatch, pick: @escaping (T) -> Void
+    ) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
+            ForEach(items) { item in
+                Button { pick(item) } label: {
+                    VStack(spacing: 6) {
+                        swatch(item)
+                        Text(item[keyPath: label]).font(.caption).foregroundStyle(item == selected ? Theme.ink : Theme.inkMuted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 12).stroke(item == selected ? Theme.ink : Theme.line, lineWidth: item == selected ? 2 : 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item[keyPath: label])
+                .accessibilityAddTraits(item == selected ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var themeBookSection: some View {
+        Section {
+            if let book = settings.themeBook {
+                HStack(spacing: 12) {
+                    BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 48)
+                    Text(book.title).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Button("Remove", role: .destructive) { settings.themeBook = nil }
+                        .buttonStyle(.borderless)
+                }
+                TextField("I reread it every winter", text: $settings.themeNote, axis: .vertical)
+                    .lineLimit(1 ... 3)
+                    .onChange(of: settings.themeNote) { _, new in
+                        if new.count > ProfileSpaceRules.themeNoteMax { settings.themeNote = String(new.prefix(ProfileSpaceRules.themeNoteMax)) }
+                    }
+            } else {
+                Button("Pick from your library") { picking = .themeBook }
+            }
+        } header: {
+            Text("Theme book")
+        } footer: {
+            Text("One book that sums you up, shown big near the top of your page, with a line about it.")
+        }
+    }
+
+    private var topEightSection: some View {
+        Section {
+            ForEach(Array(settings.topBooks.enumerated()), id: \.element.id) { index, book in
+                HStack(spacing: 12) {
+                    Text("\(index + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.inkMuted).frame(width: 20)
+                    BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 32)
+                    Text(book.title).foregroundStyle(Theme.ink).lineLimit(2)
+                    Spacer()
+                    Menu {
+                        Button("Move up", systemImage: "arrow.up") { settings.topBooks = settings.topBooks.moving(from: index, to: index - 1) }
+                            .disabled(index == 0)
+                        Button("Move down", systemImage: "arrow.down") { settings.topBooks = settings.topBooks.moving(from: index, to: index + 1) }
+                            .disabled(index == settings.topBooks.count - 1)
+                        Button("Remove", systemImage: "trash", role: .destructive) { settings.topBooks.remove(at: index) }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Move or remove \(book.title)")
+                }
+            }
+            .onMove { settings.topBooks.move(fromOffsets: $0, toOffset: $1) }
+            .onDelete { settings.topBooks.remove(atOffsets: $0) }
+            if settings.topBooks.count < ProfileSpaceRules.topBooksMax {
+                Button("Add a book from your library") { picking = .topBook }
+            }
+        } header: {
+            Text("Top 8")
+        } footer: {
+            Text(settings.topBooks.count >= ProfileSpaceRules.topBooksMax
+                 ? "That's all eight. Remove one to swap it out."
+                 : "Up to 8 all-time favorites, in your order. People who can see your library see them.")
+        }
+    }
+
+    private func load() async {
+        async let page = api.myPageSettings()
+        async let shelf = api.shelf()
+        do {
+            let fresh = try await page
+            settings = fresh
+            original = fresh
+        } catch {
+            self.error = "Couldn't load your page. Try again."
+        }
+        let entries = (try? await shelf) ?? []
+        library = entries
+            .sorted { $0.updatedAt > $1.updatedAt }
+            .map { SpaceBook(id: $0.book.id, title: $0.book.title, authors: $0.book.authors, coverUrl: $0.ownCoverUrl ?? $0.book.coverUrl) }
+        loaded = true
+    }
+
+    private func save() {
+        saving = true
+        Task {
+            do {
+                try await api.saveMyPage(settings)
+                NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
+                onSaved()
+                dismiss()
+            } catch {
+                self.error = "Couldn't save your page. Try again."
+            }
+            saving = false
+        }
+    }
+}
+
+/// Books from your library, filtered as you type.
+struct LibraryBookPicker: View {
+    let books: [SpaceBook]
+    let exclude: Set<UUID>
+    let title: String
+    let onPick: (SpaceBook) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+                let shown = books.filter { !exclude.contains($0.id) }.filter {
+                    needle.isEmpty || $0.title.lowercased().contains(needle) || $0.authors.contains { $0.lowercased().contains(needle) }
+                }
+                if books.isEmpty {
+                    Text("Books you add to your Library show up here to pick from.").foregroundStyle(Theme.inkMuted)
+                } else if shown.isEmpty {
+                    Text("No matches in your library.").foregroundStyle(Theme.inkMuted)
+                }
+                ForEach(shown) { book in
+                    Button {
+                        onPick(book)
+                        dismiss()
+                    } label: {
+                        HStack(spacing: 12) {
+                            BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 36)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(book.title).foregroundStyle(Theme.ink).lineLimit(2)
+                                if !book.authors.isEmpty {
+                                    Text(book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $query, prompt: "Search your library")
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+}
