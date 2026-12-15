@@ -9,6 +9,7 @@ import {
   type ComicKind,
   type ComicSeries,
 } from "@/domain/comics";
+import { catalogUserAgent } from "@/lib/open-library";
 
 /**
  * Metron (https://metron.cloud), the open comic database, for single issues and their
@@ -52,7 +53,7 @@ async function getJson(path: string): Promise<unknown> {
   try {
     res = await fetch(`${BASE}${path}`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { Accept: "application/json", Authorization: auth, "User-Agent": "BookWorms/1.0 (reading app)" },
+      headers: { Accept: "application/json", Authorization: auth, "User-Agent": catalogUserAgent() },
       next: { revalidate: 86_400 },
     });
   } catch {
