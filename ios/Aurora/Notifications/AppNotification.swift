@@ -52,6 +52,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var month: String?
         /// Guestbook: the page's owner (the person told), for the link.
         var profileUsername: String?
+        /// A note at a spot: where in the book it opens.
+        var percent: Double?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
@@ -64,6 +66,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case metric, lengthDays = "length_days", result
             case questKind = "quest_kind", target, month
             case profileUsername = "profile_username"
+            case percent
         }
     }
 
@@ -101,6 +104,19 @@ struct AppNotification: Codable, Identifiable, Hashable {
             if people > 1 { return Text(title: "\(actor) and \(others(people - 1)) signed your guestbook", body: nil) }
             return Text(title: count <= 1 ? "\(actor) signed your guestbook" : "\(actor) left \(count) notes in your guestbook",
                         body: count <= 1 ? snippet : nil)
+        case "recommendation":
+            return Text(title: "\(actor) thinks you'd like \(book)", body: snippet)
+        case "recommendation_added":
+            return Text(title: "\(actor) added \(book) to their library", body: "You recommended it.")
+        case "spot_note":
+            return Text(title: "\(actor) left you a note in \(book)",
+                        body: d.percent.map { "It opens when you reach \(Int($0.rounded()))%." } ?? "It opens when you get there.")
+        case "spot_note_reached":
+            return Text(title: "You reached \(actor)'s note in \(book)", body: snippet)
+        case "buddy_invite":
+            return Text(title: "\(actor) invited you to buddy read \(book)", body: "Join to see each other's progress.")
+        case "buddy_joined":
+            return Text(title: people <= 1 ? "\(actor) joined your buddy read of \(book)" : "\(actor) and \(others(people - 1)) joined your buddy read of \(book)", body: nil)
         case "club_invite":
             return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Social.")
         case "reply":
@@ -160,7 +176,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             )
         case "report":
             // Only for the people who run Book Worms.
-            let about = d.subjectType == "user" ? "a person" : d.subjectType == "guestbook" ? "a guestbook note" : d.subjectType.map { "a \($0)" } ?? "something"
+            let about = d.subjectType == "user" ? "a person" : d.subjectType == "guestbook" ? "a guestbook note" : d.subjectType == "friend_note" ? "a note between friends" : d.subjectType.map { "a \($0)" } ?? "something"
             let reasons = [
                 "spam": "Spam", "harassment": "Harassment", "hate": "Hate speech", "sexual": "Sexual content",
                 "spoilers": "Unmarked spoilers", "piracy": "Piracy", "other": "Other",
@@ -214,6 +230,12 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return d.username.map { .person($0) } ?? .friends
         case "guestbook":
             return d.profileUsername.map { .person($0) } ?? .list
+        case "recommendation", "buddy_invite", "buddy_joined":
+            // The book to add and the buddy read to join or open are on Social's Friends half.
+            return .friends
+        case "recommendation_added", "spot_note", "spot_note_reached":
+            // The note is in the book's Friends row, under More.
+            return d.bookId.map { .book($0) } ?? .friends
         case "club_invite":
             // You can't open the club until you've joined: the invite is in Social, under Clubs.
             return .clubs
@@ -264,6 +286,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         let parts = path.split(separator: "#").first.map { $0.split(separator: "/").map(String.init) } ?? []
         switch parts.first {
         case "friends": return parts.count > 1 && parts[1].hasPrefix("league") ? .league : .friends
+        case "buddy-reads": return .friends
         case "notifications": return .list
         case "reports": return .web("reports")
         case "people": return parts.count > 1 ? .person(parts[1]) : .friends
@@ -313,7 +336,7 @@ struct NotifyPrefs: Equatable {
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and canceled meetings, and a reminder the day before."),
         ("clubs", "Club news", "Votes, polls, the next club read, finished quests, and new members (for admins)."),
-        ("friends", "Friends and invites", "Friend requests, duels, invites to join a club, notes in your guestbook, and when someone accepts your request."),
+        ("friends", "Friends and invites", "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
     ]
 

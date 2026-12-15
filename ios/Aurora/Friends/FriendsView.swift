@@ -13,6 +13,9 @@ import SwiftUI
     /// Quotes friends saved lately, one line per friend, book and day, in the same timeline.
     var quoteSaves: [QuoteFeedItem] = []
     var readingNow: [ReadingNow] = []
+    /// Buddy reads, books friends recommended, and notes waiting or just reached.
+    var inbox = FriendInbox()
+    var filterProfanity = true
     var me: UUID?
     var loaded = false
 }
@@ -198,6 +201,7 @@ struct FriendsView: View {
     /// What needs you, beside the header on a wide screen: who's reading now, requests, the league.
     @ViewBuilder private var sideCards: some View {
         if !readingNow.isEmpty { readingNowCard }
+        FriendInboxCards(api: api, inbox: data.inbox, me: me, filterProfanity: data.filterProfanity) { await loadInbox() }
         if !overview.incoming.isEmpty { requests }
         if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
     }
@@ -418,16 +422,24 @@ struct FriendsView: View {
             async let saved = api.quoteFeed(friendIds: ids)
             async let leagueTask = api.league()
             async let duelsTask = api.myDuels()
+            async let inboxTask: Void = loadInbox()
             activity = (try? await a) ?? []
             readingNow = (try? await r) ?? []
             achievements = (try? await ach) ?? []
             quoteSaves = (try? await saved) ?? []
             if let board = try? await leagueTask { league = board }
             if let mine = try? await duelsTask { duels = mine }
+            await inboxTask
         } catch {
             if !loaded { self.error = "Couldn't load your friends. Pull to try again." }
         }
         loaded = true
+    }
+
+    private func loadInbox() async {
+        async let profile = api.editableProfile()
+        data.inbox = await api.friendInbox()
+        if let p = try? await profile { data.filterProfanity = p.filterProfanity }
     }
 
     private func search() async {
@@ -605,6 +617,9 @@ extension View {
         }
         .navigationDestination(for: BookRoute.self) { route in
             BookRouteView(api: api, bookId: route.bookId)
+        }
+        .navigationDestination(for: BuddyReadRoute.self) { route in
+            BuddyReadView(api: api, id: route.id)
         }
         .navigationDestination(for: LeagueRoute.self) { route in
             LeagueView(api: api, startsOnLastWeek: route.lastWeek)

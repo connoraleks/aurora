@@ -268,6 +268,7 @@ struct BookPreviewView: View {
                     coverUrl: book.coverUrl, clubs: model.clubs
                 )
                 .id("quotes")
+                BookFriendsRow(api: api, bookId: bookId, title: book.title, filterProfanity: model.filterProfanity)
             }
         }
     }

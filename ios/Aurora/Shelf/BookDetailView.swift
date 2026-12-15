@@ -601,6 +601,13 @@ struct BookDetailView: View {
     private func moreCard(_ entry: ShelfEntry) -> some View {
         BookMoreCard {
             quotesRow(entry)
+            BookFriendsRow(
+                api: api, bookId: entry.bookId, title: entry.book.title,
+                startPercent: entry.status == "finished" ? 100 : (entry.status == "reading" || entry.progressPercent > 0 ? entry.progressPercent : nil),
+                filterProfanity: model.filterProfanity,
+                // A note may open when progress is logged (the shelf reloads then).
+                version: shelf.version
+            )
             shelvesRow(entry)
             BookMoreLinkRow(icon: "list.bullet", label: "Chapters", value: "Pages and audio") {
                 BookChaptersScreen(api: api, entry: entry)

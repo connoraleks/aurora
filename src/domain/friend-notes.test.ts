@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buddyStandings, buddySummary, friendNoteError, parseBuddyRead, parseFriendNote, parseWaitingNote, sentStatus, spotLabel, waitingLine } from "./friend-notes";
+import { buddyStandings, buddySummary, friendNoteError, friendsRowValue, parseBuddyRead, parseFriendNote, parseWaitingNote, sentStatus, spotLabel, waitingLine } from "./friend-notes";
 
 const book = { id: "b", title: "Piranesi", authors: ["Susanna Clarke"], cover_url: null };
 const sam = { id: "s", username: "sam", display_name: "Sam Lee", avatar_url: null };
@@ -55,5 +55,17 @@ describe("friends and books", () => {
     expect(friendNoteError("duplicate key value violates unique constraint \"friend_notes_one_recommendation\"")).toBe("You've already recommended this book to them.");
     expect(friendNoteError("buddy_read_full")).toBe("A buddy read holds 6 readers.");
     expect(friendNoteError("boom")).toBe("That didn't go through. Try again.");
+  });
+});
+
+
+describe("friendsRowValue", () => {
+  const none = { received: [], sent: [], waiting: [], buddyReads: [] };
+  it("leads with waiting notes, then a buddy read, then what came in and went out", () => {
+    expect(friendsRowValue(none)).toBe("Recommend or read together");
+    expect(friendsRowValue({ ...none, sent: [1, 2] })).toBe("2 sent");
+    expect(friendsRowValue({ ...none, sent: [1], received: [1] })).toBe("1 from a friend");
+    expect(friendsRowValue({ ...none, received: [1], buddyReads: [1] })).toBe("Buddy read");
+    expect(friendsRowValue({ ...none, buddyReads: [1], waiting: [1, 2] })).toBe("2 notes waiting");
   });
 });

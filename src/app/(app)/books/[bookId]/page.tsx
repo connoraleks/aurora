@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BookFriendsCard } from "@/components/friend-notes-sections";
+import { BookFriendsRow } from "@/components/friend-notes-sections";
 import { getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -81,7 +81,7 @@ const chip =
 /** What you and your friends have sent each other about this book, and buddy reads of it. */
 async function FriendsCard({ bookId, viewerId, filterProfanity }: { bookId: string; viewerId: string; filterProfanity: boolean }) {
   const notes = await getBookFriendNotes(bookId);
-  return <BookFriendsCard bookId={bookId} notes={notes} viewerId={viewerId} filterProfanity={filterProfanity} />;
+  return <BookFriendsRow bookId={bookId} notes={notes} viewerId={viewerId} filterProfanity={filterProfanity} />;
 }
 
 /**
@@ -244,12 +244,6 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             />
           </Suspense>
 
-          {me && (
-            <Suspense fallback={null}>
-              <FriendsCard bookId={book.id} viewerId={me.id} filterProfanity={filterProfanity} />
-            </Suspense>
-          )}
-
           {shelf && comic?.metron_series_id && comic.kind === "issue" && (
             <Section title="Catch up on the run">
               <CatchUpForm
@@ -286,6 +280,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                 filterProfanity={filterProfanity}
               />
             </Suspense>
+
+            {me && (
+              <Suspense fallback={<MoreRowLoading icon={MORE_ICON.friends} label="Friends" />}>
+                <FriendsCard bookId={book.id} viewerId={me.id} filterProfanity={filterProfanity} />
+              </Suspense>
+            )}
 
             {shelf && (
               <MoreRow id="shelves" icon={MORE_ICON.shelves} label="Shelves" value={onShelves.length > 0 ? onShelves.join(", ") : "Add to a shelf"}>

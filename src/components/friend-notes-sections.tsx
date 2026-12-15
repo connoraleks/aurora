@@ -4,7 +4,8 @@ import { FriendNoteItem, RecommendationCard, WaitingNoteRow } from "@/components
 import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
-import { buddySummary, type BuddyRead } from "@/domain/friend-notes";
+import { MORE_ICON, MoreRow } from "@/app/(app)/books/[bookId]/more-list";
+import { buddySummary, friendsRowValue, type BuddyRead } from "@/domain/friend-notes";
 import type { BookFriendNotes, FriendInbox } from "@/lib/friend-notes";
 
 /** One buddy read as a row: the book, who it's with, and Join / Open. */
@@ -51,21 +52,13 @@ export function BuddyReadRow({ read, viewerId, showBook = true }: { read: BuddyR
 }
 
 /**
- * A book's "From friends" card: buddy reads of it, what friends sent you about it (notes
+ * A book's "Friends" row in More: buddy reads of it, what friends sent you about it (notes
  * past your place stay locked), and what you sent. Always offers "Share with friends".
  */
-export function BookFriendsCard({ bookId, notes, viewerId, filterProfanity }: { bookId: string; notes: BookFriendNotes; viewerId: string; filterProfanity: boolean }) {
+export function BookFriendsRow({ bookId, notes, viewerId, filterProfanity }: { bookId: string; notes: BookFriendNotes; viewerId: string; filterProfanity: boolean }) {
   const empty = notes.received.length + notes.sent.length + notes.waiting.length + notes.buddyReads.length === 0;
   return (
-    <SectionCard
-      id="friends"
-      title="You and your friends"
-      aside={
-        <ButtonLink href={`/books/${bookId}/share`} size="sm" variant="secondary">
-          Share with friends
-        </ButtonLink>
-      }
-    >
+    <MoreRow id="friends" icon={MORE_ICON.friends} label="Friends" value={friendsRowValue(notes)}>
       {empty ? (
         <p className="text-sm text-ink-muted">Recommend this to a friend, leave them a note that waits at a spot in the book, or read it together.</p>
       ) : (
@@ -84,7 +77,12 @@ export function BookFriendsCard({ bookId, notes, viewerId, filterProfanity }: { 
           ))}
         </ul>
       )}
-    </SectionCard>
+      <div>
+        <ButtonLink href={`/books/${bookId}/share`} size="sm" variant="secondary">
+          Share with friends
+        </ButtonLink>
+      </div>
+    </MoreRow>
   );
 }
 

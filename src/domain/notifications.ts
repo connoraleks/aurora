@@ -208,7 +208,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
   const clubPath = n.club_id ? `/clubs/${n.club_id}` : "/clubs";
   const snippet = d.snippet ? displayText(d.snippet, filter) : null;
   const discussionPath = d.club_book_id ? `${clubPath}/books/${d.club_book_id}` : clubPath;
-  // Notes and recommendations from friends live in the book page's "From friends" section.
+  // Notes and recommendations from friends live in the book page's "Friends" row in More.
   const bookPath = d.book_id ? `/books/${d.book_id}#friends` : "/friends";
   const buddyPath = n.subject_id ? `/buddy-reads/${n.subject_id}` : "/friends";
   const commentPath = d.comment_id ? `${discussionPath}#comment-${d.comment_id}` : discussionPath;

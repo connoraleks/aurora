@@ -192,3 +192,12 @@ export function friendNoteError(message: string): string {
   if (message.includes("no invitation") || message.includes("not in that buddy read")) return "That buddy read isn't open to you anymore.";
   return "That didn't go through. Try again.";
 }
+
+/** The short answer on a book's "Friends" row in More. Mirrors FriendNoteCopy.rowValue. */
+export function friendsRowValue(n: { received: unknown[]; sent: unknown[]; waiting: unknown[]; buddyReads: unknown[] }): string {
+  if (n.waiting.length > 0) return n.waiting.length === 1 ? "1 note waiting" : `${n.waiting.length} notes waiting`;
+  if (n.buddyReads.length > 0) return "Buddy read";
+  if (n.received.length > 0) return n.received.length === 1 ? "1 from a friend" : `${n.received.length} from friends`;
+  if (n.sent.length > 0) return `${n.sent.length} sent`;
+  return "Recommend or read together";
+}
