@@ -17,7 +17,7 @@ import UIKit
 /// gesture recognizers and calls in here; any page turn that isn't the selection's own
 /// clears it.
 @MainActor
-final class TextSelectionController: NSObject, UIEditMenuInteractionDelegate {
+final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionDelegate {
     struct Selection: Equatable {
         var chapter: Int
         /// Rendered offsets in the chapter's text.
