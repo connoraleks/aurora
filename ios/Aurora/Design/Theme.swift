@@ -234,12 +234,8 @@ struct PillButtonStyle: ButtonStyle {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        text(configuration.label)
             .font(.body.weight(.semibold))
-            // At accessibility sizes a label wraps rather than being cut ("Add the fr…").
-            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-            .multilineTextAlignment(.center)
-            .minimumScaleFactor(0.75) // shrink a little before truncating ("Log progr…") at large sizes
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.vertical, 13)
             .padding(.horizontal, 22)
@@ -250,6 +246,23 @@ struct PillButtonStyle: ButtonStyle {
             .overlay { if kind == .secondary { Capsule().stroke(Theme.line) } }
             .opacity(configuration.isPressed ? 0.85 : (isEnabled ? 1 : 0.5))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
+    }
+
+    @ViewBuilder
+    private func text(_ label: Configuration.Label) -> some View {
+        if typeSize.isAccessibilitySize {
+            // One line if it fits; then one line at the second accessibility size; only then
+            // wrapped, so a long label is never cut ("Add the fr…") and a short one stays whole.
+            ViewThatFits(in: .horizontal) {
+                label.lineLimit(1)
+                label.lineLimit(1).dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                label.lineLimit(3).multilineTextAlignment(.center)
+            }
+        } else {
+            label
+                .lineLimit(1)
+                .minimumScaleFactor(0.75) // shrink a little before truncating ("Log progr…") at large sizes
+        }
     }
 }
 
