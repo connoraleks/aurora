@@ -44,6 +44,10 @@ struct CurlLighting: Equatable {
             backLift = 0
             shadow = 0.6
             seeThrough = 0.16
+            #if DEBUG
+            // `-curlBackLift 0.08`: tries a paper tone on the turning page's back.
+            backLift = UserDefaults.standard.float(forKey: "curlBackLift")
+            #endif
         } else {
             sheen = 0.16
             shade = 0.35

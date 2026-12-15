@@ -23,7 +23,7 @@ struct CurlUniforms {
     float direction;     // +1, or -1 when mirrored
     float seeThrough;    // > 0: the back is blank paper showing the front through it this much
     float shade;         // how much the bend darkens as it turns from the light
-    float backLift;      // added to the back of the sheet (lifts it off a black page)
+    float backLift;      // paper tone added to the back of the sheet while it turns
     float shadow;        // the shadow the turning page casts on the page beneath
     float shadowWidth;   // points
 };
@@ -130,13 +130,15 @@ fragment float4 sheetFragment(SheetOut in [[stage_in]],
     } else {
         color = back.sample(pages, backUV);
     }
+    // A paper tone on the back, so the turning page can be told from a black page beneath
+    // it. It comes and goes with the bend, so a page at rest is exactly as drawn.
+    if (!isFront) color.rgb += u.backLift * clamp(u.radius / 12.0, 0.0, 1.0);
 
     // Light from the top left, in front of the page. A flat page is exactly as drawn; the
     // bend darkens as it turns away from the light. Multiplying keeps a black page black.
     float3 light = normalize(float3(-0.35, -0.45, 1.0));
     float lit = clamp(max(dot(n, light), 0.0) / light.z, 0.0, 1.0);
     float3 rgb = color.rgb * mix(1.0, lit, u.shade);
-    if (!isFront) rgb += u.backLift;
 
     // The part still lying flat, under the edge of the part that has turned over.
     float2 p = in.uv * u.sheetSize;
