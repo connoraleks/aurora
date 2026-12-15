@@ -8,9 +8,10 @@
  */
 
 /** Set once the TelemetryDeck app exists. Empty = nothing is ever sent. */
-export const TELEMETRYDECK_APP_ID = "";
+export const TELEMETRYDECK_APP_ID = "7E263679-739B-4B85-B3D4-3ADC5F8C6D26";
 
-export const TELEMETRYDECK_URL = "https://nom.telemetrydeck.com/v2/";
+/** The organization's namespace endpoint (org namespace com.bookworms). */
+export const TELEMETRYDECK_URL = "https://nom.telemetrydeck.com/v2/namespace/com.bookworms/";
 
 /** Salt for the account-id hash. Changing it makes every person look new. */
 export const USAGE_STATS_SALT = "bookworms-usage-v1";
