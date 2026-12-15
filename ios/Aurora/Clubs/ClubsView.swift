@@ -242,6 +242,7 @@ struct JoinClubSheet: View {
             }
             .ambientBackground()
             .navigationTitle("Join a club")
+            .usageScreen("Join a club")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .task(id: code) { await check() }

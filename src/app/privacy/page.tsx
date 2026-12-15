@@ -71,12 +71,13 @@ export default function PrivacyPage() {
 
       <Section title="Usage stats">
         To learn which parts of the app are hard to use, the app counts anonymous events such as &ldquo;a screen was
-        opened&rdquo;, &ldquo;progress was logged&rdquo; or &ldquo;a club was joined&rdquo;, with the platform and
-        app version. Each event carries a one-way scrambled code instead of your account, so we can tell how many
+        opened&rdquo;, &ldquo;progress was logged&rdquo; or &ldquo;a club was joined&rdquo;, with the platform,
+        app version and a few facts about the device (its screen layout, light or dark theme, text size, model and
+        system version). Each event carries a one-way scrambled code instead of your account, so we can tell how many
         people did something but not who. Never your name, email, books, clubs or anything you type. The counts go
         to TelemetryDeck and are not used for ads or shared with anyone else. You can switch them off in{" "}
-        <Link href="/settings#feedback" className="underline underline-offset-4">Settings → Help improve Book Worms</Link>{" "}
-        (and in the iPhone app&rsquo;s Settings).
+        <Link href="/settings#feedback" className="underline underline-offset-4">Settings → Help improve Book Worms</Link>
+        , on the website or in the iPhone app: one switch covers both.
       </Section>
 
       <Section title="Services we use">

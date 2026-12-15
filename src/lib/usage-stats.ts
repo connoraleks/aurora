@@ -5,13 +5,21 @@ import { after } from "next/server";
 import {
   TELEMETRYDECK_APP_ID,
   TELEMETRYDECK_URL,
+  USAGE_CONTEXT_COOKIE,
+  USAGE_EXCLUDED_USERS,
   USAGE_STATS_OPT_OUT,
   USAGE_STATS_SALT,
   buildSignal,
+  decodeUsageContext,
+  type PayloadArgs,
   type UsageEvent,
-  type UsagePayload,
+  type UsagePayloads,
 } from "@/domain/usage-stats";
 import { getViewer } from "@/lib/supabase/server";
+import packageJson from "../../package.json";
+
+/** The website's version, sent with every signal (the iPhone app sends its own). */
+export const WEB_VERSION: string = packageJson.version;
 
 /** The TelemetryDeck app id (env overrides the constant, e.g. for a test app). Empty = off. */
 export function usageStatsAppId(): string {
@@ -23,7 +31,16 @@ export function hashUser(userId: string): string {
   return createHash("sha256").update(`${USAGE_STATS_SALT}:${userId}`).digest("hex");
 }
 
-/** Whether this browser has switched usage stats off in Settings. */
+/** Accounts that never send (the App Review demo account), by hash. */
+export function usageExcluded(clientUser: string): boolean {
+  return USAGE_EXCLUDED_USERS.includes(clientUser);
+}
+
+/**
+ * Whether this browser has usage stats switched off. The switch itself is saved on the account
+ * (`user_settings.share_usage_stats`); the signed-in layout copies it into this cookie on every
+ * page, so a server action can check it without another trip to the database.
+ */
 export async function usageStatsOff(): Promise<boolean> {
   return (await cookies()).get(USAGE_STATS_OPT_OUT)?.value === "off";
 }
@@ -32,19 +49,24 @@ export async function usageStatsOff(): Promise<boolean> {
  * Count something the signed-in reader did (a server action finished). Sent after the
  * response, never slows the page, and a failure is ignored. Call it before any redirect().
  */
-export async function trackUsage(type: UsageEvent, payload?: UsagePayload): Promise<void> {
+export async function trackUsage<E extends UsageEvent>(type: E, ...payload: PayloadArgs<E>): Promise<void> {
   const appID = usageStatsAppId();
   if (!appID) return;
-  if (await usageStatsOff()) return;
+  const jar = await cookies();
+  if (jar.get(USAGE_STATS_OPT_OUT)?.value === "off") return;
   const viewer = await getViewer();
   if (!viewer) return;
+  const clientUser = hashUser(viewer.id);
+  if (usageExcluded(clientUser)) return;
   const signal = buildSignal({
     appID,
-    clientUser: hashUser(viewer.id),
+    clientUser,
     type,
     platform: "web",
+    appVersion: WEB_VERSION,
+    context: decodeUsageContext(jar.get(USAGE_CONTEXT_COOKIE)?.value),
     testMode: process.env.VERCEL_ENV !== "production",
-    payload,
+    payload: payload[0] as UsagePayloads[E] | undefined,
   });
   after(async () => {
     try {

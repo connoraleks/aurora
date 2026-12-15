@@ -136,7 +136,9 @@ extension AuroraAPI {
         totalPages: Int? = nil,
         totalSeconds: Int? = nil,
         chapter: String? = nil,
-        note: String? = nil
+        note: String? = nil,
+        mode: UsageStats.ProgressMode,
+        via: UsageStats.ProgressVia
     ) async throws {
         struct ShelfUpdate: Encodable {
             let format: String
@@ -183,6 +185,6 @@ extension AuroraAPI {
                 source: "manual"
             ))
             .execute()
-        UsageStats.send(.progressLogged, ["Progress.format": format, "Progress.finished": String(percent >= 100)])
+        UsageStats.progressLogged(format: format, mode: mode, via: via, finished: percent >= 100)
     }
 }

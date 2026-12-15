@@ -824,6 +824,7 @@ struct StorySoFarSheet: View {
             }
             .ambientBackground()
             .navigationTitle("The Story So Far")
+            .usageScreen("Story so far")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

@@ -25,6 +25,8 @@ export interface UserSettings {
   friend_requests_from: (typeof FRIEND_REQUESTS)[number];
   /** Friends see a green ring on your photo while your book is open in the app. */
   show_reading_now: boolean;
+  /** Anonymous usage stats (Settings → Help improve Book Worms). One switch for every device. */
+  share_usage_stats: boolean;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -37,10 +39,11 @@ export const DEFAULT_SETTINGS: UserSettings = {
   shelf_visibility: "friends_and_clubs",
   friend_requests_from: "everyone",
   show_reading_now: true,
+  share_usage_stats: true,
 };
 
 export const SETTINGS_COLUMNS =
-  "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now";
+  "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats";
 
 export const LABELS = {
   theme: { night: "Night", paper: "Paper", system: "Match device" },

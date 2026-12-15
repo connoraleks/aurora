@@ -21,6 +21,8 @@ enum AppearancePrefs {
         defaults.set(settings.theme, forKey: themeKey)
         defaults.set(settings.backdropStyle, forKey: backdropStyleKey)
         defaults.set(settings.backdropIntensity, forKey: backdropIntensityKey)
+        // Not appearance, but the same job: the account's usage-stats switch, kept on the device.
+        UsageStats.mirrorAccountSwitch(on: settings.shareUsageStats)
     }
 
     /// Sets the theme on every window, so sheets that are already open (Settings, your

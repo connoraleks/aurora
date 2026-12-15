@@ -127,7 +127,7 @@ struct ClubView: View {
             ReportSheet(api: api, subject: .club, subjectId: clubId, title: "Report club")
         }
         .sheet(item: $logging) { entry in
-            LogProgressSheet(api: api, entry: entry) {
+            LogProgressSheet(api: api, entry: entry, via: .club) {
                 await shelf.refresh()
                 await load()
             }
@@ -268,7 +268,7 @@ struct ClubView: View {
             Button("Log progress") { logging = mine }
                 .buttonStyle(.smallPill)
         } else {
-            Button("Start reading") { act { try await api.shelve(bookId: current.bookId); await shelf.refresh() } }
+            Button("Start reading") { act { try await api.shelve(bookId: current.bookId, via: .club); await shelf.refresh() } }
                 .buttonStyle(.smallPill)
         }
         if club.myRole.isAdmin {

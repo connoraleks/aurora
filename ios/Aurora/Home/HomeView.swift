@@ -145,7 +145,7 @@ struct HomeView: View {
                 ImportBooksView(api: api) { await shelf.refresh() }
             }
             .sheet(item: $logging) { entry in
-                LogProgressSheet(api: api, entry: entry) { await shelf.refresh() }
+                LogProgressSheet(api: api, entry: entry, via: .home) { await shelf.refresh() }
             }
             .fullScreenCover(item: $openBook) { book in
                 OpenBookView(book: book, library: library, sessions: sessions, api: api)

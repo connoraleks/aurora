@@ -58,6 +58,8 @@ struct ComicReaderView: View {
                 }
             }
         }
+        .usageScreen("Reader")
+        .onAppear { UsageStats.readerOpened(.comic) }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
             model.setViewSize(size)
             viewHeight = size.height

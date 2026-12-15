@@ -45,3 +45,18 @@ iPhone build number, device model and text size. `BookWorms.platform` and the iO
 1. Fix what's inconsistent (Book.added, Progress.logged, Club.joined, screen names, daily cap, context).
 2. Add the five new events.
 3. Account-level opt-out, demo-account exclusion, parity test, docs.
+
+---
+
+## As built (2026-12-15, approved by Connor: "Build the full plan")
+
+Everything above is implemented in one pull request, web + iPhone. Where the build differs from the proposal:
+
+- `Book.via` has no `preview` value: the iPhone's book preview is the website's book page, so both send `book page`. New value `file` (iPhone only): a file on the phone tied to a book that wasn't on the list yet.
+- `Progress.mode: finished` is the "Finished it today" button on both platforms (the website now sends it too).
+- `Error.shown` covers the website's red alerts and the iPhone's error alerts (`errorAlert`). Errors the iPhone shows as inline text in a sheet are not counted yet.
+- The account switch is read with the other settings but saved on its own on iPhone, so a phone that hasn't heard it was turned off elsewhere can't turn it back on by saving another setting. A device that had the old per-device switch off hands that to the account once, instead of being switched back on.
+- Screen names only one platform has: website only `Landing`, `Sign in` (never sent: signed out), `People`, `Reports inbox`; iPhone only `Reader`, `Story so far`. On iPhone, Discover is a mode of the Library and counts as `Discover` when opened.
+- iPhone retry: signals that fail for lack of a connection wait in memory (at most 20) and go out with the next signal; they are dropped on quit, on sign-out and when the switch goes off.
+
+Where the code lives: `.telemetry/instrument.md`.

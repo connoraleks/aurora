@@ -111,6 +111,7 @@ struct MeetingsView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Meetings")
+        .usageScreen("Club meetings")
         .floatingNavigationBar()
         .toolbar {
             if club?.myRole.isAdmin == true {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
+import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { normalizeInviteCode } from "@/domain/invites";
@@ -59,6 +60,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
+      {viewer && <UsageStatsMount />}
       <div className="flex w-full max-w-sm flex-col gap-8">
         <Wordmark />
         <Card>

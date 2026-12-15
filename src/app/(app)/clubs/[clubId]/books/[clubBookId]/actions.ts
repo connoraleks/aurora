@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { REACTIONS } from "@/domain/discussion";
 import { createClient } from "@/lib/supabase/server";
+import { trackUsage } from "@/lib/usage-stats";
 
 export interface CommentFormState {
   error?: string;
@@ -48,6 +49,7 @@ export async function postCommentAction(_prev: CommentFormState, formData: FormD
   });
   if (error) return { error: "Couldn't post that. Are you still in this club?" };
   revalidatePath(path(p.clubId, p.clubBookId));
+  await trackUsage("Discussion.posted", { "Discussion.kind": p.parentId ? "reply" : "comment" });
   return { posted: Date.now() };
 }
 

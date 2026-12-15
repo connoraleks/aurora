@@ -217,6 +217,7 @@ struct NotificationsView: View {
         .scrollContentBackground(.hidden)
         .ambientBackground()
         .navigationTitle("Notifications")
+        .usageScreen("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !unread.isEmpty {

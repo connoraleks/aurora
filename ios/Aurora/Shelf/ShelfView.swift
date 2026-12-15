@@ -125,7 +125,7 @@ struct ShelfView: View {
                     .pickerStyle(.segmented)
                     .frame(maxWidth: 480)
                     if mode == .discover {
-                        DiscoverSection(api: api).id(discoverID)
+                        DiscoverSection(api: api).id(discoverID).usageScreen("Discover")
                     } else if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {
                         emptyState
                     } else {

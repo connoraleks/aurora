@@ -6,6 +6,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { comicLabel, type ComicIssue, type ComicSeries } from "@/domain/comics";
+import { useNoResultsSignal } from "@/lib/usage-client";
 import { addBookAction, type FormState } from "../actions";
 import { PlacementFields } from "./book-search";
 
@@ -54,6 +55,7 @@ export function ComicSearch({ clubId, roundId }: { clubId?: string; roundId?: st
 
   const active = query.trim().length >= 2;
   const shown = active ? status : "idle";
+  useNoResultsSignal("comic", shown === "done" && found.series.length === 0 && found.issues.length === 0);
 
   return (
     <div className="flex flex-col gap-6">

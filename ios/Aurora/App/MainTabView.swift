@@ -82,10 +82,8 @@ struct MainTabView: View {
         .achievementUnlocks(api: api, trigger: shelf.version)
         // Once after an update with new features (the list comes from the website).
         .whatsNewOnUpdate(api: api)
-        // Pick up appearance changed on the website (theme, background).
-        .task {
-            if let settings = try? await api.accountSettings() { AppearancePrefs.store(settings) }
-        }
+        // Pick up settings changed on the website (theme, background, usage-stats switch).
+        .task { await api.syncDeviceSettings() }
         // Progress logged as an audiobook or paper copy moves the in-app book along too.
         .onChange(of: shelf.version) { _, _ in
             library.noteShelfProgress(shelf.entries)

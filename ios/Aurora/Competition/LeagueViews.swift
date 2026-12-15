@@ -66,6 +66,7 @@ struct LeagueView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("League and duels")
+        .usageScreen("League")
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
         .task {

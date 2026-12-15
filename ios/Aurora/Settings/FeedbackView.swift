@@ -93,6 +93,6 @@ extension AuroraAPI {
             .from("feedback")
             .insert(New(body: String(body.prefix(FeedbackView.maxLength)), platform: "ios", screen: screen, app_version: version, device: device), returning: .minimal)
             .execute()
-        UsageStats.send(.feedbackSent)
+        UsageStats.feedbackSent()
     }
 }

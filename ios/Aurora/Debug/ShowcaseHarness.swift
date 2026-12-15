@@ -111,7 +111,7 @@ struct ShowcaseRoot: View {
         }
         // The log sheet on the audiobook, as Home's "Log progress" opens it.
         .sheet(item: $logEntry) { entry in
-            LogProgressSheet(api: AuroraAPI(client: client), entry: entry) {}
+            LogProgressSheet(api: AuroraAPI(client: client), entry: entry, via: .other) {}
         }
         .task {
             // Timing marks from the app (Perf.mark) go to the log beside the requests.

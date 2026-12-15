@@ -1,10 +1,10 @@
 meta:
   product: "Book Worms"
-  version: "1.0.0"
+  version: "1.1.0"
   created: 2026-12-15
   updated: 2026-12-15
   owner: "Connor"
-  status: proposed   # becomes "approved" when Connor OKs it
+  status: implemented   # approved by Connor 2026-12-15 ("Build the full plan"); built in the same pull request
   destinations: [telemetrydeck]
   platforms: [web, ios]
   naming: "Object.action (UpperCamel object, lowercase past-tense action); properties Object.attribute; shared context BookWorms.attribute. Unchanged from today: it matches TelemetryDeck's own naming guide and there is no data worth migrating."
@@ -87,7 +87,7 @@ context:   # sent on every signal, both platforms unless noted
     notes: "web: from window width; iPhone: from size class and fold state"
   - name: BookWorms.theme
     type: string
-    enum: [night, paper]
+    enum: [night, paper, system]
     required: true
   - name: BookWorms.accountAge
     type: string
@@ -137,11 +137,11 @@ events:
     properties:
       - name: Book.status
         type: string
-        enum: [want_to_read, reading, finished]
+        enum: [want_to_read, reading, finished, did_not_finish]
         required: true
       - name: Book.via
         type: string
-        enum: [search, book page, discover, club, preview, series, other]
+        enum: [search, book page, discover, club, series, file, other]   # file = iPhone: a file on the phone tied to a book not yet on the list
         required: true
       - name: Book.kind
         type: string
@@ -226,7 +226,7 @@ events:
     properties:
       - name: Store.name
         type: string
-        enum: "the store keys in src/domain/get-a-copy.ts (kindle, audible, libby, ...)"
+        enum: [standard_ebooks, gutenberg, librivox, bookshop, kobo, ebooks_com, libro_fm, kindle, audible, apple_books, other]
         required: true
     expected_frequency: low
     answers: [Q5]

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { GENRES } from "@/domain/genres";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { trackUsage } from "@/lib/usage-stats";
 
 const GENRE_SLUGS = GENRES.map((g) => g.slug) as [string, ...string[]];
 
@@ -63,15 +64,17 @@ export async function wantToReadAction(formData: FormData) {
   if (!bookId) return;
   const supabase = await createClient();
   const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
-  await supabase
+  const { data: added } = await supabase
     .from("user_books")
     .upsert(
       { book_id: bookId, status: "want_to_read", total_pages: book?.page_count ?? null },
       { onConflict: "user_id,book_id", ignoreDuplicates: true },
-    );
+    )
+    .select("id");
   revalidatePath("/shelf/discover");
   revalidatePath("/shelf");
   revalidatePath("/home");
+  if (added?.length) await trackUsage("Book.added", { "Book.status": "want_to_read", "Book.via": "discover", "Book.kind": "book" });
 }
 
 const dismissSchema = z.object({
@@ -138,12 +141,13 @@ export async function alreadyReadAction(formData: FormData) {
   const supabase = await createClient();
   const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
   // Shelved first, then finished through finish_book_earlier like every other past read.
-  await supabase
+  const { data: added } = await supabase
     .from("user_books")
     .upsert(
       { book_id: bookId, status: "want_to_read", total_pages: book?.page_count ?? null },
       { onConflict: "user_id,book_id", ignoreDuplicates: true },
-    );
+    )
+    .select("id");
   const { data: shelf } = await supabase
     .from("user_books")
     .select("id, status")
@@ -156,6 +160,7 @@ export async function alreadyReadAction(formData: FormData) {
   revalidatePath("/shelf/discover");
   revalidatePath("/shelf");
   revalidatePath("/home");
+  if (added?.length) await trackUsage("Book.added", { "Book.status": "finished", "Book.via": "discover", "Book.kind": "book" });
   redirect(`/books/${bookId}?rate=1#review`);
 }
 

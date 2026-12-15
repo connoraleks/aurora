@@ -27,6 +27,7 @@ struct FriendsView: View {
     var body: some View {
         screenBody
             .usageScreen("Friends")
+            .usageNoResults(.people, when: query.trimmingCharacters(in: .whitespaces).count >= 2 && !searching && results.isEmpty)
             .popsToRoot(on: .friends, path: $path)
     }
 

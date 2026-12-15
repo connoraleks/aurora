@@ -1270,6 +1270,7 @@ extension AuroraAPI {
         if accepted.isEmpty {
             struct New: Encodable { let addressee_id: UUID }
             try await client.from("friendships").insert(New(addressee_id: userId), returning: .minimal).execute()
+            UsageStats.friendRequested()
         }
     }
 
@@ -1444,10 +1445,12 @@ extension AuroraAPI {
             let p_description: String?
         }
         let desc = description?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return try await client
+        let id: UUID = try await client
             .rpc("create_club", params: Params(p_name: name.trimmingCharacters(in: .whitespacesAndNewlines), p_description: desc?.isEmpty == false ? desc : nil))
             .execute()
             .value
+        UsageStats.clubJoined(.created)
+        return id
     }
 
     struct InvitePreview: Decodable {
@@ -1472,7 +1475,7 @@ extension AuroraAPI {
     func redeemInvite(code: String) async throws -> UUID {
         struct Params: Encodable { let p_code: String }
         let clubId: UUID = try await client.rpc("redeem_club_invite", params: Params(p_code: code)).execute().value
-        UsageStats.send(.clubJoined, ["Club.via": "invite link"])
+        UsageStats.clubJoined(.inviteLink)
         return clubId
     }
 
@@ -1691,14 +1694,14 @@ extension AuroraAPI {
 
     /// Puts a book on the reader's own shelf (want to read, reading or finished today). A book
     /// that's already there moves to the chosen status instead of nothing happening.
-    func shelve(candidate: BookCandidate, status: String) async throws -> ShelveOutcome {
+    func shelve(candidate: BookCandidate, status: String, via: UsageStats.BookVia = .search) async throws -> ShelveOutcome {
         let bookId = try await upsertBook(candidate)
-        return try await place(bookId: bookId, status: status, pages: candidate.pageCount)
+        return try await place(bookId: bookId, status: status, pages: candidate.pageCount, via: via)
     }
 
     /// Adds a book with this status, or moves it there when it's already on the shelf (Read to
     /// Reading now is a re-read). Says which, so the screen can tell the reader.
-    func place(bookId: UUID, status: String, pages: Int? = nil) async throws -> ShelveOutcome {
+    func place(bookId: UUID, status: String, pages: Int? = nil, via: UsageStats.BookVia = .search) async throws -> ShelveOutcome {
         struct Existing: Decodable { let id: UUID; let status: String }
         let userId = try await currentUserId()
         let existing: [Existing] = try await client
@@ -1710,8 +1713,7 @@ extension AuroraAPI {
             .execute()
             .value
         guard let entry = existing.first else {
-            try await shelve(bookId: bookId, status: status, pages: pages)
-            UsageStats.send(.bookAdded, ["Book.status": status])
+            try await shelve(bookId: bookId, status: status, pages: pages, via: via)
             return .added(bookId)
         }
         if entry.status == status { return .alreadyThere(bookId, status: status) }
@@ -1726,10 +1728,10 @@ extension AuroraAPI {
     /// "Already read": shelves a book read before it was added, finished on `day` (YYYY-MM-DD)
     /// or on a date the reader doesn't remember (nil), with an optional rating (1–10). Like
     /// every past read it logs no progress, so it adds no reading time or streak days.
-    func shelveAsRead(bookId: UUID, finishedOn day: String?, rating: Int?) async throws {
+    func shelveAsRead(bookId: UUID, finishedOn day: String?, rating: Int?, via: UsageStats.BookVia = .bookPage) async throws {
         // Want-to-read first, so the finish goes through finish_book_earlier like the web
         // (straight to "finished" would stamp today's date).
-        try await shelve(bookId: bookId, status: "want_to_read")
+        try await shelve(bookId: bookId, status: "want_to_read", via: via, countedAs: "finished")
         struct Row: Decodable { let id: UUID }
         let userId = try await currentUserId()
         let row: Row = try await client
@@ -1752,8 +1754,10 @@ extension AuroraAPI {
     }
 
     /// Puts a catalog book on the reader's shelf if it isn't there yet. Returns the book id.
+    /// A book that's new to the shelf counts as Book.added: `via` says where it was added from,
+    /// `countedAs` the status it ends up with when that isn't `status` (an already-read book).
     @discardableResult
-    func shelve(bookId: UUID, status: String = "reading", pages: Int? = nil) async throws -> UUID {
+    func shelve(bookId: UUID, status: String = "reading", pages: Int? = nil, via: UsageStats.BookVia, countedAs: String? = nil) async throws -> UUID {
         struct Row: Encodable {
             let book_id: UUID
             let status: String
@@ -1772,11 +1776,21 @@ extension AuroraAPI {
         }
         let today = DateFormatting.day.string(from: Date())
         let finished = status == "finished"
-        try await client
+        // Only a row that was really added comes back (a book already there is left alone).
+        struct Added: Decodable {
+            struct Book: Decodable { let comic_kind: String? }
+            let book: Book?
+        }
+        let added: [Added] = try await client
             .from("user_books")
             .upsert(Row(book_id: bookId, status: status, total_pages: pages, progress_percent: finished ? 100 : nil, finished_on: finished ? today : nil),
-                    onConflict: "user_id,book_id", returning: .minimal, ignoreDuplicates: true)
+                    onConflict: "user_id,book_id", ignoreDuplicates: true)
+            .select("book:books(comic_kind)")
             .execute()
+            .value
+        if let row = added.first {
+            UsageStats.bookAdded(status: countedAs ?? status, via: via, comic: row.book?.comic_kind != nil)
+        }
         return bookId
     }
 
@@ -1884,6 +1898,7 @@ extension AuroraAPI {
         } catch {
             throw SocialError.message("Couldn't post that. Are you still in this club?")
         }
+        UsageStats.discussionPosted(reply: parentId != nil)
     }
 
     func editComment(_ id: UUID, body: String) async throws {

@@ -81,7 +81,7 @@ final class BookActions {
 
     func finishToday(_ entry: ShelfEntry) {
         Task {
-            await perform(binding(\.error)) { try await self.api.finishToday(entry) }
+            await perform(binding(\.error)) { try await self.api.finishToday(entry, via: .other) }
             if error == nil {
                 Haptics.success()
                 show("Finished. Nice one!")
@@ -259,7 +259,7 @@ private struct BookActionsHost: ViewModifier {
             .sheet(item: $actions.sheet) { sheet in
                 switch sheet {
                 case .log(let entry):
-                    LogProgressSheet(api: actions.api, entry: entry) { await shelf.refresh() }
+                    LogProgressSheet(api: actions.api, entry: entry, via: .other) { await shelf.refresh() }
                 case .finishDate(let entry):
                     FinishDateSheet(api: actions.api, entry: entry) { await shelf.refresh() }
                 case .finishOn(let entry, let day):
