@@ -13,6 +13,8 @@ struct HomeView: View {
     @State private var brandContentHeight: CGFloat = 42
     @State private var openBook: LocalBook?
     @State private var path = NavigationPath()
+    /// The gear by the bell: Settings, as from the You tab.
+    @State private var showsSettings = false
     @State private var readingNow: [ReadingNow] = []
     @State private var cheers: [CheerReceived] = []
     /// The achievement you're closest to, for the "Almost there" card.
@@ -45,6 +47,7 @@ struct HomeView: View {
         screenBody
             .usageScreen("Home")
             .popsToRoot(on: .home, path: $path)
+            .settingsSheet(isPresented: $showsSettings, api: api)
     }
 
     @ViewBuilder private var screenBody: some View {
@@ -355,8 +358,12 @@ struct HomeView: View {
             Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).lineLimit(1)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { brandContentHeight = $0 }
             Spacer()
-            // Your profile and account are the You tab now, so there's no photo button here.
-            NotificationBell { path.append(HomeRoute.notifications) }
+            // Your profile is the You tab, so there's no photo button here; the gear opens
+            // Settings, as on Library and Social.
+            HStack(spacing: 0) {
+                NotificationBell { path.append(HomeRoute.notifications) }
+                SettingsGearButton { showsSettings = true }
+            }
         }
         .frame(height: 42)
         .foregroundStyle(Theme.ink)

@@ -11,6 +11,7 @@ import { backdropScale } from "@/domain/settings";
 import { getMyProfile, getMySettings } from "@/lib/data";
 import { NotificationBadgesProvider, NotificationBell } from "@/components/notification-badges";
 import { getNotificationBadges, getNotifySettings } from "@/lib/notifications";
+import { SettingsLink } from "@/components/settings-link";
 import { StickyHeader } from "@/components/sticky-header";
 import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { NavLinks } from "./nav-links";
@@ -46,8 +47,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </nav>
           {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
           <div className="col-start-3 flex items-center justify-end gap-1">
-            {/* Your profile and account are the You tab; no photo button up here. */}
+            {/* Your profile is the You tab; the gear is a quick way into Settings from anywhere. */}
             <NotificationBell />
+            <SettingsLink />
             <AccountThemeButton />
           </div>
         </div>

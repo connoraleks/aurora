@@ -37,6 +37,8 @@ struct ShelfView: View {
     @State private var openBook: LocalBook?
     @State private var linkingBook: LocalBook?
     @State private var newShelf = false
+    /// The gear at the top right: Settings, as from the You tab.
+    @State private var showsSettings = false
     @State private var editingShelf: ShelfCollection?
     @State private var confirmDelete = false
     @State private var error: String?
@@ -113,6 +115,9 @@ struct ShelfView: View {
         screenBody
             .usageScreen("Library")
             .popsToRoot(on: .shelf, path: $path)
+            // The gear at the top right. On the screen, not the toolbar item: select mode
+            // rebuilds the toolbar and would drop the sheet.
+            .settingsSheet(isPresented: $showsSettings, api: api)
     }
 
     @ViewBuilder private var screenBody: some View {
@@ -242,6 +247,7 @@ struct ShelfView: View {
                 SeriesStackView(api: api, seriesKey: route.key, kind: kindFilter, layout: layout, localCover: localCover, inApp: isInApp)
             }
             .socialDestinations(api: api)
+            .notificationsDestination(path: $path)
             .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
         }
         .bookActions(bookActions)
@@ -445,6 +451,18 @@ struct ShelfView: View {
             }
             .accessibilityLabel("Add")
             .disabled(isImporting)
+        }
+        // The bell and the gear on every tab, as on Home and Social: gear rightmost.
+        ToolbarItem(placement: .topBarTrailing) {
+            NotificationBell(inToolbar: true) { path.append(NotificationsRoute()) }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            // The image carries the color: on a toolbar button's own label the tint wins
+            // and the gear came out gold beside the ink filter and + buttons.
+            Button { showsSettings = true } label: {
+                Image(systemName: "gearshape").foregroundStyle(Theme.ink)
+            }
+            .accessibilityLabel("Settings")
         }
     }
 

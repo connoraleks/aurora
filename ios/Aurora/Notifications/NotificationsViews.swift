@@ -227,22 +227,44 @@ struct PushPromptCard: View {
     }
 }
 
-/// The bell on Home, with the unread count.
+/// The bell with the unread count: in Home's brand bar, and in Library's and Social's toolbars.
 struct NotificationBell: View {
     @Environment(NotificationsModel.self) private var model
+    /// In a navigation bar the system sizes the button (and adds the glass on iOS 26), so
+    /// the icon goes in bare there, like the toolbar buttons beside it.
+    var inToolbar = false
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: model.badges.unread > 0 ? "bell.badge" : "bell")
+        if inToolbar {
+            // A system-styled button, like the gear beside it: with `.plain` the bar treats
+            // it as a custom view, and on the folded Duo it stayed up by the title instead of
+            // moving into the side column with the other buttons.
+            Button(action: action) { icon }
+                .accessibilityLabel(label)
+        } else {
+            Button(action: action) { icon }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private var label: String {
+        model.badges.unread > 0 ? "Notifications, \(model.badges.unread) unread" : "Notifications"
+    }
+
+    @ViewBuilder private var icon: some View {
+        let image = Image(systemName: model.badges.unread > 0 ? "bell.badge" : "bell")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(Theme.accent, Theme.ink)
+        if inToolbar {
+            image
+        } else {
+            image
                 .font(.system(size: 18, weight: .medium))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Theme.accent, Theme.ink)
                 .frame(width: 42, height: 42)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(model.badges.unread > 0 ? "Notifications, \(model.badges.unread) unread" : "Notifications")
     }
 }
 

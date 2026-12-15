@@ -7,7 +7,6 @@ struct YouView: View {
     let api: AuroraAPI
     @Environment(AuthModel.self) private var auth
     @Environment(ShelfModel.self) private var shelf
-    @Environment(DeepLinks.self) private var links
     @State private var path = NavigationPath()
     @State private var showsSettings = false
     @State private var showsPassword = false
@@ -63,17 +62,9 @@ struct YouView: View {
             }
         }
         .popsToRoot(on: .you, path: $path)
-        .sheet(isPresented: $showsSettings, onDismiss: {
-            // A new photo or name shows straight away.
-            Task { await shelf.load(force: true) }
-        }) {
-            SettingsView(api: api)
-        }
+        // Same sheet as the gear on Home, Library and Social.
+        .settingsSheet(isPresented: $showsSettings, api: api)
         .sheet(isPresented: $showsPassword) { SetPasswordView() }
-        // A "What's new" button was tapped: get out of the way so the app can go there.
-        .onChange(of: links.pending) { _, route in
-            if route != nil { showsSettings = false }
-        }
         // Your profile, fetched ahead once your books are in, so the tab opens without a spinner.
         .task(id: shelf.settledVersion) {
             guard let username = shelf.username, shelf.settledVersion > 0 else { return }
