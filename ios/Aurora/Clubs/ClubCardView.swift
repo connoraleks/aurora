@@ -6,6 +6,7 @@ struct ClubCardView: View {
     let club: ClubSummary
     let card: ClubCard?
     var open: (ClubRoute) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var members: String { "\(club.memberCount) \(club.memberCount == 1 ? "member" : "members")" }
 
@@ -76,7 +77,11 @@ struct ClubCardView: View {
 
     @ViewBuilder private var footer: some View {
         if let card, let clubBookId = card.clubBookId, card.bookTitle != nil {
-            HStack(spacing: 10) {
+            // At accessibility sizes the button goes under the line, so "No new comments"
+            // gets the full width instead of breaking mid-word beside it.
+            let stacked = typeSize.isAccessibilitySize
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 if card.newComments > 0 {
                     HStack(spacing: 7) {
                         Circle().fill(Theme.accent).frame(width: 8, height: 8).accessibilityHidden(true)
@@ -85,7 +90,7 @@ struct ClubCardView: View {
                 } else {
                     Text(ClubCardCopy.newComments(0)).font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
-                Spacer(minLength: 8)
+                if !stacked { Spacer(minLength: 8) }
                 Button("Discussion") { open(.discussion(clubId: club.id, clubBookId: clubBookId)) }
                     .buttonStyle(.smallPill)
             }
