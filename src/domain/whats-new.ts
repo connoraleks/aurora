@@ -47,9 +47,9 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Clubs and friends are now Social",
-        how: "The Social tab holds both: switch between Clubs and Friends at the top. It opens on your clubs.",
+        how: "The Social tab holds both: switch between Friends and Clubs at the top. It opens on your friends.",
         icon: "people",
-        action: { label: "Open Social", to: "clubs" },
+        action: { label: "Open Social", to: "friends" },
       },
       {
         title: "You: your own tab",

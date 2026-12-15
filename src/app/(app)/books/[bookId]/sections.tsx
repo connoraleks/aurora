@@ -6,7 +6,7 @@ import { Stars } from "@/components/star-rating";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { SectionCard } from "@/components/ui/section-card";
 import {
   DESCRIPTION_SOURCE_LABEL,
   compactCount,
@@ -29,30 +29,8 @@ import { getBookQuotes } from "@/lib/quotes";
 import { deleteProgressEventAction } from "../actions";
 import { Description } from "./description";
 
-/** One of the page's cards: a heading, an optional note beside it, and its content. */
-export function Section({
-  id,
-  title,
-  aside,
-  className,
-  children,
-}: {
-  id?: string;
-  title: string;
-  aside?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card id={id} className={cn("flex scroll-mt-24 flex-col gap-3 p-5", className)}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="font-display text-lg font-semibold tracking-tight text-ink">{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </Card>
-  );
-}
+/** One of the page's cards: a heading, an optional note beside it, and its content (shared with Social). */
+export const Section = SectionCard;
 
 const Rule = () => <div className="h-px bg-line" />;
 
