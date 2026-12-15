@@ -41,7 +41,7 @@ struct PhoneBooksView: View {
         .scrollContentBackground(.hidden)
         .ambientBackground()
         .navigationTitle("On this \(DeviceName.casual)")
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Folders", systemImage: "folder") { showsFolders = true }
@@ -83,8 +83,8 @@ private struct NextUpRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Next Up").font(Theme.display(20)).foregroundStyle(Theme.ink)
-            ScrollView(.horizontal, showsIndicators: false) {
+            Text("Up next").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            PageRow {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(books) { book in
                         Button { onOpen(book) } label: {

@@ -37,7 +37,7 @@ struct ClubCardView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            if club.role != .member { TagBadge(text: club.role.rawValue, accent: club.role == .owner) }
+            if club.role != .member { TagBadge(text: club.role.rawValue.capitalized, accent: club.role == .owner) }
         }
     }
 

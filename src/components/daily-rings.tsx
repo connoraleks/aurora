@@ -3,7 +3,7 @@ import type { Ring, RingKey } from "@/domain/rings";
 const COLORS: Record<RingKey, string> = {
   today: "var(--accent)",
   week: "var(--success)",
-  streak: "var(--warning)",
+  streak: "var(--ring-streak)",
 };
 
 /** Three concentric rings, outermost first, like activity rings for reading. */

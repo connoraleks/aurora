@@ -126,7 +126,7 @@ struct TrophyCaseView: View {
                         let items = listed.filter { $0.category == category }
                         if !items.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(category.title.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                                Overline(category.title)
                                 ForEach(items) { entry in row(entry) }
                             }
                         }
@@ -152,7 +152,7 @@ struct TrophyCaseView: View {
                     HStack(spacing: 4) {
                         Text(entry.copy.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                         if entry.levelCount > 1, entry.level > 0 {
-                            Text("· level \(entry.level)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                            Text("· Level \(entry.level)").font(.subheadline).foregroundStyle(Theme.inkFaint)
                         }
                     }
                     if isMe, let next = entry.next {
@@ -386,10 +386,11 @@ struct AlmostThereCard: View {
             HStack(spacing: 12) {
                 AchievementStamp(symbol: entry.copy.symbol, tone: .locked, size: 44)
                 VStack(alignment: .leading, spacing: 5) {
-                    (Text("Almost there: ").fontWeight(.semibold) + Text(entry.copy.name + (entry.levelCount > 1 && entry.level > 0 ? ", level \(entry.level + 1)" : "")))
+                    (Text("Almost there: ").fontWeight(.semibold) + Text(entry.copy.name + (entry.levelCount > 1 && entry.level > 0 ? ", Level \(entry.level + 1)" : "")))
                         .font(.subheadline).foregroundStyle(Theme.ink)
                     Text("\(next.goal) · \(Int(next.value).formatted()) of \(next.target.formatted())")
-                        .font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        .font(.caption).foregroundStyle(Theme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                     ProgressView(value: next.fraction).tint(Theme.accent)
                 }
             }

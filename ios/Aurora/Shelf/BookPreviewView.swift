@@ -65,7 +65,7 @@ struct BookPreviewView: View {
         .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(item: webURL) {

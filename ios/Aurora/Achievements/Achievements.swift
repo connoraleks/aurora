@@ -90,7 +90,7 @@ enum Achievements {
     static func unlockTitle(key: String, level: Int, levelCount: Int, yearly: Bool) -> String {
         let name = copy(for: key).name
         if yearly { return "\(name) \(level)" }
-        return levelCount > 1 && level > 1 ? "\(name), level \(level)" : name
+        return levelCount > 1 && level > 1 ? "\(name), Level \(level)" : name
     }
 }
 

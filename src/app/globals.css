@@ -36,6 +36,8 @@
   --success-soft: rgb(127 208 160 / 0.14);
   --warning: #f0b768;
   --warning-soft: rgb(240 183 104 / 0.14);
+  /* The Streak ring: a hue of its own beside Today (accent) and This week (success). */
+  --ring-streak: #f28b7d;
   --danger: #f28b7d;
   --danger-soft: rgb(242 139 125 / 0.14);
 
@@ -85,6 +87,8 @@
   --success-soft: #e1f0e6;
   --warning: #a2630f;
   --warning-soft: #f8ecd6;
+  /* The Streak ring: a hue of its own beside Today (accent) and This week (success). */
+  --ring-streak: #e8a34a;
   --danger: #b42318;
   --danger-soft: #fbe4e1;
 
@@ -133,6 +137,8 @@
     --success-soft: #e1f0e6;
     --warning: #a2630f;
     --warning-soft: #f8ecd6;
+    /* The Streak ring: a hue of its own beside Today (accent) and This week (success). */
+    --ring-streak: #e8a34a;
     --danger: #b42318;
     --danger-soft: #fbe4e1;
 

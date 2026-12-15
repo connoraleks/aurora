@@ -198,7 +198,18 @@ struct LeaderboardView: View {
                         // maxWidth: .infinity frame here made the Grid wider than the screen.)
                         .layoutPriority(1)
                         Text("\(row.daysThisWeek)/7").fixedSize()
-                        Text(row.streak > 0 ? "🔥 \(row.streak)" : "–").fixedSize()
+                        // The flame stays put and the number is right-aligned in a two-digit slot, so the
+                        // flames line up down the column whatever the streak.
+                        HStack(spacing: 4) {
+                            Text(row.streak > 0 ? "🔥" : " ").font(.footnote)
+                            ZStack(alignment: .trailing) {
+                                Text("00").hidden()
+                                Text(row.streak > 0 ? "\(row.streak)" : "–")
+                            }
+                        }
+                        .fixedSize()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(row.streak > 0 ? "\(row.streak)-day streak" : "No streak")
                         Text("\(row.booksThisYear)").fixedSize()
                     }
                     .font(.subheadline.monospacedDigit().weight(row.userId == me ? .semibold : .regular))

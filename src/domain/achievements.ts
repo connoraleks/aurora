@@ -184,9 +184,9 @@ export function nearest(views: readonly AchievementView[], minFraction = 0): Ach
   return best;
 }
 
-/** Text for an unlock: "Bookworm" or "Bookworm, level 2". */
+/** Text for an unlock: "Bookworm" or "Bookworm, Level 2". */
 export function unlockTitle(key: string, level: number, levelCount: number, yearly: boolean): string {
   const name = ACHIEVEMENTS[key]?.name ?? key;
   if (yearly) return `${name} ${level}`;
-  return levelCount > 1 && level > 1 ? `${name}, level ${level}` : name;
+  return levelCount > 1 && level > 1 ? `${name}, Level ${level}` : name;
 }

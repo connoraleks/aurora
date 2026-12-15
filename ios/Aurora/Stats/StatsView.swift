@@ -21,7 +21,7 @@ struct StatsView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Stats")
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .refreshable { await shelf.refreshEverything() }
         .task { await shelf.load() }
         .sheet(isPresented: $showsGoalEditor) {
@@ -61,6 +61,8 @@ struct StatsView: View {
                          hint: stats.thisWeek.pages > 0 ? "pages" : "listened")
                 StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: (stats.year.booksFinished == 1 ? "book" : "books") + ((stats.year.issuesFinished ?? 0) > 0 ? " + \(stats.year.issuesFinished!) issues" : ""))
             }
+            // Equal-height tiles: each fills the row's tallest.
+            .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 14) {
                 Text("Last 7 days").font(Theme.display(20)).foregroundStyle(Theme.ink)

@@ -60,7 +60,7 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
                     </span>
                     {m.profile && <span className="truncate text-xs text-ink-faint">@{m.profile.username}</span>}
                   </span>
-                  {m.role !== "member" && <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{m.role}</Badge>}
+                  {m.role !== "member" && <Badge tone={m.role === "owner" ? "accent" : "neutral"} className="capitalize">{m.role}</Badge>}
                   {!isMe && canChangeRole(me, m.role) && (
                     <form action={setMemberRoleAction}>
                       <input type="hidden" name="clubId" value={club.id} />

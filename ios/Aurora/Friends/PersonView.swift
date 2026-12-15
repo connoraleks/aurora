@@ -55,6 +55,7 @@ struct PersonView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
+        .floatingNavigationBar()
         .toolbar {
             // The group is always there and fills in once the page loads: a group added
             // after the push never showed up inside the account sheet on iPad-size screens.
@@ -158,7 +159,7 @@ struct PersonView: View {
                 Text("Loves \(page.person.favoriteGenres.joined(separator: " · "))").font(.footnote).foregroundStyle(Theme.inkFaint)
             }
             if !page.sharedClubs.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
+                PageRow {
                     HStack(spacing: 8) {
                         ForEach(page.sharedClubs) { club in
                             NavigationLink(value: ClubRoute.club(club.id)) { Chip(text: club.name) }
@@ -245,7 +246,7 @@ struct PersonView: View {
     private func fact(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(Theme.display(22)).monospacedDigit().foregroundStyle(Theme.ink)
-            Text(label).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Text(label).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2, reservesSpace: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

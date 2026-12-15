@@ -168,7 +168,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
             <CardBody className="flex flex-col gap-1.5 pt-3 text-sm text-ink-muted">
               <p>
                 {!league.joined
-                  ? "A weekly league with friends, scored in pages read so every format counts the same."
+                  ? "A weekly league with friends, scored in pages read, so every format counts the same."
                   : myLeague && league.rows.length > 1
                     ? `You're ${ordinal(myLeague.rank)} of ${league.rows.length} this week with ${myLeague.points.toLocaleString("en-US")} points.`
                     : `${(myLeague?.points ?? 0).toLocaleString("en-US")} points this week. No friends in the league yet.`}

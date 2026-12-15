@@ -95,6 +95,7 @@ struct LogProgressSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section {
                     Picker("Format", selection: $format) {
                         ForEach(Format.allCases) { Text($0.label).tag($0) }
@@ -111,11 +112,10 @@ struct LogProgressSheet: View {
 
                 inputs
 
+                // No header: the other sections have none, and the placeholder says it's optional.
                 Section {
-                    TextField("A thought for your reading log", text: $noteText, axis: .vertical)
+                    TextField("Add a note (optional)", text: $noteText, axis: .vertical)
                         .lineLimit(2 ... 6)
-                } header: {
-                    Text("Note (optional)")
                 } footer: {
                     Text("Friends and clubmates can see it.")
                 }
@@ -136,10 +136,15 @@ struct LogProgressSheet: View {
                         Text("Marks it read today. No page or time needed.")
                     }
                 }
+                }
+                // Rows sit on the app's glass, like Notifications, not iOS's grey cards.
+                .listRowBackground(Theme.surface)
             }
             // On iPad the sheet is page-size: keep the form's sliders and fields readable.
             .readableColumn()
-            .background(Color(.systemGroupedBackground))
+            // The app's Paper / Night backdrop, like every other screen and Settings.
+            .scrollContentBackground(.hidden)
+            .ambientBackground()
             .navigationTitle("Log progress")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -193,8 +198,9 @@ struct LogProgressSheet: View {
         switch mode {
         case .percent:
             Section {
-                HStack(spacing: 4) {
-                    // Type the number your e-reader shows, or drag.
+                HStack(spacing: 0) {
+                    // Type the number your e-reader shows, or drag. "42%" reads as one number,
+                    // the way the summary below writes it.
                     TextField("0", text: percentText)
                         .keyboardType(.numberPad)
                         .font(Theme.display(28))
@@ -202,8 +208,8 @@ struct LogProgressSheet: View {
                         .multilineTextAlignment(.trailing)
                         .frame(width: 64)
                         .accessibilityLabel("Percent read")
-                    Text("%").font(Theme.display(28)).foregroundStyle(Theme.inkMuted)
-                    Slider(value: $percent, in: 0 ... 100, step: 1).padding(.leading, 8)
+                    Text("%").font(Theme.display(28)).foregroundStyle(Theme.ink)
+                    Slider(value: $percent, in: 0 ... 100, step: 1).padding(.leading, 12)
                 }
             } footer: {
                 Text("Type the percent your e-reader shows, or drag.")

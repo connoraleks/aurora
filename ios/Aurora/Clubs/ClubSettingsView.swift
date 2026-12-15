@@ -155,7 +155,7 @@ struct ClubSettingsView: View {
                 Text("Former member").font(.subheadline).foregroundStyle(Theme.inkFaint)
             }
             Spacer(minLength: 4)
-            if m.role != .member { TagBadge(text: m.role.rawValue, accent: m.role == .owner) }
+            if m.role != .member { TagBadge(text: m.role.rawValue.capitalized, accent: m.role == .owner) }
             if !isMe, ClubPermissions.canChangeRole(myRole, m.role) || ClubPermissions.canRemove(myRole, m.role) {
                 Menu {
                     if ClubPermissions.canChangeRole(myRole, m.role) {

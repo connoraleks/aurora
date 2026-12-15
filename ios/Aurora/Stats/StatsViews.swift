@@ -119,11 +119,12 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Overline(label)
+            // One line, so the numbers in a row of tiles sit at the same height.
+            Overline(label).lineLimit(1).minimumScaleFactor(0.7)
             Text(value).font(Theme.display(30)).monospacedDigit().foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
-            if let hint { Text(hint).font(.caption).foregroundStyle(Theme.inkMuted) }
+            if let hint { Text(hint).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1).minimumScaleFactor(0.8) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .glassPanel(cornerRadius: 20, padding: 16)
     }
 }

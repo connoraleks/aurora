@@ -33,7 +33,7 @@ struct SmallAvatar: View {
         ZStack {
             Circle().fill(Theme.accentSoft)
             Text(name.first.map { String($0).uppercased() } ?? "?")
-                .font(.system(size: size * 0.45, weight: .semibold))
+                .font(Theme.display(size * 0.55))
                 .foregroundStyle(Theme.accent)
             if let url, let parsed = URL(string: url) {
                 AsyncImage(url: parsed) { image in
@@ -346,8 +346,8 @@ struct BookPeopleCard: View {
 
     private func meetingLine(_ club: BookClubContext, _ meeting: BookMeeting) -> String {
         let day = meeting.date.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? ""
-        let note = meeting.id == model.nextMeeting?.id ? meetingNote : nil
-        return "Meets \(day)" + (note.map { " · \($0)" } ?? "")
+        // The pace note ("you'll be about 63% in") is already on the progress card above.
+        return "Meets \(day)"
     }
 
     private func clubBlock(_ club: BookClubContext) -> some View {

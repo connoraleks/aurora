@@ -56,7 +56,7 @@ struct VoteView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("Pick the next book")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .task { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $nominating) {
@@ -399,7 +399,7 @@ struct PollsView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Polls")
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .task { await load() }
         .refreshable { await load() }
         .sheet(isPresented: $creating) { NewPollSheet(api: api, clubId: clubId) { await load() } }
@@ -549,7 +549,7 @@ struct ClubReportsView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Reports")
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .task { await load() }
         .refreshable { await load() }
         .errorAlert($error)

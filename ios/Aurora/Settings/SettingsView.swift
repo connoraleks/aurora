@@ -599,9 +599,14 @@ struct AvatarImage: View {
     var body: some View {
         ZStack {
             Circle().fill(Theme.accentSoft)
-            Text(name.first.map { String($0).uppercased() } ?? "?")
-                .font(Theme.display(26))
-                .foregroundStyle(Theme.accent)
+            // The initial scales with the circle, so a 24 pt leaderboard face and an 80 pt
+            // profile photo show the same serif letter in proportion.
+            GeometryReader { geo in
+                Text(name.first.map { String($0).uppercased() } ?? "?")
+                    .font(Theme.display(min(geo.size.width, geo.size.height) * 0.55))
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             if let url, let parsed = URL(string: url) {
                 AsyncImage(url: parsed) { image in
                     image.resizable().scaledToFill()

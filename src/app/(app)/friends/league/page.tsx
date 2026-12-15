@@ -41,7 +41,7 @@ export default async function LeaguePage({ searchParams }: PageProps<"/friends/l
       <PageHeader
         eyebrow="Friends"
         title="League and duels"
-        description="Friendly competition, scored in pages read so paper, ebooks and audiobooks all count the same."
+        description="Friendly competition, scored in pages read, so paper, ebooks and audiobooks all count the same."
       />
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-6">

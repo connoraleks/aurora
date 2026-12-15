@@ -58,7 +58,7 @@ struct ClubView: View {
         .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if let club {
@@ -379,7 +379,7 @@ struct ClubView: View {
             ForEach(club.members) { m in
                 if let profile = m.profile {
                     PersonRowView(person: Person(id: m.userId, username: profile.username, displayName: profile.displayName, avatarUrl: profile.avatarUrl)) {
-                        if m.role != .member { TagBadge(text: m.role.rawValue, accent: m.role == .owner) }
+                        if m.role != .member { TagBadge(text: m.role.rawValue.capitalized, accent: m.role == .owner) }
                     }
                 } else {
                     Text("Former member").font(.subheadline).foregroundStyle(Theme.inkFaint).padding(.vertical, 8)
