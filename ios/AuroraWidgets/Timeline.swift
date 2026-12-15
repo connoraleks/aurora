@@ -10,6 +10,8 @@ struct SnapshotEntry: TimelineEntry {
     /// How much one tap of + adds (Continue reading's settings).
     var pagesPerTap = 10
     var minutesPerTap = 15
+    /// The background picked in Edit Widget (Continue reading, Book and stats).
+    var backdrop: WidgetBackdrop = .cover
 
     /// The last widget log, while its Undo is still offered.
     var undo: WidgetSnapshot.LastLog? {
@@ -33,7 +35,8 @@ enum WidgetTimes {
         return [now] + next
     }
 
-    static func timeline(selectedBookId: UUID? = nil, pagesPerTap: Int = 10, minutesPerTap: Int = 15) -> Timeline<SnapshotEntry> {
+    static func timeline(selectedBookId: UUID? = nil, pagesPerTap: Int = 10, minutesPerTap: Int = 15,
+                         backdrop: WidgetBackdrop = .cover) -> Timeline<SnapshotEntry> {
         let snapshot = WidgetStore.read()
         var times = dates()
         // Take "Logged 10 pages · Undo" down when its time is up.
@@ -42,7 +45,8 @@ enum WidgetTimes {
             if end > times[0] { times.append(end) }
         }
         let entries = times.sorted().map {
-            SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId, pagesPerTap: pagesPerTap, minutesPerTap: minutesPerTap)
+            SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId, pagesPerTap: pagesPerTap, minutesPerTap: minutesPerTap,
+                          backdrop: backdrop)
         }
         return Timeline(entries: entries, policy: .atEnd)
     }
@@ -64,7 +68,7 @@ struct SnapshotProvider: TimelineProvider {
     }
 }
 
-/// For Continue reading, which can be pinned to one book.
+/// For the Cover widget, which can be pinned to one book.
 struct ReadingProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> SnapshotEntry {
         SnapshotEntry(date: Date(), snapshot: .sample)
@@ -82,6 +86,26 @@ struct ReadingProvider: AppIntentTimelineProvider {
     }
 }
 
+/// For Continue reading: a book, step sizes and a background.
+struct ContinueReadingProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry {
+        SnapshotEntry(date: Date(), snapshot: .sample)
+    }
+
+    func snapshot(for configuration: ContinueReadingIntent, in context: Context) async -> SnapshotEntry {
+        let snapshot = WidgetStore.read()
+        let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
+        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id,
+                             pagesPerTap: configuration.pages.rawValue, minutesPerTap: configuration.minutes.rawValue,
+                             backdrop: configuration.background)
+    }
+
+    func timeline(for configuration: ContinueReadingIntent, in context: Context) async -> Timeline<SnapshotEntry> {
+        WidgetTimes.timeline(selectedBookId: configuration.book?.id, pagesPerTap: configuration.pages.rawValue,
+                             minutesPerTap: configuration.minutes.rawValue, backdrop: configuration.background)
+    }
+}
+
 // MARK: - Picking a book
 
 struct SelectBookIntent: WidgetConfigurationIntent {
@@ -96,6 +120,25 @@ struct SelectBookIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "Minutes per tap (audiobooks)", default: .fifteen)
     var minutes: MinutesPerTap
+}
+
+/// Continue reading's settings: Choose a book's, plus the background. (The Cover widget keeps
+/// Choose a book: its background is the cover's art.)
+struct ContinueReadingIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Continue reading"
+    static var description = IntentDescription("Show one book, or whatever you're reading now.")
+
+    @Parameter(title: "Book")
+    var book: BookEntity?
+
+    @Parameter(title: "Pages per tap", default: .ten)
+    var pages: PagesPerTap
+
+    @Parameter(title: "Minutes per tap (audiobooks)", default: .fifteen)
+    var minutes: MinutesPerTap
+
+    @Parameter(title: "Background", default: .cover)
+    var background: WidgetBackdrop
 }
 
 enum PagesPerTap: Int, AppEnum {

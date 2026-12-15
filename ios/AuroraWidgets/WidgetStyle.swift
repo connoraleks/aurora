@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -105,20 +106,83 @@ struct AuroraBar: View {
 /// In tinted and clear modes the system swaps this for glass.
 struct NightBackground: View {
     var cover: WidgetSnapshot.Book?
+    /// Soft cover: the art's light and shape with most of its colour taken out.
+    var muted = false
 
     var body: some View {
         ZStack {
             WidgetTheme.bg
             if let cover {
                 if let image = WidgetStore.coverImage(cover.coverFile, maxPixels: 360) {
-                    Image(uiImage: image).resizable().scaledToFill().blur(radius: 28).opacity(0.5)
+                    Image(uiImage: image).resizable().scaledToFill().blur(radius: 28)
+                        .saturation(muted ? 0.22 : 1)
+                        .opacity(muted ? 0.42 : 0.5)
                 } else {
                     let hue = WidgetCover.hue(for: cover.title)
-                    RadialGradient(colors: [Color(hue: hue, saturation: 0.5, brightness: 0.45), .clear], center: .topLeading, startRadius: 0, endRadius: 260)
+                    RadialGradient(colors: [Color(hue: hue, saturation: muted ? 0.12 : 0.5, brightness: 0.45), .clear], center: .topLeading,
+                                   startRadius: 0, endRadius: 260)
                         .opacity(0.7)
                 }
             }
             LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.45)], startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+/// A widget's background, picked in Edit Widget (Continue reading, Book and stats). Cover color
+/// was the only look before there was a choice, so widgets already on a Home Screen keep it.
+/// Real see-through glass is Apple's own Clear Home Screen look (Edit › Customize › Clear),
+/// which swaps any of these for system glass; widgets can't show the wallpaper on their own.
+enum WidgetBackdrop: String, AppEnum {
+    case clear, night, softCover, cover
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Background"
+    static var caseDisplayRepresentations: [WidgetBackdrop: DisplayRepresentation] = [
+        .clear: "Clear: neutral smoked glass",
+        .night: "Night: dark with an aurora glow",
+        .softCover: "Soft cover: your book's art, muted",
+        .cover: "Cover color: your book's art",
+    ]
+}
+
+/// The background a `WidgetBackdrop` names. `book` is the book whose art the cover looks use.
+struct BackdropView: View {
+    let backdrop: WidgetBackdrop
+    var book: WidgetSnapshot.Book?
+
+    var body: some View {
+        switch backdrop {
+        case .clear: ClearGlassBackground()
+        case .night: AuroraNightBackground()
+        case .softCover: NightBackground(cover: book, muted: true)
+        case .cover: NightBackground(cover: book)
+        }
+    }
+}
+
+/// Neutral smoked glass: cool graphite, lit from the top left, with a hairline edge. Matches the
+/// system's own dark widgets, so the only colour on the tile is the book's.
+struct ClearGlassBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.169, green: 0.180, blue: 0.208), Color(red: 0.118, green: 0.125, blue: 0.149),
+                                    Color(red: 0.086, green: 0.090, blue: 0.106)],
+                           startPoint: UnitPoint(x: 0.3, y: 0), endPoint: UnitPoint(x: 0.7, y: 1))
+            RadialGradient(colors: [.white.opacity(0.10), .clear], center: UnitPoint(x: 0.15, y: 0), startRadius: 0, endRadius: 240)
+            // Half of this line falls outside the tile's rounded edge, leaving a 0.5pt rim.
+            ContainerRelativeShape().stroke(.white.opacity(0.14), lineWidth: 1)
+        }
+    }
+}
+
+/// The app's warm night with a faint aurora glow: amber at the top left, violet at the bottom
+/// right. The same on every book.
+struct AuroraNightBackground: View {
+    var body: some View {
+        ZStack {
+            WidgetTheme.bg
+            RadialGradient(colors: [WidgetTheme.auroraColors[0].opacity(0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 260)
+            RadialGradient(colors: [WidgetTheme.auroraColors[2].opacity(0.2), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 260)
         }
     }
 }

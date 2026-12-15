@@ -144,20 +144,28 @@ struct YearShelfWidget: Widget {
 }
 
 /// How the bookshelf looks. Cozy, the wooden shelf, is what every bookshelf widget had before
-/// there was a choice, so widgets already on a Home Screen keep it.
+/// there was a choice, so widgets already on a Home Screen keep it. The glass shelves differ only
+/// in what's behind them (see `WidgetBackdrop`); `glass` (cover color) keeps its old raw value so
+/// a shelf already set to Glass stays as it was.
 enum ShelfStyle: String, AppEnum {
-    case cozy, glass
+    case cozy, glassClear, glassNight, glassSoft, glass
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Style"
     static var caseDisplayRepresentations: [ShelfStyle: DisplayRepresentation] = [
         .cozy: "Cozy: a wooden shelf",
-        .glass: "Glass: your book's art behind",
+        .glassClear: "Glass, clear: neutral smoked glass",
+        .glassNight: "Glass, night: dark with an aurora glow",
+        .glassSoft: "Glass, soft cover: your book's art, muted",
+        .glass: "Glass, cover color: your book's art",
     ]
+
+    /// Every style but the wooden shelf: glass spines on a frosted ledge.
+    var isGlass: Bool { self != .cozy }
 }
 
 struct ShelfStyleIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Bookshelf style"
-    static var description = IntentDescription("A wooden shelf, or a glass one over the cover of the book you're reading.")
+    static var description = IntentDescription("A wooden shelf, or a glass one: clear, night, or over the cover of the book you're reading.")
 
     @Parameter(title: "Style", default: .cozy)
     var style: ShelfStyle
@@ -196,12 +204,17 @@ struct YearShelfBackground: View {
         switch style {
         case .cozy:
             LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
-        case .glass:
+        case .glassClear:
+            ClearGlassBackground()
+        case .glassNight:
+            AuroraNightBackground()
+        case .glass, .glassSoft:
             ZStack {
                 // The cover, blurred and a little enlarged so the blur's soft edge stays off the tile.
+                // Soft cover keeps its light and shape but takes out most of its colour.
                 CoverArtBackground(book: book)
                     .blur(radius: 22)
-                    .saturation(1.1)
+                    .saturation(style == .glassSoft ? 0.22 : 1.1)
                     .scaleEffect(1.25)
                 // Darker at the top for the heading and at the foot under the lowest shelf.
                 LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .black.opacity(0.25), location: 0.5),
@@ -248,25 +261,22 @@ struct YearShelfView: View {
                     // width, so a wide row can't push the heading and the other shelves sideways.
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    switch style {
-                    case .cozy: Plank()
-                    case .glass: GlassLedge()
-                    }
+                    if style.isGlass { GlassLedge() } else { Plank() }
                 }
             }
         }
         .foregroundStyle(WidgetTheme.ink)
-        .widgetURL(AuroraLink.stats)
+        // Your books live in Library, so the shelf opens it.
+        .widgetURL(AuroraLink.library)
     }
 
     /// The count at the right of the heading; on glass, in a frosted capsule drawn around it, so
     /// the heading (and the spines' room below it) stays the same height as on the cozy shelf.
     @ViewBuilder private func count(_ text: String) -> some View {
         let label = Text(text).font(.system(size: 11, weight: .semibold))
-        switch style {
-        case .cozy:
+        if !style.isGlass {
             label.foregroundStyle(WidgetTheme.inkMuted)
-        case .glass:
+        } else {
             label
                 .padding(.trailing, 2)
                 .background {
@@ -351,8 +361,7 @@ private enum ShelfItem {
     /// A spine without its title. Cozy: flat cloth with a shadowed edge and a band near the top.
     /// Glass: rounder, with light catching its left edge and a soft shadow on the ledge.
     @ViewBuilder static func cloth(_ colour: SpineColour.RGB, style: ShelfStyle, reading: Bool = false) -> some View {
-        switch style {
-        case .cozy:
+        if !style.isGlass {
             if reading {
                 RoundedRectangle(cornerRadius: 2).fill(Color(colour))
             } else {
@@ -361,7 +370,7 @@ private enum ShelfItem {
                     .overlay(alignment: .trailing) { Rectangle().fill(.black.opacity(0.25)).frame(width: 2) }
                     .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.18)).frame(height: 1.5).padding(.top, 8) }
             }
-        case .glass:
+        } else {
             let shape = UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 1.5, bottomTrailingRadius: 1.5, topTrailingRadius: 3)
             shape
                 .fill(Color(colour))

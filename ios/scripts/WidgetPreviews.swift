@@ -34,8 +34,12 @@ enum WidgetPreviews {
         try CoverPreviews.render(to: out, covers: covers)
         for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
             try png(ShelfSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("year-shelf-\(name).png"))
-            try png(ShelfSheet(sizes: sizes, style: .glass), scale: 3).write(to: out.appendingPathComponent("year-shelf-glass-\(name).png"))
+            for (suffix, style) in [("glass", ShelfStyle.glass), ("glass-clear", .glassClear), ("glass-night", .glassNight), ("glass-soft", .glassSoft)] {
+                try png(ShelfSheet(sizes: sizes, style: style), scale: 3).write(to: out.appendingPathComponent("year-shelf-\(suffix)-\(name).png"))
+            }
         }
+        // The four backgrounds of Book and stats and Continue reading, side by side.
+        try png(BackdropSheet(sizes: Sizes.large, reader: reader), scale: 3).write(to: out.appendingPathComponent("backgrounds.png"))
         print("Wrote previews to \(out.path)")
     }
 
@@ -59,7 +63,7 @@ struct Sizes {
                              large: .init(width: 292, height: 311), lock: .init(width: 160, height: 72))
 }
 
-/// One Home Screen widget as iOS frames it: the night background, 16pt margins, rounded corners.
+/// One Home Screen widget as iOS frames it: its background, 16pt margins, rounded corners.
 struct HomeWidget: View {
     let entry: SnapshotEntry
     let family: WidgetFamily
@@ -69,7 +73,7 @@ struct HomeWidget: View {
         BookStatsView(entry: entry, size: family)
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(NightBackground(cover: entry.book))
+            .background(BackdropView(backdrop: entry.backdrop, book: entry.book))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
@@ -113,8 +117,8 @@ struct ShelfSheet: View {
     private var reading: WidgetSnapshot {
         var reading = Samples.reader
         reading.reading = [.init(id: UUID(), bookId: UUID(), title: "The Butcher's Masquerade", authors: ["Matt Dinniman"], percent: 72,
-                                 remaining: nil, finishText: nil, coverFile: style == .glass ? "ember.png" : nil, format: "audiobook",
-                                 totalSeconds: 90000, tint: style == .glass ? "#C4512A" : "#3FA34D")]
+                                 remaining: nil, finishText: nil, coverFile: style.isGlass ? "ember.png" : nil, format: "audiobook",
+                                 totalSeconds: 90000, tint: style.isGlass ? "#C4512A" : "#3FA34D")]
         return reading
     }
 
@@ -141,6 +145,41 @@ struct ShelfSheet: View {
                 .foregroundStyle(.white.opacity(0.6))
             content()
         }
+    }
+}
+
+/// Book and stats on each background a widget can pick in Edit Widget.
+struct BackdropSheet: View {
+    let sizes: Sizes
+    let reader: SnapshotEntry
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 24) {
+            ForEach([(WidgetBackdrop.clear, "Clear"), (.night, "Night"), (.softCover, "Soft cover"), (.cover, "Cover color")], id: \.0) { backdrop, name in
+                let entry = reader.with(backdrop: backdrop)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(name.uppercased())
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(1.2)
+                        .foregroundStyle(.white.opacity(0.6))
+                    HomeWidget(entry: entry, family: .systemMedium, size: sizes.medium)
+                    HomeWidget(entry: entry, family: .systemLarge, size: sizes.large)
+                }
+            }
+        }
+        .padding(32)
+        .background(
+            LinearGradient(colors: [Color(red: 0.2, green: 0.31, blue: 0.42), Color(red: 0.04, green: 0.07, blue: 0.13)],
+                           startPoint: .top, endPoint: .bottom)
+        )
+    }
+}
+
+extension SnapshotEntry {
+    func with(backdrop: WidgetBackdrop) -> SnapshotEntry {
+        var entry = self
+        entry.backdrop = backdrop
+        return entry
     }
 }
 

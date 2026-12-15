@@ -12,8 +12,8 @@ final class DeepLinks {
         case stats
         /// An Aurora book id: Home opens it (the reader if the file is on this device).
         case book(UUID)
-        /// In-app only (Home's getting-started steps): switch to Library, or to the Social tab
-        /// on its Clubs or Friends half.
+        /// Switch to Library (Home's getting-started steps, and the Year bookshelf widget's
+        /// aurora://library), or to the Social tab on its Clubs or Friends half (in-app only).
         case shelf, clubs, friends
         /// In-app only: the You tab (your own profile and account).
         case you
@@ -55,6 +55,7 @@ final class DeepLinks {
         switch url.host {
         case "home": return .home
         case "stats": return .stats
+        case "library": return .shelf
         case "book":
             guard let id = url.pathComponents.dropFirst().first.flatMap(UUID.init(uuidString:)) else { return nil }
             return .book(id)
