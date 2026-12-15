@@ -172,7 +172,7 @@ struct TrophyCaseView: View {
                     }
                     if isMe, let next = entry.next {
                         Text(next.goal).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
-                        ProgressView(value: next.fraction).tint(.pageAccent)
+                        ProgressView(value: next.fraction).tint(PageAccentStyle())
                     } else {
                         Text(entry.earnedText ?? entry.next?.goal ?? "").font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                     }
@@ -209,7 +209,7 @@ struct AchievementDetailSheet: View {
             if let next = entry.next {
                 VStack(spacing: 6) {
                     Text((entry.earned ? "Next: " : "") + next.goal).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                    ProgressView(value: next.fraction).tint(.pageAccent)
+                    ProgressView(value: next.fraction).tint(PageAccentStyle())
                     Text("\(Int(next.value).formatted()) of \(next.target.formatted())")
                         .font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
                 }
@@ -419,7 +419,7 @@ struct AlmostThereCard: View {
                     Text("\(next.goal) · \(Int(next.value).formatted()) of \(next.target.formatted())")
                         .font(.caption).foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
-                    ProgressView(value: next.fraction).tint(.pageAccent)
+                    ProgressView(value: next.fraction).tint(PageAccentStyle())
                         .accessibilityLabel("\(entry.copy.name) progress")
                 }
             }
