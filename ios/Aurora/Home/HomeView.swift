@@ -186,8 +186,9 @@ struct HomeView: View {
     private var cheerLines: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(HomeCheers.group(Array(cheers.prefix(3)), subject: cheerSubject), id: \.subject) { group in
-                if let first = group.cheers.first, let from = first.from, let cheer = first.cheer {
-                    NavigationLink(value: PersonRoute(username: from.username)) {
+                if let first = group.cheers.first, first.from != nil, let cheer = first.cheer {
+                    // The whole line opens Social's Friend activity, with every cheer you've had lately.
+                    Button { links.pending = .cheers } label: {
                         (Text("\(cheer.emoji) ")
                             + Text(HomeCheers.names(group.cheers)).fontWeight(.semibold).foregroundColor(Theme.ink)
                             + Text(" cheered ").foregroundColor(Theme.inkMuted)
@@ -202,11 +203,7 @@ struct HomeView: View {
         }
     }
 
-    private func cheerSubject(_ c: CheerReceived) -> String {
-        if let achievement = c.achievement { return "your \(Achievements.copy(for: achievement.key).name) stamp" }
-        guard let event = c.event, let book = event.book else { return "your reading" }
-        return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
-    }
+    private func cheerSubject(_ c: CheerReceived) -> String { HomeCheers.subject(c) }
 
     // MARK: - Layout around the Duo's crease (see FoldPosture)
 
@@ -547,6 +544,7 @@ struct HomeView: View {
         case .book(let bookId):
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
         case .friends: links.pending = .friends
+        case .cheers: links.pending = .cheers
         case .league: links.pending = .league
         case .clubs: links.pending = .clubs
         case .list: path.append(HomeRoute.notifications)
@@ -987,6 +985,13 @@ enum HomeCheers {
             bySubject[s, default: []].append(c)
         }
         return order.map { Group(subject: $0, cheers: bySubject[$0] ?? []) }
+    }
+
+    /// "your progress in Dune", "your finish of Dune", "your Doorstopper stamp".
+    static func subject(_ c: CheerReceived) -> String {
+        if let achievement = c.achievement { return "your \(Achievements.copy(for: achievement.key).name) stamp" }
+        guard let event = c.event, let book = event.book else { return "your reading" }
+        return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
     }
 
     /// "Priya", "Priya and Ana", "Priya, Ana and Leo".

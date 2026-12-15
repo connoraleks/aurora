@@ -149,9 +149,16 @@ enum ShowcaseFixtures {
         ]
         t["cheers"] = [
             ["id": s(id(701)), "emoji": "fire", "created_at": ago(minutes: 90), "to_user": s(me),
-             "from": person(priya), "event": ["percent": 42, "book": ["id": s(lantern), "title": "The Lantern Keeper"]]],
+             "from": person(priya), "event": ["id": 9001, "percent": 42, "book": book(lantern)]],
             ["id": s(id(702)), "emoji": "clap", "created_at": ago(minutes: 300), "to_user": s(me),
-             "from": person(ana), "event": ["percent": 38, "book": ["id": s(lantern), "title": "The Lantern Keeper"]]],
+             "from": person(ana), "event": ["id": 9001, "percent": 42, "book": book(lantern)]],
+            // Older ones, cleared from Home but still in Social's Friend activity.
+            ["id": s(id(703)), "emoji": "party", "created_at": ago(minutes: 60 * 24 * 9), "to_user": s(me),
+             "from": person(leo), "event": ["id": 9002, "percent": 100, "book": book(pines)]],
+            ["id": s(id(704)), "emoji": "party", "created_at": ago(minutes: 60 * 24 * 9 + 30), "to_user": s(me),
+             "from": person(priya), "event": ["id": 9002, "percent": 100, "book": book(pines)]],
+            ["id": s(id(705)), "emoji": "clap", "created_at": ago(minutes: 60 * 24 * 20), "to_user": s(me),
+             "from": person(ana), "event": ["id": 9003, "percent": 100, "book": book(salt)]],
         ]
         let clubRow: [String: Any] = [
             "id": s(club), "name": "Thursday Night Readers", "description": "One book a month, Thursdays at 7.",

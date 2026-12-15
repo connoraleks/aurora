@@ -42,12 +42,22 @@ struct SocialView: View {
             .socialDestinations(api: api)
             .notificationsDestination(path: $path)
             // A duel notification or a "What's new" button: open the league page, which
-            // lives under Friends.
+            // lives under Friends. A cheer: scroll Friends to the cheers.
             .onChange(of: links.pending, initial: true) { _, route in
-                guard route == .league else { return }
-                links.pending = nil
-                section = .friends
-                path = NavigationPath([LeagueRoute()])
+                switch route {
+                case .league:
+                    links.pending = nil
+                    section = .friends
+                    path = NavigationPath([LeagueRoute()])
+                case .cheers:
+                    // Home's cheers line or a cheer notification: Friends, at Friend activity.
+                    links.pending = nil
+                    section = .friends
+                    path = NavigationPath()
+                    friends.showCheers += 1
+                default:
+                    break
+                }
             }
         }
         .popsToRoot(on: .social, path: $path)

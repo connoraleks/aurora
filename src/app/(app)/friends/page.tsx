@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheerButtons } from "@/components/cheer-buttons";
+import { CheerFeedRow } from "@/components/cheer-feed-row";
 import { PersonRow } from "@/components/person-row";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { PresenceAvatar } from "@/components/reading-now";
 import { distinctBooks, SocialHero } from "@/components/social-hero";
 import { ProgressBar } from "@/components/ui/progress";
 import { SectionCard } from "@/components/ui/section-card";
-import { readingFor } from "@/domain/social";
+import { groupCheers, readingFor } from "@/domain/social";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,7 +19,15 @@ import { ordinal } from "@/domain/competition";
 import { gainLabel, quoteFeedVerb } from "@/domain/friend-feed";
 import { getLeague, getMyDuels } from "@/lib/competition";
 import { FriendInboxCards } from "@/components/friend-notes-sections";
-import { getAchievementFeed, getFriendActivity, getFriendsOverview, getMyProfile, getReadingNow, searchPeople } from "@/lib/data";
+import {
+  getAchievementFeed,
+  getCheerHistory,
+  getFriendActivity,
+  getFriendsOverview,
+  getMyProfile,
+  getReadingNow,
+  searchPeople,
+} from "@/lib/data";
 import { getFriendInbox } from "@/lib/friend-notes";
 import { markSeen } from "@/lib/notifications";
 import { getQuoteFeed } from "@/lib/quotes";
@@ -49,7 +58,14 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const { q } = await searchParams;
   const query = typeof q === "string" ? q : "";
   const seen = markSeen({ friends: true });
-  const [overview, results, viewer, inbox, me] = await Promise.all([getFriendsOverview(), searchPeople(query), getViewer(), getFriendInbox(), getMyProfile()]);
+  const [overview, results, viewer, inbox, me, cheers] = await Promise.all([
+    getFriendsOverview(),
+    searchPeople(query),
+    getViewer(),
+    getFriendInbox(),
+    getMyProfile(),
+    getCheerHistory(),
+  ]);
   const friendIds = overview.friends.map((f) => f.id);
   const [activity, readingNow, achievements, quotes, league, duels] = await Promise.all([
     getFriendActivity(friendIds),
@@ -62,11 +78,13 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const myLeague = league.rows.find((r) => r.user_id === viewer?.id);
   const duelInvites = duels.filter((d) => d.status === "pending" && d.opponent_id === viewer?.id).length;
   const duelsRunning = duels.filter((d) => d.status === "active").length;
-  // Progress, new achievements and saved quotes in one timeline, newest first.
+  // Friends' progress, new achievements and saved quotes, and their cheers on yours, in one
+  // timeline, newest first.
   const feed = [
     ...activity.map((a) => ({ kind: "progress" as const, at: a.created_at, a })),
     ...achievements.map((item) => ({ kind: "achievement" as const, at: item.earned_at, item })),
     ...quotes.map((q) => ({ kind: "quotes" as const, at: q.created_at, q })),
+    ...groupCheers(cheers).map((g) => ({ kind: "cheers" as const, at: g.latest.created_at, g })),
   ].sort((x, y) => y.at.localeCompare(x.at));
   const readingIds = new Set(readingNow.map((r) => r.user.id));
   const known = new Set([...overview.friends, ...overview.incoming, ...overview.outgoing].map((p) => p.id));
@@ -89,6 +107,9 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const more = feed.slice(FEED_SHOWN);
 
   const feedRow = (entry: (typeof feed)[number]) => {
+    if (entry.kind === "cheers") {
+      return <CheerFeedRow key={`c${entry.g.key}`} group={entry.g} myUsername={me?.username ?? null} time={when.format(new Date(entry.at))} />;
+    }
     if (entry.kind === "achievement") {
       return (
         <AchievementFeedRow key={`a${entry.item.id}`} item={entry.item} viewerId={viewer?.id ?? null} time={when.format(new Date(entry.item.earned_at))} />
@@ -246,9 +267,13 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
 
         {/* Columns, not a grid, as on a book's page: cards keep this order on a phone and pack tightly when there's room for two. */}
         <div className="min-w-0 flex-1 gap-5 *:mb-5 *:break-inside-avoid min-[640px]:columns-2 lg:columns-1 xl:columns-2">
-          <SectionCard title="What friends are reading" aside={feed.length > 0 ? <span className="text-xs text-ink-faint">Newest first</span> : null}>
+          <SectionCard
+            id="activity"
+            title="Friend activity"
+            aside={feed.length > 0 ? <span className="text-xs text-ink-faint">Newest first</span> : null}
+          >
             {feed.length === 0 ? (
-              <EmptyState title="Quiet for now">When friends log progress or save a quote, it shows up here.</EmptyState>
+              <EmptyState title="Quiet for now">When friends log progress, save a quote or cheer you on, it shows up here.</EmptyState>
             ) : (
               <>
                 <ul className="-my-3 flex flex-col divide-y divide-line">{shown.map(feedRow)}</ul>
