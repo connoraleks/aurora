@@ -96,8 +96,8 @@ struct ReaderView: View {
             // Full screen; the safe area's real insets choose the layout.
             GeometryReader { geo in
                 let insets = safeInsets
-                if usesSideRail(insets) {
-                    if showsChrome || !isReady { sideRail(insets) }
+                if usesSideRail(insets, size: geo.size) {
+                    if showsChrome || !isReady { sideRail(insets, size: geo.size) }
                 } else {
                     VStack(spacing: 0) {
                         if showsChrome || !isReady { topBar }
@@ -347,18 +347,23 @@ struct ReaderView: View {
 
     // MARK: - Shared controls
 
-    private var closeButton: some View {
-        ReaderBarButton(systemImage: "xmark", label: "Close book") {
+    private var closeButton: some View { closeButton(size: 44) }
+
+    private func closeButton(size: CGFloat) -> some View {
+        ReaderBarButton(systemImage: "xmark", label: "Close book", size: size) {
             model.flush()
             dismiss()
         }
     }
 
-    private var bookmarkButton: some View {
+    private var bookmarkButton: some View { bookmarkButton(size: 44) }
+
+    private func bookmarkButton(size: CGFloat) -> some View {
         ReaderBarButton(
             systemImage: model.isBookmarked ? "bookmark.fill" : "bookmark",
             label: model.isBookmarked ? "Remove bookmark" : "Bookmark this page",
-            isOn: model.isBookmarked
+            isOn: model.isBookmarked,
+            size: size
         ) {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             model.toggleBookmark()
@@ -366,10 +371,13 @@ struct ReaderView: View {
     }
 
     /// Quick light/dark pages, like Apple Books' theme switch.
-    private var darkPagesButton: some View {
+    private var darkPagesButton: some View { darkPagesButton(size: 44) }
+
+    private func darkPagesButton(size: CGFloat) -> some View {
         ReaderBarButton(
             systemImage: isDarkPage ? "sun.max.fill" : "moon.fill",
-            label: isDarkPage ? "Light pages" : "Dark pages"
+            label: isDarkPage ? "Light pages" : "Dark pages",
+            size: size
         ) {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             withAnimation(.easeInOut(duration: 0.25)) { model.toggleDarkPages() }
@@ -440,92 +448,97 @@ struct ReaderView: View {
         }
     }
 
-    // MARK: - Side rail (folded iPhone Duo)
+    // MARK: - Side rail (iPhone Duo)
 
-    /// The folded Duo, upright, keeps its status bar in a column down the right edge. Apple
-    /// Books puts its reading controls in that column too, under the thumb; so do we.
-    private func usesSideRail(_ insets: EdgeInsets) -> Bool {
-        insets.trailing >= 50 && insets.leading < 20
+    /// The iPhone Duo keeps its controls down the right, like Apple Books there: folded and
+    /// unfolded sideways the status bar is a column down the right edge and the controls
+    /// share it; unfolded upright (status bar back on top) they keep a column on the right
+    /// below it. Other iPhones use the top and bottom bars.
+    private func usesSideRail(_ insets: EdgeInsets, size: CGSize) -> Bool {
+        let statusColumn = insets.trailing >= 50 && insets.leading < 20
+        let duoUpright = UIDevice.current.userInterfaceIdiom == .phone
+            && size.width >= 600 && size.height > size.width
+        return statusColumn || duoUpright
     }
 
-    /// Bookmark and title along the top; close and the reading tools down the side column;
-    /// where the reader is along the bottom.
-    private func sideRail(_ insets: EdgeInsets) -> some View {
-        let railWidth = insets.trailing
+    /// Where Apple Books puts its controls on the Duo (measured on Connor's): bookmark top
+    /// left; the title and chapter top centre; close under the status items with the
+    /// closed-book button below it (folded); the tools in one pill and the light/dark
+    /// switch at the foot of the right column; the scrubber and page bottom centre (on the
+    /// gutter of a two-page spread). The text runs under them with a soft fade.
+    private func sideRail(_ insets: EdgeInsets, size: CGSize) -> some View {
+        let statusColumn = insets.trailing >= 50
+        let column: CGFloat = statusColumn ? insets.trailing : 84
+        // Close sits just under the status items: about 270pt down folded (window upright),
+        // about 148 unfolded sideways, and just under the top status bar unfolded upright.
+        let closeTop: CGFloat = statusColumn ? (size.height > size.width ? 246 : 124) : insets.top + 12
+        let top = max(24, insets.top + 8)
+        let button: CGFloat = 48
+        let columnTrailing: CGFloat = 48 - button / 2
+        let spread = size.width > size.height
         return ZStack {
-            // Top: bookmark and the book's title.
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    if isReady {
-                        bookmarkButton
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(model.title)
-                                .font(Theme.display(15))
-                                .lineLimit(1)
-                            if let chapter = model.chapter {
-                                Text(chapter)
-                                    .font(.caption2.weight(.medium))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, insets.top + 8)
-                .padding(.leading, insets.leading + 14)
-                .padding(.trailing, railWidth + 4)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                Spacer(minLength: 0)
-            }
+            sideRailFades(column: column, top: top, spread: spread)
 
-            // The side column: close below the status bar, then the reading tools, with the
-            // light/dark switch at the bottom, nearest the thumb.
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
-                VStack(spacing: 14) {
-                    closeButton
-                    Spacer(minLength: 0)
-                    if isReady {
-                        toolCapsule(vertical: true)
-                        darkPagesButton
+            // Top: bookmark on the left; the book and chapter centred over the text.
+            ZStack(alignment: .topLeading) {
+                if isReady {
+                    VStack(spacing: 1) {
+                        Text(model.title)
+                            .font(Theme.display(15))
+                            .lineLimit(1)
+                        if let chapter = model.chapter {
+                            Text(chapter)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
+                    .frame(height: button)
+                    .padding(.leading, 20 + button + 12)
+                    .padding(.trailing, spread ? 20 + button + 12 : column + 12)
+                    .frame(maxWidth: .infinity)
+                    bookmarkButton(size: button)
+                        .padding(.leading, 20)
                 }
-                .frame(width: 52)
-                .padding(.top, insets.top + 168)
-                .padding(.bottom, insets.bottom + 6)
-                .padding(.trailing, max(4, (railWidth - 52) / 2))
             }
+            .padding(.top, top)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .transition(.move(edge: .top).combined(with: .opacity))
+
+            // The right column: close under the status items (and the closed-book button
+            // when folded in book mode); the tools and the light/dark switch at the foot.
+            VStack(spacing: 11) {
+                closeButton(size: button)
+                if isReady, fold == .folded, model.preferences.bookMode {
+                    ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
+                }
+                Spacer(minLength: 0)
+                if isReady {
+                    toolCapsule(vertical: true)
+                        .padding(.bottom, 5)
+                    darkPagesButton(size: button)
+                }
+            }
+            .padding(.top, closeTop)
+            .padding(.bottom, 24)
+            .padding(.trailing, columnTrailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .transition(.move(edge: .trailing).combined(with: .opacity))
 
-            // Bottom: where the reader is, centred under the text.
+            // Bottom: where the reader is, centred under the text (on the gutter of a spread).
             if isReady {
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
                     placeNoticeView
                     if model.jumpBack.title != nil { jumpBackPill }
-                    VStack(spacing: 4) {
-                        scrubber
-                        Text(scrubLabel ?? pageText)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                        // Time left, as the unfolded card shows it.
-                        if scrubPercent == nil, let timeLeftText {
-                            Text(timeLeftText)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                    }
-                    .frame(maxWidth: 280)
-                    .frame(maxWidth: .infinity)
+                    sideRailProgress
+                        .frame(maxWidth: 280)
+                        .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 70)
-                .padding(.bottom, insets.bottom + 2)
+                .padding(.leading, 70)
+                .padding(.trailing, spread ? 70 : column + 12)
+                .padding(.bottom, max(insets.bottom, 14) + 2)
                 .animation(.easeInOut(duration: 0.2), value: model.jumpBack.title)
                 .animation(.easeInOut(duration: 0.2), value: model.placeNotice)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -533,6 +546,57 @@ struct ReaderView: View {
         }
         .foregroundStyle(.primary)
         .ignoresSafeArea()
+    }
+
+    /// The scrubber, the page and the time left, under the text.
+    private var sideRailProgress: some View {
+        VStack(spacing: 4) {
+            scrubber
+            Text(scrubLabel ?? pageText)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+            if scrubPercent == nil, let timeLeftText {
+                Text(timeLeftText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+    }
+
+    /// The page colour fading in behind the controls, so the text that runs under them
+    /// softens instead of colliding with the buttons.
+    private func sideRailFades(column: CGFloat, top: CGFloat, spread: Bool) -> some View {
+        let solid = pageBackground.opacity(0.94), clear = pageBackground.opacity(0)
+        // Solid behind the controls themselves, then a soft edge.
+        func fade(_ solidLength: CGFloat, _ softLength: CGFloat) -> LinearGradient {
+            let total = solidLength + softLength
+            return LinearGradient(stops: [.init(color: solid, location: 0),
+                                          .init(color: solid, location: solidLength / total),
+                                          .init(color: clear, location: 1)],
+                                  startPoint: .init(x: 0.5, y: 0), endPoint: .init(x: 0.5, y: 1))
+        }
+        return ZStack {
+            LinearGradient(colors: [clear, solid], startPoint: .leading, endPoint: .trailing)
+                .frame(width: column + 28)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            fade(top + 40, 36)
+                .frame(height: top + 76)
+                .frame(maxHeight: .infinity, alignment: .top)
+            // On a spread only behind the scrubber on the gutter, so each page's number
+            // stays readable under it.
+            fade(70, 44)
+                .scaleEffect(y: -1)
+                .frame(height: 114)
+                .mask { if spread { Capsule().frame(width: 400).blur(radius: 18) } else { Rectangle() } }
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .transition(.opacity)
     }
 
     // MARK: - Reading tools
@@ -559,10 +623,6 @@ struct ReaderView: View {
         }
         toolButton("list.bullet", label: "Contents, bookmarks, highlights, quotes and words", vertical: vertical) { showsContents = true }
         toolButton("textformat.size", label: "Themes and settings", vertical: vertical) { showsSettings = true }
-        // Book mode: close the book onto its cover (folded, after "Read here").
-        if fold == .folded, model.preferences.bookMode {
-            toolButton("book.closed", label: "Close to the cover", vertical: vertical) { closeToCover() }
-        }
         if model.canSetPlace {
             toolButton("mappin.and.ellipse", label: "Set my place here", vertical: vertical) {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
