@@ -42,8 +42,38 @@ enum CoverImages {
         return components?.url ?? url
     }
 
-    private static func key(_ url: URL, _ maxPixels: Int) -> NSString {
-        "\(url.absoluteString)#\(maxPixels)" as NSString
+    /// How far a cover load goes beyond the catalog's own copy.
+    enum Detail: Sendable {
+        /// The catalog's copy, decoded at the size asked for: no lookup for bigger art and no
+        /// sharpening. For grids, rows and anywhere else many covers load at once (a Library
+        /// of 67 books started 66 lookups and about 39 sharpening passes together).
+        case catalog
+        /// Big displays (the book page, the reader's full-screen cover, widgets): the
+        /// full-size art when the website knows one, and small art sharpened on the phone.
+        case full
+    }
+
+    /// A cover drawn at a stated width is one of a few on screen and gets the full treatment
+    /// when it is big enough; one that takes whatever space its grid cell gives it does not.
+    static func detail(forWidth width: CGFloat?) -> Detail {
+        // Step 1 of 2 (test first): today's behavior, every cover gets the full treatment.
+        .full
+    }
+
+    /// Whether loading this cover asks the website for bigger art first.
+    static func usesLargeArt(_ url: URL, maxPixels: Int, detail: Detail) -> Bool {
+        detail == .full && LargeCoverArt.wantsLarge(url, maxPixels: maxPixels)
+    }
+
+    /// Whether a decoded cover this tall is then sharpened on the phone.
+    static func sharpens(pixelHeight: Int, maxPixels: Int, detail: Detail, upscale: Bool = true) -> Bool {
+        detail == .full && upscale && CoverUpscaler.shouldUpscale(pixelHeight: pixelHeight, maxPixels: maxPixels)
+    }
+
+    /// Each kind of load keeps its own copy in memory, so a caller gets what it asked for.
+    private static func key(_ url: URL, _ maxPixels: Int, detail: Detail = .full, upscale: Bool = true) -> NSString {
+        let kind = detail == .catalog ? "#catalog" : upscale ? "" : "#plain"
+        return "\(url.absoluteString)#\(maxPixels)\(kind)" as NSString
     }
 
     /// Stand-ins for covers still downloading: the small thumbnail the reader just tapped in
@@ -56,24 +86,25 @@ enum CoverImages {
     }
 
     /// Whether the real art for `url` at this size is in memory (not just a stand-in).
-    static func isLoaded(_ url: URL, maxPixels: Int) -> Bool {
-        memory.object(forKey: key(url, maxPixels)) != nil
+    static func isLoaded(_ url: URL, maxPixels: Int, detail: Detail = .full) -> Bool {
+        memory.object(forKey: key(url, maxPixels, detail: detail)) != nil
     }
 
     /// A cover already in memory, for drawing it on the first frame.
-    @MainActor static func cached(_ url: URL, maxPixels: Int) -> UIImage? {
-        memory.object(forKey: key(url, maxPixels)) ?? provisional[url]
+    @MainActor static func cached(_ url: URL, maxPixels: Int, detail: Detail = .full) -> UIImage? {
+        memory.object(forKey: key(url, maxPixels, detail: detail)) ?? provisional[url]
     }
 
     /// `upscale: false` leaves a small cover as it is, for callers that try other sources
     /// first and upscale last (the widget: an imported file's or Apple Books' real art wins).
-    static func image(for url: URL, maxPixels: Int, upscale: Bool = true) async -> UIImage? {
+    /// `detail: .catalog` skips both the bigger-art lookup and the sharpening.
+    static func image(for url: URL, maxPixels: Int, upscale: Bool = true, detail: Detail = .full) async -> UIImage? {
         // Kept apart from the upscaled copies, so each caller gets what it asked for.
-        let cacheKey = upscale ? key(url, maxPixels) : "\(url.absoluteString)#\(maxPixels)#plain" as NSString
+        let cacheKey = key(url, maxPixels, detail: detail, upscale: upscale)
         if let hit = memory.object(forKey: cacheKey) { return hit }
         // Big displays get the full-size art for the same cover when there is one.
         var source = sourceURL(url, maxPixels: maxPixels)
-        if LargeCoverArt.wantsLarge(url, maxPixels: maxPixels) {
+        if usesLargeArt(url, maxPixels: maxPixels, detail: detail) {
             source = await LargeCoverArt.shared.url(for: url)
         }
         var fetched = try? await session.data(from: source)
@@ -81,7 +112,7 @@ enum CoverImages {
         guard let (data, _) = fetched else { return nil }
         var image = await Task.detached(priority: .userInitiated) { downsample(data, maxPixels: maxPixels) }.value
         // Still small with nowhere bigger to get it: sharpen it on the phone (iOS 26+).
-        if upscale, let small = image, let cg = small.cgImage, CoverUpscaler.shouldUpscale(pixelHeight: cg.height, maxPixels: maxPixels),
+        if let small = image, let cg = small.cgImage, sharpens(pixelHeight: cg.height, maxPixels: maxPixels, detail: detail, upscale: upscale),
            let big = await CoverUpscaler.upscale(small)
         {
             image = fit(big, maxPixels: maxPixels)
