@@ -39,10 +39,18 @@ enum Theme {
     static let auroraVertical = LinearGradient(colors: auroraColors, startPoint: .top, endPoint: .bottom)
 
     /// Display type: the system serif (New York) stands in for the web's Fraunces.
-    /// Follows the reader's text size like the body text around it, but grows at most
-    /// `displayMaxScale` times so headings don't swamp a screen at accessibility sizes.
+    /// Follows the reader's text size like the body text around it. It grows up to
+    /// `displayMaxScale` times; past that (accessibility sizes) it tracks the body text,
+    /// staying `displayOverBody` times bigger, so a title is never smaller than the line under it.
     static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
         .system(size: scaledDisplaySize(size), weight: weight, design: .serif)
+    }
+
+    /// Display type that stops growing at `limit`: for chrome like the "Book Worms" wordmark,
+    /// which scales with standard sizes but would only crowd the bar at accessibility sizes.
+    static func display(_ size: CGFloat, weight: Font.Weight = .semibold, upTo limit: UIContentSizeCategory) -> Font {
+        let current = UITraitCollection.current.preferredContentSizeCategory
+        return .system(size: scaledDisplaySize(size, category: min(current, limit)), weight: weight, design: .serif)
     }
 
     /// Display type at exactly `size`, for text drawn inside a fixed shape (cover art,
@@ -52,11 +60,17 @@ enum Theme {
     }
 
     static let displayMaxScale: CGFloat = 1.5
+    static let displayOverBody: CGFloat = 1.15
 
     static func scaledDisplaySize(_ size: CGFloat, category: UIContentSizeCategory? = nil) -> CGFloat {
         let traits = category.map { UITraitCollection(preferredContentSizeCategory: $0) }
         let scaled = UIFontMetrics(forTextStyle: .title3).scaledValue(for: size, compatibleWith: traits)
-        return min(scaled, size * displayMaxScale)
+        let body = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize
+        let capped = min(scaled, max(size * displayMaxScale, body * displayOverBody))
+        // The heading scale grows slower than body text at the top accessibility sizes, so a
+        // small heading (20 pt) would end up under the body size there. Keep it a touch above.
+        let current = category ?? UITraitCollection.current.preferredContentSizeCategory
+        return current.isAccessibilityCategory ? max(capped, body * 1.05) : capped
     }
 
     static func dynamic(light: UIColor, dark: UIColor) -> Color {
@@ -251,12 +265,11 @@ struct PillButtonStyle: ButtonStyle {
     var kind: Kind = .primary
     var fullWidth = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        text(configuration.label)
             .font(.body.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.75) // shrink a little before truncating ("Log progr…") at large sizes
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.vertical, 13)
             .padding(.horizontal, 22)
@@ -267,6 +280,23 @@ struct PillButtonStyle: ButtonStyle {
             .overlay { if kind == .secondary { Capsule().stroke(Theme.line) } }
             .opacity(configuration.isPressed ? 0.85 : (isEnabled ? 1 : 0.5))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
+    }
+
+    @ViewBuilder
+    private func text(_ label: Configuration.Label) -> some View {
+        if typeSize.isAccessibilitySize {
+            // One line if it fits; then one line at the second accessibility size; only then
+            // wrapped, so a long label is never cut ("Add the fr…") and a short one stays whole.
+            ViewThatFits(in: .horizontal) {
+                label.lineLimit(1)
+                label.lineLimit(1).dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                label.lineLimit(3).multilineTextAlignment(.center)
+            }
+        } else {
+            label
+                .lineLimit(1)
+                .minimumScaleFactor(0.75) // shrink a little before truncating ("Log progr…") at large sizes
+        }
     }
 }
 
@@ -291,6 +321,44 @@ struct Chip: View {
             .padding(.vertical, 6)
             .background(Capsule().fill(Theme.surface))
             .overlay(Capsule().stroke(Theme.line))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+/// A section heading with small labels or links after it ("3 new", "See all"). The labels
+/// go under the heading at accessibility sizes, and whenever they would push the heading onto
+/// a second line, so the heading keeps the full width instead of breaking a word per line.
+struct SectionHeaderRow<Title: View, Trailing: View>: View {
+    var spacing: CGFloat = 8
+    /// How the title and trailing items line up when side by side.
+    var alignment: VerticalAlignment = .firstTextBaseline
+    @ViewBuilder var title: Title
+    @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            stacked
+        } else {
+            // Side by side while the title fits on one line; otherwise stacked, so a long
+            // trailing ("3 new  Clear all") never squeezes the title onto two lines.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: alignment, spacing: spacing) {
+                    title.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 8)
+                    trailing
+                }
+                stacked
+            }
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            title
+            HStack(alignment: .firstTextBaseline, spacing: spacing) { trailing }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -314,6 +382,7 @@ struct Overline: View {
             // shrank "CONTINUE READING" to half size on the unfolded Duo and iPad.
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(color)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 

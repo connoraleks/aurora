@@ -177,9 +177,10 @@ struct LeaderboardView: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow {
                     Text("Reader")
-                    Text("Days").gridColumnAlignment(.trailing)
-                    Text("Streak").gridColumnAlignment(.trailing)
-                    Text("Books").gridColumnAlignment(.trailing)
+                    // Column labels stay whole ("Day/s" and "Boo/ks" at large sizes).
+                    Text("Days").fixedSize().gridColumnAlignment(.trailing)
+                    Text("Streak").fixedSize().gridColumnAlignment(.trailing)
+                    Text("Books").fixedSize().gridColumnAlignment(.trailing)
                 }
                 .font(.caption)
                 .foregroundStyle(Theme.inkFaint)
@@ -216,6 +217,8 @@ struct LeaderboardView: View {
                     .foregroundStyle(Theme.ink)
                 }
             }
+            // A four-column table: past the first accessibility size it was wider than the screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
     }
 }

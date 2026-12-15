@@ -11,6 +11,7 @@ struct GetACopyCard: View {
     let addFreeEbook: (GetACopy.FreeEbook) async throws -> Void
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var adding = false
     @State private var showsShops = false
     @State private var error: String?
@@ -95,9 +96,13 @@ struct GetACopyCard: View {
             withAnimation(.easeInOut(duration: 0.2)) { showsShops.toggle() }
         } label: {
             HStack(spacing: 6) {
-                Text("Buy another edition").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                Spacer(minLength: 8)
-                Text("\(card.shopCount) stores").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                // At accessibility sizes the count goes under the words ("an-other editio-n").
+                AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))) {
+                    Text("Buy another edition").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                    Text("\(card.shopCount) stores").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                }
+                if typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.inkFaint)
@@ -143,10 +148,12 @@ struct GetACopyCard: View {
         Button {
             if let url = link.destination { openURL(url) }
         } label: {
-            HStack(spacing: 12) {
+            let ax = typeSize.isAccessibilitySize
+            HStack(alignment: ax ? .top : .center, spacing: 12) {
                 Text(link.monogram)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.ink)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 36, height: 36)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surfaceSunken))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.line))
@@ -157,9 +164,11 @@ struct GetACopyCard: View {
                         .foregroundStyle(Theme.inkMuted)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
+                    // At accessibility sizes the tag goes under the words, which get the width.
+                    if ax { CopyTagView(label: link.tagLabel, tone: link.look).padding(.top, 4) }
                 }
                 Spacer(minLength: 4)
-                CopyTagView(label: link.tagLabel, tone: link.look)
+                if !ax { CopyTagView(label: link.tagLabel, tone: link.look) }
                 Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
             }
             .padding(.vertical, 8)

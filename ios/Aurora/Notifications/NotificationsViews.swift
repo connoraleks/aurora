@@ -61,16 +61,19 @@ struct NewForYouCard: View {
         let unread = model.unreadItems
         if !unread.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
+                SectionHeaderRow {
                     Text("New for you").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    Spacer()
+                } trailing: {
                     Button(unread.count > 5 ? "\(unread.count) new · see all" : "\(unread.count) new", action: seeAll)
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
+                        // Labels on the heading's line stop growing at the first accessibility size.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     Button("Clear all") { withAnimation(.snappy) { model.markAllRead() } }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.accent)
                         .padding(.leading, 8)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
                 ForEach(unread.prefix(5)) { n in
                     SwipeToClearRow {
@@ -116,29 +119,80 @@ private struct SwipeToClearRow<Content: View>: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 16)
-                    .onChanged { value in
-                        // Only sideways drags; leave vertical ones to the scroll view.
-                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
-                        offset = value.translation.width
-                    }
-                    .onEnded { value in
-                        let flick = abs(value.predictedEndTranslation.width) > width * 0.6
-                        if offset != 0 && (abs(offset) > width / 3 || flick) {
-                            withAnimation(.snappy) { offset = offset < 0 ? -width : width }
-                            clear()
-                        } else {
-                            withAnimation(.snappy) { offset = 0 }
-                        }
-                    }
-            )
+            .modifier(SidewaysSwipe(changed: { dx in offset = dx }, ended: ended))
             .contentShape(Rectangle())
             .onTapGesture { if offset == 0 { open() } }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, open)
             .accessibilityAction(named: "Mark read", clear)
+    }
+
+    private func ended(_ dx: CGFloat, predicted: CGFloat) {
+        let flick = abs(predicted) > width * 0.6
+        if offset != 0 && (abs(offset) > width / 3 || flick) {
+            withAnimation(.snappy) { offset = offset < 0 ? -width : width }
+            clear()
+        } else {
+            withAnimation(.snappy) { offset = 0 }
+        }
+    }
+}
+
+/// A sideways drag that leaves up-and-down drags to the scroll view. A SwiftUI DragGesture on
+/// a row (even a simultaneous one) kept the page from scrolling when the drag started on a
+/// row, which at accessibility text sizes is nearly the whole screen. From iOS 18 a UIKit pan
+/// that refuses to begin unless the finger is moving sideways does it properly.
+private struct SidewaysSwipe: ViewModifier {
+    var changed: (CGFloat) -> Void
+    var ended: (CGFloat, _ predicted: CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.gesture(SidewaysPan(changed: changed, ended: ended))
+        } else {
+            content.simultaneousGesture(
+                DragGesture(minimumDistance: 16)
+                    .onChanged { value in
+                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
+                        changed(value.translation.width)
+                    }
+                    .onEnded { value in ended(value.translation.width, value.predictedEndTranslation.width) }
+            )
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    var changed: (CGFloat) -> Void
+    var ended: (CGFloat, CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let dx = pan.translation(in: pan.view).x
+        switch pan.state {
+        case .changed: changed(dx)
+        case .ended, .cancelled, .failed:
+            // About where a flick would carry the row (UIScrollView's deceleration, roughly).
+            ended(dx, dx + pan.velocity(in: pan.view).x * 0.25)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let pan = gesture as? UIPanGestureRecognizer else { return true }
+            let v = pan.velocity(in: pan.view)
+            return abs(v.x) > abs(v.y) * 1.5
+        }
     }
 }
 

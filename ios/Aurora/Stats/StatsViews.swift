@@ -90,9 +90,12 @@ struct WeekBars: View {
 struct GoalSummary: View {
     let goal: ReadingStats.GoalPace
     let year: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 16) {
+        // At accessibility sizes the words go under the ring, not squeezed into a column
+        // beside it.
+        AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))) {
             ZStack {
                 Circle().stroke(Theme.surfaceSunken, lineWidth: 6)
                 Circle()
@@ -114,6 +117,7 @@ struct GoalSummary: View {
                     .foregroundStyle(Theme.ink)
                 Text(goal.description).font(.footnote).foregroundStyle(Theme.inkMuted)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

@@ -26,7 +26,7 @@ struct SignInView: View {
             VStack(alignment: .leading, spacing: 28) {
                 HStack(spacing: 10) {
                     Circle().fill(Theme.aurora).frame(width: 28, height: 28)
-                    Text("Book Worms").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    Text("Book Worms").font(Theme.display(22, upTo: .extraExtraExtraLarge)).foregroundStyle(Theme.ink)
                 }
                 .padding(.top, 72)
 

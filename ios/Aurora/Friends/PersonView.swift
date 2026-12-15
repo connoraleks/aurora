@@ -10,6 +10,7 @@ struct PersonView: View {
     /// Off in the account sheet, whose gear menu has Settings (profile included).
     var showsEditButton = true
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var page: PersonPage?
     @State private var loaded = false
     @State private var error: String?
@@ -159,7 +160,12 @@ struct PersonView: View {
         let firstName = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
         return VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 16) {
+                // At accessibility sizes the photo sits above the name, so the name and
+                // username get the full width instead of breaking mid-word.
+                let header = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+                header {
                     AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
                         .frame(width: 76, height: 76)
                     VStack(alignment: .leading, spacing: 4) {
@@ -233,9 +239,9 @@ struct PersonView: View {
     /// see the library; your own adds a link to the full stats page.
     private func readingPanel(_ page: PersonPage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
+            SectionHeaderRow {
                 Text("Reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                Spacer()
+            } trailing: {
                 if page.isMe {
                     NavigationLink {
                         StatsView(api: api)
@@ -246,11 +252,15 @@ struct PersonView: View {
                         }
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.accent)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     }
                 }
             }
             if let goal = page.goal {
-                HStack(spacing: 14) {
+                let goalRow = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(spacing: 14))
+                goalRow {
                     ZStack {
                         Circle().stroke(Theme.surfaceSunken, lineWidth: 6)
                         Circle()
@@ -266,11 +276,14 @@ struct PersonView: View {
                 }
             }
             if let s = page.summary {
-                HStack(alignment: .top) {
-                    fact("\(s.booksThisYear)", "read in \(String(Calendar.current.component(.year, from: Date())))")
-                    fact("\(s.streak)", "day streak")
-                    fact("\(s.daysThisWeek)", "days this week")
-                    fact("\(s.booksAllTime)", "all time")
+                // Four across at normal sizes; two by two at accessibility sizes.
+                if typeSize.isAccessibilitySize {
+                    Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 14) {
+                        GridRow { facts(s)[0]; facts(s)[1] }
+                        GridRow { facts(s)[2]; facts(s)[3] }
+                    }
+                } else {
+                    HStack(alignment: .top) { ForEach(0..<4, id: \.self) { facts(s)[$0] } }
                 }
             }
         }
@@ -278,10 +291,20 @@ struct PersonView: View {
         .glassPanel()
     }
 
+    private func facts(_ s: ReaderSummary) -> [AnyView] {
+        [
+            AnyView(fact("\(s.booksThisYear)", "read in \(String(Calendar.current.component(.year, from: Date())))")),
+            AnyView(fact("\(s.streak)", "day streak")),
+            AnyView(fact("\(s.daysThisWeek)", "days this week")),
+            AnyView(fact("\(s.booksAllTime)", "all time")),
+        ]
+    }
+
     private func fact(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(Theme.display(22)).monospacedDigit().foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2, reservesSpace: true)
+            Text(label).font(.caption).foregroundStyle(Theme.inkMuted)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2, reservesSpace: !typeSize.isAccessibilitySize)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -291,9 +314,9 @@ struct PersonView: View {
     private func bookcase(_ page: PersonPage) -> some View {
         let first = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
+            SectionHeaderRow {
                 PageSectionTitle(text: page.isMe ? "Your bookcase" : "\(first)'s bookcase", theme: space.theme)
-                Spacer()
+            } trailing: {
                 if page.canSeeShelf, !page.shelf.isEmpty {
                     Text("\(Bookcase.countLabel(page.shelf.count)), \(page.shelf.filter { $0.status == "finished" }.count) read")
                         .font(.footnote).foregroundStyle(Theme.inkFaint)

@@ -99,9 +99,17 @@ struct BookPageHero: View {
     var onCover: (() -> Void)?
     var onRating: () -> Void = {}
     var onPeople: () -> Void = {}
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At accessibility sizes the cover goes above the text, which then gets the full width
+    /// instead of a narrow column beside the cover.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        layout {
             cover
             VStack(alignment: .leading, spacing: 6) {
                 chips
@@ -127,7 +135,7 @@ struct BookPageHero: View {
 
     @ViewBuilder
     private var cover: some View {
-        let art = BookCoverView(title: title, author: authors.first, image: coverImage, url: coverURL, width: wide ? 140 : 112)
+        let art = BookCoverView(title: title, author: authors.first, image: coverImage, url: coverURL, width: wide || stacked ? 140 : 112)
         if let onCover {
             Button(action: onCover) {
                 // Top corner: a cover drawn from the title keeps its title and author along the bottom.
@@ -172,6 +180,8 @@ struct BookPageHero: View {
                         .overlay(Capsule().stroke(Theme.line))
                 }
             }
+            // Labels, not reading text: they stop growing at the first accessibility size.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.bottom, 2)
         }
     }
@@ -183,7 +193,13 @@ struct BookPageHero: View {
         if let year = details.publishedYear { parts.append(String(year)) }
         if let pages = details.pageCount, pages > 0 { parts.append("\(pages.formatted()) pages") }
         if let audio = details.audioSeconds, audio > 0 { parts.append("\(LogProgressSheet.hmWords(audio)) audio") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : BookPageHero.joinFacts(parts)
+    }
+
+    /// Each fact stays whole ("384 pages"), and a wrapped line starts with the dot rather
+    /// than leaving one dangling at the end: "1897" / "· 384 pages".
+    static func joinFacts(_ parts: [String]) -> String {
+        parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: " ·\u{00A0}")
     }
 
     @ViewBuilder
@@ -543,6 +559,7 @@ struct BookAboutCard: View {
     let bookId: UUID
     let details: BookDetails
     @State private var expanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct Fact: Identifiable {
         let value: String
@@ -582,14 +599,25 @@ struct BookAboutCard: View {
             }
             if !facts.isEmpty {
                 RowDivider()
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(facts) { fact in
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(fact.value).font(Theme.display(18)).foregroundStyle(Theme.ink)
-                            Text(fact.label).font(.caption).foregroundStyle(Theme.inkFaint)
+                if typeSize.isAccessibilitySize {
+                    // One fact a line ("248 pages"): side by side the labels broke ("pub-lished").
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(facts) { fact in
+                            (Text(fact.value).font(Theme.display(18)).foregroundColor(Theme.ink)
+                                + Text(" " + fact.label).font(.caption).foregroundColor(Theme.inkFaint))
+                                .accessibilityElement(children: .combine)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(facts) { fact in
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(fact.value).font(Theme.display(18)).foregroundStyle(Theme.ink)
+                                Text(fact.label).font(.caption).foregroundStyle(Theme.inkFaint)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                        }
                     }
                 }
             }
@@ -614,13 +642,16 @@ extension BookDetails {
 /// by side, each with its source named and linked. Matches the website's card.
 struct WhatReadersSayView: View {
     let ratings: BookRatings?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private static let pace = ["slow": "slow-paced", "medium": "medium-paced", "fast": "fast-paced"]
 
     var body: some View {
         if let ratings, !ratings.isEmpty {
             BookPageCard(title: "What readers say") {
-                HStack(alignment: .top, spacing: 12) {
+                // One source under another at accessibility sizes: three columns broke
+                // "ratings" into "rat-ings" and "Library" into "Li-brar-y".
+                AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
                     if let bw = ratings.bookWorms {
                         if let average = bw.average {
                             source(value: String(format: "%.1f", average), name: "Book Worms",
@@ -632,7 +663,7 @@ struct WhatReadersSayView: View {
                     if let ol = ratings.openLibrary {
                         if ol.count > 0 {
                             source(value: String(format: "%.1f", ol.average), name: "Open Library",
-                                   note: "\(ol.count.formatted()) ratings", link: URL(string: ol.url))
+                                   note: "\(ol.count.formatted()) \(ol.count == 1 ? "rating" : "ratings")", link: URL(string: ol.url))
                         } else {
                             source(value: BookPageCopy.compactCount(ol.wantToRead ?? 0), star: false, name: "Open Library",
                                    note: "want to read it", link: URL(string: ol.url))
@@ -640,7 +671,7 @@ struct WhatReadersSayView: View {
                     }
                     if let google = ratings.google {
                         source(value: String(format: "%.1f", google.average), name: "Google Books",
-                               note: "\(google.count.formatted()) ratings", link: google.url.flatMap(URL.init))
+                               note: "\(google.count.formatted()) \(google.count == 1 ? "rating" : "ratings")", link: google.url.flatMap(URL.init))
                     }
                 }
                 if let footnote = footnote(ratings) {
