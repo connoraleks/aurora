@@ -200,6 +200,8 @@ extension View {
 struct PageRow<Content: View>: View {
     var inset: CGFloat = 20
     @ViewBuilder let content: Content
+    /// Sides where the iPhone Duo's status column (clock, toolbar buttons, tab bar) sits.
+    @State private var columnSides = SideStatusColumn.Sides()
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) { content }
@@ -207,8 +209,37 @@ struct PageRow<Content: View>: View {
             .scrollClipDisabled()
             .bleedsToPageEdge(inset)
             // Shadows may spill above and below, but nothing past the page's side edges: on
-            // the iPhone Duo that's where the tab bar sits in the status column.
-            .mask { Rectangle().padding(.vertical, -40) }
+            // the iPhone Duo that's where the tab bar sits in the status column. Beside that
+            // column the last few points fade, so the cut-off item reads as "more this way".
+            .mask {
+                HStack(spacing: 0) {
+                    if columnSides.leading { edgeFade(.trailing) }
+                    Rectangle()
+                    if columnSides.trailing { edgeFade(.leading) }
+                }
+                .padding(.vertical, -40)
+            }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { _ in
+                // Read after the fold/rotation settles; the window's insets lag the size change.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(150))
+                    columnSides = SideStatusColumn.sides()
+                }
+            }
+    }
+
+    /// The last few points before the column, faded so the cut-off item reads as "more this way".
+    @ViewBuilder private func edgeFade(_ opaqueSide: UnitPoint) -> some View {
+        #if DEBUG
+        let hard = UserDefaults.standard.string(forKey: "rowEdge") == "hard" // -rowEdge hard, for comparing
+        #else
+        let hard = false
+        #endif
+        if !hard {
+            LinearGradient(colors: [.black, .clear], startPoint: opaqueSide,
+                           endPoint: opaqueSide == .leading ? .trailing : .leading)
+                .frame(width: 28)
+        }
     }
 }
 

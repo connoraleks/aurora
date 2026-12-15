@@ -87,7 +87,7 @@ struct BookDetailView: View {
             OpenBookView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
         }
-        .confirmationDialog("Remove this book from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
+        .screenConfirmation("Remove this book from your library?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) { remove() }
         } message: {
             Text("Its progress history, rating and review go too. Books on this \(DeviceName.casual) stay in the reader.")

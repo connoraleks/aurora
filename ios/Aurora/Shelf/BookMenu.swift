@@ -277,10 +277,9 @@ private struct BookActionsHost: ViewModifier {
                     }
                 }
             }
-            .confirmationDialog(
+            .screenConfirmation(
                 "Remove “\(actions.removing?.book.title ?? "")” from your library?",
-                isPresented: Binding(get: { actions.removing != nil }, set: { if !$0 { actions.removing = nil } }),
-                titleVisibility: .visible
+                isPresented: Binding(get: { actions.removing != nil }, set: { if !$0 { actions.removing = nil } })
             ) {
                 Button("Remove", role: .destructive) {
                     if let entry = actions.removing { actions.remove(entry) }
