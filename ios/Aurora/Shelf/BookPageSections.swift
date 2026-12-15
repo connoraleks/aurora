@@ -738,6 +738,7 @@ struct BookReadingLogCard: View {
         return HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line
                 if !extra.isEmpty {
                     Text(extra).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(2)
                 }

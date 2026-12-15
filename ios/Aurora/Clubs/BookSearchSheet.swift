@@ -14,6 +14,11 @@ struct BookSearchSheet: View {
 
     let api: AuroraAPI
     let purpose: Purpose
+    /// For a club: which of Reading now and Up next starts selected ("current" or "upcoming").
+    var initialClubStatus = "current"
+    /// For a club: the book it is reading now. Choosing another for Reading now finishes it,
+    /// so that asks first unless the admin already said Replace on the club page.
+    var currentTitle: String? = nil
     var onDone: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -23,6 +28,8 @@ struct BookSearchSheet: View {
     @State private var searchFailed = false
     @State private var picked: BookCandidate?
     @State private var clubStatus = "current"
+    @State private var appliedInitialStatus = false
+    @State private var confirmingReplace = false
     @State private var shelfStatus = "reading"
     @State private var pitch = ""
     @State private var manualTitle = ""
@@ -79,6 +86,11 @@ struct BookSearchSheet: View {
                 }
             }
             .task(id: "\(mode.rawValue)|\(query)") { await runSearch() }
+            .onAppear {
+                guard !appliedInitialStatus else { return }
+                appliedInitialStatus = true
+                clubStatus = initialClubStatus
+            }
         }
     }
 
@@ -258,7 +270,9 @@ struct BookSearchSheet: View {
                 }
                 .pickerStyle(.segmented)
                 if clubStatus == "current" {
-                    Text("This becomes the club's current read; the old one is marked finished.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                    Text(currentTitle.map { "This becomes the club's current read, and \($0) moves to finished books." }
+                        ?? "This becomes the club's current read.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
             case .nominate:
                 TextField("Why this one? (optional)", text: $pitch, axis: .vertical)
@@ -276,9 +290,24 @@ struct BookSearchSheet: View {
             if let notice {
                 Label(notice, systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(Theme.ink)
             }
-            Button(saving ? "Saving…" : actionTitle) { save() }
-                .buttonStyle(.pillWide)
-                .disabled(saving)
+            Button(saving ? "Saving…" : actionTitle) {
+                if case .club = purpose, clubStatus == "current", currentTitle != nil, initialClubStatus != "current" {
+                    confirmingReplace = true
+                } else {
+                    save()
+                }
+            }
+            .buttonStyle(.pillWide)
+            .disabled(saving)
+            .confirmationDialog("Replace \(currentTitle ?? "the current book")?", isPresented: $confirmingReplace, titleVisibility: .visible) {
+                Button("Replace it") { save() }
+                Button("Add to Up next instead") {
+                    clubStatus = "upcoming"
+                    save()
+                }
+            } message: {
+                Text("\(currentTitle ?? "The current book") moves to the club's finished books.")
+            }
         }
     }
 

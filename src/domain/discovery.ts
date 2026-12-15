@@ -133,6 +133,21 @@ export function isCollection(title: string, subtitle?: string | null): boolean {
   );
 }
 
+/**
+ * Graded readers and retellings for language learners: "Oxford Bookworms Library: The
+ * Canterville Ghost", "1984 (adaptation)", "A Scandal in Bohemia [adaptation]", Penguin
+ * Readers. Never what a reader of the real book wants pointed at.
+ */
+export function isGradedReader(title: string, subtitle?: string | null): boolean {
+  const text = subtitle ? `${title}: ${subtitle}` : title;
+  return (
+    /[([]\s*(adaptation|adapted|abridged|retold|simplified|graded reader)\b[^)\]]*[)\]]/i.test(text) ||
+    /\b(oxford bookworms|bookworms library|penguin (active )?readers|penguin readers|pearson english readers|longman (classics|readers)|macmillan (readers|english)|cambridge (english readers|experience readers|discovery)|black cat (green apple|reading)|helbling readers|easystarts|graded readers?|ladybird readers|oxford (graded |progressive )?(english )?readers)\b/i.test(
+      text,
+    )
+  );
+}
+
 /** A collection that isn't a comic: comics' collected editions and omnibuses stay. */
 export function isOddEdition(
   title: string,
@@ -140,7 +155,27 @@ export function isOddEdition(
   genres: string[],
   comic = false,
 ): boolean {
+  if (isGradedReader(title, subtitle)) return true;
   return !comic && !genres.includes("graphic-novels") && isCollection(title, subtitle);
+}
+
+/**
+ * An author's own books for "More by": not anthologies where they are one of many
+ * ("Mystery Stories of the Nineteenth Century", ten authors), and books with a cover first.
+ */
+export function authorsOwnWorks<T extends { candidate: { authors: string[]; coverUrl: string | null } }>(
+  works: T[],
+  author: string,
+): T[] {
+  const name = author.trim().toLowerCase();
+  return works
+    .filter((w) => {
+      const authors = w.candidate.authors.map((a) => a.trim().toLowerCase());
+      return authors.length <= 3 && authors.slice(0, 2).includes(name);
+    })
+    .map((w, i) => ({ w, i }))
+    .sort((a, b) => Number(!a.w.candidate.coverUrl) - Number(!b.w.candidate.coverUrl) || a.i - b.i)
+    .map(({ w }) => w);
 }
 
 /**

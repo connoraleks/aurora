@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getClub } from "@/lib/data";
-import { BookSearch } from "./book-search";
+import { BookSearch, ClubPlacementProvider } from "./book-search";
 import { ComicSearch } from "./comic-search";
 
 export const metadata: Metadata = { title: "Add a book" };
@@ -17,7 +17,7 @@ const tabClass = (active: boolean) =>
   );
 
 export default async function AddBookPage({ searchParams }: PageProps<"/books/add">) {
-  const { club, round, type } = await searchParams;
+  const { club, round, type, as } = await searchParams;
   const clubId = z.uuid().safeParse(club).data;
   const roundId = z.uuid().safeParse(round).data;
   if ((club && !clubId) || (round && !roundId) || (roundId && !clubId)) notFound();
@@ -25,12 +25,18 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
   // Any member can nominate; only admins set the club's books directly.
   if (clubId && (!clubDetail || (!roundId && clubDetail.myRole === "member"))) notFound();
   const comics = type === "comics";
+  // Choosing a new "Reading now" book finishes the club's current one. While there is one, the
+  // page starts on Up next, and replacing it is a choice the admin makes on purpose.
+  const current = !roundId ? clubDetail?.currentBooks.find((cb) => cb.status === "current") : undefined;
+  const clubDefault: "current" | "upcoming" = as === "current" || !current ? "current" : "upcoming";
+  const replacing = current && clubDefault === "current" ? current : undefined;
 
   const tabHref = (comicsTab: boolean) => {
     const q = new URLSearchParams();
     if (clubId) q.set("club", clubId);
     if (roundId) q.set("round", roundId);
     if (comicsTab) q.set("type", "comics");
+    if (as === "upcoming" || as === "current") q.set("as", as);
     const s = q.toString();
     return s ? `/books/add?${s}` : "/books/add";
   };
@@ -39,12 +45,16 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
     <div className="mx-auto max-w-2xl">
       <PageHeader
         eyebrow={clubDetail ? clubDetail.name : "Library"}
-        title={roundId ? "Nominate a book" : clubDetail ? "Choose the club's book" : "Add a book"}
+        title={roundId ? "Nominate a book" : clubDetail ? (replacing ? `Replace ${replacing.book.title}` : current ? "Add to Up next" : "Choose the club's book") : "Add a book"}
         description={
           roundId
             ? "Suggest something for the club to vote on. Add a line on why, if you like."
             : clubDetail
-            ? "Pick what the club reads now, or what's up next. Members add it to their own library to log progress."
+            ? replacing
+              ? `A book picked for Reading now replaces ${replacing.book.title}, which moves to the club's finished books. Pick Up next to keep reading it.`
+              : current
+              ? `Add what the club reads after ${current.book.title}. Members add it to their own library to log progress.`
+              : "Pick what the club reads now, or what's up next. Members add it to their own library to log progress."
             : comics
             ? "Single issues and runs. Trades, graphic novels and manga volumes are on the Books tab too."
             : "However you're reading it: paper, ebook or audiobook. You'll log progress on the next screen."
@@ -58,11 +68,13 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
           Comics
         </Link>
       </nav>
-      {comics ? (
-        <ComicSearch clubId={clubDetail?.id} roundId={roundId} />
-      ) : (
-        <BookSearch clubId={clubDetail?.id} roundId={roundId} />
-      )}
+      <ClubPlacementProvider defaultStatus={clubDefault} currentTitle={current?.book.title ?? null}>
+        {comics ? (
+          <ComicSearch clubId={clubDetail?.id} roundId={roundId} />
+        ) : (
+          <BookSearch clubId={clubDetail?.id} roundId={roundId} />
+        )}
+      </ClubPlacementProvider>
     </div>
   );
 }

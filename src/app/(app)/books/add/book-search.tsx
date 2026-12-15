@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { createContext, useActionState, useContext, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,27 @@ import { knownLabel, type BookCandidate } from "@/domain/book-search";
 import { addBookAction, type FormState } from "../actions";
 
 const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink";
+
+/**
+ * For an admin choosing the club's book: what the Reading now / Up next choice starts on, and
+ * the title of the book the club is reading now (choosing another for Reading now finishes it).
+ */
+export const ClubPlacementContext = createContext<{ defaultStatus: "current" | "upcoming"; currentTitle: string | null }>({
+  defaultStatus: "current",
+  currentTitle: null,
+});
+
+export function ClubPlacementProvider({
+  defaultStatus,
+  currentTitle,
+  children,
+}: {
+  defaultStatus: "current" | "upcoming";
+  currentTitle: string | null;
+  children: React.ReactNode;
+}) {
+  return <ClubPlacementContext.Provider value={{ defaultStatus, currentTitle }}>{children}</ClubPlacementContext.Provider>;
+}
 
 /** Where an added book goes: your shelf (with a status) or a club's list. */
 export function PlacementFields({ clubId, roundId }: { clubId?: string; roundId?: string }) {
@@ -21,18 +42,38 @@ export function PlacementFields({ clubId, roundId }: { clubId?: string; roundId?
       </>
     );
   }
-  if (clubId) {
-    return (
-      <>
-        <input type="hidden" name="clubId" value={clubId} />
-        <select name="clubStatus" aria-label="Add as" defaultValue="current" className={selectClass}>
-          <option value="current">Reading now</option>
-          <option value="upcoming">Up next</option>
-        </select>
-      </>
-    );
-  }
+  if (clubId) return <ClubStatusFields clubId={clubId} />;
   return <ShelfFields />;
+}
+
+/** Reading now or Up next. Replacing the book the club is reading now takes a tick to confirm. */
+function ClubStatusFields({ clubId }: { clubId: string }) {
+  const { defaultStatus, currentTitle } = useContext(ClubPlacementContext);
+  const [status, setStatus] = useState<"current" | "upcoming">(defaultStatus);
+  const replacing = status === "current" && currentTitle;
+  return (
+    <>
+      <input type="hidden" name="clubId" value={clubId} />
+      <select
+        name="clubStatus"
+        aria-label="Add as"
+        value={status}
+        onChange={(e) => setStatus(e.target.value === "upcoming" ? "upcoming" : "current")}
+        className={selectClass}
+      >
+        <option value="upcoming">Up next</option>
+        <option value="current">Reading now</option>
+      </select>
+      {replacing && (
+        <label className="flex basis-full items-start gap-2 text-sm text-ink-muted">
+          <input type="checkbox" required className="mt-0.5 size-4 shrink-0 accent-primary" />
+          <span>
+            Replace <span className="font-semibold text-ink">{currentTitle}</span>. It moves to the club&apos;s finished books.
+          </span>
+        </label>
+      )}
+    </>
+  );
 }
 
 /**

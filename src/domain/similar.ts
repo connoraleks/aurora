@@ -30,6 +30,8 @@ const NOISE = [
   /fictional works|translations? (into|from)|imprints|language materials|language$|^readers$/,
   /history and criticism|outlines, syllabi|study guides|juvenile literature|^juvenile|^teens?$|adult books for young adults|^series$|winner$/,
   /film adaptations|media tie-in|^general$|^popular works$|^anecdotes$|^roman$|^romans, nouvelles$|^novela$/,
+  // Language-learning shelving: graded readers and simplified retellings, not what a book is about.
+  /textbooks for foreign speakers|readers for new literates|english as a (second|foreign) language|graded readers?|^readers \(|reading materials|study and teaching|simplified|^authors$|^adaptations$|dictionaries/,
   /\d/, // call numbers, dates and years ("813.54", "Twenty-first century" stays: it has no digits)
 ];
 

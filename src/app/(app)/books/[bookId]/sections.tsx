@@ -399,8 +399,14 @@ function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous
     <li className="flex items-start justify-between gap-3 py-2.5">
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm">
-          <span className="font-semibold text-ink">{describeEvent(event)}</span>
-          {detail.length > 0 && <span className="text-xs whitespace-nowrap text-ink-faint"> · {detail.join(" · ")}</span>}
+          {/* "Page 161" never splits; the details after it wrap between items, not inside one. */}
+          <span className="font-semibold whitespace-nowrap text-ink">{describeEvent(event)}</span>
+          {detail.map((d) => (
+            <span key={d} className="text-xs text-ink-faint">
+              {" "}
+              <span className="whitespace-nowrap">· {d}</span>
+            </span>
+          ))}
         </span>
         {event.note && <p className="text-sm text-ink-muted">{event.note}</p>}
       </div>

@@ -24,6 +24,9 @@ struct ClubView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var choosingBook = false
+    /// Where a book chosen in the sheet goes: "current" (Reading now) or "upcoming" (Up next).
+    @State private var chooseAs = "current"
+    @State private var confirmingReplace = false
     @State private var showsInvites = false
     @State private var reporting = false
     @State private var scheduling = false
@@ -65,7 +68,14 @@ struct ClubView: View {
                     Menu {
                         if club.myRole.isAdmin {
                             Button("Invite people", systemImage: "person.badge.plus") { showsInvites = true }
-                            Button("Choose a book", systemImage: "book") { choosingBook = true }
+                            if let current = club.current {
+                                Menu("Choose a book", systemImage: "book") {
+                                    Button("Add to Up next", systemImage: "text.badge.plus") { choose("upcoming") }
+                                    Button("Replace \(current.book.title)…", systemImage: "arrow.triangle.2.circlepath") { confirmingReplace = true }
+                                }
+                            } else {
+                                Button("Choose a book", systemImage: "book") { choose("current") }
+                            }
                             Button("Schedule a meeting", systemImage: "calendar.badge.plus") { scheduling = true }
                             Divider()
                         }
@@ -87,7 +97,17 @@ struct ClubView: View {
         .task { notificationsModel?.seen(club: clubId) }
         .refreshable { await load() }
         .sheet(isPresented: $choosingBook) {
-            BookSearchSheet(api: api, purpose: .club(clubId)) { await load() }
+            BookSearchSheet(api: api, purpose: .club(clubId), initialClubStatus: chooseAs, currentTitle: club?.current?.book.title) { await load() }
+        }
+        .confirmationDialog(
+            "Replace \(club?.current?.book.title ?? "the current book")?",
+            isPresented: $confirmingReplace,
+            titleVisibility: .visible
+        ) {
+            Button("Choose a new book") { choose("current") }
+            Button("Add to Up next instead") { choose("upcoming") }
+        } message: {
+            Text("The book you pick becomes the club's current read, and \(club?.current?.book.title ?? "this one") moves to finished books.")
         }
         .sheet(isPresented: $showsInvites) {
             if let club { InvitesSheet(api: api, clubId: club.id, invites: club.invites, canGrantAdmin: club.myRole == .owner) { await load() } }
@@ -131,11 +151,34 @@ struct ClubView: View {
         }
     }
 
+    private func choose(_ status: String) {
+        chooseAs = status
+        choosingBook = true
+    }
+
     // MARK: Reading now
 
     private func readingNow(_ club: AuroraAPI.ClubDetail) -> some View {
         SectionCard(title: "1 · This book") {
-            if club.myRole.isAdmin { CardAction("Choose a book") { choosingBook = true } }
+            if club.myRole.isAdmin {
+                if let current = club.current {
+                    // Mid-book: still there, but quieter, with the two choices spelled out.
+                    Menu {
+                        Button("Add to Up next", systemImage: "text.badge.plus") { choose("upcoming") }
+                        Button("Replace \(current.book.title)…", systemImage: "arrow.triangle.2.circlepath") { confirmingReplace = true }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text("Choose a book")
+                            Image(systemName: "chevron.down").imageScale(.small)
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.inkMuted)
+                    }
+                    .accessibilityLabel("Choose a book: add one up next, or replace the current book")
+                } else {
+                    CardAction("Choose a book") { choose("current") }
+                }
+            }
         } content: {
             VStack(alignment: .leading, spacing: 20) {
                 if let current = club.current {
