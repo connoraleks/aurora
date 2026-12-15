@@ -117,3 +117,30 @@ private struct HingeReader: View {
         return partlyOpen ? FoldPosture.from(crease: crease) : .flat
     }
 }
+
+/// Two panes either side of the crease: side by side for a book, one above the other for a
+/// laptop. Each pane ends at the crease; nothing is drawn on it.
+struct CreaseSplit<First: View, Second: View>: View {
+    let crease: CGRect
+    @ViewBuilder var first: First
+    @ViewBuilder var second: Second
+
+    var body: some View {
+        GeometryReader { geo in
+            let frame = geo.frame(in: .global)
+            if crease.height > crease.width {
+                HStack(spacing: 0) {
+                    first.frame(width: max(0, crease.minX - frame.minX))
+                    Color.clear.frame(width: crease.width)
+                    second.frame(maxWidth: .infinity)
+                }
+            } else {
+                VStack(spacing: 0) {
+                    first.frame(height: max(0, crease.minY - frame.minY))
+                    Color.clear.frame(height: crease.height)
+                    second.frame(maxHeight: .infinity)
+                }
+            }
+        }
+    }
+}
