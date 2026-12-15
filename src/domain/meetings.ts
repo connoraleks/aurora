@@ -54,16 +54,29 @@ export function utcToZonedLocal(iso: string, timeZone: string): string {
   return shifted.toISOString().slice(0, 16);
 }
 
+/**
+ * A meeting's time for people to read. Never throws: a zone the browser doesn't know falls
+ * back to UTC, and a time that isn't a real date (the database once let "infinity" in)
+ * reads "Time to be confirmed", so one bad meeting can't break a page.
+ */
 export function formatMeetingTime(iso: string, timeZone: string, opts: { withZone?: boolean } = {}): string {
-  return new Intl.DateTimeFormat("en", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone,
-    ...(opts.withZone ? { timeZoneName: "short" as const } : {}),
-  }).format(new Date(iso));
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return "Time to be confirmed";
+  const format = (zone: string, withZone: boolean) =>
+    new Intl.DateTimeFormat("en", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: zone,
+      ...(withZone ? { timeZoneName: "short" as const } : {}),
+    }).format(date);
+  try {
+    return format(timeZone, opts.withZone ?? false);
+  } catch {
+    return format("UTC", true);
+  }
 }
 
 // ---------------------------------------------------------------------------
