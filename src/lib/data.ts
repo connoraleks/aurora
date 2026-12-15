@@ -31,6 +31,7 @@ export interface Profile {
   filter_profanity: boolean;
   favorite_genres: string[];
   onboarded_at: string | null;
+  created_at: string;
 }
 
 export interface ClubSummary {
@@ -47,7 +48,7 @@ export const getMyProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, username, display_name, avatar_url, bio, filter_profanity, favorite_genres, onboarded_at")
+    .select("id, username, display_name, avatar_url, bio, filter_profanity, favorite_genres, onboarded_at, created_at")
     .eq("id", viewer.id)
     .maybeSingle();
   // Surface real failures instead of treating them as "no profile": the app layout sends a

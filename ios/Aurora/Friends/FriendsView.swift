@@ -93,6 +93,7 @@ struct FriendsView: View {
         .scrollDismissesKeyboard(.interactively)
         .floatingNavigationBar()
         .usageScreen("Friends")
+        .usageNoResults(.people, when: query.trimmingCharacters(in: .whitespaces).count >= 2 && !searching && results.isEmpty)
         .refreshable { await load() }
         .task { if !loaded { await load() } }
         // Opening this half marks friend requests and duel news read.

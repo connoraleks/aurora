@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { CHEERS } from "@/domain/social";
 import { createClient } from "@/lib/supabase/server";
+import { trackUsage } from "@/lib/usage-stats";
 
 function refresh(username?: string) {
   revalidatePath("/friends");
@@ -29,7 +30,8 @@ export async function sendFriendRequestAction(formData: FormData) {
     .eq("status", "pending")
     .select("id");
   if (!accepted?.length) {
-    await supabase.from("friendships").insert({ addressee_id: userId });
+    const { error } = await supabase.from("friendships").insert({ addressee_id: userId });
+    if (!error) await trackUsage("Friend.requested");
   }
   refresh(username);
 }

@@ -34,6 +34,7 @@ export async function createClubAction(_prev: FormState, formData: FormData): Pr
   });
   if (error || !data) return { error: "Couldn't create the club. Try again." };
   revalidatePath("/home");
+  await trackUsage("Club.joined", { "Club.via": "created" });
   redirect(`/clubs/${data}`);
 }
 

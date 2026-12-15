@@ -77,7 +77,10 @@ extension AuroraAPI {
         }
         struct Body: Decodable { let marked: Int }
         let payload = try JSONEncoder().encode(Request(metronSeriesId: seriesId, seriesName: name, kind: comic.kind.rawValue, through: through, finishedOn: day))
-        return try JSONDecoder().decode(Body.self, from: try await comicsRequest("api/v1/comics/catch-up", body: payload)).marked
+        let marked = try JSONDecoder().decode(Body.self, from: try await comicsRequest("api/v1/comics/catch-up", body: payload)).marked
+        // One signal for the catch-up, however many issues it marked (like the website).
+        if marked > 0 { UsageStats.bookAdded(status: "finished", via: .series, comic: true) }
+        return marked
     }
 
     /// A catalog book's comic details, or nil for a prose book (or before the comics migration).

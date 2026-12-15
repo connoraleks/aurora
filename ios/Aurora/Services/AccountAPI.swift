@@ -33,6 +33,10 @@ struct AccountSettings: Codable, Equatable {
     var friendRequestsFrom: String = "everyone"
     /// Friends see a green ring on your photo while a book is open in the reader.
     var showReadingNow: Bool = true
+    /// Anonymous usage stats on or off, for the website and the app alike. Read with the rest
+    /// but saved on its own (`setShareUsageStats`), so saving another setting from a phone
+    /// that hasn't heard of a change made elsewhere can never switch stats back on.
+    var shareUsageStats: Bool = true
 
     static let defaults = AccountSettings()
 
@@ -46,6 +50,7 @@ struct AccountSettings: Codable, Equatable {
         case shelfVisibility = "shelf_visibility"
         case friendRequestsFrom = "friend_requests_from"
         case showReadingNow = "show_reading_now"
+        case shareUsageStats = "share_usage_stats"
     }
 
     init() {}
@@ -61,9 +66,11 @@ struct AccountSettings: Codable, Equatable {
         shelfVisibility = try c.decodeIfPresent(String.self, forKey: .shelfVisibility) ?? "friends_and_clubs"
         friendRequestsFrom = try c.decodeIfPresent(String.self, forKey: .friendRequestsFrom) ?? "everyone"
         showReadingNow = try c.decodeIfPresent(Bool.self, forKey: .showReadingNow) ?? true
+        shareUsageStats = try c.decodeIfPresent(Bool.self, forKey: .shareUsageStats) ?? true
     }
 
-    // Encode default_format even when nil, so "A mix" clears it.
+    // Encode default_format even when nil, so "A mix" clears it. share_usage_stats is left
+    // out on purpose (see `shareUsageStats`).
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(theme, forKey: .theme)
@@ -81,7 +88,7 @@ struct AccountSettings: Codable, Equatable {
 extension AuroraAPI {
     private static let profileColumns = "username, display_name, bio, avatar_url, favorite_genres, filter_profanity"
     private static let settingsColumns =
-        "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now"
+        "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats"
 
     func editableProfile() async throws -> EditableProfile {
         let userId = try await currentUserId()
@@ -117,7 +124,7 @@ extension AuroraAPI {
                 ))
                 .eq("id", value: userId.uuidString)
                 .execute()
-            UsageStats.send(.onboardingFinished)
+            UsageStats.onboardingFinished()
         } catch let error as PostgrestError where error.code == "23505" {
             throw AccountError.usernameTaken
         }
@@ -239,6 +246,41 @@ extension AuroraAPI {
             .from("user_settings")
             .upsert(Row(user_id: userId, settings: settings), onConflict: "user_id")
             .execute()
+    }
+
+    /// Saves the usage-stats switch alone, for the website and the app alike.
+    func setShareUsageStats(_ on: Bool) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let share_usage_stats: Bool
+        }
+        try await client
+            .from("user_settings")
+            .upsert(Row(user_id: userId, share_usage_stats: on), onConflict: "user_id")
+            .execute()
+    }
+
+    /// Brings the account's settings onto this device when the app opens: appearance changed
+    /// on the website, and the usage-stats switch.
+    func syncDeviceSettings() async {
+        let loaded: AccountSettings?
+        do { loaded = try await accountSettings() } catch { return }
+        var settings = loaded ?? .defaults
+        // Before the switch was saved on the account it lived on each device. A device where
+        // it was off tells the account once, instead of being switched back on by it.
+        if !UsageStats.switchMoved {
+            if UsageStats.isOff, settings.shareUsageStats {
+                do { try await setShareUsageStats(false) } catch { return }
+                settings.shareUsageStats = false
+            }
+            UsageStats.switchMoved = true
+        }
+        if loaded != nil {
+            AppearancePrefs.store(settings)
+        } else {
+            UsageStats.mirrorAccountSwitch(on: settings.shareUsageStats)
+        }
     }
 
     func yearlyGoal(year: Int) async throws -> Int? {

@@ -274,6 +274,7 @@ struct NotificationsView: View {
         .readableColumn()
         .ambientBackground()
         .navigationTitle("Notifications")
+        .usageScreen("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !unread.isEmpty {

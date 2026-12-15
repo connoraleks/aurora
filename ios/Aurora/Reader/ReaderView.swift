@@ -45,7 +45,7 @@ struct ReaderView: View {
     var body: some View {
         screenBody
             .usageScreen("Reader")
-            .onAppear { UsageStats.send(.readerOpened) }
+            .onAppear { UsageStats.readerOpened(.book) }
     }
 
     @ViewBuilder private var screenBody: some View {

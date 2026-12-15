@@ -305,13 +305,13 @@ extension AuroraAPI {
 
     /// "I've read it": logs it as read a while ago (no date, no reading time), with an optional rating.
     func alreadyRead(_ s: Suggestion, rating: Int?) async throws {
-        try await shelveAsRead(bookId: try await bookId(for: s), finishedOn: nil, rating: rating)
+        try await shelveAsRead(bookId: try await bookId(for: s), finishedOn: nil, rating: rating, via: .discover)
     }
 
     /// "Start reading" for a book already on the reader's want-to-read list.
     func startReading(_ s: Suggestion) async throws {
         let id = try await bookId(for: s)
-        try await shelve(bookId: id, status: "want_to_read")
+        try await shelve(bookId: id, status: "want_to_read", via: .discover, countedAs: "reading")
         struct Row: Decodable { let id: UUID }
         let userId = try await currentUserId()
         let row: Row = try await client.from("user_books").select("id")
@@ -381,6 +381,6 @@ extension AuroraAPI {
     /// "Want to read": puts the suggestion on the reader's shelf.
     func wantToRead(_ s: Suggestion) async throws {
         let id = try await bookId(for: s)
-        try await shelve(bookId: id, status: "want_to_read", pages: s.candidate.pageCount ?? s.pages)
+        try await shelve(bookId: id, status: "want_to_read", pages: s.candidate.pageCount ?? s.pages, via: .discover)
     }
 }

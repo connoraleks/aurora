@@ -73,6 +73,9 @@ struct BookSearchSheet: View {
             .ambientBackground()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
+            .usageScreen("Find a book")
+            .usageNoResults(.book, when: mode == .books && hasQuery && !searching && !searchFailed && results.isEmpty)
+            .usageNoResults(.comic, when: mode == .comics && hasQuery && !searching && comicError == nil && openSeries == nil && comicSeries.isEmpty && comicIssues.isEmpty)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -321,6 +324,9 @@ struct BookSearchSheet: View {
         case .shelf: "Add to my library"
         }
     }
+
+    /// Long enough to search (the same rule as `runSearch`).
+    private var hasQuery: Bool { query.trimmingCharacters(in: .whitespaces).count >= 2 }
 
     private func runSearch() async {
         let q = query

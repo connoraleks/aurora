@@ -46,6 +46,7 @@ struct WishlistOverlapView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Wishlist overlap")
+        .usageScreen("Club wishlists")
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
         .task {

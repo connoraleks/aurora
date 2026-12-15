@@ -8,6 +8,8 @@ import Vision
 struct LogProgressSheet: View {
     let api: AuroraAPI
     let entry: ShelfEntry
+    /// Where the sheet was opened from, for usage stats.
+    let via: UsageStats.ProgressVia
     var onSaved: () async -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -35,6 +37,17 @@ struct LogProgressSheet: View {
             case .chapter: "Chapter"
             }
         }
+
+        /// The same words the website uses for its modes.
+        var usageMode: UsageStats.ProgressMode {
+            switch self {
+            case .percent: .percent
+            case .page: .page
+            case .timeLeft: .left
+            case .timeListened: .time
+            case .chapter: .chapter
+            }
+        }
     }
 
     @State private var format: Format
@@ -54,12 +67,15 @@ struct LogProgressSheet: View {
     @State private var photo: PhotosPickerItem?
     @State private var isReadingPhoto = false
     @State private var photoNote: String?
+    /// A screenshot filled the fields in, so the log counts as made that way.
+    @State private var filledFromScreenshot = false
     @State private var isSaving = false
     @State private var error: String?
 
-    init(api: AuroraAPI, entry: ShelfEntry, onSaved: @escaping () async -> Void) {
+    init(api: AuroraAPI, entry: ShelfEntry, via: UsageStats.ProgressVia, onSaved: @escaping () async -> Void) {
         self.api = api
         self.entry = entry
+        self.via = via
         self.onSaved = onSaved
         let format = Format(rawValue: entry.format ?? "") ?? .physical
         _format = State(initialValue: format)
@@ -315,6 +331,7 @@ struct LogProgressSheet: View {
             timeText = Self.hm(Int((Double(left) * (r.speed ?? 1)).rounded()))
             if totalTimeText.isEmpty { totalTimeText = Self.hm(total) }
             photoNote = read
+            filledFromScreenshot = true
         } else if let index = r.chapterIndex {
             // No length yet: the chapter, and how far into it, place it just as well.
             mode = .chapter
@@ -328,6 +345,7 @@ struct LogProgressSheet: View {
             }
             if let e = r.chapterElapsed, let l = r.chapterLeft { chapterLengthText = Self.mss(e + l) }
             photoNote = read
+            filledFromScreenshot = true
         } else if let left = r.bookLeft {
             mode = .timeLeft
             timeText = Self.hm(Int((Double(left) * (r.speed ?? 1)).rounded()))
@@ -443,7 +461,8 @@ struct LogProgressSheet: View {
                     try await api.logManualProgress(
                         entry: entry, format: format.rawValue, percent: r.percent, page: r.page,
                         positionSeconds: r.positionSeconds, totalPages: r.totalPages, totalSeconds: r.totalSeconds, chapter: r.chapter,
-                        note: noteText
+                        note: noteText,
+                        mode: mode.usageMode, via: filledFromScreenshot ? .screenshot : via
                     )
                     // Saved: close now; the shelf catches up behind the sheet.
                     Perf.mark("log.saved")
@@ -462,7 +481,7 @@ struct LogProgressSheet: View {
         error = nil
         Task {
             do {
-                try await api.finishToday(entry)
+                try await api.finishToday(entry, via: via)
                 dismiss()
                 await onSaved()
             } catch {

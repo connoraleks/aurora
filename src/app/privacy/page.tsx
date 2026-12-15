@@ -87,13 +87,18 @@ export default function PrivacyPage() {
       <Section title="Usage stats">
         To learn which parts of the app are hard to use, the app counts events such as &ldquo;a screen was
         opened&rdquo;, &ldquo;progress was logged&rdquo; or &ldquo;a club was joined&rdquo;, with the platform, the
-        app version and, on iPhone, the iOS version. Each event carries a one-way scrambled code that stands in
+        app version and a few facts about the device: its screen layout (phone, tablet, folded or unfolded), light
+        or dark theme, how new the account is (as &ldquo;first week&rdquo;, never the date) and, on iPhone, the
+        model, iOS version and text size. Each event carries a one-way scrambled code that stands in
         for your account, and a random code for that visit (held in memory, never saved on your device), so we
-        can tell how many people did something but not who. Never your name, email, books, clubs or anything you type. The counts go to TelemetryDeck, which
+        can tell how many people did something but not who. Never your name, email, books, clubs or anything you
+        type. The website saves nothing in your browser for these counts; the iPhone app keeps a list of the
+        screens it has counted today, so each one counts once a day. The counts go to TelemetryDeck, which
         scrambles the code a second time and says it never stores IP addresses. They are not used for ads or
         shared with anyone else. Usage stats are on unless you switch them off in{" "}
-        <Link href="/settings#feedback" className="underline underline-offset-4">Settings → Help improve Book Worms</Link>{" "}
-        (and in the iPhone app&rsquo;s Settings).
+        <Link href="/settings#feedback" className="underline underline-offset-4">Settings → Help improve Book Worms</Link>
+        , on the website or in the iPhone app: one switch covers both. While they are off, the website keeps
+        one cookie that says so.
       </Section>
 
       <Section title="Services we use">

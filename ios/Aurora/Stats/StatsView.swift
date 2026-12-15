@@ -21,6 +21,7 @@ struct StatsView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Stats")
+        .usageScreen("Stats")
         .floatingNavigationBar()
         .refreshable { await shelf.refreshEverything() }
         .task { await shelf.load() }

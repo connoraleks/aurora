@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
 import { FEEDBACK_MAX } from "@/domain/feedback";
-import { USAGE_STATS_OPT_OUT } from "@/domain/usage-stats";
-import { sendFeedbackAction, type FormState } from "./actions";
+import { storeUsageOptOut } from "@/lib/usage-client";
+import { saveSettingsAction, sendFeedbackAction, type FormState } from "./actions";
 
 /** "Send feedback": a note straight to the people who make Book Worms. */
 export function FeedbackForm() {
@@ -44,25 +44,40 @@ export function FeedbackForm() {
   );
 }
 
-/** Anonymous usage stats on or off, for this browser (a cookie the server reads too). */
+/**
+ * Anonymous usage stats on or off. Saved on the account, so one switch covers the website and
+ * the iPhone app; the cookie is this browser's copy, set at once so the very next action obeys.
+ */
 export function UsageStatsSetting({ initialOn }: { initialOn: boolean }) {
   const [on, setOn] = useState(initialOn);
+  const [failed, setFailed] = useState(false);
+  const [, startSaving] = useTransition();
   const change = (next: boolean) => {
     setOn(next);
-    document.cookie = next
-      ? `${USAGE_STATS_OPT_OUT}=; path=/; max-age=0; samesite=lax`
-      : `${USAGE_STATS_OPT_OUT}=off; path=/; max-age=31536000; samesite=lax`;
+    setFailed(false);
+    storeUsageOptOut(!next);
+    startSaving(async () => {
+      const result = await saveSettingsAction({ share_usage_stats: next });
+      if (result.error) {
+        setOn(!next);
+        storeUsageOptOut(next);
+        setFailed(true);
+      }
+    });
   };
   return (
-    <label className="flex items-start gap-3 text-sm">
-      <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} className="mt-1 accent-accent" />
-      <span className="flex flex-col gap-0.5">
-        <span className="font-medium text-ink">Share anonymous usage stats</span>
-        <span className="text-ink-muted">
-          Counts like &ldquo;someone opened Library&rdquo; help us see what&apos;s hard to use. Never your name, books, clubs or anything you
-          type. This browser only; the iPhone app has its own switch.
+    <div className="flex flex-col gap-2">
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} className="mt-1 accent-accent" />
+        <span className="flex flex-col gap-0.5">
+          <span className="font-medium text-ink">Share anonymous usage stats</span>
+          <span className="text-ink-muted">
+            Counts like &ldquo;someone opened Library&rdquo; help us see what&apos;s hard to use. Never your name, books, clubs or anything you
+            type. This switch covers the website and the iPhone app.
+          </span>
         </span>
-      </span>
-    </label>
+      </label>
+      {failed && <Alert tone="danger">Couldn&apos;t save that. Try again.</Alert>}
+    </div>
   );
 }

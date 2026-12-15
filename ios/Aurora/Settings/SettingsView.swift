@@ -53,7 +53,7 @@ struct SettingsView: View {
     /// Open reports, when this account runs Book Worms; nil for everyone else.
     @State private var operatorReports: Int?
     @State private var saveTask: Task<Void, Never>?
-    @AppStorage(UsageStats.optOutKey) private var usageStatsSetting = ""
+    @State private var usageStatsFailed = false
     @State private var genreSaveTask: Task<Void, Never>?
     @State private var profileSaveTask: Task<Void, Never>?
 
@@ -78,6 +78,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .ambientBackground()
             .navigationTitle("Settings")
+            .usageScreen("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Done keeps unsaved profile edits instead of dropping them.
@@ -338,15 +339,19 @@ struct SettingsView: View {
             // declares no usage data yet. Same rule on the website.
             if UsageStats.isConfigured {
                 Toggle("Share anonymous usage stats", isOn: Binding(
-                    get: { usageStatsSetting != "off" },
-                    set: { usageStatsSetting = $0 ? "" : "off" }
+                    get: { settings.shareUsageStats },
+                    set: { setUsageStats($0) }
                 ))
             }
         } header: {
             Text("Help improve Book Worms")
         } footer: {
             if UsageStats.isConfigured {
-                Text("Counts like \u{201C}someone opened Library\u{201D} help us see what's hard to use. Never your name, books, clubs or anything you type.")
+                if usageStatsFailed {
+                    Text("Couldn't save that. Try again.").foregroundStyle(Theme.danger)
+                } else {
+                    Text("Counts like \u{201C}someone opened Library\u{201D} help us see what's hard to use. Never your name, books, clubs or anything you type. This switch covers the website and the \(DeviceName.model) app.")
+                }
             }
         }
     }
@@ -448,6 +453,24 @@ struct SettingsView: View {
                 scheduleSave()
             }
         )
+    }
+
+    /// The usage-stats switch saves on its own (see `AccountSettings.shareUsageStats`) and is
+    /// obeyed on this device at once.
+    private func setUsageStats(_ on: Bool) {
+        settings.shareUsageStats = on
+        usageStatsFailed = false
+        UsageStats.switchMoved = true
+        UsageStats.storeOptOut(!on)
+        Task {
+            do {
+                try await api.setShareUsageStats(on)
+            } catch {
+                settings.shareUsageStats = !on
+                UsageStats.storeOptOut(on)
+                usageStatsFailed = true
+            }
+        }
     }
 
     // MARK: Actions

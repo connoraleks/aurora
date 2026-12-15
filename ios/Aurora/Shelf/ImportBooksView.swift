@@ -54,6 +54,7 @@ struct ImportBooksView: View {
             .scrollContentBackground(.hidden)
             .ambientBackground()
             .navigationTitle("Import books")
+            .usageScreen("Import")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

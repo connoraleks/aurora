@@ -78,6 +78,7 @@ struct WelcomeView: View {
             .frame(maxWidth: .infinity)
         }
         .ambientBackground()
+        .usageScreen("Welcome")
         .scrollDismissesKeyboard(.interactively)
         .task { await load() }
     }

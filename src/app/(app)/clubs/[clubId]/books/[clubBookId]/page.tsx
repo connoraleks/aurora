@@ -81,6 +81,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
               </p>
               <form action={shelveBookAction}>
                 <input type="hidden" name="bookId" value={book.id} />
+                <input type="hidden" name="via" value="club" />
                 <Button type="submit" size="sm">
                   Start reading
                 </Button>

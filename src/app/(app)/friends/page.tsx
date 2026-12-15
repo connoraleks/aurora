@@ -19,6 +19,7 @@ import { markSeen } from "@/lib/notifications";
 import { getQuoteFeed } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "./actions";
+import { NoResultsSignal } from "@/components/usage-stats";
 
 export const metadata: Metadata = { title: "Friends" };
 
@@ -196,7 +197,12 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
                   Search
                 </Button>
               </form>
-              {query && results.length === 0 && <p className="text-sm text-ink-muted">Nobody found.</p>}
+              {query && results.length === 0 && (
+                <>
+                  <NoResultsSignal kind="people" />
+                  <p className="text-sm text-ink-muted">Nobody found.</p>
+                </>
+              )}
               {results.length > 0 && (
                 <ul className="flex flex-col divide-y divide-line">
                   {results.map((p) => (
