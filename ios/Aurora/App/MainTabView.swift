@@ -8,6 +8,11 @@ struct MainTabView: View {
     @State private var notifications: NotificationsModel
     private var push = PushRegistration.shared
     @State private var selection: Tab = .home
+    /// The window's safe area and size, to tell when the status bar is a side column (the
+    /// iPhone Duo folded, or unfolded sideways) and our own tab rail replaces the system bar.
+    @State private var insets = EdgeInsets()
+    @State private var windowSize = CGSize.zero
+    @State private var reselect = TabReselect()
     @Environment(LibraryStore.self) private var library
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
@@ -24,10 +29,29 @@ struct MainTabView: View {
         _notifications = State(initialValue: NotificationsModel(api: api))
     }
 
+    private var usesRail: Bool { DuoTabRailLayout.applies(insets: insets) }
+
     var body: some View {
         tabs
             // Cmd-1…4 switch sections with a keyboard (iPad, or a phone with one paired).
             .background { tabShortcuts }
+            // Full-screen layer: the rail sits in the safe-area column itself.
+            .overlay {
+                ZStack(alignment: .bottomTrailing) {
+                    Color.clear.allowsHitTesting(false)
+                    rail
+                }
+                .ignoresSafeArea()
+            }
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { insets = proxy.safeAreaInsets; windowSize = proxy.size }
+                        .onChange(of: proxy.safeAreaInsets) { _, new in insets = new }
+                        .onChange(of: proxy.size) { _, new in windowSize = new }
+                }
+            }
+            .environment(reselect)
         // Your name or photo changed in Settings: the account button shows it right away.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
             Task { await shelf.load(force: true) }
@@ -167,22 +191,52 @@ struct MainTabView: View {
                 .accessibilityAddTraits(.isHeader)
             }
         } else {
+            // Where the status bar is a column down the right edge, iOS shrinks this bar to
+            // an icon-only pill in that column; it's hidden there and `rail` draws the tabs.
+            let barVisibility: Visibility = usesRail ? .hidden : .automatic
             TabView(selection: $selection) {
                 HomeView(api: api)
+                    .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Home", systemImage: "house") }
                     .tag(Tab.home)
                 ShelfView(api: api, incomingFile: $incomingFile)
+                    .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                     .tag(Tab.shelf)
                 ClubsView(api: api)
+                    .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Clubs", systemImage: "person.3") }
                     .badge(notifications.badges.clubsTotal)
                     .tag(Tab.clubs)
                 FriendsView(api: api)
+                    .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Friends", systemImage: "person.2") }
                     .badge(notifications.badges.friends)
                     .tag(Tab.friends)
             }
+        }
+    }
+
+    /// The Duo's side-column tab rail, sized to the column and to the free height under
+    /// the status items.
+    @ViewBuilder private var rail: some View {
+        if usesRail, UIDevice.current.userInterfaceIdiom == .phone {
+            let free = windowSize.height + insets.top + insets.bottom
+                - DuoTabRailLayout.statusBottom(size: windowSize) - insets.bottom - 12
+            DuoTabRail(
+                items: [
+                    .init(tab: .home, title: "Home", systemImage: "house"),
+                    .init(tab: .shelf, title: "Library", systemImage: "books.vertical"),
+                    .init(tab: .clubs, title: "Clubs", systemImage: "person.3", badge: notifications.badges.clubsTotal),
+                    .init(tab: .friends, title: "Friends", systemImage: "person.2", badge: notifications.badges.friends),
+                ],
+                selection: $selection,
+                width: insets.trailing - 12,
+                height: max(4 * 56 + 12, free * DuoTabRailLayout.fraction),
+                onReselect: { reselect.reselect($0) }
+            )
+            .padding(.trailing, 6)
+            .padding(.bottom, max(insets.bottom, 8))
         }
     }
 
