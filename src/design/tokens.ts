@@ -23,6 +23,8 @@ export const tokens = {
       glow: ["#7a3b2a", "#3b3a6b", "#6b4a1f"],
     },
     aurora: ["#e8a44a", "#d9645a", "#7b5ea7"],
+    /** Paper starts the gradient (and draws the Streak ring) in a deeper gold, 3:1 on the page. */
+    auroraPaper: ["#b9781f", "#d9645a", "#7b5ea7"],
     /** Achievement stamp metals, the same in both themes. */
     stamp: { bronze: "#c98a5a", silver: "#c9c4bb", gold: "#e8c26a" },
   },
