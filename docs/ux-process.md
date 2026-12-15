@@ -11,14 +11,14 @@ push for each batch of unread notes.
 | Source | How it arrives |
 | --- | --- |
 | Settings → Help improve Book Worms → Send feedback (web + iPhone) | `public.feedback`, `source = 'app'`, with screen, app version and device |
-| TestFlight screenshots and crash reports with a comment | copied daily by `.github/workflows/testflight-feedback.yml` (`scripts/testflight-feedback.mjs`), `source = 'testflight'` |
+| TestFlight screenshots and crash reports with a comment | copied daily by the website (`src/lib/testflight-feedback.ts`, woken at 11:00 UTC by pg_cron job `aurora-testflight-feedback`), `source = 'testflight'` |
 | support@bookworms.live | Connor's Gmail |
 
-The TestFlight copy needs five repository secrets (Settings → Secrets and variables → Actions):
-`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (the .p8 file's text), `SUPABASE_URL`
-(`https://amgprbtvwavtianzmgpy.supabase.co`) and `SUPABASE_SECRET_KEY` (Supabase → Project
-Settings → API keys → secret key). Until they're set the job does nothing. The repository is
-public, so the job prints counts only.
+The TestFlight copy uses the App Store Connect key in the database (the same one the Discord
+posts use, handed over from the repository's secrets: see `docs/app-store-updates.md`). It used
+to be a GitHub Actions schedule, which rarely fired on this repository. Run it by hand from the
+Supabase SQL editor: `select app.call_site_job('testflight_feedback_url', '{}'::jsonb, 60000);`
+It reports counts only.
 
 ## 2. Usage stats (TelemetryDeck)
 
