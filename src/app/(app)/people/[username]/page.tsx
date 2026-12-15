@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AccountOptionsMenu } from "@/components/account-menu";
@@ -13,7 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
-import { countLabel, filterKind, offersKindFilter, parseKind, parseSort, parseView } from "@/domain/bookcase";
+import { PROFILE_COLLAPSED_COOKIE, countLabel, filterKind, offersKindFilter, parseCollapsed, parseKind, parseSort, parseView, profileFoldPrefix, profileFolds } from "@/domain/bookcase";
 import { QuoteItem } from "@/components/quotes";
 import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
 import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
@@ -36,7 +37,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const kind = parseKind(query.type);
   const stackId = typeof query.stack === "string" ? query.stack : null;
   const seriesKey = typeof query.series === "string" ? query.series : null;
-  const [page, viewer, me] = await Promise.all([getPerson(username), getViewer(), getMyProfile()]);
+  const [page, viewer, me, cookieStore] = await Promise.all([getPerson(username), getViewer(), getMyProfile(), cookies()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
   const space = await getProfileSpace(page.person.id);
@@ -47,6 +48,8 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const shelf = isMe && !bookcase.showDates ? withoutDates(page.shelf) : page.shelf;
   const read = shelf.filter((e) => e.status === "finished").length;
   const achievements = page.achievements.map(describe);
+  // Sections of this profile folded shut on this device (SectionFold keeps the cookie).
+  const collapsed = profileFolds(parseCollapsed(cookieStore.get(PROFILE_COLLAPSED_COOKIE)?.value), person.id);
 
   return (
     <div className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`}>
@@ -215,6 +218,8 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             stacks={page.stacks}
             stackId={stackId}
             seriesKey={seriesKey}
+            collapsed={collapsed}
+            foldStore={{ cookie: PROFILE_COLLAPSED_COOKIE, prefix: profileFoldPrefix(person.id) }}
           />
         )}
       </section>

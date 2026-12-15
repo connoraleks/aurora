@@ -26,6 +26,9 @@ struct PersonView: View {
     @State private var layout: BookcaseLayout = .covers
     /// Only books or only comics (nil = both).
     @State private var kind: BookcaseKind?
+    /// Profile sections folded shut on this phone, for every profile (keys carry the owner's
+    /// short id; see Bookcase.profileFoldPrefix). Kept apart from the Library's "library.collapsed".
+    @AppStorage("profile.collapsed") private var profileCollapsed = "[]"
     /// Trophy case; empty when their privacy settings hide their reading.
     @State private var achievements: [AchievementBoardEntry] = []
     @State private var challenging = false
@@ -380,9 +383,21 @@ struct PersonView: View {
                                      stackDestination: { ref in
                                          let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
                                          return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption))
-                                     })
+                                     },
+                                     folded: foldedSections(page, shelf: chosen))
             }
         }
+    }
+
+    /// Folding applies to the whole bookcase; one custom shelf shows every book.
+    private func foldedSections(_ page: PersonPage, shelf: ShelfCollection?) -> Binding<[String]>? {
+        guard Bookcase.sectionsFold(shelf: shelf != nil, stack: false, searching: false) else { return nil }
+        let prefix = Bookcase.profileFoldPrefix(page.person.id)
+        return Binding(get: { Bookcase.profileFolds(Bookcase.parseCollapsed(profileCollapsed), ownerId: page.person.id) },
+                       set: { folds in
+                           let others = Bookcase.parseCollapsed(profileCollapsed).filter { !$0.hasPrefix(prefix) }
+                           profileCollapsed = Bookcase.serializeCollapsed(others + folds.map { prefix + $0 })
+                       })
     }
 
     /// Their books as the profile shows them. Your own profile shows what others see: for

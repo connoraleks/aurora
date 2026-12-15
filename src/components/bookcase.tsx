@@ -82,6 +82,7 @@ export function Bookcase({
   kind = null,
   offerKinds = false,
   collapsed,
+  foldStore,
   arrangement,
   pinned,
   profileSettings,
@@ -117,10 +118,12 @@ export function Bookcase({
   /** Show the All / Books / Comics switch (the bookcase holds both). */
   offerKinds?: boolean;
   /**
-   * Your own Library: section keys folded shut on this device (from the cookie). Sections
-   * can be folded only when this is set.
+   * Section keys folded shut on this device (from the cookie): your Library's, or this
+   * profile's. Sections can be folded only when this is set.
    */
   collapsed?: readonly string[];
+  /** A profile: where its folds are remembered (the profile cookie and the owner's short id). */
+  foldStore?: { cookie: string; prefix: string };
   /**
    * How the whole bookcase is arranged (Arrange by, Stack series, the order inside): your own
    * choice in your Library, the owner's on a profile. `sort` then only applies to a custom
@@ -421,6 +424,7 @@ export function Bookcase({
               countMuted={!!section.series}
               foldable={foldable}
               initiallyCollapsed={folded.has(section.key)}
+              store={foldStore}
             >
               {itemsOf(section).length === 0 && !section.series?.missing.length ? null : view === "list" ? (
                 <ul className="flex flex-col divide-y divide-line">

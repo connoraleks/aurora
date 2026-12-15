@@ -343,6 +343,25 @@ export function toggleCollapsed(keys: readonly string[], key: string, collapsed:
 }
 
 /**
+ * Profile bookcases keep their own folds, apart from your Library's, in one cookie for every
+ * profile: each key is the owner's short id and a section key ("3f2a9c1b:finished-2024"), so
+ * folding Want to read on one friend's profile leaves it open on the others and in your
+ * Library. The short id (8 hex digits of the user id) keeps the cookie small.
+ */
+export const PROFILE_COLLAPSED_COOKIE = "profile_collapsed";
+
+/** What a profile's stored fold keys start with. */
+export function profileFoldPrefix(ownerId: string): string {
+  return `${ownerId.replace(/-/g, "").slice(0, 8).toLowerCase()}:`;
+}
+
+/** The section keys folded shut on one person's profile, from the profile cookie's keys. */
+export function profileFolds(keys: readonly string[], ownerId: string): string[] {
+  const prefix = profileFoldPrefix(ownerId);
+  return keys.filter((k) => k.startsWith(prefix) && k.length > prefix.length).map((k) => k.slice(prefix.length));
+}
+
+/**
  * Whether the Library's sections can be folded: the whole Library, not one shelf or stack,
  * and not a search or status filter (matches inside a folded section would be hidden).
  */

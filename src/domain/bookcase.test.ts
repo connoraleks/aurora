@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, parseCollapsed, serializeCollapsed, toggleCollapsed, sectionsFold, MAX_COLLAPSED, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, elsewhereLabel, libraryLayout, sharedSeries, stackGroupKey, stackName, stackOrder, stackYears, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, parseCollapsed, profileFoldPrefix, profileFolds, serializeCollapsed, toggleCollapsed, sectionsFold, MAX_COLLAPSED, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, elsewhereLabel, libraryLayout, sharedSeries, stackGroupKey, stackName, stackOrder, stackYears, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -417,6 +417,16 @@ describe("folded sections", () => {
     expect(next).toHaveLength(MAX_COLLAPSED);
     expect(next[0]).toBe("finished-1901");
     expect(next.at(-1)).toBe("reading");
+  });
+
+  it("keeps each profile's folds apart, under the owner's short id", () => {
+    const ana = "3F2A9C1B-0000-4000-8000-000000000001";
+    const ben = "7d4e1a2b-0000-4000-8000-000000000002";
+    expect(profileFoldPrefix(ana)).toBe("3f2a9c1b:");
+    const keys = [`${profileFoldPrefix(ana)}want_to_read`, `${profileFoldPrefix(ben)}reading`, "reading", `${profileFoldPrefix(ana)}finished-2024`, profileFoldPrefix(ana)];
+    expect(profileFolds(keys, ana)).toEqual(["want_to_read", "finished-2024"]);
+    expect(profileFolds(keys, ben)).toEqual(["reading"]);
+    expect(profileFolds(parseCollapsed(serializeCollapsed(keys)), ana)).toEqual(["want_to_read", "finished-2024"]);
   });
 
   it("folds only the whole Library, not a shelf, a stack or a search", () => {

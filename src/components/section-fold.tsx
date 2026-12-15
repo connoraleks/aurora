@@ -5,20 +5,21 @@ import { COLLAPSED_COOKIE, parseCollapsed, serializeCollapsed, toggleCollapsed }
 import { cn } from "@/lib/cn";
 
 /** Fold or unfold one section in the cookie, leaving the others as they are (another tab may have changed them). */
-function remember(sectionKey: string, collapsed: boolean) {
+function remember(cookie: string, storedKey: string, collapsed: boolean) {
   const current = document.cookie
     .split("; ")
-    .find((c) => c.startsWith(`${COLLAPSED_COOKIE}=`))
-    ?.slice(COLLAPSED_COOKIE.length + 1);
-  const next = serializeCollapsed(toggleCollapsed(parseCollapsed(current), sectionKey, collapsed));
-  document.cookie = `${COLLAPSED_COOKIE}=${next}; path=/; max-age=${60 * 60 * 24 * 400}; samesite=lax`;
+    .find((c) => c.startsWith(`${cookie}=`))
+    ?.slice(cookie.length + 1);
+  const next = serializeCollapsed(toggleCollapsed(parseCollapsed(current), storedKey, collapsed));
+  document.cookie = `${cookie}=${next}; path=/; max-age=${60 * 60 * 24 * 400}; samesite=lax`;
 }
 
 /**
  * A Library section's heading and books. When `foldable`, the heading is a button that folds
  * the section shut to just its title and count, remembered on this device (a cookie, so the
  * page arrives folded). A folded status or year section still takes dropped books: its box
- * stays the drop target. Matches the iPhone app (BookcaseSectionsView).
+ * stays the drop target. A profile's folds go in their own cookie (`store`), with the
+ * owner's short id in front of the key. Matches the iPhone app (BookcaseSectionsView).
  */
 export function SectionFold({
   sectionKey,
@@ -27,6 +28,7 @@ export function SectionFold({
   countMuted,
   foldable,
   initiallyCollapsed,
+  store,
   children,
 }: {
   sectionKey: string;
@@ -36,6 +38,8 @@ export function SectionFold({
   countMuted?: boolean;
   foldable: boolean;
   initiallyCollapsed: boolean;
+  /** Where the fold is remembered: your Library's cookie unless a profile passes its own. */
+  store?: { cookie: string; prefix: string };
   children: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(foldable && initiallyCollapsed);
@@ -54,7 +58,7 @@ export function SectionFold({
               aria-controls={bodyId}
               onClick={() => {
                 setCollapsed(!collapsed);
-                remember(sectionKey, !collapsed);
+                remember(store?.cookie ?? COLLAPSED_COOKIE, `${store?.prefix ?? ""}${sectionKey}`, !collapsed);
               }}
               className="group flex w-full items-baseline justify-between gap-3 text-left"
             >

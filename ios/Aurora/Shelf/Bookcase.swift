@@ -280,6 +280,20 @@ extension Bookcase {
         return Array((collapsed ? rest + [key] : rest).suffix(maxCollapsed))
     }
 
+    /// Profile bookcases keep their own folds, apart from your Library's, in one setting for
+    /// every profile: each key is the owner's short id and a section id ("3f2a9c1b:finished-2024"),
+    /// so folding Want to read on one friend's profile leaves it open on the others. Mirrors
+    /// profileFoldPrefix / profileFolds in src/domain/bookcase.ts.
+    static func profileFoldPrefix(_ ownerId: UUID) -> String {
+        String(ownerId.uuidString.replacingOccurrences(of: "-", with: "").prefix(8)).lowercased() + ":"
+    }
+
+    /// The section ids folded shut on one person's profile, from the profile setting's keys.
+    static func profileFolds(_ keys: [String], ownerId: UUID) -> [String] {
+        let prefix = profileFoldPrefix(ownerId)
+        return keys.filter { $0.hasPrefix(prefix) && $0.count > prefix.count }.map { String($0.dropFirst(prefix.count)) }
+    }
+
     /// Whether the Library's sections can be folded: the whole Library, not one shelf or
     /// stack, and not a search or status filter (matches in a folded section would be hidden).
     static func sectionsFold(shelf: Bool, stack: Bool, searching: Bool) -> Bool {
