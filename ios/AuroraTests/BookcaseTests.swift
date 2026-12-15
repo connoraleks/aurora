@@ -258,4 +258,16 @@ final class BookcaseTests: XCTestCase {
         XCTAssertFalse(Bookcase.sectionsFold(shelf: false, stack: true, searching: false))
         XCTAssertFalse(Bookcase.sectionsFold(shelf: false, stack: false, searching: true))
     }
+
+    /// Mirrors "keeps each profile's folds apart" in src/domain/bookcase.test.ts.
+    func testProfileFolds() {
+        let ana = UUID(uuidString: "3F2A9C1B-0000-4000-8000-000000000001")!
+        let ben = UUID(uuidString: "7d4e1a2b-0000-4000-8000-000000000002")!
+        XCTAssertEqual(Bookcase.profileFoldPrefix(ana), "3f2a9c1b:")
+        let a = Bookcase.profileFoldPrefix(ana), b = Bookcase.profileFoldPrefix(ben)
+        let keys = ["\(a)want_to_read", "\(b)reading", "reading", "\(a)finished-2024", a]
+        XCTAssertEqual(Bookcase.profileFolds(keys, ownerId: ana), ["want_to_read", "finished-2024"])
+        XCTAssertEqual(Bookcase.profileFolds(keys, ownerId: ben), ["reading"])
+        XCTAssertEqual(Bookcase.profileFolds(Bookcase.parseCollapsed(Bookcase.serializeCollapsed(keys)), ownerId: ana), ["want_to_read", "finished-2024"])
+    }
 }

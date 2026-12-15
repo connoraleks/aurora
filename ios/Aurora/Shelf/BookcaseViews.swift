@@ -40,8 +40,8 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     var selection: Binding<Set<UUID>>?
     /// Your own Library: a book dropped on a status or year section moves there.
     var sectionDrops = false
-    /// Your own Library: section ids folded shut on this phone. When set, a tap on a section's
-    /// title folds it to just its title and count. A folded status or year section still
+    /// Section ids folded shut on this phone (your Library's, or a profile's). When set, a tap
+    /// on a section's title folds it to just its title and count. A folded status or year section still
     /// takes dropped books. Matches the website (SectionFold).
     var folded: Binding<[String]>?
     /// iPad (and other regular-width windows): bigger covers, so a wide shelf isn't a row of
