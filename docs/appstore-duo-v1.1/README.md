@@ -8,3 +8,6 @@ Taken on an iPhone Duo simulator (iOS 27.2) from main 2e08a3a with the showcase 
 
 - folded/: the outer screen, 1398 x 2034 portrait, the same 8 screens as the iPhone set.
 - open/: the inner screen, 2007 x 2853 portrait, the same 8 screens.
+- open-landscape/: the inner screen held sideways, 2853 x 2007: the reader's two-page spread and Home.
+- half-open-check/: not App Store shots. Half open like a book (hinge at 130 degrees), showing which
+  screens lay out around the crease (Home) and which still run across it (Social, Library, Profile, Stats).
