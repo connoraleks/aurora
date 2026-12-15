@@ -9,11 +9,11 @@ import {
   reviewMessage,
   testflightMessage,
   trimNotes,
-} from "../../scripts/lib/app-store-updates.mjs";
+} from "./app-store-updates.mjs";
 import { APP_STORE_ID, APP_STORE_URL } from "./site";
-import * as script from "../../scripts/lib/app-store-updates.mjs";
+import * as script from "./app-store-updates.mjs";
 
-// scripts/app-store-updates.mjs posts to the club's Discord channel when the App Store changes.
+// src/lib/store-updates.ts posts to the club's Discord channel when the App Store changes.
 // These check the deciding part: what gets posted, and that old news never does.
 
 const live = (version: string, notes = "Faster search.") => ({ version, notes, url: APP_STORE_URL, icon: "" });

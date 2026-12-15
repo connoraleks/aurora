@@ -1,14 +1,14 @@
 /**
- * The thinking part of scripts/app-store-updates.mjs: given what the App Store says now and
- * what we announced before, decide what to post to Discord and what to remember. No network
- * and no files here, so src/domain/app-store-updates.test.ts can check every case.
+ * The thinking part of the club's Discord updates (src/lib/store-updates.ts): given what the
+ * App Store says now and what we announced before, decide what to post and what to remember.
+ * No network and no database here, so src/domain/app-store-updates.test.ts can check every case.
  *
- * What gets remembered (the "state", kept in the workflow's cache):
+ * What gets remembered (the "state", kept in the database: app.config 'store_updates_state'):
  *   release     the newest App Store version already announced, e.g. "1.1.0"
  *   testflight  the highest TestFlight build number already announced, e.g. 11
  *   review      the last App Review status seen for each version, e.g. { "1.1.0": "IN_REVIEW" }
- * A part that has never been seen is remembered without a post, so turning this on (or losing
- * the cache) never announces old news.
+ * A part that has never been seen is remembered without a post, so turning this on (or clearing
+ * the state) never announces old news.
  */
 
 export const APP_NAME = "Book Worms";

@@ -45,4 +45,3 @@ supabase/.branches/
 supabase/signing_keys.json
 
 # What scripts/app-store-updates.mjs remembers when run by hand
-.app-store-updates/
