@@ -56,21 +56,34 @@ struct HomeView: View {
                         // up: the book you're in beside your week, then your other books beside
                         // your clubs. Up next runs full width under both.
                         let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
+                        let hasStats = shelf.stats != nil
+                        let hasAlso = shelf.reading.count > 1
+                        let hasClubsCell = hasStats && clubList != nil
+                        // With only one of Also reading and Your clubs, Up next takes the other
+                        // half of that row instead of leaving it empty.
+                        let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
                         HStack(alignment: .top, spacing: 20) {
-                            homeColumn { currentRead(fillsHeight: hasWeek) }
+                            homeColumn { currentRead(fillsHeight: hasStats) }
                             homeColumn {
-                                if hasWeek { thisWeek(fillsHeight: true) } else if let clubList { yourClubs(clubList) }
+                                thisWeek(fillsHeight: hasStats)
+                                // No stats: just the short Almost there card, so the clubs move
+                                // up under it rather than leaving the column half empty.
+                                if !hasStats, let clubList { yourClubs(clubList) }
                             }
                         }
                         // Both cards take the taller one's height.
                         .fixedSize(horizontal: false, vertical: true)
-                        if shelf.reading.count > 1 || (hasWeek && clubList != nil) {
+                        if hasAlso || hasClubsCell {
                             HStack(alignment: .top, spacing: 20) {
-                                homeColumn { if shelf.reading.count > 1 { alsoReading } }
-                                homeColumn { if hasWeek, let clubList { yourClubs(clubList) } }
+                                homeColumn {
+                                    if hasAlso { alsoReading } else if upNextInRow { upNext }
+                                }
+                                homeColumn {
+                                    if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                                }
                             }
                         }
-                        if !shelf.upNext.isEmpty { upNext }
+                        if !shelf.upNext.isEmpty && !upNextInRow { upNext }
                     } else {
                         currentRead()
                         thisWeek()
@@ -268,11 +281,6 @@ struct HomeView: View {
             emptyHero
             NextReadCard(api: api)
         }
-    }
-
-    /// Whether there's anything for the This week card (stats, or an "Almost there" nudge).
-    private var hasWeek: Bool {
-        shelf.stats != nil || (almost?.next != nil && shelf.username != nil)
     }
 
     @ViewBuilder private func thisWeek(fillsHeight: Bool = false) -> some View {
@@ -510,45 +518,40 @@ struct ContinueReadingCard: View {
     @Environment(LibraryStore.self) private var library
     /// At accessibility sizes the author wraps instead of being cut to "Bram St…".
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The card's width, to size the stretched layout (unfolded sideways vs upright Duo).
+    @State private var cardWidth: CGFloat = 0
+
+    /// Stretched and wide enough for a big cover with the progress beside it (Duo unfolded
+    /// sideways). A narrower stretched card (unfolded upright) puts the title above a cover
+    /// that grows to fill the height instead.
+    private var bigCover: Bool { fillsHeight && cardWidth >= 380 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 18) {
-                BookCoverView(
-                    title: entry.book.title,
-                    author: entry.book.authors.first,
-                    image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
-                    url: entry.coverUrl.flatMap(URL.init),
-                    width: 96
-                )
-                VStack(alignment: .leading, spacing: 6) {
-                    Overline("Continue reading", color: Theme.accent)
-                    Text(entry.book.title)
-                        .font(Theme.display(24))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(3)
-                    if let chapter = local?.chapter {
-                        Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                    } else {
-                        Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            if fillsHeight && !bigCover {
+                titleBlock
+                // Takes whatever height This week leaves, without making the row taller.
+                Color.clear
+                    .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
+                    .overlay(alignment: .leading) { cover(width: nil) }
+                progress
+            } else {
+                HStack(alignment: .top, spacing: 18) {
+                    // Stretched beside This week, a bigger cover fills the card instead of
+                    // leaving a hollow middle.
+                    cover(width: bigCover ? 172 : 96)
+                    VStack(alignment: .leading, spacing: 6) {
+                        titleBlock
+                        // The progress sits beside the big cover, level with its foot.
+                        if bigCover {
+                            Spacer(minLength: 12)
+                            progress
+                        }
                     }
+                    .frame(maxHeight: bigCover ? .infinity : nil, alignment: .top)
                 }
-            }
-            if fillsHeight { Spacer(minLength: 0) }
-            VStack(spacing: 8) {
-                HStack {
-                    Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
-                    Spacer()
-                    if let estimate {
-                        Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                }
-                .font(.footnote)
-                .foregroundStyle(Theme.inkMuted)
-                AuroraProgressBar(fraction: entry.progressPercent / 100)
+                .fixedSize(horizontal: false, vertical: bigCover)
+                if bigCover { Spacer(minLength: 0) } else { progress }
             }
             HStack(spacing: 10) {
                 // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
@@ -567,9 +570,70 @@ struct ContinueReadingCard: View {
         }
         .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
         .glassPanel(padding: 22)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .contentShape(.rect(cornerRadius: 24))
         .onTapGesture(perform: onOpen)
         .accessibilityAction(named: "Open book page", onOpen)
+    }
+
+    /// `nil` width: the cover fits the space it's given, keeping its 2:3 shape.
+    private func cover(width: CGFloat?) -> some View {
+        BookCoverView(
+            title: entry.book.title,
+            author: entry.book.authors.first,
+            image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
+            url: entry.coverUrl.flatMap(URL.init),
+            width: width
+        )
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Overline("Continue reading", color: Theme.accent)
+            Text(entry.book.title)
+                .font(Theme.display(bigCover ? 28 : 24))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+            if let chapter = local?.chapter {
+                Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
+            } else {
+                Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            }
+        }
+    }
+
+    private var progress: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if bigCover {
+                // Narrower beside the cover: the percent on its own line, the estimate under it.
+                Text("\(Int(entry.progressPercent.rounded(.down)))%")
+                    .font(Theme.display(28)).monospacedDigit().foregroundStyle(Theme.ink)
+                if let estimate {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(estimate.remaining)
+                        if let finish = today.flatMap(estimate.finishText) { Text(finish) }
+                    }
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                HStack {
+                    Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
+                    Spacer()
+                    if let estimate {
+                        Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(Theme.inkMuted)
+            }
+            AuroraProgressBar(fraction: entry.progressPercent / 100)
+        }
     }
 
     private func actionButtons(continueTitle: String, logTitle: String) -> some View {
