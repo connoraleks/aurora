@@ -86,6 +86,19 @@ describe.each(Object.entries(THEMES))("%s contrast", (_name, vars) => {
     expect(ratio(bg, over(color("danger"), bg))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("a text field's edge can be found on every surface (3:1)", () => {
+    // The edge is drawn over the field's own fill: the sunken fill on the website, the glass
+    // surface on iPhone. It has to stand out from what is outside the field and from the fill.
+    for (const [ground, base] of [["page", bg], ["card", over(color("surface"), bg)], ["raised", raised]] as const) {
+      for (const fillName of ["surface-sunken", "surface"]) {
+        const fill = over(color(fillName), base);
+        const edge = over(color("field-edge"), fill);
+        expect(ratio(edge, base), `field edge on ${ground}, ${fillName} fill`).toBeGreaterThanOrEqual(3);
+        if (fillName === "surface-sunken") expect(ratio(edge, fill), `field edge against its fill on ${ground}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it("the focus ring stands out from the page (3:1)", () => {
     expect(ratio(over(color("focus"), bg), bg)).toBeGreaterThanOrEqual(3);
   });
@@ -93,7 +106,7 @@ describe.each(Object.entries(THEMES))("%s contrast", (_name, vars) => {
 
 describe("the three copies of the palette agree", () => {
   const camel = (name: string) => name.replace(/-(\w)/g, (_m, c: string) => c.toUpperCase());
-  const NAMES = ["bg", "surface", "surface-raised", "surface-sunken", "line", "line-strong", "ink", "ink-muted", "ink-faint", "primary", "primary-ink", "accent", "accent-hover", "accent-ink", "accent-soft", "success", "warning", "danger", "focus"];
+  const NAMES = ["bg", "surface", "surface-raised", "surface-sunken", "line", "line-strong", "field-edge", "ink", "ink-muted", "ink-faint", "primary", "primary-ink", "accent", "accent-hover", "accent-ink", "accent-soft", "success", "warning", "danger", "focus"];
 
   it.each([
     ["light", THEMES.Paper],
@@ -118,7 +131,7 @@ describe("the three copies of the palette agree", () => {
       return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]));
     };
     const web = { Light: rule('[data-theme="paper"]'), Dark: rule('[data-theme="night"]') };
-    for (const name of ["line", "line-strong", "ink-muted", "ink-faint"]) {
+    for (const name of ["line", "line-strong", "field-edge", "ink-muted", "ink-faint"]) {
       for (const mode of ["Light", "Dark"] as const) {
         const m = swift.match(new RegExp(`static let ${camel(name)} = .*highContrast${mode}: \\.hex\\(0x([0-9A-Fa-f]{6})(?:,\\s*([\\d.]+))?\\)`));
         expect(m, `Theme.${camel(name)} highContrast${mode}`).not.toBeNull();
@@ -127,7 +140,7 @@ describe("the three copies of the palette agree", () => {
     }
     // The system theme's light half repeats Paper's values.
     const system = css.slice(css.indexOf("@media (prefers-contrast: more) and (prefers-color-scheme: light)"));
-    for (const name of ["line", "line-strong", "ink-muted", "ink-faint"]) expect(system).toContain(`--${name}: ${web.Light[name]};`);
+    for (const name of ["line", "line-strong", "field-edge", "ink-muted", "ink-faint"]) expect(system).toContain(`--${name}: ${web.Light[name]};`);
   });
 
   it("Theme.swift matches globals.css", () => {
@@ -136,7 +149,7 @@ describe("the three copies of the palette agree", () => {
       if (!m) throw new Error(`Not a colour: ${source}`);
       return [...parseColor(`#${m[1]}`).slice(0, 3), m[2] ? Number(m[2]) : 1] as Rgba;
     };
-    for (const name of ["bg", "surface", "surface-raised", "surface-sunken", "line", "line-strong", "ink", "ink-muted", "ink-faint", "primary", "primary-ink", "accent", "accent-ink", "accent-soft", "success", "danger"]) {
+    for (const name of ["bg", "surface", "surface-raised", "surface-sunken", "line", "line-strong", "field-edge", "ink", "ink-muted", "ink-faint", "primary", "primary-ink", "accent", "accent-ink", "accent-soft", "success", "danger"]) {
       const line = swift.match(new RegExp(`static let ${camel(name)} = dynamic\\(light: (.+?\\)), dark: (.+?\\))[,)]`));
       expect(line, `Theme.${camel(name)}`).not.toBeNull();
       expect(swiftColor(line![1]), `${name} (Paper)`).toEqual(parseColor(THEMES.Paper[name]));

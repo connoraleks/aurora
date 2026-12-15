@@ -137,6 +137,29 @@ final class AccessibilityTests: XCTestCase {
 
     // MARK: - Charts
 
+    /// `top` painted over `ground`, as one opaque color.
+    private func over(_ top: UIColor, _ ground: UIColor) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        var gr: CGFloat = 0, gg: CGFloat = 0, gb: CGFloat = 0, ga: CGFloat = 0
+        top.getRed(&r, green: &g, blue: &b, alpha: &a)
+        ground.getRed(&gr, green: &gg, blue: &gb, alpha: &ga)
+        return UIColor(red: r * a + gr * (1 - a), green: g * a + gg * (1 - a), blue: b * a + gb * (1 - a), alpha: 1)
+    }
+
+    func testATextFieldsEdgeCanBeFoundInBothThemes() {
+        for dark in [false, true] {
+            for high in [false, true] {
+                let with = traits(dark: dark, high: high)
+                let page = UIColor(Theme.bg).resolvedColor(with: with)
+                // The edge is stroked over the field's glass fill (GlassFieldStyle).
+                let fill = over(UIColor(Theme.surface).resolvedColor(with: with), page)
+                let edge = over(UIColor(Theme.fieldEdge).resolvedColor(with: with), fill)
+                // 3:1 is WCAG AA for the outline of a control (1.4.11).
+                XCTAssertGreaterThanOrEqual(contrast(edge, on: page), 3, "dark \(dark), high contrast \(high)")
+            }
+        }
+    }
+
     func testMonthBarsSayEachMonthWithABook() {
         let counts = [0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3]
         XCTAssertEqual(MonthBars.summary(of: counts, through: 11), "February 2, April 1, December 3")

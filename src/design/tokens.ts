@@ -7,7 +7,7 @@ export const tokens = {
   color: {
     // Paper (light). Translucent values sit over the ambient glow.
     light: {
-      bg: "#f5f0e8", surface: "rgba(255,253,249,0.72)", surfaceRaised: "#fffdf9", surfaceSunken: "rgba(33,29,24,0.06)", line: "rgba(33,29,24,0.1)", lineStrong: "rgba(33,29,24,0.2)",
+      bg: "#f5f0e8", surface: "rgba(255,253,249,0.72)", surfaceRaised: "#fffdf9", surfaceSunken: "rgba(33,29,24,0.06)", line: "rgba(33,29,24,0.1)", lineStrong: "rgba(33,29,24,0.2)", fieldEdge: "rgba(33,29,24,0.52)",
       primary: "#211d18", primaryInk: "#f7f3ec",
       ink: "#211d18", inkMuted: "#5f564c", inkFaint: "#6c6359",
       accent: "#a24b26", accentHover: "#8a3f1f", accentInk: "#fffaf5", accentSoft: "#f6e4d9",
@@ -15,7 +15,7 @@ export const tokens = {
     },
     // Night (default): near-black, glass panels, cream pill buttons.
     dark: {
-      bg: "#0e0c0b", surface: "rgba(255,255,255,0.05)", surfaceRaised: "#1b1816", surfaceSunken: "rgba(255,255,255,0.07)", line: "rgba(255,255,255,0.1)", lineStrong: "rgba(255,255,255,0.2)",
+      bg: "#0e0c0b", surface: "rgba(255,255,255,0.05)", surfaceRaised: "#1b1816", surfaceSunken: "rgba(255,255,255,0.07)", line: "rgba(255,255,255,0.1)", lineStrong: "rgba(255,255,255,0.2)", fieldEdge: "rgba(255,255,255,0.34)",
       primary: "#f4efe4", primaryInk: "#1d1611",
       ink: "#f4efe4", inkMuted: "rgba(244,239,228,0.66)", inkFaint: "rgba(244,239,228,0.56)",
       accent: "#f0b768", accentHover: "#f5c787", accentInk: "#1d1611", accentSoft: "rgba(240,183,104,0.14)",

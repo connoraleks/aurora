@@ -18,6 +18,8 @@
   --surface-sunken: rgb(255 255 255 / 0.07);
   --line: rgb(255 255 255 / 0.1);
   --line-strong: rgb(255 255 255 / 0.2);
+  /* The edge of a text field: 3:1 against the page, a card and the field's own fill (WCAG 1.4.11). */
+  --field-edge: rgb(255 255 255 / 0.34);
   --ink: #f4efe4;
   --ink-muted: rgb(244 239 228 / 0.66);
   --ink-faint: rgb(244 239 228 / 0.56);
@@ -70,6 +72,7 @@
   --surface-sunken: rgb(33 29 24 / 0.06);
   --line: rgb(33 29 24 / 0.1);
   --line-strong: rgb(33 29 24 / 0.2);
+  --field-edge: rgb(33 29 24 / 0.52);
   --ink: #211d18;
   --ink-muted: #5f564c;
   --ink-faint: #6c6359;
@@ -120,6 +123,7 @@
     --surface-sunken: rgb(33 29 24 / 0.06);
     --line: rgb(33 29 24 / 0.1);
     --line-strong: rgb(33 29 24 / 0.2);
+    --field-edge: rgb(33 29 24 / 0.52);
     --ink: #211d18;
     --ink-muted: #5f564c;
     --ink-faint: #6c6359;
@@ -162,7 +166,7 @@
 
 /*
  * "Increase contrast" (prefers-contrast: more; iPhone: Settings > Accessibility > Display &
- * Text Size). Hairlines and field edges reach 3:1 against the page and the two quieter inks
+ * Text Size). Hairlines reach 3:1 against the page, field edges get firmer still, and the two quieter inks
  * move toward full ink. Declared for each theme so it also follows "Match device".
  * Mirrored in ios/Aurora/Design/Theme.swift (`highContrast:` values).
  */
@@ -171,12 +175,14 @@
   [data-theme="night"] {
     --line: rgb(255 255 255 / 0.36);
     --line-strong: rgb(255 255 255 / 0.56);
+    --field-edge: rgb(255 255 255 / 0.56);
     --ink-muted: rgb(244 239 228 / 0.84);
     --ink-faint: rgb(244 239 228 / 0.76);
   }
   [data-theme="paper"] {
     --line: rgb(33 29 24 / 0.5);
     --line-strong: rgb(33 29 24 / 0.7);
+    --field-edge: rgb(33 29 24 / 0.7);
     --ink-muted: #453d35;
     --ink-faint: #514940;
   }
@@ -185,16 +191,23 @@
   [data-theme="system"] {
     --line: rgb(33 29 24 / 0.5);
     --line-strong: rgb(33 29 24 / 0.7);
+    --field-edge: rgb(33 29 24 / 0.7);
     --ink-muted: #453d35;
     --ink-faint: #514940;
   }
 }
 
-@media (prefers-contrast: more) {
-  /* Field edges: the strong line, unless the field is showing its focus or error color. */
-  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):not(:focus, [aria-invalid="true"]) {
-    border-color: var(--line-strong);
-  }
+/*
+ * Field edges. A text field has to be findable by its outline alone, so the edge keeps 3:1
+ * against what is around it in both themes, and Increase Contrast takes it further. One rule
+ * for every field, so a new form cannot forget it; `border-field-edge` does the same for a
+ * wrapper that draws the edge around an inner field. Focus and error colors still win.
+ */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):not(:focus, [aria-invalid="true"]) {
+  border-color: var(--field-edge);
+}
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):hover:not(:focus, [aria-invalid="true"], :disabled) {
+  border-color: var(--ink-faint);
 }
 
 @theme inline {
@@ -207,6 +220,7 @@
   --color-surface-sunken: var(--surface-sunken);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-field-edge: var(--field-edge);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-ink-faint: var(--ink-faint);

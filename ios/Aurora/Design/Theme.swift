@@ -15,6 +15,9 @@ enum Theme {
     // same for `prefers-contrast: more` in globals.css; keep the two in step.
     static let line = dynamic(light: .hex(0x211D18, 0.10), dark: .hex(0xFFFFFF, 0.10), highContrastLight: .hex(0x211D18, 0.50), highContrastDark: .hex(0xFFFFFF, 0.36))
     static let lineStrong = dynamic(light: .hex(0x211D18, 0.20), dark: .hex(0xFFFFFF, 0.20), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
+    /// The edge of a text field. 3:1 against the page, a card and the field's own fill in both
+    /// themes, so the box can be found by its outline (WCAG 1.4.11). `--field-edge` on the website.
+    static let fieldEdge = dynamic(light: .hex(0x211D18, 0.52), dark: .hex(0xFFFFFF, 0.34), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
     static let ink = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
     static let inkMuted = dynamic(light: .hex(0x5F564C), dark: .hex(0xF4EFE4, 0.66), highContrastLight: .hex(0x453D35), highContrastDark: .hex(0xF4EFE4, 0.84))
     /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
@@ -429,7 +432,7 @@ struct GlassFieldStyle: ViewModifier {
             .padding(14)
             .foregroundStyle(Theme.ink)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.fieldEdge))
     }
 }
 

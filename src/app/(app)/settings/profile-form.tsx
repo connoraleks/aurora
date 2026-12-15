@@ -152,7 +152,7 @@ export function ProfileForm({ profile, userId }: { profile: Profile; userId: str
           </Field>
           <Field label="Username" error={state.fieldErrors?.username}>
             {(props) => (
-              <div className="flex items-center rounded-xl border border-line bg-surface-sunken focus-within:border-focus">
+              <div className="flex items-center rounded-xl border border-field-edge bg-surface-sunken focus-within:border-focus">
                 <span className="pl-3 text-ink-faint">@</span>
                 <Input
                   {...props}
