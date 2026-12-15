@@ -6,9 +6,13 @@ import UserNotifications
 struct NotificationRow: View {
     let notification: AppNotification
     let filterProfanity: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let text = notification.text(filterProfanity: filterProfanity)
+        // At accessibility sizes the age moves under the text, so the title keeps the
+        // full width instead of wrapping one word per line beside it.
+        let stacked = typeSize.isAccessibilitySize
         HStack(alignment: .top, spacing: 12) {
             Circle()
                 .fill(notification.unread ? Theme.accent : .clear)
@@ -26,18 +30,24 @@ struct NotificationRow: View {
                         .foregroundStyle(Theme.inkMuted)
                         .lineLimit(1)
                 }
+                if stacked { age }
             }
-            Spacer(minLength: 8)
-            Text(notification.age())
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(Theme.inkFaint)
-                .padding(.top, 2)
+            if !stacked {
+                Spacer(minLength: 8)
+                age.padding(.top, 2)
+            }
         }
         .frame(minHeight: 52, alignment: .top)
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel((notification.unread ? "New: " : "") + text.title + (text.body.map { ". \($0)" } ?? ""))
+    }
+
+    private var age: some View {
+        Text(notification.age())
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(Theme.inkFaint)
     }
 }
 

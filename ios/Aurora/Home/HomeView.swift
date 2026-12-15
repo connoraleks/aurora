@@ -486,6 +486,8 @@ struct ContinueReadingCard: View {
     /// over the card's tap gesture.
     var onOpen: () -> Void = {}
     @Environment(LibraryStore.self) private var library
+    /// At accessibility sizes the author wraps instead of being cut to "Bram St…".
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -506,7 +508,8 @@ struct ContinueReadingCard: View {
                     if let chapter = local?.chapter {
                         Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
                     } else {
-                        Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     }
                 }
             }
@@ -568,6 +571,7 @@ struct ShelfRow: View {
     var estimate: ReadingStats.FinishEstimate?
     var today: String?
     @Environment(LibraryStore.self) private var library
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 14) {
@@ -580,7 +584,8 @@ struct ShelfRow: View {
             )
             VStack(alignment: .leading, spacing: 5) {
                 Text(entry.book.title).font(Theme.display(17)).foregroundStyle(Theme.ink).lineLimit(2)
-                Text(entry.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                Text(entry.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 if entry.status == "reading" {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: entry.progressPercent / 100)
