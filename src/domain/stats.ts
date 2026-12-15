@@ -51,14 +51,23 @@ export const DEFAULT_BOOK_PAGES = 300;
 // Bulk imports land as one big jump on the import date; they say nothing about that day.
 const IMPORTED: ReadonlySet<ReadingSource> = new Set(["goodreads", "storygraph", "hardcover"]);
 
+// Keyed by the zone's canonical name only, and capped: the zone comes from the request.
 const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+const MAX_DAY_FORMATTERS = 64;
 
 /** The calendar date (YYYY-MM-DD) of an instant in a time zone. */
 export function dayKey(instant: string | Date, timeZone: string): string {
   let fmt = dayFormatters.get(timeZone);
   if (!fmt) {
     fmt = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-    dayFormatters.set(timeZone, fmt);
+    const canonical = fmt.resolvedOptions().timeZone;
+    const known = dayFormatters.get(canonical);
+    if (known) {
+      fmt = known;
+    } else if (canonical === timeZone) {
+      if (dayFormatters.size >= MAX_DAY_FORMATTERS) dayFormatters.clear();
+      dayFormatters.set(canonical, fmt);
+    }
   }
   return fmt.format(typeof instant === "string" ? new Date(instant) : instant);
 }

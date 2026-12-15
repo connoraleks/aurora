@@ -85,15 +85,28 @@ extension AuroraAPI {
 
     /// A catalog book's comic details, or nil for a prose book (or before the comics migration).
     func comicDetails(bookId: UUID) async throws -> BookComic? {
-        let rows: [BookComic] = (try? await client
+        async let rows = comicRows(bookId: bookId)
+        async let mine = bookAddedByMe(bookId: bookId)
+        guard var row = await rows.first, row.comicKind != nil else { return nil }
+        row.addedByMe = await mine
+        return row
+    }
+
+    private func comicRows(bookId: UUID) async -> [BookComic] {
+        (try? await client
             .from("books")
-            .select("comic_kind, issue_number, metron_series_id, series_name, series_position, created_by")
+            .select("comic_kind, issue_number, metron_series_id, series_name, series_position")
             .eq("id", value: bookId.uuidString)
             .limit(1)
             .execute()
             .value) ?? []
-        guard let row = rows.first, row.comicKind != nil else { return nil }
-        return row
+    }
+
+    /// Whether the signed-in reader added this book. Who added it isn't for other readers to see.
+    private func bookAddedByMe(bookId: UUID) async -> Bool {
+        struct Params: Encodable { let p_book: UUID }
+        let mine: Bool? = try? await client.rpc("book_added_by_me", params: Params(p_book: bookId)).execute().value
+        return mine ?? false
     }
 
     /// Says what kind of comic a book is (a graphic novel found by ISBN, say).
@@ -117,7 +130,9 @@ struct BookComic: Decodable, Hashable {
     let metronSeriesId: String?
     let seriesName: String?
     let seriesPosition: Double?
-    let createdBy: UUID?
+    /// Whoever added the book (only they can change its kind once set). Not decoded: it comes
+    /// from book_added_by_me().
+    var addedByMe = false
 
     var kind: ComicKind { comicKind ?? .issue }
 
@@ -127,7 +142,6 @@ struct BookComic: Decodable, Hashable {
         case metronSeriesId = "metron_series_id"
         case seriesName = "series_name"
         case seriesPosition = "series_position"
-        case createdBy = "created_by"
     }
 
     init(from decoder: Decoder) throws {
@@ -144,6 +158,5 @@ struct BookComic: Decodable, Hashable {
         } else {
             seriesPosition = nil
         }
-        createdBy = try c.decodeIfPresent(UUID.self, forKey: .createdBy)
     }
 }

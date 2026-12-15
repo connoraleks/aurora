@@ -66,6 +66,14 @@ const BINDING: Record<NonNullable<ExportEntry["format"]>, string> = {
   audiobook: "Audiobook",
 };
 
+/**
+ * Text from the catalog or a reader, made safe to open in a spreadsheet: a cell that starts
+ * with =, +, -, @, a tab or a carriage return would run as a formula, so it gets a leading '.
+ */
+export function plainText(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 /** One CSV cell, quoted when it has to be. */
 export function csvCell(value: string | number | null | undefined): string {
   const s = value == null ? "" : String(value);
@@ -103,13 +111,14 @@ export function goodreadsRow(e: ExportEntry): string[] {
   const author = b.authors[0] ?? "";
   const review = e.review ? e.review.replace(/\r?\n/g, "<br/>") : "";
   return [
-    b.goodreads_id ?? "",
-    titleWithSeries(b),
-    author,
-    author ? lastFirst(author) : "",
-    b.authors.slice(1).join(", "),
+    plainText(b.goodreads_id ?? ""),
+    plainText(titleWithSeries(b)),
+    plainText(author),
+    plainText(author ? lastFirst(author) : ""),
+    plainText(b.authors.slice(1).join(", ")),
     "",
-    b.isbn13 ? `="${b.isbn13}"` : '=""',
+    // Goodreads' own ="…" form, so spreadsheets keep the leading digits. Only ever 13 digits.
+    b.isbn13 && /^\d{13}$/.test(b.isbn13) ? `="${b.isbn13}"` : '=""',
     // Goodreads takes whole stars; a half star rounds up.
     e.rating ? String(Math.ceil(e.rating / 2)) : "0",
     "",
@@ -120,10 +129,10 @@ export function goodreadsRow(e: ExportEntry): string[] {
     String(b.published_year ?? ""),
     e.status === "finished" ? slash(e.finished_on) : "",
     slash(e.created_at),
-    shelves.join(", "),
-    shelves.map((s, i) => `${s} (#${i + 1})`).join(", "),
+    plainText(shelves.join(", ")),
+    plainText(shelves.map((s, i) => `${s} (#${i + 1})`).join(", ")),
     exclusive,
-    review,
+    plainText(review),
     e.review && e.review_has_spoilers ? "true" : "",
     "",
     String(e.read_count ?? (e.status === "finished" ? 1 : 0)),

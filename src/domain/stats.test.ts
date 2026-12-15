@@ -36,6 +36,11 @@ describe("dates", () => {
     expect(dayKey("2027-03-10T03:00:00Z", "America/Los_Angeles")).toBe("2027-03-09");
   });
 
+  it("treats a zone's other spellings the same, without keeping a copy of each", () => {
+    expect(dayKey("2027-03-10T03:00:00Z", "america/los_angeles")).toBe("2027-03-09");
+    for (let i = 0; i < 500; i++) expect(dayKey("2027-03-10T03:00:00Z", i % 2 ? "utc" : "Etc/UTC")).toBe("2027-03-10");
+  });
+
   it("does calendar arithmetic", () => {
     expect(addDays("2027-02-28", 1)).toBe("2027-03-01");
     expect(addDays("2027-01-01", -1)).toBe("2026-12-31");

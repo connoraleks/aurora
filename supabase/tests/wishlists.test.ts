@@ -110,6 +110,13 @@ describe("club wishlists", () => {
     expect(await overlap(outsider)).toHaveLength(0);
   });
 
+  it("never counts you toward what you're shown, so wanting everything reveals nothing", async () => {
+    // Ana and Ben both want the Stone: Cat sees it, but Ana (one other person) doesn't.
+    expect((await overlap(cat)).some((r) => r.title === "Harry Potter and the Philosopher's Stone")).toBe(true);
+    expect((await overlap(ana)).some((r) => r.title === "Harry Potter and the Philosopher's Stone")).toBe(false);
+    expect((await overlap(ben)).some((r) => r.title === "Harry Potter and the Philosopher's Stone")).toBe(false);
+  });
+
   it("ranks by how many want it and stops counting people who leave or block", async () => {
     await db.as(cat, (q) => q("insert into public.club_wishlists (club_id) values ($1)", [clubId]));
     let rows = await overlap(owner);
@@ -117,8 +124,11 @@ describe("club wishlists", () => {
     expect(rows[0].wanted_count).toBe(3);
 
     await db.as(ana, (q) => q("insert into public.blocks (blocked_id) values ($1)", [cat]));
+    rows = await overlap(ben);
+    expect(rows.find((r) => r.title === "The Name of the Wind")!.wanted_count).toBe(3);
+    // Ana only sees books two other people want, and with Cat blocked that's just Ben.
     rows = await overlap(ana);
-    expect(rows.find((r) => r.title === "The Name of the Wind")!.wanted_count).toBe(2);
+    expect(rows.find((r) => r.title === "The Name of the Wind")).toBeUndefined();
     await db.as(ana, (q) => q("delete from public.blocks where blocked_id = $1", [cat]));
 
     await db.admin("delete from public.club_memberships where club_id = $1 and user_id = $2", [clubId, cat]);

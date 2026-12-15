@@ -209,7 +209,7 @@ struct BookDetailView: View {
 
     private var canSetComicKind: Bool {
         guard let comic else { return true }
-        return comic.metronSeriesId == nil && comic.createdBy != nil && comic.createdBy == model.me
+        return comic.metronSeriesId == nil && comic.addedByMe
     }
 
     private func moreMenu(_ entry: ShelfEntry) -> some View {

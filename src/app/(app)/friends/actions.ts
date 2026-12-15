@@ -112,7 +112,14 @@ export async function resolveReportAction(formData: FormData) {
   const p = resolveSchema.parse(Object.fromEntries(formData));
   const supabase = await createClient();
   if (p.hideCommentId) {
-    await supabase.from("comments").update({ hidden_at: new Date().toISOString() }).eq("id", p.hideCommentId);
+    const { data: hidden } = await supabase
+      .from("comments")
+      .update({ hidden_at: new Date().toISOString() })
+      .eq("id", p.hideCommentId)
+      .eq("club_id", p.clubId)
+      .select("id");
+    // Leave the report open rather than closing it on a comment that's still showing.
+    if (!hidden?.length) throw new Error("Couldn't hide that comment.");
   }
   await supabase.from("reports").update({ status: p.status }).eq("id", p.reportId).eq("club_id", p.clubId);
   revalidatePath(`/clubs/${p.clubId}/reports`);

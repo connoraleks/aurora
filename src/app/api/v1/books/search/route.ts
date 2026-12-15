@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { preferredLanguage } from "@/domain/covers";
 import { knownBooks, searchBooks, SearchUnavailableError, suggestBooks } from "@/lib/book-search";
+import { rateLimited, withinRateLimit } from "@/lib/rate-limit";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 /**
@@ -27,6 +28,9 @@ export async function GET(request: Request) {
   // Covers and ISBNs come from an edition in the reader's language (browser or iPhone setting).
   // Books the reader, their friends or clubs already have are tagged and kept as the one
   // copy of their title, so everyone lands on the same book.
+  // Full searches reach Open Library and Google Books, whose quotas every reader shares.
+  if (!(await withinRateLimit(auth.supabase, "book_search"))) return rateLimited();
+
   let results;
   try {
     results = await searchBooks(q, 12, lang, { known, saved: true });
