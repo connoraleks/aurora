@@ -1067,25 +1067,40 @@ struct BookReadingLogRow: View {
         }
     }
 
-    private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> String {
+    /// "+22 pages · 42%" for an entry, and its chapter.
+    private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> (numbers: String, chapter: String?) {
         var parts: [String] = []
         if let delta = BookPageCopy.pagesDelta(page: event.page, previousPage: previous?.page) { parts.append(delta) }
         if event.page != nil || event.positionSeconds != nil { parts.append("\(Int(event.percent.rounded(.down)))%") }
-        if let chapter = event.chapterLabel, !chapter.isEmpty { parts.append(chapter) }
-        return parts.joined(separator: " · ")
+        let chapter = event.chapterLabel.flatMap { $0.isEmpty ? nil : $0 }
+        return (parts.joined(separator: " · "), chapter)
+    }
+
+    private func detailText(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(Theme.inkFaint)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func row(_ event: ProgressEvent, previous: ProgressEvent?) -> some View {
         let extra = detail(event, previous: previous)
+        let line = [extra.numbers, extra.chapter ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
         return HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line
-                if !extra.isEmpty {
-                    // "+22 pages · 42% · Chapter 7" wraps in a narrow column rather than losing the chapter.
-                    Text(extra).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(3)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                if let chapter = extra.chapter, !extra.numbers.isEmpty {
+                    // "+22 pages · 42% · Chapter 12" on one line when it fits; in a narrow
+                    // column the chapter takes its own line rather than being cut off.
+                    ViewThatFits(in: .horizontal) {
+                        Text(line).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            detailText(extra.numbers)
+                            detailText(chapter)
+                        }
+                    }
+                } else if !line.isEmpty {
+                    detailText(line)
                 }
                 if let note = event.note, !note.isEmpty {
                     Text(note).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
