@@ -15,7 +15,6 @@ struct ComicPanel: View {
     @State private var withDate = false
     @State private var day = Date()
     @State private var kind: ComicKind = .graphicNovel
-    @State private var userId: UUID?
     @State private var working = false
     @State private var message: String?
     @State private var error: String?
@@ -24,7 +23,7 @@ struct ComicPanel: View {
     private var canSetKind: Bool {
         guard parts != .catchUp else { return false }
         guard let comic else { return true }
-        return comic.metronSeriesId == nil && comic.createdBy != nil && comic.createdBy == userId
+        return comic.metronSeriesId == nil && comic.addedByMe
     }
 
     var body: some View {
@@ -33,7 +32,6 @@ struct ComicPanel: View {
         }
         // Outside the panel: who made the comic decides whether the panel shows at all.
         .task {
-            userId = try? await api.currentUserId()
             if let position = comic?.seriesPosition, position > 1, through.isEmpty {
                 through = String(Int(position.rounded(.up)) - 1)
             }
