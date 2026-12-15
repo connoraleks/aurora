@@ -136,7 +136,8 @@ struct ShelfView: View {
                             selected: $selected,
                             onNew: { newShelf = true },
                             acceptsDrops: true,
-                            allLabel: kindFilter == .comics ? "All comics" : "All books"
+                            allLabel: kindFilter == .comics ? "All comics" : "All books",
+                            bleed: 20
                         )
                         if isFiltering { filterNote }
                         if isSearching {
@@ -186,9 +187,9 @@ struct ShelfView: View {
             }
             .animation(.snappy, value: selecting == nil)
             .ambientBackground()
-            .navigationTitle(mode == .discover ? "Discover" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? selectedShelf?.name ?? "Library")
+            .navigationTitle(mode == .discover ? "Library" : selecting.map { $0.isEmpty ? "Select books" : "\($0.count) selected" } ?? selectedShelf?.name ?? "Library")
             .wideTitleInline()
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .floatingNavigationBar()
             .toolbar { toolbar }
             .searchable(text: $searchText, isPresented: $showsSearch, prompt: "Title, author or series")
             .onChange(of: mode) { _, new in
@@ -337,7 +338,7 @@ struct ShelfView: View {
                 NavigationLink("See all", value: PhoneBooksRoute())
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
+            PageRow {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(untracked.prefix(12)) { book in
                         VStack(alignment: .leading, spacing: 8) {

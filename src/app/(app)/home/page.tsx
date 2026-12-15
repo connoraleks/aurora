@@ -199,7 +199,7 @@ export default async function HomePage() {
                   <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <span className="text-sm text-ink">
                       <span className="font-semibold">Almost there:</span> {almost.name}
-                      {almost.levelCount > 1 && almost.level > 0 && `, level ${almost.level + 1}`}
+                      {almost.levelCount > 1 && almost.level > 0 && `, Level ${almost.level + 1}`}
                     </span>
                     <span className="truncate text-xs text-ink-muted">
                       {almost.next.goal} · {Math.floor(almost.next.value).toLocaleString()} of {almost.next.target.toLocaleString()}

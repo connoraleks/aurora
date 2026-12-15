@@ -171,15 +171,16 @@ struct HomeView: View {
 
     private var cheersList: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(cheers.prefix(3)) { c in
-                if let from = c.from, let cheer = c.cheer {
+            ForEach(HomeCheers.group(Array(cheers.prefix(3)), subject: cheerSubject), id: \.subject) { group in
+                if let first = group.cheers.first, let from = first.from, let cheer = first.cheer {
                     NavigationLink(value: PersonRoute(username: from.username)) {
                         (Text("\(cheer.emoji) ")
-                            + Text(from.displayName.split(separator: " ").first.map(String.init) ?? from.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
+                            + Text(HomeCheers.names(group.cheers)).fontWeight(.semibold).foregroundColor(Theme.ink)
                             + Text(" cheered ").foregroundColor(Theme.inkMuted)
-                            + Text(cheerSubject(c)).foregroundColor(Theme.inkMuted))
+                            + Text(group.subject).foregroundColor(Theme.inkMuted))
                             .font(.subheadline)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
                     }
                     .buttonStyle(.plain)
                 }
@@ -309,7 +310,8 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                     .bookMenu(entry, image: (entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil))
-                    Divider().overlay(Theme.line)
+                    // Lines between books only, none under the last.
+                    if entry.id != shelf.reading.last?.id { Divider().overlay(Theme.line) }
                 }
             }
         }
@@ -319,23 +321,28 @@ struct HomeView: View {
     private var upNext: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Up next").font(Theme.display(22)).foregroundStyle(Theme.ink)
-            ScrollView(.horizontal, showsIndicators: false) {
+            PageRow {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(shelf.upNext.prefix(10)) { entry in
+                        let image = entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil
                         NavigationLink(value: entry) {
                             VStack(alignment: .leading, spacing: 8) {
                                 BookCoverView(
                                     title: entry.book.title,
                                     author: entry.book.authors.first,
-                                    image: (entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil),
+                                    image: image,
                                     url: entry.coverUrl.flatMap(URL.init),
                                     width: 110
                                 )
-                                Text(entry.book.title)
-                                    .font(.footnote)
-                                    .foregroundStyle(Theme.inkMuted)
-                                    .lineLimit(2)
-                                    .frame(width: 110, alignment: .leading)
+                                // A placeholder cover already prints the title; only real cover
+                                // art needs it written underneath.
+                                if image != nil || entry.coverUrl != nil {
+                                    Text(entry.book.title)
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.inkMuted)
+                                        .lineLimit(2)
+                                        .frame(width: 110, alignment: .leading)
+                                }
                             }
                         }
                         .buttonStyle(.plain)
@@ -799,4 +806,32 @@ struct AccountSheet: View {
         }
     }
 
+}
+
+/// Home's cheers, one line per thing cheered: "Priya and Ana cheered your progress in The
+/// Lantern Keeper" instead of the same book title twice, each line cut short.
+enum HomeCheers {
+    struct Group { let subject: String; let cheers: [CheerReceived] }
+
+    static func group(_ cheers: [CheerReceived], subject: (CheerReceived) -> String) -> [Group] {
+        var order: [String] = []
+        var bySubject: [String: [CheerReceived]] = [:]
+        for c in cheers where c.from != nil && c.cheer != nil {
+            let s = subject(c)
+            if bySubject[s] == nil { order.append(s) }
+            bySubject[s, default: []].append(c)
+        }
+        return order.map { Group(subject: $0, cheers: bySubject[$0] ?? []) }
+    }
+
+    /// "Priya", "Priya and Ana", "Priya, Ana and Leo".
+    static func names(_ cheers: [CheerReceived]) -> String {
+        var seen = Set<String>()
+        let names = cheers.compactMap { c -> String? in
+            guard let from = c.from else { return nil }
+            let first = from.displayName.split(separator: " ").first.map(String.init) ?? from.displayName
+            return seen.insert(first).inserted ? first : nil
+        }
+        return names.formatted(.list(type: .and))
+    }
 }

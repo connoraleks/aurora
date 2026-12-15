@@ -35,15 +35,21 @@ struct LeagueView: View {
     @State private var saving = false
     @State private var challenging = false
     @State private var error: String?
+    /// The league itself didn't load: said on the page (pull to retry), not in an alert.
+    @State private var leagueFailed = false
 
     private var league: League { showsLastWeek ? (lastWeek ?? League(joined: thisWeek.joined)) : thisWeek }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Friendly competition, scored in pages read so paper, ebooks and audiobooks all count the same.")
+                Text("Friendly competition, scored in pages read, so paper, ebooks and audiobooks all count the same.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
+                if leagueFailed {
+                    EmptyNote("Couldn't load the league", detail: "Pull down to try again.")
+                        .glassPanel()
+                }
                 if loaded {
                     leagueCard
                     duelsCard
@@ -61,7 +67,7 @@ struct LeagueView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("League and duels")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .task {
             if !loaded {
                 showsLastWeek = startsOnLastWeek
@@ -194,8 +200,9 @@ struct LeagueView: View {
         async let clubsTask = api.myClubs()
         do {
             thisWeek = try await leagueTask
+            leagueFailed = false
         } catch {
-            if !loaded { self.error = "Couldn't load the league. Pull to try again." }
+            leagueFailed = true
         }
         duels = (try? await duelsTask) ?? duels
         if let overview = try? await friendsTask { friends = overview.friends.map(\.person) }
@@ -384,7 +391,7 @@ struct LeagueSummaryCard: View {
     private var running: Int { duels.filter { $0.row.status == "active" }.count }
 
     private var leagueLine: String {
-        guard league.joined else { return "A weekly league with friends, scored in pages read so every format counts the same." }
+        guard league.joined else { return "A weekly league with friends, scored in pages read, so every format counts the same." }
         let mine = league.rows.first { $0.row.userId == me }
         if let mine, league.rows.count > 1 {
             return "You're \(Competition.ordinal(mine.row.rank)) of \(league.rows.count) this week with \(Competition.n(mine.row.points)) points."

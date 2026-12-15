@@ -65,7 +65,7 @@ group("showcase and nearest", () => {
 
   it("names levels in unlocks", () => {
     expect(unlockTitle("bookworm", 1, 5, false)).toBe("Bookworm");
-    expect(unlockTitle("bookworm", 2, 5, false)).toBe("Bookworm, level 2");
+    expect(unlockTitle("bookworm", 2, 5, false)).toBe("Bookworm, Level 2");
     expect(unlockTitle("goal_getter", 2026, 1, true)).toBe("Goal getter 2026");
   });
 });

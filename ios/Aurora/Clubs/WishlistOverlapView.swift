@@ -47,7 +47,7 @@ struct WishlistOverlapView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("Wishlist overlap")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .task {
             await shelf.load()
             await load()
@@ -241,7 +241,7 @@ private struct MiniAvatar: View {
         ZStack {
             Circle().fill(Theme.accentSoft)
             Text(name.first.map { String($0).uppercased() } ?? "?")
-                .font(.system(size: size * 0.45, weight: .semibold))
+                .font(Theme.display(size * 0.55))
                 .foregroundStyle(Theme.accent)
             if let url, let parsed = URL(string: url) {
                 AsyncImage(url: parsed) { image in

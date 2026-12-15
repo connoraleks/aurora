@@ -59,7 +59,7 @@ struct BookDetailView: View {
         .ambientBackground(cover: backdrop)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if let entry { moreMenu(entry) }
@@ -279,7 +279,8 @@ struct BookDetailView: View {
     private func readingState(_ entry: ShelfEntry) -> some View {
         let estimate = shelf.stats?.estimate(for: entry.id)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
+            // The status pill sits on the big number's line, not above it.
+            HStack(alignment: .center, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(Int(entry.progressPercent.rounded(.down)))%")
                         .font(Theme.display(38))
@@ -310,9 +311,16 @@ struct BookDetailView: View {
 
     private func meetingLine(_ meeting: BookMeeting, note: String?) -> some View {
         let day = meeting.date.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? "soon"
-        let rest = " is \(day)" + (note.map { ". At your pace \($0)." } ?? ".")
+        // "Next meeting: Part one, Sat, Dec 19. You'll be about 63% in by then." The club
+        // section further down only says when it meets, so the pace isn't said twice.
+        let pace = note.map { n -> String in
+            let sentence = n.prefix(1).uppercased() + n.dropFirst()
+            return " " + sentence + (n.hasSuffix("by then") ? "." : " by then.")
+        } ?? ""
         return NavigationLink(value: ClubRoute.meeting(clubId: meeting.clubId, meetingId: meeting.id)) {
-            (Text(meeting.title).fontWeight(.semibold).foregroundColor(Theme.ink) + Text(rest).foregroundColor(Theme.inkMuted))
+            (Text("Next meeting: ").foregroundColor(Theme.inkMuted)
+                + Text(meeting.title).fontWeight(.semibold).foregroundColor(Theme.ink)
+                + Text(", \(day).\(pace)").foregroundColor(Theme.inkMuted))
                 .font(.footnote)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

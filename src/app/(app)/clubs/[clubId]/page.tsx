@@ -352,7 +352,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                       </span>
                     </Link>
                     {m.role !== "member" && (
-                      <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{m.role}</Badge>
+                      <Badge tone={m.role === "owner" ? "accent" : "neutral"} className="capitalize">{m.role}</Badge>
                     )}
                   </li>
                 );

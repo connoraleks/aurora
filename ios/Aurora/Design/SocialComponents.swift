@@ -300,7 +300,7 @@ struct ReadingNowStrip: View {
                     Circle().fill(Theme.success).frame(width: 7, height: 7)
                     Text("READING NOW").font(.caption2.weight(.semibold)).tracking(2).foregroundStyle(Theme.inkFaint)
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
+                PageRow {
                     HStack(spacing: 10) {
                         ForEach(rows) { row in
                             NavigationLink(value: PersonRoute(username: row.user.username)) {

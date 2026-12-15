@@ -15,7 +15,9 @@ struct DailyRing: Codable, Identifiable, Equatable {
         switch key {
         case "today": return Theme.accent
         case "week": return Color(red: 0.36, green: 0.69, blue: 0.45)
-        default: return Color(red: 0.91, green: 0.64, blue: 0.29)
+        // Streak: amber on Paper, coral on Night, where amber is already Today's accent
+        // (the website's --ring-streak).
+        default: return Theme.dynamic(light: .hex(0xE8A34A), dark: .hex(0xF28B7D))
         }
     }
 }

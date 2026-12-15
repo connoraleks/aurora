@@ -95,7 +95,7 @@ export function TrophyCase({
                                 <span className="text-sm font-semibold text-ink">
                                   {v.name}
                                   {v.levelCount > 1 && v.level > 0 && (
-                                    <span className="font-normal text-ink-faint"> · level {v.level}</span>
+                                    <span className="font-normal text-ink-faint"> · Level {v.level}</span>
                                   )}
                                 </span>
                                 {v.next && isMe ? (

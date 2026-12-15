@@ -56,8 +56,8 @@ struct DiscussionView: View {
         .scrollContentBackground(.hidden)
         .navigationTitle("Discussion")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .safeAreaInset(edge: .bottom) {
+        .floatingNavigationBar()
+        .bottomActionBar {
             if discussion != nil {
                 Button { composing = ComposeTarget(parent: nil, floor: 0) } label: {
                     Label("Add a comment", systemImage: "square.and.pencil")
@@ -125,7 +125,6 @@ struct DiscussionView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Overline("Discussion")
                     Text(d.clubBook.book.title).font(Theme.display(26)).foregroundStyle(Theme.ink).lineLimit(3)
                     Text(d.clubBook.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 }
@@ -155,14 +154,20 @@ struct DiscussionView: View {
                     .buttonStyle(.smallPill(selected: true))
                 }
                 if let locked {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "lock.fill").font(.caption)
-                        Text(locked).font(.footnote)
-                        Spacer(minLength: 0)
+                    // The message takes the full width; "Show everything" sits under it
+                    // instead of squeezing it into a narrow column.
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: "lock.fill").font(.caption)
+                            Text(locked).font(.footnote)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         if let mine = d.myShelf, mine.spoilerShield {
                             Button("Show everything") { act { try await api.setSpoilerShield(shelfEntryId: mine.id, on: false) } }
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Theme.accent)
+                                .frame(minHeight: 44)
+                                .padding(.leading, 20)
                         }
                     }
                     .foregroundStyle(Theme.inkMuted)

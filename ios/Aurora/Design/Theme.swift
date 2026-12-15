@@ -134,6 +134,65 @@ extension View {
     }
 }
 
+extension View {
+    /// A navigation bar whose back and menu buttons float over the backdrop. On iOS 26 and
+    /// later the system's soft scroll edge fades content out under the bar, so scrolled text
+    /// never collides with the buttons; earlier systems keep the bar's background hidden.
+    @ViewBuilder func floatingNavigationBar() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            toolbarBackground(.hidden, for: .navigationBar)
+        }
+    }
+}
+
+extension View {
+    /// A floating action pinned above the bottom edge (Discussion's "Add a comment"). The
+    /// content scrolling under it fades out on iOS 26 and later, and sits behind a soft
+    /// material before that, so the button never lands on top of readable text.
+    @ViewBuilder func bottomActionBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .bottom) { bar() }
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            safeAreaInset(edge: .bottom) {
+                bar()
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
+                    .background(.ultraThinMaterial)
+            }
+        }
+    }
+}
+
+extension View {
+    /// A side-scrolling row that runs to the edge of the page instead of stopping at its
+    /// margin: the first item still lines up with the page's text, and the rest slide off the
+    /// edge rather than being cut square at the margin. `inset` is the page's side padding.
+    @ViewBuilder func bleedsToPageEdge(_ inset: CGFloat = 20) -> some View {
+        if inset > 0 {
+            contentMargins(.horizontal, inset, for: .scrollContent)
+                .padding(.horizontal, -inset)
+        } else {
+            self
+        }
+    }
+}
+
+/// A side-scrolling row of cards or pills that bleeds to the page edge (see `bleedsToPageEdge`).
+struct PageRow<Content: View>: View {
+    var inset: CGFloat = 20
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) { content }
+            // Cover and card shadows spill past the row instead of being cut into a box.
+            .scrollClipDisabled()
+            .bleedsToPageEdge(inset)
+    }
+}
+
 // MARK: - Controls
 
 /// Pill buttons: `.primary` is the cream pill, `.secondary` a glass pill.

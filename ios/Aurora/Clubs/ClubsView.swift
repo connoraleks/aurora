@@ -63,7 +63,7 @@ struct ClubsView: View {
             .scrollContentBackground(.hidden)
             .navigationTitle("Clubs")
             .wideTitleInline()
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .floatingNavigationBar()
             .socialDestinations(api: api)
             .refreshable { await load() }
             .task { await load() }

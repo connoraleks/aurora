@@ -98,7 +98,7 @@ struct MeetingsView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Meetings")
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .toolbar {
             if club?.myRole.isAdmin == true {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -171,7 +171,7 @@ struct MeetingDetailView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
+        .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if meeting != nil {

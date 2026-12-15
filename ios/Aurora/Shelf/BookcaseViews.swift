@@ -613,9 +613,11 @@ struct ShelfChips: View {
     var acceptsDrops = false
     /// "All comics" while only comics are showing.
     var allLabel = "All books"
+    /// The page's side margin, when the row should run to the screen edge (Library).
+    var bleed: CGFloat = 0
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        PageRow(inset: bleed) {
             HStack(spacing: 8) {
                 chip(allLabel, count: total, on: selected == nil) { selected = nil }
                 ForEach(collections) { c in

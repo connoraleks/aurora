@@ -40,7 +40,8 @@ struct FriendsView: View {
                     findPeople
                     if !overview.incoming.isEmpty { requests }
                     if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
-                    activityCard
+                    // An empty feed says "Quiet for now"; skip it while the strip above shows friends reading.
+                    if !(loaded && feed.isEmpty && !readingNow.isEmpty) { activityCard }
                     friendsCard
                     if !overview.blocked.isEmpty { blockedCard }
                 }
@@ -54,7 +55,7 @@ struct FriendsView: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Friends")
             .wideTitleInline()
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .floatingNavigationBar()
             .socialDestinations(api: api)
             .refreshable { await load() }
             .task { if !loaded { await load() } }

@@ -43,8 +43,9 @@ struct BookCoverView: View {
                 endPoint: .bottom
             )
             // Tiny covers (lists, rows) show just the colour, as on the website; the title
-            // would only truncate to "…". The accessibility label still carries it.
-            if (width ?? .infinity) >= 60 {
+            // would only truncate to "…". The accessibility label still carries it. (56 pt, the
+            // Clubs list card, still fits a short title in the narrow type.)
+            if (width ?? .infinity) >= 56 {
             // Narrow covers get smaller type (and no author) so a long word fits on a line
             // instead of breaking in the middle ("Lanter / n").
             let narrow = (width ?? .infinity) < 96
