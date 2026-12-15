@@ -33,7 +33,7 @@ The tracking plan, with the seven questions the stats answer, is `.telemetry/tra
 
 | Signal | Details (all from fixed lists) | Counts |
 | --- | --- | --- |
-| `Screen.viewed` | `Screen.name` | Each screen once per person per device per day |
+| `Screen.viewed` | `Screen.name` | Each screen once per person per day on iPhone, once per visit on the website |
 | `Onboarding.finished` | | "Make it yours" done |
 | `Book.added` | `Book.status`, `Book.via`, `Book.kind` | A book new to the list (not moves, not imports) |
 | `Progress.logged` | `Progress.format`, `.mode`, `.via`, `.finished` | Progress logged by hand (not the reader saving its place) |
@@ -58,6 +58,8 @@ Rules:
   switch is off. The switch is saved on the account (`user_settings.share_usage_stats`), so it
   covers the website and the iPhone app; each device keeps a copy (cookie / UserDefaults
   `aurora-usage-stats`) so it is obeyed at once.
+- The website saves nothing else in the browser for stats: no visit id, no list of screens, no
+  details cookie. Signals sent from the server therefore carry no layout or theme.
 - What the database already records exactly (votes, RSVPs, reviews, imports, saved quotes,
   Discover answers) gets no signal: count those with SQL.
 - TelemetryDeck's free plan stops accepting data at 50,000 signals a month. Screens count once

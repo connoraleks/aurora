@@ -1,0 +1,371 @@
+{
+  "iphone": [
+    {
+      "name": "supabase-swift",
+      "license": "MIT",
+      "url": "https://github.com/supabase/supabase-swift"
+    },
+    {
+      "name": "swift-asn1",
+      "license": "Apache-2.0",
+      "url": "https://github.com/apple/swift-asn1"
+    },
+    {
+      "name": "swift-clocks",
+      "license": "MIT",
+      "url": "https://github.com/pointfreeco/swift-clocks"
+    },
+    {
+      "name": "swift-concurrency-extras",
+      "license": "MIT",
+      "url": "https://github.com/pointfreeco/swift-concurrency-extras"
+    },
+    {
+      "name": "swift-crypto",
+      "license": "Apache-2.0",
+      "url": "https://github.com/apple/swift-crypto"
+    },
+    {
+      "name": "swift-http-types",
+      "license": "Apache-2.0",
+      "url": "https://github.com/apple/swift-http-types"
+    },
+    {
+      "name": "swift-issue-reporting",
+      "license": "MIT",
+      "url": "https://github.com/pointfreeco/swift-issue-reporting"
+    },
+    {
+      "name": "Unrar.swift (with RARLAB UnRAR)",
+      "license": "MIT, and the UnRAR license for the RAR reading code",
+      "url": "https://github.com/mtgto/Unrar.swift"
+    },
+    {
+      "name": "xctest-dynamic-overlay",
+      "license": "MIT",
+      "url": "https://github.com/pointfreeco/xctest-dynamic-overlay"
+    },
+    {
+      "name": "ZIPFoundation",
+      "license": "MIT",
+      "url": "https://github.com/weichsel/ZIPFoundation"
+    }
+  ],
+  "web": [
+    {
+      "name": "@anthropic-ai/sdk",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/@anthropic-ai/sdk"
+    },
+    {
+      "name": "@babel/runtime",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@babel/runtime"
+    },
+    {
+      "name": "@emnapi/runtime",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@emnapi/runtime"
+    },
+    {
+      "name": "@img/colour",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@img/colour"
+    },
+    {
+      "name": "@img/sharp (prebuilt, one per platform)",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+      "url": "https://github.com/lovell/sharp"
+    },
+    {
+      "name": "@img/sharp-libvips (prebuilt, one per platform)",
+      "license": "LGPL-3.0-or-later",
+      "url": "https://github.com/lovell/sharp-libvips"
+    },
+    {
+      "name": "@next/env",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@next/env"
+    },
+    {
+      "name": "@next/safe-image-optimization",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@next/safe-image-optimization"
+    },
+    {
+      "name": "@next/safe-image-optimization (prebuilt, one per platform)",
+      "license": "MIT",
+      "url": "https://github.com/vercel/next.js"
+    },
+    {
+      "name": "@next/swc (prebuilt, one per platform)",
+      "license": "MIT",
+      "url": "https://github.com/vercel/next.js"
+    },
+    {
+      "name": "@opentelemetry/api",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/@opentelemetry/api"
+    },
+    {
+      "name": "@stablelib/base64",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@stablelib/base64"
+    },
+    {
+      "name": "@supabase/auth-js",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@supabase/auth-js"
+    },
+    {
+      "name": "@supabase/functions-js",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@supabase/functions-js"
+    },
+    {
+      "name": "@supabase/phoenix",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@supabase/phoenix"
+    },
+    {
+      "name": "@supabase/postgrest-js",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@supabase/postgrest-js"
+    },
+    {
+      "name": "@supabase/realtime-js",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@supabase/realtime-js"
+    },
+    {
+      "name": "@supabase/ssr",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@supabase/ssr"
+    },
+    {
+      "name": "@supabase/storage-js",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@supabase/storage-js"
+    },
+    {
+      "name": "@supabase/supabase-js",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/@supabase/supabase-js"
+    },
+    {
+      "name": "@swc/helpers",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/@swc/helpers"
+    },
+    {
+      "name": "baseline-browser-mapping",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/baseline-browser-mapping"
+    },
+    {
+      "name": "bmp-js",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/bmp-js"
+    },
+    {
+      "name": "caniuse-lite",
+      "license": "CC-BY-4.0",
+      "url": "https://www.npmjs.com/package/caniuse-lite"
+    },
+    {
+      "name": "client-only",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/client-only"
+    },
+    {
+      "name": "clsx",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/clsx"
+    },
+    {
+      "name": "cookie",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/cookie"
+    },
+    {
+      "name": "detect-libc",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/detect-libc"
+    },
+    {
+      "name": "fast-sha256",
+      "license": "Unlicense",
+      "url": "https://www.npmjs.com/package/fast-sha256"
+    },
+    {
+      "name": "iceberg-js",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/iceberg-js"
+    },
+    {
+      "name": "idb-keyval",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/idb-keyval"
+    },
+    {
+      "name": "is-url",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/is-url"
+    },
+    {
+      "name": "json-schema-to-ts",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/json-schema-to-ts"
+    },
+    {
+      "name": "nanoid",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/nanoid"
+    },
+    {
+      "name": "next",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/next"
+    },
+    {
+      "name": "node-fetch",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/node-fetch"
+    },
+    {
+      "name": "opencollective-postinstall",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/opencollective-postinstall"
+    },
+    {
+      "name": "picocolors",
+      "license": "ISC",
+      "url": "https://www.npmjs.com/package/picocolors"
+    },
+    {
+      "name": "postcss",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/postcss"
+    },
+    {
+      "name": "react",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/react"
+    },
+    {
+      "name": "react-dom",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/react-dom"
+    },
+    {
+      "name": "regenerator-runtime",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/regenerator-runtime"
+    },
+    {
+      "name": "scheduler",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/scheduler"
+    },
+    {
+      "name": "semver",
+      "license": "ISC",
+      "url": "https://www.npmjs.com/package/semver"
+    },
+    {
+      "name": "server-only",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/server-only"
+    },
+    {
+      "name": "sharp",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/sharp"
+    },
+    {
+      "name": "source-map-js",
+      "license": "BSD-3-Clause",
+      "url": "https://www.npmjs.com/package/source-map-js"
+    },
+    {
+      "name": "standardwebhooks",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/standardwebhooks"
+    },
+    {
+      "name": "styled-jsx",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/styled-jsx"
+    },
+    {
+      "name": "tesseract.js",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/tesseract.js"
+    },
+    {
+      "name": "tesseract.js-core",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/tesseract.js-core"
+    },
+    {
+      "name": "tr46",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/tr46"
+    },
+    {
+      "name": "ts-algebra",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/ts-algebra"
+    },
+    {
+      "name": "tslib",
+      "license": "0BSD",
+      "url": "https://www.npmjs.com/package/tslib"
+    },
+    {
+      "name": "wasm-feature-detect",
+      "license": "Apache-2.0",
+      "url": "https://www.npmjs.com/package/wasm-feature-detect"
+    },
+    {
+      "name": "webidl-conversions",
+      "license": "BSD-2-Clause",
+      "url": "https://www.npmjs.com/package/webidl-conversions"
+    },
+    {
+      "name": "whatwg-url",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/whatwg-url"
+    },
+    {
+      "name": "zlibjs",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/zlibjs"
+    },
+    {
+      "name": "zod",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/zod"
+    }
+  ],
+  "fonts": [
+    {
+      "name": "Fraunces",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/undercasetype/Fraunces",
+      "where": "web"
+    },
+    {
+      "name": "Inter",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/rsms/inter",
+      "where": "web"
+    },
+    {
+      "name": "OpenDyslexic",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://opendyslexic.org",
+      "where": "iphone"
+    }
+  ]
+}

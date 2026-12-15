@@ -46,8 +46,8 @@ enum UsageStats {
         "Landing", "Sign in", "Welcome", "Join a club", "Home", "Library", "Find a book", "Book",
         "Discover", "Import", "Stats", "Clubs", "Club", "Club discussion", "Club meetings",
         "Club vote", "Club polls", "Club settings", "Club wishlists", "Friends", "League", "People",
-        "Profile", "Customize page", "Notifications", "Settings", "Send feedback", "What's new",
-        "Reports inbox", "Reader", "Story so far", "Other",
+        "Profile", "Customize page", "Notifications", "Settings", "Send feedback", "Acknowledgements",
+        "What's new", "Reports inbox", "Reader", "Story so far", "Other",
     ]
 
     /// Values that come from the database rather than from code are checked against these.

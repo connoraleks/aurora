@@ -15,9 +15,9 @@ the Swift file and fails when names or values differ. Add a name on the website 
 
 | Piece | File | Job |
 | --- | --- | --- |
-| Definitions | `src/domain/usage-stats.ts` | Lists, `buildSignal`, `screenName`, `countScreenOnce`, context cookie encode/decode |
-| Server sender | `src/lib/usage-stats.ts` | `trackUsage(type, payload)` from server actions, sent in `after()`; reads only cookies (opt-out, context), so no extra database query |
-| Browser sender | `src/lib/usage-client.ts` | `trackClient`, `trackScreen` (once a day), `useNoResultsSignal` |
+| Definitions | `src/domain/usage-stats.ts` | Lists, `buildSignal`, `screenName`, `countScreenOnce`, `usageCookieOff` |
+| Server sender | `src/lib/usage-stats.ts` | `trackUsage(type, payload)` from server actions, sent in `after()`; reads the off-switch cookie, and looks up the account's age without holding the action up. No layout or theme: the server can't see them and no cookie carries them |
+| Browser sender | `src/lib/usage-client.ts` | `trackClient`, `trackScreen` (once per visit), `useNoResultsSignal`. Saves nothing in the browser: visit id and screens counted are in memory |
 | Components | `src/components/usage-stats.tsx` | `<UsageStats>` (setup + screens), `<ErrorSignal>` (inside danger `Alert`), `<StoreLink>`, `<NoResultsSignal>` |
 | Mount | `src/components/usage-stats-mount.tsx` | In the signed-in layout, Welcome and Join a club; skips the demo account |
 
@@ -56,6 +56,10 @@ against a list and dropped or sent as "other" when unknown.
 Signed-out visitors (no account id), the App Review demo account (`USAGE_EXCLUDED_USERS`, by
 hash), and anyone whose switch is off (`user_settings.share_usage_stats`, mirrored to the
 `aurora-usage-stats` cookie / UserDefaults key).
+
+The website keeps nothing in the browser for stats except that cookie, and only while stats are
+off (`src/domain/usage-stats.test.ts` fails if `localStorage`, `sessionStorage` or another cookie
+appears in the browser sender). The Privacy page says so.
 
 ## Checking it
 

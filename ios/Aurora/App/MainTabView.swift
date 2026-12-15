@@ -8,6 +8,8 @@ struct MainTabView: View {
     @State private var notifications: NotificationsModel
     private var push = PushRegistration.shared
     @State private var selection: Tab = .home
+    /// Which half of Social shows. It opens on Clubs; links and notifications can pick Friends.
+    @State private var socialSection: SocialSection = .clubs
     /// The window's safe area and size, to tell when the status bar is a side column (the
     /// iPhone Duo folded, or unfolded sideways) and our own tab rail replaces the system bar.
     @State private var insets = EdgeInsets()
@@ -19,8 +21,10 @@ struct MainTabView: View {
     @Environment(\.requestReview) private var requestReview
     private var reviewPrompt = ReviewPrompt.shared
 
-    /// Four tabs. Stats is a page behind Home's "This week" card and your own profile.
-    enum Tab: Hashable { case home, shelf, clubs, friends }
+    /// Four tabs, the same as the website's nav (src/domain/nav.ts): Home, Library, Social
+    /// (clubs and friends behind one switch) and You (your profile and account). Stats is a
+    /// page behind Home's "This week" card and your own profile.
+    enum Tab: Hashable { case home, shelf, social, you }
 
     init(api: AuroraAPI, incomingFile: Binding<URL?>) {
         self.api = api
@@ -52,7 +56,7 @@ struct MainTabView: View {
                 }
             }
             .environment(reselect)
-        // Your name or photo changed in Settings: the account button shows it right away.
+        // Your name or photo changed in Settings: Home's greeting and the You tab show it right away.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
             Task { await shelf.load(force: true) }
         }
@@ -121,32 +125,35 @@ struct MainTabView: View {
                 // ShelfView switches to Discover or opens the sheet, and clears the link.
                 selection = .shelf
             case .clubs:
-                selection = .clubs
+                showSocial(.clubs)
                 links.pending = nil
             case .friends:
-                selection = .friends
+                showSocial(.friends)
+                links.pending = nil
+            case .you:
+                selection = .you
                 links.pending = nil
             case .league:
-                // FriendsView pushes the league page and clears the link.
-                selection = .friends
+                // SocialView switches to Friends, pushes the league page and clears the link.
+                selection = .social
             case .join, .club:
                 // ClubsView opens the join sheet or pushes the club screen, and clears the link.
-                selection = .clubs
+                showSocial(.clubs)
             case .book:
                 // HomeView opens the book and clears the link.
                 selection = .home
             case .notification(let path):
                 let destination = AppNotification.destination(forPath: path)
                 if destination == .friends {
-                    selection = .friends
+                    showSocial(.friends)
                     links.pending = nil
                 } else if destination == .league {
                     links.pending = .league
                 } else if destination == .clubs {
-                    selection = .clubs
+                    showSocial(.clubs)
                     links.pending = nil
                 } else if case .some(.club(let route)) = destination {
-                    // Club screens open under the Clubs tab.
+                    // Club screens open under the Social tab.
                     links.pending = .club(route)
                 } else {
                     // HomeView pushes the screen and clears the link.
@@ -170,14 +177,13 @@ struct MainTabView: View {
                 SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
                     ShelfView(api: api, incomingFile: $incomingFile)
                 }
-                SwiftUI.Tab("Clubs", systemImage: "person.3", value: Tab.clubs) {
-                    ClubsView(api: api)
+                SwiftUI.Tab("Social", systemImage: "person.2", value: Tab.social) {
+                    SocialView(api: api, section: $socialSection)
                 }
-                .badge(notifications.badges.clubsTotal)
-                SwiftUI.Tab("Friends", systemImage: "person.2", value: Tab.friends) {
-                    FriendsView(api: api)
+                .badge(notifications.badges.socialTotal)
+                SwiftUI.Tab("You", systemImage: "person.crop.circle", value: Tab.you) {
+                    YouView(api: api)
                 }
-                .badge(notifications.badges.friends)
             }
             .tabViewStyle(.sidebarAdaptable)
             .tabViewSidebarHeader {
@@ -201,16 +207,15 @@ struct MainTabView: View {
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                     .tag(Tab.shelf)
-                ClubsView(api: api)
+                SocialView(api: api, section: $socialSection)
                     .toolbar(barVisibility, for: .tabBar)
-                    .tabItem { Label("Clubs", systemImage: "person.3") }
-                    .badge(notifications.badges.clubsTotal)
-                    .tag(Tab.clubs)
-                FriendsView(api: api)
+                    .tabItem { Label("Social", systemImage: "person.2") }
+                    .badge(notifications.badges.socialTotal)
+                    .tag(Tab.social)
+                YouView(api: api)
                     .toolbar(barVisibility, for: .tabBar)
-                    .tabItem { Label("Friends", systemImage: "person.2") }
-                    .badge(notifications.badges.friends)
-                    .tag(Tab.friends)
+                    .tabItem { Label("You", systemImage: "person.crop.circle") }
+                    .tag(Tab.you)
             }
         }
     }
@@ -225,8 +230,8 @@ struct MainTabView: View {
                 items: [
                     .init(tab: .home, title: "Home", systemImage: "house"),
                     .init(tab: .shelf, title: "Library", systemImage: "books.vertical"),
-                    .init(tab: .clubs, title: "Clubs", systemImage: "person.3", badge: notifications.badges.clubsTotal),
-                    .init(tab: .friends, title: "Friends", systemImage: "person.2", badge: notifications.badges.friends),
+                    .init(tab: .social, title: "Social", systemImage: "person.2", badge: notifications.badges.socialTotal),
+                    .init(tab: .you, title: "You", systemImage: "person.crop.circle"),
                 ],
                 selection: $selection,
                 width: insets.trailing - 12,
@@ -238,14 +243,20 @@ struct MainTabView: View {
         }
     }
 
+    /// Opens the Social tab on one of its halves.
+    private func showSocial(_ section: SocialSection) {
+        socialSection = section
+        selection = .social
+    }
+
     /// Invisible buttons that carry the Cmd-number shortcuts (they show in the iPad's
     /// hold-Command list and the menu bar).
     private var tabShortcuts: some View {
         Group {
             Button("Home") { selection = .home }.keyboardShortcut("1", modifiers: .command)
             Button("Library") { selection = .shelf }.keyboardShortcut("2", modifiers: .command)
-            Button("Clubs") { selection = .clubs }.keyboardShortcut("3", modifiers: .command)
-            Button("Friends") { selection = .friends }.keyboardShortcut("4", modifiers: .command)
+            Button("Social") { selection = .social }.keyboardShortcut("3", modifiers: .command)
+            Button("You") { selection = .you }.keyboardShortcut("4", modifiers: .command)
         }
         .opacity(0)
         .allowsHitTesting(false)

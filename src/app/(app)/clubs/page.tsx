@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PendingButton } from "@/components/ui/pending-button";
+import { SocialTabs } from "@/components/social-tabs";
 import { inviteSummary, type MyClubInvite } from "@/domain/club-invites";
 import { getMyClubInvites } from "@/lib/club-invites";
 import { getClubCards, getMyClubs } from "@/lib/data";
@@ -88,7 +89,8 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
   const badCode = params.code === "invalid";
   return (
     <>
-      <PageHeader title="Clubs" />
+      <SocialTabs active="clubs" />
+      <PageHeader eyebrow="Clubs" title="Your clubs" />
       {params.invite === "gone" && (
         <Alert tone="danger" className="mb-4">
           That invite isn&apos;t open any more.

@@ -90,12 +90,15 @@ export default function PrivacyPage() {
         app version and a few facts about the device: its screen layout (phone, tablet, folded or unfolded), light
         or dark theme, how new the account is (as &ldquo;first week&rdquo;, never the date) and, on iPhone, the
         model, iOS version and text size. Each event carries a one-way scrambled code that stands in
-        for your account, and a random code for that visit, so we can tell how many people did something but not
-        who. Never your name, email, books, clubs or anything you type. The counts go to TelemetryDeck, which
+        for your account, and a random code for that visit (held in memory, never saved on your device), so we
+        can tell how many people did something but not who. Never your name, email, books, clubs or anything you
+        type. The website saves nothing in your browser for these counts; the iPhone app keeps a list of the
+        screens it has counted today, so each one counts once a day. The counts go to TelemetryDeck, which
         scrambles the code a second time and says it never stores IP addresses. They are not used for ads or
         shared with anyone else. Usage stats are on unless you switch them off in{" "}
         <Link href="/settings#feedback" className="underline underline-offset-4">Settings → Help improve Book Worms</Link>
-        , on the website or in the iPhone app: one switch covers both.
+        , on the website or in the iPhone app: one switch covers both. While they are off, the website keeps
+        one cookie that says so.
       </Section>
 
       <Section title="Services we use">
@@ -121,12 +124,11 @@ export default function PrivacyPage() {
           </li>
           <li>
             Apple&rsquo;s store search receives a book&rsquo;s title and author so we can link to it on Apple Books.
-            On iPhone, the app also asks it for sharper cover art for your widgets; that request comes from your
-            phone.
+            Our server asks, so Apple isn&rsquo;t told who you are.
           </li>
           <li>
-            Cover pictures load straight from where they are kept (Open Library, Google Books, Hardcover, Apple or
-            our own storage), so those services see your device&rsquo;s IP address, as any website you visit does.
+            Cover pictures load straight from where they are kept (Open Library, Google Books, Hardcover or our
+            own storage), so those services see your device&rsquo;s IP address, as any website you visit does.
           </li>
           <li>
             If you import from Goodreads, StoryGraph or Hardcover, the export file you choose is read to add your
@@ -172,7 +174,7 @@ export default function PrivacyPage() {
 
       <Section title="Deleting your account">
         Go to <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link> and
-        choose Delete account (in the iPhone app: your photo → Settings → Delete account). Your profile, library,
+        choose Delete account (in the iPhone app: You → the gear → Settings → Delete account). Your profile, library,
         progress, quotes, photos and guestbook notes are removed, and comments you left in clubs stay for the other
         members but are no longer linked to you. You can also ask us to do it by email.
       </Section>

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Invite people who are already on Book Worms: friends are listed, anyone else can be found
-/// by name. They get a notification and accept or decline on their Clubs tab. The website's
+/// by name. They get a notification and accept or decline in Social, under Clubs. The website's
 /// match is src/app/(app)/clubs/[clubId]/invite-people.tsx.
 struct InvitePeoplePanel: View {
     let api: AuroraAPI
@@ -152,7 +152,7 @@ struct InvitePeoplePanel: View {
     }
 }
 
-/// Invites friends sent you, at the top of the Clubs tab: see the club, then join or decline.
+/// Invites friends sent you, at the top of Social's Clubs half: see the club, then join or decline.
 struct ClubInvitesCard: View {
     let invites: [MyClubInvite]
     /// The invite being answered, so its buttons wait.

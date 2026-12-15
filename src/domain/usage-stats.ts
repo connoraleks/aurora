@@ -16,11 +16,23 @@ export const TELEMETRYDECK_URL = "https://nom.telemetrydeck.com/v2/namespace/com
 /** Salt for the account-id hash. Changing it makes every person look new. */
 export const USAGE_STATS_SALT = "bookworms-usage-v1";
 
-/** Cookie (web) / AppStorage key (iPhone) holding "off" when someone opts out. */
+/**
+ * Cookie (web) / AppStorage key (iPhone) present only when someone has switched stats off.
+ * It is the one thing the website keeps in the browser for stats, and it holds the reader's
+ * own choice: no visit id, no list of screens, no details cookie (EU cookie rules ask that
+ * of anything a site doesn't strictly need).
+ */
 export const USAGE_STATS_OPT_OUT = "aurora-usage-stats";
 
-/** Cookie the browser writes so signals sent from the server carry the same details (layout, theme, account age). */
-export const USAGE_CONTEXT_COOKIE = "aurora-usage-context";
+/** The cookie's value when this browser was switched off before the switch was saved on the account. */
+export const USAGE_OFF_ON_DEVICE = "off";
+/** The cookie's value when it is a copy of the account's switch. */
+export const USAGE_OFF_ON_ACCOUNT = "account-off";
+
+/** Whether the opt-out cookie's value says stats are off (either kind). */
+export function usageCookieOff(value: string | null | undefined): boolean {
+  return value === USAGE_OFF_ON_DEVICE || value === USAGE_OFF_ON_ACCOUNT;
+}
 
 /**
  * Every signal, and the details each one carries. The plan and the questions they answer are in
@@ -72,6 +84,7 @@ export const SCREENS = [
   "Notifications",
   "Settings",
   "Send feedback",
+  "Acknowledgements",
   "What's new",
   "Reports inbox",
   "Reader",
@@ -173,14 +186,15 @@ export type UsageLayout = (typeof LAYOUTS)[number];
 export type UsageTheme = (typeof USAGE_THEMES)[number];
 export type AccountAge = (typeof ACCOUNT_AGES)[number];
 
+/**
+ * The browser sends all three. A signal sent from the server (a finished action) carries the
+ * account's age only: the server can't see the window or the theme, and no cookie tells it.
+ */
 export interface UsageContext {
-  layout: UsageLayout;
-  theme: UsageTheme;
-  accountAge: AccountAge;
+  layout?: UsageLayout;
+  theme?: UsageTheme;
+  accountAge?: AccountAge;
 }
-
-/** Sent when the browser hasn't said yet (the first action of a visit). */
-export const DEFAULT_USAGE_CONTEXT: UsageContext = { layout: "desktop", theme: "night", accountAge: "older" };
 
 /** The website's layout from the window's width (the same breakpoints as the page: sm 640, lg 1024). */
 export function layoutForWidth(width: number): UsageLayout {
@@ -203,33 +217,20 @@ const oneOf = <T extends string>(list: readonly T[], value: unknown, fallback: T
 /** A fixed-list value, or the fallback: what keeps typed or tampered text out of a payload. */
 export const fromList = oneOf;
 
-/** "phone.night.older": the context cookie. Values are from the fixed lists, so no escaping. */
-export function encodeUsageContext(context: UsageContext): string {
-  return [context.layout, context.theme, context.accountAge].join(".").replaceAll(" ", "_");
-}
-
-/** Reads the context cookie. Anything not on the lists falls back, so the cookie can't smuggle text into a signal. */
-export function decodeUsageContext(value: string | null | undefined): UsageContext {
-  const [layout, theme, age] = (value ?? "").replaceAll("_", " ").split(".");
-  return {
-    layout: oneOf(LAYOUTS, layout, DEFAULT_USAGE_CONTEXT.layout),
-    theme: oneOf(USAGE_THEMES, theme, DEFAULT_USAGE_CONTEXT.theme),
-    accountAge: oneOf(ACCOUNT_AGES, age, DEFAULT_USAGE_CONTEXT.accountAge),
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Screens count once a day
 // ---------------------------------------------------------------------------
 
-/** localStorage (web) / UserDefaults (iPhone) key remembering which screens were counted today. */
+/** The iPhone app's UserDefaults key remembering which screens were counted today. */
 export const USAGE_SCREENS_SEEN = "aurora-usage-screens";
 
 /**
- * Whether to count this screen now: each screen counts once per person per device per day.
- * TelemetryDeck's free plan stops at 50,000 signals a month, and counting every opening
- * would spend it on repeats; "how many readers reach this screen" needs only the first.
- * `stored` is what `next` was last time (or null); `who` keeps two accounts on one browser apart.
+ * Whether to count this screen now: each screen counts once per person per day. TelemetryDeck's
+ * free plan stops at 50,000 signals a month, and counting every opening would spend it on
+ * repeats; "how many readers reach this screen" needs only the first. `stored` is what `next`
+ * was last time (or null); `who` keeps two accounts apart. The iPhone app keeps `next` on the
+ * phone, so it is once a day there; the website keeps it in memory only (nothing is saved in
+ * the browser for stats), so there it is once a day per visit.
  */
 export function countScreenOnce(stored: string | null, screen: string, day: string, who: string): { send: boolean; next: string } {
   let seen: string[] = [];
@@ -288,13 +289,9 @@ export function buildSignal<E extends UsageEvent>(input: {
       "BookWorms.platform": input.platform,
       "BookWorms.channel": input.platform === "web" ? "web" : "app store",
       ...(input.appVersion ? { "TelemetryDeck.AppInfo.version": input.appVersion } : {}),
-      ...(input.context
-        ? {
-            "BookWorms.layout": input.context.layout,
-            "BookWorms.theme": input.context.theme,
-            "BookWorms.accountAge": input.context.accountAge,
-          }
-        : {}),
+      ...(input.context?.layout ? { "BookWorms.layout": input.context.layout } : {}),
+      ...(input.context?.theme ? { "BookWorms.theme": input.context.theme } : {}),
+      ...(input.context?.accountAge ? { "BookWorms.accountAge": input.context.accountAge } : {}),
       ...(input.payload as UsagePayload | undefined),
     },
   };
@@ -353,6 +350,8 @@ export function screenName(pathname: string): ScreenName {
       return "What's new";
     case "reports":
       return "Reports inbox";
+    case "acknowledgements":
+      return "Acknowledgements";
     default:
       return "Other";
   }

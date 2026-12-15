@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cleanDescription,
   compactCount,
+  descriptionSourceUrl,
   headlineRating,
   pagesDelta,
   peopleSummary,
@@ -146,5 +147,28 @@ describe("pagesDelta", () => {
     expect(pagesDelta(29, 28)).toBe("+1 page");
     expect(pagesDelta(20, 28)).toBeNull();
     expect(pagesDelta(null, 28)).toBeNull();
+  });
+});
+
+describe("descriptionSourceUrl", () => {
+  const book = { title: "The Time Machine", authors: ["H. G. Wells"], isbn13: null, openLibraryId: null, googleBooksId: null };
+
+  it("links to the book's own Google Books page", () => {
+    expect(descriptionSourceUrl("google_books", { ...book, googleBooksId: "abc_123", isbn13: "9780141439976" })).toBe(
+      "https://books.google.com/books?id=abc_123",
+    );
+    expect(descriptionSourceUrl("google_books", { ...book, isbn13: "9780141439976" })).toBe(
+      "https://books.google.com/books?vid=ISBN9780141439976",
+    );
+    expect(descriptionSourceUrl("google_books", book)).toBe(
+      "https://www.google.com/search?tbm=bks&q=The%20Time%20Machine%20H.%20G.%20Wells",
+    );
+  });
+
+  it("links to the work or edition on Open Library", () => {
+    expect(descriptionSourceUrl("open_library", { ...book, openLibraryId: "OL52267W" })).toBe("https://openlibrary.org/works/OL52267W");
+    expect(descriptionSourceUrl("open_library", { ...book, openLibraryId: "OL7353617M" })).toBe("https://openlibrary.org/books/OL7353617M");
+    expect(descriptionSourceUrl("open_library", { ...book, isbn13: "9780141439976" })).toBe("https://openlibrary.org/isbn/9780141439976");
+    expect(descriptionSourceUrl("open_library", book)).toBe("https://openlibrary.org");
   });
 });

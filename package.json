@@ -14,6 +14,7 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
+    "notices": "node scripts/third-party-notices.mjs",
     "format": "prettier --write ."
   },
   "dependencies": {

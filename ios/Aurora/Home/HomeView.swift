@@ -6,6 +6,7 @@ struct HomeView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.foldPosture) private var foldPosture
     @State private var backdrop: UIImage?
     @State private var openBook: LocalBook?
     @State private var path = NavigationPath()
@@ -41,65 +42,7 @@ struct HomeView: View {
 
     @ViewBuilder private var screenBody: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    brandBar
-                    header
-                    PushPromptCard()
-                    NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
-                    if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
-                    ReadingNowStrip(rows: readingNow)
-                    if let clubs, let friendCount, !shelf.isLoading {
-                        GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
-                    }
-                    if twoColumns {
-                        // Side by side, like the website from 600px, in rows whose cards line
-                        // up: the book you're in beside your week, then your other books beside
-                        // your clubs. Up next runs full width under both.
-                        let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
-                        let hasStats = shelf.stats != nil
-                        let hasAlso = shelf.reading.count > 1
-                        let hasClubsCell = hasStats && clubList != nil
-                        // With only one of Also reading and Your clubs, Up next takes the other
-                        // half of that row instead of leaving it empty.
-                        let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
-                        HStack(alignment: .top, spacing: 20) {
-                            homeColumn { currentRead(fillsHeight: hasStats) }
-                            homeColumn {
-                                thisWeek(fillsHeight: hasStats)
-                                // No stats: just the short Almost there card, so the clubs move
-                                // up under it rather than leaving the column half empty.
-                                if !hasStats, let clubList { yourClubs(clubList) }
-                            }
-                        }
-                        // Both cards take the taller one's height.
-                        .fixedSize(horizontal: false, vertical: true)
-                        if hasAlso || hasClubsCell {
-                            HStack(alignment: .top, spacing: 20) {
-                                homeColumn {
-                                    if hasAlso { alsoReading } else if upNextInRow { upNext }
-                                }
-                                homeColumn {
-                                    if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
-                                }
-                            }
-                        }
-                        if !shelf.upNext.isEmpty && !upNextInRow { upNext }
-                    } else {
-                        currentRead()
-                        thisWeek()
-                        if shelf.reading.count > 1 { alsoReading }
-                        if let clubs, !clubs.isEmpty { yourClubs(clubs) }
-                        if !shelf.upNext.isEmpty { upNext }
-                    }
-                    if let error = shelf.error {
-                        Text(error).font(.callout).foregroundStyle(Theme.danger)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
-            }
+            postureLayout
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
             .ambientBackground(cover: backdrop)
             .scrollContentBackground(.hidden)
@@ -169,7 +112,11 @@ struct HomeView: View {
         if let list = try? await cl { clubs = list }
         if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
         clubCards = await cards
-        almost = AlmostThereCard.pick(await board)
+        // A failed load gets one more try, then keeps what was showing (as clubs do). It used
+        // to clear the row, so "Almost there" went missing until the next refresh.
+        var achievements = await board
+        if achievements == nil { achievements = await myAchievements() }
+        if let achievements { almost = AlmostThereCard.pick(achievements) }
         await loadLastWeekLeague()
     }
 
@@ -183,9 +130,10 @@ struct HomeView: View {
         lastWeekLeague = try? await api.league(weeksAgo: 1)
     }
 
-    private func myAchievements() async -> [AchievementBoardEntry] {
-        guard let me = try? await api.currentUserId() else { return [] }
-        return (try? await api.achievementBoard(userId: me)) ?? []
+    /// Nil when the load failed, as opposed to an empty board.
+    private func myAchievements() async -> [AchievementBoardEntry]? {
+        guard let me = try? await api.currentUserId() else { return nil }
+        return try? await api.achievementBoard(userId: me)
     }
 
     private var cheersList: some View {
@@ -213,13 +161,137 @@ struct HomeView: View {
         return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
     }
 
+    // MARK: - Layout around the Duo's crease (see FoldPosture)
+
+    /// Flat, the usual scroll. Half open like a book, two panes either side of the crease:
+    /// you and your book on the left, your week, clubs and what's next on the right. Half open
+    /// like a laptop, your book on the top half, ready to read, and the rest scrolling below.
+    @ViewBuilder private var postureLayout: some View {
+        switch foldPosture {
+        case .flat:
+            flatScroll
+        case .book(let crease):
+            CreaseSplit(crease: crease) {
+                homePane(creaseOn: SideStatusColumn.Sides(trailing: true)) {
+                    brandBar
+                    header
+                    ReadingNowStrip(rows: readingNow)
+                    currentRead()
+                }
+            } second: {
+                homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
+                    // Starts level with the brand bar across the crease, not at the top edge.
+                    thisWeek()
+                        .padding(.top, 4)
+                        .alignsWithSideClock(naturalTop: 12, height: 42)
+                    if shelf.reading.count > 1 { alsoReading }
+                    if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+                    if !shelf.upNext.isEmpty { upNext }
+                }
+            }
+        case .laptop(let crease):
+            CreaseSplit(crease: crease) {
+                currentRead()
+                    .padding(.horizontal, 20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } second: {
+                homePane {
+                    brandBar
+                    header
+                    PushPromptCard()
+                    NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
+                    ReadingNowStrip(rows: readingNow)
+                    thisWeek()
+                    if shelf.reading.count > 1 { alsoReading }
+                    if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+                    if !shelf.upNext.isEmpty { upNext }
+                }
+            }
+        }
+    }
+
+    /// One scrolling pane of Home's cards, padded like the flat page. `creaseOn` names the
+    /// pane's sides at the crease, where side-scrolling rows fade out instead of being cut.
+    private func homePane(creaseOn: SideStatusColumn.Sides = .init(),
+                          @ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) { content() }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+        }
+        .environment(\.creaseSides, creaseOn)
+    }
+
+    private var flatScroll: some View {
+    ScrollView {
+        VStack(alignment: .leading, spacing: 28) {
+            brandBar
+            header
+            PushPromptCard()
+            NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
+            if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
+            ReadingNowStrip(rows: readingNow)
+            if let clubs, let friendCount, !shelf.isLoading {
+                GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
+            }
+            if twoColumns {
+                // Side by side, like the website from 600px, in rows whose cards line
+                // up: the book you're in beside your week, then your other books beside
+                // your clubs. Up next runs full width under both.
+                let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
+                let hasStats = shelf.stats != nil
+                let hasAlso = shelf.reading.count > 1
+                let hasClubsCell = hasStats && clubList != nil
+                // With only one of Also reading and Your clubs, Up next takes the other
+                // half of that row instead of leaving it empty.
+                let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
+                HStack(alignment: .top, spacing: 20) {
+                    homeColumn { currentRead(fillsHeight: hasStats) }
+                    homeColumn {
+                        thisWeek(fillsHeight: hasStats)
+                        // No stats: just the short Almost there card, so the clubs move
+                        // up under it rather than leaving the column half empty.
+                        if !hasStats, let clubList { yourClubs(clubList) }
+                    }
+                }
+                // Both cards take the taller one's height.
+                .fixedSize(horizontal: false, vertical: true)
+                if hasAlso || hasClubsCell {
+                    HStack(alignment: .top, spacing: 20) {
+                        homeColumn {
+                            if hasAlso { alsoReading } else if upNextInRow { upNext }
+                        }
+                        homeColumn {
+                            if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                        }
+                    }
+                }
+                if !shelf.upNext.isEmpty && !upNextInRow { upNext }
+            } else {
+                currentRead()
+                thisWeek()
+                if shelf.reading.count > 1 { alsoReading }
+                if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+                if !shelf.upNext.isEmpty { upNext }
+            }
+            if let error = shelf.error {
+                Text(error).font(.callout).foregroundStyle(Theme.danger)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 32)
+    }
+    }
+
     private var brandBar: some View {
         HStack(spacing: 8) {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).lineLimit(1)
             Spacer()
+            // Your profile and account are the You tab now, so there's no photo button here.
             NotificationBell { path.append(HomeRoute.notifications) }
-            AccountMenu(size: 42)
         }
         .frame(height: 42)
         .foregroundStyle(Theme.ink)
@@ -308,7 +380,7 @@ struct HomeView: View {
         .glassPanel()
     }
 
-    /// Your clubs as the same cards the Clubs tab shows: the current read, your place next to
+    /// Your clubs as the same cards Social's Clubs half shows: the current read, your place next to
     /// the club's, new comments, and a button straight to the discussion or the vote.
     private func yourClubs(_ clubs: [ClubSummary]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -396,7 +468,7 @@ struct HomeView: View {
 
     private func go(to destination: AppNotification.Destination) {
         switch destination {
-        // Club screens open under the Clubs tab, so the tab bar shows where you are.
+        // Club screens open under the Social tab, so the tab bar shows where you are.
         case .club(let route): links.pending = .club(route)
         case .person(let username): path.append(PersonRoute(username: username))
         case .book(let bookId):
@@ -768,187 +840,6 @@ struct ThisWeekCard: View {
             }
         }
     }
-}
-
-/// The account button (your photo, top of Home and Library). Tapping it opens your own
-/// profile straight away; settings, password and sign out sit in the profile's gear menu.
-struct AccountMenu: View {
-    /// 42pt on Home, the App Store's account button size; 30pt in toolbars.
-    var size: CGFloat = 30
-    @Environment(ShelfModel.self) private var shelf: ShelfModel?
-    @Environment(\.auroraAPI) private var api
-    @State private var showsSheet = false
-
-    var body: some View {
-        Button {
-            // Start the fetch before the sheet slides up (presenting it keeps the main thread busy).
-            if let api, let username = shelf?.username { PersonPageCache.prefetch(username, api: api) }
-            showsSheet = true
-        } label: {
-            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: size)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Your profile")
-        .sheet(isPresented: $showsSheet) { AccountSheet() }
-        // Your profile, fetched ahead once your books are in, so the photo button opens it
-        // without a spinner.
-        .task(id: shelf?.settledVersion) {
-            guard let api, let username = shelf?.username, (shelf?.settledVersion ?? 0) > 0 else { return }
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
-            PersonPageCache.prefetch(username, api: api)
-        }
-    }
-}
-
-/// Small round photo, or the first letter of your name, for the account button.
-struct AccountAvatar: View {
-    let url: String?
-    let name: String
-    var size: CGFloat = 30
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Theme.accentSoft)
-            if let initial = name.first {
-                Text(String(initial).uppercased())
-                    .font(Theme.displayFixed(size * 0.48))
-                    .foregroundStyle(Theme.accent)
-            } else {
-                Image(systemName: "person.fill")
-                    .font(.system(size: size * 0.45))
-                    .foregroundStyle(Theme.accent)
-            }
-            if let url, let parsed = URL(string: url) {
-                AsyncImage(url: parsed) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.clear
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Theme.line, lineWidth: 1))
-    }
-}
-
-/// Your profile in a full-height sheet, opened by the photo button. Its gear menu holds the
-/// account actions: settings, password, what's new, the website and sign out.
-struct AccountSheet: View {
-    @Environment(AuthModel.self) private var auth
-    @Environment(\.auroraAPI) private var api
-    @Environment(ShelfModel.self) private var shelf: ShelfModel?
-    @Environment(\.dismiss) private var dismiss
-    @State private var showsSettings = false
-    @State private var showsPassword = false
-    @State private var showsWhatsNew = false
-    @State private var confirmSignOut = false
-    @Environment(DeepLinks.self) private var links
-
-    private var email: String? {
-        if case .signedIn(_, let email) = auth.state { return email }
-        return nil
-    }
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if let api, let username = shelf?.username {
-                    PersonView(api: api, username: username, showsEditButton: false)
-                        // A new username (saved in Settings) loads the page afresh.
-                        .id(username)
-                } else {
-                    // Profile not loaded yet (or no connection): the account actions alone.
-                    List {
-                        Section { Text(email ?? "Your account").foregroundStyle(Theme.inkMuted) }
-                        Section {
-                            Button { showsPassword = true } label: {
-                                Label(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key").foregroundStyle(Theme.ink)
-                            }
-                            Button(role: .destructive) { confirmSignOut = true } label: {
-                                Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                            }
-                        }
-                    }
-                    .navigationTitle("Account")
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Done") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) { accountOptions }
-            }
-            .navigationDestination(isPresented: $showsWhatsNew) { WhatsNewListView() }
-            .modifier(ProfileLinks(api: api))
-            .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) {
-                    dismiss()
-                    Task { await auth.signOut() }
-                }
-            }
-        }
-        // The profile is pushed in place, never a second sheet on top: that laid the profile
-        // out under its own top edge on the iPhone Duo.
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .followsAppTheme()
-        .sheet(isPresented: $showsSettings, onDismiss: {
-            // A new photo or name shows on the account button straight away.
-            Task { await shelf?.load(force: true) }
-        }) {
-            if let api { SettingsView(api: api) }
-        }
-        .sheet(isPresented: $showsPassword) { SetPasswordView() }
-        // A "What's new" button was tapped: get out of the way so the app can go there.
-        .onChange(of: links.pending) { _, route in
-            if route != nil { showsSettings = false; dismiss() }
-        }
-    }
-
-    /// The gear menu: everything the old account sheet had.
-    private var accountOptions: some View {
-        Menu {
-            if let email {
-                // Label and address on lines of their own: run together, a long address
-                // wrapped and hyphenated mid-word.
-                Button {} label: {
-                    Text("Signed in as")
-                    Text(email)
-                }
-                .disabled(true)
-            }
-            if api != nil {
-                // One entry: Settings opens with your profile (name, photo, bio) at the top.
-                Button { showsSettings = true } label: {
-                    Text("Settings")
-                    Text("Profile, appearance, privacy")
-                    Image(systemName: "gearshape")
-                }
-            }
-            Button(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
-            if api != nil {
-                Button("What's new", systemImage: "sparkles") { showsWhatsNew = true }
-            }
-            Link(destination: AppConfig.webURL) {
-                Label("Open Book Worms on the web", systemImage: "safari")
-            }
-            Section {
-                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
-            }
-        } label: {
-            Image(systemName: "gearshape").foregroundStyle(Theme.ink)
-        }
-        .accessibilityLabel("Account and settings")
-    }
-
-    /// Books, clubs and people linked from the profile open in this sheet too.
-    private struct ProfileLinks: ViewModifier {
-        let api: AuroraAPI?
-        func body(content: Content) -> some View {
-            if let api { content.socialDestinations(api: api) } else { content }
-        }
-    }
-
 }
 
 /// Home's cheers, one line per thing cheered: "Priya and Ana cheered your progress in The

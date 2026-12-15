@@ -8,12 +8,9 @@ import {
   configureUsage,
   currentScreen,
   deviceOptOutToCarryOver,
-  storeUsageContext,
   storeUsageOptOut,
-  switchMoved,
   trackClient,
   trackScreen,
-  usageContext,
   useNoResultsSignal,
 } from "@/lib/usage-client";
 
@@ -40,16 +37,15 @@ export function UsageStats({
 }) {
   const pathname = usePathname();
 
-  // The server reads two small cookies when an action sends a signal: the switch, and the
-  // layout, theme and account age (three fixed words).
+  // The one thing kept in the browser is the switch itself, as a cookie that is only there
+  // while stats are off: a server action reads it before it sends anything.
   useEffect(() => {
     if (deviceOptOutToCarryOver(off)) {
       // This browser said no before the switch was saved on the account: tell the account,
-      // and send nothing meanwhile. Saving reloads the layout with `off` set.
+      // and send nothing meanwhile. Saving reloads the layout with `off` set, and the cookie
+      // then becomes a copy of the account. If the save fails, this is tried again next visit.
       configureUsage(null);
-      void saveSettingsAction({ share_usage_stats: false }).then((result) => {
-        if (!result.error) switchMoved();
-      });
+      void saveSettingsAction({ share_usage_stats: false });
       return;
     }
     storeUsageOptOut(off);
@@ -58,13 +54,7 @@ export function UsageStats({
       return;
     }
     configureUsage({ appId, clientUser, testMode, version, accountAge });
-    const remember = () => storeUsageContext(usageContext(accountAge));
-    remember();
-    window.addEventListener("resize", remember);
-    return () => {
-      window.removeEventListener("resize", remember);
-      configureUsage(null);
-    };
+    return () => configureUsage(null);
   }, [appId, clientUser, testMode, version, accountAge, off]);
 
   useEffect(() => {

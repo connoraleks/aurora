@@ -83,12 +83,13 @@ context:   # sent on every signal, both platforms unless noted
   - name: BookWorms.layout
     type: string
     enum: [phone, folded, unfolded, tablet, desktop]
-    required: true
-    notes: "web: from window width; iPhone: from size class and fold state"
+    required: false
+    notes: "web: from window width, on signals the browser sends (not on ones sent from the server, which can't see the window); iPhone: from size class and fold state"
   - name: BookWorms.theme
     type: string
     enum: [night, paper, system]
-    required: true
+    required: false
+    notes: "web: on signals the browser sends only"
   - name: BookWorms.accountAge
     type: string
     enum: [first day, first week, first month, older]
@@ -111,7 +112,7 @@ events:
   # -- Lifecycle --
   - name: Screen.viewed
     category: navigation
-    description: "A reader opened a screen, counted once per screen per device per day"
+    description: "A reader opened a screen, counted once per screen per day (iPhone: remembered on the phone; website: remembered in memory only, so once per visit)"
     platforms: [web, ios]
     properties:
       - name: Screen.name

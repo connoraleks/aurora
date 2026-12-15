@@ -1,21 +1,19 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNT_AGES,
-  DEFAULT_USAGE_CONTEXT,
-  LAYOUTS,
   SCREENS,
   USAGE_EVENTS,
   USAGE_EXCLUDED_USERS,
+  USAGE_OFF_ON_ACCOUNT,
+  USAGE_OFF_ON_DEVICE,
   USAGE_PROPERTIES,
-  USAGE_THEMES,
   accountAge,
   buildSignal,
   countScreenOnce,
-  decodeUsageContext,
-  encodeUsageContext,
   fromList,
   layoutForWidth,
   screenName,
+  usageCookieOff,
 } from "./usage-stats";
 
 describe("usage stats", () => {
@@ -29,6 +27,7 @@ describe("usage stats", () => {
     expect(screenName("/profile/customize")).toBe("Customize page");
     expect(screenName("/join/ABCD-1234")).toBe("Join a club");
     expect(screenName("/shelf?q=dune&status=reading")).toBe("Library");
+    expect(screenName("/acknowledgements")).toBe("Acknowledgements");
     expect(screenName("/something-new")).toBe("Other");
   });
 
@@ -96,24 +95,39 @@ describe("usage stats", () => {
     expect(layoutForWidth(1440)).toBe("desktop");
   });
 
-  it("round-trips the context cookie", () => {
-    for (const layout of LAYOUTS) {
-      for (const theme of USAGE_THEMES) {
-        for (const age of ACCOUNT_AGES) {
-          const context = { layout, theme, accountAge: age };
-          const cookie = encodeUsageContext(context);
-          expect(cookie).toMatch(/^[a-z_.]+$/);
-          expect(decodeUsageContext(cookie)).toEqual(context);
-        }
-      }
-    }
+  it("reads the off switch from its cookie, whichever way it was set", () => {
+    expect(usageCookieOff(USAGE_OFF_ON_DEVICE)).toBe(true);
+    expect(usageCookieOff(USAGE_OFF_ON_ACCOUNT)).toBe(true);
+    expect(usageCookieOff(undefined)).toBe(false);
+    expect(usageCookieOff("")).toBe(false);
+    expect(usageCookieOff("on")).toBe(false);
   });
 
-  it("never lets the context cookie carry text of its own", () => {
-    expect(decodeUsageContext("connor@example.com.My Secret Club.<script>")).toEqual(DEFAULT_USAGE_CONTEXT);
-    expect(decodeUsageContext(undefined)).toEqual(DEFAULT_USAGE_CONTEXT);
-    expect(decodeUsageContext("phone.typed.first_day")).toEqual({ layout: "phone", theme: "night", accountAge: "first day" });
+  it("sends only the details it was given", () => {
+    const base = { appID: "app", clientUser: "abc", type: "Feedback.sent", platform: "web", testMode: true } as const;
+    // From the browser: all three.
+    expect(buildSignal({ ...base, context: { layout: "phone", theme: "paper", accountAge: "first week" } }).payload).toMatchObject({
+      "BookWorms.layout": "phone",
+      "BookWorms.theme": "paper",
+      "BookWorms.accountAge": "first week",
+    });
+    // From the server: the account's age alone, and nothing made up for the rest.
+    const fromServer = buildSignal({ ...base, context: { accountAge: "older" } }).payload;
+    expect(fromServer["BookWorms.accountAge"]).toBe("older");
+    expect(fromServer).not.toHaveProperty("BookWorms.layout");
+    expect(fromServer).not.toHaveProperty("BookWorms.theme");
     expect(fromList(["a", "b"] as const, "typed by someone", "b")).toBe("b");
+  });
+
+  it("saves nothing in the browser for stats except the off switch", () => {
+    // The Privacy page says so, and EU cookie rules ask it of anything a site doesn't strictly need.
+    for (const file of ["src/lib/usage-client.ts", "src/components/usage-stats.tsx", "src/components/usage-stats-mount.tsx"]) {
+      const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      expect(code, file).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+      for (const write of code.match(/document\.cookie\s*=[^;]*/g) ?? []) expect(write, file).toContain("USAGE_STATS_OPT_OUT");
+    }
+    const server = readFileSync("src/lib/usage-stats.ts", "utf8");
+    expect(server).not.toMatch(/\.set\(|\.delete\(/);
   });
 
   it("counts a screen once a day per person", () => {

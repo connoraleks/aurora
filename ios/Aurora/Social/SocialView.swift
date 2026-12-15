@@ -1,0 +1,96 @@
+import SwiftUI
+
+/// The Social tab: your clubs and your friends behind one switch, opening on Clubs. One
+/// navigation stack for both, so a club, a profile or the league pushes the same way from
+/// either half. Matches the website, where Social is /clubs and /friends under one tab.
+struct SocialView: View {
+    let api: AuroraAPI
+    /// Which half shows. Kept by MainTabView so links and notifications can pick it.
+    @Binding var section: SocialSection
+    @State private var path = NavigationPath()
+    /// What each half last loaded, kept here so flipping the switch shows it at once.
+    @State private var clubs = ClubsData()
+    @State private var friends = FriendsData()
+    @Environment(DeepLinks.self) private var links
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Group {
+                switch section {
+                case .clubs: ClubsView(api: api, data: clubs, section: $section, path: $path)
+                case .friends: FriendsView(api: api, data: friends, section: $section)
+                }
+            }
+            .navigationTitle("Social")
+            .wideTitleInline()
+            .socialDestinations(api: api)
+            // A duel notification or a "What's new" button: open the league page, which
+            // lives under Friends.
+            .onChange(of: links.pending, initial: true) { _, route in
+                guard route == .league else { return }
+                links.pending = nil
+                section = .friends
+                path = NavigationPath([LeagueRoute()])
+            }
+        }
+        .popsToRoot(on: .social, path: $path)
+    }
+}
+
+/// Clubs | Friends, at the top of the Social tab. Each half shows how many new things wait
+/// there, so the badge on the tab always leads somewhere.
+struct SocialSwitch: View {
+    @Binding var section: SocialSection
+    @Environment(NotificationsModel.self) private var notifications: NotificationsModel?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(SocialSection.allCases) { item in
+                segment(item)
+            }
+        }
+        .padding(4)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.line))
+        // Full width on a phone; on an unfolded Duo or an iPad it stays a thumb's reach wide.
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Social")
+    }
+
+    private func segment(_ item: SocialSection) -> some View {
+        let selected = section == item
+        let count = notifications?.badges.count(for: item, open: section) ?? 0
+        return Button {
+            section = item
+        } label: {
+            HStack(spacing: 6) {
+                Text(item.title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                if count > 0 {
+                    Text(count > 99 ? "99+" : "\(count)")
+                        .font(.caption2.weight(.bold)).monospacedDigit()
+                        .foregroundStyle(Theme.accentInk)
+                        .padding(.horizontal, 5)
+                        .frame(minWidth: 18, minHeight: 18)
+                        .background(Capsule().fill(Theme.accent))
+                }
+            }
+            .foregroundStyle(selected ? Theme.primaryInk : Theme.inkMuted)
+            // 40 here plus the 4pt rim: a 48pt target.
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background {
+                if selected { Capsule().fill(Theme.primary) }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityValue(count > 0 ? "\(count) new" : "")
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}

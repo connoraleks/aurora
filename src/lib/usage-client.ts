@@ -3,13 +3,12 @@
 import { useEffect, useRef } from "react";
 import {
   TELEMETRYDECK_URL,
-  USAGE_CONTEXT_COOKIE,
-  USAGE_SCREENS_SEEN,
+  USAGE_OFF_ON_ACCOUNT,
+  USAGE_OFF_ON_DEVICE,
   USAGE_STATS_OPT_OUT,
   USAGE_THEMES,
   buildSignal,
   countScreenOnce,
-  encodeUsageContext,
   fromList,
   layoutForWidth,
   screenName,
@@ -26,6 +25,9 @@ import {
  * store link followed, a search that found nothing, an error on screen). What's sent and why
  * is in src/domain/usage-stats.ts. `<UsageStats>` in the signed-in layout sets this up;
  * until it has, or when stats are off, every call here does nothing.
+ *
+ * Nothing here is saved in the browser: the visit id and the list of screens already counted
+ * live in memory and go when the page does. The one cookie is the reader's own "off" switch.
  */
 export interface UsageConfig {
   appId: string;
@@ -46,18 +48,19 @@ export function configureUsage(next: UsageConfig | null) {
   if (next) for (const send of queued) send();
 }
 
-/** One id per browser tab, so TelemetryDeck can tell visits apart. Not tied to the person. */
+/**
+ * One id per page load, so TelemetryDeck can tell visits apart. Not tied to the person, and
+ * kept in memory only: nothing is written to the device for stats (no cookie, no storage),
+ * which is what EU cookie rules ask of anything a site doesn't strictly need.
+ */
+let visitId: string | null = null;
 function sessionId(): string {
-  const key = "aurora-usage-session";
-  let id = sessionStorage.getItem(key);
-  if (!id) {
-    id = crypto.randomUUID();
-    sessionStorage.setItem(key, id);
-  }
-  return id;
+  visitId ??= crypto.randomUUID();
+  return visitId;
 }
 
-export function usageContext(accountAge: AccountAge): UsageContext {
+/** What the browser can see for itself: read each time, never saved. */
+function usageContext(accountAge: AccountAge): UsageContext {
   return {
     layout: layoutForWidth(window.innerWidth),
     theme: fromList(USAGE_THEMES, document.documentElement.dataset.theme, "night"),
@@ -65,44 +68,30 @@ export function usageContext(accountAge: AccountAge): UsageContext {
   };
 }
 
-/** Lets server actions send the same details: a small cookie holding three fixed words. */
-export function storeUsageContext(context: UsageContext) {
-  const value = encodeUsageContext(context);
-  if (document.cookie.split("; ").includes(`${USAGE_CONTEXT_COOKIE}=${value}`)) return;
-  document.cookie = `${USAGE_CONTEXT_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
-}
-
-/** Mirrors the account's switch into the cookie the server reads. */
-export function storeUsageOptOut(off: boolean) {
-  document.cookie = off
-    ? `${USAGE_STATS_OPT_OUT}=off; path=/; max-age=31536000; samesite=lax`
-    : `${USAGE_STATS_OPT_OUT}=; path=/; max-age=0; samesite=lax`;
-}
-
-const SWITCH_MOVED = "aurora-usage-switch-moved";
+const hasCookie = (value: string) => document.cookie.split("; ").includes(`${USAGE_STATS_OPT_OUT}=${value}`);
 
 /**
- * Before the switch was saved on the account it lived in this browser's cookie alone. True
- * when this browser had it off and the account hasn't been told: the caller then saves that
- * to the account (and calls `switchMoved`) instead of letting the account switch it back on.
+ * Copies the account's switch into the cookie the server reads: there while stats are off,
+ * gone while they are on. Written only when it would change.
  */
-export function deviceOptOutToCarryOver(accountOff: boolean): boolean {
-  try {
-    if (localStorage.getItem(SWITCH_MOVED)) return false;
-    if (!accountOff && document.cookie.split("; ").includes(`${USAGE_STATS_OPT_OUT}=off`)) return true;
-    localStorage.setItem(SWITCH_MOVED, "1");
-  } catch {
-    // No storage: nothing to carry over.
+export function storeUsageOptOut(off: boolean) {
+  if (off) {
+    if (hasCookie(USAGE_OFF_ON_ACCOUNT)) return;
+    document.cookie = `${USAGE_STATS_OPT_OUT}=${USAGE_OFF_ON_ACCOUNT}; path=/; max-age=31536000; samesite=lax`;
+  } else if (hasCookie(USAGE_OFF_ON_ACCOUNT) || hasCookie(USAGE_OFF_ON_DEVICE)) {
+    document.cookie = `${USAGE_STATS_OPT_OUT}=; path=/; max-age=0; samesite=lax`;
   }
-  return false;
 }
 
-export function switchMoved() {
-  try {
-    localStorage.setItem(SWITCH_MOVED, "1");
-  } catch {
-    // Asked again next visit.
-  }
+/**
+ * Before the switch was saved on the account it lived in this browser's cookie alone, with
+ * the value "off". True when this browser still holds that older choice and the account
+ * hasn't been told: the caller then saves it to the account instead of letting the account
+ * switch stats back on. Once the account says off, `storeUsageOptOut` rewrites the cookie as
+ * a copy of the account, so the older value is only ever carried over once.
+ */
+export function deviceOptOutToCarryOver(accountOff: boolean): boolean {
+  return !accountOff && hasCookie(USAGE_OFF_ON_DEVICE);
 }
 
 export function currentScreen(): ScreenName {
@@ -130,7 +119,7 @@ function post<E extends UsageEvent>(type: E, payload: UsagePayloads[E] | undefin
       keepalive: true,
     }).catch(() => {});
   } catch {
-    // Stats are best-effort: private browsing without storage, say.
+    // Stats are best-effort.
   }
 }
 
@@ -141,17 +130,16 @@ export function trackClient<E extends UsageEvent>(type: E, ...payload: PayloadAr
   else if (waiting.length < 20) waiting.push(send);
 }
 
-/** Count this screen, the first time today (see countScreenOnce). */
+/** The screens already counted today in this visit (see countScreenOnce). Memory only. */
+let screensSeen: string | null = null;
+
+/** Count this screen, the first time it is opened in this visit (and again on a new day). */
 export function trackScreen(name: ScreenName) {
   if (!config) return;
-  try {
-    const day = new Date().toLocaleDateString("en-CA");
-    const { send, next } = countScreenOnce(localStorage.getItem(USAGE_SCREENS_SEEN), name, day, config.clientUser.slice(0, 12));
-    if (!send) return;
-    localStorage.setItem(USAGE_SCREENS_SEEN, next);
-  } catch {
-    return;
-  }
+  const day = new Date().toLocaleDateString("en-CA");
+  const { send, next } = countScreenOnce(screensSeen, name, day, config.clientUser.slice(0, 12));
+  if (!send) return;
+  screensSeen = next;
   post("Screen.viewed", { "Screen.name": name });
 }
 
