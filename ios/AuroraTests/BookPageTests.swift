@@ -107,6 +107,10 @@ final class BookPageTests: XCTestCase {
         XCTAssertEqual(BookPageLayout(width: 669), .twoCards)      // unfolded Duo, upright
         XCTAssertEqual(BookPageLayout(width: 867), .sideBySide(twoCards: false)) // unfolded Duo, sideways
         XCTAssertEqual(BookPageLayout(width: 1366), .sideBySide(twoCards: true))
+        // Accessibility text sizes keep the header on top and the cards wide.
+        XCTAssertEqual(BookPageLayout(width: 912, largeText: true), .single)     // iPad Pro 13-inch, upright
+        XCTAssertEqual(BookPageLayout(width: 1229, largeText: true), .twoCards)  // iPad Pro 13-inch, sideways
+        XCTAssertEqual(BookPageLayout(width: 382, largeText: true), .single)
     }
 
     func testDetailsDecodeFromTheWebsite() throws {
