@@ -259,6 +259,9 @@ struct Overline: View {
             .tracking(2.4)
             .lineLimit(2)
             .minimumScaleFactor(0.5)
+            // Shrink only for width. Without this, a two-column layout measuring a tight height
+            // shrank "CONTINUE READING" to half size on the unfolded Duo and iPad.
+            .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(color)
     }
 }

@@ -310,7 +310,7 @@ struct BookDetailView: View {
     }
 
     private func meetingLine(_ meeting: BookMeeting, note: String?) -> some View {
-        let day = meeting.date.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? "soon"
+        let day = meeting.date.map { MeetingTime.keepTogether($0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) } ?? "soon"
         // "Next meeting: Part one, Sat, Dec 19. You'll be about 63% in by then." The club
         // section further down only says when it meets, so the pace isn't said twice.
         let pace = note.map { n -> String in
