@@ -37,3 +37,38 @@ extension View {
         }
     }
 }
+
+/// A destructive confirmation opened from a menu, for a dialog attached to a whole screen.
+/// From iOS 26 a confirmation dialog is a popover that points at the view it's attached to,
+/// on iPhone too; with nothing better to point at, it points at whatever sits in the middle of
+/// the screen (Library: another book's cover). There it's a centred alert with Cancel instead.
+/// Earlier versions keep the action sheet at the bottom.
+private struct ScreenConfirmation<Actions: View, Message: View>: ViewModifier {
+    let title: String
+    @Binding var isPresented: Bool
+    let actions: Actions
+    let message: Message
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.alert(title, isPresented: $isPresented) {
+                actions
+                Button("Cancel", role: .cancel) {}
+            } message: { message }
+        } else {
+            content.confirmationDialog(title, isPresented: $isPresented, titleVisibility: .visible) {
+                actions
+            } message: { message }
+        }
+    }
+}
+
+extension View {
+    /// See `ScreenConfirmation`: a centred alert from iOS 26, the action sheet before.
+    func screenConfirmation<A: View, M: View>(
+        _ title: String, isPresented: Binding<Bool>,
+        @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M
+    ) -> some View {
+        modifier(ScreenConfirmation(title: title, isPresented: isPresented, actions: actions(), message: message()))
+    }
+}

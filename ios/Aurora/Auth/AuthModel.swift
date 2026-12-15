@@ -76,13 +76,40 @@ final class AuthModel {
 
     // MARK: Email
 
-    enum SignInMethod { case password, code }
+    enum SignInMethod: Sendable { case password, code }
 
     /// Email-first sign-in: accounts with a password get a password box; new and passwordless
     /// accounts are emailed a code (which also creates the account).
+    ///
+    /// Throws `SignInLookupError` when the lookup fails twice. The caller shows that instead of
+    /// guessing "code", which emailed a code to people who have a password.
     func signInMethod(for email: String) async throws -> SignInMethod {
-        let method: String = try await client.rpc("sign_in_method", params: ["p_email": email]).execute().value
-        return method == "password" ? .password : .code
+        try await Self.lookUpSignInMethod { [client] in
+            let method: String = try await client.rpc("sign_in_method", params: ["p_email": email]).execute().value
+            return method == "password" ? .password : .code
+        }
+    }
+
+    /// The lookup failed on both tries, so we don't know whether to ask for a password or a code.
+    struct SignInLookupError: LocalizedError, Equatable {
+        var errorDescription: String? { "Couldn't check that email. Try again in a moment." }
+    }
+
+    /// Runs the lookup, trying once more if it fails.
+    nonisolated static func lookUpSignInMethod(
+        _ lookup: @Sendable () async throws -> SignInMethod
+    ) async throws -> SignInMethod {
+        do {
+            return try await lookup()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            do {
+                return try await lookup()
+            } catch {
+                throw SignInLookupError()
+            }
+        }
     }
 
     func signIn(email: String, password: String) async throws {

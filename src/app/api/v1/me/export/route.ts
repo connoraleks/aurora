@@ -10,7 +10,10 @@ export async function GET(request: Request) {
   if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { supabase, userId } = auth;
 
-  const [profile, settings, shelf, collections, goals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes] = await Promise.all([
+  const [
+    profile, settings, shelf, collections, goals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
+    page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices,
+  ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
     supabase.from("user_books").select("*, book:books(title, authors, isbn13)").eq("user_id", userId),
@@ -29,6 +32,33 @@ export async function GET(request: Request) {
       .eq("user_id", userId)
       .order("created_at")
       .limit(10_000),
+    // Your page: status line, look, theme book, Top 8, and guestbook notes written by or to you.
+    supabase.from("profile_pages").select("*").eq("user_id", userId).maybeSingle(),
+    supabase.from("top_books").select("position, book:books(title, authors, isbn13)").eq("user_id", userId).order("position"),
+    supabase
+      .from("guestbook_entries")
+      .select("profile_id, author_id, body, created_at")
+      .or(`profile_id.eq.${userId},author_id.eq.${userId}`)
+      .order("created_at")
+      .limit(10_000),
+    // Discover: what you told it, what you turned down, and the current "Picked for you" list.
+    supabase.from("reader_tastes").select("*").eq("user_id", userId).maybeSingle(),
+    supabase.from("discovery_dismissals").select("*").eq("user_id", userId).limit(10_000),
+    supabase.from("reader_picks").select("picks, basis, made_at").eq("user_id", userId).maybeSingle(),
+    supabase.from("blocks").select("blocked_id, created_at").eq("blocker_id", userId),
+    supabase.from("comment_reactions").select("comment_id, kind, created_at").eq("user_id", userId).limit(10_000),
+    supabase.from("user_achievements").select("key, level, earned_at").eq("user_id", userId),
+    supabase.from("book_stacks").select("name, created_at").eq("user_id", userId),
+    supabase.from("imports").select("source, file_name, total_rows, added, merged, created_at, finished_at, undone_at").eq("user_id", userId),
+    supabase.from("reports").select("subject_type, reason, details, status, created_at").eq("reporter_id", userId),
+    supabase
+      .from("notifications")
+      .select("kind, data, created_at, read_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    // The push token itself is left out: it is only useful to Apple.
+    supabase.from("push_devices").select("platform, environment, app_version, created_at, updated_at").eq("user_id", userId),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -46,7 +76,8 @@ export async function GET(request: Request) {
 
   const body = {
     exported_at: new Date().toISOString(),
-    note: "Book files are never stored on Book Worms, so none are included.",
+    note:
+      "Book files are never stored on Book Worms, so none are included. Photos you uploaded are linked from your profile and shelf entries. Feedback you sent us isn't in this file; email us for a copy.",
     profile: profile.data,
     settings: settings.data,
     shelf: shelf.data ?? [],
@@ -61,6 +92,18 @@ export async function GET(request: Request) {
     poll_votes: pollVotes.data ?? [],
     cheers_given: cheers.data ?? [],
     quotes: quotes.data ?? [],
+    page: page.data,
+    top_books: topBooks.data ?? [],
+    guestbook: guestbook.data ?? [],
+    discover: { tastes: tastes.data, turned_down: dismissals.data ?? [], picked_for_you: picks.data },
+    blocks: blocks.data ?? [],
+    comment_reactions: reactions.data ?? [],
+    achievements: achievements.data ?? [],
+    stacks: stacks.data ?? [],
+    imports: imports.data ?? [],
+    reports_sent: reports.data ?? [],
+    notifications: notifications.data ?? [],
+    push_devices: devices.data ?? [],
   };
 
   const date = new Date().toISOString().slice(0, 10);

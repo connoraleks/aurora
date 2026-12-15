@@ -4,6 +4,7 @@ import SwiftUI
 /// are and what to do next, your people, about the book, what readers say, your copy and
 /// your reading log. Matches the website's book page.
 struct BookDetailView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let api: AuroraAPI
     let entryId: UUID
     @Environment(ShelfModel.self) private var shelf
@@ -87,7 +88,7 @@ struct BookDetailView: View {
             OpenBookView(book: book, library: library, sessions: sessions, api: api)
                 .onDisappear { Task { await shelf.refresh() } }
         }
-        .confirmationDialog("Remove this book from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
+        .screenConfirmation("Remove this book from your library?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) { remove() }
         } message: {
             Text("Its progress history, rating and review go too. Books on this \(DeviceName.casual) stay in the reader.")
@@ -303,7 +304,11 @@ struct BookDetailView: View {
     }
 
     private func progressFigure(_ entry: ShelfEntry) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        // At accessibility sizes: "41%", then the page line under it (the pill follows below).
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return layout {
             Text("\(Int(entry.progressPercent.rounded(.down)))%")
                 .font(Theme.display(38))
                 .monospacedDigit()
@@ -311,7 +316,9 @@ struct BookDetailView: View {
                 // The number never breaks ("41" / "%"); the page line wraps instead.
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-            Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
+            Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
         }
         .accessibilityElement(children: .combine)
     }
@@ -343,7 +350,7 @@ struct BookDetailView: View {
     }
 
     private func wantState(_ entry: ShelfEntry) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("On your list").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 Text(entry.progressPercent >= 1
@@ -351,7 +358,7 @@ struct BookDetailView: View {
                     : "Start it whenever you're ready.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted)
             }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             statusMenu(entry)
         }
     }
@@ -368,22 +375,34 @@ struct BookDetailView: View {
             ? (span ?? (isIssue ? "In your read comics" : "In your read books"))
             : (percent > 0 ? "Stopped at \(percent)%" : "Set aside")
         // The detail line sits under the whole row, so the status menu never squeezes it onto two lines.
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: finished ? "checkmark" : "minus")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(finished ? Theme.success : Theme.inkMuted)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(finished ? Theme.success.opacity(0.16) : Theme.surfaceSunken))
-                    .accessibilityHidden(true)
-                Text(title).font(Theme.display(20)).foregroundStyle(Theme.ink)
-                Spacer(minLength: 0)
+        let ax = typeSize.isAccessibilitySize
+        let mark = Image(systemName: finished ? "checkmark" : "minus")
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(finished ? Theme.success : Theme.inkMuted)
+            .frame(width: 36, height: 36)
+            .background(Circle().fill(finished ? Theme.success.opacity(0.16) : Theme.surfaceSunken))
+            .accessibilityHidden(true)
+        let heading = Text(title).font(Theme.display(20)).foregroundStyle(Theme.ink)
+        return VStack(alignment: .leading, spacing: ax ? 8 : 2) {
+            if ax {
+                // At accessibility sizes: the mark, then the title on its own lines, then the
+                // pill. Side by side the title was squeezed into a one-letter column.
+                mark
+                heading
+                Text(detail).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 statusMenu(entry)
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    mark
+                    heading
+                    Spacer(minLength: 0)
+                    statusMenu(entry)
+                }
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+                    .padding(.leading, 48)
             }
-            Text(detail)
-                .font(.subheadline)
-                .foregroundStyle(Theme.inkMuted)
-                .padding(.leading, 48)
         }
     }
 
@@ -400,6 +419,7 @@ struct BookDetailView: View {
             .foregroundStyle(Theme.ink)
             .lineLimit(1)
             .fixedSize()
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Capsule().fill(Theme.surface))

@@ -1,6 +1,6 @@
 "use server";
 
-import { codeSchema, emailSchema, hasPassword, passwordSchema } from "@/domain/auth";
+import { codeSchema, emailSchema, hasPassword, lookUpSignInMethod, passwordSchema } from "@/domain/auth";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 // These run on the server so the session cookie is set by our response, not by page script.
@@ -9,6 +9,7 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 export type AuthResult = { ok: true; hasPassword: boolean } | { ok: false; error: string };
 
 const OFFLINE = "Couldn't reach Book Worms. Try again in a moment.";
+const LOOKUP_FAILED = "Couldn't check that email. Try again in a moment.";
 
 function failure(error: { status?: number; code?: string; message: string }, fallback: string): AuthResult {
   if (error.status === 429) return { ok: false, error: "Too many attempts. Wait a minute and try again." };
@@ -20,14 +21,16 @@ export type ContinueResult = { ok: true; method: "password" | "code" } | { ok: f
 
 /**
  * Email-first: accounts with a password get a password box; new and passwordless accounts are
- * emailed a code straight away, so there is no separate sign-up.
+ * emailed a code straight away, so there is no separate sign-up. If the lookup itself fails we
+ * say so and send nothing: guessing "code" emailed a code to people who have a password.
  */
 export async function continueWithEmailAction(email: string): Promise<ContinueResult> {
   const parsed = emailSchema.safeParse(email.trim().toLowerCase());
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const supabase = await createClient();
-  const { data } = await supabase.rpc("sign_in_method", { p_email: parsed.data });
-  if (data === "password") return { ok: true, method: "password" };
+  const method = await lookUpSignInMethod(() => supabase.rpc("sign_in_method", { p_email: parsed.data }));
+  if (!method) return { ok: false, error: LOOKUP_FAILED };
+  if (method === "password") return { ok: true, method: "password" };
   const sent = await sendCodeAction(parsed.data);
   return sent.ok ? { ok: true, method: "code" } : sent;
 }

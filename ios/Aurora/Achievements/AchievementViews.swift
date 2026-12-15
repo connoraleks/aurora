@@ -83,33 +83,48 @@ struct TrophyCaseView: View {
 
     @State private var showAll = false
     @State private var selected: AchievementBoardEntry?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var listed: [AchievementBoardEntry] { isMe ? entries : entries.filter(\.earned) }
 
     var body: some View {
         let front = AchievementBoardEntry.showcase(entries)
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
+            SectionHeaderRow {
+                // One long word: at the largest sizes it shrinks to fit instead of breaking
+                // as "Achieveme / nts".
                 Text("Achievements").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                Spacer()
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            } trailing: {
                 Text("\(entries.filter(\.earned).count) earned").font(.footnote).foregroundStyle(Theme.inkFaint)
             }
             if front.isEmpty {
                 Text(isMe ? "Log some reading to earn your first stamp." : "\(firstName) hasn't earned any yet.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted)
             } else {
-                HStack(alignment: .top, spacing: 8) {
+                // Three across at normal sizes. At accessibility sizes the names would be cut
+                // to a few letters, so each stamp gets its own line with the name beside it.
+                let ax = typeSize.isAccessibilitySize
+                let shelf = ax
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+                let stamp = ax
+                    ? AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+                    : AnyLayout(VStackLayout(spacing: 6))
+                shelf {
                     ForEach(front) { entry in
                         Button { selected = entry } label: {
-                            VStack(spacing: 6) {
-                                AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: 72)
-                                Text(entry.copy.name).font(.footnote.weight(.semibold)).foregroundStyle(Theme.ink)
-                                    .multilineTextAlignment(.center).lineLimit(2)
-                                if entry.levelCount > 1 {
-                                    Text("Level \(entry.level) of \(entry.levelCount)").font(.caption2).foregroundStyle(Theme.inkFaint)
+                            stamp {
+                                AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: ax ? 56 : 72)
+                                VStack(alignment: ax ? .leading : .center, spacing: 6) {
+                                    Text(entry.copy.name).font(.footnote.weight(.semibold)).foregroundStyle(Theme.ink)
+                                        .multilineTextAlignment(ax ? .leading : .center).lineLimit(ax ? 4 : 2)
+                                    if entry.levelCount > 1 {
+                                        Text("Level \(entry.level) of \(entry.levelCount)").font(.caption2).foregroundStyle(Theme.inkFaint)
+                                    }
                                 }
                             }
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, alignment: ax ? .leading : .center)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(entry.copy.name), \(entry.earnedText ?? "")")
@@ -156,10 +171,10 @@ struct TrophyCaseView: View {
                         }
                     }
                     if isMe, let next = entry.next {
-                        Text(next.goal).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        Text(next.goal).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                         ProgressView(value: next.fraction).tint(Theme.accent)
                     } else {
-                        Text(entry.earnedText ?? entry.next?.goal ?? "").font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                        Text(entry.earnedText ?? entry.next?.goal ?? "").font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                     }
                 }
                 Spacer(minLength: 0)
@@ -356,6 +371,8 @@ struct AchievementActivityRow<Below: View>: View {
     let item: AchievementFeedItem
     @ViewBuilder var below: () -> Below
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             AchievementStamp(symbol: Achievements.copy(for: item.key).symbol, tone: item.tone, size: 34)
@@ -369,9 +386,15 @@ struct AchievementActivityRow<Below: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)
+                if typeSize.isAccessibilitySize {
+                    Text(Timestamp.short(item.earnedAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+                }
                 below()
             }
-            Text(Timestamp.short(item.earnedAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+            // At accessibility sizes the time goes under the words instead of taking a column.
+            if !typeSize.isAccessibilitySize {
+                Text(Timestamp.short(item.earnedAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+            }
         }
         .padding(.vertical, 8)
     }
@@ -381,10 +404,12 @@ struct AchievementActivityRow<Below: View>: View {
 /// at the foot of the This week card (as on the website), not a card of its own.
 struct AlmostThereCard: View {
     let entry: AchievementBoardEntry
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let next = entry.next {
-            HStack(spacing: 12) {
+            // At accessibility sizes the stamp sits above the words instead of beside them.
+            AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))) {
                 AchievementStamp(symbol: entry.copy.symbol, tone: .locked, size: 40)
                 VStack(alignment: .leading, spacing: 6) {
                     (Text("Almost there: ").fontWeight(.semibold) + Text(entry.copy.name + (entry.levelCount > 1 && entry.level > 0 ? ", Level \(entry.level + 1)" : "")))

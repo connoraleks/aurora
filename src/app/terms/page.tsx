@@ -5,7 +5,7 @@ import { SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Terms of Use" };
 
-const updated = "December 13, 2026";
+const updated = "December 15, 2026";
 
 /** Terms of Use and community rules. People agree to these when they sign in (web and iPhone). */
 export default function TermsPage() {
@@ -18,13 +18,14 @@ export default function TermsPage() {
       </Section>
 
       <Section title="Your account">
-        You need to be at least 13 to use Book Worms. Keep your sign-in details to yourself; you&rsquo;re responsible
+        You need to be at least 13 to use Book Worms, or older if the law where you live sets a higher age for
+        agreeing to an online service on your own. Keep your sign-in details to yourself; you&rsquo;re responsible
         for what happens in your account. You can delete it at any time in Settings.
       </Section>
 
       <Section title="Community rules">
         <p>There is no tolerance for objectionable content or abusive behavior. Don&rsquo;t post, in a profile, club,
-        comment, review, meeting or anywhere else:</p>
+        comment, review, quote, guestbook note, meeting or anywhere else:</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>Harassment, threats or bullying.</li>
           <li>Hate speech, or attacks on people for who they are.</li>
@@ -37,14 +38,17 @@ export default function TermsPage() {
       </Section>
 
       <Section title="Reporting and blocking">
-        You can report any person, club, comment or meeting, and block any person, from inside the app. We review
+        You can report any person, club, comment, quote, guestbook note or meeting, and block any person, from
+        inside the app. We review
         every report within 24 hours. We remove content that breaks these rules and suspend or remove the accounts
         responsible. You can also turn on the profanity filter in Settings.
       </Section>
 
       <Section title="What you post">
         What you write is yours. By posting it you let us show it to the people you&rsquo;ve chosen to share it with
-        (your friends and clubs) so the app can work. We may remove anything that breaks these terms.
+        (your friends and clubs) so the app can work. We may remove anything that breaks these terms. Only upload
+        pictures you have the right to use, and keep saved quotes to short passages. If you send us feedback or
+        ideas, we may use them to improve Book Worms without owing you anything.
       </Section>
 
       <Section title="Books and files">
@@ -59,6 +63,18 @@ export default function TermsPage() {
         removed, email <MailLink email={SUPPORT_EMAIL} /> with what it is, where it appears and how to reach you.
         We take it down promptly, and we close the accounts of people who repeatedly post material that
         isn&rsquo;t theirs.
+      </Section>
+
+      <Section title="Suggestions and recaps">
+        The weekly &ldquo;Picked for you&rdquo; list is written by an AI model (Claude, made by Anthropic), and
+        story recaps in the iPhone reader are written on your phone by Apple Intelligence. They can be wrong or
+        miss the mark, so treat them as suggestions.
+      </Section>
+
+      <Section title="Stores we link to">
+        A book&rsquo;s &ldquo;Get a copy&rdquo; card links to stores and libraries run by other people. What you
+        buy or borrow there is between you and them. Some of those links earn us a commission:{" "}
+        <Link href="/support#paid-for" className="underline underline-offset-4">how Book Worms is paid for</Link>.
       </Section>
 
       <Section title="The service">

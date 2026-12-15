@@ -7,7 +7,8 @@ import SwiftUI
 /// served in-process, for the website's showcase screenshots and clips. Launch with
 /// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, social, friends, you, reader, book, book-finished, book-new)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
-/// and optionally `-showcaseTheme paper` (Night is the default).
+/// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
+/// (the reader's own settings, see `applyReaderOptions`).
 ///
 /// It doubles as the timing harness: `-showcaseLatency 90,1000` makes every answer wait like
 /// a network would (database ms, website ms), `-showcaseBooks 250` fills the Library, and the
@@ -50,6 +51,17 @@ enum Showcase {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-showcaseTheme"), i + 1 < args.count else { return "night" }
         return args[i + 1]
+    }
+
+    /// `-showcaseReader sepia,slide,single`: the reader's page colour (paper, sepia, night;
+    /// otherwise it follows the theme), a sliding turn, and one page even on a wide screen.
+    static func applyReaderOptions() {
+        let options = Set((argument("-showcaseReader") ?? "").split(separator: ",").map(String.init))
+        var prefs = ReaderPreferences()
+        prefs.appearance = options.compactMap { ReaderPreferences.Appearance(rawValue: $0) }.first ?? .system
+        prefs.pageTurn = options.contains("slide") ? .slide : .curl
+        prefs.spreads = !options.contains("single")
+        prefs.save()
     }
 
     @MainActor
@@ -116,6 +128,8 @@ struct ShowcaseRoot: View {
         .task {
             // Timing marks from the app (Perf.mark) go to the log beside the requests.
             Perf.sink = { ShowcaseRouter.log("PERF \($0)") }
+            CurlTiming.sink = { ShowcaseRouter.log("CURL \($0)") }
+            Showcase.applyReaderOptions()
             if ShowcaseDriver.scriptName != nil { ShowcaseDriver.enableAccessibility() }
             let defaults = UserDefaults.standard
             defaults.set(Showcase.theme, forKey: AppearancePrefs.themeKey)
@@ -132,7 +146,7 @@ struct ShowcaseRoot: View {
                 // The ebook, so the sheet doesn't open on another company's audiobook app.
                 logEntry = ShowcaseFixtures.shelfEntry(ShowcaseFixtures.eLantern)
             }
-            if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.script(named: name)) }
+            if let name = ShowcaseDriver.scriptName { await ShowcaseDriver.run(ShowcaseDriver.steps(named: name)) }
         }
     }
 }

@@ -23,6 +23,17 @@ enum ShowcaseDriver {
         case waitSheetClosing(Double)
         /// Scrolls by this much a frame at a time (so every frame lays out), counting late frames.
         case scrollTimed(CGFloat, Double)
+        // The reader's page turn (the curl-* scripts): CURL lines in the log are each turn's
+        // timing (CurlTiming). Launch with `-curlSlow 8` to record a turn step by step.
+        /// Taps a page turn, forward or back, and waits for it to land.
+        case turn(Bool)
+        /// Taps a page turn without waiting (taps in quick succession).
+        case tapTurn(Bool)
+        /// Drags a page: from and to in the screen's unit square, how long the drag lasts,
+        /// and the finger's sideways speed as it lifts (nil: the drag is called off).
+        case drag(CGPoint, CGPoint, Double, CGFloat?)
+        /// Turns the screen sideways (true) or upright, as rotating the phone does.
+        case rotate(Bool)
     }
 
     /// The script named after `-showcaseScript`, if any.
@@ -61,9 +72,47 @@ enum ShowcaseDriver {
         case "perf-library":
             // In the Library (use -showcaseBooks 250): scroll down and back, counting late frames.
             return [.wait(5), .mark("scroll"), .scrollTimed(6000, 3), .wait(0.5), .scrollTimed(-6000, 3), .wait(1), .mark("done")]
+        // Page turns by tap: three forward, three back.
+        case "curl-taps":
+            return [.wait(2.5), .mark("taps"), .turn(true), .wait(0.5), .turn(true), .wait(0.5), .turn(true), .wait(0.8),
+                    .turn(false), .wait(0.5), .turn(false), .wait(0.5), .turn(false), .wait(1)]
+        // Taps faster than a turn takes: each lands the one before.
+        case "curl-rapid":
+            var steps: [Step] = [.wait(2.5), .mark("rapid")]
+            for _ in 0 ..< 6 { steps += [.tapTurn(true), .wait(0.12)] }
+            steps.append(.wait(1))
+            for _ in 0 ..< 6 { steps += [.tapTurn(false), .wait(0.12)] }
+            steps.append(.wait(1.2))
+            return steps
+        // Page turns by finger: a slow pull right over, one let go early (falls back), a
+        // flick, a pull from the top corner, and the same coming back.
+        case "curl-drags":
+            let drags: [Step] = [
+                .drag(CGPoint(x: 0.9, y: 0.6), CGPoint(x: 0.1, y: 0.62), 1.2, -200),
+                .drag(CGPoint(x: 0.9, y: 0.5), CGPoint(x: 0.55, y: 0.5), 0.8, 0),
+                .drag(CGPoint(x: 0.85, y: 0.7), CGPoint(x: 0.6, y: 0.68), 0.12, -1800),
+                .drag(CGPoint(x: 0.92, y: 0.12), CGPoint(x: 0.3, y: 0.45), 1.0, -300),
+                .drag(CGPoint(x: 0.1, y: 0.6), CGPoint(x: 0.9, y: 0.6), 1.2, 200),
+                .drag(CGPoint(x: 0.15, y: 0.4), CGPoint(x: 0.45, y: 0.42), 0.12, 1800),
+            ]
+            var steps: [Step] = [.wait(2.5), .mark("drags")]
+            for drag in drags { steps += [drag, .wait(0.8)] }
+            return steps
+        // Rotating in the middle of a turn, sideways and back, then a turn each way.
+        case "curl-rotate":
+            return [.wait(2.5), .mark("rotate"), .tapTurn(true), .wait(0.15), .rotate(true), .wait(2), .turn(true), .wait(0.6),
+                    .tapTurn(true), .wait(0.15), .rotate(false), .wait(2), .turn(false), .wait(1)]
         default:
             return []
         }
+    }
+
+    /// The script to run: `-showcaseLandscape` turns the screen sideways first (a two-page
+    /// spread in the reader on a screen wide enough).
+    static func steps(named name: String) -> [Step] {
+        let steps = script(named: name)
+        guard ProcessInfo.processInfo.arguments.contains("-showcaseLandscape") else { return steps }
+        return [.wait(1.5), .rotate(true), .wait(1)] + steps
     }
 
     /// SwiftUI only builds its accessibility tree for an assistive client; switch on the
@@ -112,11 +161,31 @@ enum ShowcaseDriver {
                 ShowcaseRouter.log("DRIVER sheet \(closed ? "closing" : "still up after \(timeout)s")")
             case .scrollTimed(let dy, let duration):
                 await FrameStepper.scroll(largestScrollView(), by: dy, duration: duration)
+            case .turn(let forward):
+                guard let reader else { continue }
+                if forward { reader.goForward() } else { reader.goBackward() }
+                _ = await poll(20) { !reader.debugIsTurning }
+            case .tapTurn(let forward):
+                if forward { reader?.goForward() } else { reader?.goBackward() }
+            case .drag(let from, let to, let duration, let release):
+                guard let reader else { continue }
+                await reader.debugDrag(from: from, to: to, duration: duration, release: release)
+                _ = await poll(20) { !reader.debugIsTurning }
+            case .rotate(let landscape):
+                for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+                    scene.requestGeometryUpdate(.iOS(interfaceOrientations: landscape ? .landscapeRight : .portrait)) { error in
+                        ShowcaseRouter.log("DRIVER rotate refused: \(error.localizedDescription)")
+                    }
+                }
             }
         }
     }
 
     // MARK: Finding things
+
+    private static var reader: PagedReaderController? {
+        topController()?.descendants.compactMap { $0 as? PagedReaderController }.first
+    }
 
     private static var windows: [UIWindow] {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).filter { !$0.isHidden }
