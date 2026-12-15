@@ -82,7 +82,9 @@ readers say, your copy, your reading log. What it says about the book comes from
 `loadBookDetails()` in `src/lib/book-details.ts` (`GET /api/v1/books/:id/details` for the app):
 the first visit looks the description up from the Open Library work, then Google Books, and
 saves it with `set_book_details()` (`books.description_source`, `details_checked_at`); later
-visits read the row. `book_people()` lists the friends and clubmates who have the book (any
+visits read the row. Catalog facts like this are saved by the server with its own key
+(`saveToCatalog()` in `src/lib/catalog-writes.ts`): readers can't call `set_book_details()`,
+`set_book_subjects()`, `set_book_sources()` or `set_book_apple_books()` themselves. `book_people()` lists the friends and clubmates who have the book (any
 edition of it), limited to readers `app.visible_readers()` lets the viewer see.
 
 "Get a copy" on that page says where a reader can get the book as a file they own.

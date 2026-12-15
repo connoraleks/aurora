@@ -76,7 +76,7 @@ afterAll(async () => {
 describe("set_book_details", () => {
   it("saves a description once, with its source", async () => {
     const b = await book("Described", ["A Writer"]);
-    await db.as(me, (q) => q("select public.set_book_details($1, $2, $3)", [b, "  A fine book about things.  ", "open_library"]));
+    await db.asServer((q) => q("select public.set_book_details($1, $2, $3)", [b, "  A fine book about things.  ", "open_library"]));
     let [row] = await db.admin<{ description: string; description_source: string; details_checked_at: string | null }>(
       "select description, description_source, details_checked_at from public.books where id = $1",
       [b],
@@ -84,7 +84,7 @@ describe("set_book_details", () => {
     expect(row.description).toBe("A fine book about things.");
     expect(row.description_source).toBe("open_library");
     expect(row.details_checked_at).not.toBeNull();
-    await db.as(friend, (q) => q("select public.set_book_details($1, $2, $3)", [b, "Vandalism.", "google_books"]));
+    await db.asServer((q) => q("select public.set_book_details($1, $2, $3)", [b, "Vandalism.", "google_books"]));
     [row] = await db.admin("select description, description_source, details_checked_at from public.books where id = $1", [b]);
     expect(row.description).toBe("A fine book about things.");
     expect(row.description_source).toBe("open_library");
@@ -92,7 +92,7 @@ describe("set_book_details", () => {
 
   it("remembers that nothing was found, keeps an existing description and ignores unknown sources", async () => {
     const empty = await book("Undescribed", ["B Writer"]);
-    await db.as(me, (q) => q("select public.set_book_details($1, $2, $3)", [empty, null, null]));
+    await db.asServer((q) => q("select public.set_book_details($1, $2, $3)", [empty, null, null]));
     const [row] = await db.admin<{ description: string | null; details_checked_at: string | null }>(
       "select description, details_checked_at from public.books where id = $1",
       [empty],
@@ -103,7 +103,7 @@ describe("set_book_details", () => {
     const [kept] = await db.admin<{ id: string }>(
       "insert into public.books (title, authors, description) values ('Imported', '{C Writer}', 'From an import.') returning id",
     );
-    await db.as(me, (q) => q("select public.set_book_details($1, $2, $3)", [kept.id, "Something else.", "google_books"]));
+    await db.asServer((q) => q("select public.set_book_details($1, $2, $3)", [kept.id, "Something else.", "google_books"]));
     const [k] = await db.admin<{ description: string; description_source: string | null }>(
       "select description, description_source from public.books where id = $1",
       [kept.id],
@@ -111,12 +111,25 @@ describe("set_book_details", () => {
     expect(k).toEqual({ description: "From an import.", description_source: null });
 
     const odd = await book("Odd Source", ["D Writer"]);
-    await db.as(me, (q) => q("select public.set_book_details($1, $2, $3)", [odd, "A real description here.", "somewhere"]));
+    await db.asServer((q) => q("select public.set_book_details($1, $2, $3)", [odd, "A real description here.", "somewhere"]));
     const [o] = await db.admin<{ description: string; description_source: string | null }>(
       "select description, description_source from public.books where id = $1",
       [odd],
     );
     expect(o).toEqual({ description: "A real description here.", description_source: null });
+  });
+
+  it("is for the server only: a reader can't write a book's description", async () => {
+    const b = await book("Not Yours To Describe", ["E Writer"]);
+    const write = (user: string | null) =>
+      db.as(user, (q) => q("select public.set_book_details($1, $2, $3)", [b, "Vandalism.", "open_library"]));
+    await expect(write(me)).rejects.toThrow();
+    await expect(write(null)).rejects.toThrow();
+    const [row] = await db.admin<{ description: string | null; details_checked_at: string | null }>(
+      "select description, details_checked_at from public.books where id = $1",
+      [b],
+    );
+    expect(row).toEqual({ description: null, details_checked_at: null });
   });
 });
 
