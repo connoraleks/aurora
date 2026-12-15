@@ -53,3 +53,59 @@ export function tallyCheers(rows: readonly CheerRow[], viewerId: string | null):
     return { cheer, count: these.length, mine: viewerId != null && these.some((r) => r.from_user === viewerId) };
   });
 }
+
+/** A cheer someone gave you, as much of it as grouping needs. */
+export interface ReceivedCheer {
+  emoji: string;
+  created_at: string;
+  from: { id: string } | null;
+  /** The progress log cheered (its id), or the achievement. */
+  event: { id: number | string } | null;
+  achievement: { id: number | string } | null;
+}
+
+export interface CheerGroup<C extends ReceivedCheer> {
+  /** The progress log or achievement cheered: "e:<id>" or "a:<id>". */
+  key: string;
+  /** The newest cheer in the group, which says what was cheered. */
+  latest: C;
+  /** Everyone who cheered it, newest first, each once. */
+  people: NonNullable<C["from"]>[];
+  /** The kinds given, in display order. */
+  emojis: Cheer[];
+}
+
+/**
+ * Cheers you received, one group per thing cheered (a progress log or an achievement), newest
+ * first: "Gavin and Ana cheered your progress in Dune" once instead of a line per person.
+ * Social's "Cheers for you" card on the website and the iPhone app (CheerHistory).
+ */
+export function groupCheers<C extends ReceivedCheer>(cheers: readonly C[]): CheerGroup<C>[] {
+  type Person = NonNullable<C["from"]>;
+  const groups = new Map<string, { latest: C; people: Person[]; kinds: Set<Cheer> }>();
+  const sorted = [...cheers].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  for (const c of sorted) {
+    const from = c.from as Person | null;
+    if (!from || !isCheer(c.emoji)) continue;
+    const key = c.event ? `e:${c.event.id}` : c.achievement ? `a:${c.achievement.id}` : null;
+    if (!key) continue;
+    const group = groups.get(key) ?? { latest: c, people: [], kinds: new Set<Cheer>() };
+    if (!group.people.some((p) => p.id === from.id)) group.people.push(from);
+    group.kinds.add(c.emoji);
+    groups.set(key, group);
+  }
+  return [...groups].map(([key, g]) => ({
+    key,
+    latest: g.latest,
+    people: g.people,
+    emojis: CHEERS.filter((k) => g.kinds.has(k)),
+  }));
+}
+
+/** "Gavin", "Gavin and Ana", "Gavin, Ana and Leo", "Gavin, Ana and 3 others". */
+export function cheerNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
+}

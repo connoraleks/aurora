@@ -1178,34 +1178,48 @@ export interface CheerReceived {
   emoji: Cheer;
   created_at: string;
   from: PersonSummary | null;
-  event: { percent: number; book: Pick<BookRow, "id" | "title"> | null } | null;
+  event: { id: number; percent: number; book: Pick<BookRow, "id" | "title" | "authors" | "cover_url"> | null } | null;
   /** Set instead of event when the cheer is on one of your achievements. */
-  achievement: { key: string; level: number } | null;
+  achievement: { id: number; key: string; level: number } | null;
 }
 
-/** Cheers other people gave your progress lately, newest first. */
+const CHEER_RECEIVED = `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(id, percent, book:books(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)`;
+
+/** Cheers other people gave your progress lately, newest first: Home's line, until you clear it. */
 export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceived[]> {
   const viewer = await getViewer();
   if (!viewer) return [];
   const supabase = await createClient();
-  const since = new Date(Date.now() - days * 86_400_000).toISOString();
-  const [{ data }, { data: settings }] = await Promise.all([
-    supabase
-      .from("cheers")
-      .select(
-        `id, emoji, created_at, from:profiles!cheers_from_user_fkey(${PERSON}), event:progress_events(percent, book:books(id, title)), achievement:user_achievements(key, level)`,
-      )
-      .eq("to_user", viewer.id)
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(limit),
+  const [rows, { data: settings }] = await Promise.all([
+    cheersReceived(viewer.id, days, limit),
     // Cheers you cleared (the ✕ on Home, or reading the cheer notification) stay off Home.
     supabase.from("user_settings").select("cheers_cleared_at").eq("user_id", viewer.id).maybeSingle(),
   ]);
   const cleared = settings?.cheers_cleared_at ? Date.parse(settings.cheers_cleared_at) : 0;
-  return ((data ?? []) as unknown as CheerReceived[]).filter(
-    (c) => c.from && isCheer(c.emoji) && Date.parse(c.created_at) > cleared,
-  );
+  return rows.filter((c) => Date.parse(c.created_at) > cleared);
+}
+
+/**
+ * Every cheer you received lately, cleared or not: Social's "Cheers for you" card, where the
+ * cheers line on Home and the cheer notifications lead.
+ */
+export async function getCheerHistory(days = 90, limit = 60): Promise<CheerReceived[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  return cheersReceived(viewer.id, days, limit);
+}
+
+async function cheersReceived(userId: string, days: number, limit: number): Promise<CheerReceived[]> {
+  const supabase = await createClient();
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const { data } = await supabase
+    .from("cheers")
+    .select(CHEER_RECEIVED)
+    .eq("to_user", userId)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return ((data ?? []) as unknown as CheerReceived[]).filter((c) => c.from && isCheer(c.emoji));
 }
 
 /** Takes the cheers line off Home (on every device) and marks your cheer notifications read. */

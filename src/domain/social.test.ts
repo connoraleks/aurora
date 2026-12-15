@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCheer, isReadingNow, readingFor, tallyCheers } from "./social";
+import { cheerNames, groupCheers, isCheer, isReadingNow, readingFor, tallyCheers } from "./social";
 
 const now = new Date("2026-12-10T20:00:00Z");
 
@@ -34,5 +34,49 @@ describe("cheers", () => {
     ]);
     expect(isCheer("fire")).toBe(true);
     expect(isCheer("heart")).toBe(false);
+  });
+});
+
+describe("cheers you received", () => {
+  const gavin = { id: "g", display_name: "Gavin" };
+  const ana = { id: "a", display_name: "Ana" };
+  const cheer = (
+    emoji: string,
+    from: typeof gavin | null,
+    at: string,
+    event: number | null,
+    achievement: number | null = null,
+  ) => ({
+    emoji,
+    created_at: at,
+    from,
+    event: event == null ? null : { id: event },
+    achievement: achievement == null ? null : { id: achievement },
+  });
+
+  it("groups by what was cheered, newest first, each person once", () => {
+    const groups = groupCheers([
+      cheer("clap", gavin, "2026-12-10T10:00:00Z", 1),
+      cheer("party", ana, "2026-12-12T10:00:00Z", 1),
+      cheer("fire", gavin, "2026-12-11T10:00:00Z", 1),
+      cheer("party", gavin, "2026-12-13T10:00:00Z", null, 7),
+    ]);
+    expect(groups.map((g) => g.key)).toEqual(["a:7", "e:1"]);
+    expect(groups[1].people.map((p) => p.display_name)).toEqual(["Ana", "Gavin"]);
+    expect(groups[1].emojis).toEqual(["clap", "fire", "party"]);
+    expect(groups[1].latest.created_at).toBe("2026-12-12T10:00:00Z");
+  });
+
+  it("skips cheers from people you can't see and unknown kinds", () => {
+    expect(
+      groupCheers([cheer("party", null, "2026-12-10T10:00:00Z", 1), cheer("heart", gavin, "2026-12-10T10:00:00Z", 2)]),
+    ).toEqual([]);
+  });
+
+  it("names a few people, then counts the rest", () => {
+    expect(cheerNames(["Gavin"])).toBe("Gavin");
+    expect(cheerNames(["Gavin", "Ana"])).toBe("Gavin and Ana");
+    expect(cheerNames(["Gavin", "Ana", "Leo"])).toBe("Gavin, Ana and Leo");
+    expect(cheerNames(["Gavin", "Ana", "Leo", "Mo"])).toBe("Gavin, Ana and 2 others");
   });
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheerButtons } from "@/components/cheer-buttons";
+import { CheersForYou } from "@/components/cheers-for-you";
 import { PersonRow } from "@/components/person-row";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { PresenceAvatar } from "@/components/reading-now";
@@ -18,7 +19,15 @@ import { ordinal } from "@/domain/competition";
 import { gainLabel, quoteFeedVerb } from "@/domain/friend-feed";
 import { getLeague, getMyDuels } from "@/lib/competition";
 import { FriendInboxCards } from "@/components/friend-notes-sections";
-import { getAchievementFeed, getFriendActivity, getFriendsOverview, getMyProfile, getReadingNow, searchPeople } from "@/lib/data";
+import {
+  getAchievementFeed,
+  getCheerHistory,
+  getFriendActivity,
+  getFriendsOverview,
+  getMyProfile,
+  getReadingNow,
+  searchPeople,
+} from "@/lib/data";
 import { getFriendInbox } from "@/lib/friend-notes";
 import { markSeen } from "@/lib/notifications";
 import { getQuoteFeed } from "@/lib/quotes";
@@ -49,7 +58,14 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const { q } = await searchParams;
   const query = typeof q === "string" ? q : "";
   const seen = markSeen({ friends: true });
-  const [overview, results, viewer, inbox, me] = await Promise.all([getFriendsOverview(), searchPeople(query), getViewer(), getFriendInbox(), getMyProfile()]);
+  const [overview, results, viewer, inbox, me, cheers] = await Promise.all([
+    getFriendsOverview(),
+    searchPeople(query),
+    getViewer(),
+    getFriendInbox(),
+    getMyProfile(),
+    getCheerHistory(),
+  ]);
   const friendIds = overview.friends.map((f) => f.id);
   const [activity, readingNow, achievements, quotes, league, duels] = await Promise.all([
     getFriendActivity(friendIds),
@@ -211,6 +227,8 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
               </ul>
             </SectionCard>
           )}
+
+          <CheersForYou cheers={cheers} myUsername={me?.username ?? null} />
 
           <SectionCard
             title="League and duels"

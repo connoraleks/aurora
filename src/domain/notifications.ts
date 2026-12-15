@@ -43,6 +43,9 @@ export const NOTIFICATION_KINDS = [
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** The groups people switch on and off in Settings → Notifications. */
+/** Social → Friends, "Cheers for you": where cheer notifications and Home's cheers line lead. */
+export const CHEERS_PATH = "/friends#cheers";
+
 export const NOTIFY_CATEGORIES = ["replies", "discussion", "meetings", "clubs", "friends", "cheers"] as const;
 export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];
 export type NotifyChannel = "push" | "email";
@@ -316,13 +319,13 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         return {
           title: who <= 1 ? `${emoji}${actor} cheered your ${name} stamp` : `${emoji}${actor} and ${others(who - 1)} cheered your ${name} stamp`,
           body: null,
-          href: "/home",
+          href: CHEERS_PATH,
         };
       }
       return {
         title: who <= 1 ? `${emoji}${actor} cheered your reading` : `${emoji}${actor} and ${others(who - 1)} cheered your reading`,
         body: d.book_title ?? null,
-        href: d.book_id ? `/books/${d.book_id}` : "/home",
+        href: CHEERS_PATH,
       };
     }
     case "duel_challenge":

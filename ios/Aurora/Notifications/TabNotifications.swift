@@ -37,6 +37,9 @@ private struct TabNotificationsView: View {
         case .friends:
             path = NavigationPath()
             links.pending = .friends
+        case .cheers:
+            path = NavigationPath()
+            links.pending = .cheers
         case .league:
             path = NavigationPath()
             links.pending = .league

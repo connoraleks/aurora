@@ -21,6 +21,7 @@ import { byRecentActivity } from "@/domain/bookcase";
 import { GettingStarted } from "@/components/getting-started";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
+import { CHEERS_PATH } from "@/domain/notifications";
 import { AchievementStamp } from "@/components/achievement-stamp";
 import { ProgressBar } from "@/components/ui/progress";
 import { ACHIEVEMENTS, describe, nearest } from "@/domain/achievements";
@@ -113,30 +114,34 @@ export default async function HomePage() {
           <ClearableCheers>
             <ul aria-label="Cheers for you" className="flex flex-col gap-1 text-sm text-ink-muted">
               {cheers.slice(0, 3).map((c) => (
+                // The whole line opens Social's "Cheers for you", with every cheer you've had lately.
                 <li key={c.id}>
-                  <span aria-hidden>{CHEER_EMOJI[c.emoji]}</span>{" "}
-                  <Link href={`/people/${c.from!.username}`} className="font-semibold text-ink hover:text-accent">
-                    {c.from!.display_name.split(" ")[0]}
-                  </Link>{" "}
-                  cheered{" "}
-                  {c.event?.book ? (
-                    <>
-                      your {c.event.percent >= 100 ? "finish of" : "progress in"}{" "}
-                      <Link href={`/books/${c.event.book.id}`} className="font-medium text-ink hover:text-accent">
-                        {c.event.book.title}
-                      </Link>
-                    </>
-                  ) : c.achievement ? (
-                    <>
-                      your{" "}
-                      <Link href={`/people/${profile?.username}`} className="font-medium text-ink hover:text-accent">
-                        {ACHIEVEMENTS[c.achievement.key]?.name ?? "achievement"}
-                      </Link>{" "}
-                      stamp
-                    </>
-                  ) : (
-                    "your reading"
-                  )}
+                  <Link
+                    href={CHEERS_PATH}
+                    className="group block rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    <span aria-hidden>{CHEER_EMOJI[c.emoji]}</span>{" "}
+                    <span className="font-semibold text-ink group-hover:text-accent">
+                      {c.from!.display_name.split(" ")[0]}
+                    </span>{" "}
+                    cheered{" "}
+                    {c.event?.book ? (
+                      <>
+                        your {c.event.percent >= 100 ? "finish of" : "progress in"}{" "}
+                        <span className="font-medium text-ink">{c.event.book.title}</span>
+                      </>
+                    ) : c.achievement ? (
+                      <>
+                        your{" "}
+                        <span className="font-medium text-ink">
+                          {ACHIEVEMENTS[c.achievement.key]?.name ?? "achievement"}
+                        </span>{" "}
+                        stamp
+                      </>
+                    ) : (
+                      "your reading"
+                    )}
+                  </Link>
                 </li>
               ))}
             </ul>

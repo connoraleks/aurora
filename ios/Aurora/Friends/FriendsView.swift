@@ -13,6 +13,10 @@ import SwiftUI
     /// Quotes friends saved lately, one line per friend, book and day, in the same timeline.
     var quoteSaves: [QuoteFeedItem] = []
     var readingNow: [ReadingNow] = []
+    /// Cheers you received lately, cleared from Home or not: the "Cheers for you" card.
+    var cheers: [CheerReceived] = []
+    /// Bumped to scroll to "Cheers for you" (Home's cheers line, a cheer notification).
+    var showCheers = 0
     /// Buddy reads, books friends recommended, and notes waiting or just reached.
     var inbox = FriendInbox()
     var filterProfanity = true
@@ -76,23 +80,44 @@ struct FriendsView: View {
 
     /// Timeline rows shown before "Show more", as on the website.
     private static let feedShown = 8
+    private static let cheersAnchor = "cheers"
+
+    private struct CheersScroll: Equatable {
+        let request: Int
+        let ready: Bool
+        let loaded: Bool
+    }
 
     var body: some View {
-        ScrollView {
-            // Wait for the width, so the page isn't built once narrow and again wide.
-            if width > 0 {
-                VStack(alignment: .leading, spacing: 16) {
-                    SocialSwitch(section: $section)
-                    page
+        ScrollViewReader { proxy in
+            ScrollView {
+                // Wait for the width, so the page isn't built once narrow and again wide.
+                if width > 0 {
+                    VStack(alignment: .leading, spacing: 16) {
+                        SocialSwitch(section: $section)
+                        page
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: 1180)
+                    .frame(maxWidth: .infinity)
+                } else {
+                    // An empty scroll view has no width to report, so the page would never appear.
+                    Color.clear.frame(maxWidth: .infinity).frame(height: 1)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 1180)
-                .frame(maxWidth: .infinity)
-            } else {
-                // An empty scroll view has no width to report, so the page would never appear.
-                Color.clear.frame(maxWidth: .infinity).frame(height: 1)
+            }
+            // Home's cheers line or a cheer notification: once the cheers are loaded, show them.
+            .task(id: CheersScroll(request: data.showCheers, ready: width > 0 && !data.cheers.isEmpty, loaded: loaded)) {
+                guard data.showCheers > 0, width > 0, !data.cheers.isEmpty else {
+                    // Nothing to show: don't jump there later when a cheer comes in.
+                    if loaded && data.cheers.isEmpty { data.showCheers = 0 }
+                    return
+                }
+                // Let the page lay out first, or the card isn't there to scroll to yet.
+                try? await Task.sleep(for: .milliseconds(150))
+                withAnimation(.snappy) { proxy.scrollTo(Self.cheersAnchor, anchor: .top) }
+                data.showCheers = 0
             }
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
@@ -203,6 +228,7 @@ struct FriendsView: View {
         if !readingNow.isEmpty { readingNowCard }
         FriendInboxCards(api: api, inbox: data.inbox, me: me, filterProfanity: data.filterProfanity) { await loadInbox() }
         if !overview.incoming.isEmpty { requests }
+        CheersForYouCard(cheers: data.cheers).id(Self.cheersAnchor)
         if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
     }
 
@@ -423,12 +449,14 @@ struct FriendsView: View {
             async let leagueTask = api.league()
             async let duelsTask = api.myDuels()
             async let inboxTask: Void = loadInbox()
+            async let cheersTask = api.cheerHistory()
             activity = (try? await a) ?? []
             readingNow = (try? await r) ?? []
             achievements = (try? await ach) ?? []
             quoteSaves = (try? await saved) ?? []
             if let board = try? await leagueTask { league = board }
             if let mine = try? await duelsTask { duels = mine }
+            data.cheers = (try? await cheersTask) ?? []
             await inboxTask
         } catch {
             if !loaded { self.error = "Couldn't load your friends. Pull to try again." }

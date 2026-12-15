@@ -42,6 +42,24 @@ describe("describeNotification", () => {
   it("names the achievement a cheer was for", () => {
     const n = describeNotification({ ...base, kind: "cheer", data: { actor_name: "Ana", emoji: "party", achievement_key: "doorstopper", actor_ids: ["a"] } });
     expect(n.title).toBe("🎉 Ana cheered your Doorstopper stamp");
+    expect(n.href).toBe("/friends#cheers");
+  });
+
+  it("opens Social's cheers, not the book or the friend's profile", () => {
+    const n = describeNotification({
+      ...base,
+      kind: "cheer",
+      data: {
+        actor_name: "Gavin",
+        username: "gavin",
+        emoji: "clap",
+        book_id: "b1",
+        book_title: "Dune",
+        actor_ids: ["g"],
+      },
+    });
+    expect(n.title).toBe("👏 Gavin cheered your reading");
+    expect(n.href).toBe("/friends#cheers");
   });
 
   it("tells both sides of a duel", () => {

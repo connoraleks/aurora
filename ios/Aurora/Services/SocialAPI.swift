@@ -159,17 +159,15 @@ struct CheerReceived: Decodable, Identifiable {
     let achievement: Achievement?
 
     struct Achievement: Decodable {
+        let id: Int
         let key: String
         let level: Int
     }
 
     struct Event: Decodable {
+        let id: Int
         let percent: Double
-        let book: Book?
-        struct Book: Decodable {
-            let id: UUID
-            let title: String
-        }
+        let book: BookSummary?
     }
 
     enum CodingKeys: String, CodingKey {
@@ -1242,7 +1240,6 @@ extension AuroraAPI {
     /// Cheers other people gave the reader's progress in the last two weeks.
     func cheersForMe(days: Int = 14, limit: Int = 12) async throws -> [CheerReceived] {
         let me = try await currentUserId()
-        let since = Timestamp.string(Date().addingTimeInterval(-Double(days) * 86_400))
         struct Cleared: Decodable {
             let cheersClearedAt: String?
             enum CodingKeys: String, CodingKey { case cheersClearedAt = "cheers_cleared_at" }
@@ -1254,22 +1251,33 @@ extension AuroraAPI {
             .limit(1)
             .execute()
             .value
+        let rows = try await cheersReceived(by: me, days: days, limit: limit)
+        // Cheers you cleared (the ✕ on Home, or reading the cheer notification) stay off Home.
+        let clearedAt = ((try? await cleared)?.first?.cheersClearedAt).flatMap(Timestamp.date)
+        return rows.filter { c in
+            guard let clearedAt else { return true }
+            return (Timestamp.date(c.createdAt) ?? .distantPast) > clearedAt
+        }
+    }
+
+    /// Every cheer you received lately, cleared or not: Social's "Cheers for you" card, where
+    /// Home's cheers line and the cheer notifications lead. Mirrors getCheerHistory().
+    func cheerHistory(days: Int = 90, limit: Int = 60) async throws -> [CheerReceived] {
+        try await cheersReceived(by: try await currentUserId(), days: days, limit: limit)
+    }
+
+    private func cheersReceived(by me: UUID, days: Int, limit: Int) async throws -> [CheerReceived] {
+        let since = Timestamp.string(Date().addingTimeInterval(-Double(days) * 86_400))
         let rows: [CheerReceived] = try await client
             .from("cheers")
-            .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(percent, book:books(id, title)), achievement:user_achievements(key, level)")
+            .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(id, percent, book:books(id, title, authors, cover_url)), achievement:user_achievements(id, key, level)")
             .eq("to_user", value: me.uuidString)
             .gte("created_at", value: since)
             .order("created_at", ascending: false)
             .limit(limit)
             .execute()
             .value
-        // Cheers you cleared (the ✕ on Home, or reading the cheer notification) stay off Home.
-        let clearedAt = ((try? await cleared)?.first?.cheersClearedAt).flatMap(Timestamp.date)
-        return rows.filter { c in
-            guard c.from != nil, c.cheer != nil else { return false }
-            guard let clearedAt else { return true }
-            return (Timestamp.date(c.createdAt) ?? .distantPast) > clearedAt
-        }
+        return rows.filter { $0.from != nil && $0.cheer != nil }
     }
 
     /// Takes the cheers line off Home (here and on the website) and marks cheer notifications read.
