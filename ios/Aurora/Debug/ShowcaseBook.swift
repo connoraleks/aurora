@@ -15,8 +15,10 @@ enum ShowcaseBook {
         let id = UUID(uuidString: "00000000-0000-4000-8000-000000000999")!
         if let old = library.book(id: id) { library.remove(old) }
         try? epub().write(to: url)
-        var book = LocalBook(id: id, fileName: fileName, title: "The Lantern Keeper", authors: ["Mara Ellison"], addedAt: Date())
+        var book = LocalBook(id: id, fileName: fileName, title: ShowcaseFixtures.lanternTitle, authors: ["Mara Ellison"], addedAt: Date())
         book.percent = percent
+        // With the long title, a chapter line too: Home's card shows both.
+        if Showcase.homeState.contains("longtitle") { book.chapter = "Chapter 57" }
         book.lastSyncedPercent = percent
         book.lastNotedShelfPercent = percent
         book.shelfEntryId = entryId
