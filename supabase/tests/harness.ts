@@ -17,7 +17,11 @@ export type Query = <T extends QueryResultRow = QueryResultRow>(sql: string, par
 export interface TestDb {
   /** Superuser query, bypasses RLS. For setup only. */
   admin: Query;
-  createUser(email: string, meta?: Record<string, unknown>): Promise<string>;
+  /**
+   * A signed-up person. Confirmed by default (they entered their emailed code), which is when
+   * their profile is made; `confirmed: false` is someone who only typed an email.
+   */
+  createUser(email: string, meta?: Record<string, unknown>, options?: { confirmed?: boolean }): Promise<string>;
   /** Run `fn` as the given user (or signed out when null) in a transaction that commits on success. */
   as<T>(userId: string | null, fn: (q: Query) => Promise<T>): Promise<T>;
   /** Run `fn` as the website's server (role `service_role`, no signed-in user). */
@@ -51,10 +55,10 @@ export async function createTestDb(): Promise<TestDb> {
 
   return {
     admin,
-    async createUser(email, meta = {}) {
+    async createUser(email, meta = {}, options = {}) {
       const [row] = await admin<{ id: string }>(
-        "insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id",
-        [email, meta],
+        "insert into auth.users (email, raw_user_meta_data, email_confirmed_at) values ($1, $2, case when $3 then now() end) returning id",
+        [email, meta, options.confirmed !== false],
       );
       return row.id;
     },
