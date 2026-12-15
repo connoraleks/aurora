@@ -7,7 +7,8 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import Link from "next/link";
-import { ButtonLink, Button } from "@/components/ui/button";
+import { ButtonLink, Button, buttonClasses } from "@/components/ui/button";
+import { Popover } from "@/components/ui/popover";
 import { ProgressBar } from "@/components/ui/progress";
 import { formatMeetingTime } from "@/domain/meetings";
 import { describeProgress } from "@/domain/progress";
@@ -24,6 +25,9 @@ import { getViewer } from "@/lib/supabase/server";
 import { setClubBookStatusAction } from "../actions";
 import { InvitePanel } from "./invite-panel";
 import { RsvpButtons, rsvpCounts } from "./meetings/rsvp-buttons";
+
+const menuItem =
+  "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none";
 
 export const metadata: Metadata = { title: "Club" };
 
@@ -98,11 +102,34 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         <Card>
           <CardHeader>
             <CardTitle>{current ? "Reading now" : "Pick a book"}</CardTitle>
-            {isAdmin && (
-              <ButtonLink href={`/books/add?club=${club.id}`} variant="secondary" size="sm">
-                Choose a book
-              </ButtonLink>
-            )}
+            {isAdmin &&
+              (current ? (
+                // Mid-book, picking another is rare and replacing finishes the current one:
+                // keep it, quieter, with the two choices spelled out.
+                <Popover
+                  ariaLabel="Choose a book: add one up next, or replace the current book"
+                  buttonClassName={buttonClasses({ variant: "ghost", size: "sm" })}
+                  label={
+                    <>
+                      Choose a book
+                      <span aria-hidden className="text-ink-faint">
+                        ▾
+                      </span>
+                    </>
+                  }
+                >
+                  <Link href={`/books/add?club=${club.id}&as=upcoming`} className={menuItem}>
+                    Add to Up next
+                  </Link>
+                  <Link href={`/books/add?club=${club.id}&as=current`} className={menuItem}>
+                    Replace {current.book.title}…
+                  </Link>
+                </Popover>
+              ) : (
+                <ButtonLink href={`/books/add?club=${club.id}`} variant="secondary" size="sm">
+                  Choose a book
+                </ButtonLink>
+              ))}
           </CardHeader>
           <CardBody className="flex flex-col gap-6">
             {!current ? (

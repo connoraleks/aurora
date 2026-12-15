@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  authorsOwnWorks,
+  isGradedReader,
+  isOddEdition,
   bayesianScore,
   bookTitleKey,
   capPerAuthor,
@@ -336,5 +339,41 @@ describe("learnedLimits", () => {
       [],
     );
     expect(limits).toEqual({ avoid: ["horror"], maxPages: 539 });
+  });
+});
+
+describe("isGradedReader", () => {
+  it("catches graded readers and adaptations", () => {
+    expect(isGradedReader("Oxford Bookworms Library The Canterville Ghost")).toBe(true);
+    expect(isGradedReader("1984 (adaptation)")).toBe(true);
+    expect(isGradedReader("A Scandal in Bohemia [adaptation]")).toBe(true);
+    expect(isGradedReader("Dracula", "Penguin Readers Level 3")).toBe(true);
+    expect(isGradedReader("Oxford Progressive English Readers")).toBe(true);
+    expect(isOddEdition("1984 (adaptation)", null, ["graphic-novels"])).toBe(true);
+  });
+  it("leaves real books alone", () => {
+    expect(isGradedReader("Dracula")).toBe(false);
+    expect(isGradedReader("Anno Dracula")).toBe(false);
+    expect(isGradedReader("The Scarlet Pimpernel")).toBe(false);
+    expect(isGradedReader("Adaptation", "A Novel")).toBe(false);
+  });
+});
+
+describe("authorsOwnWorks", () => {
+  const work = (title: string, authors: string[], coverUrl: string | null = "c") => ({ candidate: { title, authors, coverUrl } });
+  it("drops anthologies where the author is one of many", () => {
+    const anthology = work("Mystery Stories of the Nineteenth Century", [
+      "Robert Etty", "Wilkie Collins", "Elizabeth Gaskell", "Arthur Conan Doyle", "Bram Stoker",
+    ]);
+    const own = work("The Jewel of Seven Stars", ["Bram Stoker"]);
+    expect(authorsOwnWorks([anthology, own], "Bram Stoker").map((w) => w.candidate.title)).toEqual(["The Jewel of Seven Stars"]);
+  });
+  it("keeps co-written books and puts books with a cover first", () => {
+    const bare = work("Lair of the White Worm", ["Bram Stoker"], null);
+    const cowritten = work("Dracula's Guest", ["bram stoker", "Someone Else"]);
+    expect(authorsOwnWorks([bare, cowritten], "Bram Stoker").map((w) => w.candidate.title)).toEqual([
+      "Dracula's Guest",
+      "Lair of the White Worm",
+    ]);
   });
 });

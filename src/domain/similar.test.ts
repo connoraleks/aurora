@@ -231,3 +231,12 @@ describe("several favourites at once", () => {
     expect(titleList(["A", "B", "C", "D"])).toBe("A, B and 2 more");
   });
 });
+
+describe("language-learning subjects", () => {
+  it("are shelving noise, never a match or a reason", () => {
+    expect(tidySubject("Textbooks for foreign speakers")).toBeNull();
+    expect(tidySubject("Readers for new literates")).toBeNull();
+    expect(tidySubject("English language -- Textbooks for foreign speakers")).toBeNull();
+    expect(tidySubject("Vampires")).toBe("vampires");
+  });
+});

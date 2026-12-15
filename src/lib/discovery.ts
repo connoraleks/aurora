@@ -16,6 +16,7 @@ import {
   openLibraryRating,
   parseGoogleRating,
   isOddEdition,
+  authorsOwnWorks,
   parseOpenLibraryWorks,
   seriesHint,
   seriesKey,
@@ -245,7 +246,10 @@ async function byAuthor(author: string): Promise<OpenLibraryWork[]> {
   const works = parseOpenLibraryWorks(
     await getJson(searchUrl(`author:"${author.replace(/"/g, "")}"`, { sort: "rating", limit: 30 })),
   );
-  return works.sort((a, b) => bayesianScore(b.rating, b.wantToRead) - bayesianScore(a.rating, a.wantToRead));
+  return authorsOwnWorks(
+    works.sort((a, b) => bayesianScore(b.rating, b.wantToRead) - bayesianScore(a.rating, a.wantToRead)),
+    author,
+  );
 }
 
 /** Looks up genres for a book (catalog row or Open Library work) and saves them on the catalog row, once. */
