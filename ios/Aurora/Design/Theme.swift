@@ -5,7 +5,7 @@ import UIKit
 /// "Night" (the default) is near-black with glass panels and cream pill buttons;
 /// "Paper" is the same layout in warm editorial light. Views use these names, never raw colours.
 enum Theme {
-    static let bg = dynamic(light: .hex(0xF5F0E8), dark: .hex(0x0E0C0B))
+    static let bg = Color(UI.bg)
     /// Glass panel fill (translucent, sits over the glow).
     static let surface = dynamic(light: .hex(0xFFFDF9, 0.72), dark: .hex(0xFFFFFF, 0.05))
     static let surfaceRaised = dynamic(light: .hex(0xFFFDF9), dark: .hex(0x1B1816))
@@ -19,16 +19,16 @@ enum Theme {
     /// themes, so the box can be found by its outline (WCAG 1.4.11). `--field-edge` on the website.
     static let fieldEdge = dynamic(light: .hex(0x211D18, 0.52), dark: .hex(0xFFFFFF, 0.34), highContrastLight: .hex(0x211D18, 0.70), highContrastDark: .hex(0xFFFFFF, 0.56))
     static let ink = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
-    static let inkMuted = dynamic(light: .hex(0x5F564C), dark: .hex(0xF4EFE4, 0.66), highContrastLight: .hex(0x453D35), highContrastDark: .hex(0xF4EFE4, 0.84))
+    static let inkMuted = Color(UI.inkMuted)
     /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
-    static let inkFaint = dynamic(light: .hex(0x6C6359), dark: .hex(0xF4EFE4, 0.56), highContrastLight: .hex(0x514940), highContrastDark: .hex(0xF4EFE4, 0.76))
+    static let inkFaint = Color(UI.inkFaint)
     /// Primary actions: cream pills with dark text at night, ink pills on paper.
     static let primary = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
     static let primaryInk = dynamic(light: .hex(0xF7F3EC), dark: .hex(0x1D1611))
-    static let accent = dynamic(light: .hex(0xA24B26), dark: .hex(0xF0B768))
+    static let accent = Color(UI.accent)
     static let accentInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
     static let accentSoft = dynamic(light: .hex(0xF6E4D9), dark: .hex(0xF0B768, 0.14))
-    static let success = dynamic(light: .hex(0x2B7149), dark: .hex(0x7FD0A0))
+    static let success = Color(UI.success)
     static let danger = dynamic(light: .hex(0xB42318), dark: .hex(0xF28B7D))
 
     /// Ambient glow colours behind every screen.
@@ -83,6 +83,17 @@ enum Theme {
 
     static func dynamic(light: UIColor, dark: UIColor, highContrastLight: UIColor? = nil, highContrastDark: UIColor? = nil) -> Color {
         Color(dynamicColor(light: light, dark: dark, highContrastLight: highContrastLight, highContrastDark: highContrastDark))
+    }
+
+    /// The UIKit colours behind the text and page colours above, so tests can check their
+    /// contrast directly. (Turning a SwiftUI Color back into a UIColor loses the light, dark and
+    /// Increase Contrast variants on iOS 17.)
+    enum UI {
+        static let bg = dynamicColor(light: .hex(0xF5F0E8), dark: .hex(0x0E0C0B))
+        static let inkMuted = dynamicColor(light: .hex(0x5F564C), dark: .hex(0xF4EFE4, 0.66), highContrastLight: .hex(0x453D35), highContrastDark: .hex(0xF4EFE4, 0.84))
+        static let inkFaint = dynamicColor(light: .hex(0x6C6359), dark: .hex(0xF4EFE4, 0.56), highContrastLight: .hex(0x514940), highContrastDark: .hex(0xF4EFE4, 0.76))
+        static let accent = dynamicColor(light: .hex(0xA24B26), dark: .hex(0xF0B768))
+        static let success = dynamicColor(light: .hex(0x2B7149), dark: .hex(0x7FD0A0))
     }
 
     /// Night or Paper, and the firmer value for each when Increase Contrast is on (if given).

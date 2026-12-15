@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 @testable import Aurora
@@ -124,15 +125,69 @@ final class AccessibilityTests: XCTestCase {
         for dark in [false, true] {
             for high in [false, true] {
                 let with = traits(dark: dark, high: high)
-                let ground = UIColor(Theme.bg).resolvedColor(with: with)
-                for (name, color) in [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("accent", Theme.accent), ("success", Theme.success)] {
-                    let ratio = contrast(UIColor(color).resolvedColor(with: with), on: ground)
+                let ground = Theme.UI.bg.resolvedColor(with: with)
+                for (name, color) in [("muted", Theme.UI.inkMuted), ("faint", Theme.UI.inkFaint), ("accent", Theme.UI.accent), ("success", Theme.UI.success)] {
+                    let ratio = contrast(color.resolvedColor(with: with), on: ground)
                     // 4.5:1 is WCAG AA for text; with Increase Contrast the grey text reaches 7:1.
                     let needed: CGFloat = high && (name == "muted" || name == "faint") ? 7 : 4.5
                     XCTAssertGreaterThanOrEqual(ratio, needed, "\(name), dark \(dark), high contrast \(high)")
                 }
             }
         }
+    }
+
+    /// What SwiftUI actually paints with Increase Contrast on, on whichever iOS runs the tests:
+    /// the grey text colours drawn over the page must reach 7:1.
+    func testSwiftUIPaintsTheIncreaseContrastGreys() {
+        for dark in [false, true] {
+            for (name, color) in [("muted", Theme.inkMuted), ("faint", Theme.inkFaint)] {
+                let image = render(dark: dark, high: true) {
+                    HStack(spacing: 0) {
+                        Theme.bg
+                        Theme.bg.overlay(color)
+                    }
+                }
+                let ground = pixel(image, x: 10, y: 20)
+                let text = pixel(image, x: 70, y: 20)
+                let ratio = contrast(text, on: ground)
+                XCTAssertGreaterThanOrEqual(ratio, 7, "\(name), dark \(dark): SwiftUI painted \(ratio):1")
+            }
+        }
+    }
+
+    /// A SwiftUI view drawn in a real window with the given appearance, 80 x 40 points at 1x.
+    private func render<V: View>(dark: Bool, high: Bool, @ViewBuilder _ content: () -> V) -> UIImage {
+        let bounds = CGRect(x: 0, y: 0, width: 80, height: 40)
+        let window = UIWindow(frame: bounds)
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        window.traitOverrides.accessibilityContrast = high ? .high : .normal
+        let host = UIHostingController(rootView: content().frame(width: 80, height: 40).ignoresSafeArea())
+        window.rootViewController = host
+        window.isHidden = false
+        host.view.frame = bounds
+        host.view.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+            window.drawHierarchy(in: bounds, afterScreenUpdates: true)
+        }
+        window.isHidden = true
+        return image
+    }
+
+    /// One opaque sRGB pixel of an image (x, y from the top left, in pixels).
+    private func pixel(_ image: UIImage, x: Int, y: Int) -> UIColor {
+        guard let cg = image.cgImage, let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { return .clear }
+        var data = [UInt8](repeating: 0, count: 4)
+        data.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(
+                data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return }
+            context.draw(cg, in: CGRect(x: -x, y: y + 1 - cg.height, width: cg.width, height: cg.height))
+        }
+        return UIColor(red: CGFloat(data[0]) / 255, green: CGFloat(data[1]) / 255, blue: CGFloat(data[2]) / 255, alpha: 1)
     }
 
     // MARK: - Charts
