@@ -112,22 +112,33 @@ describe("friends_loved", () => {
 });
 
 describe("book_reader_stats", () => {
-  it("hides the average until three people have rated", async () => {
+  it("needs three other settled readers who share their shelf, for the average and for moods", async () => {
     const b = await book("Small Book", ["D Writer"]);
+    const settled = (user: string) =>
+      db.admin("update public.profiles set created_at = now() - interval '30 days' where id = $1", [user]);
+    const third = await db.createUser("dv-third@example.com");
+    const fresh = await db.createUser("dv-fresh@example.com");
+    for (const u of [me, friend, stranger, privateFriend, third]) await settled(u);
+    type Stats = { ratings_count: number; average_rating: string | null; readers: number; moods: string[]; pace: string | null };
+    const stats = async () => (await db.as(me, (q) => q<Stats>("select * from public.book_reader_stats($1)", [b])))[0];
+
     await rate(friend, b, 10, ["funny"]);
     await rate(stranger, b, 8, ["funny"]);
-    let [stats] = await db.as(me, (q) =>
-      q<{ ratings_count: number; average_rating: string | null; moods: string[] }>(
-        "select * from public.book_reader_stats($1)",
-        [b],
-      ),
-    );
-    expect(stats.ratings_count).toBe(2);
-    expect(stats.average_rating).toBeNull();
-    expect(stats.moods).toEqual(["funny"]);
-    await rate(privateFriend, b, 6);
-    [stats] = await db.as(me, (q) => q("select * from public.book_reader_stats($1)", [b]));
-    expect(Number(stats.average_rating)).toBe(4);
+    // My own rating, a private shelf and a brand-new account don't count toward anything.
+    await rate(me, b, 2, ["funny"]);
+    await rate(privateFriend, b, 6, ["funny"]);
+    await rate(fresh, b, 6, ["funny"]);
+    let s = await stats();
+    expect(s.ratings_count).toBe(2);
+    expect(s.average_rating).toBeNull();
+    expect(s.moods).toEqual([]);
+    expect(s.readers).toBe(5);
+
+    await rate(third, b, 6, ["funny"]);
+    s = await stats();
+    expect(s.ratings_count).toBe(3);
+    expect(Number(s.average_rating)).toBe(4);
+    expect(s.moods).toEqual(["funny"]);
   });
 });
 
@@ -264,6 +275,12 @@ describe("Not for me reasons", () => {
 });
 
 describe("Picked for you", () => {
+  beforeAll(async () => {
+    for (const u of [me, friend, stranger]) {
+      await db.admin("update public.profiles set created_at = now() - interval '40 days' where id = $1", [u]);
+    }
+  });
+
   async function claimAsServer(user: string): Promise<boolean> {
     await db.admin("begin");
     try {
@@ -360,6 +377,22 @@ describe("Picked for you", () => {
     await setSwitch(false);
     await setSwitch(true);
     expect(await claimAsServer(stranger)).toBe(false);
+  });
+
+  it("waits three days for a new account, and keeps the last 15 daily calls for older ones", async () => {
+    const newcomer = await db.createUser("dv-newcomer@example.com");
+    expect(await claimAsServer(newcomer)).toBe(false);
+    expect(await db.admin("select 1 from public.reader_picks where user_id = $1", [newcomer])).toHaveLength(0);
+    await db.admin("update public.profiles set created_at = now() - interval '5 days' where id = $1", [newcomer]);
+    const today = await db.admin<{ calls: number }>("select calls from public.picks_usage where day = current_date");
+    const saved = today[0]?.calls ?? 0;
+    await db.admin(
+      "insert into public.picks_usage (day, calls) values (current_date, 35) on conflict (day) do update set calls = 35",
+    );
+    expect(await claimAsServer(newcomer)).toBe(false);
+    await db.admin("update public.picks_usage set calls = 34 where day = current_date");
+    expect(await claimAsServer(newcomer)).toBe(true);
+    await db.admin("update public.picks_usage set calls = $1 where day = current_date", [saved]);
   });
 
   it("stops everyone at 50 calls a day and 400 a month", async () => {

@@ -249,7 +249,11 @@ describe("duels", () => {
   it("is seen only by the two people in it", async () => {
     expect((await duels(hal)).map((d) => d.id)).toContain(duelId);
     expect(await duels(cy)).toHaveLength(0);
-    expect(await db.as(cy, (q) => q("select * from public.duels"))).toHaveLength(0);
+    expect(await db.as(cy, (q) => q("select id, status from public.duels"))).toHaveLength(0);
+    // The other side's time zone isn't readable, even by the two people in it.
+    expect((await db.as(hal, (q) => q("select id, metric from public.duels"))).length).toBeGreaterThan(0);
+    await expect(db.as(hal, (q) => q("select challenger_tz from public.duels"))).rejects.toThrow(/permission denied/);
+    await expect(db.as(hal, (q) => q("select * from public.duels"))).rejects.toThrow(/permission denied/);
     // Only the invited friend can answer.
     await expect(db.as(cy, (q) => q("select public.respond_duel($1, true)", [duelId]))).rejects.toThrow(/no longer open/);
     await expect(db.as(ivy, (q) => q("select public.respond_duel($1, true)", [duelId]))).rejects.toThrow(/no longer open/);
