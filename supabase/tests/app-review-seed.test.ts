@@ -80,10 +80,10 @@ describe("App Review sample content", () => {
         [CLUB, reviewer],
       ),
     ).toBeGreaterThan(0);
-    // Two copies carry chosen art in place of the catalog's plain bindings.
+    // Three copies carry chosen art in place of the catalog's own cover.
     expect(
       await count("select count(*) as n from public.user_books where user_id = $1 and cover_url is not null", [reviewer]),
-    ).toBe(2);
+    ).toBe(3);
     expect(await count("select count(*) as n from public.meetings where club_id = $1 and starts_at > now()", [CLUB])).toBe(1);
   });
 

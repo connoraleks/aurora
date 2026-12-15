@@ -105,7 +105,7 @@ begin
     key text primary key, title text, author text, work text, cover int, year int, pages int, book_id uuid
   ) on commit drop;
   insert into _sample_books (key, title, author, work, cover, year, pages) values
-    ('dracula',    'Dracula',                           'Bram Stoker',            'OL85892W',   12216503, 1897, 384),
+    ('dracula',    'Dracula',                           'Bram Stoker',            'OL85892W',   15266774, 1897, 384),
     ('pride',      'Pride and Prejudice',               'Jane Austen',            'OL66554W',   14534721, 1813, 351),
     ('frank',      'Frankenstein',                      'Mary Shelley',           'OL450063W',  12356249, 1818, 240),
     ('scarlet',    'A Study in Scarlet',                'Arthur Conan Doyle',     'OL262496W',  13405534, 1887, 162),
@@ -330,11 +330,12 @@ begin
   join _sample_books b on b.key = q.key
   where exists (select 1 from public.user_books ub where ub.user_id = v_me and ub.book_id = b.book_id);
 
-  -- Art chosen for these two copies: the catalog's own cover for them is a plain cloth binding.
+  -- Art chosen for these copies: the catalog's own cover is a plain cloth binding (Pride and
+  -- Prejudice, Dorian Gray) or misspells the author (Dracula).
   update public.user_books ub
   set cover_url = 'https://covers.openlibrary.org/b/id/' || b.cover || '-L.jpg'
   from _sample_books b
-  where b.key in ('pride', 'dorian') and ub.book_id = b.book_id and ub.external_id = c_marker;
+  where b.key in ('pride', 'dorian', 'dracula') and ub.book_id = b.book_id and ub.external_id = c_marker;
 
   -- -------------------------------------------------------------------------
   -- The club. Set up by the reviewer before Maya Reed joins.
