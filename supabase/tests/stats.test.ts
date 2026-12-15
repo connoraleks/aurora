@@ -37,7 +37,7 @@ async function seedReader(user: string, seed: number) {
     const format = formats[b % 3];
     const pageCount = b % 4 === 0 ? null : 150 + Math.floor(rand() * 500);
     await db.as(user, async (q) => {
-      const [{ id: bookId }] = await q<{ id: string }>("insert into public.books (title, page_count) values ($1, $2) returning id", [
+      const [{ id: bookId }] = await q<{ id: string }>("select public.upsert_book($1, p_page_count => $2::int) as id", [
         `Stats book ${seed}-${b}`,
         pageCount,
       ]);

@@ -11,7 +11,7 @@ beforeAll(async () => {
   reader = await db.createUser("reader@example.com");
   stranger = await db.createUser("stranger@example.com");
   bookId = await db.as(reader, async (q) => {
-    const [row] = await q<{ id: string }>("insert into public.books (title) values ('Dune') returning id");
+    const [row] = await q<{ id: string }>("select public.upsert_book('Dune') as id");
     return row.id;
   });
   await db.as(reader, (q) => q("insert into public.user_books (book_id, status) values ($1, 'reading')", [bookId]));

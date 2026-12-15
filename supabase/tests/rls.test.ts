@@ -45,7 +45,7 @@ beforeAll(async () => {
 
   bookId = await db.as(owner, async (q) => {
     const [row] = await q<{ id: string }>(
-      "insert into public.books (title, authors, page_count) values ('Piranesi', '{Susanna Clarke}', 272) returning id",
+      "select public.upsert_book('Piranesi', '{Susanna Clarke}', p_page_count => 272) as id",
     );
     return row.id;
   });

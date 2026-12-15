@@ -24,11 +24,13 @@ const upsert = (user: string | null, args: unknown[]) =>
     return row.id;
   });
 
+const GOOGLE_COVER = "https://books.google.com/books/content?id=g1AbCdEfGhI&printsec=frontcover&img=1";
+
 describe("upsert_book", () => {
   it("re-uses a book matched by any identifier and fills its gaps", async () => {
     const first = await upsert(reader, ["Piranesi", ["Susanna Clarke"], null, null, 2020, null, null, "OL1W", null]);
     // Same work from Google Books, now with an ISBN and page count.
-    const second = await upsert(other, ["Piranesi", ["Susanna Clarke"], null, "https://x.test/c.jpg", 2020, 272, "9780306406157", "OL1W", "g1"]);
+    const second = await upsert(other, ["Piranesi", ["Susanna Clarke"], null, GOOGLE_COVER, 2020, 272, "9780306406157", "OL1W", "g1AbCdEfGhI"]);
     expect(second).toBe(first);
     const third = await upsert(other, ["Piranesi (UK)", [], null, null, null, null, "9780306406157", null, null]);
     expect(third).toBe(first);
@@ -38,9 +40,34 @@ describe("upsert_book", () => {
       title: "Piranesi",
       page_count: 272,
       isbn13: "9780306406157",
-      google_books_id: "g1",
-      cover_url: "https://x.test/c.jpg",
+      google_books_id: "g1AbCdEfGhI",
+      cover_url: GOOGLE_COVER,
     });
+  });
+
+  it("keeps shared covers to the catalogs' own hosts and drops malformed ids", async () => {
+    const id = await upsert(reader, ["Hosted Elsewhere", [], null, "https://attacker.test/p.png", null, null, "97803064X", "OLnope", "g!"]);
+    const [book] = await db.admin("select cover_url, isbn13, open_library_id, google_books_id from public.books where id = $1", [id]);
+    expect(book).toEqual({ cover_url: null, isbn13: null, open_library_id: null, google_books_id: null });
+    for (const ok of [
+      "https://covers.openlibrary.org/b/id/5-L.jpg",
+      GOOGLE_COVER,
+      "https://books.googleusercontent.com/x.jpg",
+      "https://assets.hardcover.app/edition/1/a.jpg",
+      "https://static.metron.cloud/media/issue/1.jpg",
+    ]) {
+      const kept = await upsert(reader, ["Hosted " + ok, [], null, ok, null, null, null, null, null]);
+      const [row] = await db.admin("select cover_url from public.books where id = $1", [kept]);
+      expect(row.cover_url).toBe(ok);
+    }
+  });
+
+  it("only lets readers add books through upsert_book, never straight into the table", async () => {
+    await expect(
+      db.as(reader, (q) =>
+        q("insert into public.books (title, cover_checked_at, details_checked_at) values ('Pre-checked', now(), now())"),
+      ),
+    ).rejects.toThrow(/permission denied/);
   });
 
   it("creates a new book when nothing matches, and refuses signed-out callers", async () => {
@@ -103,26 +130,28 @@ describe("undoing progress", () => {
 describe("book covers", () => {
   const ol = (id: number) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
 
-  it("refreshes the shared cover for readers only", async () => {
+  it("refreshes the shared cover from the server only", async () => {
     const bookId = await upsert(reader, ["Cover Test", [], null, ol(1), null, null, null, null, null]);
     await db.as(reader, (q) => q("insert into public.user_books (book_id) values ($1)", [bookId]));
-    const refresh = (user: string, url: string | null, olid: string | null = null) =>
-      db.as(user, async (q) => {
+    const refresh = (url: string | null, olid: string | null = null) =>
+      db.asServer(async (q) => {
         const [row] = await q<{ changed: boolean }>("select public.refresh_book_cover($1, $2, $3) as changed", [bookId, url, olid]);
         return row.changed;
       });
 
-    // Not on their shelf or in a club with it.
-    await expect(refresh(other, ol(2))).rejects.toThrow(/shelf/);
-    await expect(refresh(reader, "https://evil.test/x.jpg")).rejects.toThrow(/Open Library/);
+    // Readers can't call it, not even for a book on their own shelf.
+    await expect(
+      db.as(reader, (q) => q("select public.refresh_book_cover($1, $2)", [bookId, ol(2)])),
+    ).rejects.toThrow(/permission denied/);
+    await expect(refresh("https://evil.test/x.jpg")).rejects.toThrow(/Open Library/);
 
-    expect(await refresh(reader, ol(2), "OL99W")).toBe(true);
-    expect(await refresh(reader, ol(2))).toBe(false);
+    expect(await refresh(ol(2), "OL99W")).toBe(true);
+    expect(await refresh(ol(2))).toBe(false);
     const [book] = await db.admin("select cover_url, open_library_id, cover_checked_at is not null as checked from public.books where id = $1", [bookId]);
     expect(book).toEqual({ cover_url: ol(2), open_library_id: "OL99W", checked: true });
 
     // A null pick keeps the cover and only marks it checked.
-    expect(await refresh(reader, null)).toBe(false);
+    expect(await refresh(null)).toBe(false);
     // Readers can't edit book rows directly.
     await expect(db.as(reader, (q) => q("update public.books set cover_url = $2 where id = $1", [bookId, ol(6)]))).rejects.toThrow();
   });
@@ -162,7 +191,7 @@ describe("titles in the reader's language", () => {
     const bookId = await upsert(reader, ["Пикник на обочине", ["Arkady Strugatsky"], null, null, null, null, null, null, null]);
     await db.as(reader, (q) => q("insert into public.user_books (book_id) values ($1)", [bookId]));
     const refresh = (title: string) =>
-      db.as(reader, (q) => q("select public.refresh_book_cover($1, null, null, $2)", [bookId, title]));
+      db.asServer((q) => q("select public.refresh_book_cover($1, null, null, $2)", [bookId, title]));
     await refresh("Roadside Picnic");
     await refresh("Something Else");
     const [book] = await db.admin("select title from public.books where id = $1", [bookId]);

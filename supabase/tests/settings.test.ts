@@ -51,7 +51,7 @@ beforeAll(async () => {
   await db.as(clubmate, (q) => q("select public.redeem_club_invite($1)", [code]));
 
   bookId = await db.as(reader, async (q) => {
-    const [row] = await q<{ id: string }>("insert into public.books (title) values ('The Hobbit') returning id");
+    const [row] = await q<{ id: string }>("select public.upsert_book('The Hobbit') as id");
     return row.id;
   });
   await db.as(reader, (q) => q("insert into public.user_books (book_id, status) values ($1, 'reading')", [bookId]));

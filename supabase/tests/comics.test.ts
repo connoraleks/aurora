@@ -35,6 +35,18 @@ describe("upsert_comic", () => {
     );
     expect(book).toEqual({ comic_kind: "issue", issue_number: "1", series_name: "Saga", metron_series_id: "77" });
   });
+
+  it("can't turn an ordinary book found by its ISBN into a comic", async () => {
+    const novel = await db.as(reader, async (q) =>
+      (await q<{ id: string }>("select public.upsert_book('A Novel', p_isbn13 => '9780000000019') as id"))[0].id,
+    );
+    const found = await db.as(other, async (q) =>
+      (await q<{ id: string }>("select public.upsert_comic('Not a comic', 'issue', null, '1', 'Fake', '9', 9, null, '{}', null, null, null, '9780000000019') as id"))[0].id,
+    );
+    expect(found).toBe(novel);
+    const [book] = await db.admin("select comic_kind, issue_number, series_name from public.books where id = $1", [novel]);
+    expect(book).toEqual({ comic_kind: null, issue_number: null, series_name: null });
+  });
 });
 
 describe("mark_books_read", () => {
