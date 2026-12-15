@@ -381,6 +381,9 @@ struct BookPeopleCard: View {
                             .font(.subheadline)
                             .foregroundStyle(Theme.ink)
                             .multilineTextAlignment(.leading)
+                            // Wrap rather than end in "…": in the iPad mini's half-width card the
+                            // link kept it to one line ("App Review Book Club is reading...").
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .buttonStyle(.plain)
                     if let meeting = club.meeting {
