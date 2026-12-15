@@ -247,7 +247,6 @@ struct GetACopyCard: View {
         }
         .buttonStyle(.plain)
         .disabled(link.destination == nil)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(link.name). \(link.detail). \(link.tagLabel).")
         .accessibilityHint("Opens in your browser")
         .accessibilityAddTraits(.isLink)

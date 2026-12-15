@@ -738,7 +738,6 @@ struct BookReadersFold: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken(chips))
             .accessibilityValue(open ? "Expanded" : "Collapsed")
             .accessibilityHint("Shows every source")
@@ -862,37 +861,54 @@ struct BookMoreRowLabel<Trailing: View>: View {
     }
 
     var body: some View {
-        let ax = typeSize.isAccessibilitySize
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.subheadline)
                 .foregroundStyle(Theme.inkMuted)
                 .frame(width: 22)
                 .accessibilityHidden(true)
-            // At accessibility sizes the value goes under the name, which gets the width.
-            AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))) {
-                Text(label)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(ax ? nil : 1)
-                    .fixedSize(horizontal: !ax, vertical: true)
-                    .layoutPriority(1)
-                if !ax { Spacer(minLength: 8) }
-                if let value {
-                    Text(value)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.inkMuted)
-                        .lineLimit(ax ? 2 : 1)
-                        .truncationMode(.tail)
-                        .multilineTextAlignment(ax ? .leading : .trailing)
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                // The value sits beside the name when both fit on a line, and under it when
+                // they don't (a long list of shelves, a half-width card on the unfolded Duo),
+                // so nothing is cut off.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        name.lineLimit(1).fixedSize()
+                        Spacer(minLength: 8)
+                        if let value {
+                            Text(value).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1).fixedSize()
+                        }
+                    }
+                    stacked
                 }
             }
-            if ax { Spacer(minLength: 8) }
             trailing
         }
         .padding(.vertical, 6)
         .frame(minHeight: 48)
         .contentShape(Rectangle())
+    }
+
+    private var name: some View {
+        Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+    }
+
+    /// The name with its value under it.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            name.fixedSize(horizontal: false, vertical: true)
+            if let value {
+                Text(value)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -929,7 +945,6 @@ struct BookMoreRow<Content: View>: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel(value.map { "\(label), \($0)" } ?? label)
             .accessibilityValue(open ? "Expanded" : "Collapsed")
             if open {
@@ -967,7 +982,6 @@ struct BookMoreLinkRow<Destination: View>: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel(value.map { "\(label), \($0)" } ?? label)
         }
     }
@@ -1068,7 +1082,10 @@ struct BookReadingLogRow: View {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line
                 if !extra.isEmpty {
-                    Text(extra).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(2)
+                    // "+22 pages · 42% · Chapter 7" wraps in a narrow column rather than losing the chapter.
+                    Text(extra).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let note = event.note, !note.isEmpty {
                     Text(note).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
