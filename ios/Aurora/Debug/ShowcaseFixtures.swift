@@ -299,6 +299,9 @@ enum ShowcaseFixtures {
                 "meeting_starts_at": iso(meetingDate),
                 "round_id": NSNull(), "round_status": NSNull(), "nominations": 0,
             ] as [String: Any]]
+        case "club_discussion_new":
+            // Matches the club card's "3 new comments".
+            return [["club_book_id": s(cbLantern), "new_comments": 3] as [String: Any]]
         case "notification_badges": return [String: Any]()
         case "sync_achievements", "achievement_feed", "club_wishlist_overlap", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
         case "discussion_summary":

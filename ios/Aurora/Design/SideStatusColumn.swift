@@ -30,6 +30,23 @@ enum SideStatusColumn {
         }
         return nil
     }
+
+    struct Sides: Equatable {
+        var leading = false
+        var trailing = false
+    }
+
+    /// Which sides of the window the Duo's status column takes (84pt). A sideways iPhone's
+    /// Dynamic Island inset (about 60pt) doesn't count: rows there keep running to the edge.
+    @MainActor
+    static func sides() -> Sides {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+              let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return Sides() }
+        let insets = window.safeAreaInsets
+        let rtl = window.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let left = insets.left >= 70, right = insets.right >= 70
+        return Sides(leading: rtl ? right : left, trailing: rtl ? left : right)
+    }
 }
 
 private struct AlignsWithSideClock: ViewModifier {

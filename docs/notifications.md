@@ -46,9 +46,17 @@ service role) and sends:
   reader allows notifications; sign-out removes it).
 - **Email** through Resend, from noreply@bookworms.live, for the groups the reader has email on.
 
-It runs when the database wakes it (pg_net, right after rows are written) and once a day from
-Vercel Cron (`vercel.json`), which also queues meeting reminders. pg_cron queues reminders
-hourly too. Calling the endpoint only sends what's already waiting, so it needs no secret.
+It runs when the database wakes it (pg_net, right after rows are written) and once a day as a
+sweep (pg_cron job `aurora-notification-sweep`), which also queues meeting reminders and
+clears out old notifications. pg_cron queues reminders hourly too.
+
+The endpoint only answers callers with the jobs' secret (`src/lib/job-auth.ts`), sent as
+`Authorization: Bearer …`. The database makes that secret itself (`app.config`, key
+`job_secret`, migration `20270121000200_job_secret.sql`) and sends it with every wake-up, so
+there is nothing to set up. The hourly genre catch-up (`/api/v1/books/genres/catch-up`, pg_cron
+job `aurora-genre-catch-up`) is protected the same way. On a host without pg_cron, add the two
+paths to `crons` in `vercel.json` and set `CRON_SECRET` in Vercel: Vercel Cron sends it, and
+the endpoints accept it too.
 
 ### Setup (Vercel environment variables)
 

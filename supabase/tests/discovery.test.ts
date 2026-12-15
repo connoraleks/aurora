@@ -134,12 +134,19 @@ describe("book_reader_stats", () => {
 describe("set_book_subjects", () => {
   it("keeps known genres only, and only fills a book once", async () => {
     const b = await book("Genre Test", ["E Writer"]);
-    await db.as(me, (q) => q("select public.set_book_subjects($1, $2)", [b, ["fantasy", "made-up", "romance"]]));
+    await db.asServer((q) => q("select public.set_book_subjects($1, $2)", [b, ["fantasy", "made-up", "romance"]]));
     let [row] = await db.admin<{ subjects: string[] }>("select subjects from public.books where id = $1", [b]);
     expect(row.subjects).toEqual(["fantasy", "romance"]);
-    await db.as(me, (q) => q("select public.set_book_subjects($1, $2)", [b, ["horror"]]));
+    await db.asServer((q) => q("select public.set_book_subjects($1, $2)", [b, ["horror"]]));
     [row] = await db.admin("select subjects from public.books where id = $1", [b]);
     expect(row.subjects).toEqual(["fantasy", "romance"]);
+  });
+
+  it("is for the server only", async () => {
+    const b = await book("Genre Locked", ["E Writer"]);
+    await expect(db.as(me, (q) => q("select public.set_book_subjects($1, '{horror}')", [b]))).rejects.toThrow();
+    const [row] = await db.admin<{ subjects: string[] }>("select subjects from public.books where id = $1", [b]);
+    expect(row.subjects).toEqual([]);
   });
 });
 

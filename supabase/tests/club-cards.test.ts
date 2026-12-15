@@ -79,6 +79,17 @@ afterAll(async () => {
   await db?.close();
 });
 
+/** The club page's per-book "N new" counts. */
+const pageCounts = (user: string) =>
+  db.as(user, async (q) =>
+    Object.fromEntries(
+      (await q<{ club_book_id: string; new_comments: number }>("select * from public.club_discussion_new($1)", [clubId])).map((r) => [
+        r.club_book_id,
+        r.new_comments,
+      ]),
+    ),
+  );
+
 describe("club_cards", () => {
   it("gives one row per club you are in, and none to outsiders", async () => {
     expect((await cards(owner)).map((c) => c.club_id).sort()).toEqual([clubId, emptyClubId].sort());
@@ -207,5 +218,28 @@ describe("comment reactions", () => {
     await db.as(owner, (q) => q("insert into public.blocks (blocked_id) values ($1)", [ana]));
     expect((await visible(owner)).filter((r) => r.user_id === ana)).toEqual([]);
     await db.as(owner, (q) => q("delete from public.blocks where blocked_id = $1", [ana]));
+  });
+});
+
+describe("club_discussion_new", () => {
+  it("matches the club card's count for the current book", async () => {
+    for (const u of [owner, ana, ben]) {
+      const n = (await card(u)).new_comments;
+      expect((await pageCounts(u))[clubBookId] ?? 0).toBe(n);
+    }
+  });
+
+  it("clears when the discussion is opened, like the card", async () => {
+    await post(owner, "page-count", 1);
+    expect((await pageCounts(ana))[clubBookId]).toBe((await card(ana)).new_comments);
+    expect((await card(ana)).new_comments).toBeGreaterThan(0);
+    await ageVisit(ana);
+    await visit(ana);
+    expect((await pageCounts(ana))[clubBookId]).toBeUndefined();
+    expect((await card(ana)).new_comments).toBe(0);
+  });
+
+  it("gives nothing to someone outside the club", async () => {
+    expect(await pageCounts(outsider)).toEqual({});
   });
 });

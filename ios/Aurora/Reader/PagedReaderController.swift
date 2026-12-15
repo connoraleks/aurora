@@ -96,6 +96,19 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private var displayLink: CADisplayLink?
     /// Pictures of the pages on screen and either side, ready to turn.
     private var curlTextures: [ObjectIdentifier: CurlTexture] = [:]
+    /// What each turn cost, for the log (see `CurlTiming`).
+    private let timing = CurlTiming()
+    /// Pictures that had to be made since a turn began setting up.
+    private var picturesMade = 0
+    #if DEBUG
+    /// Stretches the turns that animate on their own, so a screen recording catches every
+    /// step (`-curlSlow 8`).
+    static var turnTimeScale: Double = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-curlSlow"), i + 1 < args.count, let scale = Double(args[i + 1]) else { return 1 }
+        return max(scale, 0.1)
+    }()
+    #endif
 
     private struct CurlTexture {
         let page: PageViewController
@@ -118,6 +131,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         /// Where the grabbed point of the free edge is.
         var finger: CGPoint
         var animation: CurlAnimation?
+        /// A drag: where the finger went down (in the sheet's space), and where it is with the
+        /// page right over.
+        var down: CGPoint = .zero
+        var dragEndX: CGFloat = 0
 
         /// Screen points to the sheet's space.
         func sheetVector(_ vector: CGPoint) -> CGPoint { CGPoint(x: vector.x * direction, y: vector.y) }
@@ -127,11 +144,15 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private struct CurlAnimation {
         let from: CGPoint
         let to: CGPoint
-        let start: CFTimeInterval
+        /// When the turn's first moving frame was drawn (nil until then). The turn is timed
+        /// off the screen's clock from there, so every frame is an even step on.
+        var start: CFTimeInterval?
         let duration: CFTimeInterval
         /// How far the grabbed point rises mid-way (a tap's turn leans a little, like a hand's).
         let arc: CGFloat
-        let easeIn: Bool
+        /// A page let go of: the speed the finger left it with, in whole journeys per whole
+        /// time (see `CurlGeometry.releaseProgress`). Nil for a tap's turn.
+        let startSpeed: CGFloat?
         /// Whether the sheet ends turned over.
         let turnsOver: Bool
     }
@@ -357,6 +378,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     @objc private func keyBackward() { goBackward() }
 
     private func turn(forward: Bool, retried: Bool = false) {
+        let began = CACurrentMediaTime()
         // Tapping again mid-turn lands that turn at once and starts the next, so pages can
         // be flipped through as fast as the reader taps.
         finishAnimatedCurl()
@@ -374,17 +396,19 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             return
         }
         if mode.turn == .curl, curlView != nil {
+            picturesMade = 0
             guard var turn = beginCurl(forward: forward, next: next) else { return }
+            timing.begin(kind: "tap", forward: forward, spread: mode.spread, since: began, picturesMade: picturesMade)
             let width = turn.sheetSize.width
             let height = turn.sheetSize.height
             // As if turned by a hand near the bottom of the page.
             turn.grabY = height * 0.82
             if turn.startsTurned {
                 turn.finger = CGPoint(x: -width, y: turn.grabY)
-                animate(&turn, to: CGPoint(x: width, y: turn.grabY), duration: 0.34, arc: height * 0.05, easeIn: true, turnsOver: false)
+                animate(&turn, to: CGPoint(x: width, y: turn.grabY), duration: 0.34, arc: height * 0.05, startSpeed: nil, turnsOver: false)
             } else {
                 turn.finger = CGPoint(x: width, y: turn.grabY)
-                animate(&turn, to: CGPoint(x: -width, y: turn.grabY), duration: 0.34, arc: height * 0.05, easeIn: true, turnsOver: true)
+                animate(&turn, to: CGPoint(x: -width, y: turn.grabY), duration: 0.34, arc: height * 0.05, startSpeed: nil, turnsOver: true)
             }
             activeTurn = turn
             startCurl()
@@ -827,12 +851,27 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         guard !awaitedChapters.contains(chapter) else { return }
         awaitedChapters.insert(chapter)
         let token = generation
+        #if DEBUG
+        CurlTiming.sink?("waiting for chapter \(chapter) to be laid out")
+        #endif
         Task {
             _ = await session.layout(at: chapter, style: style, theme: theme, pageSize: pageSize)
             awaitedChapters.remove(chapter)
-            guard token == generation, !isTransitioning, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
-            // Re-setting what's showing makes the pager ask for its neighbours again.
-            pager.setViewControllers(shown, direction: .forward, animated: false)
+            let isCurrent = token == generation
+            let isReady = session.cachedLayout(at: chapter, style: style, theme: theme, pageSize: pageSize) != nil
+            #if DEBUG
+            CurlTiming.sink?("chapter \(chapter) laid out (same pages as when asked: \(isCurrent), ready: \(isReady), turning: \(isTransitioning))")
+            #endif
+            guard !isTransitioning, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
+            if isReady {
+                // Re-setting what's showing makes the pager ask for its neighbours again.
+                pager.setViewControllers(shown, direction: .forward, animated: false)
+            }
+            // Get the new chapter's first (or last) page drawn and pictured, so the turn into
+            // it starts at once like any other. If the pages were laid out afresh while this
+            // waited (the screen's margins settling as the book opens), whoever asked since
+            // was told the chapter was on its way, so ask again for them.
+            if isReady || !isCurrent { prepareNeighboursSoon() }
         }
     }
 
@@ -910,7 +949,16 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         if let cached = curlTextures[key], cached.page === page, cached.size == size, cached.insets == page.insets {
             return cached.texture
         }
+        #if DEBUG
+        if let sink = CurlTiming.sink {
+            let why = curlTextures[key].map { old in
+                old.page !== page ? "another page had its place" : old.size != size ? "size \(old.size) to \(size)" : "margins \(old.insets) to \(page.insets)"
+            } ?? "none yet"
+            sink("picture of page \(page.ref.chapter).\(page.ref.page) made (\(why)), in window: \(page.viewIfLoaded?.window != nil)")
+        }
+        #endif
         guard let texture = curlView.texture(of: page, size: size) else { return nil }
+        picturesMade += 1
         curlTextures[key] = CurlTexture(page: page, size: size, insets: page.insets, texture: texture)
         return texture
     }
@@ -985,6 +1033,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         curlView.render()
         curlView.presentsWithTransaction = false
         curlView.isHidden = false
+        timing.firstFrameDrawn()
         displayLink?.invalidate()
         let link = CADisplayLink(target: self, selector: #selector(curlFrame(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
@@ -992,8 +1041,11 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         displayLink = link
     }
 
-    private func animate(_ turn: inout CurlTurn, to target: CGPoint, duration: CFTimeInterval, arc: CGFloat, easeIn: Bool, turnsOver: Bool) {
-        turn.animation = CurlAnimation(from: turn.finger, to: target, start: CACurrentMediaTime(), duration: duration, arc: arc, easeIn: easeIn, turnsOver: turnsOver)
+    private func animate(_ turn: inout CurlTurn, to target: CGPoint, duration: CFTimeInterval, arc: CGFloat, startSpeed: CGFloat?, turnsOver: Bool) {
+        #if DEBUG
+        let duration = duration * Self.turnTimeScale
+        #endif
+        turn.animation = CurlAnimation(from: turn.finger, to: target, start: nil, duration: duration, arc: arc, startSpeed: startSpeed, turnsOver: turnsOver)
     }
 
     @objc private func curlFrame(_ link: CADisplayLink) {
@@ -1002,10 +1054,14 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             return
         }
         var finished: Bool?
-        if let animation = turn.animation {
-            let t = min(1, max(0, (CACurrentMediaTime() - animation.start) / max(animation.duration, 0.001)))
-            let eased = animation.easeIn ? t * t * (3 - 2 * t) : 1 - pow(1 - t, 3)
-            let e = CGFloat(eased)
+        if var animation = turn.animation {
+            // Timed by when this frame reaches the screen, not by when this happens to run:
+            // each frame is then an even step on from the last, however busy the app is.
+            let start = animation.start ?? link.timestamp
+            animation.start = start
+            turn.animation = animation
+            let t = CGFloat(min(1, max(0, (link.targetTimestamp - start) / max(animation.duration, 0.001))))
+            let e = animation.startSpeed.map { CurlGeometry.releaseProgress(t, startSpeed: $0) } ?? CurlGeometry.tapProgress(t)
             turn.finger = CGPoint(
                 x: animation.from.x + (animation.to.x - animation.from.x) * e,
                 y: animation.from.y + (animation.to.y - animation.from.y) * e - animation.arc * sin(.pi * e)
@@ -1013,8 +1069,10 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             if t >= 1 { finished = animation.turnsOver }
         }
         activeTurn = turn
+        let drawStart = CACurrentMediaTime()
         curlView.state = CurlGeometry.state(finger: turn.finger, grabY: turn.grabY, size: turn.sheetSize)
         curlView.render()
+        timing.frame(link, drawMs: (CACurrentMediaTime() - drawStart) * 1000)
         if let finished { endCurl(turnedOver: finished) }
     }
 
@@ -1026,6 +1084,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         activeTurn = nil
         // A page going forward completes by turning over; a single page coming back, by lying flat.
         let completed = turn.startsTurned ? !turnedOver : turnedOver
+        let landingStart = CACurrentMediaTime()
         if completed, let pager {
             pager.setViewControllers(turn.next, direction: turn.forward ? .forward : .reverse, animated: false)
         }
@@ -1033,6 +1092,7 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         curlView?.scene = nil
         isTransitioning = false
         if completed { didLand() }
+        timing.end(completed: completed, landingMs: (CACurrentMediaTime() - landingStart) * 1000)
         // The selection's own turn was put back: it stays where it was.
         if isSelectionTurn {
             isSelectionTurn = false
@@ -1056,54 +1116,113 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
         switch gesture.state {
         case .began:
-            finishAnimatedCurl()
-            clearPlaceMarker()
-            textSelection.clear()
-            guard activeTurn == nil, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
-            let velocity = gesture.velocity(in: view)
-            let translation = gesture.translation(in: view)
-            let forward = (abs(velocity.x) > 1 ? velocity.x : translation.x) < 0
-            guard let next = neighbours(of: shown, forward: forward) else {
-                // The next chapter is still being laid out; it's offered once it's ready.
-                if let edge = edgeChapter(of: shown, forward: forward) { awaitLayout(of: edge) }
-                return
-            }
-            guard var turn = beginCurl(forward: forward, next: next) else { return }
-            let down = CGPoint(x: gesture.location(in: view).x - translation.x, y: gesture.location(in: view).y - translation.y)
-            turn.grabY = min(max(down.y, 0), turn.sheetSize.height)
-            activeTurn = turn
-            followFinger(translation)
-            startCurl()
+            dragBegan(at: gesture.location(in: view), translation: gesture.translation(in: view), velocity: gesture.velocity(in: view))
         case .changed:
-            guard activeTurn?.animation == nil else { return }
-            followFinger(gesture.translation(in: view))
-        case .ended, .cancelled, .failed:
-            guard var turn = activeTurn, turn.animation == nil else { return }
-            let width = turn.sheetSize.width
-            let velocity = turn.sheetVector(gesture.velocity(in: view)).x
-            let over = gesture.state == .ended
-                ? CurlGeometry.shouldTurnOver(fingerX: turn.finger.x, velocityX: velocity, width: width)
-                : turn.startsTurned
-            let target = CGPoint(x: over ? -width : width, y: turn.grabY)
-            // Quick when flicked, never sluggish.
-            let distance = abs(target.x - turn.finger.x)
-            let duration = min(0.32, max(0.14, Double(distance / max(abs(velocity), 1400))))
-            animate(&turn, to: target, duration: duration, arc: 0, easeIn: false, turnsOver: over)
-            activeTurn = turn
+            dragMoved(to: gesture.location(in: view))
+        case .ended:
+            dragEnded(velocity: gesture.velocity(in: view), cancelled: false)
+        case .cancelled, .failed:
+            dragEnded(velocity: gesture.velocity(in: view), cancelled: true)
         default:
             break
         }
     }
 
-    /// While dragging: going forward, the page's edge follows the finger; coming back, the
-    /// fold does (the previous page unrolls from the spine as the finger moves).
-    private func followFinger(_ translation: CGPoint) {
-        guard var turn = activeTurn else { return }
-        let move = turn.sheetVector(translation)
+    /// A sideways drag began: `location` is where the finger is now, `translation` how far
+    /// it has come since it touched down.
+    private func dragBegan(at location: CGPoint, translation: CGPoint, velocity: CGPoint) {
+        let began = CACurrentMediaTime()
+        finishAnimatedCurl()
+        clearPlaceMarker()
+        textSelection.clear()
+        guard activeTurn == nil, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
+        let forward = (abs(velocity.x) > 1 ? velocity.x : translation.x) < 0
+        guard let next = neighbours(of: shown, forward: forward) else {
+            // The next chapter is still being laid out; it's offered once it's ready.
+            if let edge = edgeChapter(of: shown, forward: forward) { awaitLayout(of: edge) }
+            return
+        }
+        picturesMade = 0
+        guard var turn = beginCurl(forward: forward, next: next) else { return }
+        timing.begin(kind: "drag", forward: forward, spread: mode?.spread ?? false, since: began, picturesMade: picturesMade)
+        let down = CGPoint(x: location.x - translation.x, y: location.y - translation.y)
+        turn.grabY = min(max(down.y, 0), turn.sheetSize.height)
+        // The turn starts from here, where the drag was recognised, with the page still flat:
+        // counting from where the finger first touched would jump it on by those few points.
+        turn.down = turn.sheetPoint(location)
+        turn.dragEndX = CurlGeometry.dragEndX(width: turn.sheetSize.width, spread: mode?.spread ?? false)
+        activeTurn = turn
+        followFinger(location)
+        startCurl()
+    }
+
+    private func dragMoved(to location: CGPoint) {
+        guard activeTurn?.animation == nil else { return }
+        followFinger(location)
+    }
+
+    /// The finger lifted (or the drag was called off): the page goes over or falls back,
+    /// carrying on at the speed the finger left it with.
+    private func dragEnded(velocity: CGPoint, cancelled: Bool) {
+        guard var turn = activeTurn, turn.animation == nil else { return }
         let width = turn.sheetSize.width
-        turn.finger = turn.startsTurned
-            ? CGPoint(x: -width + 2 * move.x, y: turn.grabY + move.y)
-            : CGPoint(x: width + move.x, y: turn.grabY + move.y)
+        let fingerSpeed = turn.sheetVector(velocity).x
+        let over = cancelled
+            ? turn.startsTurned
+            : CurlGeometry.shouldTurnOver(fingerX: turn.finger.x, velocityX: fingerSpeed, width: width)
+        let target = CGPoint(x: over ? -width : width, y: turn.grabY)
+        let distance = target.x - turn.finger.x
+        let gain = CurlGeometry.dragGain(startX: turn.down.x, width: width, endX: turn.dragEndX, turned: turn.startsTurned)
+        // The edge's own speed towards where it's going (none if it was heading the other way).
+        let speed = max(0, fingerSpeed * gain * (distance < 0 ? -1 : 1))
+        let duration = CurlGeometry.releaseDuration(distance: distance, speed: speed)
+        let startSpeed = abs(distance) > 1 ? speed * CGFloat(duration) / abs(distance) : 0
+        animate(&turn, to: target, duration: duration, arc: 0, startSpeed: startSpeed, turnsOver: over)
+        activeTurn = turn
+    }
+
+    #if DEBUG
+    /// Drags a page as a finger would, for recordings and timing runs (ShowcaseDriver).
+    /// `from` and `to` are in the view's unit square; `release` is the finger's sideways
+    /// speed in points a second as it lifts, or nil to call the drag off.
+    func debugDrag(from: CGPoint, to: CGPoint, duration: Double, release: CGFloat?) async {
+        let size = view.bounds.size
+        let start = CGPoint(x: from.x * size.width, y: from.y * size.height)
+        let end = CGPoint(x: to.x * size.width, y: to.y * size.height)
+        let total = CGPoint(x: end.x - start.x, y: end.y - start.y)
+        let length = max((total.x * total.x + total.y * total.y).squareRoot(), 1)
+        // A pan is recognised once the finger has moved about ten points.
+        let slop = min(1, 10 / length)
+        func translation(_ t: CGFloat) -> CGPoint { CGPoint(x: total.x * t, y: total.y * t) }
+        let first = translation(slop)
+        let speed = CGPoint(x: total.x / max(duration, 0.01), y: total.y / max(duration, 0.01))
+        dragBegan(at: CGPoint(x: start.x + first.x, y: start.y + first.y), translation: first, velocity: speed)
+        let began = CACurrentMediaTime()
+        while true {
+            try? await Task.sleep(for: .milliseconds(4))
+            let t = CGFloat(min(1, (CACurrentMediaTime() - began) / max(duration, 0.01)))
+            // Eased like a hand: quick away, slowing to the end.
+            let eased = 1 - pow(1 - t, 2)
+            let moved = translation(slop + (1 - slop) * eased)
+            dragMoved(to: CGPoint(x: start.x + moved.x, y: start.y + moved.y))
+            if t >= 1 { break }
+        }
+        dragEnded(velocity: CGPoint(x: release ?? 0, y: 0), cancelled: release == nil)
+    }
+
+    /// Whether a page turn is under way.
+    var debugIsTurning: Bool { activeTurn != nil }
+    #endif
+
+    /// While dragging, the turn follows the finger from where it went down to where the page
+    /// is right over (see `CurlGeometry.draggedEdgeX`), leaning with the finger's height.
+    private func followFinger(_ location: CGPoint) {
+        guard var turn = activeTurn else { return }
+        let finger = turn.sheetPoint(location)
+        let x = CurlGeometry.draggedEdgeX(
+            startX: turn.down.x, fingerX: finger.x, width: turn.sheetSize.width, endX: turn.dragEndX, turned: turn.startsTurned
+        )
+        turn.finger = CGPoint(x: x, y: turn.grabY + finger.y - turn.down.y)
         activeTurn = turn
     }
 

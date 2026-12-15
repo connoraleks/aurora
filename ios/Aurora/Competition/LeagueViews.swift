@@ -409,9 +409,10 @@ struct LeagueSummaryCard: View {
     var body: some View {
         NavigationLink(value: LeagueRoute()) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
+                // The pill goes under the heading at accessibility sizes.
+                SectionHeaderRow(alignment: .center) {
                     Text("League and duels").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    Spacer(minLength: 8)
+                } trailing: {
                     Text(invites > 0 ? "Answer" : league.joined ? "Open" : "Join")
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
@@ -420,6 +421,7 @@ struct LeagueSummaryCard: View {
                         .foregroundStyle(invites > 0 || !league.joined ? Theme.primaryInk : Theme.ink)
                         .background(Capsule().fill(invites > 0 || !league.joined ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface)))
                         .overlay { if !(invites > 0 || !league.joined) { Capsule().stroke(Theme.line) } }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
                 Text(leagueLine).font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
                 Text(duelLine).font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
@@ -677,6 +679,7 @@ struct ChallengeSheet: View {
 struct ClubQuestBars: View {
     let quests: [QuestRow]
     var showsHeading = true
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let open = quests.filter { !$0.completed }
@@ -690,9 +693,12 @@ struct ClubQuestBars: View {
                         Text(quest.title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         AuroraProgressBar(fraction: quest.fraction, height: 6)
-                        HStack {
+                        // At accessibility sizes "27 from you" goes under the count: side by side
+                        // they were wider than the screen and pushed the whole club page sideways.
+                        let ax = typeSize.isAccessibilitySize
+                        AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())) {
                             Text(quest.progressText)
-                            Spacer(minLength: 8)
+                            if !ax { Spacer(minLength: 8) }
                             if quest.isPages, let mine = quest.myPages, mine > 0 {
                                 Text("\(Competition.n(mine)) from you")
                             }

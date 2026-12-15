@@ -1,6 +1,7 @@
 import "server-only";
 
 import { HARDCOVER_API } from "@/domain/hardcover";
+import { catalogUserAgent } from "@/lib/open-library";
 
 // Hardcover's GraphQL API, called server-side with Book Worms' own key only (their rules:
 // keys never reach a browser, and apps don't ask readers for theirs). Readers bring their
@@ -8,7 +9,6 @@ import { HARDCOVER_API } from "@/domain/hardcover";
 
 export class HardcoverError extends Error {}
 
-const USER_AGENT = "BookWorms/1.0 (+https://bookworms.live)";
 
 export async function call<T>(token: string, query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const key = token.trim().replace(/^bearer\s+/i, "");
@@ -16,7 +16,7 @@ export async function call<T>(token: string, query: string, variables: Record<st
   try {
     response = await fetch(HARDCOVER_API, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${key}`, "user-agent": USER_AGENT },
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}`, "user-agent": catalogUserAgent() },
       body: JSON.stringify({ query, variables }),
       cache: "no-store",
       signal: AbortSignal.timeout(30_000),

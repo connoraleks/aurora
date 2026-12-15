@@ -53,6 +53,11 @@ enum CurlGeometry {
     /// onto the far side of the spine). The bend is small as the page lifts, fullest mid-turn
     /// and flattens out as the page lands. The spine never comes loose: the fold leans less
     /// when it would otherwise cross x = 0 on the page.
+    ///
+    /// The shape changes smoothly with the finger everywhere, the two ends included: the bend
+    /// and the fold's lean both grow from nothing, with no corners in how fast. A turn that
+    /// moves the finger evenly then moves the page evenly; a corner there shows as a stutter,
+    /// and a jump at the start or the end as a pop.
     static func state(finger: CGPoint, grabY: CGFloat, size: CGSize) -> CurlState {
         let width = max(size.width, 1)
         let height = max(size.height, 1)
@@ -63,8 +68,8 @@ enum CurlGeometry {
         var dy = edge.y - fy
         var distance = (dx * dx + dy * dy).squareRoot()
 
-        let lifting = min(1, distance / (width * 0.25))
-        let landing = min(1, max(0, (fx + width) / (width * 0.7)))
+        let lifting = smooth(distance / (width * 0.4))
+        let landing = smooth((fx + width) / (width * 0.8))
         let radius = max(0.1, baseRadius(width: width) * lifting * landing)
 
         // A page can't reach further than its own width past the spine: past that, the edge
@@ -77,9 +82,11 @@ enum CurlGeometry {
         }
 
         // Which way the fold faces: from the finger to the grabbed edge point, leaning no more
-        // than `maxTilt`, and never back towards the spine.
-        var angle = distance < 0.5 ? 0 : atan2(dy, max(dx, 0))
-        angle = min(max(angle, -maxTilt), maxTilt)
+        // than `maxTilt`, and never back towards the spine. A page only just lifted hardly
+        // leans at all: that close to the edge the direction to the finger swings right round
+        // with a point of movement, and the page's corners would swing with it.
+        var angle = distance < 0.001 ? 0 : atan2(dy, max(dx, 0))
+        angle = min(max(angle, -maxTilt), maxTilt) * smooth(distance / (width * 0.3))
 
         func curl(_ angle: CGFloat) -> CurlState {
             let normal = CGVector(dx: cos(angle), dy: sin(angle))
@@ -103,6 +110,65 @@ enum CurlGeometry {
             if attached(curl(angle * mid)) { low = mid } else { high = mid }
         }
         return curl(angle * low)
+    }
+
+    /// 0 to 1 with no corner at either end (and flat outside them).
+    static func smooth(_ x: CGFloat) -> CGFloat {
+        let t = min(1, max(0, x))
+        return t * t * (3 - 2 * t)
+    }
+
+    // MARK: - Moving the page
+
+    /// How far through a tap's turn the page is at `t` (0 to 1 of its time): away at once,
+    /// so the tap is answered within a frame or two, then easing down onto the page beneath.
+    static func tapProgress(_ t: CGFloat) -> CGFloat {
+        smooth(pow(min(1, max(0, t)), 0.8))
+    }
+
+    /// How far a page let go of has gone at `t` (0 to 1 of its time) on its way over or back.
+    /// It carries on at the speed the finger left it with (`startSpeed`, in whole journeys
+    /// per whole time) and eases to rest, never overshooting.
+    static func releaseProgress(_ t: CGFloat, startSpeed: CGFloat) -> CGFloat {
+        let t = min(1, max(0, t))
+        let m = min(3, max(0, startSpeed))
+        return m * (t * t * t - 2 * t * t + t) + (3 * t * t - 2 * t * t * t)
+    }
+
+    /// How long a page let go of takes to finish: `distance` to go, at `speed` points a
+    /// second towards where it's going. Quick when flicked, never sluggish.
+    static func releaseDuration(distance: CGFloat, speed: CGFloat) -> CFTimeInterval {
+        min(0.34, max(0.14, Double(1.5 * abs(distance) / max(speed, 2400))))
+    }
+
+    /// Where the grabbed edge goes (`finger.x` for `state`) as a finger drags a page.
+    ///
+    /// The turn runs from where the finger went down to `endX`, the place the finger reaches
+    /// with the page right over: near the spine for a page on its own (a finger can't follow
+    /// the edge off the screen), the far edge of the facing page on a spread. So a drag
+    /// across the screen always carries the page all the way, wherever on the page it began,
+    /// and the fold stays by the finger. `turned` is a page coming back from the far side
+    /// (one page on its own, going back): it unrolls from the spine as the finger moves out.
+    static func draggedEdgeX(startX: CGFloat, fingerX: CGFloat, width: CGFloat, endX: CGFloat, turned: Bool) -> CGFloat {
+        let width = max(width, 1)
+        if turned {
+            let reach = max(width - startX, width * 0.45)
+            return min(width, max(-width, -width + 2 * width * (fingerX - startX) / reach))
+        }
+        let reach = max(startX - endX, (width - endX) * 0.45)
+        return min(width, max(-width, width - 2 * width * (startX - fingerX) / reach))
+    }
+
+    /// How many points the grabbed edge moves for each point the finger does, in such a drag.
+    static func dragGain(startX: CGFloat, width: CGFloat, endX: CGFloat, turned: Bool) -> CGFloat {
+        let width = max(width, 1)
+        let reach = turned ? max(width - startX, width * 0.45) : max(startX - endX, (width - endX) * 0.45)
+        return 2 * width / reach
+    }
+
+    /// Where a dragged page is right over, for `draggedEdgeX`.
+    static func dragEndX(width: CGFloat, spread: Bool) -> CGFloat {
+        spread ? -width * 0.9 : width * 0.1
     }
 
     /// Where the fold is, from 0 (at the spine, page turned) to `width` (page flat).

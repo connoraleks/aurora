@@ -5,7 +5,7 @@ import { SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 14, 2026";
+const updated = "December 15, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -29,13 +29,22 @@ export default function PrivacyPage() {
             Quotes you save from a book, with your note and where the passage is. Each quote is a short passage you
             chose, never the book itself.
           </li>
+          <li>
+            Your page: your status line, the look you pick for it, your Top 8 and theme book, and guestbook notes
+            (the ones friends leave on your page and the ones you leave on theirs).
+          </li>
           <li>Club activity: clubs you join, comments, reactions, votes, polls and meetings.</li>
+          <li>
+            What you tell Discover: genres you like or avoid, the length you prefer, and the picks you turn down,
+            with your reason if you give one.
+          </li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
           <li>If you turn on notifications on your iPhone, a token that lets us send them to that device.</li>
           <li>
             Feedback you send from Settings, with the screen you were on, the app version and the kind of device or
-            browser, so we can find the problem.
+            browser, so we can find the problem. If you test early versions through TestFlight, the comment,
+            screenshot and device model you send from TestFlight reach the same list.
           </li>
         </ul>
       </Section>
@@ -46,7 +55,8 @@ export default function PrivacyPage() {
         passage as a quote. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
-        not uploaded.
+        not uploaded. (On the website, the tool that reads them is downloaded once from a public code host; your
+        screenshot is not sent to it.)
       </Section>
 
       <Section title="Sign in with Apple or Google">
@@ -57,10 +67,15 @@ export default function PrivacyPage() {
       <Section title="Who can see what">
         Friends and members of your clubs can see your profile, what you&rsquo;re reading and your progress; you can
         narrow that in <Link href="/settings#privacy" className="underline underline-offset-4">Settings → Privacy</Link>.
-        Quotes you save are shown to the same people unless you mark a quote &ldquo;Only me&rdquo;. Discussion and
+        Quotes you save are shown to the same people unless you mark a quote &ldquo;Only me&rdquo;. Notes in a
+        guestbook can be read by the person whose page it is and by the people who can see their library. Discussion and
         quotes are hidden from members who haven&rsquo;t reached that point in the book. People you block
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
+        <p className="mt-2">
+          Profile photos and cover photos you upload are kept at unlisted web addresses. The app shows them only to
+          the people above, but anyone who has a picture&rsquo;s exact address can open it.
+        </p>
       </Section>
 
       <Section title="Notifications and email">
@@ -70,12 +85,15 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="Usage stats">
-        To learn which parts of the app are hard to use, the app counts anonymous events such as &ldquo;a screen was
-        opened&rdquo;, &ldquo;progress was logged&rdquo; or &ldquo;a club was joined&rdquo;, with the platform,
-        app version and a few facts about the device (its screen layout, light or dark theme, text size, model and
-        system version). Each event carries a one-way scrambled code instead of your account, so we can tell how many
-        people did something but not who. Never your name, email, books, clubs or anything you type. The counts go
-        to TelemetryDeck and are not used for ads or shared with anyone else. You can switch them off in{" "}
+        To learn which parts of the app are hard to use, the app counts events such as &ldquo;a screen was
+        opened&rdquo;, &ldquo;progress was logged&rdquo; or &ldquo;a club was joined&rdquo;, with the platform, the
+        app version and a few facts about the device: its screen layout (phone, tablet, folded or unfolded), light
+        or dark theme, how new the account is (as &ldquo;first week&rdquo;, never the date) and, on iPhone, the
+        model, iOS version and text size. Each event carries a one-way scrambled code that stands in
+        for your account, and a random code for that visit, so we can tell how many people did something but not
+        who. Never your name, email, books, clubs or anything you type. The counts go to TelemetryDeck, which
+        scrambles the code a second time and says it never stores IP addresses. They are not used for ads or
+        shared with anyone else. Usage stats are on unless you switch them off in{" "}
         <Link href="/settings#feedback" className="underline underline-offset-4">Settings → Help improve Book Worms</Link>
         , on the website or in the iPhone app: one switch covers both.
       </Section>
@@ -83,18 +101,32 @@ export default function PrivacyPage() {
       <Section title="Services we use">
         <ul className="list-disc space-y-1 pl-5">
           <li>Supabase stores the database, profile photos and cover photos you upload, and handles sign-in.</li>
-          <li>Vercel hosts the website.</li>
+          <li>
+            Vercel hosts the website and, like any web host, sees your IP address and browser type when you visit.
+          </li>
           <li>Resend delivers our emails.</li>
           <li>Apple delivers push notifications to your iPhone.</li>
-          <li>TelemetryDeck receives the anonymous usage counts described above.</li>
+          <li>TelemetryDeck receives the usage counts described above.</li>
           <li>
             Anthropic (the maker of Claude) writes the weekly &ldquo;Picked for you&rdquo; list in Discover. To do
-            that it receives the titles and authors on your shelves, your ratings and moods for them, and the picks
-            you turned down. It isn&rsquo;t sent your name, email or anything else about you.
+            that it receives the titles and authors on your shelves and where each one stands (reading, finished,
+            not finished, want to read), your ratings and moods for them, the genres and length you set in Discover,
+            and the picks you turned down with your reason. It isn&rsquo;t sent your name, email or anything else
+            about you.
           </li>
           <li>
-            Open Library, Google Books, Hardcover, Metron and Audnexus receive the words you type when you search
-            for a book, comic or audiobook, so they can send back matching titles. They aren&rsquo;t told who you are.
+            Open Library, Google Books, Hardcover, Metron and Audible receive the words you type when you search
+            for a book, comic or audiobook, so they can send back matching titles, and Audnexus is asked for an
+            audiobook&rsquo;s chapter times. Our server asks on your behalf, so they aren&rsquo;t told who you are.
+          </li>
+          <li>
+            Apple&rsquo;s store search receives a book&rsquo;s title and author so we can link to it on Apple Books.
+            On iPhone, the app also asks it for sharper cover art for your widgets; that request comes from your
+            phone.
+          </li>
+          <li>
+            Cover pictures load straight from where they are kept (Open Library, Google Books, Hardcover, Apple or
+            our own storage), so those services see your device&rsquo;s IP address, as any website you visit does.
           </li>
           <li>
             If you import from Goodreads, StoryGraph or Hardcover, the export file you choose is read to add your
@@ -110,19 +142,45 @@ export default function PrivacyPage() {
         These services process data only to provide their part of the app.
       </Section>
 
-      <Section title="Your data">
-        You can download everything in your account from{" "}
-        <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link>.
+      <Section title="Where your data is kept">
+        Our database and website run in the United States. If you use Book Worms from another country, your data is
+        sent to and kept in the United States.
+      </Section>
+
+      <Section title="Your data and your choices">
+        <p>
+          You can see and correct your details in Settings, and download what&rsquo;s in your account from{" "}
+          <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link>. You
+          can also ask us by email to send you a copy, fix something or delete it, and we&rsquo;ll answer within 30
+          days.
+        </p>
+        <p className="mt-2">
+          We use your data to run the service you signed up for and to keep it safe (reports and blocks). Usage
+          stats rest on our interest in making the app easier to use, in a way that doesn&rsquo;t single you out;
+          you can switch them off. Depending on where you live (for example the EU or the UK), you may also have
+          the right to object to or limit how your data is used, and to complain to your local data protection
+          authority.
+        </p>
+      </Section>
+
+      <Section title="How long we keep it">
+        We keep your account data until you delete it or delete your account. Feedback and reports are kept after
+        that, no longer linked to you, so we can keep fixing problems and keep people safe. Usage counts carry only
+        the scrambled code, so we can&rsquo;t pick yours out to remove them. Copies in our hosting services&rsquo; logs
+        and backups clear on their own schedule.
       </Section>
 
       <Section title="Deleting your account">
         Go to <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link> and
-        choose Delete account (in the iPhone app: your photo → Settings → Delete account). Your profile, library and
-        progress are removed, and comments you left in clubs are no longer linked to you. You can also ask us to do
-        it by email.
+        choose Delete account (in the iPhone app: your photo → Settings → Delete account). Your profile, library,
+        progress, quotes, photos and guestbook notes are removed, and comments you left in clubs stay for the other
+        members but are no longer linked to you. You can also ask us to do it by email.
       </Section>
 
-      <Section title="Children">Book Worms is not meant for children under 13.</Section>
+      <Section title="Children">
+        Book Worms is not meant for children under 13, or under the age at which you can agree to this on your own
+        where you live (up to 16 in parts of Europe). If we learn that a younger child has an account, we delete it.
+      </Section>
 
       <Section title="Changes">If this policy changes, we&rsquo;ll update the date at the top of this page.</Section>
 

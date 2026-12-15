@@ -26,7 +26,7 @@ struct SignInView: View {
             VStack(alignment: .leading, spacing: 28) {
                 HStack(spacing: 10) {
                     Circle().fill(Theme.aurora).frame(width: 28, height: 28)
-                    Text("Book Worms").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    Text("Book Worms").font(Theme.display(22, upTo: .extraExtraExtraLarge)).foregroundStyle(Theme.ink)
                 }
                 .padding(.top, 72)
 
@@ -217,8 +217,9 @@ struct SignInView: View {
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard address.contains("@"), !isWorking else { return }
         run {
-            // If the lookup fails (e.g. before its migration is live), fall back to a code.
-            switch (try? await auth.signInMethod(for: address)) ?? .code {
+            // A failed lookup shows an error and sends nothing. Falling back to a code here
+            // emailed one to people who have a password.
+            switch try await auth.signInMethod(for: address) {
             case .password:
                 step = .password(email: address)
             case .code:
@@ -272,6 +273,7 @@ struct SignInView: View {
     }
 
     private static func message(for error: Error) -> String {
+        if let lookup = error as? AuthModel.SignInLookupError { return lookup.localizedDescription }
         let text = error.localizedDescription.lowercased()
         if text.contains("invalid login") || text.contains("invalid_credentials") {
             return "That password isn't right. Try again, or email yourself a code."

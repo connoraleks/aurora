@@ -183,7 +183,7 @@ struct MainTabView: View {
             .tabViewSidebarHeader {
                 HStack(spacing: 8) {
                     Circle().fill(Theme.aurora).frame(width: 16, height: 16)
-                    Text("Book Worms").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                    Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).foregroundStyle(Theme.ink)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)

@@ -48,12 +48,19 @@ struct RsvpButtons: View {
     private let options: [(RsvpResponse, String)] = [("going", "Going"), ("maybe", "Maybe"), ("not_going", "Can't make it")]
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(options, id: \.0) { value, label in
-                Button(label) { onChange(mine == value ? nil : value) }
-                    .buttonStyle(.smallPill(selected: mine == value))
-                    .accessibilityAddTraits(mine == value ? .isSelected : [])
-            }
+        // One under another when the three don't fit across (large text cut them to
+        // "May…" and "Can'…").
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { buttons }
+            VStack(alignment: .leading, spacing: 8) { buttons }
+        }
+    }
+
+    private var buttons: some View {
+        ForEach(options, id: \.0) { value, label in
+            Button(label) { onChange(mine == value ? nil : value) }
+                .buttonStyle(.smallPill(selected: mine == value))
+                .accessibilityAddTraits(mine == value ? .isSelected : [])
         }
     }
 }
