@@ -1042,9 +1042,8 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     }
 
     private func animate(_ turn: inout CurlTurn, to target: CGPoint, duration: CFTimeInterval, arc: CGFloat, startSpeed: CGFloat?, turnsOver: Bool) {
-        var duration = duration
         #if DEBUG
-        duration *= Self.turnTimeScale
+        let duration = duration * Self.turnTimeScale
         #endif
         turn.animation = CurlAnimation(from: turn.finger, to: target, start: nil, duration: duration, arc: arc, startSpeed: startSpeed, turnsOver: turnsOver)
     }
