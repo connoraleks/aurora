@@ -306,4 +306,6 @@ enum AuroraLink {
     static func book(_ bookId: UUID) -> URL { URL(string: "aurora://book/\(bookId.uuidString.lowercased())")! }
     static let stats = URL(string: "aurora://stats")!
     static let home = URL(string: "aurora://home")!
+    /// The Library tab (the Year bookshelf widget).
+    static let library = URL(string: "aurora://library")!
 }

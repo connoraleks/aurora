@@ -9,7 +9,7 @@ struct BookStatsWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "BookStats", intent: ShowBookIntent.self, provider: BookStatsProvider()) { entry in
             BookStatsView(entry: entry)
-                .containerBackground(for: .widget) { NightBackground(cover: entry.book) }
+                .containerBackground(for: .widget) { BackdropView(backdrop: entry.backdrop, book: entry.book) }
         }
         .configurationDisplayName("Book and stats")
         .description("Your current book with your streak, this week's reading and your yearly goal.")
@@ -24,6 +24,9 @@ struct ShowBookIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "Book")
     var book: BookEntity?
+
+    @Parameter(title: "Background", default: .cover)
+    var background: WidgetBackdrop
 }
 
 struct BookStatsProvider: AppIntentTimelineProvider {
@@ -34,11 +37,12 @@ struct BookStatsProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: ShowBookIntent, in context: Context) async -> SnapshotEntry {
         let snapshot = WidgetStore.read()
         let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
-        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id)
+        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id,
+                             backdrop: configuration.background)
     }
 
     func timeline(for configuration: ShowBookIntent, in context: Context) async -> Timeline<SnapshotEntry> {
-        WidgetTimes.timeline(selectedBookId: configuration.book?.id)
+        WidgetTimes.timeline(selectedBookId: configuration.book?.id, backdrop: configuration.background)
     }
 }
 

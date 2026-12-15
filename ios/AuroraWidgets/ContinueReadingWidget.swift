@@ -4,9 +4,9 @@ import WidgetKit
 /// The current book: cover, progress and time left. Tapping opens it in Aurora.
 struct ContinueReadingWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ContinueReading", intent: SelectBookIntent.self, provider: ReadingProvider()) { entry in
+        AppIntentConfiguration(kind: "ContinueReading", intent: ContinueReadingIntent.self, provider: ContinueReadingProvider()) { entry in
             ContinueReadingView(entry: entry)
-                .containerBackground(for: .widget) { NightBackground(cover: entry.book) }
+                .containerBackground(for: .widget) { BackdropView(backdrop: entry.backdrop, book: entry.book) }
         }
         .configurationDisplayName("Continue reading")
         .description("Your current book, how far along you are, and how long is left.")

@@ -294,6 +294,7 @@ final class DeepLinkTests: XCTestCase {
         XCTAssertEqual(DeepLinks.route(for: AuroraLink.book(id)), .book(id))
         XCTAssertEqual(DeepLinks.route(for: AuroraLink.stats), .stats)
         XCTAssertEqual(DeepLinks.route(for: AuroraLink.home), .home)
+        XCTAssertEqual(DeepLinks.route(for: AuroraLink.library), .shelf)
     }
 
     func testWebLinksOpenInTheApp() {

@@ -104,7 +104,7 @@ struct RootView: View {
                 // Universal links (club invites, book pages). Anything else opens in Safari.
                 if !links.handle(url) { UIApplication.shared.open(url) }
             } else if url.scheme == "aurora" {
-                // Widgets link to aurora://book/<id>, aurora://stats and aurora://home.
+                // Widgets link to aurora://book/<id>, aurora://stats, aurora://library and aurora://home.
                 if links.handle(url) { return }
                 // Sign in with Google returns here (the web sheet usually catches it first).
                 auth.client.auth.handle(url)
