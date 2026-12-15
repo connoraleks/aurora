@@ -772,7 +772,13 @@ struct AccountSheet: View {
     private var accountOptions: some View {
         Menu {
             if let email {
-                Text("Signed in as \(email)")
+                // Label and address on lines of their own: run together, a long address
+                // wrapped and hyphenated mid-word.
+                Button {} label: {
+                    Text("Signed in as")
+                    Text(email)
+                }
+                .disabled(true)
             }
             if api != nil {
                 // One entry: Settings opens with your profile (name, photo, bio) at the top.
