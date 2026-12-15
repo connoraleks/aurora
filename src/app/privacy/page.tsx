@@ -25,6 +25,10 @@ export default function PrivacyPage() {
             Your reading: books in your library, progress, reading sessions, goals, ratings and reviews, and any
             cover photo you upload for a book.
           </li>
+          <li>
+            Quotes you save from a book, with your note and where the passage is. Each quote is a short passage you
+            chose, never the book itself.
+          </li>
           <li>Club activity: clubs you join, comments, reactions, votes, polls and meetings.</li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
@@ -38,7 +42,8 @@ export default function PrivacyPage() {
 
       <Section title="What we don't keep">
         Book files stay on your device. Ebooks and comics you open in the iPhone app are never uploaded, and we never
-        share book files between people. Highlights and notes you make in the reader stay on your device. Story
+        share book files between people. Highlights and notes you make in the reader stay on your device, unless you choose to save a
+        passage as a quote. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
         not uploaded.
@@ -52,7 +57,8 @@ export default function PrivacyPage() {
       <Section title="Who can see what">
         Friends and members of your clubs can see your profile, what you&rsquo;re reading and your progress; you can
         narrow that in <Link href="/settings#privacy" className="underline underline-offset-4">Settings → Privacy</Link>.
-        Discussion is hidden from members who haven&rsquo;t reached that point in the book. People you block
+        Quotes you save are shown to the same people unless you mark a quote &ldquo;Only me&rdquo;. Discussion and
+        quotes are hidden from members who haven&rsquo;t reached that point in the book. People you block
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
         order to review the report.
       </Section>
