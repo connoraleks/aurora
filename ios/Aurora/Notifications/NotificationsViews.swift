@@ -57,14 +57,78 @@ struct NewForYouCard: View {
                     Button(unread.count > 5 ? "\(unread.count) new · see all" : "\(unread.count) new", action: seeAll)
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
+                    Button("Clear all") { withAnimation(.snappy) { model.markAllRead() } }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.leading, 8)
                 }
                 ForEach(unread.prefix(5)) { n in
-                    Button { open(n) } label: { NotificationRow(notification: n, filterProfanity: model.filterProfanity) }
-                        .buttonStyle(.plain)
+                    SwipeToClearRow {
+                        open(n)
+                    } clear: {
+                        withAnimation(.snappy) { model.markRead(n) }
+                    } content: {
+                        NotificationRow(notification: n, filterProfanity: model.filterProfanity)
+                    }
+                    .transition(.asymmetric(insertion: .identity, removal: .move(edge: .leading).combined(with: .opacity)))
                 }
             }
             .glassPanel(padding: 16)
         }
+    }
+}
+
+/// A row you can swipe sideways to mark read (New for you sits in a scroll view, not a List,
+/// so it can't use `.swipeActions`). Past a third of the width, or a quick flick, it clears;
+/// otherwise it springs back. VoiceOver gets a "Mark read" action instead.
+///
+/// Not a Button: a Button's tap still fires when a sideways drag ends inside it, so a swipe
+/// would open the notification. A tap gesture fails once the finger moves, and is ignored
+/// while the row is offset.
+private struct SwipeToClearRow<Content: View>: View {
+    var open: () -> Void
+    var clear: () -> Void
+    @ViewBuilder var content: Content
+    @State private var offset: CGFloat = 0
+    @State private var width: CGFloat = 320
+
+    var body: some View {
+        content
+            .offset(x: offset)
+            .opacity(1 - min(abs(offset) / max(width, 1), 1) * 0.6)
+            .background(alignment: offset < 0 ? .trailing : .leading) {
+                if offset != 0 {
+                    Label("Mark read", systemImage: "checkmark")
+                        .labelStyle(.iconOnly)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.inkMuted)
+                        .padding(.horizontal, 12)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 16)
+                    .onChanged { value in
+                        // Only sideways drags; leave vertical ones to the scroll view.
+                        guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
+                        offset = value.translation.width
+                    }
+                    .onEnded { value in
+                        let flick = abs(value.predictedEndTranslation.width) > width * 0.6
+                        if offset != 0 && (abs(offset) > width / 3 || flick) {
+                            withAnimation(.snappy) { offset = offset < 0 ? -width : width }
+                            clear()
+                        } else {
+                            withAnimation(.snappy) { offset = 0 }
+                        }
+                    }
+            )
+            .contentShape(Rectangle())
+            .onTapGesture { if offset == 0 { open() } }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, open)
+            .accessibilityAction(named: "Mark read", clear)
     }
 }
 
