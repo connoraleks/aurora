@@ -33,7 +33,7 @@ struct SmallAvatar: View {
         ZStack {
             Circle().fill(Theme.accentSoft)
             Text(name.first.map { String($0).uppercased() } ?? "?")
-                .font(Theme.display(size * 0.55))
+                .font(Theme.displayFixed(size * 0.55))
                 .foregroundStyle(Theme.accent)
             if let url, let parsed = URL(string: url) {
                 AsyncImage(url: parsed) { image in
@@ -666,7 +666,7 @@ struct WhatReadersSayView: View {
     private func source(value: String, star: Bool = true, name: String, note: String, link: URL? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(Theme.display(24)).foregroundStyle(Theme.ink)
+                Text(value).font(Theme.display(24)).foregroundStyle(Theme.ink).lineLimit(1)
                 if star {
                     Text("★").font(.subheadline).foregroundStyle(Theme.accent).accessibilityHidden(true)
                 }

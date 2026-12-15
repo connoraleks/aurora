@@ -5,6 +5,7 @@ struct HomeView: View {
     @Environment(ShelfModel.self) private var shelf
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var backdrop: UIImage?
     @State private var openBook: LocalBook?
     @State private var path = NavigationPath()
@@ -179,7 +180,7 @@ struct HomeView: View {
                             + Text(" cheered ").foregroundColor(Theme.inkMuted)
                             + Text(group.subject).foregroundColor(Theme.inkMuted))
                             .font(.subheadline)
-                            .lineLimit(2)
+                            .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
                             .multilineTextAlignment(.leading)
                     }
                     .buttonStyle(.plain)
@@ -675,7 +676,7 @@ struct AccountAvatar: View {
             Circle().fill(Theme.accentSoft)
             if let initial = name.first {
                 Text(String(initial).uppercased())
-                    .font(Theme.display(size * 0.48))
+                    .font(Theme.displayFixed(size * 0.48))
                     .foregroundStyle(Theme.accent)
             } else {
                 Image(systemName: "person.fill")

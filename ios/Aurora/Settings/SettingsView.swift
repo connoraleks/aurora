@@ -603,7 +603,7 @@ struct AvatarImage: View {
             // profile photo show the same serif letter in proportion.
             GeometryReader { geo in
                 Text(name.first.map { String($0).uppercased() } ?? "?")
-                    .font(Theme.display(min(geo.size.width, geo.size.height) * 0.55))
+                    .font(Theme.displayFixed(min(geo.size.width, geo.size.height) * 0.55))
                     .foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

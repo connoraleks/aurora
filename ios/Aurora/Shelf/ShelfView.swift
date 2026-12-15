@@ -328,15 +328,16 @@ struct ShelfView: View {
 
     private var notTracked: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
+            // "See all" shares the heading's line only, so the note below gets the full width.
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
                     Text("Not tracked yet").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    Text("EPUBs and comics on this \(DeviceName.casual). Track one to log progress and share it with friends.")
-                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    Spacer()
+                    NavigationLink("See all", value: PhoneBooksRoute())
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                 }
-                Spacer()
-                NavigationLink("See all", value: PhoneBooksRoute())
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                Text("EPUBs and comics on this \(DeviceName.casual). Track one to log progress and share it with friends.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             PageRow {
                 HStack(alignment: .top, spacing: 14) {

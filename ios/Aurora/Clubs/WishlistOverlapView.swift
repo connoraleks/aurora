@@ -241,7 +241,7 @@ private struct MiniAvatar: View {
         ZStack {
             Circle().fill(Theme.accentSoft)
             Text(name.first.map { String($0).uppercased() } ?? "?")
-                .font(Theme.display(size * 0.55))
+                .font(Theme.displayFixed(size * 0.55))
                 .foregroundStyle(Theme.accent)
             if let url, let parsed = URL(string: url) {
                 AsyncImage(url: parsed) { image in

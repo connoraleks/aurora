@@ -280,17 +280,17 @@ struct BookDetailView: View {
         let estimate = shelf.stats?.estimate(for: entry.id)
         return VStack(alignment: .leading, spacing: 10) {
             // The status pill sits on the big number's line, not above it.
-            HStack(alignment: .center, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(Int(entry.progressPercent.rounded(.down)))%")
-                        .font(Theme.display(38))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.ink)
-                    Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
+            // With large text the pill drops under the number rather than squeezing the page line.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 10) {
+                    progressFigure(entry)
+                    Spacer(minLength: 0)
+                    statusMenu(entry)
                 }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                statusMenu(entry)
+                VStack(alignment: .leading, spacing: 10) {
+                    progressFigure(entry)
+                    statusMenu(entry)
+                }
             }
             AuroraProgressBar(fraction: entry.progressPercent / 100, height: 7)
             if let estimate {
@@ -300,6 +300,20 @@ struct BookDetailView: View {
                 meetingLine(meeting, note: meetingNote(entry))
             }
         }
+    }
+
+    private func progressFigure(_ entry: ShelfEntry) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("\(Int(entry.progressPercent.rounded(.down)))%")
+                .font(Theme.display(38))
+                .monospacedDigit()
+                .foregroundStyle(Theme.ink)
+                // The number never breaks ("41" / "%"); the page line wraps instead.
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Text(place(entry)).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func estimateLine(_ estimate: ReadingStats.FinishEstimate) -> String {
