@@ -257,13 +257,13 @@ export function Bookcase({
 
   const body = (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Shelves" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <nav aria-label="Shelves" className="-mx-1 -mt-1.5 -mb-0.5 flex gap-2 overflow-x-auto px-1 py-1.5">
         <Link
           href={href({ shelf: null })}
           className={cn(pill, !selected ? pillOn : pillOff)}
           aria-current={!selected ? "page" : undefined}
         >
-          {kind === "comics" ? "All comics" : "All books"} <span className="opacity-60">{entries.length}</span>
+          {kind === "comics" ? "All comics" : "All books"} <span className="opacity-70">{entries.length}</span>
         </Link>
         {collections.map((c) => {
           const on = selected?.id === c.id;
@@ -274,7 +274,7 @@ export function Bookcase({
               className={cn(pill, on ? pillOn : pillOff)}
               aria-current={on ? "page" : undefined}
             >
-              {c.name} <span className="opacity-60">{c.entryIds.filter((id) => byId.has(id)).length}</span>
+              {c.name} <span className="opacity-70">{c.entryIds.filter((id) => byId.has(id)).length}</span>
             </Link>
           );
           return menus ? (
@@ -304,13 +304,13 @@ export function Bookcase({
               placeholder="Search your books by title, author or series"
               aria-label="Search your books"
               enterKeyHint="search"
-              className="h-11 w-full min-w-0 rounded-full border border-line bg-surface-sunken px-4 text-base text-ink placeholder:text-ink-faint hover:border-line-strong focus:border-focus focus:outline-none sm:h-10 sm:max-w-md sm:text-[15px]"
+              className="h-11 w-full min-w-0 rounded-full border border-line bg-surface-sunken px-4 text-base text-ink placeholder:text-ink-faint hover:border-line-strong focus:border-focus sm:h-10 sm:max-w-md sm:text-[15px]"
             />
             <button type="submit" className={cn(pill, pillOff, "h-11 sm:h-10")}>
               Search
             </button>
           </form>
-          <nav aria-label="Status" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <nav aria-label="Status" className="-mx-1 -mt-1.5 -mb-0.5 flex gap-2 overflow-x-auto px-1 py-1.5">
             <Link
               href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: null, kind, own: menus })}
               className={cn(pill, !search.status ? pillOn : pillOff)}

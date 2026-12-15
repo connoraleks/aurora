@@ -17,8 +17,8 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  // Looks 32px tall, but on phones the tappable area reaches 44px (the ::after pad).
-  sm: "relative h-8 px-3.5 text-sm after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] sm:after:hidden",
+  // Looks 32px tall; on touch screens the tappable area reaches 44px (the pad in globals.css).
+  sm: "h-8 px-3.5 text-sm",
   md: "h-10 px-5 text-[15px]",
   lg: "h-12 px-7 text-base",
 };

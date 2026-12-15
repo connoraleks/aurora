@@ -54,7 +54,7 @@ export default async function MeetingPage({ params }: PageProps<"/clubs/[clubId]
           )
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardBody className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">

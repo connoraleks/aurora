@@ -6,6 +6,7 @@ import { markAchievementsSeenAction, syncAchievementsAction, type Unlock } from 
 import { ACHIEVEMENTS, tone, unlockTitle } from "@/domain/achievements";
 import { AchievementStamp } from "./achievement-stamp";
 import { Button } from "./ui/button";
+import { useDialogFocus } from "./ui/use-dialog-focus";
 
 // Checking runs a few queries, so not more than this often while moving between pages.
 const MIN_GAP_MS = 20_000;
@@ -47,6 +48,8 @@ export function AchievementUnlocks() {
   };
 
   const current = summary ? null : queue[0];
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog, Boolean(summary || current));
   if (!summary && !current) return null;
 
   const dismiss = () => {
@@ -61,7 +64,7 @@ export function AchievementUnlocks() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="unlock-title">
+    <div ref={dialog} className="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="unlock-title" onKeyDown={(e) => e.key === "Escape" && dismiss()}>
       <div className="glass flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl px-6 py-8 text-center shadow-[var(--shadow-md)]">
         {summary ? (
           <>
@@ -100,7 +103,7 @@ export function AchievementUnlocks() {
             </>
           )
         )}
-        <Button onClick={dismiss} autoFocus>
+        <Button onClick={dismiss} data-autofocus>
           {summary || queue.length <= 1 ? "Nice" : "Next"}
         </Button>
       </div>

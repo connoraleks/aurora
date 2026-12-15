@@ -40,12 +40,11 @@ function Section({ id, title, hint, children }: { id: string; title: string; hin
   );
 }
 
-function Choice({ selected, onClick, children, label }: { selected: boolean; onClick: () => void; children: React.ReactNode; label: string }) {
+function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
-      aria-label={label}
       onClick={onClick}
       className={cn(
         "flex min-h-11 flex-col items-center gap-1.5 rounded-xl border p-2 text-xs transition-colors",
@@ -163,7 +162,7 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
           <legend className="pb-2 text-sm font-medium text-ink">Backdrop</legend>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {BACKDROPS.map((b) => (
-              <Choice key={b} selected={theme.backdrop === b} onClick={() => setTheme({ ...theme, backdrop: b })} label={BACKDROP_LABELS[b]}>
+              <Choice key={b} selected={theme.backdrop === b} onClick={() => setTheme({ ...theme, backdrop: b })}>
                 <span aria-hidden className={cn("bg-page-backdrop h-8 w-full rounded-lg", `page-backdrop-${b}`)} />
                 {BACKDROP_LABELS[b]}
               </Choice>
@@ -174,7 +173,7 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
           <legend className="pb-2 text-sm font-medium text-ink">Accent</legend>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {ACCENTS.map((a) => (
-              <Choice key={a} selected={theme.accent === a} onClick={() => setTheme({ ...theme, accent: a })} label={ACCENT_LABELS[a]}>
+              <Choice key={a} selected={theme.accent === a} onClick={() => setTheme({ ...theme, accent: a })}>
                 <span aria-hidden className={cn("bg-page-accent size-6 rounded-full", `page-accent-${a}`)} />
                 {ACCENT_LABELS[a]}
               </Choice>
@@ -185,8 +184,10 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
           <legend className="pb-2 text-sm font-medium text-ink">Heading font</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {HEADING_FONTS.map((f) => (
-              <Choice key={f} selected={theme.font === f} onClick={() => setTheme({ ...theme, font: f })} label={FONT_LABELS[f]}>
-                <span className={cn("font-page text-lg text-ink", `page-font-${f}`)}>Aa</span>
+              <Choice key={f} selected={theme.font === f} onClick={() => setTheme({ ...theme, font: f })}>
+                <span aria-hidden className={cn("font-page text-lg text-ink", `page-font-${f}`)}>
+                  Aa
+                </span>
                 {FONT_LABELS[f]}
               </Choice>
             ))}

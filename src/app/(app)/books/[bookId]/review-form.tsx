@@ -39,7 +39,8 @@ export function RatingInput({ value, onChange }: { value: number | null; onChang
                 onFocus={() => setHover(v)}
                 onBlur={() => setHover(null)}
                 onClick={() => onChange(value === v ? null : v)}
-                className={cn("absolute inset-y-0 w-1/2 rounded-sm", v % 2 ? "left-0" : "right-0")}
+                // Half a star each: the 44px touch pad reaches up and down only, not over its neighbor.
+                className={cn("absolute inset-y-0 w-1/2 rounded-sm after:inset-x-0", v % 2 ? "left-0" : "right-0")}
               />
             ))}
           </span>

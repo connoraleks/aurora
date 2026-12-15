@@ -58,7 +58,7 @@ export default async function SettingsPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader eyebrow="Your account" title={<>Make it <em>yours</em></>} />
 
-      <nav aria-label="Settings sections" className="-mt-4 -mx-5 overflow-x-auto px-5">
+      <nav aria-label="Settings sections" className="-mx-5 -mt-[1.375rem] -mb-1.5 overflow-x-auto px-5 py-1.5">
         <ul className="flex gap-2 text-sm">
           {SECTIONS.map(([id, label]) => (
             <li key={id}>
@@ -73,7 +73,7 @@ export default async function SettingsPage() {
       <Card id="profile" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Profile</CardTitle>
-          <Link href={`/people/${profile.username}`} className="text-sm text-ink-muted hover:text-ink">
+          <Link href={`/people/${profile.username}`} className="tap-target text-sm text-ink-muted hover:text-ink">
             View profile
           </Link>
         </CardHeader>
@@ -107,7 +107,7 @@ export default async function SettingsPage() {
       <Card id="notifications" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Notifications</CardTitle>
-          <Link href="/notifications" className="text-sm text-ink-muted hover:text-ink">
+          <Link href="/notifications" className="tap-target text-sm text-ink-muted hover:text-ink">
             See all
           </Link>
         </CardHeader>
@@ -119,7 +119,7 @@ export default async function SettingsPage() {
       <Card id="privacy" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Privacy</CardTitle>
-          <Link href="/friends" className="text-sm text-ink-muted hover:text-ink">
+          <Link href="/friends" className="tap-target text-sm text-ink-muted hover:text-ink">
             Blocked people
           </Link>
         </CardHeader>

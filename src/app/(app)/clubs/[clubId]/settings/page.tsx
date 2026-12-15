@@ -24,7 +24,7 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <PageHeader eyebrow={club.name} title="Club settings" actions={<Link href={`/clubs/${club.id}`} className="text-sm text-ink-muted hover:text-ink">Back to the club</Link>} />
+      <PageHeader eyebrow={club.name} title="Club settings" actions={<Link href={`/clubs/${club.id}`} className="tap-target text-sm text-ink-muted hover:text-ink">Back to the club</Link>} />
 
       {canEditClub(me) && (
         <Card>

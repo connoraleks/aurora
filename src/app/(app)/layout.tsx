@@ -63,7 +63,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </StickyHeader>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32 sm:pt-10 sm:pb-16">{children}</main>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32 sm:pt-10 sm:pb-16">{children}</main>
 
       <nav aria-label="Main" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 sm:hidden">
         <NavLinks mobile me={profile.username} />

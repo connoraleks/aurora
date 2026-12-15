@@ -129,7 +129,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                   Reading
                 </h2>
                 {isMe && (
-                  <Link href="/stats" className="text-sm font-medium text-ink underline-offset-2 hover:underline">
+                  <Link href="/stats" className="tap-target text-sm font-medium text-ink underline-offset-2 hover:underline">
                     See all stats
                   </Link>
                 )}
@@ -326,7 +326,7 @@ async function ProfileQuotes({ userId, firstName, isMe }: { userId: string; firs
         </Card>
       )}
       {data.quotes.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {data.quotes.map((q) => (
             <QuoteItem
               key={q.id}

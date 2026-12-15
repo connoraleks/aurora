@@ -147,7 +147,7 @@ export default async function HomePage() {
         <Card>
           <CardHeader>
             <CardTitle>Last week&apos;s league</CardTitle>
-            <Link href="/friends/league?week=last" className="text-sm text-ink-muted hover:text-ink">
+            <Link href="/friends/league?week=last" className="tap-target text-sm text-ink-muted hover:text-ink">
               Full board →
             </Link>
           </CardHeader>
@@ -162,7 +162,7 @@ export default async function HomePage() {
       <GettingStarted hasBook={shelf.length > 0} hasClub={clubs.length > 0} hasFriend={(friendships?.count ?? 0) > 0} />
 
       {/* Two columns from 600px: the unfolded iPhone Duo is about 626px wide in a browser. */}
-      <div className="grid gap-6 min-[600px]:grid-cols-2 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 min-[600px]:grid-cols-2 lg:grid-cols-[1.5fr_1fr]">
         {current ? (
           <ContinueReading
             entry={current}
@@ -180,7 +180,7 @@ export default async function HomePage() {
           <Card>
             <CardHeader>
               <CardTitle>This week</CardTitle>
-              <Link href="/stats" className="text-sm text-ink-muted hover:text-ink">
+              <Link href="/stats" className="tap-target text-sm text-ink-muted hover:text-ink">
                 Stats →
               </Link>
             </CardHeader>
@@ -213,7 +213,7 @@ export default async function HomePage() {
         )}
       </div>
 
-      <div className="grid gap-6 min-[600px]:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 min-[600px]:grid-cols-2">
         {clubs.length === 0 ? (
           <Card>
             <CardHeader>
@@ -242,7 +242,7 @@ export default async function HomePage() {
               <h2 id="your-clubs" className="font-display text-xl font-semibold">
                 Your clubs
               </h2>
-              <Link href="/clubs" className="text-sm text-ink-muted hover:text-ink">
+              <Link href="/clubs" className="tap-target text-sm text-ink-muted hover:text-ink">
                 {clubs.length > HOME_CLUB_CARDS ? `See all ${clubs.length} →` : "Clubs →"}
               </Link>
             </div>
@@ -287,7 +287,7 @@ export default async function HomePage() {
             <h2 id="up-next" className="font-display text-xl font-semibold">
               Up next
             </h2>
-            <Link href="/shelf" className="text-sm text-ink-muted hover:text-ink">
+            <Link href="/shelf" className="tap-target text-sm text-ink-muted hover:text-ink">
               Library →
             </Link>
           </div>

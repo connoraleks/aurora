@@ -48,10 +48,12 @@ function cellTitle(cell: HeatmapCell): string {
 
 /** A year of reading days, GitHub-style. Scrolls sideways on narrow screens. */
 export function ActivityHeatmap({ weeks }: { weeks: HeatmapCell[][] }) {
+  const readDays = weeks.flat().filter((cell) => cell.day && !cell.future).length;
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto pb-1">
-        <div className="flex w-max gap-[3px]" role="img" aria-label="Reading activity over the last year">
+      {/* Focusable so the keyboard can scroll it sideways on narrow screens. */}
+      <div className="overflow-x-auto pb-1" tabIndex={0} role="group" aria-label="Reading activity, scrolls sideways">
+        <div className="flex w-max gap-[3px]" role="img" aria-label={`Reading activity over the last year: ${readDays === 1 ? "1 day" : `${readDays} days`} with reading`}>
           {weeks.map((week) => (
             <div key={week[0].date} className="flex flex-col gap-[3px]">
               {week.map((cell) => (

@@ -48,7 +48,7 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
         title="Wishlist overlap"
         description="Everyone who's interested brings a wishlist. Books that show up on more than one rise to the top."
       />
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardHeader>
             <CardTitle>Wanted by more than one of you</CardTitle>

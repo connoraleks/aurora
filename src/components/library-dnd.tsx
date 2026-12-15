@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   addBooksToShelfAction,
   moveBooksAction,
@@ -15,6 +15,7 @@ import {
 } from "@/app/(app)/shelf/actions";
 import { dropIntent, sectionDrop, type BookcaseStatus, type DropIntent, type SectionDrop } from "@/domain/bookcase";
 import { cn } from "@/lib/cn";
+import { useDialogFocus } from "./ui/use-dialog-focus";
 
 /**
  * Drag and drop and select mode for your own Library on the website, matching the iPhone
@@ -638,9 +639,12 @@ function FinishDateDialog({
       toast(ok ? (finishedOn ? `Moved to Read in ${finishedOn.slice(0, 4)}` : "Moved to Read, date unknown") : "Couldn't save. Try again.");
       onClose();
     });
+  const dialog = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialog, true);
 
   return (
     <div
+      ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-labelledby="finish-date-title"
@@ -663,7 +667,7 @@ function FinishDateDialog({
           value={day}
           max={localToday()}
           onChange={(e) => setDay(e.target.value)}
-          autoFocus
+          data-autofocus
           className="h-11 rounded-xl border border-line bg-transparent px-3 text-base text-ink"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">

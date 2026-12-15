@@ -57,7 +57,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
         <div className="flex w-20 shrink-0 flex-col items-center gap-1.5">
           <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-20" />
           {club.myRole !== "member" && (
-            <Link href={`/books/${book.id}/cover?clubBook=${clubBook.id}`} className="text-center text-[11px] leading-tight font-medium text-ink-muted hover:text-ink">
+            <Link href={`/books/${book.id}/cover?clubBook=${clubBook.id}`} className="tap-target text-center text-[11px] leading-tight font-medium text-ink-muted hover:text-ink">
               Club cover art
             </Link>
           )}

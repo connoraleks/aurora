@@ -82,7 +82,7 @@ function Ranking({
 export function LeagueBoard({ league, viewerId }: { league: League; viewerId: string | null }) {
   const byDays = [...league.rows].sort((a, b) => a.days_rank - b.days_rank || b.pages - a.pages);
   return (
-    <div className="grid gap-6 min-[600px]:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 min-[600px]:grid-cols-2">
       <Ranking
         title="Points"
         rows={league.rows}

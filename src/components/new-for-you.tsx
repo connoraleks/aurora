@@ -21,7 +21,7 @@ export async function NewForYou() {
           New for you
         </h2>
         <span className="flex items-baseline gap-3">
-          <Link href="/notifications" className="text-sm text-ink-muted hover:text-ink">
+          <Link href="/notifications" className="tap-target text-sm text-ink-muted hover:text-ink">
             {unread.length} new{unread.length > items.length ? " · see all" : ""}
           </Link>
           <MarkAllReadButton />

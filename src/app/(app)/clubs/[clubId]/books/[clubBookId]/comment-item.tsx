@@ -57,12 +57,12 @@ function ReactionButton({ ctx, commentId, tally }: { ctx: CommentContext; commen
         type="submit"
         size="sm"
         variant="secondary"
+        // Pressed says it's yours; the name is what's on the pill ("Love 2").
         aria-pressed={tally.mine}
-        aria-label={tally.count > 0 ? `${label}, ${tally.count}${tally.mine ? ", including you" : ""}` : label}
         className={tally.mine ? "border-accent text-accent" : undefined}
       >
         {label}
-        {tally.count > 0 && <span className="ml-1.5 tabular-nums">{tally.count}</span>}
+        {tally.count > 0 && <span className="tabular-nums">&nbsp;{tally.count}</span>}
       </Button>
     </form>
   );

@@ -12,7 +12,7 @@ export default function WhatsNewPage() {
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
       <PageHeader eyebrow="Book Worms" title={<>What&apos;s <em>new</em></>} />
       {releases.map((release) => (
-        <section key={release.id} aria-labelledby={`release-${release.id}`} className="flex flex-col gap-3">
+        <section key={release.id} className="flex flex-col gap-3">
           <h2 id={`release-${release.id}`} className="text-xs font-medium tracking-[0.08em] text-ink-muted uppercase">
             {releaseLabel(release)}
           </h2>

@@ -9,9 +9,9 @@ export const tokens = {
     light: {
       bg: "#f5f0e8", surface: "rgba(255,253,249,0.72)", surfaceRaised: "#fffdf9", surfaceSunken: "rgba(33,29,24,0.06)", line: "rgba(33,29,24,0.1)", lineStrong: "rgba(33,29,24,0.2)",
       primary: "#211d18", primaryInk: "#f7f3ec",
-      ink: "#211d18", inkMuted: "#6b6156", inkFaint: "#776d62",
-      accent: "#b4532a", accentHover: "#9a4522", accentInk: "#fffaf5", accentSoft: "#f6e4d9",
-      success: "#2f7a4f", warning: "#a2630f", danger: "#b42318", focus: "#7b5ea7",
+      ink: "#211d18", inkMuted: "#5f564c", inkFaint: "#6c6359",
+      accent: "#a24b26", accentHover: "#8a3f1f", accentInk: "#fffaf5", accentSoft: "#f6e4d9",
+      success: "#2b7149", warning: "#8f580d", danger: "#b42318", focus: "#7b5ea7",
     },
     // Night (default): near-black, glass panels, cream pill buttons.
     dark: {

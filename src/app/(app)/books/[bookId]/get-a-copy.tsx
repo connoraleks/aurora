@@ -33,7 +33,6 @@ function StoreRow({ link }: { link: CopyLink }) {
         target="_blank"
         rel="noopener noreferrer"
         className="group flex items-center gap-3 py-2.5"
-        aria-label={`${link.name}: ${link.detail}. ${link.tagLabel}. Opens in a new tab.`}
       >
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-sunken text-sm font-bold text-ink">
           {link.monogram}
@@ -48,6 +47,7 @@ function StoreRow({ link }: { link: CopyLink }) {
         <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M8 16 16 8M9 8h7v7" />
         </svg>
+        <span className="sr-only">Opens in a new tab</span>
       </a>
     </li>
   );

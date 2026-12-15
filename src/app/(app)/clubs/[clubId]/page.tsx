@@ -27,7 +27,7 @@ import { InvitePanel } from "./invite-panel";
 import { RsvpButtons, rsvpCounts } from "./meetings/rsvp-buttons";
 
 const menuItem =
-  "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none";
+  "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:-outline-offset-2";
 
 export const metadata: Metadata = { title: "Club" };
 
@@ -163,7 +163,6 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                       <ButtonLink
                         href={`/clubs/${club.id}/books/${current.id}`}
                         size="sm"
-                        aria-label={unread[current.id] ? `Discussion, ${unread[current.id]} new` : undefined}
                       >
                         Discussion
                         {unread[current.id] ? <NewCount n={unread[current.id]} /> : null}
@@ -228,7 +227,6 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                       href={`/clubs/${club.id}/books/${cb.id}`}
                       size="sm"
                       variant={unread[cb.id] ? "secondary" : "ghost"}
-                      aria-label={unread[cb.id] ? `Discussion, ${unread[cb.id]} new` : undefined}
                     >
                       Discussion
                       {unread[cb.id] ? <NewCount n={unread[cb.id]} /> : null}
@@ -399,7 +397,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           <span className="text-base text-ink-faint tabular-nums">4</span>
           People
         </h2>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Leaderboard</CardTitle>
@@ -413,7 +411,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         <Card>
           <CardHeader>
             <CardTitle>Members</CardTitle>
-            <Link href={`/clubs/${club.id}/settings`} className="text-sm text-ink-muted hover:text-ink">
+            <Link href={`/clubs/${club.id}/settings`} className="tap-target text-sm text-ink-muted hover:text-ink">
               {isAdmin ? "Manage" : "Settings"}
             </Link>
           </CardHeader>
@@ -466,7 +464,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
 /** "3 new" on a Discussion button: unread comments and replies in that book's discussion. */
 function NewCount({ n }: { n: number }) {
   return (
-    <span aria-hidden className="ml-1.5 rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold leading-4 text-bg tabular-nums">
+    // Read out as part of the button: "Discussion 2 new".
+    <span className="ml-1.5 rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold leading-4 text-bg tabular-nums">
       {n > 99 ? "99+" : n} new
     </span>
   );
