@@ -31,9 +31,11 @@ them in step.
 ## Where it shows
 
 - **Web:** bell in the header with the unread count, `/notifications`, "New for you" at the
-  top of Home, a dot on Clubs and Friends in the nav, Settings → Notifications.
-- **iPhone:** the same card on Home, a bell beside the account photo, the list, badge counts on
-  the Clubs and Friends tabs and the app icon, push notifications, Settings → Notifications.
+  top of Home, a dot on Social in the nav and a count on Clubs and Friends in its switch,
+  Settings → Notifications.
+- **iPhone:** the same card on Home, a bell at the top of Home, the list, a badge count on
+  the Social tab (clubs plus friends), a count on Clubs and Friends in its switch and on the
+  app icon, push notifications, Settings → Notifications.
 - Opening a discussion, a club or the friends page marks what's about it read
   (`mark_notifications_read_for`).
 

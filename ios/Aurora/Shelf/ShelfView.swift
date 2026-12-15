@@ -405,7 +405,6 @@ struct ShelfView: View {
 
     @ToolbarContentBuilder
     private var libraryToolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) { AccountMenu() }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if mode == .books {
                 if selectedShelf != nil {

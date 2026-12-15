@@ -299,7 +299,11 @@ enum ShowcaseFixtures {
                 "meeting_starts_at": iso(meetingDate),
                 "round_id": NSNull(), "round_status": NSNull(), "nominations": 0,
             ] as [String: Any]]
-        case "notification_badges": return [String: Any]()
+        case "notification_badges":
+            // `-showcaseBadges`: something new in the club and from a friend, to shoot the
+            // Social tab's badge and the counts on its switch.
+            guard ProcessInfo.processInfo.arguments.contains("-showcaseBadges") else { return [String: Any]() }
+            return ["unread": 5, "friends": 2, "clubs": [s(club): 3]] as [String: Any]
         case "sync_achievements", "achievement_feed", "club_wishlist_overlap", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
         case "discussion_summary":
             return [["visible_count": 5, "locked_count": 4, "viewer_percent": 42, "next_locked_percent": 51]]
@@ -549,6 +553,10 @@ enum ShowcaseFixtures {
         case "book-finished": return .notification("books/\(s(pines))")
         case "book-new": return .notification("books/\(s(tide))")
         case "library": return .shelf
+        // The Social tab on each half, and the You tab.
+        case "social": return .clubs
+        case "friends": return .friends
+        case "you": return .you
         case "club": return .notification("clubs/\(s(club))")
         case "discussion": return .notification("clubs/\(s(club))/books/\(s(cbLantern))")
         case "profile": return .notification("people/samlee")

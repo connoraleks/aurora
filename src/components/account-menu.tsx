@@ -2,41 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { Avatar } from "@/components/ui/avatar";
 import { buttonClasses } from "@/components/ui/button";
 
 const itemClass =
   "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none";
 
 /**
- * The header's account button: your photo opens your profile straight away. Settings,
- * password and sign out live in the Account menu on your profile (AccountOptionsMenu).
- * Matches the iPhone app, where the photo opens your profile in a sheet.
- */
-export function AccountMenu({
-  displayName,
-  username,
-  avatarUrl,
-}: {
-  displayName: string;
-  username: string;
-  avatarUrl: string | null;
-}) {
-  return (
-    <Link
-      href={`/people/${username}`}
-      className="flex items-center rounded-full p-0.5 hover:ring-2 hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:outline-none"
-      title="Your profile"
-    >
-      <Avatar name={displayName} src={avatarUrl} size="sm" />
-      <span className="sr-only">Your profile</span>
-    </Link>
-  );
-}
-
-/**
- * The gear button on your own profile: settings (profile included), password, what's new and
- * sign out. Same items as the iPhone profile's gear menu.
+ * The gear button on your own profile (the You tab): settings (profile included), password,
+ * what's new and sign out. Same items as the gear menu on the iPhone app's You tab.
  */
 export function AccountOptionsMenu({ email }: { email: string | null }) {
   const [open, setOpen] = useState(false);

@@ -2,7 +2,7 @@ import AuthenticationServices
 import PhotosUI
 import SwiftUI
 
-/// Lets any view reach the API without threading it through (used by `AccountMenu`).
+/// Lets any view reach the API without threading it through.
 private struct AuroraAPIKey: EnvironmentKey {
     static let defaultValue: AuroraAPI? = nil
 }

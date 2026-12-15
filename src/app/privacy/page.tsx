@@ -116,7 +116,7 @@ export default function PrivacyPage() {
 
       <Section title="Deleting your account">
         Go to <Link href="/settings#account" className="underline underline-offset-4">Settings → Account</Link> and
-        choose Delete account (in the iPhone app: your photo → Settings → Delete account). Your profile, library and
+        choose Delete account (in the iPhone app: You → the gear → Settings → Delete account). Your profile, library and
         progress are removed, and comments you left in clubs are no longer linked to you. You can also ask us to do
         it by email.
       </Section>

@@ -201,8 +201,8 @@ struct HomeView: View {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20)).lineLimit(1)
             Spacer()
+            // Your profile and account are the You tab now, so there's no photo button here.
             NotificationBell { path.append(HomeRoute.notifications) }
-            AccountMenu(size: 42)
         }
         .frame(height: 42)
         .foregroundStyle(Theme.ink)
@@ -283,7 +283,7 @@ struct HomeView: View {
         .glassPanel()
     }
 
-    /// Your clubs as the same cards the Clubs tab shows: the current read, your place next to
+    /// Your clubs as the same cards Social's Clubs half shows: the current read, your place next to
     /// the club's, new comments, and a button straight to the discussion or the vote.
     private func yourClubs(_ clubs: [ClubSummary]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -366,7 +366,7 @@ struct HomeView: View {
 
     private func go(to destination: AppNotification.Destination) {
         switch destination {
-        // Club screens open under the Clubs tab, so the tab bar shows where you are.
+        // Club screens open under the Social tab, so the tab bar shows where you are.
         case .club(let route): links.pending = .club(route)
         case .person(let username): path.append(PersonRoute(username: username))
         case .book(let bookId):
@@ -651,187 +651,6 @@ struct ThisWeekCard: View {
         }
         .glassPanel()
     }
-}
-
-/// The account button (your photo, top of Home and Library). Tapping it opens your own
-/// profile straight away; settings, password and sign out sit in the profile's gear menu.
-struct AccountMenu: View {
-    /// 42pt on Home, the App Store's account button size; 30pt in toolbars.
-    var size: CGFloat = 30
-    @Environment(ShelfModel.self) private var shelf: ShelfModel?
-    @Environment(\.auroraAPI) private var api
-    @State private var showsSheet = false
-
-    var body: some View {
-        Button {
-            // Start the fetch before the sheet slides up (presenting it keeps the main thread busy).
-            if let api, let username = shelf?.username { PersonPageCache.prefetch(username, api: api) }
-            showsSheet = true
-        } label: {
-            AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: size)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Your profile")
-        .sheet(isPresented: $showsSheet) { AccountSheet() }
-        // Your profile, fetched ahead once your books are in, so the photo button opens it
-        // without a spinner.
-        .task(id: shelf?.settledVersion) {
-            guard let api, let username = shelf?.username, (shelf?.settledVersion ?? 0) > 0 else { return }
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
-            PersonPageCache.prefetch(username, api: api)
-        }
-    }
-}
-
-/// Small round photo, or the first letter of your name, for the account button.
-struct AccountAvatar: View {
-    let url: String?
-    let name: String
-    var size: CGFloat = 30
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Theme.accentSoft)
-            if let initial = name.first {
-                Text(String(initial).uppercased())
-                    .font(Theme.displayFixed(size * 0.48))
-                    .foregroundStyle(Theme.accent)
-            } else {
-                Image(systemName: "person.fill")
-                    .font(.system(size: size * 0.45))
-                    .foregroundStyle(Theme.accent)
-            }
-            if let url, let parsed = URL(string: url) {
-                AsyncImage(url: parsed) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.clear
-                }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(Theme.line, lineWidth: 1))
-    }
-}
-
-/// Your profile in a full-height sheet, opened by the photo button. Its gear menu holds the
-/// account actions: settings, password, what's new, the website and sign out.
-struct AccountSheet: View {
-    @Environment(AuthModel.self) private var auth
-    @Environment(\.auroraAPI) private var api
-    @Environment(ShelfModel.self) private var shelf: ShelfModel?
-    @Environment(\.dismiss) private var dismiss
-    @State private var showsSettings = false
-    @State private var showsPassword = false
-    @State private var showsWhatsNew = false
-    @State private var confirmSignOut = false
-    @Environment(DeepLinks.self) private var links
-
-    private var email: String? {
-        if case .signedIn(_, let email) = auth.state { return email }
-        return nil
-    }
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if let api, let username = shelf?.username {
-                    PersonView(api: api, username: username, showsEditButton: false)
-                        // A new username (saved in Settings) loads the page afresh.
-                        .id(username)
-                } else {
-                    // Profile not loaded yet (or no connection): the account actions alone.
-                    List {
-                        Section { Text(email ?? "Your account").foregroundStyle(Theme.inkMuted) }
-                        Section {
-                            Button { showsPassword = true } label: {
-                                Label(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key").foregroundStyle(Theme.ink)
-                            }
-                            Button(role: .destructive) { confirmSignOut = true } label: {
-                                Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                            }
-                        }
-                    }
-                    .navigationTitle("Account")
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Done") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) { accountOptions }
-            }
-            .navigationDestination(isPresented: $showsWhatsNew) { WhatsNewListView() }
-            .modifier(ProfileLinks(api: api))
-            .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) {
-                    dismiss()
-                    Task { await auth.signOut() }
-                }
-            }
-        }
-        // The profile is pushed in place, never a second sheet on top: that laid the profile
-        // out under its own top edge on the iPhone Duo.
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .followsAppTheme()
-        .sheet(isPresented: $showsSettings, onDismiss: {
-            // A new photo or name shows on the account button straight away.
-            Task { await shelf?.load(force: true) }
-        }) {
-            if let api { SettingsView(api: api) }
-        }
-        .sheet(isPresented: $showsPassword) { SetPasswordView() }
-        // A "What's new" button was tapped: get out of the way so the app can go there.
-        .onChange(of: links.pending) { _, route in
-            if route != nil { showsSettings = false; dismiss() }
-        }
-    }
-
-    /// The gear menu: everything the old account sheet had.
-    private var accountOptions: some View {
-        Menu {
-            if let email {
-                // Label and address on lines of their own: run together, a long address
-                // wrapped and hyphenated mid-word.
-                Button {} label: {
-                    Text("Signed in as")
-                    Text(email)
-                }
-                .disabled(true)
-            }
-            if api != nil {
-                // One entry: Settings opens with your profile (name, photo, bio) at the top.
-                Button { showsSettings = true } label: {
-                    Text("Settings")
-                    Text("Profile, appearance, privacy")
-                    Image(systemName: "gearshape")
-                }
-            }
-            Button(auth.hasPassword ? "Change password" : "Set a password", systemImage: "key") { showsPassword = true }
-            if api != nil {
-                Button("What's new", systemImage: "sparkles") { showsWhatsNew = true }
-            }
-            Link(destination: AppConfig.webURL) {
-                Label("Open Book Worms on the web", systemImage: "safari")
-            }
-            Section {
-                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
-            }
-        } label: {
-            Image(systemName: "gearshape").foregroundStyle(Theme.ink)
-        }
-        .accessibilityLabel("Account and settings")
-    }
-
-    /// Books, clubs and people linked from the profile open in this sheet too.
-    private struct ProfileLinks: ViewModifier {
-        let api: AuroraAPI?
-        func body(content: Content) -> some View {
-            if let api { content.socialDestinations(api: api) } else { content }
-        }
-    }
-
 }
 
 /// Home's cheers, one line per thing cheered: "Priya and Ana cheered your progress in The
