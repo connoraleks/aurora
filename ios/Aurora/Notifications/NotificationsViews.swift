@@ -199,6 +199,7 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
 /// Asks once, in context, before the system prompt.
 struct PushPromptCard: View {
     @AppStorage("aurora.push.promptDismissed") private var dismissed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var push = PushRegistration.shared
 
     var body: some View {
@@ -210,11 +211,12 @@ struct PushPromptCard: View {
                 Text("Club posts never include anything past where you are.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
-                HStack {
+                // At the largest text sizes the two pills side by side squeeze into circles and cut the label.
+                AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout())) {
                     Button("Turn on notifications") { Task { await push.request() } }
-                        .buttonStyle(.pill)
+                        .buttonStyle(PillButtonStyle(fullWidth: typeSize.isAccessibilitySize))
                     Button("Not now") { dismissed = true }
-                        .buttonStyle(.pillSecondary)
+                        .buttonStyle(PillButtonStyle(kind: .secondary, fullWidth: typeSize.isAccessibilitySize))
                 }
             }
             // Full width with the usual padding, like New for you right under it; it used to
