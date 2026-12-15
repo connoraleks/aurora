@@ -1,13 +1,14 @@
 import "server-only";
 
 import { parseAudibleCatalog, parseAudnexusChapters, type AudibleCandidate, type AudibleChapters } from "@/domain/audible";
+import { catalogUserAgent } from "@/lib/open-library";
 
 const TIMEOUT_MS = 8000;
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { Accept: "application/json", "User-Agent": "Aurora/0.1 (book club app)" },
+    headers: { Accept: "application/json", "User-Agent": catalogUserAgent() },
     next: { revalidate: 86_400 },
   });
   if (!res.ok) throw new Error(`${new URL(url).host} responded ${res.status}`);

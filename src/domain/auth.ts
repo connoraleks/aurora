@@ -24,6 +24,27 @@ export function hasPassword(metadata: Record<string, unknown> | null | undefined
   return metadata?.has_password === true;
 }
 
+export type SignInMethod = "password" | "code";
+
+/**
+ * Asks which sign-in an email uses, trying once more if the first lookup fails. Null means both
+ * tries failed: the caller shows an error instead of guessing "code", which would email a code
+ * to someone who has a password and leave them wondering where the password box went.
+ */
+export async function lookUpSignInMethod(
+  lookup: () => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<SignInMethod | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { data, error } = await lookup();
+      if (!error) return data === "password" ? "password" : "code";
+    } catch {
+      // A thrown network failure counts the same as an error result.
+    }
+  }
+  return null;
+}
+
 /** Which sign-in providers the Supabase project has switched on (GET /auth/v1/settings). */
 export interface AuthProviders {
   apple: boolean;

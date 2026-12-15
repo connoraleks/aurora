@@ -9,12 +9,14 @@ struct SectionCard<Trailing: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
+            // At accessibility sizes the header action goes under the title ("Choose a book"
+            // was squeezed beside it and broke mid-word).
+            SectionHeaderRow {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(Theme.display(22)).foregroundStyle(Theme.ink)
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkFaint) }
                 }
-                Spacer(minLength: 8)
+            } trailing: {
                 trailing()
             }
             content()
@@ -57,6 +59,9 @@ struct SmallPillStyle: ButtonStyle {
         configuration.label
             .font(.footnote.weight(.semibold))
             .lineLimit(1)
+            // Small pills sit in rows; past the second accessibility size one pill ("Discussion
+            // 2 new") was wider than the screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .foregroundStyle(selected ? Theme.primaryInk : destructive ? Theme.danger : Theme.ink)
@@ -92,6 +97,8 @@ struct TagBadge: View {
             .padding(.vertical, 3)
             .foregroundStyle(accent ? Theme.accent : Theme.inkMuted)
             .background(Capsule().fill(accent ? Theme.accentSoft : Theme.surfaceSunken))
+            // A label, not reading text: stops growing at the first accessibility size.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 
@@ -101,22 +108,30 @@ struct PersonRowView<Actions: View>: View {
     /// Shows the green "reading now" ring.
     var reading: Bool = false
     @ViewBuilder var actions: () -> Actions
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
+        // At accessibility sizes the actions (badges, buttons) go under the name, which then
+        // gets the full width instead of being cut to "John…".
+        let ax = typeSize.isAccessibilitySize
+        AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
             NavigationLink(value: PersonRoute(username: person.username)) {
                 HStack(spacing: 12) {
                     PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-                        Text("@\(person.username)").font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                        Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(ax ? 3 : 1)
+                        Text("@\(person.username)").font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(ax ? 2 : 1)
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            actions()
+            if ax {
+                HStack(spacing: 8) { actions() }
+            } else {
+                actions()
+            }
         }
         .padding(.vertical, 8)
     }
@@ -349,8 +364,11 @@ struct CheerBar: View {
                         if c.count > 0 { Text("\(c.count)").font(.caption.monospacedDigit()) }
                     }
                     .font(.subheadline)
+                    // Stops growing at the first accessibility size, and the capsule grows with
+                    // the emoji instead of cutting it off (a fixed 28pt did at AX sizes).
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .padding(.horizontal, 9)
-                    .frame(height: 28)
+                    .frame(minHeight: 28)
                     .foregroundStyle(c.mine ? Theme.ink : Theme.inkMuted)
                     .background(Capsule().fill(c.mine ? Theme.accentSoft : Color.clear))
                     .overlay(Capsule().strokeBorder(c.mine ? Theme.accent : Theme.line, lineWidth: 1))

@@ -37,13 +37,20 @@ struct CurlLighting: Equatable {
 
     init(theme: ReaderTheme) {
         if theme.isDark {
-            // No light added at all: any sheen or lifted grey reads as a glow on black. The
-            // turning page shows by its print showing through and the bend's shading.
+            // No sheen: any highlight reads as a glow on black. The back of the turning page
+            // gets a faint paper tone, or on a pure black page it couldn't be seen at all;
+            // the shader fades it out as the page lifts and lands, so a page at rest (and
+            // the page it lands as) stays exactly as drawn.
             sheen = 0
             shade = 0.5
-            backLift = 0
+            backLift = 0.08
             shadow = 0.6
             seeThrough = 0.16
+            #if DEBUG
+            // `-curlBackLift 0.12` tries another strength (`-curlBackLift 0.0001`: none).
+            let tried = UserDefaults.standard.float(forKey: "curlBackLift")
+            if tried > 0 { backLift = tried }
+            #endif
         } else {
             sheen = 0.16
             shade = 0.35
@@ -257,7 +264,8 @@ final class PageCurlView: MTKView {
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<CurlUniforms>.stride, index: 1)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<CurlUniforms>.stride, index: 0)
         var quads: [(MTLTexture, CGRect, Float)] = [(scene.under.texture, scene.under.rect, 1)]
-        if let still = scene.still { quads.append((still.texture, still.rect, 0)) }
+        // A spread's facing page is shadowed too, once the turning page comes over onto it.
+        if let still = scene.still { quads.append((still.texture, still.rect, 1)) }
         for (texture, rect, shadowed) in quads {
             var params = QuadParams(
                 rect: SIMD4(Float(rect.minX), Float(rect.minY), Float(rect.width), Float(rect.height)),

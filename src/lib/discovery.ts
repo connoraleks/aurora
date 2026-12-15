@@ -47,6 +47,7 @@ import {
   titleList,
   type SubjectProfile,
 } from "@/domain/similar";
+import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { loadPicks, schedulePicks } from "@/lib/picks";
 
@@ -270,7 +271,7 @@ async function genresFor(
     : `title:"${book.title.replace(/"/g, "")}"${book.authors[0] ? ` author:"${book.authors[0].replace(/"/g, "")}"` : ""}`;
   const json = await getJson(searchUrl(q, { limit: 1, fields: "key,subject" }));
   const subjects = genresFromSubjects((json as { docs?: { subject?: unknown }[] }).docs?.[0]?.subject);
-  if (book.id) await supabase.rpc("set_book_subjects", { p_book: book.id, p_subjects: subjects });
+  if (book.id) await saveToCatalog("set_book_subjects", { p_book: book.id, p_subjects: subjects });
   return subjects;
 }
 

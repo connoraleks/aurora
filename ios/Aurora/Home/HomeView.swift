@@ -277,7 +277,7 @@ struct HomeView: View {
     private var brandBar: some View {
         HStack(spacing: 8) {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
-            Text("Book Worms").font(Theme.display(20)).lineLimit(1)
+            Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).lineLimit(1)
             Spacer()
             NotificationBell { path.append(HomeRoute.notifications) }
             AccountMenu(size: 42)
@@ -297,7 +297,7 @@ struct HomeView: View {
             (Text("\(when.greeting), ") + Text("\(shelf.firstName).").italic().fontWeight(.regular))
                 .font(Theme.display(40))
                 .foregroundStyle(Theme.ink)
-                .lineLimit(2)
+                .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 .minimumScaleFactor(0.7)
             // Today's goal only: the streak, the yearly goal and the week's pages are all on the
             // This week card just below, so they aren't repeated here.
@@ -306,6 +306,7 @@ struct HomeView: View {
                     RingStackView(rings: rings, size: 22, lineWidth: 3)
                     Chip(text: "\(today.caption) today")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !cheers.isEmpty { cheersList }
         }
@@ -372,13 +373,14 @@ struct HomeView: View {
     /// the club's, new comments, and a button straight to the discussion or the vote.
     private func yourClubs(_ clubs: [ClubSummary]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            SectionHeaderRow {
                 Text("Your clubs").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                Spacer()
+            } trailing: {
                 if clubs.count > HomeLayout.clubCards {
                     Button("See all \(clubs.count)") { links.pending = .clubs }
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.accent)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
             }
             ForEach(clubs.prefix(HomeLayout.clubCards)) { club in
@@ -430,6 +432,8 @@ struct HomeView: View {
                                         .font(.footnote)
                                         .foregroundStyle(Theme.inkMuted)
                                         .lineLimit(2)
+                                        // A 110pt column: past xxxLarge even "Of Mice" was cut to "Of Mic…".
+                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                         .frame(width: 110, alignment: .leading)
                                 }
                             }
@@ -607,25 +611,39 @@ struct ContinueReadingCard: View {
                 Spacer(minLength: 0)
                 progress
             } else {
-                HStack(alignment: .top, spacing: 18) {
+                // At accessibility sizes the cover goes above the title, which otherwise had a
+                // column so narrow it broke "Dracula" mid-word.
+                AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))) {
                     cover(width: 96)
                     titleBlock
                 }
                 progress
             }
-            HStack(spacing: 10) {
-                // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
-                // "Conti…" and "Log pro…"). The percent is already shown above the bar.
-                ViewThatFits(in: .horizontal) {
-                    actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded(.down)))%", logTitle: "Log progress")
-                    actionButtons(continueTitle: "Continue", logTitle: "Log progress")
-                    actionButtons(continueTitle: "Continue", logTitle: "Log")
+            if typeSize.isAccessibilitySize {
+                // One full-width button per line, so neither is cut down to "Log".
+                VStack(spacing: 10) {
+                    if let local {
+                        Button { onRead(local) } label: { Label("Continue", systemImage: "play.fill") }
+                            .buttonStyle(PillButtonStyle(fullWidth: true))
+                    }
+                    Button("Log progress", action: onLog)
+                        .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary, fullWidth: true))
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.inkFaint)
-                    .accessibilityHidden(true)
+            } else {
+                HStack(spacing: 10) {
+                    // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
+                    // "Conti…" and "Log pro…"). The percent is already shown above the bar.
+                    ViewThatFits(in: .horizontal) {
+                        actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded(.down)))%", logTitle: "Log progress")
+                        actionButtons(continueTitle: "Continue", logTitle: "Log progress")
+                        actionButtons(continueTitle: "Continue", logTitle: "Log")
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.inkFaint)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
@@ -666,15 +684,19 @@ struct ContinueReadingCard: View {
 
     private var progress: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            // At accessibility sizes the time left goes under the percent and wraps,
+            // instead of being cut to "223 pages le…".
+            let ax = typeSize.isAccessibilitySize
+            AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
-                Spacer()
+                if !ax { Spacer() }
                 if let estimate {
                     Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .lineLimit(ax ? 4 : 1)
+                        .minimumScaleFactor(ax ? 1 : 0.8)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .font(.footnote)
             .foregroundStyle(Theme.inkMuted)
             AuroraProgressBar(fraction: entry.progressPercent / 100)
@@ -783,11 +805,12 @@ struct ThisWeekCard: View {
 
     private var week: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
+            SectionHeaderRow {
                 Text("This week").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                Spacer()
+            } trailing: {
                 Text(DateFormatting.amount(pages: stats.thisWeek.pages, seconds: stats.thisWeek.seconds))
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             if showsLink {
                 HStack(spacing: 4) {
@@ -796,6 +819,7 @@ struct ThisWeekCard: View {
                 }
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.accent)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
             Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.footnote).foregroundStyle(Theme.inkMuted)
             WeekBars(days: stats.lastSevenDays, today: stats.today)

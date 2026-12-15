@@ -8,6 +8,7 @@ struct ClubView: View {
     let clubId: UUID
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @Environment(ShelfModel.self) private var shelf
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var club: AuroraAPI.ClubDetail?
     @State private var progress: [MemberProgress] = []
     @State private var race: [RaceRow] = []
@@ -176,7 +177,12 @@ struct ClubView: View {
                         }
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.inkMuted)
+                        .multilineTextAlignment(.leading)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     }
+                    // A Menu asks for all the width it is offered; at its own size it can sit
+                    // beside the heading.
+                    .fixedSize()
                     .accessibilityLabel("Choose a book: add one up next, or replace the current book")
                 } else {
                     CardAction("Choose a book") { choose("current") }
@@ -242,7 +248,8 @@ struct ClubView: View {
 
     private func currentBook(_ current: ClubBook, club: AuroraAPI.ClubDetail) -> some View {
         let mine = shelf.entry(bookId: current.bookId)
-        return HStack(alignment: .top, spacing: 16) {
+        // At accessibility sizes the cover goes above the title and buttons.
+        return AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))) {
             BookCoverView(title: current.book.title, author: current.book.authors.first, url: current.book.coverURL, width: 84)
             VStack(alignment: .leading, spacing: 6) {
                 Text(current.book.title).font(Theme.display(22)).foregroundStyle(Theme.ink).lineLimit(3)
@@ -287,14 +294,29 @@ struct ClubView: View {
                 Text("Nobody has logged progress yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
             } else {
                 ForEach(progress.sorted { $0.progressPercent > $1.progressPercent }) { p in
-                    HStack(spacing: 12) {
-                        Text(p.userId == me ? "You" : club.name(of: p.userId))
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .frame(width: 96, alignment: .leading)
-                        AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
-                        Text(p.label).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint).frame(minWidth: 52, alignment: .trailing)
+                    let name = Text(p.userId == me ? "You" : club.name(of: p.userId))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.ink)
+                    let label = Text(p.label).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
+                    if typeSize.isAccessibilitySize {
+                        // Name and percent on one line, the bar under them: a 96pt name column
+                        // can't hold a name at these sizes.
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline) {
+                                name.lineLimit(2)
+                                Spacer(minLength: 8)
+                                label
+                            }
+                            AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
+                        }
+                    } else {
+                        HStack(spacing: 12) {
+                            name
+                                .lineLimit(1)
+                                .frame(width: 96, alignment: .leading)
+                            AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
+                            label.frame(minWidth: 52, alignment: .trailing)
+                        }
                     }
                 }
             }
@@ -378,12 +400,13 @@ struct ClubView: View {
                 }
                 if showsVoteRow {
                     NavigationLink(value: ClubRoute.vote(club.id)) {
-                        HStack {
+                        // The pill goes under the words at accessibility sizes.
+                        SectionHeaderRow(alignment: .center) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Next book vote").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                                 Text(roundStatus).font(.caption).foregroundStyle(Theme.inkMuted)
                             }
-                            Spacer()
+                        } trailing: {
                             Text(openRound == nil ? "View" : openRound?.status == "voting" ? "Vote" : "Nominate")
                                 .font(.footnote.weight(.semibold))
                                 .padding(.horizontal, 14)
@@ -391,18 +414,20 @@ struct ClubView: View {
                                 .foregroundStyle(openRound == nil ? Theme.ink : Theme.primaryInk)
                                 .background(Capsule().fill(openRound == nil ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.primary)))
                                 .overlay { if openRound == nil { Capsule().stroke(Theme.line) } }
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
                 NavigationLink(value: ClubRoute.wishlists(club.id)) {
-                    HStack {
+                    SectionHeaderRow(alignment: .center) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Wishlist overlap").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                            Text(overlapStatus).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
+                            Text(overlapStatus).font(.caption).foregroundStyle(Theme.inkMuted)
+                                .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                         }
-                        Spacer()
+                    } trailing: {
                         Text(wishlists.contains { $0.userId == me } ? "See overlap" : "Bring yours")
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 14)
@@ -410,6 +435,7 @@ struct ClubView: View {
                             .foregroundStyle(Theme.ink)
                             .background(Capsule().fill(Theme.surface))
                             .overlay { Capsule().stroke(Theme.line) }
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     }
                     .contentShape(Rectangle())
                 }
@@ -458,9 +484,9 @@ struct ClubView: View {
                     }
                     RowDivider()
                 }
-                HStack {
+                SectionHeaderRow(alignment: .center) {
                     Text("Members · \(club.members.count)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-                    Spacer()
+                } trailing: {
                     Button(club.myRole.isAdmin ? "Manage" : "Settings") { showsSettings = true }
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.accent)

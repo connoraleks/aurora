@@ -22,7 +22,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 8) {
                     Circle().fill(Theme.aurora).frame(width: 18, height: 18)
-                    Text("Book Worms").font(Theme.display(20))
+                    Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge))
                 }
                 .foregroundStyle(Theme.ink)
                 .padding(.bottom, 12)

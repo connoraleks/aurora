@@ -23,7 +23,7 @@ struct CurlUniforms {
     float direction;     // +1, or -1 when mirrored
     float seeThrough;    // > 0: the back is blank paper showing the front through it this much
     float shade;         // how much the bend darkens as it turns from the light
-    float backLift;      // added to the back of the sheet (lifts it off a black page)
+    float backLift;      // paper tone added to the back of the sheet while it turns
     float shadow;        // the shadow the turning page casts on the page beneath
     float shadowWidth;   // points
 };
@@ -31,7 +31,7 @@ struct CurlUniforms {
 // Matches `QuadParams` in PageCurlView.swift.
 struct QuadParams {
     float4 rect;         // screen points: x, y, width, height
-    float4 options;      // x = 1: this is the page beneath the turn, with its shadow
+    float4 options;      // x = 1: the turning page's shadow falls on this page
 };
 
 struct SheetOut {
@@ -47,6 +47,32 @@ struct QuadOut {
     float2 sheet;        // the point in sheet space, for the shadow
     float shadowed;
 };
+
+// The shadow of the turned-over part of the sheet on a flat point beneath it: on the sheet's
+// own flat part, and on a spread's facing page once the sheet is past the spine. `p` is the
+// point in sheet space and `s` how far it is past the axis (it lies flat: s <= 0).
+//
+// The turned-over part is the sheet folded back over the bend, so the point of the sheet
+// that would lie right above `p` is `p` pushed out by the same fold. If that point is on the
+// sheet, `p` is covered; if not, how far it is off the sheet is how far `p` is from the
+// turned-over part's edge, and the shadow falls off with that.
+static float flapShadow(float2 p, float s, constant CurlUniforms &u) {
+    float r = max(u.radius, 0.001);
+    float2 n = u.normal;
+    float2 above = p + n * (M_PI_F * r - 2.0 * s);
+    float2 off = max(float2(0.0), max(-above, above - u.sheetSize));
+    // How much of the sheet has turned over, at its widest: a sliver casts a sliver of
+    // shadow, close in, and it widens and deepens as more of the page comes over.
+    float2 a = u.axisPoint;
+    float2 size = u.sheetSize;
+    float farthest = max(max(dot(-a, n), dot(float2(size.x, 0.0) - a, n)),
+                         max(dot(float2(0.0, size.y) - a, n), dot(size - a, n)));
+    float turned = max(farthest - M_PI_F * r, 0.0);
+    float reach = min(u.shadowWidth * 0.7, 2.0 + 0.4 * turned);
+    float strength = 0.8 * u.shadow * exp(-length(off) / reach) * smoothstep(0.0, 40.0, turned);
+    // Fades in as the page lifts, so a page at rest casts none.
+    return strength * clamp(u.radius / 12.0, 0.0, 1.0);
+}
 
 static float4 toClip(float2 screen, float depth, float2 viewSize) {
     return float4(screen.x / viewSize.x * 2.0 - 1.0, 1.0 - screen.y / viewSize.y * 2.0, depth, 1.0);
@@ -113,13 +139,20 @@ fragment float4 sheetFragment(SheetOut in [[stage_in]],
     } else {
         color = back.sample(pages, backUV);
     }
+    // A paper tone on the back, so the turning page can be told from a black page beneath
+    // it. It comes and goes with the bend, so a page at rest is exactly as drawn.
+    if (!isFront) color.rgb += u.backLift * clamp(u.radius / 12.0, 0.0, 1.0);
 
     // Light from the top left, in front of the page. A flat page is exactly as drawn; the
     // bend darkens as it turns away from the light. Multiplying keeps a black page black.
     float3 light = normalize(float3(-0.35, -0.45, 1.0));
     float lit = clamp(max(dot(n, light), 0.0) / light.z, 0.0, 1.0);
     float3 rgb = color.rgb * mix(1.0, lit, u.shade);
-    if (!isFront) rgb += u.backLift;
+
+    // The part still lying flat, under the edge of the part that has turned over.
+    float2 p = in.uv * u.sheetSize;
+    float s = dot(p - u.axisPoint, u.normal);
+    if (isFront && s <= 0.0) rgb *= 1.0 - flapShadow(p, s, u);
 
     // A soft sheen along the bend, strongest where the page leans 45° towards the light,
     // none where it lies flat.
@@ -149,13 +182,17 @@ fragment float4 quadFragment(QuadOut in [[stage_in]],
     constexpr sampler pages(filter::linear, address::clamp_to_edge);
     float4 color = page.sample(pages, in.uv);
     if (in.shadowed > 0.5) {
-        // The turning page's shadow, falling off from the bend.
-        float s = dot(in.sheet - u.axisPoint, u.normal) - u.radius;
+        float past = dot(in.sheet - u.axisPoint, u.normal);
+        float s = past - u.radius;
         if (s > 0.0) {
+            // The turning page's shadow, falling off from the bend.
             float strength = u.shadow * exp(-s / max(u.shadowWidth, 1.0));
             // Fades in as the page lifts, so a page at rest casts none.
             strength *= clamp(u.radius / 12.0, 0.0, 1.0);
             color.rgb *= 1.0 - strength;
+        } else if (past <= 0.0) {
+            // A spread's facing page, under the page coming over onto it.
+            color.rgb *= 1.0 - flapShadow(in.sheet, past, u);
         }
     }
     return float4(color.rgb, 1.0);

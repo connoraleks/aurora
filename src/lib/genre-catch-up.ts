@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { genreLookupQueries, genresFromSubjects } from "@/domain/genres";
 import { inBackground, openLibraryJson } from "@/lib/open-library";
+import { saveToCatalog } from "@/lib/catalog-writes";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -10,8 +11,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * normally looked up the first time someone opens it or Discover; most books in a library
  * never were. Two ways to catch up:
  *  - fillLibraryGenres: for the reader who is looking at their Library by genre right now,
- *    a few books at a time, as them (RLS and set_book_subjects apply);
- *  - catchUpGenres: an hourly job (Vercel Cron) that works through everyone's books politely.
+ *    a few books at a time (their own books, read as them; the server saves what it finds);
+ *  - catchUpGenres: an hourly job (woken by the database) that works through everyone's books politely.
  */
 
 interface GenrelessBook {
@@ -75,8 +76,7 @@ export async function fillLibraryGenres(supabase: SupabaseClient, userId: string
       books.slice(i, i + AT_ONCE).map(async (book) => {
         try {
           const genres = await lookUpGenres(book);
-          const { error: failed } = await supabase.rpc("set_book_subjects", { p_book: book.id, p_subjects: genres });
-          if (failed) throw new Error(failed.message);
+          if (!(await saveToCatalog("set_book_subjects", { p_book: book.id, p_subjects: genres }))) return;
           checked += 1;
           if (genres.length > 0) found += 1;
         } catch (e) {

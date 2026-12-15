@@ -20,6 +20,8 @@ export interface TestDb {
   createUser(email: string, meta?: Record<string, unknown>): Promise<string>;
   /** Run `fn` as the given user (or signed out when null) in a transaction that commits on success. */
   as<T>(userId: string | null, fn: (q: Query) => Promise<T>): Promise<T>;
+  /** Run `fn` as the website's server (role `service_role`, no signed-in user). */
+  asServer<T>(fn: (q: Query) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -67,6 +69,18 @@ export async function createTestDb(): Promise<TestDb> {
         } else {
           await client.query("set local role anon");
         }
+        const result = await fn(admin);
+        await client.query("commit");
+        return result;
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
+    },
+    async asServer(fn) {
+      await client.query("begin");
+      try {
+        await client.query("set local role service_role");
         const result = await fn(admin);
         await client.query("commit");
         return result;
