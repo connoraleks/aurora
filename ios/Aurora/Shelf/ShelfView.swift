@@ -115,6 +115,9 @@ struct ShelfView: View {
         screenBody
             .usageScreen("Library")
             .popsToRoot(on: .shelf, path: $path)
+            // The gear at the top right. On the screen, not the toolbar item: select mode
+            // rebuilds the toolbar and would drop the sheet.
+            .settingsSheet(isPresented: $showsSettings, api: api)
     }
 
     @ViewBuilder private var screenBody: some View {
