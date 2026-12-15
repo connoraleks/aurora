@@ -167,15 +167,18 @@ struct HomeView: View {
             flatScroll
         case .book(let crease):
             CreaseSplit(crease: crease) {
-                homePane {
+                homePane(creaseOn: SideStatusColumn.Sides(trailing: true)) {
                     brandBar
                     header
                     ReadingNowStrip(rows: readingNow)
                     currentRead()
                 }
             } second: {
-                homePane {
+                homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
+                    // Starts level with the brand bar across the crease, not at the top edge.
                     thisWeek()
+                        .padding(.top, 4)
+                        .alignsWithSideClock(naturalTop: 12, height: 42)
                     if shelf.reading.count > 1 { alsoReading }
                     if let clubs, !clubs.isEmpty { yourClubs(clubs) }
                     if !shelf.upNext.isEmpty { upNext }
@@ -202,14 +205,17 @@ struct HomeView: View {
         }
     }
 
-    /// One scrolling pane of Home's cards, padded like the flat page.
-    private func homePane(@ViewBuilder _ content: () -> some View) -> some View {
+    /// One scrolling pane of Home's cards, padded like the flat page. `creaseOn` names the
+    /// pane's sides at the crease, where side-scrolling rows fade out instead of being cut.
+    private func homePane(creaseOn: SideStatusColumn.Sides = .init(),
+                          @ViewBuilder _ content: () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) { content() }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 32)
         }
+        .environment(\.creaseSides, creaseOn)
     }
 
     private var flatScroll: some View {

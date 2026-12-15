@@ -51,7 +51,19 @@ private struct FoldPostureKey: EnvironmentKey {
     static let defaultValue = FoldPosture.flat
 }
 
+private struct CreaseSidesKey: EnvironmentKey {
+    static let defaultValue = SideStatusColumn.Sides()
+}
+
 extension EnvironmentValues {
+    /// Sides of the current pane that meet the crease (see `CreaseSplit`). A `PageRow` fades
+    /// its last few points there, as it does beside the Duo's status column, instead of
+    /// cutting the item at the fold.
+    var creaseSides: SideStatusColumn.Sides {
+        get { self[CreaseSidesKey.self] }
+        set { self[CreaseSidesKey.self] = newValue }
+    }
+
     /// See `FoldPosture`. Set once at the root with `tracksFoldPosture()`.
     var foldPosture: FoldPosture {
         get { self[FoldPostureKey.self] }
