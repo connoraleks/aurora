@@ -76,18 +76,26 @@ enum ShowcaseDriver {
                     .turn(false), .wait(0.5), .turn(false), .wait(0.5), .turn(false), .wait(1)]
         // Taps faster than a turn takes: each lands the one before.
         case "curl-rapid":
-            return [.wait(2.5), .mark("rapid")] + Array(repeating: [Step.tapTurn(true), .wait(0.12)], count: 6).flatMap { $0 }
-                + [.wait(1)] + Array(repeating: [Step.tapTurn(false), .wait(0.12)], count: 6).flatMap { $0 } + [.wait(1.2)]
+            var steps: [Step] = [.wait(2.5), .mark("rapid")]
+            for _ in 0 ..< 6 { steps += [.tapTurn(true), .wait(0.12)] }
+            steps.append(.wait(1))
+            for _ in 0 ..< 6 { steps += [.tapTurn(false), .wait(0.12)] }
+            steps.append(.wait(1.2))
+            return steps
         // Page turns by finger: a slow pull right over, one let go early (falls back), a
         // flick, a pull from the top corner, and the same coming back.
         case "curl-drags":
-            return [.wait(2.5), .mark("drags"),
-                    .drag(CGPoint(x: 0.9, y: 0.6), CGPoint(x: 0.1, y: 0.62), 1.2, -200), .wait(0.8),
-                    .drag(CGPoint(x: 0.9, y: 0.5), CGPoint(x: 0.55, y: 0.5), 0.8, 0), .wait(0.8),
-                    .drag(CGPoint(x: 0.85, y: 0.7), CGPoint(x: 0.6, y: 0.68), 0.12, -1800), .wait(0.8),
-                    .drag(CGPoint(x: 0.92, y: 0.12), CGPoint(x: 0.3, y: 0.45), 1.0, -300), .wait(0.8),
-                    .drag(CGPoint(x: 0.1, y: 0.6), CGPoint(x: 0.9, y: 0.6), 1.2, 200), .wait(0.8),
-                    .drag(CGPoint(x: 0.15, y: 0.4), CGPoint(x: 0.45, y: 0.42), 0.12, 1800), .wait(1.2)]
+            let drags: [Step] = [
+                .drag(CGPoint(x: 0.9, y: 0.6), CGPoint(x: 0.1, y: 0.62), 1.2, -200),
+                .drag(CGPoint(x: 0.9, y: 0.5), CGPoint(x: 0.55, y: 0.5), 0.8, 0),
+                .drag(CGPoint(x: 0.85, y: 0.7), CGPoint(x: 0.6, y: 0.68), 0.12, -1800),
+                .drag(CGPoint(x: 0.92, y: 0.12), CGPoint(x: 0.3, y: 0.45), 1.0, -300),
+                .drag(CGPoint(x: 0.1, y: 0.6), CGPoint(x: 0.9, y: 0.6), 1.2, 200),
+                .drag(CGPoint(x: 0.15, y: 0.4), CGPoint(x: 0.45, y: 0.42), 0.12, 1800),
+            ]
+            var steps: [Step] = [.wait(2.5), .mark("drags")]
+            for drag in drags { steps += [drag, .wait(0.8)] }
+            return steps
         default:
             return []
         }
