@@ -1,4 +1,5 @@
-import { Card } from "@/components/ui/card";
+import { FoldArrow } from "@/app/(app)/books/[bookId]/more-list";
+import { OpenWhenLinked } from "@/app/(app)/books/[bookId]/open-when-linked";
 import { compactCount } from "@/domain/book-page";
 import { getBookRatings } from "@/lib/book-details";
 
@@ -28,61 +29,87 @@ function Source({ value, star = true, name, note, href }: { value: string; star?
 }
 
 /**
- * "What readers say": Book Worms readers (numbers only, no names), Open Library and Google
- * Books ratings side by side, each with its source named and linked. Loads after the page,
- * since the outside sources can be slow.
+ * What readers say, folded into "About this book": one line of ratings (Book Worms readers,
+ * then the outside source), which unfolds to every source side by side, each named and
+ * linked, with what Book Worms readers call the book. Loads after the page, since the
+ * outside sources can be slow. Same as BookReadersFold in the iPhone app.
  */
-export async function WhatReadersSay({ bookId, id }: { bookId: string; id?: string }) {
+export async function ReadersFold({ bookId, id }: { bookId: string; id: string }) {
   const ratings = await getBookRatings(bookId);
   if (!ratings) return null;
   const { bookWorms, openLibrary, google } = ratings;
   if (!bookWorms && !openLibrary && !google) return null;
   const words = bookWorms ? [...bookWorms.moods, bookWorms.pace ? PACE[bookWorms.pace] : null].filter(Boolean) : [];
+  // The line names at most two sources; Google's only when it is the only one with stars.
+  const line = [
+    bookWorms?.average != null ? { value: bookWorms.average.toFixed(1), name: "Book Worms" } : null,
+    openLibrary && openLibrary.count > 0 ? { value: openLibrary.average.toFixed(1), name: "Open Library" } : null,
+  ].filter((x): x is { value: string; name: string } => x !== null);
+  if (line.length === 0 && google) line.push({ value: google.average.toFixed(1), name: "Google Books" });
 
   return (
-    <Card id={id} className="flex scroll-mt-24 flex-col gap-3 p-5">
-      <h2 className="font-display text-lg font-semibold tracking-tight text-ink">What readers say</h2>
-      <ul className="flex gap-3">
-        {bookWorms &&
-          (bookWorms.average != null ? (
-            <Source
-              value={bookWorms.average.toFixed(1)}
-              name="Book Worms"
-              note={`${bookWorms.ratingsCount} ${bookWorms.ratingsCount === 1 ? "rating" : "ratings"}`}
-            />
-          ) : (
-            <Source value={String(bookWorms.readers)} star={false} name="Book Worms" note={bookWorms.readers === 1 ? "reader" : "readers"} />
+    <div className="flex flex-col border-t border-line pt-1">
+      <details id={id} className="group/readers scroll-mt-24">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-x-4 text-sm [&::-webkit-details-marker]:hidden">
+          <span className="sr-only">What readers say: </span>
+          {line.length === 0 && <span className="text-ink-muted">What readers say</span>}
+          {line.map((s) => (
+            <span key={s.name} className="flex items-baseline gap-1 whitespace-nowrap">
+              <span className="text-accent" aria-hidden>
+                ★
+              </span>
+              <span className="font-semibold text-ink">{s.value}</span>
+              <span className="text-xs text-ink-faint">{s.name}</span>
+            </span>
           ))}
-        {openLibrary &&
-          (openLibrary.count > 0 ? (
-            <Source
-              value={openLibrary.average.toFixed(1)}
-              name="Open Library"
-              note={`${openLibrary.count.toLocaleString()} ratings`}
-              href={openLibrary.url}
-            />
-          ) : (
-            <Source
-              value={compactCount(openLibrary.wantToRead ?? 0)}
-              star={false}
-              name="Open Library"
-              note="want to read it"
-              href={openLibrary.url}
-            />
-          ))}
-        {google && (
-          <Source value={google.average.toFixed(1)} name="Google Books" note={`${google.count.toLocaleString()} ratings`} href={google.url} />
-        )}
-      </ul>
-      {(words.length > 0 || (openLibrary && openLibrary.count > 0 && openLibrary.wantToRead) || google) && (
-        <p className="text-xs text-ink-faint">
-          {words.length > 0 && `Book Worms readers call it ${words.join(", ")}. `}
-          {openLibrary && openLibrary.count > 0 && openLibrary.wantToRead
-            ? `${openLibrary.wantToRead.toLocaleString()} want to read it on Open Library. `
-            : ""}
-          {google && "Google rating powered by Google."}
-        </p>
-      )}
-    </Card>
+          <FoldArrow className="ml-auto group-open/readers:rotate-90" />
+        </summary>
+        <OpenWhenLinked id={id} />
+        <div className="flex flex-col gap-3 pt-2">
+          <ul className="flex gap-3">
+            {bookWorms &&
+              (bookWorms.average != null ? (
+                <Source
+                  value={bookWorms.average.toFixed(1)}
+                  name="Book Worms"
+                  note={`${bookWorms.ratingsCount} ${bookWorms.ratingsCount === 1 ? "rating" : "ratings"}`}
+                />
+              ) : (
+                <Source value={String(bookWorms.readers)} star={false} name="Book Worms" note={bookWorms.readers === 1 ? "reader" : "readers"} />
+              ))}
+            {openLibrary &&
+              (openLibrary.count > 0 ? (
+                <Source
+                  value={openLibrary.average.toFixed(1)}
+                  name="Open Library"
+                  note={`${openLibrary.count.toLocaleString()} ratings`}
+                  href={openLibrary.url}
+                />
+              ) : (
+                <Source
+                  value={compactCount(openLibrary.wantToRead ?? 0)}
+                  star={false}
+                  name="Open Library"
+                  note="want to read it"
+                  href={openLibrary.url}
+                />
+              ))}
+            {google && (
+              <Source value={google.average.toFixed(1)} name="Google Books" note={`${google.count.toLocaleString()} ratings`} href={google.url} />
+            )}
+          </ul>
+          {((openLibrary && openLibrary.count > 0 && openLibrary.wantToRead) || google) && (
+            <p className="text-xs text-ink-faint">
+              {openLibrary && openLibrary.count > 0 && openLibrary.wantToRead
+                ? `${openLibrary.wantToRead.toLocaleString()} want to read it on Open Library. `
+                : ""}
+              {google && "Google rating powered by Google."}
+            </p>
+          )}
+        </div>
+      </details>
+      {/* Outside the fold: shown whether or not the sources are open. */}
+      {words.length > 0 && <p className="pb-0.5 text-xs text-ink-faint">Book Worms readers call it {words.join(", ")}.</p>}
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import type { CopyGroup, CopyLink, CopyNote, CopyTone, GetACopy } from "@/domain
 import { STORE_NAMES, fromList } from "@/domain/usage-stats";
 import { getBookCopies } from "@/lib/book-sources";
 import { cn } from "@/lib/cn";
+import { FoldArrow, MORE_ICON, MoreRow } from "./more-list";
 import { Section } from "./sections";
 
 /** Green for a copy that will open here, amber for "check first", grey for a plain fact. */
@@ -75,31 +76,56 @@ function Group({ group }: { group: CopyGroup }) {
  * and audiobooks without DRM, with what we know about each, then Kindle, Audible and Apple
  * Books, marked as locked to their own apps. Loads after the page, since the
  * first visit asks Open Library. The same card as the iPhone app (GET /api/v1/books/:id/copies).
+ *
+ * `as="card"` is for a book the reader hasn't started: a short card under the summary with
+ * the first two stores, the rest behind "All N stores". `as="row"` is for a book they're
+ * already reading or have read: one row in "More" that unfolds to everything.
  */
-export async function GetACopyCard({ bookId }: { bookId: string }) {
+export async function GetACopyCard({ bookId, as }: { bookId: string; as: "card" | "row" }) {
   const card = (await getBookCopies(bookId))?.card;
-  return card ? <GetACopyView card={card} /> : null;
+  if (!card) return null;
+  if (as === "card") return <GetACopyView card={card} />;
+  return (
+    <MoreRow id="copy" icon={MORE_ICON.copy} label="Get a copy" value={card.freeEbook ? "Free ebook and stores" : "Stores and free copies"}>
+      <GetACopyBody card={card} short={false} />
+    </MoreRow>
+  );
 }
 
-export function GetACopyView({ card }: { card: GetACopy }) {
-  const free = card.groups.filter((g) => !g.purchase);
-  const shops = card.groups.filter((g) => g.purchase);
-  const shopCount = shops.reduce((n, g) => n + g.links.length, 0);
-  const shopList = (
-    <>
-      {shops.map((group) => (
-        <Group key={group.key} group={group} />
-      ))}
-      <p className="border-t border-line pt-3 text-xs text-ink-faint">{card.purchaseFootnote}</p>
-    </>
-  );
+/** How many store rows the short card shows before "All N stores". */
+const SHORT_STORES = 2;
 
+export function GetACopyView({ card }: { card: GetACopy }) {
+  const shopCount = card.groups.filter((g) => g.purchase).reduce((n, g) => n + g.links.length, 0);
   return (
     <Section
       id="copy"
       title="Get a copy"
       aside={!card.foldPurchases && shopCount > 0 ? <span className="text-xs text-ink-faint">Opens the store&apos;s site</span> : undefined}
     >
+      <GetACopyBody card={card} short />
+    </Section>
+  );
+}
+
+function GetACopyBody({ card, short }: { card: GetACopy; short: boolean }) {
+  const free = card.groups.filter((g) => !g.purchase);
+  const shops = card.groups.filter((g) => g.purchase);
+  const shopCount = shops.reduce((n, g) => n + g.links.length, 0);
+  // The short card leads with the first stores, whichever groups they're in, and folds the rest.
+  const lead = short && shopCount > SHORT_STORES ? shops.flatMap((g) => g.links).slice(0, SHORT_STORES) : null;
+  const footnote = <p className="border-t border-line pt-3 text-xs text-ink-faint">{card.purchaseFootnote}</p>;
+  const shopList = (
+    <>
+      {shops.map((group) => (
+        <Group key={group.key} group={group} />
+      ))}
+      {footnote}
+    </>
+  );
+
+  return (
+    <>
       {card.note && <Note note={card.note} />}
       {card.freeEbook && (
         <div className="flex flex-col gap-1.5">
@@ -121,17 +147,39 @@ export function GetACopyView({ card }: { card: GetACopy }) {
       {shopCount > 0 &&
         (card.foldPurchases ? (
           <details className="group/shops border-t border-line pt-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
               Buy another edition
-              <span className="font-normal text-ink-faint">
-                {shopCount} stores <span aria-hidden className="inline-block transition-transform group-open/shops:rotate-90">›</span>
+              <span className="flex items-center gap-1 font-normal text-ink-faint">
+                {shopCount} stores <FoldArrow className="group-open/shops:rotate-90" />
               </span>
             </summary>
             <div className="mt-3 flex flex-col gap-3">{shopList}</div>
           </details>
+        ) : lead ? (
+          // Closed: the first stores. Open: the whole list takes their place.
+          <div className="group/copy flex flex-col gap-3">
+            <ul className="divide-y divide-line group-has-[details[open]]/copy:hidden">
+              {lead.map((link) => (
+                <StoreRow key={link.id} link={link} />
+              ))}
+            </ul>
+            <details className="group/shops">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden group-open/shops:hidden">
+                All {shopCount} stores
+                <FoldArrow />
+              </summary>
+              <div className="flex flex-col gap-3">
+                {shops.map((group) => (
+                  <Group key={group.key} group={group} />
+                ))}
+              </div>
+            </details>
+            {/* The note on prices and referrals stays in view beside the links it covers. */}
+            {footnote}
+          </div>
         ) : (
           shopList
         ))}
-    </Section>
+    </>
   );
 }

@@ -16,7 +16,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
-import { WhatReadersSay } from "@/components/what-readers-say";
 import { readingSpan } from "@/domain/book-page";
 import { coverIdFromUrl } from "@/domain/covers";
 import { COMIC_KIND_LABEL, COMIC_KINDS, comicLabel } from "@/domain/comics";
@@ -53,7 +52,8 @@ import { CatchUpForm } from "./comic-panel";
 import { Popover } from "@/components/ui/popover";
 import { GetACopyCard } from "./get-a-copy";
 import { ProgressLogger } from "./progress-logger";
-import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, QuotesCard, ReadingLog, Section, type ClubContext } from "./sections";
+import { MORE_ICON, MoreControlRow, MoreList, MoreRow, MoreRowLoading } from "./more-list";
+import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, QuotesRow, ReadingLogRow, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
 
 export const metadata: Metadata = { title: "Book" };
@@ -77,9 +77,10 @@ const chip =
   "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap text-ink hover:border-line-strong";
 
 /**
- * One book. A compact header (cover beside the title, genres, rating, friends), then a card
- * for where you are with it and what to do next, then everything else in one scroll: about
- * the book, your people, what readers say, your copy, your reading log. The same layout as
+ * One book, in four cards. A compact header (cover beside the title, genres, rating,
+ * friends), then where you are with it and what to do next, what it's about (with what
+ * readers say folded in), your people, and "More": quotes, shelves, chapters, the spoiler
+ * shield, where to get a copy and your reading log, one row each. The same layout as
  * BookDetailView in the iPhone app.
  */
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
@@ -131,14 +132,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const canSetKind = !!shelf && (!comic || (!comic.metron_series_id && comic.added_by_me));
   const viewer: RacePerson | null = me ? { id: me.id, username: me.username, display_name: me.display_name, avatar_url: me.avatar_url } : null;
 
-  // Where to get the book: right under what it's about until the reader has started it,
-  // then lower down with the rest of "your copy". Not for comics.
+  // Where to get the book: a short card right under what it's about until the reader has
+  // started it, then a row in "More". Not for comics.
   const copyFirst = !shelf || shelf.status === "want_to_read";
-  const copyCard = comic ? null : (
-    <Suspense fallback={null}>
-      <GetACopyCard bookId={book.id} />
-    </Suspense>
-  );
+  const onShelves = shelf ? collections.filter((c) => c.entryIds.includes(shelf.id)).map((c) => c.name) : [];
 
   return (
     <>
@@ -187,7 +184,6 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               comic={comic}
               estimate={estimate}
               finish={estimate ? describeFinish(estimate, today) : null}
-              meeting={nextMeeting && shelf.status === "reading" ? { ...nextMeeting, day: meetingDay!, note: meetingNote, timeZone } : null}
               span={span}
               today={today}
               lastEvent={events[0] ?? null}
@@ -217,10 +213,14 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
         <div className="min-w-0 flex-1 gap-5 *:mb-5 *:break-inside-avoid min-[640px]:columns-2 lg:columns-1 xl:columns-2">
           {/* What the book is about comes first, so nobody scrolls past other cards to find it. */}
           <Suspense fallback={<Card className="min-h-48 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
-            <AboutCard bookId={book.id} audioSeconds={audioSeconds} series={series ? <SeriesLine series={series} comic={comic} /> : undefined} />
+            <AboutCard bookId={book.id} series={series ? <SeriesLine series={series} comic={comic} /> : undefined} />
           </Suspense>
 
-          {copyFirst && copyCard}
+          {copyFirst && !comic && (
+            <Suspense fallback={null}>
+              <GetACopyCard bookId={book.id} as="card" />
+            </Suspense>
+          )}
 
           <Suspense fallback={<Card className="min-h-36 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
             <PeopleSection
@@ -232,30 +232,6 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               timeZone={timeZone}
               reviews={reviews}
               viewer={viewer}
-              filterProfanity={filterProfanity}
-            />
-          </Suspense>
-
-          <Suspense fallback={null}>
-            <WhatReadersSay bookId={book.id} id="readers" />
-          </Suspense>
-
-          <Suspense fallback={null}>
-            <QuotesCard
-              book={{
-                id: book.id,
-                title: book.title,
-                authors: book.authors,
-                chapters: chapterData.chapters,
-                totalPages: shelf?.total_pages ?? book.page_count,
-                startPercent: shelf?.status === "reading" ? shelf.progress_percent : null,
-                coverUrl: book.cover_url,
-                // Clubs first by what they're reading now; a book only on a club's "up next" has no discussion yet worth posting to.
-                clubs: clubReads
-                  .filter((cr) => cr.status !== "upcoming")
-                  .sort((a, b) => Number(b.status === "current") - Number(a.status === "current"))
-                  .map((cr) => ({ clubBookId: cr.id, clubId: cr.club.id, name: cr.club.name })),
-              }}
               filterProfanity={filterProfanity}
             />
           </Suspense>
@@ -276,12 +252,29 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             </Section>
           )}
 
-          {!copyFirst && copyCard}
+          <MoreList>
+            <Suspense fallback={<MoreRowLoading icon={MORE_ICON.quotes} label="Quotes" />}>
+              <QuotesRow
+                book={{
+                  id: book.id,
+                  title: book.title,
+                  authors: book.authors,
+                  chapters: chapterData.chapters,
+                  totalPages: shelf?.total_pages ?? book.page_count,
+                  startPercent: shelf?.status === "reading" ? shelf.progress_percent : null,
+                  coverUrl: book.cover_url,
+                  // Clubs first by what they're reading now; a book only on a club's "up next" has no discussion yet worth posting to.
+                  clubs: clubReads
+                    .filter((cr) => cr.status !== "upcoming")
+                    .sort((a, b) => Number(b.status === "current") - Number(a.status === "current"))
+                    .map((cr) => ({ clubBookId: cr.id, clubId: cr.club.id, name: cr.club.name })),
+                }}
+                filterProfanity={filterProfanity}
+              />
+            </Suspense>
 
-          {shelf && (
-            <Section title="Your copy">
-              <div className="flex flex-col gap-2">
-                <h3 className="text-xs font-medium tracking-wide text-ink-faint uppercase">Shelves</h3>
+            {shelf && (
+              <MoreRow id="shelves" icon={MORE_ICON.shelves} label="Shelves" value={onShelves.length > 0 ? onShelves.join(", ") : "Add to a shelf"}>
                 {collections.length === 0 && (
                   <p className="text-sm text-ink-muted">Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.</p>
                 )}
@@ -313,58 +306,48 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                   </ul>
                 )}
                 <NewShelfForm entryId={shelf.id} bookId={book.id} compact />
-              </div>
+              </MoreRow>
+            )}
 
-              <div className="flex flex-col divide-y divide-line border-t border-line">
-                <Link href={`/books/${book.id}/cover`} className="flex items-center justify-between gap-3 py-3 text-sm hover:text-accent">
-                  <span className="font-medium text-ink">Cover art</span>
-                  <span className="text-ink-faint">Choose ›</span>
-                </Link>
-                <form action={updateShelfAction} className="flex items-center justify-between gap-3 py-3">
+            {shelf && (
+              <MoreRow id="chapters" icon={MORE_ICON.chapters} label="Chapters" value={chapterData.chapters.length > 0 ? String(chapterData.chapters.length) : "Add"}>
+                <ChaptersPanel
+                  bookId={book.id}
+                  searchHint={[book.title, book.authors[0]].filter(Boolean).join(" ")}
+                  lists={chapterData.lists}
+                  textSource={chapterData.textSource}
+                  audioSource={chapterData.audioSource}
+                  audibleAsin={chapterData.audibleAsin}
+                  totalPages={shelf.total_pages ?? book.page_count}
+                />
+              </MoreRow>
+            )}
+
+            {shelf && (
+              <MoreControlRow
+                icon={MORE_ICON.shield}
+                label="Spoiler shield"
+                note={shelf.spoiler_shield ? "On. Club discussion past your place stays hidden." : "Off. You see all club discussion, even what's ahead."}
+              >
+                <form action={updateShelfAction}>
                   <input type="hidden" name="shelfId" value={shelf.id} />
                   <input type="hidden" name="bookId" value={book.id} />
                   <input type="hidden" name="spoilerShield" value={shelf.spoiler_shield ? "off" : "on"} />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-sm font-medium text-ink">Spoiler shield</span>
-                    <span className="text-xs text-ink-faint">
-                      {shelf.spoiler_shield ? "Club discussion past your place stays hidden." : "Off. You see all club discussion, even what's ahead."}
-                    </span>
-                  </span>
                   <Button type="submit" size="sm" variant="secondary" aria-pressed={shelf.spoiler_shield} className="shrink-0 whitespace-nowrap">
                     {shelf.spoiler_shield ? "Turn off" : "Turn on"}
                   </Button>
                 </form>
-                <details className="group py-3">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm">
-                    <span className="font-medium text-ink">Chapters</span>
-                    <span className="text-ink-faint">
-                      {chapterData.chapters.length > 0 ? `${chapterData.chapters.length} ` : "Add "}
-                      <span className="inline-block transition-transform group-open:rotate-90">›</span>
-                    </span>
-                  </summary>
-                  <div className="pt-3">
-                    <ChaptersPanel
-                      bookId={book.id}
-                      searchHint={[book.title, book.authors[0]].filter(Boolean).join(" ")}
-                      lists={chapterData.lists}
-                      textSource={chapterData.textSource}
-                      audioSource={chapterData.audioSource}
-                      audibleAsin={chapterData.audibleAsin}
-                      totalPages={shelf.total_pages ?? book.page_count}
-                    />
-                  </div>
-                </details>
-              </div>
-            </Section>
-          )}
+              </MoreControlRow>
+            )}
 
-          {shelf && (
-            <ReadingLog
-              events={events}
-              bookId={book.id}
-              summary={shelf.started_on ? `Started ${day(shelf.started_on, today)}` : null}
-            />
-          )}
+            {!copyFirst && !comic && (
+              <Suspense fallback={<MoreRowLoading icon={MORE_ICON.copy} label="Get a copy" />}>
+                <GetACopyCard bookId={book.id} as="row" />
+              </Suspense>
+            )}
+
+            {shelf && <ReadingLogRow events={events} bookId={book.id} summary={shelf.started_on ? `Started ${day(shelf.started_on, today)}` : null} />}
+          </MoreList>
         </div>
       </div>
 
@@ -427,7 +410,6 @@ function StateCard({
   comic,
   estimate,
   finish,
-  meeting,
   span,
   today,
   lastEvent,
@@ -440,7 +422,6 @@ function StateCard({
   comic: BookComic | null;
   estimate: ReturnType<typeof estimateFinish> | null;
   finish: string | null;
-  meeting: (NonNullable<BookPageData["nextMeeting"]> & { day: string; note: string | null; timeZone: string }) | null;
   span: string | null;
   today: string;
   lastEvent: BookPageData["events"][number] | null;
@@ -487,15 +468,6 @@ function StateCard({
             <p className="text-sm text-ink-muted">
               {estimate.remaining}
               {finish ? ` · ${finish}` : estimate.percentPerDay == null ? " · log a couple of times to see when you'll finish" : ""}
-            </p>
-          )}
-          {meeting && (
-            <p className="text-sm text-ink-muted">
-              <Link href={`/clubs/${meeting.club_id}/meetings/${meeting.id}`} className="font-medium text-ink hover:text-accent">
-                {meeting.title}
-              </Link>{" "}
-              is {new Intl.DateTimeFormat("en-US", { timeZone: meeting.timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(meeting.starts_at))}
-              {meeting.note ? `. At your pace ${meeting.note}.` : "."}
             </p>
           )}
         </div>
