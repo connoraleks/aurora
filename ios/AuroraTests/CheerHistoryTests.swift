@@ -1,7 +1,7 @@
 import XCTest
 @testable import Aurora
 
-/// Social's "Cheers for you" (mirrors groupCheers() in src/domain/social.ts) and where cheers lead.
+/// Cheer rows in Social's Friend activity (mirrors groupCheers() in src/domain/social.ts) and where cheers lead.
 final class CheerHistoryTests: XCTestCase {
     private let gavin = UUID()
     private let ana = UUID()
@@ -52,7 +52,7 @@ final class CheerHistoryTests: XCTestCase {
         let n = try JSONDecoder().decode(AppNotification.self, from: Data(json.utf8))
         XCTAssertEqual(n.destination, .cheers)
         // A push carries the website's path.
-        XCTAssertEqual(AppNotification.destination(forPath: "/friends#cheers"), .cheers)
+        XCTAssertEqual(AppNotification.destination(forPath: "/friends#activity"), .cheers)
         XCTAssertEqual(AppNotification.destination(forPath: "/friends"), .friends)
         XCTAssertEqual(AppNotification.destination(forPath: "/friends/league#top"), .league)
     }

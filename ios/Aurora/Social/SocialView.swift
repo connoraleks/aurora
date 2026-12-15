@@ -50,7 +50,7 @@ struct SocialView: View {
                     section = .friends
                     path = NavigationPath([LeagueRoute()])
                 case .cheers:
-                    // Home's cheers line or a cheer notification: Friends, at "Cheers for you".
+                    // Home's cheers line or a cheer notification: Friends, at Friend activity.
                     links.pending = nil
                     section = .friends
                     path = NavigationPath()

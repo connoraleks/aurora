@@ -43,8 +43,8 @@ export const NOTIFICATION_KINDS = [
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** The groups people switch on and off in Settings → Notifications. */
-/** Social → Friends, "Cheers for you": where cheer notifications and Home's cheers line lead. */
-export const CHEERS_PATH = "/friends#cheers";
+/** Social → Friends, "Friend activity": where cheer notifications and Home's cheers line lead. */
+export const CHEERS_PATH = "/friends#activity";
 
 export const NOTIFY_CATEGORIES = ["replies", "discussion", "meetings", "clubs", "friends", "cheers"] as const;
 export type NotifyCategory = (typeof NOTIFY_CATEGORIES)[number];

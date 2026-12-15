@@ -1200,10 +1200,10 @@ export async function getCheersForMe(days = 14, limit = 12): Promise<CheerReceiv
 }
 
 /**
- * Every cheer you received lately, cleared or not: Social's "Cheers for you" card, where the
+ * Every cheer you received lately, cleared or not: rows in Social's Friend activity, where the
  * cheers line on Home and the cheer notifications lead.
  */
-export async function getCheerHistory(days = 90, limit = 60): Promise<CheerReceived[]> {
+export async function getCheerHistory(days = 30, limit = 60): Promise<CheerReceived[]> {
   const viewer = await getViewer();
   if (!viewer) return [];
   return cheersReceived(viewer.id, days, limit);

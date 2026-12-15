@@ -252,7 +252,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "member_joined":
             if people <= 1, let username = d.username { return .person(username) }
         case "cheer":
-            // Social → Friends, "Cheers for you": every cheer lately, not the book or their profile.
+            // Social → Friends, Friend activity: every cheer lately, not the book or their profile.
             return .cheers
         case "duel_challenge", "duel_accepted", "duel_result":
             return .league
@@ -273,7 +273,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case person(String)
         case book(UUID)
         case friends
-        /// Social's Friends half, scrolled to "Cheers for you" (the website's /friends#cheers).
+        /// Social's Friends half, scrolled to Friend activity (the website's /friends#activity).
         case cheers
         /// League and duels, a page under Social's Friends half.
         case league
@@ -292,7 +292,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         switch parts.first {
         case "friends":
             if parts.count > 1 && parts[1].hasPrefix("league") { return .league }
-            return fragment == "cheers" ? .cheers : .friends
+            return fragment == "activity" ? .cheers : .friends
         case "buddy-reads": return .friends
         case "notifications": return .list
         case "reports": return .web("reports")

@@ -13,9 +13,9 @@ import SwiftUI
     /// Quotes friends saved lately, one line per friend, book and day, in the same timeline.
     var quoteSaves: [QuoteFeedItem] = []
     var readingNow: [ReadingNow] = []
-    /// Cheers you received lately, cleared from Home or not: the "Cheers for you" card.
+    /// Cheers you received lately, cleared from Home or not: rows in Friend activity.
     var cheers: [CheerReceived] = []
-    /// Bumped to scroll to "Cheers for you" (Home's cheers line, a cheer notification).
+    /// Bumped to scroll to Friend activity (Home's cheers line, a cheer notification).
     var showCheers = 0
     /// Buddy reads, books friends recommended, and notes waiting or just reached.
     var inbox = FriendInbox()
@@ -80,7 +80,7 @@ struct FriendsView: View {
 
     /// Timeline rows shown before "Show more", as on the website.
     private static let feedShown = 8
-    private static let cheersAnchor = "cheers"
+    private static let activityAnchor = "activity"
 
     private struct CheersScroll: Equatable {
         let request: Int
@@ -107,7 +107,7 @@ struct FriendsView: View {
                     Color.clear.frame(maxWidth: .infinity).frame(height: 1)
                 }
             }
-            // Home's cheers line or a cheer notification: once the cheers are loaded, show them.
+            // Home's cheers line or a cheer notification: once the cheers are loaded, show the feed.
             .task(id: CheersScroll(request: data.showCheers, ready: width > 0 && !data.cheers.isEmpty, loaded: loaded)) {
                 guard data.showCheers > 0, width > 0, !data.cheers.isEmpty else {
                     // Nothing to show: don't jump there later when a cheer comes in.
@@ -116,7 +116,7 @@ struct FriendsView: View {
                 }
                 // Let the page lay out first, or the card isn't there to scroll to yet.
                 try? await Task.sleep(for: .milliseconds(150))
-                withAnimation(.snappy) { proxy.scrollTo(Self.cheersAnchor, anchor: .top) }
+                withAnimation(.snappy) { proxy.scrollTo(Self.activityAnchor, anchor: .top) }
                 data.showCheers = 0
             }
         }
@@ -228,7 +228,6 @@ struct FriendsView: View {
         if !readingNow.isEmpty { readingNowCard }
         FriendInboxCards(api: api, inbox: data.inbox, me: me, filterProfanity: data.filterProfanity) { await loadInbox() }
         if !overview.incoming.isEmpty { requests }
-        CheersForYouCard(cheers: data.cheers).id(Self.cheersAnchor)
         if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
     }
 
@@ -331,9 +330,13 @@ struct FriendsView: View {
     }
 
     private var activityCard: some View {
-        BookPageCard(title: "What friends are reading") {
+        activityCardBody.id(Self.activityAnchor)
+    }
+
+    private var activityCardBody: some View {
+        BookPageCard(title: "Friend activity") {
             if feed.isEmpty {
-                EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress or save a quote, it shows up here." : nil)
+                EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress, save a quote or cheer you on, it shows up here." : nil)
             } else {
                 let rows = showAllFeed ? feed : Array(feed.prefix(Self.feedShown))
                 VStack(spacing: 0) {
@@ -381,6 +384,8 @@ struct FriendsView: View {
             }
         case .quotes(let item):
             QuoteActivityRow(item: item)
+        case .cheers(let group):
+            CheerActivityRow(group: group)
         }
     }
 
@@ -486,9 +491,11 @@ struct FriendsView: View {
         searching = false
     }
 
-    /// Progress, new achievements and saved quotes in one timeline, newest first.
+    /// Friends' progress, new achievements and saved quotes, and their cheers on yours, in one
+    /// timeline, newest first.
     private var feed: [FeedEntry] {
-        (activity.map(FeedEntry.progress) + achievements.map(FeedEntry.achievement) + quoteSaves.map(FeedEntry.quotes))
+        (activity.map(FeedEntry.progress) + achievements.map(FeedEntry.achievement) + quoteSaves.map(FeedEntry.quotes)
+            + CheerHistory.group(data.cheers).map(FeedEntry.cheers))
             .sorted { $0.date > $1.date }
     }
 
@@ -540,12 +547,15 @@ enum FeedEntry: Identifiable {
     case progress(FriendActivity)
     case achievement(AchievementFeedItem)
     case quotes(QuoteFeedItem)
+    /// Friends' cheers on your progress or a stamp.
+    case cheers(CheerHistory.Group)
 
     var id: String {
         switch self {
         case .progress(let a): "p\(a.id)"
         case .achievement(let item): "a\(item.id)"
         case .quotes(let item): "q\(item.id)"
+        case .cheers(let group): "c\(group.id)"
         }
     }
 
@@ -555,6 +565,7 @@ enum FeedEntry: Identifiable {
         case .progress(let a): a.createdAt
         case .achievement(let item): item.earnedAt
         case .quotes(let item): item.createdAt
+        case .cheers(let group): group.latest.createdAt
         }
     }
 }

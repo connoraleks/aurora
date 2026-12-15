@@ -187,7 +187,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(HomeCheers.group(Array(cheers.prefix(3)), subject: cheerSubject), id: \.subject) { group in
                 if let first = group.cheers.first, first.from != nil, let cheer = first.cheer {
-                    // The whole line opens Social's "Cheers for you", with every cheer you've had lately.
+                    // The whole line opens Social's Friend activity, with every cheer you've had lately.
                     Button { links.pending = .cheers } label: {
                         (Text("\(cheer.emoji) ")
                             + Text(HomeCheers.names(group.cheers)).fontWeight(.semibold).foregroundColor(Theme.ink)

@@ -114,7 +114,7 @@ export default async function HomePage() {
           <ClearableCheers>
             <ul aria-label="Cheers for you" className="flex flex-col gap-1 text-sm text-ink-muted">
               {cheers.slice(0, 3).map((c) => (
-                // The whole line opens Social's "Cheers for you", with every cheer you've had lately.
+                // The whole line opens Social's Friend activity, with every cheer you've had lately.
                 <li key={c.id}>
                   <Link
                     href={CHEERS_PATH}

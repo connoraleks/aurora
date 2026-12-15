@@ -1260,9 +1260,9 @@ extension AuroraAPI {
         }
     }
 
-    /// Every cheer you received lately, cleared or not: Social's "Cheers for you" card, where
+    /// Every cheer you received lately, cleared or not: rows in Social's Friend activity, where
     /// Home's cheers line and the cheer notifications lead. Mirrors getCheerHistory().
-    func cheerHistory(days: Int = 90, limit: Int = 60) async throws -> [CheerReceived] {
+    func cheerHistory(days: Int = 30, limit: Int = 60) async throws -> [CheerReceived] {
         try await cheersReceived(by: try await currentUserId(), days: days, limit: limit)
     }
 

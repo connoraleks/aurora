@@ -78,7 +78,7 @@ export interface CheerGroup<C extends ReceivedCheer> {
 /**
  * Cheers you received, one group per thing cheered (a progress log or an achievement), newest
  * first: "Gavin and Ana cheered your progress in Dune" once instead of a line per person.
- * Social's "Cheers for you" card on the website and the iPhone app (CheerHistory).
+ * Rows in Social's Friend activity on the website and the iPhone app (CheerHistory).
  */
 export function groupCheers<C extends ReceivedCheer>(cheers: readonly C[]): CheerGroup<C>[] {
   type Person = NonNullable<C["from"]>;

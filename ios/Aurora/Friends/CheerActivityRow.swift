@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Cheers you received, one group per thing cheered (a progress log or an achievement), newest
 /// first: "Gavin and Ana cheered your progress in Dune" once instead of a line per person.
-/// Mirrors groupCheers() in src/domain/social.ts.
+/// Rows in Social's Friend activity. Mirrors groupCheers() in src/domain/social.ts.
 enum CheerHistory {
     struct Group: Identifiable {
         /// The progress log or achievement cheered: "e:<id>" or "a:<id>".
@@ -53,70 +53,42 @@ enum CheerHistory {
     }
 }
 
-/// Social → Friends: who cheered your reading lately (90 days), cleared from Home or not. Home's
-/// cheers line and the cheer notifications scroll here. Same as CheersForYou on the website.
-struct CheersForYouCard: View {
-    let cheers: [CheerReceived]
-    @State private var showAll = false
-
-    /// Groups shown before "Show more", as on the website.
-    private static let shown = 6
+/// "Gavin and Ana cheered your progress in Dune" in Social's Friend activity, one row per thing
+/// cheered, with the kinds given and when. Home's cheers line and the cheer notifications scroll
+/// to the feed. Same as CheerFeedRow on the website.
+struct CheerActivityRow: View {
+    let group: CheerHistory.Group
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let groups = CheerHistory.group(cheers)
-        if !groups.isEmpty {
-            BookPageCard(title: "Cheers for you") {
-                Text("Last 90 days").font(.caption).foregroundStyle(Theme.inkFaint)
-            } content: {
-                let rows = showAll ? groups : Array(groups.prefix(Self.shown))
-                VStack(spacing: 0) {
-                    ForEach(rows) { group in
-                        row(group)
-                        if group.id != rows.last?.id { RowDivider() }
-                    }
-                    if groups.count > Self.shown {
-                        RowDivider()
-                        Button(showAll ? "Show less" : "Show \(groups.count - Self.shown) more") {
-                            withAnimation(.snappy) { showAll.toggle() }
-                        }
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Theme.inkMuted)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func row(_ group: CheerHistory.Group) -> some View {
         let c = group.latest
-        let book = c.event?.book
         HStack(alignment: .top, spacing: 12) {
-            if let book {
-                NavigationLink(value: BookRoute(bookId: book.id)) {
-                    BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 30)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHidden(true)
+            if let book = c.event?.book {
+                BookCoverView(title: book.title, author: book.authors.first, url: book.coverURL, width: 34)
+                    .accessibilityHidden(true)
             } else if let achievement = c.achievement {
-                AchievementStamp(symbol: Achievements.copy(for: achievement.key).symbol, tone: .gold, size: 30)
+                AchievementStamp(symbol: Achievements.copy(for: achievement.key).symbol, tone: .gold, size: 34)
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                line(group)
-                Text("\(group.cheers.map(\.emoji).joined(separator: " ")) · \(Timestamp.short(c.createdAt))")
+            VStack(alignment: .leading, spacing: 6) {
+                line
+                Text(group.cheers.map(\.emoji).joined(separator: " "))
                     .font(.caption)
-                    .foregroundStyle(Theme.inkFaint)
+                    .accessibilityLabel(group.cheers.map(\.label).joined(separator: ", "))
+                // At accessibility sizes the time goes under the words instead of taking a column.
+                if typeSize.isAccessibilitySize {
+                    Text(Timestamp.short(c.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if !typeSize.isAccessibilitySize {
+                Text(Timestamp.short(c.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+            }
         }
         .padding(.vertical, 8)
     }
 
-    /// Opens the book cheered; with one person, their name opens their profile, as in the feed.
-    @ViewBuilder private func line(_ group: CheerHistory.Group) -> some View {
+    /// Opens the book cheered; for a stamp cheered by one person, their profile.
+    @ViewBuilder private var line: some View {
         let names = CheerHistory.names(group.people.map(CheerHistory.firstName))
         let text = (Text(names).fontWeight(.semibold).foregroundColor(Theme.ink)
             + Text(" cheered ").foregroundColor(Theme.inkMuted)
