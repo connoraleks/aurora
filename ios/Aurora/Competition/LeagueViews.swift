@@ -454,6 +454,10 @@ struct DuelCardView: View {
                     AvatarImage(url: other.avatarUrl, name: other.displayName)
                         .frame(width: 38, height: 38)
                         .font(.system(size: 15))
+                        // Looks 38pt, but taps land up to 3pt around it (44pt in all).
+                        .padding(3)
+                        .contentShape(Rectangle())
+                        .padding(-3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(other.displayName)

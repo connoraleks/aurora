@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { buttonClasses } from "@/components/ui/button";
+import { useMenuKeys } from "@/components/ui/use-menu-keys";
 
 const itemClass =
   "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:-outline-offset-2";
@@ -15,7 +16,9 @@ export function AccountOptionsMenu({ email }: { email: string | null }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  useMenuKeys(menu, open);
 
   useEffect(() => {
     if (!open) return;
@@ -53,6 +56,7 @@ export function AccountOptionsMenu({ email }: { email: string | null }) {
 
       {open && (
         <div
+          ref={menu}
           id={menuId}
           role="menu"
           aria-label="Account"

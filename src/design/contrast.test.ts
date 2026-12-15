@@ -99,6 +99,13 @@ describe.each(Object.entries(THEMES))("%s contrast", (_name, vars) => {
     }
   });
 
+  it("the Streak ring and the gradient's start stand out from the page (3:1)", () => {
+    const start = parseColor(vars["aurora-start"]);
+    expect(vars["aurora"], "--aurora starts with --aurora-start").toContain(`${vars["aurora-start"]} 0%`);
+    expect(ratio(over(color("ring-streak"), bg), bg), "ring-streak").toBeGreaterThanOrEqual(3);
+    expect(ratio(over(start, bg), bg), "aurora start").toBeGreaterThanOrEqual(3);
+  });
+
   it("the focus ring stands out from the page (3:1)", () => {
     expect(ratio(over(color("focus"), bg), bg)).toBeGreaterThanOrEqual(3);
   });
@@ -120,7 +127,7 @@ describe("the three copies of the palette agree", () => {
 
   it("the system theme's light half matches Paper", () => {
     const system = block('[data-theme="system"]');
-    for (const name of NAMES) expect(system[name], name).toBe(THEMES.Paper[name]);
+    for (const name of [...NAMES, "ring-streak", "aurora", "aurora-start"]) expect(system[name], name).toBe(THEMES.Paper[name]);
   });
 
   it("Increase Contrast: the website and the iPhone app use the same firmer values", () => {

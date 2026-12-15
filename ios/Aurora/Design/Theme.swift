@@ -38,7 +38,9 @@ enum Theme {
         dynamic(light: .hex(0xF3D08F), dark: .hex(0x6B4A1F)),
     ]
 
-    static let auroraColors = [Color(UIColor.hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
+    /// Paper starts in a deeper gold (3:1 on the page, so the first sliver of a progress bar
+    /// shows); `--aurora` on the website.
+    static let auroraColors = [dynamic(light: .hex(0xB9781F), dark: .hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
 
     /// The brand gradient, used for the wordmark and progress.
     static let aurora = LinearGradient(colors: auroraColors, startPoint: .leading, endPoint: .trailing)
