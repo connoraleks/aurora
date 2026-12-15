@@ -149,6 +149,9 @@ final class AccessibilityTests: XCTestCase {
                 }
                 let ground = pixel(image, x: 10, y: 20)
                 let text = pixel(image, x: 70, y: 20)
+                // A blank capture would read as 1:1; make sure the page colour really was drawn.
+                let page = Theme.UI.bg.resolvedColor(with: traits(dark: dark, high: true))
+                XCTAssertLessThan(contrast(ground, on: page), 1.05, "\(name), dark \(dark): nothing was drawn")
                 let ratio = contrast(text, on: ground)
                 XCTAssertGreaterThanOrEqual(ratio, 7, "\(name), dark \(dark): SwiftUI painted \(ratio):1")
             }
@@ -158,7 +161,10 @@ final class AccessibilityTests: XCTestCase {
     /// A SwiftUI view drawn in a real window with the given appearance, 80 x 40 points at 1x.
     private func render<V: View>(dark: Bool, high: Bool, @ViewBuilder _ content: () -> V) -> UIImage {
         let bounds = CGRect(x: 0, y: 0, width: 80, height: 40)
-        let window = UIWindow(frame: bounds)
+        // A window only draws inside a scene; the test host (the app) has one.
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: bounds)
+        window.frame = bounds
         window.overrideUserInterfaceStyle = dark ? .dark : .light
         window.traitOverrides.accessibilityContrast = high ? .high : .normal
         let host = UIHostingController(rootView: content().frame(width: 80, height: 40).ignoresSafeArea())
@@ -166,6 +172,8 @@ final class AccessibilityTests: XCTestCase {
         window.isHidden = false
         host.view.frame = bounds
         host.view.layoutIfNeeded()
+        // Let SwiftUI commit its first frame.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.preferredRange = .standard
