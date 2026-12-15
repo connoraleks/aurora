@@ -102,6 +102,9 @@ describe("your page: status, theme, Top 8, theme book", () => {
   });
 
   it("rejects themes that don't exist", async () => {
+    // "Book cover" is a real backdrop; put the page back on Rainy window for the tests below.
+    await db.as(owner, (q) => q("update public.profile_pages set backdrop = 'cover' where user_id = $1", [owner]));
+    await db.as(owner, (q) => q("update public.profile_pages set backdrop = 'rain' where user_id = $1", [owner]));
     await expect(db.as(owner, (q) => q("update public.profile_pages set backdrop = 'neon' where user_id = $1", [owner]))).rejects.toThrow();
   });
 
