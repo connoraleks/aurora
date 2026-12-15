@@ -29,7 +29,8 @@ struct BookDetails: Decodable, Equatable {
         }
     }
 
-    /// "Description from Open Library." with the catalog's name linking to the book there.
+    /// "From Open Library", with the catalog's name linking to the book there. It sits on
+    /// the "Read more" line, so it stays short.
     var descriptionCredit: AttributedString? {
         guard description?.isEmpty == false, let sourceLabel else { return nil }
         var name = AttributedString(sourceLabel)
@@ -37,7 +38,7 @@ struct BookDetails: Decodable, Equatable {
             name.link = url
             name.underlineStyle = .single
         }
-        return AttributedString("Description from ") + name + AttributedString(".")
+        return AttributedString("From ") + name
     }
 }
 
@@ -181,6 +182,43 @@ enum BookPageCopy {
         let m = mates > 0 ? "\(mates) \(mates == 1 ? "clubmate" : "clubmates")" : nil
         if let f, let m { return "\(f) and \(m)" }
         return f ?? m
+    }
+
+    /// Everyone folded into one line of "With your people", by first name, three at most:
+    /// "Ana, Priya and Leo are reading it", "Ana, Priya and 2 more have it"; nil with nobody.
+    static func peopleFoldLine(_ people: [(name: String, status: String)]) -> String? {
+        guard !people.isEmpty else { return nil }
+        let names = people.map { person -> String in
+            person.name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? person.name
+        }
+        let one = names.count == 1
+        let who: String
+        switch names.count {
+        case 1, 2: who = names.joined(separator: " and ")
+        case 3: who = "\(names[0]), \(names[1]) and \(names[2])"
+        default: who = "\(names[0]), \(names[1]) and \(names.count - 2) more"
+        }
+        func all(_ status: String) -> Bool { people.allSatisfy { $0.status == status } }
+        if all("reading") { return "\(who) \(one ? "is" : "are") reading it" }
+        if all("finished") { return "\(who) \(one ? "has" : "have") read it" }
+        if all("want_to_read") { return "\(who) \(one ? "wants" : "want") to read it" }
+        return "\(who) \(one ? "has" : "have") it"
+    }
+
+    struct RatingChip: Equatable, Identifiable {
+        let value: String
+        let source: String
+        var id: String { source }
+    }
+
+    /// The one line of ratings in "About this book": Book Worms readers, then Open Library;
+    /// Google Books only when it is the only one with stars. Empty when nobody has rated it.
+    static func ratingChips(_ r: BookRatings) -> [RatingChip] {
+        var chips: [RatingChip] = []
+        if let average = r.bookWorms?.average { chips.append(RatingChip(value: String(format: "%.1f", average), source: "Book Worms")) }
+        if let ol = r.openLibrary, ol.count > 0 { chips.append(RatingChip(value: String(format: "%.1f", ol.average), source: "Open Library")) }
+        if chips.isEmpty, let g = r.google { chips.append(RatingChip(value: String(format: "%.1f", g.average), source: "Google Books")) }
+        return chips
     }
 
     /// "Read in 11 days · 6 sittings" for a finished book. Days come from the start and finish

@@ -5,6 +5,7 @@ import {
   descriptionSourceUrl,
   headlineRating,
   pagesDelta,
+  peopleFoldLine,
   peopleSummary,
   personLine,
   readingSpan,
@@ -170,5 +171,24 @@ describe("descriptionSourceUrl", () => {
     expect(descriptionSourceUrl("open_library", { ...book, openLibraryId: "OL7353617M" })).toBe("https://openlibrary.org/books/OL7353617M");
     expect(descriptionSourceUrl("open_library", { ...book, isbn13: "9780141439976" })).toBe("https://openlibrary.org/isbn/9780141439976");
     expect(descriptionSourceUrl("open_library", book)).toBe("https://openlibrary.org");
+  });
+});
+
+describe("peopleFoldLine", () => {
+  const p = (display_name: string, status: BookPerson["status"]) => ({ display_name, status });
+
+  it("names up to three people by first name", () => {
+    expect(peopleFoldLine([])).toBeNull();
+    expect(peopleFoldLine([p("Ana Reyes", "reading")])).toBe("Ana is reading it");
+    expect(peopleFoldLine([p("Ana Reyes", "reading"), p("Priya Shah", "reading")])).toBe("Ana and Priya are reading it");
+    expect(peopleFoldLine([p("Ana Reyes", "reading"), p("Priya Shah", "reading"), p("Leo Martins", "reading")])).toBe("Ana, Priya and Leo are reading it");
+    expect(peopleFoldLine([p("Ana", "reading"), p("Priya", "reading"), p("Leo", "reading"), p("Sam", "reading")])).toBe("Ana, Priya and 2 more are reading it");
+  });
+
+  it("says what they share, or just that they have it", () => {
+    expect(peopleFoldLine([p("Ana", "finished"), p("Leo", "finished")])).toBe("Ana and Leo have read it");
+    expect(peopleFoldLine([p("Ana", "want_to_read")])).toBe("Ana wants to read it");
+    expect(peopleFoldLine([p("Ana", "finished"), p("Leo", "want_to_read")])).toBe("Ana and Leo have it");
+    expect(peopleFoldLine([p("Ana", "did_not_finish")])).toBe("Ana has it");
   });
 });

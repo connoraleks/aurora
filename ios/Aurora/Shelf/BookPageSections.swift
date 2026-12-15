@@ -1,7 +1,8 @@
 import SwiftUI
 
 // The cards of a book's page, shared by a book in your library (BookDetailView) and one you
-// haven't added (BookPreviewView). Matches src/app/(app)/books/[bookId]/sections.tsx.
+// haven't added (BookPreviewView): the header, "About this book", "With your people" and
+// "More". Matches src/app/(app)/books/[bookId]/sections.tsx and more-list.tsx.
 
 /// How the page is arranged at a given width: one column on a phone, two columns of cards on
 /// the unfolded Duo, and the header beside the cards on wider screens. With accessibility text
@@ -263,6 +264,8 @@ struct BookPeopleCard: View {
     /// "you'll be about 80% in", for the next meeting, when the reader's pace is known.
     var meetingNote: String?
     @State private var reporting: ReportTarget?
+    @State private var showsEveryone = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct ReportTarget: Identifiable {
         let id: UUID
@@ -273,6 +276,8 @@ struct BookPeopleCard: View {
         let name: String
         let username: String?
         let avatarUrl: String?
+        /// "reading", "finished", "want_to_read" or "did_not_finish".
+        let status: String
         let line: String
         let note: String?
         let rating: Int?
@@ -288,6 +293,7 @@ struct BookPeopleCard: View {
                 name: person.displayName,
                 username: person.username,
                 avatarUrl: person.avatarUrl,
+                status: person.status,
                 line: BookPageCopy.personLine(status: person.status, percent: person.progressPercent),
                 note: BookPageCopy.personNote(status: person.status, format: person.format),
                 rating: person.rating,
@@ -301,6 +307,7 @@ struct BookPeopleCard: View {
                 name: review.profile.displayName,
                 username: review.profile.username,
                 avatarUrl: review.profile.avatarUrl,
+                status: review.status == "did_not_finish" ? "did_not_finish" : "finished",
                 line: review.status == "did_not_finish" ? "didn't finish it" : "reviewed it",
                 note: nil,
                 rating: review.rating,
@@ -323,6 +330,13 @@ struct BookPeopleCard: View {
 
     var body: some View {
         let rows = self.rows
+        // One written review stays in view; everyone else folds into a single line, so the
+        // card is short however many friends have the book. A lone person needs no fold.
+        let featured = rows.first { $0.review?.review?.isEmpty == false }
+        let rest = rows.filter { $0.id != featured?.id }
+        let lone = featured == nil && rest.count == 1
+        let shown = featured.map { [$0] } ?? (lone ? rest : [])
+        let folded = lone ? [] : rest
         BookPageCard(title: "With your people") {
             if !model.peopleLoaded {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 6)
@@ -334,21 +348,60 @@ struct BookPeopleCard: View {
                     clubBlock(club)
                 }
                 if !model.clubs.isEmpty && !rows.isEmpty { RowDivider() }
-                if !rows.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            BookPersonRow(row: row, filterProfanity: model.filterProfanity) {
-                                reporting = ReportTarget(id: row.id)
-                            }
-                            if row.id != rows.last?.id { RowDivider() }
-                        }
-                    }
+                if !shown.isEmpty { people(shown) }
+                if !folded.isEmpty {
+                    if !shown.isEmpty { RowDivider() }
+                    everyoneElse(folded)
+                    if showsEveryone { people(folded) }
                 }
             }
         }
         .sheet(item: $reporting) { target in
             ReportSheet(api: api, subject: .user, subjectId: target.id, title: "Report review")
         }
+    }
+
+    private func people(_ rows: [Row]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                BookPersonRow(row: row, filterProfanity: model.filterProfanity) {
+                    reporting = ReportTarget(id: row.id)
+                }
+                if row.id != rows.last?.id { RowDivider() }
+            }
+        }
+    }
+
+    /// "Priya, Leo and Mara are reading it", with their photos: opens the full list.
+    private func everyoneElse(_ rows: [Row]) -> some View {
+        let line = BookPageCopy.peopleFoldLine(rows.map { (name: $0.name, status: $0.status) }) ?? ""
+        return Button {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsEveryone.toggle() }
+        } label: {
+            HStack(spacing: 10) {
+                HStack(spacing: -6) {
+                    ForEach(rows.prefix(3)) { row in
+                        SmallAvatar(url: row.avatarUrl, name: row.name, size: 26)
+                    }
+                }
+                Text(line)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.inkFaint)
+                    .rotationEffect(.degrees(showsEveryone ? 90 : 0))
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(line)
+        .accessibilityValue(showsEveryone ? "Expanded" : "Collapsed")
+        .accessibilityHint("Shows where each of them is")
     }
 
     private var empty: some View {
@@ -367,7 +420,8 @@ struct BookPeopleCard: View {
 
     private func meetingLine(_ club: BookClubContext, _ meeting: BookMeeting) -> String {
         let day = meeting.date.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? ""
-        // The pace note ("you'll be about 63% in") is already on the progress card above.
+        // "Meets Sat, Dec 19 · you'll be about 63% in": the pace goes with the next meeting only.
+        if let meetingNote, meeting.id == model.nextMeeting?.id { return "Meets \(day) · \(meetingNote)" }
         return "Meets \(day)"
     }
 
@@ -392,7 +446,10 @@ struct BookPeopleCard: View {
                     }
                     .buttonStyle(.plain)
                     if let meeting = club.meeting {
-                        Text(meetingLine(club, meeting)).font(.caption).foregroundStyle(Theme.inkFaint)
+                        Text(meetingLine(club, meeting))
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkFaint)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
@@ -561,78 +618,68 @@ struct BookRaceLine: View {
 
 // MARK: - About this book
 
-/// Description (five lines, then "Read more"), the facts (pages, year, audiobook length) and the series.
+/// What the book is about (four lines, then "Read more", with who the description is from on
+/// the same line), its series, and what readers say folded into one line of ratings.
 struct BookAboutCard: View {
     let api: AuroraAPI
     let bookId: UUID
     let details: BookDetails
+    var ratings: BookRatings?
+    /// Whether the ratings line is open. The page owns it, so a tap on the header's rating opens it.
+    @Binding var readersOpen: Bool
     @State private var expanded = false
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    private struct Fact: Identifiable {
-        let value: String
-        let label: String
-        var id: String { label }
-    }
-
-    private var facts: [Fact] {
-        var facts: [Fact] = []
-        if let pages = details.pageCount, pages > 0 { facts.append(Fact(value: pages.formatted(), label: "pages")) }
-        if let year = details.publishedYear { facts.append(Fact(value: String(year), label: "published")) }
-        if let audio = details.audioSeconds, audio > 0 { facts.append(Fact(value: LogProgressSheet.hmWords(audio), label: "audiobook")) }
-        return facts
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let facts = self.facts
         BookPageCard(title: "About this book") {
             if let description = details.description, !description.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                let long = description.count > 160
+                VStack(alignment: .leading, spacing: 8) {
                     Text(description)
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
                         .lineSpacing(3)
-                        .lineLimit(expanded ? nil : 5)
+                        .lineLimit(expanded ? nil : 4)
                         .fixedSize(horizontal: false, vertical: true)
-                    if description.count > 220 {
-                        Button(expanded ? "Show less" : "Read more") {
-                            withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+                    if long || details.descriptionCredit != nil {
+                        // "Read more" and the credit share a line; with large text the credit drops under it.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                if long { readMore }
+                                Spacer(minLength: 0)
+                                credit
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                if long { readMore }
+                                credit
+                            }
                         }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
                     }
                 }
             } else {
                 Text("No description for this one yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            if !facts.isEmpty {
-                RowDivider()
-                if typeSize.isAccessibilitySize {
-                    // One fact a line ("248 pages"): side by side the labels broke ("pub-lished").
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(facts) { fact in
-                            (Text(fact.value).font(Theme.display(18)).foregroundColor(Theme.ink)
-                                + Text(" " + fact.label).font(.caption).foregroundColor(Theme.inkFaint))
-                                .accessibilityElement(children: .combine)
-                        }
-                    }
-                } else {
-                    HStack(alignment: .top, spacing: 12) {
-                        ForEach(facts) { fact in
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(fact.value).font(Theme.display(18)).foregroundStyle(Theme.ink)
-                                Text(fact.label).font(.caption).foregroundStyle(Theme.inkFaint)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-            }
             SeriesLineView(api: api, bookId: bookId, alignment: .leading)
-            if let credit = details.descriptionCredit {
-                Text(credit).font(.caption).foregroundStyle(Theme.inkFaint).tint(Theme.inkMuted)
+            if let ratings, !ratings.isEmpty {
+                BookReadersFold(ratings: ratings, open: $readersOpen)
             }
+        }
+    }
+
+    private var readMore: some View {
+        Button(expanded ? "Show less" : "Read more") {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { expanded.toggle() }
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Theme.accent)
+        .frame(minHeight: 28)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var credit: some View {
+        if let credit = details.descriptionCredit {
+            Text(credit).font(.caption).foregroundStyle(Theme.inkFaint).tint(Theme.inkMuted)
         }
     }
 }
@@ -646,55 +693,108 @@ extension BookDetails {
 
 // MARK: - What readers say
 
-/// Book Worms readers (numbers only, no names), Open Library and Google Books ratings side
-/// by side, each with its source named and linked. Matches the website's card.
-struct WhatReadersSayView: View {
-    let ratings: BookRatings?
+/// What readers say, folded into "About this book": one line of ratings (Book Worms readers,
+/// then the outside source), which opens to every source side by side, each named and
+/// linked. Numbers only, no names. Matches ReadersFold on the website.
+struct BookReadersFold: View {
+    let ratings: BookRatings
+    @Binding var open: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let pace = ["slow": "slow-paced", "medium": "medium-paced", "fast": "fast-paced"]
 
     var body: some View {
-        if let ratings, !ratings.isEmpty {
-            BookPageCard(title: "What readers say") {
-                // One source under another at accessibility sizes: three columns broke
-                // "ratings" into "rat-ings" and "Library" into "Li-brar-y".
-                AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
-                    if let bw = ratings.bookWorms {
-                        if let average = bw.average {
-                            source(value: String(format: "%.1f", average), name: "Book Worms",
-                                   note: "\(bw.ratingsCount) \(bw.ratingsCount == 1 ? "rating" : "ratings")")
-                        } else {
-                            source(value: String(bw.readers), star: false, name: "Book Worms", note: bw.readers == 1 ? "reader" : "readers")
+        let chips = BookPageCopy.ratingChips(ratings)
+        VStack(alignment: .leading, spacing: 10) {
+            RowDivider()
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    if chips.isEmpty {
+                        Text("What readers say").font(.subheadline).foregroundStyle(Theme.inkMuted)
+                        Spacer(minLength: 4)
+                    } else {
+                        // Wraps to a second line rather than squeezing a source's name.
+                        FlowLayout(spacing: 14) {
+                            ForEach(chips) { chip in
+                                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                    Text("★").font(.footnote).foregroundStyle(Theme.accent)
+                                    Text(chip.value).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                    Text(chip.source).font(.caption).foregroundStyle(Theme.inkFaint)
+                                }
+                                .lineLimit(1)
+                                .fixedSize()
+                            }
                         }
                     }
-                    if let ol = ratings.openLibrary {
-                        if ol.count > 0 {
-                            source(value: String(format: "%.1f", ol.average), name: "Open Library",
-                                   note: "\(ol.count.formatted()) \(ol.count == 1 ? "rating" : "ratings")", link: URL(string: ol.url))
-                        } else {
-                            source(value: BookPageCopy.compactCount(ol.wantToRead ?? 0), star: false, name: "Open Library",
-                                   note: "want to read it", link: URL(string: ol.url))
-                        }
-                    }
-                    if let google = ratings.google {
-                        source(value: String(format: "%.1f", google.average), name: "Google Books",
-                               note: "\(google.count.formatted()) \(google.count == 1 ? "rating" : "ratings")", link: google.url.flatMap(URL.init))
-                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.inkFaint)
+                        .rotationEffect(.degrees(open ? 90 : 0))
                 }
-                if let footnote = footnote(ratings) {
-                    Text(footnote).font(.caption).foregroundStyle(Theme.inkFaint).fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(spoken(chips))
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+            .accessibilityHint("Shows every source")
+            if open { sources }
+            if let words {
+                Text(words).font(.caption).foregroundStyle(Theme.inkFaint).fixedSize(horizontal: false, vertical: true)
+            }
+            if open, let credits {
+                Text(credits).font(.caption).foregroundStyle(Theme.inkFaint).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .id("readers")
+    }
+
+    private func spoken(_ chips: [BookPageCopy.RatingChip]) -> String {
+        chips.isEmpty
+            ? "What readers say"
+            : "What readers say: " + chips.map { "\($0.value) stars on \($0.source)" }.joined(separator: ", ")
+    }
+
+    /// One source under another at accessibility sizes: three columns broke "ratings" into
+    /// "rat-ings" and "Library" into "Li-brar-y".
+    private var sources: some View {
+        AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
+            if let bw = ratings.bookWorms {
+                if let average = bw.average {
+                    source(value: String(format: "%.1f", average), name: "Book Worms",
+                           note: "\(bw.ratingsCount) \(bw.ratingsCount == 1 ? "rating" : "ratings")")
+                } else {
+                    source(value: String(bw.readers), star: false, name: "Book Worms", note: bw.readers == 1 ? "reader" : "readers")
                 }
+            }
+            if let ol = ratings.openLibrary {
+                if ol.count > 0 {
+                    source(value: String(format: "%.1f", ol.average), name: "Open Library",
+                           note: "\(ol.count.formatted()) \(ol.count == 1 ? "rating" : "ratings")", link: URL(string: ol.url))
+                } else {
+                    source(value: BookPageCopy.compactCount(ol.wantToRead ?? 0), star: false, name: "Open Library",
+                           note: "want to read it", link: URL(string: ol.url))
+                }
+            }
+            if let google = ratings.google {
+                source(value: String(format: "%.1f", google.average), name: "Google Books",
+                       note: "\(google.count.formatted()) \(google.count == 1 ? "rating" : "ratings")", link: google.url.flatMap(URL.init))
             }
         }
     }
 
-    private func footnote(_ ratings: BookRatings) -> String? {
+    /// "Book Worms readers call it reflective, dark, fast-paced." Always in view.
+    private var words: String? {
+        guard let bw = ratings.bookWorms else { return nil }
+        let words = bw.moods + [bw.pace.flatMap { Self.pace[$0] }].compactMap { $0 }
+        return words.isEmpty ? nil : "Book Worms readers call it \(words.joined(separator: ", "))."
+    }
+
+    private var credits: String? {
         var parts: [String] = []
-        if let bw = ratings.bookWorms {
-            let words = bw.moods + [bw.pace.flatMap { Self.pace[$0] }].compactMap { $0 }
-            if !words.isEmpty { parts.append("Book Worms readers call it \(words.joined(separator: ", ")).") }
-        }
         if let ol = ratings.openLibrary, ol.count > 0, let want = ol.wantToRead, want > 0 {
             parts.append("\(want.formatted()) want to read it on Open Library.")
         }
@@ -725,25 +825,228 @@ struct WhatReadersSayView: View {
     }
 }
 
+// MARK: - More
+
+/// The last card: everything that isn't the summary or your people, one row each (quotes,
+/// shelves, chapters, the spoiler shield, where to get a copy, the reading log). A row opens
+/// in place. Matches MoreList on the website.
+struct BookMoreCard<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        BookPageCard(title: "More") {
+            VStack(alignment: .leading, spacing: 0) { content }
+        }
+    }
+}
+
+/// What every row of "More" shows when closed: an icon, its name, a short value, and
+/// whatever sits at the end (an arrow, a switch).
+struct BookMoreRowLabel<Trailing: View>: View {
+    let icon: String
+    let label: String
+    var value: String?
+    let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(icon: String, label: String, value: String? = nil, @ViewBuilder trailing: () -> Trailing) {
+        self.icon = icon
+        self.label = label
+        self.value = value
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.subheadline)
+                .foregroundStyle(Theme.inkMuted)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                // The value sits beside the name when both fit on a line, and under it when
+                // they don't (a long list of shelves, a half-width card on the unfolded Duo),
+                // so nothing is cut off.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        name.lineLimit(1).fixedSize()
+                        Spacer(minLength: 8)
+                        if let value {
+                            Text(value).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1).fixedSize()
+                        }
+                    }
+                    stacked
+                }
+            }
+            trailing
+        }
+        .padding(.vertical, 6)
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
+    }
+
+    private var name: some View {
+        Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+    }
+
+    /// The name with its value under it.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            name.fixedSize(horizontal: false, vertical: true)
+            if let value {
+                Text(value)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A row of "More" that opens in place to show its content under it.
+struct BookMoreRow<Content: View>: View {
+    let icon: String
+    let label: String
+    var value: String?
+    /// False for the card's first row, which needs no line above it.
+    var divider: Bool
+    let content: Content
+    @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(icon: String, label: String, value: String? = nil, divider: Bool = true, @ViewBuilder content: () -> Content) {
+        self.icon = icon
+        self.label = label
+        self.value = value
+        self.divider = divider
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if divider { RowDivider() }
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+            } label: {
+                BookMoreRowLabel(icon: icon, label: label, value: value) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.inkFaint)
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(value.map { "\(label), \($0)" } ?? label)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+            if open {
+                VStack(alignment: .leading, spacing: 12) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 4)
+                    .padding(.bottom, 16)
+            }
+        }
+    }
+}
+
+/// A row of "More" that goes to its own screen.
+struct BookMoreLinkRow<Destination: View>: View {
+    let icon: String
+    let label: String
+    var value: String?
+    let destination: Destination
+
+    init(icon: String, label: String, value: String? = nil, @ViewBuilder destination: () -> Destination) {
+        self.icon = icon
+        self.label = label
+        self.value = value
+        self.destination = destination()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RowDivider()
+            NavigationLink {
+                destination
+            } label: {
+                BookMoreRowLabel(icon: icon, label: label, value: value) {
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(value.map { "\(label), \($0)" } ?? label)
+        }
+    }
+}
+
+/// A row of "More" that is a switch, with a line saying what it's doing now.
+struct BookMoreToggleRow: View {
+    let icon: String
+    let label: String
+    let note: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RowDivider()
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                Toggle(isOn: $isOn) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                        Text(note)
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkFaint)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(Theme.accent)
+            }
+            .padding(.vertical, 8)
+            .frame(minHeight: 48)
+        }
+    }
+}
+
 // MARK: - Reading log
 
-/// Your log entries, newest first: the latest three, the rest behind "Show all".
-struct BookReadingLogCard: View {
+/// The reading log's row in "More": closed it says where you last were; open it lists your
+/// entries, newest first: the latest three, the rest behind "Show all".
+struct BookReadingLogRow: View {
     let events: [ProgressEvent]
     var startedOn: String?
     var today: String
     var onUndo: (ProgressEvent) -> Void
     @State private var showsAll = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let shown = 3
 
+    /// "Page 50 on Dec 14", or "Nothing yet".
+    private var latest: String {
+        guard let last = events.first else { return "Nothing yet" }
+        let day = Timestamp.short(last.createdAt)
+        return day.isEmpty ? last.summary : "\(last.summary) on \(day)"
+    }
+
     var body: some View {
         let visible = showsAll ? events : Array(events.prefix(shown))
-        BookPageCard(title: "Reading log") {
+        BookMoreRow(icon: "clock", label: "Reading log", value: latest) {
             if let startedOn {
                 Text("Started \(BookPageCopy.shortDay(startedOn, today: today))").font(.caption).foregroundStyle(Theme.inkFaint)
             }
-        } content: {
             if events.isEmpty {
                 Text("Your log entries will show up here.").font(.footnote).foregroundStyle(Theme.inkMuted)
             } else {
@@ -755,7 +1058,7 @@ struct BookReadingLogCard: View {
                 }
                 if events.count > shown {
                     Button(showsAll ? "Show fewer" : "Show all \(events.count)") {
-                        withAnimation(.easeInOut(duration: 0.2)) { showsAll.toggle() }
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsAll.toggle() }
                     }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
@@ -764,22 +1067,40 @@ struct BookReadingLogCard: View {
         }
     }
 
-    private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> String {
+    /// "+22 pages · 42%" for an entry, and its chapter.
+    private func detail(_ event: ProgressEvent, previous: ProgressEvent?) -> (numbers: String, chapter: String?) {
         var parts: [String] = []
         if let delta = BookPageCopy.pagesDelta(page: event.page, previousPage: previous?.page) { parts.append(delta) }
         if event.page != nil || event.positionSeconds != nil { parts.append("\(Int(event.percent.rounded(.down)))%") }
-        if let chapter = event.chapterLabel, !chapter.isEmpty { parts.append(chapter) }
-        return parts.joined(separator: " · ")
+        let chapter = event.chapterLabel.flatMap { $0.isEmpty ? nil : $0 }
+        return (parts.joined(separator: " · "), chapter)
+    }
+
+    private func detailText(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(Theme.inkFaint)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func row(_ event: ProgressEvent, previous: ProgressEvent?) -> some View {
         let extra = detail(event, previous: previous)
+        let line = [extra.numbers, extra.chapter ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
         return HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).layoutPriority(1) // "Page 161" stays on one line
-                if !extra.isEmpty {
-                    Text(extra).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(2)
+                if let chapter = extra.chapter, !extra.numbers.isEmpty {
+                    // "+22 pages · 42% · Chapter 12" on one line when it fits; in a narrow
+                    // column the chapter takes its own line rather than being cut off.
+                    ViewThatFits(in: .horizontal) {
+                        Text(line).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            detailText(extra.numbers)
+                            detailText(chapter)
+                        }
+                    }
+                } else if !line.isEmpty {
+                    detailText(line)
                 }
                 if let note = event.note, !note.isEmpty {
                     Text(note).font(.footnote).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)

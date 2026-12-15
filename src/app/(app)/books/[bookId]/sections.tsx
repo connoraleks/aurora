@@ -12,10 +12,12 @@ import {
   compactCount,
   headlineRating,
   pagesDelta,
+  peopleFoldLine,
   peopleSummary,
   personLine,
   personNote,
   type BookPerson,
+  type PersonStatus,
 } from "@/domain/book-page";
 import { displayText } from "@/domain/moderation";
 import { formatDuration } from "@/domain/progress";
@@ -27,7 +29,10 @@ import { AddQuote, QuoteItem, type QuoteBook } from "@/components/quotes";
 import { COVERED_ON_BOOK, lockedQuotesMessage, splitQuotes } from "@/domain/quotes";
 import { getBookQuotes } from "@/lib/quotes";
 import { deleteProgressEventAction } from "../actions";
+import { ReadersFold } from "@/components/what-readers-say";
+import { Suspense } from "react";
 import { Description } from "./description";
+import { FoldArrow, MORE_ICON, MoreRow } from "./more-list";
 
 /** One of the page's cards: a heading, an optional note beside it, and its content (shared with Social). */
 export const Section = SectionCard;
@@ -163,6 +168,39 @@ export function PeopleCard({
   if (viewer) racePeople.set(viewer.id, viewer);
   const empty = clubs.length === 0 && people.length === 0 && others.length === 0;
 
+  // Everyone with the book, friends and clubmates first, then other readers who reviewed it.
+  const rows: PersonRowProps[] = [
+    ...people.map((p) => ({
+      userId: p.user_id,
+      name: p.display_name,
+      username: p.username,
+      avatar: p.avatar_url,
+      status: p.status,
+      line: personLine(p),
+      note: personNote(p),
+      rating: p.rating,
+      review: reviewBy.get(p.user_id) ?? null,
+    })),
+    ...others.map((r) => ({
+      userId: r.user_id,
+      name: r.profile?.display_name ?? "A reader",
+      username: r.profile?.username ?? null,
+      avatar: r.profile?.avatar_url ?? null,
+      status: (r.status === "did_not_finish" ? "did_not_finish" : "finished") as PersonStatus,
+      line: r.status === "did_not_finish" ? "didn't finish it" : "reviewed it",
+      note: null,
+      rating: r.rating,
+      review: r,
+    })),
+  ];
+  // One written review stays in view; everyone else folds into a single line, so the card
+  // is short however many friends have the book. A lone person needs no fold.
+  const featured = rows.find((r) => r.review?.review);
+  const rest = rows.filter((r) => r !== featured);
+  const shown = featured ? [featured] : rest.length === 1 ? rest : [];
+  const folded = rest.length === 1 && !featured ? [] : rest;
+  const personRow = (r: PersonRowProps) => <PersonRow key={r.userId} {...r} filterProfanity={filterProfanity} />;
+
   return (
     <Section id="people" title="With your people">
       {empty && (
@@ -217,64 +255,39 @@ export function PeopleCard({
           </div>
         </div>
       ))}
-      {clubs.length > 0 && (people.length > 0 || others.length > 0) && <Rule />}
-      {(people.length > 0 || others.length > 0) && (
-        <ul className="flex flex-col divide-y divide-line">
-          {people.map((p) => (
-            <PersonRow
-              key={p.user_id}
-              userId={p.user_id}
-              name={p.display_name}
-              username={p.username}
-              avatar={p.avatar_url}
-              line={personLine(p)}
-              note={personNote(p)}
-              rating={p.rating}
-              review={reviewBy.get(p.user_id) ?? null}
-              filterProfanity={filterProfanity}
-            />
-          ))}
-          {others.map((r) => (
-            <PersonRow
-              key={r.user_id}
-              userId={r.user_id}
-              name={r.profile?.display_name ?? "A reader"}
-              username={r.profile?.username ?? null}
-              avatar={r.profile?.avatar_url ?? null}
-              line={r.status === "did_not_finish" ? "didn't finish it" : "reviewed it"}
-              note={null}
-              rating={r.rating}
-              review={r}
-              filterProfanity={filterProfanity}
-            />
-          ))}
-        </ul>
+      {clubs.length > 0 && rows.length > 0 && <Rule />}
+      {shown.length > 0 && <ul className="flex flex-col divide-y divide-line">{shown.map(personRow)}</ul>}
+      {folded.length > 0 && (
+        <details className={cn("group/people", shown.length > 0 && "border-t border-line pt-1")}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 text-sm [&::-webkit-details-marker]:hidden">
+            <span className="flex shrink-0 -space-x-1.5">
+              {folded.slice(0, 3).map((r) => (
+                <Avatar key={r.userId} name={r.name} src={r.avatar} size="sm" className="size-7 text-[10px] ring-2 ring-bg" />
+              ))}
+            </span>
+            <span className="min-w-0 flex-1 text-ink-muted">{peopleFoldLine(folded.map((r) => ({ display_name: r.name, status: r.status })))}</span>
+            <FoldArrow className="group-open/people:rotate-90" />
+          </summary>
+          <ul className="flex flex-col divide-y divide-line pt-2">{folded.map(personRow)}</ul>
+        </details>
       )}
     </Section>
   );
 }
 
-function PersonRow({
-  userId,
-  name,
-  username,
-  avatar,
-  line,
-  note,
-  rating,
-  review,
-  filterProfanity,
-}: {
+interface PersonRowProps {
   userId: string;
   name: string;
   username: string | null;
   avatar: string | null;
+  status: PersonStatus;
   line: string;
   note: string | null;
   rating: number | null;
   review: BookReview | null;
-  filterProfanity: boolean;
-}) {
+}
+
+function PersonRow({ userId, name, username, avatar, line, note, rating, review, filterProfanity }: PersonRowProps & { filterProfanity: boolean }) {
   const tags = review ? [...review.moods, review.pace && `${review.pace} pace`].filter(Boolean) : [];
   return (
     <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
@@ -319,48 +332,37 @@ function PersonRow({
 // About this book
 // ---------------------------------------------------------------------------
 
-function Fact({ value, label }: { value: string; label: string }) {
-  return (
-    <li className="min-w-0 flex-1">
-      <span className="block font-display text-lg font-semibold text-ink">{value}</span>
-      <span className="block text-xs text-ink-faint">{label}</span>
-    </li>
-  );
-}
-
-/** Description (four lines, then "Read more"), the facts (pages, year, audiobook length) and the series. */
-export async function AboutCard({ bookId, audioSeconds, series }: { bookId: string; audioSeconds: number | null; series?: React.ReactNode }) {
+/**
+ * What the book is about, then what readers make of it. Pages, year and audiobook length
+ * live in the header, so they aren't repeated here.
+ */
+export async function AboutCard({ bookId, series }: { bookId: string; series?: React.ReactNode }) {
   const details = await getBookDetails(bookId);
   if (!details) return null;
-  const facts = [
-    details.pageCount ? { value: details.pageCount.toLocaleString(), label: "pages" } : null,
-    details.publishedYear ? { value: String(details.publishedYear), label: "published" } : null,
-    audioSeconds ? { value: formatDuration(audioSeconds), label: "audiobook" } : null,
-  ].filter((f): f is { value: string; label: string } => f !== null);
-  if (!details.description && facts.length === 0 && !series) return null;
+  const credit =
+    details.description && details.descriptionSource ? (
+      <span className="text-xs text-ink-faint">
+        From{" "}
+        {details.descriptionUrl ? (
+          <a href={details.descriptionUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink-muted">
+            {DESCRIPTION_SOURCE_LABEL[details.descriptionSource]}
+          </a>
+        ) : (
+          DESCRIPTION_SOURCE_LABEL[details.descriptionSource]
+        )}
+      </span>
+    ) : null;
   return (
     <Section id="about" title="About this book">
       {details.description ? (
-        <Description text={details.description} />
+        <Description text={details.description} credit={credit} />
       ) : (
         <p className="text-sm text-ink-muted">No description for this one yet.</p>
       )}
-      {(facts.length > 0 || series) && <Rule />}
-      {facts.length > 0 && <ul className="flex gap-3">{facts.map((f) => <Fact key={f.label} {...f} />)}</ul>}
       {series}
-      {details.description && details.descriptionSource && (
-        <p className="text-xs text-ink-faint">
-          Description from{" "}
-          {details.descriptionUrl ? (
-            <a href={details.descriptionUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink-muted">
-              {DESCRIPTION_SOURCE_LABEL[details.descriptionSource]}
-            </a>
-          ) : (
-            DESCRIPTION_SOURCE_LABEL[details.descriptionSource]
-          )}
-          .
-        </p>
-      )}
+      <Suspense fallback={null}>
+        <ReadersFold bookId={bookId} id="readers" />
+      </Suspense>
     </Section>
   );
 }
@@ -412,12 +414,19 @@ function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous
   );
 }
 
-/** Your log entries, newest first: the latest three, the rest behind "Show all". */
-export function ReadingLog({ events, bookId, summary }: { events: ProgressEventRow[]; bookId: string; summary: string | null }) {
+/** Your log entries, newest first, behind one row that says where you last were. */
+export function ReadingLogRow({ events, bookId, summary }: { events: ProgressEventRow[]; bookId: string; summary: string | null }) {
   const SHOWN = 3;
   const row = (e: ProgressEventRow, i: number) => <LogRow key={e.id} event={e} previous={events[i + 1]} bookId={bookId} />;
+  const latest = events[0];
   return (
-    <Section id="history" title="Reading log" aside={summary && <span className="text-xs text-ink-faint">{summary}</span>}>
+    <MoreRow
+      id="history"
+      icon={MORE_ICON.log}
+      label="Reading log"
+      value={latest ? `${describeEvent(latest)} on ${dateFmt.format(new Date(latest.created_at))}` : "Nothing yet"}
+    >
+      {summary && <p className="text-xs text-ink-faint">{summary}</p>}
       {events.length === 0 ? (
         <p className="text-sm text-ink-muted">Your log entries will show up here.</p>
       ) : (
@@ -433,7 +442,7 @@ export function ReadingLog({ events, bookId, summary }: { events: ProgressEventR
           )}
         </>
       )}
-    </Section>
+    </MoreRow>
   );
 }
 
@@ -442,21 +451,18 @@ export function ReadingLog({ events, bookId, summary }: { events: ProgressEventR
 // ---------------------------------------------------------------------------
 
 /**
- * Quotes from this book: yours (with "Add a quote" for any copy, paper included), then the
- * ones friends and clubmates saved. Quotes further on than you've read are only counted;
- * the database never sends them.
+ * Quotes from this book, behind one row: yours (with "Add a quote" for any copy, paper
+ * included), then the ones friends and clubmates saved. Quotes further on than you've read
+ * are only counted; the database never sends them.
  */
-export async function QuotesCard({ book, filterProfanity }: { book: QuoteBook; filterProfanity: boolean }) {
+export async function QuotesRow({ book, filterProfanity }: { book: QuoteBook; filterProfanity: boolean }) {
   const data = await getBookQuotes(book.id);
   const { mine, others } = splitQuotes(data.quotes);
   const locked = lockedQuotesMessage(data.lockedCount, data.nextLockedPercent);
   const source = { title: book.title, authors: book.authors, coverUrl: book.coverUrl };
+  const value = mine.length > 0 ? `${mine.length} saved` : others.length > 0 ? `${others.length} from friends` : "Save a line you love";
   return (
-    <Section
-      id="quotes"
-      title="Quotes"
-      aside={data.quotes.length > 0 ? <span className="text-sm text-ink-faint">{data.quotes.length}</span> : undefined}
-    >
+    <MoreRow id="quotes" icon={MORE_ICON.quotes} label="Quotes" value={value}>
       {mine.length === 0 && (
         <p className="text-sm text-ink-muted">Keep the lines you love, from any copy. Type or paste one here, or select text in the iPhone reader.</p>
       )}
@@ -489,6 +495,6 @@ export async function QuotesCard({ book, filterProfanity }: { book: QuoteBook; f
           {locked && <p className="text-sm text-ink-muted">{locked}</p>}
         </>
       )}
-    </Section>
+    </MoreRow>
   );
 }

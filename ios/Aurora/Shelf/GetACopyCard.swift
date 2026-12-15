@@ -5,10 +5,23 @@ import SwiftUI
 /// Audible and Apple Books, marked as locked to their own apps. The same card
 /// as the website's (src/app/(app)/books/[bookId]/get-a-copy.tsx); the page passes in only
 /// what this phone may show (`GetACopy.shown`).
+///
+/// A book the reader hasn't started gets the `.short` card under the summary: the first
+/// stores, with the rest behind "All N stores". Once they're reading it, it is a `.row` of
+/// the "More" card that opens to the whole list.
 struct GetACopyCard: View {
+    enum Style {
+        case short, row
+    }
+
     let card: GetACopy
+    var style: Style = .short
     /// Downloads the free ebook into the reader's library and ties it to this book.
     let addFreeEbook: (GetACopy.FreeEbook) async throws -> Void
+
+    /// How many store rows the short card shows before "All N stores".
+    private static let shortStores = 2
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -17,25 +30,51 @@ struct GetACopyCard: View {
     @State private var error: String?
 
     var body: some View {
-        BookPageCard(title: "Get a copy") {
-            if !card.foldPurchases, card.shopCount > 0 {
-                Text("Opens the store's site").font(.caption).foregroundStyle(Theme.inkFaint)
-            }
-        } content: {
-            if let note = card.note { CopyNoteView(note: note) }
-            if let ebook = card.freeEbook { freeEbook(ebook) }
-            ForEach(card.freeGroups) { group($0) }
-            if card.shopCount > 0 {
-                if card.foldPurchases {
-                    RowDivider()
-                    shopsToggle
-                    if showsShops { shops }
-                } else {
-                    shops
+        Group {
+            switch style {
+            case .short:
+                BookPageCard(title: "Get a copy") {
+                    if !card.foldPurchases, card.shopCount > 0 {
+                        Text("Opens the store's site").font(.caption).foregroundStyle(Theme.inkFaint)
+                    }
+                } content: {
+                    list(short: true)
+                }
+            case .row:
+                BookMoreRow(icon: "bag", label: "Get a copy", value: rowValue) {
+                    list(short: false)
                 }
             }
         }
         .errorAlert($error)
+    }
+
+    /// "Free ebook and stores", or whichever of the two this phone may show.
+    private var rowValue: String {
+        let stores = card.shopCount > 0
+        if card.freeEbook != nil { return stores ? "Free ebook and stores" : "Free ebook" }
+        return stores ? "Stores and free copies" : "Free copies"
+    }
+
+    @ViewBuilder
+    private func list(short: Bool) -> some View {
+        if let note = card.note { CopyNoteView(note: note) }
+        if let ebook = card.freeEbook { freeEbook(ebook) }
+        ForEach(card.freeGroups) { group($0) }
+        if card.shopCount > 0 {
+            if card.foldPurchases {
+                RowDivider()
+                shopsToggle
+                if showsShops { shops }
+            } else if short, card.shopCount > Self.shortStores, !showsShops {
+                // The first stores, whichever groups they're in; the rest wait behind one row.
+                rows(Array(card.shops.flatMap(\.links).prefix(Self.shortStores)))
+                allStoresToggle
+                footnote
+            } else {
+                shops
+            }
+        }
     }
 
     // MARK: The free ebook
@@ -92,9 +131,26 @@ struct GetACopyCard: View {
 
     // MARK: Stores
 
+    /// "All 6 stores": swaps the first stores for the whole list, in its groups.
+    private var allStoresToggle: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsShops = true }
+        } label: {
+            HStack(spacing: 6) {
+                Text("All \(card.shopCount) stores").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows every store")
+    }
+
     private var shopsToggle: some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) { showsShops.toggle() }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showsShops.toggle() }
         } label: {
             HStack(spacing: 6) {
                 // At accessibility sizes the count goes under the words ("an-other editio-n").
@@ -119,12 +175,27 @@ struct GetACopyCard: View {
     @ViewBuilder
     private var shops: some View {
         ForEach(card.shops) { group($0) }
+        footnote
+    }
+
+    /// The note on buying (how a bought file gets into the app). Stays in view beside the links it covers.
+    @ViewBuilder
+    private var footnote: some View {
         if !card.purchaseFootnote.isEmpty {
             RowDivider()
             Text(card.purchaseFootnote)
                 .font(.caption)
                 .foregroundStyle(Theme.inkFaint)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func rows(_ links: [GetACopy.Link]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(links.enumerated()), id: \.element.id) { index, link in
+                if index > 0 { RowDivider() }
+                row(link)
+            }
         }
     }
 
@@ -136,12 +207,7 @@ struct GetACopyCard: View {
                 .foregroundStyle(Theme.inkFaint)
                 .accessibilityAddTraits(.isHeader)
             if let note = group.note { CopyNoteView(note: note) }
-            VStack(spacing: 0) {
-                ForEach(Array(group.links.enumerated()), id: \.element.id) { index, link in
-                    if index > 0 { RowDivider() }
-                    row(link)
-                }
-            }
+            rows(group.links)
         }
     }
 
@@ -181,7 +247,6 @@ struct GetACopyCard: View {
         }
         .buttonStyle(.plain)
         .disabled(link.destination == nil)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(link.name). \(link.detail). \(link.tagLabel).")
         .accessibilityHint("Opens in your browser")
         .accessibilityAddTraits(.isLink)

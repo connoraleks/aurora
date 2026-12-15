@@ -65,6 +65,44 @@ final class BookPageTests: XCTestCase {
         XCTAssertEqual(BookPageCopy.peopleSummary([person(1, friend: false), person(2, friend: false)]), "2 clubmates")
     }
 
+    func testRatingChipsNameBookWormsThenOpenLibraryAndGoogleOnlyAlone() {
+        let all = BookRatings(
+            bookWorms: BookRatings.BookWorms(ratingsCount: 6, average: 4.5, readers: 9, moods: [], pace: nil),
+            openLibrary: BookRatings.OpenLibrary(average: 3.9, count: 12_431, wantToRead: 40, url: "https://openlibrary.org/works/OL1W"),
+            google: BookRatings.Google(average: 3.8, count: 2104, url: nil)
+        )
+        XCTAssertEqual(BookPageCopy.ratingChips(all).map { "\($0.value) \($0.source)" }, ["4.5 Book Worms", "3.9 Open Library"])
+        let googleOnly = BookRatings(
+            bookWorms: BookRatings.BookWorms(ratingsCount: 1, average: nil, readers: 1, moods: [], pace: nil),
+            openLibrary: BookRatings.OpenLibrary(average: 0, count: 0, wantToRead: 12, url: "https://openlibrary.org/works/OL1W"),
+            google: BookRatings.Google(average: 3.8, count: 2104, url: nil)
+        )
+        XCTAssertEqual(BookPageCopy.ratingChips(googleOnly).map { "\($0.value) \($0.source)" }, ["3.8 Google Books"])
+        let none = BookRatings(bookWorms: BookRatings.BookWorms(ratingsCount: 1, average: nil, readers: 1, moods: [], pace: nil), openLibrary: nil, google: nil)
+        XCTAssertTrue(BookPageCopy.ratingChips(none).isEmpty)
+    }
+
+    func testPeopleFoldLineNamesUpToThreeByFirstName() {
+        XCTAssertNil(BookPageCopy.peopleFoldLine([]))
+        XCTAssertEqual(BookPageCopy.peopleFoldLine([("Ana Reyes", "reading")]), "Ana is reading it")
+        XCTAssertEqual(BookPageCopy.peopleFoldLine([("Ana Reyes", "reading"), ("Priya Shah", "reading")]), "Ana and Priya are reading it")
+        XCTAssertEqual(
+            BookPageCopy.peopleFoldLine([("Ana Reyes", "reading"), ("Priya Shah", "reading"), ("Leo Martins", "reading")]),
+            "Ana, Priya and Leo are reading it"
+        )
+        XCTAssertEqual(
+            BookPageCopy.peopleFoldLine([("Ana", "reading"), ("Priya", "reading"), ("Leo", "reading"), ("Sam", "reading")]),
+            "Ana, Priya and 2 more are reading it"
+        )
+    }
+
+    func testPeopleFoldLineSaysWhatTheyShareOrJustThatTheyHaveIt() {
+        XCTAssertEqual(BookPageCopy.peopleFoldLine([("Ana", "finished"), ("Leo", "finished")]), "Ana and Leo have read it")
+        XCTAssertEqual(BookPageCopy.peopleFoldLine([("Ana", "want_to_read")]), "Ana wants to read it")
+        XCTAssertEqual(BookPageCopy.peopleFoldLine([("Ana", "finished"), ("Leo", "want_to_read")]), "Ana and Leo have it")
+        XCTAssertEqual(BookPageCopy.peopleFoldLine([("Ana", "did_not_finish")]), "Ana has it")
+    }
+
     func testReadingSpanCountsDaysInclusiveAndDistinctSittings() {
         XCTAssertEqual(
             BookPageCopy.readingSpan(startedOn: "2026-12-03", finishedOn: "2026-12-13", eventDays: ["2026-12-03", "2026-12-03", "2026-12-08", "2026-12-13"]),
@@ -122,7 +160,7 @@ final class BookPageTests: XCTestCase {
         XCTAssertNil(details.audioSeconds)
         // An older website sends no link: the credit is plain words.
         XCTAssertNil(details.descriptionUrl)
-        XCTAssertEqual(details.descriptionCredit.map { String($0.characters) }, "Description from Open Library.")
+        XCTAssertEqual(details.descriptionCredit.map { String($0.characters) }, "From Open Library")
         XCTAssertFalse(details.descriptionCredit?.runs.contains { $0.link != nil } ?? true)
     }
 
@@ -130,7 +168,7 @@ final class BookPageTests: XCTestCase {
         let json = #"{"description":"A Victorian inventor travels far into the future.","descriptionSource":"google_books","descriptionUrl":"https://books.google.com/books?id=abc_123","genres":[],"publishedYear":null,"pageCount":null,"audioSeconds":null}"#
         let details = try JSONDecoder().decode(BookDetails.self, from: Data(json.utf8))
         let credit = try XCTUnwrap(details.descriptionCredit)
-        XCTAssertEqual(String(credit.characters), "Description from Google Books.")
+        XCTAssertEqual(String(credit.characters), "From Google Books")
         let linked = credit.runs.first { $0.link != nil }
         XCTAssertEqual(linked?.link?.absoluteString, "https://books.google.com/books?id=abc_123")
         XCTAssertEqual(linked.map { String(credit[$0.range].characters) }, "Google Books")

@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A book in the reader's library. A compact header, then one scroll of cards: where you
-/// are and what to do next, your people, about the book, what readers say, your copy and
-/// your reading log. Matches the website's book page.
+/// A book in the reader's library, in four cards. A compact header, then where you are and
+/// what to do next, what the book is about (with what readers say folded in), your people,
+/// and "More": quotes, shelves, chapters, the spoiler shield, where to get a copy and your
+/// reading log, one row each. Matches the website's book page.
 struct BookDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let api: AuroraAPI
@@ -16,6 +17,8 @@ struct BookDetailView: View {
     @State private var comic: BookComic?
     @State private var backdrop: UIImage?
     @State private var width: CGFloat = 0
+    /// The ratings line in "About this book": a tap on the header's rating opens it.
+    @State private var readersOpen = false
     @State private var sheet: Sheet?
     @State private var openBook: LocalBook?
     @State private var confirmRemove = false
@@ -107,6 +110,8 @@ struct BookDetailView: View {
         }
     }
 
+    /// The header and where you are with the book, then what it's about before anything
+    /// else, so nobody scrolls past other cards to find the summary.
     @ViewBuilder
     private func page(_ entry: ShelfEntry, proxy: ScrollViewProxy) -> some View {
         switch BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize) {
@@ -114,14 +119,12 @@ struct BookDetailView: View {
             VStack(spacing: 16) {
                 hero(entry, proxy: proxy, wide: false)
                 stateCard(entry)
-                if copyFirst(entry) { getCopyCard(entry) }
                 allCards(entry)
             }
         case .twoCards:
             VStack(spacing: 16) {
                 hero(entry, proxy: proxy, wide: true)
                 stateCard(entry)
-                if copyFirst(entry) { getCopyCard(entry) }
                 cardColumns(entry)
             }
         case .sideBySide(let twoCards):
@@ -129,13 +132,21 @@ struct BookDetailView: View {
                 VStack(spacing: 16) {
                     hero(entry, proxy: proxy, wide: false)
                     stateCard(entry)
-                    if copyFirst(entry) { getCopyCard(entry) }
+                    // With one column of cards beside the header (the unfolded Duo held
+                    // sideways), "More" goes under the progress card: the two sides come out
+                    // about the same height, so the left half isn't empty as you scroll.
+                    if !twoCards { moreCard(entry) }
                 }
                 .frame(width: 360)
                 if twoCards {
                     cardColumns(entry)
                 } else {
-                    VStack(spacing: 16) { allCards(entry) }
+                    VStack(spacing: 16) {
+                        aboutCard(entry)
+                        getCopyCard(entry)
+                        peopleCard(entry)
+                        comicCard(entry)
+                    }
                 }
             }
         }
@@ -144,31 +155,27 @@ struct BookDetailView: View {
     /// The cards in reading order, for one column.
     @ViewBuilder
     private func allCards(_ entry: ShelfEntry) -> some View {
-        peopleCard(entry)
         aboutCard(entry)
-        readersCard
-        quotesCard(entry)
+        getCopyCard(entry)
+        peopleCard(entry)
         comicCard(entry)
-        if !copyFirst(entry) { getCopyCard(entry) }
-        copyCard(entry)
-        logCard(entry)
+        moreCard(entry)
     }
 
-    /// The same cards dealt into two columns, keeping that order within each.
+    /// The same cards dealt into two columns, keeping that order within each. "More" goes
+    /// under whichever column is shorter: beside the summary, unless "Get a copy" is there.
     private func cardColumns(_ entry: ShelfEntry) -> some View {
-        HStack(alignment: .top, spacing: 16) {
+        let copyCard = showsCopyCard(entry)
+        return HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 16) {
-                peopleCard(entry)
-                readersCard
-                quotesCard(entry)
-                logCard(entry)
+                aboutCard(entry)
+                if copyCard { getCopyCard(entry) } else { moreCard(entry) }
             }
             .frame(maxWidth: .infinity)
             VStack(spacing: 16) {
-                aboutCard(entry)
+                peopleCard(entry)
                 comicCard(entry)
-                if !copyFirst(entry) { getCopyCard(entry) }
-                copyCard(entry)
+                if copyCard { moreCard(entry) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -187,7 +194,10 @@ struct BookDetailView: View {
             model: model,
             wide: wide,
             onCover: { sheet = .cover },
-            onRating: { withAnimation { proxy.scrollTo("readers", anchor: .top) } },
+            onRating: {
+                readersOpen = true
+                withAnimation { proxy.scrollTo("readers", anchor: .top) }
+            },
             onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } }
         )
         .padding(.bottom, 4)
@@ -297,9 +307,7 @@ struct BookDetailView: View {
             if let estimate {
                 Text(estimateLine(estimate)).font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            if let meeting = model.nextMeeting {
-                meetingLine(meeting, note: meetingNote(entry))
-            }
+            // The next club meeting, and where you'll be by then, is in "With your people".
         }
     }
 
@@ -328,25 +336,6 @@ struct BookDetailView: View {
         return estimate.percentPerDay == nil
             ? "\(estimate.remaining) · log a couple of times to see when you'll finish"
             : estimate.remaining
-    }
-
-    private func meetingLine(_ meeting: BookMeeting, note: String?) -> some View {
-        let day = meeting.date.map { MeetingTime.keepTogether($0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) } ?? "soon"
-        // "Next meeting: Part one, Sat, Dec 19. You'll be about 63% in by then." The club
-        // section further down only says when it meets, so the pace isn't said twice.
-        let pace = note.map { n -> String in
-            let sentence = n.prefix(1).uppercased() + n.dropFirst()
-            return " " + sentence + (n.hasSuffix("by then") ? "." : " by then.")
-        } ?? ""
-        return NavigationLink(value: ClubRoute.meeting(clubId: meeting.clubId, meetingId: meeting.id)) {
-            (Text("Next meeting: ").foregroundColor(Theme.inkMuted)
-                + Text(meeting.title).fontWeight(.semibold).foregroundColor(Theme.ink)
-                + Text(", \(day).\(pace)").foregroundColor(Theme.inkMuted))
-                .font(.footnote)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .buttonStyle(.plain)
     }
 
     private func wantState(_ entry: ShelfEntry) -> some View {
@@ -494,17 +483,22 @@ struct BookDetailView: View {
     private func actions(_ entry: ShelfEntry) -> some View {
         switch entry.status {
         case "reading":
-            VStack(spacing: 10) {
+            // Two buttons, one row. With the book on this device they are Continue and Log
+            // progress, and finishing is in the status menu above and on the log sheet.
+            BookButtonPair {
                 if let local {
                     Button { openBook = local } label: {
-                        Label("Continue reading", systemImage: "play.fill")
+                        Label("Continue", systemImage: "play.fill")
                     }
                     .buttonStyle(.pillWide)
+                    .accessibilityLabel("Continue reading")
+                } else {
+                    Button("Log progress") { sheet = .log }.buttonStyle(.pillWide)
                 }
-                BookButtonPair {
-                    Button("Log progress") { sheet = .log }
-                        .buttonStyle(PillButtonStyle(kind: local == nil ? .primary : .secondary, fullWidth: true))
-                } second: {
+            } second: {
+                if local != nil {
+                    Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
+                } else {
                     Button(isIssue ? "I read it" : "I finished it") { finishToday(entry) }
                         .buttonStyle(.pillSecondaryWide)
                 }
@@ -548,32 +542,13 @@ struct BookDetailView: View {
 
     @ViewBuilder
     private func aboutCard(_ entry: ShelfEntry) -> some View {
-        if let details = model.details, details.hasAbout {
-            BookAboutCard(api: api, bookId: entry.bookId, details: details)
+        if let details = model.details, details.hasAbout || model.ratings?.isEmpty == false {
+            BookAboutCard(api: api, bookId: entry.bookId, details: details, ratings: model.ratings, readersOpen: $readersOpen)
         } else {
-            // No description or facts to show: the series still gets its line.
+            // No description or ratings to show: the series still gets its line.
             SeriesLineView(api: api, bookId: entry.bookId, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private var readersCard: some View {
-        WhatReadersSayView(ratings: model.ratings).id("readers")
-    }
-
-    /// The reader's saved quotes from this book, then their friends' and clubmates'.
-    private func quotesCard(_ entry: ShelfEntry) -> some View {
-        BookQuotesCard(
-            api: api, bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors,
-            totalPages: entry.totalPages ?? model.details?.pageCount,
-            startPercent: entry.status == "reading" ? entry.progressPercent : nil,
-            filterProfanity: model.filterProfanity,
-            // Quotes saved in the reader show when it closes (the shelf reloads then).
-            version: shelf.version,
-            coverUrl: entry.coverUrl,
-            clubs: model.clubs
-        )
-        .id("quotes")
     }
 
     /// Catching up on a run, for an issue of a series Metron knows. What kind of comic a
@@ -587,17 +562,21 @@ struct BookDetailView: View {
         }
     }
 
-    /// A book still on the reader's list needs a copy before anything else, so the card sits
-    /// right under the header; once they're reading it moves down beside "Your copy".
-    private func copyFirst(_ entry: ShelfEntry) -> Bool {
-        entry.status == "want_to_read"
+    /// Where to get the book. Not for comics, and not once its file is on this device.
+    private func copies(_ entry: ShelfEntry) -> GetACopy? {
+        comic == nil && local == nil ? model.copies : nil
     }
 
-    /// Where to get the book. Not for comics, and not once its file is on this device.
+    /// A book still on the reader's list needs a copy, so a short card sits right under what
+    /// the book is about; once they're reading, it is a row of "More".
+    private func showsCopyCard(_ entry: ShelfEntry) -> Bool {
+        entry.status == "want_to_read" && copies(entry) != nil
+    }
+
     @ViewBuilder
     private func getCopyCard(_ entry: ShelfEntry) -> some View {
-        if comic == nil, local == nil, let card = model.copies {
-            GetACopyCard(card: card) { try await addFreeEbook($0, to: entry) }
+        if showsCopyCard(entry), let card = copies(entry) {
+            GetACopyCard(card: card, style: .short) { try await addFreeEbook($0, to: entry) }
         }
     }
 
@@ -615,71 +594,72 @@ struct BookDetailView: View {
         }
     }
 
-    private func copyCard(_ entry: ShelfEntry) -> some View {
-        BookPageCard(title: "Your copy") {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Shelves").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-                if shelf.collections.isEmpty {
-                    Text("Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.")
-                        .font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
-                FlowLayout(spacing: 8) {
-                    ForEach(shelf.collections) { collection in
-                        let on = collection.entryIds.contains(entry.id)
-                        Button {
-                            toggle(collection, on: !on)
-                        } label: {
-                            Label(collection.name, systemImage: on ? "checkmark" : "plus")
-                        }
-                        .buttonStyle(.smallPill(selected: on))
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                        .accessibilityHint(on ? "Takes the book off this shelf" : "Puts the book on this shelf")
-                    }
-                    Button { sheet = .newShelf } label: { Label("New shelf", systemImage: "rectangle.stack.badge.plus") }
-                        .buttonStyle(.smallPill)
-                }
-            }
-            RowDivider()
-            Button { sheet = .cover } label: {
-                copyRow("Cover art", detail: entry.ownCoverUrl == nil ? "The book's cover. Tap to choose another." : "Your pick. Tap to change it.")
-            }
-            .buttonStyle(.plain)
-            RowDivider()
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle(isOn: Binding(get: { entry.spoilerShield }, set: { setSpoilerShield(entry, $0) })) {
-                    Text("Spoiler shield").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                }
-                .tint(Theme.accent)
-                Text(entry.spoilerShield
-                    ? "On. Club discussion past your position stays hidden until you catch up."
-                    : "Off. You'll see all club discussion for this book, including what's ahead of you.")
-                    .font(.caption).foregroundStyle(Theme.inkFaint)
-            }
-            RowDivider()
-            NavigationLink {
+    // MARK: More
+
+    /// Everything else about the book and your copy of it, one row each. Cover art is on the
+    /// cover's pencil and in the ••• menu.
+    private func moreCard(_ entry: ShelfEntry) -> some View {
+        BookMoreCard {
+            quotesRow(entry)
+            shelvesRow(entry)
+            BookMoreLinkRow(icon: "list.bullet", label: "Chapters", value: "Pages and audio") {
                 BookChaptersScreen(api: api, entry: entry)
-            } label: {
-                copyRow("Chapters", detail: "Line up pages and audiobook time, so everyone's place matches.")
             }
-            .buttonStyle(.plain)
+            BookMoreToggleRow(
+                icon: "shield",
+                label: "Spoiler shield",
+                note: entry.spoilerShield
+                    ? "On. Club discussion past your place stays hidden."
+                    : "Off. You see all club discussion, even what's ahead.",
+                isOn: Binding(get: { entry.spoilerShield }, set: { setSpoilerShield(entry, $0) })
+            )
+            if !showsCopyCard(entry), let card = copies(entry) {
+                GetACopyCard(card: card, style: .row) { try await addFreeEbook($0, to: entry) }
+            }
+            BookReadingLogRow(events: events, startedOn: entry.startedOn, today: today) { undo($0) }
         }
     }
 
-    private func copyRow(_ title: String, detail: String) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                Text(detail).font(.caption).foregroundStyle(Theme.inkFaint).multilineTextAlignment(.leading)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
-        }
-        .frame(minHeight: 40)
-        .contentShape(Rectangle())
+    /// The reader's saved quotes from this book, then their friends' and clubmates'.
+    private func quotesRow(_ entry: ShelfEntry) -> some View {
+        BookQuotesRow(
+            api: api, bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors,
+            totalPages: entry.totalPages ?? model.details?.pageCount,
+            startPercent: entry.status == "reading" ? entry.progressPercent : nil,
+            filterProfanity: model.filterProfanity,
+            // Quotes saved in the reader show when it closes (the shelf reloads then).
+            version: shelf.version,
+            coverUrl: entry.coverUrl,
+            clubs: model.clubs
+        )
+        .id("quotes")
     }
 
-    private func logCard(_ entry: ShelfEntry) -> some View {
-        BookReadingLogCard(events: events, startedOn: entry.startedOn, today: today) { undo($0) }
+    /// Closed, the row names the shelves the book is on; open, each shelf is a tap on or off.
+    private func shelvesRow(_ entry: ShelfEntry) -> some View {
+        let names = shelf.collections.filter { $0.entryIds.contains(entry.id) }.map(\.name)
+        return BookMoreRow(icon: "books.vertical", label: "Shelves", value: names.isEmpty ? "Add to a shelf" : names.joined(separator: ", ")) {
+            if shelf.collections.isEmpty {
+                Text("Group books your way, like Favorites or Cozy fantasy. Friends see them on your profile.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            FlowLayout(spacing: 8) {
+                ForEach(shelf.collections) { collection in
+                    let on = collection.entryIds.contains(entry.id)
+                    Button {
+                        toggle(collection, on: !on)
+                    } label: {
+                        Label(collection.name, systemImage: on ? "checkmark" : "plus")
+                    }
+                    .buttonStyle(.smallPill(selected: on))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityHint(on ? "Takes the book off this shelf" : "Puts the book on this shelf")
+                }
+                Button { sheet = .newShelf } label: { Label("New shelf", systemImage: "rectangle.stack.badge.plus") }
+                    .buttonStyle(.smallPill)
+            }
+        }
     }
 
     // MARK: Sheets
@@ -841,7 +821,7 @@ struct BookButtonPair<First: View, Second: View>: View {
     }
 }
 
-/// The book's chapter lists on their own screen, reached from "Your copy".
+/// The book's chapter lists on their own screen, reached from the Chapters row of "More".
 private struct BookChaptersScreen: View {
     let api: AuroraAPI
     let entry: ShelfEntry

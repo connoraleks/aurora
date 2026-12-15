@@ -174,6 +174,23 @@ export function peopleSummary(people: readonly Pick<BookPerson, "is_friend">[]):
 }
 
 /**
+ * The one line that stands for the people folded under it on a book's page: "Ana, Priya and
+ * Leo are reading it", "Ana and 3 more have it". First names, at most three.
+ */
+export function peopleFoldLine(people: readonly Pick<BookPerson, "display_name" | "status">[]): string | null {
+  if (people.length === 0) return null;
+  const names = people.map((p) => p.display_name.trim().split(/\s+/)[0] || p.display_name);
+  const one = names.length === 1;
+  const who =
+    names.length <= 2 ? names.join(" and ") : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+  const all = (status: PersonStatus) => people.every((p) => p.status === status);
+  if (all("reading")) return `${who} ${one ? "is" : "are"} reading it`;
+  if (all("finished")) return `${who} ${one ? "has" : "have"} read it`;
+  if (all("want_to_read")) return `${who} ${one ? "wants" : "want"} to read it`;
+  return `${who} ${one ? "has" : "have"} it`;
+}
+
+/**
  * "Read in 11 days · 6 sittings" for a finished book. Days come from the start and finish
  * dates (both needed); sittings are the distinct days with a log entry.
  */

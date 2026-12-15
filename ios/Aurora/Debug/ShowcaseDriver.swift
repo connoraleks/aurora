@@ -61,6 +61,14 @@ enum ShowcaseDriver {
             return [.wait(2.5), .scroll(600, 0.6)]
         case "book-end":
             return [.wait(2.5), .scroll(4000, 0.8)]
+        // The book page's "More" card with a row open: its shelves, and its reading log.
+        case "book-shelves":
+            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Shelves…"), .wait(1), .scroll(4000, 0.6)]
+        case "book-log":
+            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Reading log…"), .wait(1), .scroll(4000, 0.6)]
+        // The summary card with its ratings line open, and everyone with the book listed.
+        case "book-readers":
+            return [.wait(2.5), .tap("What readers say…"), .wait(0.6), .scroll(260, 0.5), .wait(0.5), .tap("Ana, Priya and Leo are reading it"), .wait(0.8)]
         // Timing runs: launch with `-showcaseLatency 90,1000` (see Showcase.latency) and read the
         // times off showcase-requests.log. PERF lines are the app's own marks (Perf.mark).
         case "perf-log":
@@ -213,7 +221,9 @@ enum ShowcaseDriver {
 
     private static func find(_ label: String, in object: NSObject, depth: Int) -> NSObject? {
         guard depth < 60 else { return nil }
-        if object.isAccessibilityElement, object.accessibilityLabel == label {
+        // "Shelves…" matches any label that starts with "Shelves" (a row's label ends in its value).
+        if object.isAccessibilityElement, let own = object.accessibilityLabel,
+           label.hasSuffix("…") ? own.hasPrefix(String(label.dropLast())) : own == label {
             return object
         }
         var children: [NSObject] = (object.accessibilityElements as? [NSObject]) ?? []
