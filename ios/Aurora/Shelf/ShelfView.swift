@@ -120,7 +120,7 @@ struct ShelfView: View {
                         ForEach(LibraryMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    .frame(maxWidth: 320)
+                    .frame(maxWidth: 480)
                     if mode == .discover {
                         DiscoverSection(api: api).id(discoverID)
                     } else if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {

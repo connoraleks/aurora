@@ -63,7 +63,7 @@ struct NewForYouCard: View {
                         .buttonStyle(.plain)
                 }
             }
-            .glassPanel(padding: 16)
+            .glassPanel()
         }
     }
 }

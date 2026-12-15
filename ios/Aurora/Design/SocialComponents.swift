@@ -85,6 +85,9 @@ struct TagBadge: View {
     var body: some View {
         Text(text)
             .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .foregroundStyle(accent ? Theme.accent : Theme.inkMuted)

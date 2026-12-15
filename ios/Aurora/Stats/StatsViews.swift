@@ -99,7 +99,13 @@ struct GoalSummary: View {
                     .trim(from: 0, to: Double(goal.percent) / 100)
                     .stroke(Theme.aurora, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                // The ring is a fixed 56 pt, so the label stops growing at xxLarge and
+                // shrinks to fit rather than truncating to "8…".
                 Text("\(goal.percent)%").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .padding(.horizontal, 8)
             }
             .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 4) {
