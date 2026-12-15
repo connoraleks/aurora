@@ -73,7 +73,7 @@ struct NewForYouCard: View {
                     .transition(.asymmetric(insertion: .identity, removal: .move(edge: .leading).combined(with: .opacity)))
                 }
             }
-            .glassPanel(padding: 16)
+            .glassPanel()
         }
     }
 }

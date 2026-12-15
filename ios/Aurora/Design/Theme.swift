@@ -234,6 +234,8 @@ struct Chip: View {
         Text(text)
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Capsule().fill(Theme.surface))
@@ -255,6 +257,8 @@ struct Overline: View {
         Text(text.uppercased())
             .font(.caption.weight(.semibold))
             .tracking(2.4)
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
             .foregroundStyle(color)
     }
 }
