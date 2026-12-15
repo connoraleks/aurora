@@ -24,6 +24,7 @@ struct ClubsView: View {
     var body: some View {
         screenBody
             .usageScreen("Clubs")
+            .popsToRoot(on: .clubs, path: $path)
     }
 
     @ViewBuilder private var screenBody: some View {

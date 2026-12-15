@@ -39,6 +39,10 @@ enum Showcase {
         (request.url?.host == "showcase.invalid" ? latency.database : latency.website) / 1000
     }
 
+    /// `-showcaseHome nostats,noclubs,noalmost,onebook`: Home's empty cases, for layout checks.
+    /// Each drops that part of the fixtures (onebook keeps one of the books you're reading).
+    static let homeState = Set((argument("-showcaseHome") ?? "").split(separator: ",").map(String.init))
+
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
     static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0
 
@@ -208,8 +212,11 @@ enum ShowcaseRouter {
             log("AUTH \(method) \(path)")
             return (200, json([String: Any]()), [:])
         }
+        if Showcase.homeState.contains("nostats"), path == "/api/v1/stats" { return (500, json(["error": "showcase: no stats"]), [:]) }
         if path.hasPrefix("/rest/v1/rpc/") {
             let name = String(path.dropFirst("/rest/v1/rpc/".count))
+            if Showcase.homeState.contains("noclubs"), name == "club_cards" { return (200, json([Any]()), [:]) }
+            if Showcase.homeState.contains("noalmost"), name == "achievement_board" { return (200, json([Any]()), [:]) }
             let params = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             if let value = ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")
@@ -224,7 +231,16 @@ enum ShowcaseRouter {
             if method != "GET" && method != "HEAD" {
                 return write(table: table, method: method, items: items, body: body, wantsObject: wantsObject)
             }
-            let rows = query(table: table, items: items)
+            var rows = query(table: table, items: items)
+            if Showcase.homeState.contains("noclubs"), table == "club_memberships" { rows = [] }
+            if Showcase.homeState.contains("onebook"), table == "user_books" {
+                var keptReading = false
+                rows = rows.filter { row in
+                    guard (row["status"] as? String) == "reading" else { return true }
+                    defer { keptReading = true }
+                    return !keptReading
+                }
+            }
             if method == "HEAD", let count = ShowcaseFixtures.headCount(table: table, items: items) {
                 return (200, Data(), ["Content-Range": "*/\(count)"])
             }

@@ -220,6 +220,9 @@ struct PageRow<Content: View>: View {
             // Cover and card shadows spill past the row instead of being cut into a box.
             .scrollClipDisabled()
             .bleedsToPageEdge(inset)
+            // Shadows may spill above and below, but nothing past the page's side edges: on
+            // the iPhone Duo that's where the tab bar sits in the status column.
+            .mask { Rectangle().padding(.vertical, -40) }
     }
 }
 

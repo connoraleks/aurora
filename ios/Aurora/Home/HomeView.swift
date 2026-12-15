@@ -36,6 +36,7 @@ struct HomeView: View {
     var body: some View {
         screenBody
             .usageScreen("Home")
+            .popsToRoot(on: .home, path: $path)
     }
 
     @ViewBuilder private var screenBody: some View {
@@ -52,24 +53,41 @@ struct HomeView: View {
                         GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
                     }
                     if twoColumns {
-                        // Side by side, like the website from 600px: your books on the left (the
-                        // one you're in, then what's next), your week and your clubs on the right.
+                        // Side by side, like the website from 600px, in rows whose cards line
+                        // up: the book you're in beside your week, then your other books beside
+                        // your clubs. Up next runs full width under both.
+                        let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
+                        let hasStats = shelf.stats != nil
+                        let hasAlso = shelf.reading.count > 1
+                        let hasClubsCell = hasStats && clubList != nil
+                        // With only one of Also reading and Your clubs, Up next takes the other
+                        // half of that row instead of leaving it empty.
+                        let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
                         HStack(alignment: .top, spacing: 20) {
-                            VStack(alignment: .leading, spacing: 28) {
-                                currentRead
-                                if shelf.reading.count > 1 { alsoReading }
-                                if !shelf.upNext.isEmpty { upNext }
+                            homeColumn { currentRead(fillsHeight: hasStats) }
+                            homeColumn {
+                                thisWeek(fillsHeight: hasStats)
+                                // No stats: just the short Almost there card, so the clubs move
+                                // up under it rather than leaving the column half empty.
+                                if !hasStats, let clubList { yourClubs(clubList) }
                             }
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                            VStack(alignment: .leading, spacing: 28) {
-                                thisWeek
-                                if let clubs, !clubs.isEmpty { yourClubs(clubs) }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
+                        // Both cards take the taller one's height.
+                        .fixedSize(horizontal: false, vertical: true)
+                        if hasAlso || hasClubsCell {
+                            HStack(alignment: .top, spacing: 20) {
+                                homeColumn {
+                                    if hasAlso { alsoReading } else if upNextInRow { upNext }
+                                }
+                                homeColumn {
+                                    if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                                }
+                            }
+                        }
+                        if !shelf.upNext.isEmpty && !upNextInRow { upNext }
                     } else {
-                        currentRead
-                        thisWeek
+                        currentRead()
+                        thisWeek()
                         if shelf.reading.count > 1 { alsoReading }
                         if let clubs, !clubs.isEmpty { yourClubs(clubs) }
                         if !shelf.upNext.isEmpty { upNext }
@@ -239,14 +257,21 @@ struct HomeView: View {
         HomeLayout.twoColumns(width: width) && (shelf.stats != nil || clubs?.isEmpty == false)
     }
 
+    /// One column of a two-column row on Home.
+    private func homeColumn(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 28) { content() }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     /// The book you're in the middle of, or a nudge to add one.
-    @ViewBuilder private var currentRead: some View {
+    @ViewBuilder private func currentRead(fillsHeight: Bool = false) -> some View {
         if let current = shelf.reading.first {
             ContinueReadingCard(
                 entry: current,
                 local: localBook(for: current),
                 estimate: shelf.stats?.estimate(for: current.id),
-                today: shelf.stats?.today
+                today: shelf.stats?.today,
+                fillsHeight: fillsHeight
             ) { local in
                 openBook = local
             } onLog: {
@@ -260,14 +285,14 @@ struct HomeView: View {
         }
     }
 
-    @ViewBuilder private var thisWeek: some View {
+    @ViewBuilder private func thisWeek(fillsHeight: Bool = false) -> some View {
         if let stats = shelf.stats {
-            NavigationLink(value: HomeRoute.stats) { ThisWeekCard(stats: stats, showsLink: true) }
-                .buttonStyle(.plain)
-        }
-        if let almost, let username = shelf.username {
-            NavigationLink(value: PersonRoute(username: username)) { AlmostThereCard(entry: almost) }
-                .buttonStyle(.plain)
+            ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight)
+        } else if let almost, almost.next != nil, let username = shelf.username {
+            NavigationLink(value: PersonRoute(username: username)) {
+                AlmostThereCard(entry: almost).glassPanel(padding: 16)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -303,6 +328,8 @@ struct HomeView: View {
         }
     }
 
+    /// Heading above the card, like Your clubs and Up next, so side by side the two headings
+    /// and the cards under them start level.
     private var alsoReading: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
@@ -317,8 +344,8 @@ struct HomeView: View {
                     if entry.id != shelf.reading.last?.id { Divider().overlay(Theme.line) }
                 }
             }
+            .glassPanel()
         }
-        .glassPanel()
     }
 
     private var upNext: some View {
@@ -483,6 +510,9 @@ struct ContinueReadingCard: View {
     let local: LocalBook?
     let estimate: ReadingStats.FinishEstimate?
     let today: String?
+    /// In Home's two-column rows the card stretches to This week's height: cover and title stay
+    /// at the top, the progress line and buttons move to the bottom.
+    var fillsHeight = false
     var onRead: (LocalBook) -> Void
     /// Opens the log sheet right here (the most common thing people do on Home).
     var onLog: () -> Void = {}
@@ -493,50 +523,40 @@ struct ContinueReadingCard: View {
     @Environment(LibraryStore.self) private var library
     /// At accessibility sizes the author wraps instead of being cut to "Bram St…".
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The card's width, to size the stretched layout (unfolded sideways vs upright Duo).
+    @State private var cardWidth: CGFloat = 0
+
+    /// Stretched and wide enough for a big cover beside the title (Duo unfolded sideways),
+    /// with the progress anchored just above the buttons. A narrower stretched card (unfolded upright) puts the title above a cover
+    /// that grows to fill the height instead.
+    private var bigCover: Bool { fillsHeight && cardWidth >= 380 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            // At accessibility sizes the cover goes above the title, which otherwise had a
-            // column so narrow it broke "Dracula" mid-word.
-            AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))) {
-                BookCoverView(
-                    title: entry.book.title,
-                    author: entry.book.authors.first,
-                    image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
-                    url: entry.coverUrl.flatMap(URL.init),
-                    width: 96
-                )
-                VStack(alignment: .leading, spacing: 6) {
-                    Overline("Continue reading", color: Theme.accent)
-                    Text(entry.book.title)
-                        .font(Theme.display(24))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(3)
-                    if let chapter = local?.chapter {
-                        Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                    } else {
-                        Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    }
+            if fillsHeight && !bigCover {
+                titleBlock
+                // Takes whatever height This week leaves, without making the row taller.
+                Color.clear
+                    .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
+                    .overlay(alignment: .leading) { cover(width: nil) }
+                progress
+            } else if bigCover {
+                // Cover and title at the top, the progress just above the buttons.
+                HStack(alignment: .top, spacing: 18) {
+                    cover(width: 172)
+                    titleBlock
                 }
-            }
-            VStack(spacing: 8) {
-                // At accessibility sizes the time left goes under the percent and wraps,
-                // instead of being cut to "223 pages le…".
-                let ax = typeSize.isAccessibilitySize
-                AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
-                    Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
-                    if !ax { Spacer() }
-                    if let estimate {
-                        Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                            .lineLimit(ax ? 4 : 1)
-                            .minimumScaleFactor(ax ? 1 : 0.8)
-                    }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                progress
+            } else {
+                // At accessibility sizes the cover goes above the title, which otherwise had a
+                // column so narrow it broke "Dracula" mid-word.
+                AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))) {
+                    cover(width: 96)
+                    titleBlock
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .font(.footnote)
-                .foregroundStyle(Theme.inkMuted)
-                AuroraProgressBar(fraction: entry.progressPercent / 100)
+                progress
             }
             if typeSize.isAccessibilitySize {
                 // One full-width button per line, so neither is cut down to "Log".
@@ -565,10 +585,61 @@ struct ContinueReadingCard: View {
                 }
             }
         }
+        .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
         .glassPanel(padding: 22)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { cardWidth = $0 }
         .contentShape(.rect(cornerRadius: 24))
         .onTapGesture(perform: onOpen)
         .accessibilityAction(named: "Open book page", onOpen)
+    }
+
+    /// `nil` width: the cover fits the space it's given, keeping its 2:3 shape.
+    private func cover(width: CGFloat?) -> some View {
+        BookCoverView(
+            title: entry.book.title,
+            author: entry.book.authors.first,
+            image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
+            url: entry.coverUrl.flatMap(URL.init),
+            width: width
+        )
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Overline("Continue reading", color: Theme.accent)
+            Text(entry.book.title)
+                .font(Theme.display(bigCover ? 28 : 24))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+            if let chapter = local?.chapter {
+                Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
+            } else {
+                Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            }
+        }
+    }
+
+    private var progress: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // At accessibility sizes the time left goes under the percent and wraps,
+            // instead of being cut to "223 pages le…".
+            let ax = typeSize.isAccessibilitySize
+            AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
+                Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
+                if !ax { Spacer() }
+                if let estimate {
+                    Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
+                        .lineLimit(ax ? 4 : 1)
+                        .minimumScaleFactor(ax ? 1 : 0.8)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.footnote)
+            .foregroundStyle(Theme.inkMuted)
+            AuroraProgressBar(fraction: entry.progressPercent / 100)
+        }
     }
 
     private func actionButtons(continueTitle: String, logTitle: String) -> some View {
@@ -641,13 +712,37 @@ enum HomeLayout {
     static let clubCards = 3
 }
 
-/// This week's bars plus the yearly goal, like the website's Home card. On Home the whole
-/// card opens the full stats page.
+/// This week's bars plus the yearly goal, like the website's Home card. On Home the card
+/// opens the full stats page, and "Almost there" sits at its foot as a second link (to your
+/// profile), as on the website.
 struct ThisWeekCard: View {
     let stats: ReadingStats
     var showsLink = false
+    var almost: AchievementBoardEntry?
+    var username: String?
+    /// In Home's two-column rows the card stretches to its neighbour's height.
+    var fillsHeight = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if showsLink {
+                NavigationLink(value: HomeRoute.stats) { week.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            } else {
+                week
+            }
+            if let almost, almost.next != nil, let username {
+                if fillsHeight { Spacer(minLength: 0) }
+                Divider().overlay(Theme.line)
+                NavigationLink(value: PersonRoute(username: username)) { AlmostThereCard(entry: almost) }
+                    .buttonStyle(.plain)
+            }
+        }
+        .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
+        .glassPanel()
+    }
+
+    private var week: some View {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeaderRow {
                 Text("This week").font(Theme.display(22)).foregroundStyle(Theme.ink)
@@ -672,7 +767,6 @@ struct ThisWeekCard: View {
                 GoalSummary(goal: goal, year: stats.year.year)
             }
         }
-        .glassPanel()
     }
 }
 
