@@ -49,7 +49,7 @@ import {
 } from "@/domain/similar";
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
-import { loadPicks, schedulePicks } from "@/lib/picks";
+import { loadPicks, schedulePicks, weeklyPicksOn } from "@/lib/picks";
 
 const TIMEOUT_MS = 5000;
 const DAY = 86_400;
@@ -656,9 +656,13 @@ export async function loadDiscover(
   }
 
   // Picked for you: the reader's weekly Claude picks, made in the background (see src/lib/picks.ts).
-  const picked = await quietly(loadPicks(supabase, userId), null, "picks");
-  if (picked) pushRow(rows, "picked", picked.title, picked.note, tidy(picked.items));
-  if (!opts.quick) schedulePicks(userId);
+  // Readers can switch them off (Settings → Privacy); then there is no row and nothing is made.
+  const [picked, picksOn] = await Promise.all([
+    quietly(loadPicks(supabase, userId), null, "picks"),
+    quietly(weeklyPicksOn(supabase, userId), true, "picks setting"),
+  ]);
+  if (picked && picksOn) pushRow(rows, "picked", picked.title, picked.note, tidy(picked.items));
+  if (picksOn && !opts.quick) schedulePicks(userId);
 
   // 2. Read it together: books you want to read that friends want too. Already on your shelf.
   const together: Suggestion[] = [];

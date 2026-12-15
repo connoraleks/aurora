@@ -25,6 +25,8 @@ struct DiscoverSection: View {
     @State private var tuning = false
     @State private var filtering = false
     @State private var showInfo = false
+    /// The account's "Picked for you" switch as this phone last heard it (Settings → Privacy).
+    @AppStorage(AppearancePrefs.weeklyPicksKey) private var weeklyPicks = true
     @State private var rating: Suggestion?
     @State private var newKeys: Set<String> = []
     /// Rows opened with "See all".
@@ -160,7 +162,7 @@ struct DiscoverSection: View {
             .foregroundStyle(Theme.inkFaint)
             .accessibilityLabel("Where suggestions come from")
             .popover(isPresented: $showInfo) {
-                Text("Ratings and popular books come from Open Library. Friends' picks only include people whose library you can already see. Picked for you is chosen from your ratings each week.")
+                Text("Ratings and popular books come from Open Library. Friends' picks only include people whose library you can already see. " + Self.picksNote(on: weeklyPicks))
                     .font(.footnote)
                     .foregroundStyle(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -169,6 +171,13 @@ struct DiscoverSection: View {
                     .presentationCompactAdaptation(.popover)
             }
         }
+    }
+
+    /// The last line of the "Where suggestions come from" note. The website says the same.
+    static func picksNote(on: Bool) -> String {
+        on
+            ? "Picked for you is chosen by Claude from your library each week. You can switch it off in Settings, under Privacy."
+            : "Picked for you is off. Turn it on in Settings, under Privacy."
     }
 
     private func activePill(_ label: String, clear: @escaping () -> Void) -> some View {

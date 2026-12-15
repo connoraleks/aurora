@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection as Section, MailLink } from "@/components/legal";
-import { SUPPORT_EMAIL } from "@/domain/site";
+import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
@@ -15,6 +15,12 @@ export default function PrivacyPage() {
         Book Worms is a small app for book clubs and reading friends. We keep what the app needs to work, we
         don&rsquo;t sell it, we don&rsquo;t show ads, we don&rsquo;t track you across other apps or websites, and you
         can delete your account at any time.
+      </Section>
+
+      <Section title="Who runs Book Worms">
+        Book Worms is made and run by {OPERATOR_NAME}, an independent developer, who decides how your data is
+        used and is responsible for it (the &ldquo;data controller&rdquo;, in European terms). Contact:{" "}
+        <MailLink email={SUPPORT_EMAIL} />.
       </Section>
 
       <Section title="What we keep">
@@ -115,7 +121,9 @@ export default function PrivacyPage() {
             that it receives the titles and authors on your shelves and where each one stands (reading, finished,
             not finished, want to read), your ratings and moods for them, the genres and length you set in Discover,
             and the picks you turned down with your reason. It isn&rsquo;t sent your name, email or anything else
-            about you.
+            about you. You can switch the list off in{" "}
+            <Link href="/settings#privacy" className="underline underline-offset-4">Settings → Privacy</Link>, on the
+            website or in the iPhone app: then nothing is sent and your current list is removed.
           </li>
           <li>
             Open Library, Google Books, Hardcover, Metron and Audible receive the words you type when you search
@@ -159,7 +167,7 @@ export default function PrivacyPage() {
         <p className="mt-2">
           We use your data to run the service you signed up for and to keep it safe (reports and blocks). Usage
           stats rest on our interest in making the app easier to use, in a way that doesn&rsquo;t single you out;
-          you can switch them off. Depending on where you live (for example the EU or the UK), you may also have
+          you can switch them off, and the weekly &ldquo;Picked for you&rdquo; list too. Depending on where you live (for example the EU or the UK), you may also have
           the right to object to or limit how your data is used, and to complain to your local data protection
           authority.
         </p>
