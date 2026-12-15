@@ -36,9 +36,15 @@ ${body}
   return { subject: m.title, html, text };
 }
 
-export async function sendEmail(m: EmailMessage): Promise<boolean> {
+/**
+ * "failed": may work later (Resend down, busy, slow, or our key refused), so it is tried
+ * again. "rejected": Resend will never take this message (a bad address, say), so it isn't.
+ */
+export type EmailResult = "sent" | "failed" | "rejected";
+
+export async function sendEmail(m: EmailMessage): Promise<EmailResult> {
   const key = process.env.RESEND_API_KEY?.trim();
-  if (!key) return false;
+  if (!key) return "rejected";
   const { subject, html, text } = renderEmail(m);
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -54,10 +60,11 @@ export async function sendEmail(m: EmailMessage): Promise<boolean> {
       }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) console.error("resend failed", res.status, await res.text().catch(() => ""));
-    return res.ok;
+    if (res.ok) return "sent";
+    console.error("resend failed", res.status, await res.text().catch(() => ""));
+    return res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500 ? "failed" : "rejected";
   } catch (err) {
     console.error("resend failed", (err as Error).message);
-    return false;
+    return "failed";
   }
 }
