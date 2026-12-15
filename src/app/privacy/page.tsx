@@ -21,7 +21,10 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Your email address, and your password if you set one (stored only as a secure hash).</li>
           <li>Your profile: display name, username, bio and photo.</li>
-          <li>Your reading: books in your library, progress, reading sessions, goals, ratings and reviews.</li>
+          <li>
+            Your reading: books in your library, progress, reading sessions, goals, ratings and reviews, and any
+            cover photo you upload for a book.
+          </li>
           <li>Club activity: clubs you join, comments, reactions, votes, polls and meetings.</li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
@@ -72,11 +75,16 @@ export default function PrivacyPage() {
 
       <Section title="Services we use">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Supabase stores the database and profile photos, and handles sign-in.</li>
+          <li>Supabase stores the database, profile photos and cover photos you upload, and handles sign-in.</li>
           <li>Vercel hosts the website.</li>
           <li>Resend delivers our emails.</li>
           <li>Apple delivers push notifications to your iPhone.</li>
           <li>TelemetryDeck receives the anonymous usage counts described above.</li>
+          <li>
+            Anthropic (the maker of Claude) writes the weekly &ldquo;Picked for you&rdquo; list in Discover. To do
+            that it receives the titles and authors on your shelves, your ratings and moods for them, and the picks
+            you turned down. It isn&rsquo;t sent your name, email or anything else about you.
+          </li>
           <li>
             Open Library, Google Books, Hardcover, Metron and Audnexus receive the words you type when you search
             for a book, comic or audiobook, so they can send back matching titles. They aren&rsquo;t told who you are.
