@@ -377,25 +377,27 @@ struct AchievementActivityRow<Below: View>: View {
     }
 }
 
-/// Home's nudge: the achievement closest to its next level, once you're halfway there.
+/// Home's nudge: the achievement closest to its next level, once you're halfway there. A row
+/// at the foot of the This week card (as on the website), not a card of its own.
 struct AlmostThereCard: View {
     let entry: AchievementBoardEntry
 
     var body: some View {
         if let next = entry.next {
             HStack(spacing: 12) {
-                AchievementStamp(symbol: entry.copy.symbol, tone: .locked, size: 44)
-                VStack(alignment: .leading, spacing: 5) {
+                AchievementStamp(symbol: entry.copy.symbol, tone: .locked, size: 40)
+                VStack(alignment: .leading, spacing: 6) {
                     (Text("Almost there: ").fontWeight(.semibold) + Text(entry.copy.name + (entry.levelCount > 1 && entry.level > 0 ? ", Level \(entry.level + 1)" : "")))
                         .font(.subheadline).foregroundStyle(Theme.ink)
                     Text("\(next.goal) · \(Int(next.value).formatted()) of \(next.target.formatted())")
                         .font(.caption).foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                     ProgressView(value: next.fraction).tint(Theme.accent)
+                        .accessibilityLabel("\(entry.copy.name) progress")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassPanel(padding: 16)
+            .contentShape(Rectangle())
         }
     }
 

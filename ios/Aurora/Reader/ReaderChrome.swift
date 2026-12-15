@@ -81,14 +81,16 @@ struct ReaderBarButton: View {
     let systemImage: String
     let label: String
     var isOn = false
+    /// 44pt over the page; 48 in the iPhone Duo's side column, like Apple Books there.
+    var size: CGFloat = 44
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: size > 44 ? 19 : 17, weight: .semibold))
                 .foregroundStyle(isOn ? Theme.accent : Color.primary)
-                .frame(width: 44, height: 44)
+                .frame(width: size, height: size)
                 .contentShape(Circle())
                 .readerGlass(in: Circle(), interactive: true)
         }
