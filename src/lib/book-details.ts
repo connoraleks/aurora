@@ -5,6 +5,7 @@ import { cache } from "react";
 import { cleanDescription, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
 import { genre, genresFromSubjects } from "@/domain/genres";
 import { loadBookRatings, type BookRatings } from "@/lib/discovery";
+import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
 
@@ -95,7 +96,7 @@ async function attempt<T>(work: () => Promise<T>, what: string): Promise<T | nul
 
 /**
  * What the book page says about the book itself: description, genres, year and pages.
- * The first visit looks the description (and genres) up and saves them on the catalog row;
+ * The first visit looks the description (and genres) up and the server saves them on the catalog row;
  * later visits read the row. Never throws: an unreachable catalog just means no description
  * this time, and the next visit tries again.
  */
@@ -130,13 +131,13 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
     }
     // Only remember "nothing found" when a catalog actually answered.
     if (description || reached) {
-      await supabase.rpc("set_book_details", { p_book: book.id, p_description: description, p_source: source });
+      await saveToCatalog("set_book_details", { p_book: book.id, p_description: description, p_source: source });
     }
     if (work && subjects.length === 0 && !book.subjects_checked_at) {
       const found = genresFromSubjects(work.subjects);
       if (found.length > 0) {
         subjects = found;
-        await supabase.rpc("set_book_subjects", { p_book: book.id, p_subjects: found });
+        await saveToCatalog("set_book_subjects", { p_book: book.id, p_subjects: found });
       }
     }
   }

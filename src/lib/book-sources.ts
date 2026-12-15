@@ -13,6 +13,7 @@ import {
   type GetACopy,
 } from "@/domain/get-a-copy";
 import { referralIdsFrom, type ReferralContext } from "@/domain/referrals";
+import { saveToCatalog } from "@/lib/catalog-writes";
 import { openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
 
@@ -107,8 +108,8 @@ async function readBook(supabase: SupabaseClient, bookId: string) {
 
 /**
  * The "Get a copy" card for a book. The first visit asks Open Library for the book's free
- * editions and publisher, and Apple for its Apple Books page, and saves the answers on the
- * catalog row; later visits read the row. Never throws: with both unreachable the card
+ * editions and publisher, and Apple for its Apple Books page, and the server saves the answers
+ * on the catalog row; later visits read the row. Never throws: with both unreachable the card
  * still lists the stores it can link to by search.
  */
 export async function loadGetACopy(
@@ -132,8 +133,8 @@ export async function loadGetACopy(
 
   // Both at once: a reader is waiting, and neither needs the other's answer.
   const [found, appleBooksId] = await Promise.all([
-    askOpenLibrary ? findSources(supabase, book) : null,
-    askApple ? findAppleBooks(supabase, book) : undefined,
+    askOpenLibrary ? findSources(book) : null,
+    askApple ? findAppleBooks(book) : undefined,
   ]);
   const sources: BookSources = {
     ...(found ?? saved),
@@ -146,10 +147,10 @@ export async function loadGetACopy(
 }
 
 /** Looks the book up on Open Library and saves what it found. Null when it couldn't be reached. */
-async function findSources(supabase: SupabaseClient, book: SourcesRow): Promise<BookSources | null> {
+async function findSources(book: SourcesRow): Promise<BookSources | null> {
   try {
     const sources = await lookUp(book);
-    await supabase.rpc("set_book_sources", {
+    await saveToCatalog("set_book_sources", {
       p_book: book.id,
       p_publishers: sources.publishers,
       p_gutenberg: sources.gutenbergId,
@@ -164,10 +165,10 @@ async function findSources(supabase: SupabaseClient, book: SourcesRow): Promise<
 }
 
 /** The book's Apple Books id (null when Apple doesn't have it), saved. Undefined when Apple couldn't be reached. */
-async function findAppleBooks(supabase: SupabaseClient, book: SourcesRow): Promise<string | null | undefined> {
+async function findAppleBooks(book: SourcesRow): Promise<string | null | undefined> {
   try {
     const id = await lookUpAppleBooks(book);
-    await supabase.rpc("set_book_apple_books", { p_book: book.id, p_apple_books: id });
+    await saveToCatalog("set_book_apple_books", { p_book: book.id, p_apple_books: id });
     return id;
   } catch (error) {
     console.warn("Get a copy: Apple Books lookup failed", error);

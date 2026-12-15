@@ -7,15 +7,5 @@
     "deploymentEnabled": {
       "claude/**": false
     }
-  },
-  "crons": [
-    {
-      "path": "/api/v1/notifications/deliver",
-      "schedule": "17 13 * * *"
-    },
-    {
-      "path": "/api/v1/books/genres/catch-up",
-      "schedule": "41 * * * *"
-    }
-  ]
+  }
 }

@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { catchUpGenres } from "@/lib/genre-catch-up";
+import { isSiteJob, notAJob } from "@/lib/job-auth";
 
-// Woken once an hour by Vercel Cron (vercel.json). It only fills in genres that books on
-// people's shelves are missing, a bounded number per call, and repeated calls ask the
-// catalog nothing new (answers are cached), so like the notification sweep it needs no
-// secret. When CRON_SECRET is set in Vercel, Vercel sends it and anyone else is turned away.
+// Woken once an hour by the database (pg_cron). It fills in genres that books on people's
+// shelves are missing, a bounded number per call. Only for callers with the jobs' secret:
+// see src/lib/job-auth.ts.
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+async function run(request: Request) {
+  if (!(await isSiteJob(request))) return notAJob();
   const report = await catchUpGenres();
   return NextResponse.json(report, { status: report.configured ? 200 : 503 });
 }
+
+export const POST = run;
+// For Vercel Cron (it only sends GET), on a host without pg_cron. Needs CRON_SECRET.
+export const GET = run;
