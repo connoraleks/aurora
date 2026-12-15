@@ -64,10 +64,11 @@ struct NewForYouCard: View {
                 }
                 ForEach(unread.prefix(5)) { n in
                     SwipeToClearRow {
+                        open(n)
+                    } clear: {
                         withAnimation(.snappy) { model.markRead(n) }
                     } content: {
-                        Button { open(n) } label: { NotificationRow(notification: n, filterProfanity: model.filterProfanity) }
-                            .buttonStyle(.plain)
+                        NotificationRow(notification: n, filterProfanity: model.filterProfanity)
                     }
                     .transition(.asymmetric(insertion: .identity, removal: .move(edge: .leading).combined(with: .opacity)))
                 }
@@ -80,7 +81,12 @@ struct NewForYouCard: View {
 /// A row you can swipe sideways to mark read (New for you sits in a scroll view, not a List,
 /// so it can't use `.swipeActions`). Past a third of the width, or a quick flick, it clears;
 /// otherwise it springs back. VoiceOver gets a "Mark read" action instead.
+///
+/// Not a Button: a Button's tap still fires when a sideways drag ends inside it, so a swipe
+/// would open the notification. A tap gesture fails once the finger moves, and is ignored
+/// while the row is offset.
 private struct SwipeToClearRow<Content: View>: View {
+    var open: () -> Void
     var clear: () -> Void
     @ViewBuilder var content: Content
     @State private var offset: CGFloat = 0
@@ -117,6 +123,11 @@ private struct SwipeToClearRow<Content: View>: View {
                         }
                     }
             )
+            .contentShape(Rectangle())
+            .onTapGesture { if offset == 0 { open() } }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, open)
             .accessibilityAction(named: "Mark read", clear)
     }
 }
