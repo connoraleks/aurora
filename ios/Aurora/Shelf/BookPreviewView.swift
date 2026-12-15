@@ -18,7 +18,7 @@ struct BookRouteView: View {
 }
 
 /// A book that isn't in the reader's library: the same header and cards as their own book
-/// page (your people, about the book, what readers say), with a way to add it.
+/// page (about the book, your people, what readers say), with a way to add it.
 struct BookPreviewView: View {
     let api: AuroraAPI
     let bookId: UUID
@@ -96,6 +96,8 @@ struct BookPreviewView: View {
 
     // MARK: Layout
 
+    /// What the book is about comes first after the add buttons, before where to get a copy
+    /// and who else is reading it, so nobody has to scroll past other cards to find it.
     @ViewBuilder
     private func page(_ book: BookSummary, proxy: ScrollViewProxy) -> some View {
         switch BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize) {
@@ -103,17 +105,12 @@ struct BookPreviewView: View {
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: false)
                 addCard
-                getCopyCard
-                peopleCard
-                aboutCard
-                readersCard
-                quotesCard
+                allCards
             }
         case .twoCards:
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: true)
                 addCard
-                getCopyCard
                 cardColumns
             }
         case .sideBySide(let twoCards):
@@ -121,33 +118,40 @@ struct BookPreviewView: View {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
                     addCard
-                    getCopyCard
                 }
                 .frame(width: 360)
                 if twoCards {
                     cardColumns
                 } else {
-                    VStack(spacing: 16) {
-                        peopleCard
-                        aboutCard
-                        readersCard
-                        quotesCard
-                    }
+                    VStack(spacing: 16) { allCards }
                 }
             }
         }
     }
 
+    /// The cards in reading order, for one column.
+    @ViewBuilder
+    private var allCards: some View {
+        aboutCard
+        getCopyCard
+        peopleCard
+        readersCard
+        quotesCard
+    }
+
     private var cardColumns: some View {
         HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 16) {
+                aboutCard
+                getCopyCard
+            }
+            .frame(maxWidth: .infinity)
             VStack(spacing: 16) {
                 peopleCard
                 readersCard
                 quotesCard
             }
             .frame(maxWidth: .infinity)
-            VStack(spacing: 16) { aboutCard }
-                .frame(maxWidth: .infinity)
         }
     }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A book in the reader's library. A compact header, then one scroll of cards: where you
-/// are and what to do next, your people, about the book, what readers say, your copy and
+/// are and what to do next, about the book, your people, what readers say, your copy and
 /// your reading log. Matches the website's book page.
 struct BookDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -107,6 +107,8 @@ struct BookDetailView: View {
         }
     }
 
+    /// The header and where you are with the book, then what it's about before anything
+    /// else, so nobody scrolls past other cards to find the summary.
     @ViewBuilder
     private func page(_ entry: ShelfEntry, proxy: ScrollViewProxy) -> some View {
         switch BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize) {
@@ -114,14 +116,12 @@ struct BookDetailView: View {
             VStack(spacing: 16) {
                 hero(entry, proxy: proxy, wide: false)
                 stateCard(entry)
-                if copyFirst(entry) { getCopyCard(entry) }
                 allCards(entry)
             }
         case .twoCards:
             VStack(spacing: 16) {
                 hero(entry, proxy: proxy, wide: true)
                 stateCard(entry)
-                if copyFirst(entry) { getCopyCard(entry) }
                 cardColumns(entry)
             }
         case .sideBySide(let twoCards):
@@ -129,7 +129,6 @@ struct BookDetailView: View {
                 VStack(spacing: 16) {
                     hero(entry, proxy: proxy, wide: false)
                     stateCard(entry)
-                    if copyFirst(entry) { getCopyCard(entry) }
                 }
                 .frame(width: 360)
                 if twoCards {
@@ -144,8 +143,9 @@ struct BookDetailView: View {
     /// The cards in reading order, for one column.
     @ViewBuilder
     private func allCards(_ entry: ShelfEntry) -> some View {
-        peopleCard(entry)
         aboutCard(entry)
+        if copyFirst(entry) { getCopyCard(entry) }
+        peopleCard(entry)
         readersCard
         quotesCard(entry)
         comicCard(entry)
@@ -158,14 +158,15 @@ struct BookDetailView: View {
     private func cardColumns(_ entry: ShelfEntry) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 16) {
-                peopleCard(entry)
+                aboutCard(entry)
+                if copyFirst(entry) { getCopyCard(entry) }
                 readersCard
                 quotesCard(entry)
                 logCard(entry)
             }
             .frame(maxWidth: .infinity)
             VStack(spacing: 16) {
-                aboutCard(entry)
+                peopleCard(entry)
                 comicCard(entry)
                 if !copyFirst(entry) { getCopyCard(entry) }
                 copyCard(entry)
@@ -587,8 +588,8 @@ struct BookDetailView: View {
         }
     }
 
-    /// A book still on the reader's list needs a copy before anything else, so the card sits
-    /// right under the header; once they're reading it moves down beside "Your copy".
+    /// A book still on the reader's list needs a copy, so the card sits right under what the
+    /// book is about; once they're reading it moves down beside "Your copy".
     private func copyFirst(_ entry: ShelfEntry) -> Bool {
         entry.status == "want_to_read"
     }

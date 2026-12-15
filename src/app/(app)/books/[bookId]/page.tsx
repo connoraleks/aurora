@@ -78,8 +78,8 @@ const chip =
 
 /**
  * One book. A compact header (cover beside the title, genres, rating, friends), then a card
- * for where you are with it and what to do next, then everything else in one scroll: your
- * people, about the book, what readers say, your copy, your reading log. The same layout as
+ * for where you are with it and what to do next, then everything else in one scroll: about
+ * the book, your people, what readers say, your copy, your reading log. The same layout as
  * BookDetailView in the iPhone app.
  */
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
@@ -131,8 +131,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const canSetKind = !!shelf && (!comic || (!comic.metron_series_id && comic.added_by_me));
   const viewer: RacePerson | null = me ? { id: me.id, username: me.username, display_name: me.display_name, avatar_url: me.avatar_url } : null;
 
-  // Where to get the book: right under the buttons until the reader has started it, then
-  // lower down with the rest of "your copy". Not for comics.
+  // Where to get the book: right under what it's about until the reader has started it,
+  // then lower down with the rest of "your copy". Not for comics.
   const copyFirst = !shelf || shelf.status === "want_to_read";
   const copyCard = comic ? null : (
     <Suspense fallback={null}>
@@ -211,12 +211,17 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               </p>
             </Card>
           )}
-
-          {copyFirst && copyCard}
         </div>
 
         {/* Columns, not a grid: cards keep this order on a phone and pack tightly when there's room for two. */}
         <div className="min-w-0 flex-1 gap-5 *:mb-5 *:break-inside-avoid min-[640px]:columns-2 lg:columns-1 xl:columns-2">
+          {/* What the book is about comes first, so nobody scrolls past other cards to find it. */}
+          <Suspense fallback={<Card className="min-h-48 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+            <AboutCard bookId={book.id} audioSeconds={audioSeconds} series={series ? <SeriesLine series={series} comic={comic} /> : undefined} />
+          </Suspense>
+
+          {copyFirst && copyCard}
+
           <Suspense fallback={<Card className="min-h-36 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
             <PeopleSection
               bookId={book.id}
@@ -229,10 +234,6 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               viewer={viewer}
               filterProfanity={filterProfanity}
             />
-          </Suspense>
-
-          <Suspense fallback={<Card className="min-h-48 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
-            <AboutCard bookId={book.id} audioSeconds={audioSeconds} series={series ? <SeriesLine series={series} comic={comic} /> : undefined} />
           </Suspense>
 
           <Suspense fallback={null}>
