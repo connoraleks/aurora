@@ -55,6 +55,9 @@ struct SignInView: View {
             .animation(.snappy, value: step)
         }
         .ambientBackground()
+        // Dragging the page down pulls the keyboard with it; tapping off the field puts it
+        // away too (KeyboardDismissal, app-wide), so it can't sit on top of Continue.
+        .scrollDismissesKeyboard(.interactively)
         .onAppear { focused = true }
         .task { await auth.loadProviders() }
     }
@@ -216,9 +219,13 @@ struct SignInView: View {
 
     // MARK: Actions
 
+    // Each step's button keeps the keyboard (KeyboardDismissal.keepOpen): the next field, or
+    // the same one after a wrong password or code, is about to be typed in.
+
     private func continueWithEmail() {
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard address.contains("@"), !isWorking else { return }
+        KeyboardDismissal.keepOpen()
         run {
             // A failed lookup shows an error and sends nothing. Falling back to a code here
             // emailed one to people who have a password.
@@ -235,6 +242,7 @@ struct SignInView: View {
 
     private func signIn(_ address: String) {
         guard !password.isEmpty, !isWorking else { return }
+        KeyboardDismissal.keepOpen()
         run {
             try await auth.signIn(email: address, password: password)
         } onError: {
@@ -244,6 +252,7 @@ struct SignInView: View {
 
     private func sendCode(to address: String) {
         guard !isWorking else { return }
+        KeyboardDismissal.keepOpen()
         run {
             try await auth.sendCode(to: address)
             code = ""
@@ -254,6 +263,7 @@ struct SignInView: View {
 
     private func verify(_ address: String) {
         guard code.count == 6, !isWorking else { return }
+        KeyboardDismissal.keepOpen()
         run {
             try await auth.verify(email: address, code: code)
         } onError: {

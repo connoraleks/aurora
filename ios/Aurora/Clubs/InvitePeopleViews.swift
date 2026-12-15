@@ -41,7 +41,11 @@ struct InvitePeoplePanel: View {
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                 if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.inkFaint) }
+                    Button {
+                        // Clearing is a step in typing a new search: the keyboard stays.
+                        KeyboardDismissal.keepOpen()
+                        query = ""
+                    } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.inkFaint) }
                         .accessibilityLabel("Clear search")
                 }
             }
