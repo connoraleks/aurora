@@ -119,6 +119,8 @@ export function screenName(pathname: string): string {
       return "What's new";
     case "reports":
       return "Reports inbox";
+    case "acknowledgements":
+      return "Acknowledgements";
     default:
       return "Other";
   }

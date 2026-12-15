@@ -391,6 +391,7 @@ struct SettingsView: View {
                 .background(AmbientBackground())
                 .navigationTitle("Book data")
             }
+            NavigationLink("Acknowledgements") { AcknowledgementsView() }
         } header: {
             Text("About")
         } footer: {

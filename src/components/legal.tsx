@@ -5,6 +5,7 @@ const LINKS = [
   ["/support", "Support"],
   ["/terms", "Terms"],
   ["/privacy", "Privacy"],
+  ["/acknowledgements", "Acknowledgements"],
 ] as const;
 
 /** Shared frame for the plain-language pages anyone can read signed out: Privacy, Terms, Support. */

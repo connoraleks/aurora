@@ -14,6 +14,8 @@ struct BookDetails: Decodable, Equatable {
     let description: String?
     /// "open_library" or "google_books": who the description is from.
     let descriptionSource: String?
+    /// The book's page at that catalog, for the credit link.
+    var descriptionUrl: String? = nil
     let genres: [Genre]
     let publishedYear: Int?
     let pageCount: Int?
@@ -25,6 +27,17 @@ struct BookDetails: Decodable, Equatable {
         case "google_books": "Google Books"
         default: nil
         }
+    }
+
+    /// "Description from Open Library." with the catalog's name linking to the book there.
+    var descriptionCredit: AttributedString? {
+        guard description?.isEmpty == false, let sourceLabel else { return nil }
+        var name = AttributedString(sourceLabel)
+        if let url = descriptionUrl.flatMap(URL.init(string:)), url.scheme == "https" {
+            name.link = url
+            name.underlineStyle = .single
+        }
+        return AttributedString("Description from ") + name + AttributedString(".")
     }
 }
 
