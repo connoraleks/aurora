@@ -259,3 +259,13 @@ describe("Audible metadata", async () => {
     expect(parseAudnexusChapters({ error: "not found" })).toBeNull();
   });
 });
+
+describe("long chapter lines", () => {
+  it("are read as titles, quickly", () => {
+    const started = Date.now();
+    const line = "x" + " ".repeat(59_000) + "x";
+    const result = parseChapterLines("audio", line);
+    expect("chapters" in result && result.chapters[0].title).toHaveLength(200);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});

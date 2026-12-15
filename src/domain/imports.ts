@@ -5,7 +5,7 @@ import { cleanAuthors, nameKey } from "./authors";
 import type { BookCandidate } from "./book-search";
 import { toIsbn13 } from "./book-search";
 import { titleKey } from "./covers";
-import { csvRecords } from "./csv";
+import { csvRecords, CsvTooLargeError } from "./csv";
 
 export type ImportSource = "goodreads" | "storygraph" | "hardcover";
 export type ImportPace = "slow" | "medium" | "fast";
@@ -60,7 +60,16 @@ export function detectSource(headers: readonly string[]): ImportSource | null {
 }
 
 export function parseExport(text: string): ParsedExport {
-  const { headers, records } = csvRecords(text);
+  let parsed: ReturnType<typeof csvRecords>;
+  try {
+    parsed = csvRecords(text);
+  } catch (error) {
+    if (error instanceof CsvTooLargeError) {
+      throw new ImportFileError(`That file is bigger than any export we know (${error.message}). Choose the .csv file Goodreads, StoryGraph or Hardcover gave you.`);
+    }
+    throw error;
+  }
+  const { headers, records } = parsed;
   const source = detectSource(headers);
   if (source === "goodreads") return { source, ...goodreadsRows(records) };
   if (source === "hardcover") return { source, ...hardcoverRows(records) };
@@ -131,11 +140,13 @@ export function formatFromBinding(binding: string | undefined): ImportFormat | n
 
 /** Goodreads reviews are HTML-ish: <br/> for line breaks, entities, the odd tag. */
 export function cleanReview(html: string | undefined): string | null {
+  // Cut first: only 5000 characters are kept, and the patterns below must never see a huge cell.
   const text = (html ?? "")
+    .slice(0, 20_000)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
     .replace(/<\/div>\s*<div[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<[^<>]*>/g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")

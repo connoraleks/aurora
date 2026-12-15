@@ -49,11 +49,22 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-/** Rows as objects keyed by the header row (headers trimmed). */
+/** Real exports have a few dozen columns and a few thousand books; anything far past that isn't one. */
+export const CSV_LIMITS = { columns: 100, rows: 20_000, cell: 10_000 };
+
+export class CsvTooLargeError extends Error {}
+
+/**
+ * Rows as objects keyed by the header row (headers trimmed). Refuses files with more columns
+ * or rows than CSV_LIMITS, and cuts every cell to CSV_LIMITS.cell characters, so one upload
+ * can't make the server build millions of objects or run patterns over megabyte cells.
+ */
 export function csvRecords(text: string): { headers: string[]; records: Record<string, string>[] } {
   const [head, ...body] = parseCsv(text);
   if (!head) return { headers: [], records: [] };
+  if (head.length > CSV_LIMITS.columns) throw new CsvTooLargeError(`more than ${CSV_LIMITS.columns} columns`);
+  if (body.length > CSV_LIMITS.rows) throw new CsvTooLargeError(`more than ${CSV_LIMITS.rows} rows`);
   const headers = head.map((h) => h.trim());
-  const records = body.map((cells) => Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? ""])));
+  const records = body.map((cells) => Object.fromEntries(headers.map((h, i) => [h, (cells[i] ?? "").slice(0, CSV_LIMITS.cell)])));
   return { headers, records };
 }

@@ -279,8 +279,11 @@ export function parseChapterLines(
   if (lines.length > 1000) return { error: "That's more than 1000 chapters." };
   const raw: { title: string; start: number | null }[] = [];
   for (const [i, line] of lines.entries()) {
+    // A real chapter line is short; never run the patterns below over a long one.
     const m =
-      kind === "audio"
+      line.length > 300
+        ? null
+        : kind === "audio"
         ? /^(.*?)[\s|,\t]+(\d{1,3}:\d{2}(?::\d{2})?)$/.exec(line)
         : /^(.*?)[\s|,\t]+(?:(\d+(?:\.\d+)?)\s*%|p(?:age|\.)?\s*(\d+))$/i.exec(line);
     if (!m) {
