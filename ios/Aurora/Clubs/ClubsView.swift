@@ -9,8 +9,9 @@ import SwiftUI
     var loaded = false
 }
 
-/// Social's Clubs half: your clubs, and ways to start or join one. SocialView owns the
-/// navigation stack; this is its first screen while the switch is on Clubs.
+/// Social's Clubs half: your clubs, and ways to start or join one, laid out like a book's
+/// page. SocialView owns the navigation stack; this is its first screen while the switch is
+/// on Clubs.
 struct ClubsView: View {
     let api: AuroraAPI
     let data: ClubsData
@@ -41,6 +42,9 @@ struct ClubsView: View {
         nonmutating set { data.loaded = newValue }
     }
 
+    @State private var width: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     @ViewBuilder private var clubButtons: some View {
         Button("Start a club") { creating = true }.buttonStyle(.pill)
         Button("Join with a code") { joining = true }.buttonStyle(.pillSecondary)
@@ -48,48 +52,24 @@ struct ClubsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                SocialSwitch(section: $section)
-                if !invites.isEmpty {
-                    ClubInvitesCard(invites: invites, answering: answering, respond: respond)
+            // Wait for the width, so the page isn't built once narrow and again wide.
+            if width > 0 {
+                VStack(alignment: .leading, spacing: 16) {
+                    SocialSwitch(section: $section)
+                    page
                 }
-                if clubs.isEmpty {
-                    if loaded {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Overline("No clubs yet")
-                            Text("Start one for your friends, or join with an invite someone sent you.")
-                                .foregroundStyle(Theme.inkMuted)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .glassPanel()
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
-                    }
-                }
-                // One column on a phone, two side by side on an unfolded Duo or wider. A lone
-                // club takes the whole column: in half of it, on iPad, its name wrapped beside
-                // an empty cell.
-                LazyVGrid(columns: clubs.count == 1
-                          ? [GridItem(.flexible(), alignment: .top)]
-                          : [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)], spacing: 16) {
-                    ForEach(clubs) { club in
-                        ClubCardView(club: club, card: cards[club.id]) { route in path.append(route) }
-                            .hoverEffect(.lift)
-                    }
-                }
-                // Side by side when both labels fit; stacked with large text, so neither truncates.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { clubButtons }
-                    VStack(alignment: .leading, spacing: 10) { clubButtons }
-                }
-                .padding(.top, 4)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 1180)
+                .frame(maxWidth: .infinity)
+            } else {
+                // An empty scroll view has no width to report, so the page would never appear.
+                Color.clear.frame(maxWidth: .infinity).frame(height: 1)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
         }
-        .ambientBackground()
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+        .coverBackdrop(heroBooks.first?.coverURL)
         .scrollContentBackground(.hidden)
         .floatingNavigationBar()
         .usageScreen("Clubs")
@@ -128,6 +108,91 @@ struct ClubsView: View {
         .onChange(of: joining) { _, open in if !open { inviteCode = "" } }
         // A club invite just arrived (or was withdrawn): show it without a pull to refresh.
         .onChange(of: notifications?.badges.clubsTotal) { _, _ in Task { await loadInvites() } }
+    }
+
+    /// Laid out like a book's page (BookPageLayout), as on the website: the header, invites
+    /// and ways to start or join a club on the left once there's room, your clubs beside them.
+    @ViewBuilder private var page: some View {
+        let layout = BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize)
+        switch layout {
+        case .single, .twoCards:
+            VStack(spacing: 16) {
+                side
+                clubGrid(columns: layout == .twoCards ? 2 : 1)
+            }
+        case .sideBySide(let twoCards):
+            HStack(alignment: .top, spacing: 24) {
+                VStack(spacing: 16) { side }
+                    .frame(width: 360)
+                clubGrid(columns: twoCards ? 2 : 1)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    /// What your clubs are reading: the covers up top and the color behind the page.
+    private var heroBooks: [BookSummary] {
+        clubs.compactMap { club -> BookSummary? in
+            guard let card = cards[club.id], let id = card.bookId, let title = card.bookTitle else { return nil }
+            return BookSummary(id: id, title: title, authors: card.bookAuthors ?? [], coverUrl: card.coverUrl)
+        }
+        .distinctBooks()
+    }
+
+    @ViewBuilder private var side: some View {
+        hero
+        if !invites.isEmpty {
+            ClubInvitesCard(invites: invites, answering: answering, respond: respond)
+        }
+        VStack(alignment: .leading, spacing: 12) {
+            // Side by side when both labels fit; stacked with large text, so neither truncates.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { clubButtons }
+                VStack(alignment: .leading, spacing: 10) { clubButtons }
+            }
+            Text("Got an invite link? Opening it takes you straight to the club.")
+                .font(.caption).foregroundStyle(Theme.inkFaint)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+    }
+
+    private var hero: some View {
+        let next = clubs.compactMap { cards[$0.id]?.meetingStart }.filter { $0 > .now }.min()
+        let meta = [
+            clubs.isEmpty ? nil : "\(clubs.count) \(clubs.count == 1 ? "club" : "clubs")",
+            next.map { "next meeting \(MeetingTime.text($0))" },
+        ].compactMap { $0 }.joined(separator: " · ")
+        return SocialHero(
+            title: "Your clubs",
+            meta: meta,
+            description: clubs.isEmpty && loaded
+                ? "Start one for your friends, or join with an invite someone sent you."
+                : "Read together, meet up, and talk it over without spoilers.",
+            books: heroBooks
+        )
+    }
+
+    /// One club takes the whole column: in half of it, its name wrapped beside an empty cell.
+    @ViewBuilder private func clubGrid(columns: Int) -> some View {
+        if clubs.isEmpty {
+            if loaded {
+                BookPageCard(title: "You're not in any clubs yet") {
+                    Text("Start one for your friends, or join with an invite someone sent you.")
+                        .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+            }
+        } else {
+            let count = clubs.count == 1 ? 1 : columns
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: count), spacing: 16) {
+                ForEach(clubs) { club in
+                    ClubCardView(club: club, card: cards[club.id]) { route in path.append(route) }
+                        .hoverEffect(.lift)
+                }
+            }
+        }
     }
 
     private func loadInvites() async {

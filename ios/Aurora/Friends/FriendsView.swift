@@ -67,28 +67,33 @@ struct FriendsView: View {
         nonmutating set { data.loaded = newValue }
     }
 
+    @State private var width: CGFloat = 0
+    @State private var showAllFeed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Timeline rows shown before "Show more", as on the website.
+    private static let feedShown = 8
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                SocialSwitch(section: $section)
-                Text("Friends see your library and progress, even outside a club.")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.inkMuted)
-                ReadingNowStrip(rows: readingNow)
-                findPeople
-                if !overview.incoming.isEmpty { requests }
-                if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
-                // An empty feed says "Quiet for now"; skip it while the strip above shows friends reading.
-                if !(loaded && feed.isEmpty && !readingNow.isEmpty) { activityCard }
-                friendsCard
-                if !overview.blocked.isEmpty { blockedCard }
+            // Wait for the width, so the page isn't built once narrow and again wide.
+            if width > 0 {
+                VStack(alignment: .leading, spacing: 16) {
+                    SocialSwitch(section: $section)
+                    page
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 1180)
+                .frame(maxWidth: .infinity)
+            } else {
+                // An empty scroll view has no width to report, so the page would never appear.
+                Color.clear.frame(maxWidth: .infinity).frame(height: 1)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
         }
-        .ambientBackground()
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+        .coverBackdrop(heroBooks.first?.coverURL)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .floatingNavigationBar()
@@ -102,52 +107,174 @@ struct FriendsView: View {
         .errorAlert($error)
     }
 
-    // MARK: Sections
-
-    private var findPeople: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
-                    // Leaves the field the room at accessibility sizes.
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                TextField("Find people by name or @username", text: $query)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                if !query.isEmpty {
-                    Button {
-                        // Clearing is a step in typing a new search: the keyboard stays.
-                        KeyboardDismissal.keepOpen()
-                        query = ""
-                    } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.inkFaint) }
-                        .accessibilityLabel("Clear search")
+    /// Laid out like a book's page (BookPageLayout): one column on a phone, two columns of
+    /// cards on an unfolded Duo, and the header with what needs you beside the cards wider.
+    @ViewBuilder private var page: some View {
+        switch BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize) {
+        case .single:
+            VStack(spacing: 16) {
+                hero
+                sideCards
+                activityCard
+                friendsCard
+                findPeople
+                if !overview.blocked.isEmpty { blockedCard }
+            }
+        case .twoCards:
+            VStack(spacing: 16) {
+                hero
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(spacing: 16) {
+                        sideCards
+                        friendsCard
+                        findPeople
+                        if !overview.blocked.isEmpty { blockedCard }
+                    }
+                    .frame(maxWidth: .infinity)
+                    activityCard.frame(maxWidth: .infinity)
                 }
             }
-            .glassField()
-            if query.trimmingCharacters(in: .whitespaces).count >= 2 {
-                VStack(alignment: .leading, spacing: 0) {
-                    if searching && results.isEmpty {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
-                    } else if results.isEmpty {
-                        Text("Nobody found.").font(.footnote).foregroundStyle(Theme.inkMuted)
-                    }
-                    ForEach(results) { p in
-                        PersonRowView(person: p) {
-                            if !overview.knownIds.contains(p.id) {
-                                Button("Add") { act { try await api.addFriend(p.id) } }
-                                    .buttonStyle(.smallPill)
-                            }
+        case .sideBySide(let twoCards):
+            HStack(alignment: .top, spacing: 24) {
+                VStack(spacing: 16) {
+                    hero
+                    sideCards
+                }
+                .frame(width: 360)
+                if twoCards {
+                    HStack(alignment: .top, spacing: 16) {
+                        activityCard.frame(maxWidth: .infinity)
+                        VStack(spacing: 16) {
+                            friendsCard
+                            findPeople
+                            if !overview.blocked.isEmpty { blockedCard }
                         }
-                        if p.id != results.last?.id { RowDivider() }
+                        .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    VStack(spacing: 16) {
+                        activityCard
+                        friendsCard
+                        findPeople
+                        if !overview.blocked.isEmpty { blockedCard }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+
+    // MARK: Sections
+
+    /// What friends are reading right now, then what they read last: the covers up top and
+    /// the color behind the page.
+    private var heroBooks: [BookSummary] {
+        (readingNow.map(\.book) + activity.compactMap(\.book) + quoteSaves.map(\.book)).distinctBooks()
+    }
+
+    private var hero: some View {
+        let count = overview.friends.count
+        let meta = [
+            count > 0 ? "\(count) \(count == 1 ? "friend" : "friends")" : nil,
+            readingNow.isEmpty ? nil : "\(readingNow.count) reading now",
+        ].compactMap { $0 }.joined(separator: " · ")
+        return SocialHero(
+            title: "Your friends",
+            meta: meta,
+            description: "Friends see your library and progress, even outside a club.",
+            books: heroBooks,
+            people: overview.friends.map(\.person)
+        )
+    }
+
+    /// What needs you, beside the header on a wide screen: who's reading now, requests, the league.
+    @ViewBuilder private var sideCards: some View {
+        if !readingNow.isEmpty { readingNowCard }
+        if !overview.incoming.isEmpty { requests }
+        if loaded { LeagueSummaryCard(league: league, duels: duels, me: me) }
+    }
+
+    private var readingNowCard: some View {
+        BookPageCard(title: "Reading now") {
+            HStack(spacing: 6) {
+                Circle().fill(Theme.success).frame(width: 7, height: 7)
+                Text("Book open").font(.caption).foregroundStyle(Theme.inkFaint)
+            }
+        } content: {
+            VStack(spacing: 0) {
+                ForEach(readingNow) { row in
+                    HStack(spacing: 12) {
+                        NavigationLink(value: PersonRoute(username: row.user.username)) {
+                            HStack(spacing: 12) {
+                                PresenceAvatar(person: row.user, reading: true, size: 38)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(row.user.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                    Text("\(row.book.title) · \(row.readingFor)").font(.caption).foregroundStyle(Theme.inkMuted)
+                                }
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: BookRoute(bookId: row.book.id)) {
+                            BookCoverView(title: row.book.title, author: row.book.authors.first, url: row.book.coverURL, width: 30)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(row.book.title)
+                    }
+                    .padding(.vertical, 8)
+                    if row.id != readingNow.last?.id { RowDivider() }
+                }
+            }
+        }
+    }
+
+    private var findPeople: some View {
+        BookPageCard(title: "Find people") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
+                        // Leaves the field the room at accessibility sizes.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    TextField("Name or @username", text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                    if !query.isEmpty {
+                        Button {
+                            // Clearing is a step in typing a new search: the keyboard stays.
+                            KeyboardDismissal.keepOpen()
+                            query = ""
+                        } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.inkFaint) }
+                            .accessibilityLabel("Clear search")
                     }
                 }
-                .glassPanel(padding: 16)
+                .glassField()
+                if query.trimmingCharacters(in: .whitespaces).count >= 2 {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if searching && results.isEmpty {
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
+                        } else if results.isEmpty {
+                            Text("Nobody found.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                        }
+                        ForEach(results) { p in
+                            PersonRowView(person: p) {
+                                if !overview.knownIds.contains(p.id) {
+                                    Button("Add") { act { try await api.addFriend(p.id) } }
+                                        .buttonStyle(.smallPill)
+                                }
+                            }
+                            if p.id != results.last?.id { RowDivider() }
+                        }
+                    }
+                }
             }
         }
     }
 
     private var requests: some View {
-        SectionCard(title: "Requests") {
+        BookPageCard(title: overview.incoming.count == 1 ? "A friend request" : "\(overview.incoming.count) friend requests") {
             VStack(spacing: 0) {
                 ForEach(overview.incoming) { link in
                     PersonRowView(person: link.person) {
@@ -163,42 +290,68 @@ struct FriendsView: View {
     }
 
     private var activityCard: some View {
-        SectionCard(title: "What friends are reading") {
+        BookPageCard(title: "What friends are reading") {
             if feed.isEmpty {
                 EmptyNote(loaded ? "Quiet for now" : "Loading…", detail: loaded ? "When friends log progress or save a quote, it shows up here." : nil)
             } else {
+                let rows = showAllFeed ? feed : Array(feed.prefix(Self.feedShown))
                 VStack(spacing: 0) {
-                    ForEach(feed) { entry in
-                        switch entry {
-                        case .progress(let a):
-                            if let user = a.user, let book = a.book {
-                                ActivityRow(user: user, book: book, percent: a.percent, createdAt: a.createdAt, gain: FriendFeed.gainLabel(a.gain, percent: a.percent)) {
-                                    CheerBar(counts: CheerCount.tally(a.cheers, viewer: me)) { cheer, give in
-                                        toggleCheer(cheer, on: a.id, give: give)
-                                    }
-                                }
-                            }
-                        case .achievement(let item):
-                            AchievementActivityRow(item: item) {
-                                CheerBar(counts: CheerCount.tally(item.cheers, viewer: me)) { cheer, give in
-                                    toggleAchievementCheer(cheer, on: item.id, give: give)
-                                }
-                            }
-                        case .quotes(let item):
-                            QuoteActivityRow(item: item)
+                    ForEach(rows) { entry in
+                        feedRow(entry)
+                        if entry.id != rows.last?.id { RowDivider() }
+                    }
+                    if feed.count > Self.feedShown {
+                        RowDivider()
+                        Button(showAllFeed ? "Show less" : "Show \(feed.count - Self.feedShown) more") {
+                            withAnimation(.snappy) { showAllFeed.toggle() }
                         }
-                        if entry.id != feed.last?.id { RowDivider() }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.inkMuted)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
     }
 
+    @ViewBuilder private func feedRow(_ entry: FeedEntry) -> some View {
+        switch entry {
+        case .progress(let a):
+            if let user = a.user, let book = a.book {
+                ActivityRow(user: user, book: book, percent: a.percent, createdAt: a.createdAt, gain: FriendFeed.gainLabel(a.gain, percent: a.percent)) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        // Where they are in it, as on a book's page.
+                        if a.percent < 100 {
+                            AuroraProgressBar(fraction: a.percent / 100, height: 3).frame(maxWidth: 220)
+                        }
+                        CheerBar(counts: CheerCount.tally(a.cheers, viewer: me)) { cheer, give in
+                            toggleCheer(cheer, on: a.id, give: give)
+                        }
+                    }
+                }
+            }
+        case .achievement(let item):
+            AchievementActivityRow(item: item) {
+                CheerBar(counts: CheerCount.tally(item.cheers, viewer: me)) { cheer, give in
+                    toggleAchievementCheer(cheer, on: item.id, give: give)
+                }
+            }
+        case .quotes(let item):
+            QuoteActivityRow(item: item)
+        }
+    }
+
     private var friendsCard: some View {
-        SectionCard(title: "Friends", subtitle: overview.friends.isEmpty ? nil : "\(overview.friends.count)") {
+        BookPageCard(title: "Your friends") {
+            if !overview.friends.isEmpty {
+                Text("\(overview.friends.count)").font(.subheadline).monospacedDigit().foregroundStyle(Theme.inkFaint)
+            }
+        } content: {
             VStack(alignment: .leading, spacing: 0) {
                 if overview.friends.isEmpty {
-                    Text("Search for someone above, or add people from your clubs.")
+                    Text("Search for someone, or add people from your clubs.")
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
                 ForEach(overview.friends) { link in
@@ -219,7 +372,7 @@ struct FriendsView: View {
     }
 
     private var blockedCard: some View {
-        SectionCard(title: "Blocked") {
+        BookPageCard(title: "Blocked") {
             VStack(alignment: .leading, spacing: 0) {
                 Text("They can't see you and you can't see them. They aren't told.")
                     .font(.caption).foregroundStyle(Theme.inkFaint)

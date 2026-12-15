@@ -70,7 +70,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const known = new Set([...overview.friends, ...overview.incoming, ...overview.outgoing].map((p) => p.id));
 
   await seen;
-  // The covers up top and the colour behind the page: what friends are reading right now,
+  // The covers up top and the color behind the page: what friends are reading right now,
   // then what they read last.
   const heroBooks = distinctBooks([
     ...readingNow.map((r) => r.book),

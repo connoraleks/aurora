@@ -85,7 +85,7 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
     getMyClubInvites(),
   ]);
   const badCode = params.code === "invalid";
-  // What your clubs are reading, for the covers up top and the colour behind the page.
+  // What your clubs are reading, for the covers up top and the color behind the page.
   const heroBooks = distinctBooks(
     clubs.map((club) => {
       const card = cards.get(club.id);

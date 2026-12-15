@@ -8,8 +8,8 @@ struct MainTabView: View {
     @State private var notifications: NotificationsModel
     private var push = PushRegistration.shared
     @State private var selection: Tab = .home
-    /// Which half of Social shows. It opens on Clubs; links and notifications can pick Friends.
-    @State private var socialSection: SocialSection = .clubs
+    /// Which half of Social shows. It opens on Friends; links and notifications can pick Clubs.
+    @State private var socialSection: SocialSection = .friends
     /// The window's safe area and size, to tell when the status bar is a side column (the
     /// iPhone Duo folded, or unfolded sideways) and our own tab rail replaces the system bar.
     @State private var insets = EdgeInsets()
