@@ -186,8 +186,9 @@ struct HomeView: View {
     private var cheerLines: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(HomeCheers.group(Array(cheers.prefix(3)), subject: cheerSubject), id: \.subject) { group in
-                if let first = group.cheers.first, let from = first.from, let cheer = first.cheer {
-                    NavigationLink(value: PersonRoute(username: from.username)) {
+                if let first = group.cheers.first, first.from != nil, let cheer = first.cheer {
+                    // The whole line opens Social's Friend activity, with every cheer you've had lately.
+                    Button { links.pending = .cheers } label: {
                         (Text("\(cheer.emoji) ")
                             + Text(HomeCheers.names(group.cheers)).fontWeight(.semibold).foregroundColor(Theme.ink)
                             + Text(" cheered ").foregroundColor(Theme.inkMuted)
@@ -202,11 +203,7 @@ struct HomeView: View {
         }
     }
 
-    private func cheerSubject(_ c: CheerReceived) -> String {
-        if let achievement = c.achievement { return "your \(Achievements.copy(for: achievement.key).name) stamp" }
-        guard let event = c.event, let book = event.book else { return "your reading" }
-        return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
-    }
+    private func cheerSubject(_ c: CheerReceived) -> String { HomeCheers.subject(c) }
 
     // MARK: - Layout around the Duo's crease (see FoldPosture)
 
@@ -547,6 +544,7 @@ struct HomeView: View {
         case .book(let bookId):
             if let entry = shelf.entry(bookId: bookId) { path.append(entry) } else { path.append(BookRoute(bookId: bookId)) }
         case .friends: links.pending = .friends
+        case .cheers: links.pending = .cheers
         case .league: links.pending = .league
         case .clubs: links.pending = .clubs
         case .list: path.append(HomeRoute.notifications)
@@ -694,7 +692,9 @@ struct ContinueReadingCard: View {
                 Color.clear
                     .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
                     .overlay(alignment: .leading) { cover(width: nil) }
-                progress
+                // Its natural height: the percent row's Spacer sits in an AnyLayout and would
+                // otherwise stretch down too, taking half the cover's height.
+                progress.fixedSize(horizontal: false, vertical: true)
             } else if bigCover {
                 bigCoverRow
             } else {
@@ -822,14 +822,15 @@ struct ContinueReadingCard: View {
             // At accessibility sizes the time left goes under the percent and wraps,
             // instead of being cut to "223 pages le…".
             let ax = typeSize.isAccessibilitySize
-            // Beside the big cover the column is narrow too: the estimate goes under the percent.
-            let stacked = ax || bigCover
+            // In a stretched card (beside the big cover, or a narrow column on the unfolded
+            // Duo) there's no room for both on one line: the estimate goes under the percent.
+            let stacked = ax || fillsHeight
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
                 if !stacked { Spacer() }
                 if let estimate {
                     Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                        .lineLimit(ax ? 4 : bigCover ? 2 : 1)
+                        .lineLimit(ax ? 4 : fillsHeight ? 2 : 1)
                         .minimumScaleFactor(ax ? 1 : 0.8)
                 }
             }
@@ -987,6 +988,13 @@ enum HomeCheers {
             bySubject[s, default: []].append(c)
         }
         return order.map { Group(subject: $0, cheers: bySubject[$0] ?? []) }
+    }
+
+    /// "your progress in Dune", "your finish of Dune", "your Doorstopper stamp".
+    static func subject(_ c: CheerReceived) -> String {
+        if let achievement = c.achievement { return "your \(Achievements.copy(for: achievement.key).name) stamp" }
+        guard let event = c.event, let book = event.book else { return "your reading" }
+        return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
     }
 
     /// "Priya", "Priya and Ana", "Priya, Ana and Leo".

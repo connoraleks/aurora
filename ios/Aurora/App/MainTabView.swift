@@ -133,8 +133,9 @@ struct MainTabView: View {
             case .you:
                 selection = .you
                 links.pending = nil
-            case .league:
-                // SocialView switches to Friends, pushes the league page and clears the link.
+            case .league, .cheers:
+                // SocialView switches to Friends, pushes the league page or scrolls to the
+                // cheers, and clears the link.
                 selection = .social
             case .join, .club:
                 // ClubsView opens the join sheet or pushes the club screen, and clears the link.
@@ -149,6 +150,8 @@ struct MainTabView: View {
                     links.pending = nil
                 } else if destination == .league {
                     links.pending = .league
+                } else if destination == .cheers {
+                    links.pending = .cheers
                 } else if destination == .clubs {
                     showSocial(.clubs)
                     links.pending = nil

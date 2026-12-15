@@ -19,6 +19,9 @@ final class DeepLinks {
         case you
         /// League and duels: the app switches to Social's Friends half and pushes the page.
         case league
+        /// In-app only: Social's Friends half, scrolled to Friend activity (Home's cheers line,
+        /// a cheer notification).
+        case cheers
         /// Library → Discover (Home's "Find your next read" card).
         case discover
         /// Library's Import books sheet, and Library's book search ("What's new" buttons).

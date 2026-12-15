@@ -252,7 +252,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "member_joined":
             if people <= 1, let username = d.username { return .person(username) }
         case "cheer":
-            if let bookId = d.bookId { return .book(bookId) }
+            // Social → Friends, Friend activity: every cheer lately, not the book or their profile.
+            return .cheers
         case "duel_challenge", "duel_accepted", "duel_result":
             return .league
         case "report":
@@ -272,6 +273,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case person(String)
         case book(UUID)
         case friends
+        /// Social's Friends half, scrolled to Friend activity (the website's /friends#activity).
+        case cheers
         /// League and duels, a page under Social's Friends half.
         case league
         /// Social's Clubs half itself (a club invite waits there).
@@ -283,9 +286,13 @@ struct AppNotification: Codable, Identifiable, Hashable {
 
     /// The same places from a website path (a push's `href`, or a bookworms.live link).
     static func destination(forPath path: String) -> Destination? {
-        let parts = path.split(separator: "#").first.map { $0.split(separator: "/").map(String.init) } ?? []
+        let pieces = path.split(separator: "#", maxSplits: 1)
+        let parts = pieces.first.map { $0.split(separator: "/").map(String.init) } ?? []
+        let fragment = pieces.count > 1 ? String(pieces[1]) : nil
         switch parts.first {
-        case "friends": return parts.count > 1 && parts[1].hasPrefix("league") ? .league : .friends
+        case "friends":
+            if parts.count > 1 && parts[1].hasPrefix("league") { return .league }
+            return fragment == "activity" ? .cheers : .friends
         case "buddy-reads": return .friends
         case "notifications": return .list
         case "reports": return .web("reports")
