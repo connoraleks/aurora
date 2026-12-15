@@ -52,7 +52,7 @@ clears out old notifications. pg_cron queues reminders hourly too.
 
 The endpoint only answers callers with the jobs' secret (`src/lib/job-auth.ts`), sent as
 `Authorization: Bearer …`. The database makes that secret itself (`app.config`, key
-`job_secret`, migration `20270120000200_job_secret.sql`) and sends it with every wake-up, so
+`job_secret`, migration `20270121000200_job_secret.sql`) and sends it with every wake-up, so
 there is nothing to set up. The hourly genre catch-up (`/api/v1/books/genres/catch-up`, pg_cron
 job `aurora-genre-catch-up`) is protected the same way. On a host without pg_cron, add the two
 paths to `crons` in `vercel.json` and set `CRON_SECRET` in Vercel: Vercel Cron sends it, and
