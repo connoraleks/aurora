@@ -1,0 +1,57 @@
+name: App Store updates
+
+# Posts to the club's Discord channel when a new version of Book Worms is live on the App Store
+# or a new TestFlight build is ready for testers. See docs/app-store-updates.md.
+# Logs show version numbers and counts only: the repository is public.
+on:
+  schedule:
+    - cron: "7,27,47 * * * *" # every 20 minutes
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check: post what's new. dry-run: only print it. test: post one test line."
+        type: choice
+        options: [check, dry-run, test]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-updates
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # What was announced last time lives in the Actions cache: the newest entry wins, and a
+      # new one is saved only when something changed. If it is ever lost, the next run
+      # remembers what's out now without posting.
+      - name: What we announced last time
+        uses: actions/cache/restore@v4
+        with:
+          path: .app-store-updates
+          key: app-store-updates-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: app-store-updates-
+      - id: updates
+        run: node scripts/app-store-updates.mjs "$MODE"
+        env:
+          MODE: ${{ inputs.mode || 'check' }}
+          # What to post: release, testflight, review (review = App Review status changes).
+          APP_STORE_UPDATE_EVENTS: release,testflight
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      - name: Remember what we announced
+        if: always() && steps.updates.outputs.changed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .app-store-updates
+          key: app-store-updates-${{ github.run_id }}-${{ github.run_attempt }}
