@@ -4,6 +4,21 @@ import { DEFAULT_NOTIFY_PREFS, categoryOf, describeNotification, notifyPrefs, sh
 const base = { club_id: "c1", subject_id: null };
 
 describe("describeNotification", () => {
+  it("describes what friends send through a book", () => {
+    const base = { club_id: null, subject_id: "n1" };
+    expect(describeNotification({ ...base, kind: "recommendation", data: { actor_name: "Sam", book_id: "b1", book_title: "Piranesi", snippet: "You'll love it" } })).toEqual({
+      title: "Sam thinks you'd like Piranesi",
+      body: "You'll love it",
+      href: "/books/b1#friends",
+    });
+    const waiting = describeNotification({ ...base, kind: "spot_note", data: { actor_name: "Sam", book_id: "b1", book_title: "Piranesi", percent: "45.00" } });
+    expect(waiting).toEqual({ title: "Sam left you a note in Piranesi", body: "It opens when you reach 45%.", href: "/books/b1#friends" });
+    expect(describeNotification({ ...base, kind: "spot_note_reached", data: { actor_name: "Sam", book_id: "b1", book_title: "Piranesi", snippet: "THE STATUES" } }).title).toBe("You reached Sam's note in Piranesi");
+    expect(describeNotification({ ...base, kind: "buddy_invite", data: { actor_name: "Sam", book_title: "Dune" } }).href).toBe("/buddy-reads/n1");
+    expect(describeNotification({ ...base, kind: "buddy_joined", data: { actor_name: "Sam", book_title: "Dune", actor_ids: ["a", "b"] } }).title).toBe("Sam and 1 other joined your buddy read of Dune");
+    for (const k of ["recommendation", "recommendation_added", "spot_note", "spot_note_reached", "buddy_invite", "buddy_joined"]) expect(categoryOf(k)).toBe("friends");
+  });
+
   it("links guestbook notes to your page and folds several signers", () => {
     const one = describeNotification({ club_id: null, subject_id: "g1", kind: "guestbook", data: { actor_name: "Sam", snippet: "Read Piranesi!", profile_username: "connor", count: 1, actor_ids: ["s"] } });
     expect(one).toEqual({ title: "Sam signed your guestbook", body: "Read Piranesi!", href: "/people/connor#guestbook" });

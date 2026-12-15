@@ -17,7 +17,9 @@ import { AchievementFeedRow } from "@/components/achievement-feed-item";
 import { ordinal } from "@/domain/competition";
 import { gainLabel, quoteFeedVerb } from "@/domain/friend-feed";
 import { getLeague, getMyDuels } from "@/lib/competition";
-import { getAchievementFeed, getFriendActivity, getFriendsOverview, getReadingNow, searchPeople } from "@/lib/data";
+import { FriendInboxCards } from "@/components/friend-notes-sections";
+import { getAchievementFeed, getFriendActivity, getFriendsOverview, getMyProfile, getReadingNow, searchPeople } from "@/lib/data";
+import { getFriendInbox } from "@/lib/friend-notes";
 import { markSeen } from "@/lib/notifications";
 import { getQuoteFeed } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
@@ -47,7 +49,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   const { q } = await searchParams;
   const query = typeof q === "string" ? q : "";
   const seen = markSeen({ friends: true });
-  const [overview, results, viewer] = await Promise.all([getFriendsOverview(), searchPeople(query), getViewer()]);
+  const [overview, results, viewer, inbox, me] = await Promise.all([getFriendsOverview(), searchPeople(query), getViewer(), getFriendInbox(), getMyProfile()]);
   const friendIds = overview.friends.map((f) => f.id);
   const [activity, readingNow, achievements, quotes, league, duels] = await Promise.all([
     getFriendActivity(friendIds),
@@ -194,6 +196,8 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
               </ul>
             </SectionCard>
           )}
+
+          {viewer && <FriendInboxCards inbox={inbox} viewerId={viewer.id} filterProfanity={me?.filter_profanity ?? true} />}
 
           {overview.incoming.length > 0 && (
             <SectionCard title={overview.incoming.length === 1 ? "A friend request" : `${overview.incoming.length} friend requests`}>

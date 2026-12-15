@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { BookFriendsCard } from "@/components/friend-notes-sections";
+import { getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
@@ -75,6 +77,12 @@ const menuItem =
   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:-outline-offset-2 disabled:opacity-50";
 const chip =
   "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm font-medium whitespace-nowrap text-ink hover:border-line-strong";
+
+/** What you and your friends have sent each other about this book, and buddy reads of it. */
+async function FriendsCard({ bookId, viewerId, filterProfanity }: { bookId: string; viewerId: string; filterProfanity: boolean }) {
+  const notes = await getBookFriendNotes(bookId);
+  return <BookFriendsCard bookId={bookId} notes={notes} viewerId={viewerId} filterProfanity={filterProfanity} />;
+}
 
 /**
  * One book, in four cards. A compact header (cover beside the title, genres, rating,
@@ -235,6 +243,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               filterProfanity={filterProfanity}
             />
           </Suspense>
+
+          {me && (
+            <Suspense fallback={null}>
+              <FriendsCard bookId={book.id} viewerId={me.id} filterProfanity={filterProfanity} />
+            </Suspense>
+          )}
 
           {shelf && comic?.metron_series_id && comic.kind === "issue" && (
             <Section title="Catch up on the run">
