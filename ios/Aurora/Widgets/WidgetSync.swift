@@ -233,16 +233,17 @@ enum WidgetSync {
     /// Saves a downsized copy of the cover into the App Group, once per picture. Returns its file name.
     private static func storeCover(for entry: ShelfEntry, source: String?, local: LocalBook?, library: LibraryStore) async -> String? {
         guard let dir = WidgetStore.coversDirectory, let source else { return nil }
-        // "-1100b": older saves were 600px or smaller, or skipped the Apple Books look-up; this
-        // name makes new ones.
-        let name = coverKey(bookId: entry.bookId, source: source) + "-1100b.jpg"
+        // "-1100c": older saves were 600px or smaller, skipped the Apple Books look-up, or came
+        // before full-size art and upscaling (PR 214); this name makes new ones.
+        let name = coverKey(bookId: entry.bookId, source: source) + "-1100c.jpg"
         let url = dir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) { return name }
         var image: UIImage?
         // Full resolution (the cached app copies are decoded at 900px tall, too soft for a tile).
         if source.hasPrefix("file:"), let local { image = await library.fullCoverImage(for: local, maxPixels: fullPixels) }
         if image == nil, let remote = (source.hasPrefix("file:") ? entry.book.coverUrl : source).flatMap(URL.init) {
-            image = await CoverImages.image(for: remote, maxPixels: fullPixels)
+            // Full-size art for the same cover, but no upscaling yet: real art below wins.
+            image = await CoverImages.image(for: remote, maxPixels: fullPixels, upscale: false)
         }
         // An imported book file often has the same art bigger than Open Library's (~500px tall).
         if !source.hasPrefix("file:"), let small = image, let local,
@@ -253,6 +254,11 @@ enum WidgetSync {
         // Open Library tops out around 500px tall: use Apple Books' copy of the same art when it has one.
         if let small = image, let sharper = await AppleArtwork.sharper(than: small, title: entry.book.title, authors: entry.book.authors) {
             image = sharper
+        }
+        // Still small with no real art anywhere bigger: sharpen it on the phone (iOS 26+).
+        if let small = image, let cg = small.cgImage, CoverUpscaler.shouldUpscale(pixelHeight: cg.height, maxPixels: fullPixels),
+           let big = await CoverUpscaler.upscale(small) {
+            image = big
         }
         guard let image, let data = downsized(image).jpegData(compressionQuality: 0.9) else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
