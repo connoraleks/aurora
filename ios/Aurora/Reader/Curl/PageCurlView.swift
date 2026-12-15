@@ -257,7 +257,8 @@ final class PageCurlView: MTKView {
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<CurlUniforms>.stride, index: 1)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<CurlUniforms>.stride, index: 0)
         var quads: [(MTLTexture, CGRect, Float)] = [(scene.under.texture, scene.under.rect, 1)]
-        if let still = scene.still { quads.append((still.texture, still.rect, 0)) }
+        // A spread's facing page is shadowed too, once the turning page comes over onto it.
+        if let still = scene.still { quads.append((still.texture, still.rect, 1)) }
         for (texture, rect, shadowed) in quads {
             var params = QuadParams(
                 rect: SIMD4(Float(rect.minX), Float(rect.minY), Float(rect.width), Float(rect.height)),
