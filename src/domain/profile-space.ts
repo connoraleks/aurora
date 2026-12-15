@@ -12,7 +12,7 @@ export const TOP_BOOKS_MAX = 8;
 /** A status line that isn't pinned stops showing after this many days. */
 export const STATUS_DAYS = 7;
 
-export const BACKDROPS = ["glow", "library", "rain", "night", "meadow", "sunset"] as const;
+export const BACKDROPS = ["glow", "cover", "library", "rain", "night", "meadow", "sunset"] as const;
 export type Backdrop = (typeof BACKDROPS)[number];
 export const ACCENTS = ["cream", "rose", "amber", "sage", "sky", "lilac"] as const;
 export type Accent = (typeof ACCENTS)[number];
@@ -20,7 +20,8 @@ export const HEADING_FONTS = ["serif", "sans", "rounded", "mono"] as const;
 export type HeadingFont = (typeof HEADING_FONTS)[number];
 
 export const BACKDROP_LABELS: Record<Backdrop, string> = {
-  glow: "Cover glow",
+  glow: "Aurora",
+  cover: "Book cover",
   library: "Old library",
   rain: "Rainy window",
   night: "Night sky",
@@ -109,6 +110,18 @@ export function parseSpace(raw: unknown): ProfileSpace {
     top_books: (Array.isArray(s.top_books) ? s.top_books : []).map(parseBook).filter((b): b is SpaceBook => !!b),
     theme_book: themeBook ? { ...themeBook, note: typeof note === "string" && note ? note : null } : null,
   };
+}
+
+/**
+ * The books a "Book cover" backdrop glows with: the theme book first (or the first Top 8 book),
+ * then the rest of the Top 8 as the softer shelf glow. Empty for any other backdrop, or when the
+ * viewer can't see this reader's books, and the page falls back to the Aurora glow.
+ */
+export function backdropBooks(space: ProfileSpace): SpaceBook[] {
+  if (space.theme.backdrop !== "cover") return [];
+  const lead = space.theme_book ?? space.top_books[0];
+  if (!lead) return [];
+  return [lead, ...space.top_books.filter((b) => b.id !== lead.id)];
 }
 
 /** Spaces folded, trimmed, cut to the limit; empty means "no status". */

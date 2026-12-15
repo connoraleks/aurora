@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  backdropBooks,
   cleanLine,
   guestbookError,
   moveBook,
@@ -28,6 +29,16 @@ describe("profile space", () => {
   it("falls back to an empty page across a block or before the migration", () => {
     expect(parseSpace(null)).toMatchObject({ status: null, top_books: [], shows_books: false });
     expect(parseTheme({ backdrop: "neon", accent: "rose" })).toEqual({ backdrop: "glow", accent: "rose", font: "serif" });
+  });
+
+  it("picks the books a Book cover backdrop glows with", () => {
+    const a = { id: "a", title: "Piranesi", authors: [], cover_url: null };
+    const b = { id: "b", title: "Dune", authors: [], cover_url: null };
+    const base = parseSpace({ theme: { backdrop: "cover" }, shows_books: true, top_books: [a, b] });
+    expect(backdropBooks(base).map((x) => x.id)).toEqual(["a", "b"]);
+    expect(backdropBooks({ ...base, theme_book: { ...b, note: null } }).map((x) => x.id)).toEqual(["b", "a"]);
+    expect(backdropBooks({ ...base, top_books: [] })).toEqual([]);
+    expect(backdropBooks({ ...base, theme: { ...base.theme, backdrop: "rain" } })).toEqual([]);
   });
 
   it("tidies a status line", () => {

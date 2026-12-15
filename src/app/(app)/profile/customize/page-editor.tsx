@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { Alert } from "@/components/ui/alert";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { themeClasses } from "@/components/profile-space";
 import {
@@ -106,6 +106,8 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
   const [note, setNote] = useState(page.themeNote);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ error?: string; saved?: number }>({});
+  // What a "Book cover" backdrop glows with: the theme book, else the first Top 8 book.
+  const coverBook = themeBook ?? top[0] ?? null;
   const statusChanged = status.trim() !== page.status.text;
 
   function save() {
@@ -149,18 +151,34 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
         </div>
       </Section>
 
-      <Section id="theme" title="Theme" hint="The backdrop behind your name, a color for the little touches, and the font for your headings.">
+      <Section id="theme" title="Theme" hint="The backdrop behind your whole page, a color for its buttons, links and little touches, and the font for every heading.">
         <div className={cn("relative isolate overflow-hidden rounded-2xl border border-line p-5", themeClasses(theme))}>
-          <div aria-hidden className="bg-page-backdrop absolute inset-0 -z-10" style={{ opacity: "var(--backdrop-opacity)" }} />
+          {theme.backdrop === "cover" && coverBook?.cover_url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a blurred wash of a catalog cover, like CoverBackdrop
+            <img src={coverBook.cover_url} alt="" aria-hidden className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-60 blur-2xl saturate-150" />
+          ) : (
+            <div aria-hidden className="bg-page-backdrop absolute inset-0 -z-10" style={{ opacity: "var(--backdrop-opacity)" }} />
+          )}
           <p className="font-page text-2xl font-semibold text-ink">How your page looks</p>
           <p className="flex items-center gap-2 pt-1 text-sm italic text-ink">
             <span aria-hidden className="bg-page-accent size-2.5 rounded-full" />
             {status.trim() || "Your status line"}
           </p>
+          <div className="flex flex-wrap items-center gap-3 pt-3">
+            <span className={buttonClasses({ size: "sm" })}>A button</span>
+            <span className="text-sm font-medium text-accent underline underline-offset-2">A link</span>
+          </div>
         </div>
+        {theme.backdrop === "cover" && (
+          <p className="text-sm text-ink-muted">
+            {coverBook
+              ? `Your page glows with the colors of ${coverBook.title}.`
+              : "Pick a theme book or a Top 8 book below and your page glows with its cover."}
+          </p>
+        )}
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-2 text-sm font-medium text-ink">Backdrop</legend>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-7">
             {BACKDROPS.map((b) => (
               <Choice key={b} selected={theme.backdrop === b} onClick={() => setTheme({ ...theme, backdrop: b })}>
                 <span aria-hidden className={cn("bg-page-backdrop h-8 w-full rounded-lg", `page-backdrop-${b}`)} />
