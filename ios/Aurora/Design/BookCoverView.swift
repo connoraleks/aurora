@@ -9,6 +9,9 @@ struct BookCoverView: View {
     var image: UIImage?
     var url: URL?
     var width: CGFloat?
+    /// How far to go for remote art. Nil: decided by `width` (CoverImages.detail(forWidth:)).
+    /// A big cover that takes the space it's given says `.full` itself.
+    var detail: CoverImages.Detail?
 
     var body: some View {
         // The 2:3 frame comes first and the art is laid over it, so an image of any shape
@@ -21,7 +24,8 @@ struct BookCoverView: View {
                 if let image {
                     CoverFill(image: image)
                 } else if let url {
-                    RemoteCover(url: url, maxPixels: CoverImages.maxPixels(forWidth: width)) { placeholder }
+                    RemoteCover(url: url, maxPixels: CoverImages.maxPixels(forWidth: width),
+                                detail: detail ?? CoverImages.detail(forWidth: width)) { placeholder }
                 } else {
                     placeholder
                 }
@@ -87,14 +91,16 @@ struct CoverFill: View {
 struct RemoteCover<Placeholder: View>: View {
     let url: URL
     let maxPixels: Int
+    let detail: CoverImages.Detail
     @ViewBuilder var placeholder: () -> Placeholder
     @State private var image: UIImage?
 
-    init(url: URL, maxPixels: Int, @ViewBuilder placeholder: @escaping () -> Placeholder) {
+    init(url: URL, maxPixels: Int, detail: CoverImages.Detail = .full, @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.url = url
         self.maxPixels = maxPixels
+        self.detail = detail
         self.placeholder = placeholder
-        _image = State(initialValue: CoverImages.cached(url, maxPixels: maxPixels))
+        _image = State(initialValue: CoverImages.cached(url, maxPixels: maxPixels, detail: detail))
     }
 
     var body: some View {
@@ -108,10 +114,10 @@ struct RemoteCover<Placeholder: View>: View {
         .task(id: url) {
             // @State keeps the previous cover when the URL changes (a new pick), so always
             // swap in this URL's art: from memory at once when it's there, else once loaded.
-            if let hit = CoverImages.cached(url, maxPixels: maxPixels) { image = hit }
+            if let hit = CoverImages.cached(url, maxPixels: maxPixels, detail: detail) { image = hit }
             // A stand-in (the picker's thumbnail) shows until the full art has loaded.
-            if !CoverImages.isLoaded(url, maxPixels: maxPixels),
-               let full = await CoverImages.image(for: url, maxPixels: maxPixels) {
+            if !CoverImages.isLoaded(url, maxPixels: maxPixels, detail: detail),
+               let full = await CoverImages.image(for: url, maxPixels: maxPixels, detail: detail) {
                 image = full
             }
         }

@@ -53,3 +53,38 @@ final class CoverUpscalerTests: XCTestCase {
         XCTAssertTrue(CoverImages.fit(fitted, maxPixels: 2000) === fitted)
     }
 }
+
+/// Opening the Library must not start a bigger-art lookup and a sharpening pass for every
+/// cover in the grid (2026-12-15: 67 books, 66 lookups and about 39 sharpening passes at once).
+final class CoverDetailTests: XCTestCase {
+    private let openLibrary = URL(string: "https://covers.openlibrary.org/b/id/12455001-L.jpg")!
+
+    func testCoverWithoutAStatedWidthIsNotABigDisplay() {
+        // Library and profile bookcase tiles, stack tiles and the profile's top books take
+        // the width their grid gives them.
+        XCTAssertEqual(CoverImages.detail(forWidth: nil), .catalog)
+        XCTAssertEqual(CoverImages.detail(forWidth: 172), .full)
+    }
+
+    func testGridTileNeverAsksForBiggerArtOrSharpening() {
+        // What BookCoverView asks for when it has no width.
+        let pixels = CoverImages.maxPixels(forWidth: nil)
+        let detail = CoverImages.detail(forWidth: nil)
+        XCTAssertFalse(CoverImages.usesLargeArt(openLibrary, maxPixels: pixels, detail: detail))
+        // Open Library's -L copy is about 330x500.
+        XCTAssertFalse(CoverImages.sharpens(pixelHeight: 500, maxPixels: pixels, detail: detail))
+        XCTAssertFalse(CoverImages.sharpens(pixelHeight: 300, maxPixels: pixels, detail: detail))
+    }
+
+    func testBigDisplaysKeepBiggerArtAndSharpening() {
+        // Home's big Continue reading cover (172 pt), the reader's full-screen cover, widgets.
+        let hero = CoverImages.maxPixels(forWidth: 172)
+        XCTAssertTrue(CoverImages.usesLargeArt(openLibrary, maxPixels: hero, detail: CoverImages.detail(forWidth: 172)))
+        XCTAssertTrue(CoverImages.sharpens(pixelHeight: 500, maxPixels: hero, detail: .full))
+        XCTAssertTrue(CoverImages.usesLargeArt(openLibrary, maxPixels: 2400, detail: .full))
+        // The widget looks for real art elsewhere before sharpening.
+        XCTAssertFalse(CoverImages.sharpens(pixelHeight: 500, maxPixels: 2400, detail: .full, upscale: false))
+        // A small stated width was never a big display.
+        XCTAssertFalse(CoverImages.usesLargeArt(openLibrary, maxPixels: CoverImages.maxPixels(forWidth: 110), detail: .full))
+    }
+}
