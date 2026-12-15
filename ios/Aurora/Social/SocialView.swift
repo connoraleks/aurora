@@ -29,8 +29,11 @@ struct SocialView: View {
             // Settings from any tab: the same gear as on Home and Library.
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
-                        .foregroundStyle(Theme.ink)
+                    // The image carries the colour, as Library's toolbar buttons do.
+                    Button { showsSettings = true } label: {
+                        Image(systemName: "gearshape").foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityLabel("Settings")
                 }
             }
             .socialDestinations(api: api)

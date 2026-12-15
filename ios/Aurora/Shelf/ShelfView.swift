@@ -450,8 +450,12 @@ struct ShelfView: View {
         }
         // Settings from any tab: the same gear as on Home and Social, rightmost.
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Settings", systemImage: "gearshape") { showsSettings = true }
-                .foregroundStyle(Theme.ink)
+            // The image carries the colour: on a toolbar button's own label the tint wins
+            // and the gear came out gold beside the ink filter and + buttons.
+            Button { showsSettings = true } label: {
+                Image(systemName: "gearshape").foregroundStyle(Theme.ink)
+            }
+            .accessibilityLabel("Settings")
         }
     }
 
