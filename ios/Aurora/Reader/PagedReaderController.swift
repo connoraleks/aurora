@@ -851,17 +851,27 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         guard !awaitedChapters.contains(chapter) else { return }
         awaitedChapters.insert(chapter)
         let token = generation
+        #if DEBUG
+        CurlTiming.sink?("waiting for chapter \(chapter) to be laid out")
+        #endif
         Task {
             _ = await session.layout(at: chapter, style: style, theme: theme, pageSize: pageSize)
             awaitedChapters.remove(chapter)
-            guard token == generation, !isTransitioning, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
-            // Re-setting what's showing makes the pager ask for its neighbours again.
-            pager.setViewControllers(shown, direction: .forward, animated: false)
-            // And get the new chapter's first (or last) page drawn and pictured, so the turn
-            // into it starts at once like any other.
-            if session.cachedLayout(at: chapter, style: style, theme: theme, pageSize: pageSize) != nil {
-                prepareNeighboursSoon()
+            let isCurrent = token == generation
+            let isReady = session.cachedLayout(at: chapter, style: style, theme: theme, pageSize: pageSize) != nil
+            #if DEBUG
+            CurlTiming.sink?("chapter \(chapter) laid out (same pages as when asked: \(isCurrent), ready: \(isReady), turning: \(isTransitioning))")
+            #endif
+            guard !isTransitioning, let pager, let shown = pager.viewControllers, !shown.isEmpty else { return }
+            if isReady {
+                // Re-setting what's showing makes the pager ask for its neighbours again.
+                pager.setViewControllers(shown, direction: .forward, animated: false)
             }
+            // Get the new chapter's first (or last) page drawn and pictured, so the turn into
+            // it starts at once like any other. If the pages were laid out afresh while this
+            // waited (the screen's margins settling as the book opens), whoever asked since
+            // was told the chapter was on its way, so ask again for them.
+            if isReady || !isCurrent { prepareNeighboursSoon() }
         }
     }
 
