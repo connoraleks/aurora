@@ -321,20 +321,29 @@ enum FeedEntry: Identifiable {
 /// "Sam saved 2 quotes from Dune" with the cover and when. Opens the book, where the quotes are.
 struct QuoteActivityRow: View {
     let item: QuoteFeedItem
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             BookCoverView(title: item.book.title, author: item.book.authors.first, url: item.book.coverURL, width: 34)
-            NavigationLink(value: BookRoute(bookId: item.book.id)) {
-                (Text(item.user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
-                    + Text(" \(FriendFeed.quoteVerb(item.count)) ").foregroundColor(Theme.inkMuted)
-                    + Text(item.book.title).fontWeight(.semibold).foregroundColor(Theme.ink))
-                    .font(.subheadline)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 8) {
+                NavigationLink(value: BookRoute(bookId: item.book.id)) {
+                    (Text(item.user.displayName).fontWeight(.semibold).foregroundColor(Theme.ink)
+                        + Text(" \(FriendFeed.quoteVerb(item.count)) ").foregroundColor(Theme.inkMuted)
+                        + Text(item.book.title).fontWeight(.semibold).foregroundColor(Theme.ink))
+                        .font(.subheadline)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                // At accessibility sizes the time goes under the words instead of taking a column.
+                if typeSize.isAccessibilitySize {
+                    Text(Timestamp.short(item.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+                }
             }
-            .buttonStyle(.plain)
-            Text(Timestamp.short(item.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+            if !typeSize.isAccessibilitySize {
+                Text(Timestamp.short(item.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+            }
         }
         .padding(.vertical, 8)
     }
@@ -349,6 +358,8 @@ struct ActivityRow<Below: View>: View {
     /// "+10%": how far they read that day, when known.
     var gain: String? = nil
     @ViewBuilder var below: () -> Below
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -365,9 +376,15 @@ struct ActivityRow<Below: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)
+                if typeSize.isAccessibilitySize {
+                    Text(Timestamp.short(createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+                }
                 below()
             }
-            Text(Timestamp.short(createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+            // At accessibility sizes the time goes under the words instead of taking a column.
+            if !typeSize.isAccessibilitySize {
+                Text(Timestamp.short(createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
+            }
         }
         .padding(.vertical, 8)
     }

@@ -153,7 +153,9 @@ struct DiscoverSection: View {
             Button { showInfo = true } label: {
                 Image(systemName: "info.circle")
                     .imageScale(.large)
-                    .frame(width: 32, height: 32)
+                    // Grows with the pills beside it, but no further (it overflowed its frame).
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .frame(minWidth: 32, minHeight: 32)
             }
             .foregroundStyle(Theme.inkFaint)
             .accessibilityLabel("Where suggestions come from")
@@ -278,7 +280,7 @@ struct DiscoverSection: View {
     private func rowView(_ row: SuggestionRow, bleed: Bool = true) -> some View {
         let all = expanded.contains(row.rowKey)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .lastTextBaseline, spacing: 8) {
+            SectionHeaderRow(alignment: .lastTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
@@ -286,7 +288,7 @@ struct DiscoverSection: View {
                         Text(note).font(.footnote).foregroundStyle(Theme.inkFaint).lineLimit(1)
                     }
                 }
-                Spacer(minLength: 8)
+            } trailing: {
                 if row.items.count > Self.preview {
                     Button(all ? "Show less" : "See all \(row.items.count)") {
                         withAnimation {
@@ -331,6 +333,9 @@ struct DiscoverSection: View {
             onSuggest: { suggest(item, to: $0) },
             onDismiss: { dismiss(item, as: $0) }
         )
+        // Cards are a cover's width: past xxxLarge the title, author and reason were each cut
+        // to a few letters ("Trea-sure-…").
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func open(_ item: Suggestion) {
@@ -488,7 +493,8 @@ struct SuggestionCardView: View {
             }
 
             Text(c.title)
-                .font(Theme.display(16))
+                // Display sizes follow the app-wide text size, not the card's cap, so it is capped here too.
+                .font(Theme.display(16, upTo: .extraExtraExtraLarge))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(2)
                 .padding(.top, 3)

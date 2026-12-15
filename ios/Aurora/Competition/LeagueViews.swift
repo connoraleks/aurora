@@ -676,6 +676,7 @@ struct ChallengeSheet: View {
 struct ClubQuestBars: View {
     let quests: [QuestRow]
     var showsHeading = true
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let open = quests.filter { !$0.completed }
@@ -689,9 +690,12 @@ struct ClubQuestBars: View {
                         Text(quest.title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         AuroraProgressBar(fraction: quest.fraction, height: 6)
-                        HStack {
+                        // At accessibility sizes "27 from you" goes under the count: side by side
+                        // they were wider than the screen and pushed the whole club page sideways.
+                        let ax = typeSize.isAccessibilitySize
+                        AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())) {
                             Text(quest.progressText)
-                            Spacer(minLength: 8)
+                            if !ax { Spacer(minLength: 8) }
                             if quest.isPages, let mine = quest.myPages, mine > 0 {
                                 Text("\(Competition.n(mine)) from you")
                             }

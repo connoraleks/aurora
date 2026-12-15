@@ -134,18 +134,21 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// A section's title and count; with `folded` set, a button that folds or unfolds it.
     @ViewBuilder
     private func sectionHeader(_ section: Bookcase.Section<Item>, isFolded: Bool) -> some View {
-        let row = HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(section.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
-            if folded != nil {
-                Image(systemName: "chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.inkFaint)
-                    .rotationEffect(.degrees(isFolded ? -90 : 0))
-                    .accessibilityHidden(true)
+        let row = SectionHeaderRow {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(section.title).font(Theme.display(22)).foregroundStyle(Theme.ink)
+                if folded != nil {
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.inkFaint)
+                        .rotationEffect(.degrees(isFolded ? -90 : 0))
+                        .accessibilityHidden(true)
+                }
             }
-            Spacer()
+        } trailing: {
             if section.summary == nil {
                 Text(section.count ?? Bookcase.countLabel(section.entries.count)).font(.footnote).foregroundStyle(Theme.inkFaint)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
         }
         if let folded {
@@ -634,6 +637,9 @@ struct ShelfChips: View {
                 }
             }
             .padding(.vertical, 2)
+            // Filter pills, like the segmented control above them, stop growing at the first
+            // accessibility size: at AX5 one pill ("All books 15") filled the screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
     }
 

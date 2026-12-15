@@ -52,8 +52,17 @@ struct ClubCardView: View {
     }
 
     private func reading(_ card: ClubCard, title: String) -> some View {
-        Group {
-            HStack(alignment: .top, spacing: 14) {
+        // At accessibility sizes the cover goes above, so the meeting line gets the full
+        // width, and "You 41%" sits over "Club average 51%" instead of beside it.
+        let stacked = typeSize.isAccessibilitySize
+        let top = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+        let figures = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        return Group {
+            top {
                 BookCoverView(title: title, author: card.bookAuthors?.first, url: card.coverURL, width: 56)
                 VStack(alignment: .leading, spacing: 4) {
                     name
@@ -62,9 +71,9 @@ struct ClubCardView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
+                figures {
                     Text(ClubCardCopy.myProgress(card.myPercent)).font(.footnote.weight(.medium)).foregroundStyle(Theme.ink)
-                    Spacer(minLength: 8)
+                    if !stacked { Spacer(minLength: 8) }
                     if let average = ClubCardCopy.clubProgress(average: card.averagePercent, readers: card.readers) {
                         Text(average).font(.footnote).foregroundStyle(Theme.inkMuted)
                     }
