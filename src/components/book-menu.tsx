@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { removeFromShelfAction, updateShelfAction } from "@/app/(app)/books/actions";
 import { toggleShelfBookAction, unstackBooksAction } from "@/app/(app)/shelf/actions";
 import { PendingButton } from "@/components/ui/pending-button";
+import { useMenuKeys } from "@/components/ui/use-menu-keys";
 import { cn } from "@/lib/cn";
 
 const STATUSES = [
@@ -58,6 +59,7 @@ export function BookMenu({
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const open = at !== null;
+  useMenuKeys(menu, open);
 
   function openAt(x: number, y: number) {
     // Keep the menu on screen (it's about 260 x 420).
@@ -74,7 +76,6 @@ export function BookMenu({
 
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
     function onPointer(event: PointerEvent) {
       if (!menu.current?.contains(event.target as Node)) close();
     }

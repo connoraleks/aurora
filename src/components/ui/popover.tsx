@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useMenuKeys } from "@/components/ui/use-menu-keys";
 import { cn } from "@/lib/cn";
 
 /**
@@ -29,7 +30,10 @@ export function Popover({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
+  // Panels of menu items (Arrange) also answer the arrow keys.
+  useMenuKeys(panel, open);
 
   useEffect(() => {
     if (!open) return;
@@ -66,6 +70,7 @@ export function Popover({
       </button>
       {open && (
         <div
+          ref={panel}
           id={panelId}
           onSubmit={closeOnSubmit ? () => setTimeout(() => setOpen(false), 400) : undefined}
           // A link inside (a filter chip) navigates in place, so close as it's followed.

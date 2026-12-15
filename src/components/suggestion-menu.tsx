@@ -67,7 +67,7 @@ function SuggestToClub({ item, round }: { item: Suggestion; round: OpenRound }) 
       <BookFields item={item} />
       <input type="hidden" name="roundId" value={round.roundId} />
       <input type="hidden" name="clubName" value={round.clubName} />
-      <PendingButton type="submit" className={itemClass}>
+      <PendingButton role="menuitem" type="submit" className={itemClass}>
         Suggest to {round.clubName}
       </PendingButton>
     </form>
@@ -85,12 +85,12 @@ export function SuggestionActions({ item, rounds }: { item: Suggestion; rounds: 
       {!item.onShelf && (
         <form action={alreadyReadAction}>
           <BookFields item={item} />
-          <PendingButton type="submit" className={itemClass}>
+          <PendingButton role="menuitem" type="submit" className={itemClass}>
             I&apos;ve read it
           </PendingButton>
         </form>
       )}
-      <Link href={moreLikeHref(item)} className={itemClass}>
+      <Link role="menuitem" href={moreLikeHref(item)} className={itemClass}>
         More like this
       </Link>
       {rounds.map((r) => (
@@ -106,7 +106,7 @@ export function SuggestionActions({ item, rounds }: { item: Suggestion; rounds: 
           {choice.reason && <input type="hidden" name="reason" value={choice.reason} />}
           {choice.reason === "genre" && item.genres.map((g) => <input key={g} type="hidden" name="genre" value={g} />)}
           {choice.reason === "length" && <input type="hidden" name="pages" value={pagesOf(item) ?? ""} />}
-          <PendingButton type="submit" className={itemClass}>
+          <PendingButton role="menuitem" type="submit" className={itemClass}>
             {choice.label}
             <span className="block text-xs text-ink-faint">{choice.hint}</span>
           </PendingButton>

@@ -557,9 +557,10 @@ private struct QuickAddButton: View {
             .frame(width: 30, height: 30)
             .background(Circle().fill(added ? Theme.accent : Theme.primary))
             .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-            // A 42pt tap target around the 30pt circle.
-            .padding(6)
+            // A 44pt tap target around the 30pt circle (drawn where the 42pt one was).
+            .padding(7)
             .contentShape(Rectangle())
+            .padding(-1)
         }
         .buttonStyle(.plain)
         .disabled(busy || added)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { pinAchievementAction } from "@/app/(app)/achievement-actions";
 import { CATEGORY_TITLES, type AchievementCategory, type AchievementView } from "@/domain/achievements";
 import { AchievementStamp } from "./achievement-stamp";
@@ -32,6 +32,16 @@ export function TrophyCase({
   const earned = views.filter((v) => v.earned).length;
   const listed = isMe ? views : views.filter((v) => v.earned);
   const detail = views.find((v) => v.key === selected) ?? null;
+  // The stamp that opened the details, so closing them puts keyboard focus back on it.
+  const opener = useRef<HTMLElement | null>(null);
+  function select(key: string, from: HTMLElement) {
+    opener.current = from;
+    setSelected(key);
+  }
+  function closeDetail() {
+    setSelected(null);
+    opener.current?.focus();
+  }
 
   return (
     <section aria-labelledby="achievements-title">
@@ -56,7 +66,7 @@ export function TrophyCase({
                 <li key={v.key}>
                   <button
                     type="button"
-                    onClick={() => setSelected(v.key)}
+                    onClick={(event) => select(v.key, event.currentTarget)}
                     className="flex w-full flex-col items-center gap-2 rounded-xl p-2 text-center transition-colors hover:bg-surface-sunken"
                   >
                     <AchievementStamp glyph={v.glyph} tone={v.tone} size={72} />
@@ -68,7 +78,7 @@ export function TrophyCase({
             </ul>
           )}
 
-          {detail && <Detail view={detail} isMe={isMe} onClose={() => setSelected(null)} />}
+          {detail && <Detail view={detail} isMe={isMe} onClose={closeDetail} />}
 
           {listed.length > front.length && (
             <div className="flex flex-col gap-4">
@@ -87,7 +97,7 @@ export function TrophyCase({
                           <li key={v.key}>
                             <button
                               type="button"
-                              onClick={() => setSelected(v.key)}
+                              onClick={(event) => select(v.key, event.currentTarget)}
                               className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-surface-sunken"
                             >
                               <AchievementStamp glyph={v.glyph} tone={v.tone} size={44} />
@@ -125,8 +135,20 @@ export function TrophyCase({
 function Detail({ view, isMe, onClose }: { view: AchievementView; isMe: boolean; onClose: () => void }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  // A panel in the page, not a pop-up: focus moves to it so a screen reader reads it out,
+  // and Escape or Close goes back to the stamp.
+  useEffect(() => {
+    panel.current?.focus();
+  }, [view.key]);
   return (
-    <div role="dialog" aria-label={view.name} className="flex items-start gap-4 rounded-xl border border-line bg-surface-sunken p-4">
+    <section
+      ref={panel}
+      tabIndex={-1}
+      aria-label={view.name}
+      onKeyDown={(event) => event.key === "Escape" && onClose()}
+      className="flex items-start gap-4 rounded-xl border border-line bg-surface-sunken p-4"
+    >
       <AchievementStamp glyph={view.glyph} tone={view.tone} size={64} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="font-display text-lg font-semibold text-ink">{view.name}</p>
@@ -170,6 +192,6 @@ function Detail({ view, isMe, onClose }: { view: AchievementView; isMe: boolean;
           </Button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

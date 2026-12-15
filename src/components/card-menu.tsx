@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useMenuKeys } from "@/components/ui/use-menu-keys";
 import { cn } from "@/lib/cn";
 
 const PANEL_WIDTH = 248;
@@ -10,7 +11,8 @@ const PANEL_WIDTH = 248;
  * The ⋯ menu on a suggestion card. Cards sit in sideways-scrolling rows that clip anything
  * absolutely placed, so the panel is drawn over the page (a portal) next to the button.
  * Opens on click, or on right-click anywhere on the card (`contextTarget`). Closes on
- * Escape, a click outside, scrolling, or soon after a form inside submits.
+ * Escape, a click outside, scrolling, or soon after a form inside submits. The arrow keys move
+ * between its items (`role="menuitem"`).
  */
 export function CardMenu({
   label,
@@ -25,6 +27,7 @@ export function CardMenu({
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
+  useMenuKeys(panel, !!at);
 
   const openAt = (x: number, y: number) => setAt({ x, y });
   const openFromButton = () => {
@@ -57,14 +60,18 @@ export function CardMenu({
         button.current?.focus();
       }
     }
+    // The page scrolling moves the card away; the panel scrolling its own items does not.
+    function onScroll(event: Event) {
+      if (!panel.current?.contains(event.target as Node)) close();
+    }
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", close, { capture: true, passive: true });
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", close, { capture: true });
+      window.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("resize", close);
     };
   }, [at]);

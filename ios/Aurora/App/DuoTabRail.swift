@@ -128,6 +128,12 @@ struct DuoTabRail: View {
         .accessibilityValue(item.badge > 0 ? "\(item.badge) new" : "")
         .accessibilityHint("Tab, \(index + 1) of \(items.count)")
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+        // The rail keeps its text small (it caps Dynamic Type at Large), so at the larger
+        // accessibility sizes a long press shows the tab big in the middle of the screen,
+        // as the system tab bar does.
+        .accessibilityShowsLargeContentViewer {
+            Label(item.title, systemImage: item.systemImage)
+        }
     }
 }
 
