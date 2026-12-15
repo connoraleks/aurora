@@ -30,6 +30,19 @@ final class ProfileSpaceTests: XCTestCase {
         XCTAssertFalse(s.showsBooks)
     }
 
+    func testPicksTheBooksABookCoverBackdropGlowsWith() throws {
+        let books = #"[{"id":"00000000-0000-0000-0000-00000000000a","title":"Piranesi","authors":[],"cover_url":null},{"id":"00000000-0000-0000-0000-00000000000b","title":"Dune","authors":[],"cover_url":null}]"#
+        let plain = try decode(#"{"theme":{"backdrop":"cover"},"shows_books":true,"top_books":\#(books)}"#)
+        XCTAssertEqual(plain.theme.backdrop, .cover)
+        XCTAssertEqual(ProfileSpaceRules.backdropBooks(plain).map(\.title), ["Piranesi", "Dune"])
+        let withThemeBook = try decode(#"{"theme":{"backdrop":"cover"},"shows_books":true,"top_books":\#(books),"theme_book":{"id":"00000000-0000-0000-0000-00000000000b","title":"Dune","authors":[],"cover_url":null}}"#)
+        XCTAssertEqual(ProfileSpaceRules.backdropBooks(withThemeBook).map(\.title), ["Dune", "Piranesi"])
+        let rain = try decode(#"{"theme":{"backdrop":"rain"},"shows_books":true,"top_books":\#(books)}"#)
+        XCTAssertTrue(ProfileSpaceRules.backdropBooks(rain).isEmpty)
+        let hidden = try decode(#"{"theme":{"backdrop":"cover"},"top_books":[]}"#)
+        XCTAssertTrue(ProfileSpaceRules.backdropBooks(hidden).isEmpty)
+    }
+
     func testTidiesAStatusLine() {
         XCTAssertEqual(ProfileSpaceRules.cleanLine("  Reading   in \n the bath  ", max: 80), "Reading in the bath")
         XCTAssertEqual(ProfileSpaceRules.cleanLine(String(repeating: "x", count: 100), max: 80).count, 80)

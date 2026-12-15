@@ -557,6 +557,10 @@
   --primary: var(--page-accent);
   --primary-hover: var(--page-accent-hover);
   --primary-ink: var(--page-accent-ink);
+  /* The goal ring's gradient becomes the one accent. */
+  --aurora-start: var(--page-accent);
+  --aurora-mid: var(--page-accent);
+  --aurora-end: var(--page-accent-hover);
 }
 
 .page-font-serif { --page-font: var(--font-display); }

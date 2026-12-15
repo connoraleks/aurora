@@ -292,9 +292,10 @@ struct PillButtonStyle: ButtonStyle {
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.vertical, 13)
             .padding(.horizontal, 22)
-            .foregroundStyle(kind == .primary ? Theme.primaryInk : Theme.ink)
+            // On a themed profile the primary pill takes the page's accent (PageTheming.swift).
+            .foregroundStyle(kind == .primary ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(Theme.ink))
             .background {
-                Capsule().fill(kind == .primary ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface))
+                Capsule().fill(kind == .primary ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface))
             }
             .overlay { if kind == .secondary { Capsule().stroke(Theme.line) } }
             .opacity(configuration.isPressed ? 0.85 : (isEnabled ? 1 : 0.5))

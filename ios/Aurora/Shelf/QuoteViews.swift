@@ -606,7 +606,7 @@ struct ProfileQuotesSection: View {
             if let data, isMe || !quotes.isEmpty || locked != nil {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(isMe ? "Your quotes" : "\(firstName)'s quotes").font(Theme.display(26)).foregroundStyle(Theme.ink)
+                        Text(isMe ? "Your quotes" : "\(firstName)'s quotes").pageHeading(26).foregroundStyle(Theme.ink)
                         Spacer()
                         if data.total > 0 { Text("\(data.total)").font(.footnote).foregroundStyle(Theme.inkFaint) }
                     }

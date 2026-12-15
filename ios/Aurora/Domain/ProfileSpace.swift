@@ -56,6 +56,14 @@ enum ProfileSpaceRules {
         isMe ? "Your guestbook" : "\(firstName)'s guestbook"
     }
 
+    /// The books a "Book cover" backdrop glows with: the theme book first (or the first Top 8
+    /// book), then the rest of the Top 8. Empty for any other backdrop, or when the viewer
+    /// can't see this reader's books, and the page falls back to the Aurora glow.
+    static func backdropBooks(_ space: ProfileSpace) -> [SpaceBook] {
+        guard space.theme.backdrop == .cover, let lead = space.themeBook?.book ?? space.topBooks.first else { return [] }
+        return [lead] + space.topBooks.filter { $0.id != lead.id }
+    }
+
     /// What the database's rate limit and policies mean, in words.
     static func guestbookError(_ message: String) -> String {
         if message.contains("guestbook_rate_limit") { return "You've left a lot of notes today. Try again tomorrow." }
@@ -65,12 +73,13 @@ enum ProfileSpaceRules {
 }
 
 enum PageBackdrop: String, CaseIterable, Identifiable, Codable {
-    case glow, library, rain, night, meadow, sunset
+    case glow, cover, library, rain, night, meadow, sunset
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .glow: "Cover glow"
+        case .glow: "Aurora"
+        case .cover: "Book cover"
         case .library: "Old library"
         case .rain: "Rainy window"
         case .night: "Night sky"
@@ -83,7 +92,7 @@ enum PageBackdrop: String, CaseIterable, Identifiable, Codable {
     var gradient: LinearGradient {
         let c = { (hex: UInt32) in Color(UIColor.hex(hex)) }
         switch self {
-        case .glow: return Theme.aurora
+        case .glow, .cover: return Theme.aurora
         case .library: return LinearGradient(colors: [c(0x7A4B26), c(0x3B2414), c(0xA0692F)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .rain: return LinearGradient(colors: [c(0x5F7D95), c(0x2C3E50), c(0x8AA3B5)], startPoint: .top, endPoint: .bottomTrailing)
         case .night: return LinearGradient(colors: [c(0x1B1F4A), c(0x0F1230), c(0x3A2F6B)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -99,15 +108,22 @@ enum PageAccent: String, CaseIterable, Identifiable, Codable {
 
     var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 
+    /// A tone for Night and a deeper one for Paper, so text and buttons in it stay readable
+    /// on both. Same values as --pa-night / --pa-paper on the web.
     var color: Color {
         switch self {
         case .cream: Theme.accent
-        case .rose: Color(UIColor.hex(0xD9645A))
-        case .amber: Color(UIColor.hex(0xE8A44A))
-        case .sage: Color(UIColor.hex(0x7FA98A))
-        case .sky: Color(UIColor.hex(0x6A9FC9))
-        case .lilac: Color(UIColor.hex(0x9D86C9))
+        case .rose: Theme.dynamic(light: .hex(0xA63F37), dark: .hex(0xEC8D82))
+        case .amber: Theme.dynamic(light: .hex(0x8A5510), dark: .hex(0xEDB055))
+        case .sage: Theme.dynamic(light: .hex(0x3B6849), dark: .hex(0x93C4A0))
+        case .sky: Theme.dynamic(light: .hex(0x2C5C85), dark: .hex(0x86B8E2))
+        case .lilac: Theme.dynamic(light: .hex(0x5C4791), dark: .hex(0xB7A2E3))
         }
+    }
+
+    /// Text on a button filled with this accent.
+    var ink: Color {
+        self == .cream ? Theme.accentInk : Theme.dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
     }
 }
 

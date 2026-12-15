@@ -60,7 +60,7 @@ struct PersonView: View {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
             }
         }
-        .ambientBackground()
+        .pageThemed(space)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
@@ -243,7 +243,7 @@ struct PersonView: View {
     private func readingPanel(_ page: PersonPage) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeaderRow {
-                Text("Reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                Text("Reading").pageHeading(22).foregroundStyle(Theme.ink)
             } trailing: {
                 if page.isMe {
                     NavigationLink {
@@ -254,7 +254,7 @@ struct PersonView: View {
                             Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
                         }
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(.pageAccent)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     }
                 }
@@ -268,7 +268,7 @@ struct PersonView: View {
                         Circle().stroke(Theme.surfaceSunken, lineWidth: 6)
                         Circle()
                             .trim(from: 0, to: min(1, Double(goal.finished) / Double(max(1, goal.books))))
-                            .stroke(Theme.aurora, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.accent.color) : AnyShapeStyle(Theme.aurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         Text("\(goal.finished)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
                     }
@@ -305,7 +305,7 @@ struct PersonView: View {
 
     private func fact(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(Theme.display(22)).monospacedDigit().foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).pageHeading(22).monospacedDigit().foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(.caption).foregroundStyle(Theme.inkMuted)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 2, reservesSpace: !typeSize.isAccessibilitySize)
         }
@@ -332,7 +332,7 @@ struct PersonView: View {
                         .foregroundStyle(Theme.inkMuted)
                     Button("Change who can see it") { settingsAtPrivacy = true; editingProfile = true }
                         .fontWeight(.semibold)
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(.pageAccent)
                 }
                 .font(.footnote)
                 if preview == nil {

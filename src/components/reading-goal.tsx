@@ -25,8 +25,8 @@ export function GoalRing({
         <defs>
           <linearGradient id="goal-ring" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="var(--aurora-start)" />
-            <stop offset="50%" stopColor="#d9645a" />
-            <stop offset="100%" stopColor="#7b5ea7" />
+            <stop offset="50%" stopColor="var(--aurora-mid, #d9645a)" />
+            <stop offset="100%" stopColor="var(--aurora-end, #7b5ea7)" />
           </linearGradient>
         </defs>
         <circle cx="50" cy="50" r={r} fill="none" strokeWidth="9" className="stroke-surface-sunken" />
