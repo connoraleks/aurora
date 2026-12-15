@@ -21,6 +21,8 @@ The deciding part is `scripts/lib/app-store-updates.mjs`, tested by
   now. Old news is never posted.
 - A TestFlight build is announced when outside testers can install it (after Beta App Review),
   not when it is uploaded. Several new builds at once: only the newest is posted.
+- Every post shows the app icon as its avatar (the App Store's copy, so a new icon follows on
+  its own). A release post also carries the share card from `src/app/opengraph-image.jpg`.
 - Posts can't ping `@everyone`, whatever the release notes say.
 - The repository is public, so the logs show version numbers and counts only.
 
