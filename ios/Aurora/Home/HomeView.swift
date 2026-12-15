@@ -6,6 +6,7 @@ struct HomeView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.foldPosture) private var foldPosture
     @State private var backdrop: UIImage?
     @State private var openBook: LocalBook?
     @State private var path = NavigationPath()
@@ -41,65 +42,7 @@ struct HomeView: View {
 
     @ViewBuilder private var screenBody: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    brandBar
-                    header
-                    PushPromptCard()
-                    NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
-                    if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
-                    ReadingNowStrip(rows: readingNow)
-                    if let clubs, let friendCount, !shelf.isLoading {
-                        GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
-                    }
-                    if twoColumns {
-                        // Side by side, like the website from 600px, in rows whose cards line
-                        // up: the book you're in beside your week, then your other books beside
-                        // your clubs. Up next runs full width under both.
-                        let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
-                        let hasStats = shelf.stats != nil
-                        let hasAlso = shelf.reading.count > 1
-                        let hasClubsCell = hasStats && clubList != nil
-                        // With only one of Also reading and Your clubs, Up next takes the other
-                        // half of that row instead of leaving it empty.
-                        let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
-                        HStack(alignment: .top, spacing: 20) {
-                            homeColumn { currentRead(fillsHeight: hasStats) }
-                            homeColumn {
-                                thisWeek(fillsHeight: hasStats)
-                                // No stats: just the short Almost there card, so the clubs move
-                                // up under it rather than leaving the column half empty.
-                                if !hasStats, let clubList { yourClubs(clubList) }
-                            }
-                        }
-                        // Both cards take the taller one's height.
-                        .fixedSize(horizontal: false, vertical: true)
-                        if hasAlso || hasClubsCell {
-                            HStack(alignment: .top, spacing: 20) {
-                                homeColumn {
-                                    if hasAlso { alsoReading } else if upNextInRow { upNext }
-                                }
-                                homeColumn {
-                                    if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
-                                }
-                            }
-                        }
-                        if !shelf.upNext.isEmpty && !upNextInRow { upNext }
-                    } else {
-                        currentRead()
-                        thisWeek()
-                        if shelf.reading.count > 1 { alsoReading }
-                        if let clubs, !clubs.isEmpty { yourClubs(clubs) }
-                        if !shelf.upNext.isEmpty { upNext }
-                    }
-                    if let error = shelf.error {
-                        Text(error).font(.callout).foregroundStyle(Theme.danger)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
-            }
+            postureLayout
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
             .ambientBackground(cover: backdrop)
             .scrollContentBackground(.hidden)
@@ -216,6 +159,130 @@ struct HomeView: View {
         if let achievement = c.achievement { return "your \(Achievements.copy(for: achievement.key).name) stamp" }
         guard let event = c.event, let book = event.book else { return "your reading" }
         return event.percent >= 100 ? "your finish of \(book.title)" : "your progress in \(book.title)"
+    }
+
+    // MARK: - Layout around the Duo's crease (see FoldPosture)
+
+    /// Flat, the usual scroll. Half open like a book, two panes either side of the crease:
+    /// you and your book on the left, your week, clubs and what's next on the right. Half open
+    /// like a laptop, your book on the top half, ready to read, and the rest scrolling below.
+    @ViewBuilder private var postureLayout: some View {
+        switch foldPosture {
+        case .flat:
+            flatScroll
+        case .book(let crease):
+            CreaseSplit(crease: crease) {
+                homePane(creaseOn: SideStatusColumn.Sides(trailing: true)) {
+                    brandBar
+                    header
+                    ReadingNowStrip(rows: readingNow)
+                    currentRead()
+                }
+            } second: {
+                homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
+                    // Starts level with the brand bar across the crease, not at the top edge.
+                    thisWeek()
+                        .padding(.top, 4)
+                        .alignsWithSideClock(naturalTop: 12, height: 42)
+                    if shelf.reading.count > 1 { alsoReading }
+                    if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+                    if !shelf.upNext.isEmpty { upNext }
+                }
+            }
+        case .laptop(let crease):
+            CreaseSplit(crease: crease) {
+                currentRead()
+                    .padding(.horizontal, 20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } second: {
+                homePane {
+                    brandBar
+                    header
+                    PushPromptCard()
+                    NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
+                    ReadingNowStrip(rows: readingNow)
+                    thisWeek()
+                    if shelf.reading.count > 1 { alsoReading }
+                    if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+                    if !shelf.upNext.isEmpty { upNext }
+                }
+            }
+        }
+    }
+
+    /// One scrolling pane of Home's cards, padded like the flat page. `creaseOn` names the
+    /// pane's sides at the crease, where side-scrolling rows fade out instead of being cut.
+    private func homePane(creaseOn: SideStatusColumn.Sides = .init(),
+                          @ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) { content() }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+        }
+        .environment(\.creaseSides, creaseOn)
+    }
+
+    private var flatScroll: some View {
+    ScrollView {
+        VStack(alignment: .leading, spacing: 28) {
+            brandBar
+            header
+            PushPromptCard()
+            NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
+            if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
+            ReadingNowStrip(rows: readingNow)
+            if let clubs, let friendCount, !shelf.isLoading {
+                GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
+            }
+            if twoColumns {
+                // Side by side, like the website from 600px, in rows whose cards line
+                // up: the book you're in beside your week, then your other books beside
+                // your clubs. Up next runs full width under both.
+                let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
+                let hasStats = shelf.stats != nil
+                let hasAlso = shelf.reading.count > 1
+                let hasClubsCell = hasStats && clubList != nil
+                // With only one of Also reading and Your clubs, Up next takes the other
+                // half of that row instead of leaving it empty.
+                let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
+                HStack(alignment: .top, spacing: 20) {
+                    homeColumn { currentRead(fillsHeight: hasStats) }
+                    homeColumn {
+                        thisWeek(fillsHeight: hasStats)
+                        // No stats: just the short Almost there card, so the clubs move
+                        // up under it rather than leaving the column half empty.
+                        if !hasStats, let clubList { yourClubs(clubList) }
+                    }
+                }
+                // Both cards take the taller one's height.
+                .fixedSize(horizontal: false, vertical: true)
+                if hasAlso || hasClubsCell {
+                    HStack(alignment: .top, spacing: 20) {
+                        homeColumn {
+                            if hasAlso { alsoReading } else if upNextInRow { upNext }
+                        }
+                        homeColumn {
+                            if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                        }
+                    }
+                }
+                if !shelf.upNext.isEmpty && !upNextInRow { upNext }
+            } else {
+                currentRead()
+                thisWeek()
+                if shelf.reading.count > 1 { alsoReading }
+                if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+                if !shelf.upNext.isEmpty { upNext }
+            }
+            if let error = shelf.error {
+                Text(error).font(.callout).foregroundStyle(Theme.danger)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 32)
+    }
     }
 
     private var brandBar: some View {
