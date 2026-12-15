@@ -8,6 +8,9 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.foldPosture) private var foldPosture
     @State private var backdrop: UIImage?
+    /// The height of the brand bar's title, centred in its 42pt row (the bell's tap target), so
+    /// the right pane in book posture can start level with the title rather than the row's box.
+    @State private var brandContentHeight: CGFloat = 42
     @State private var openBook: LocalBook?
     @State private var path = NavigationPath()
     @State private var readingNow: [ReadingNow] = []
@@ -180,9 +183,10 @@ struct HomeView: View {
                 }
             } second: {
                 homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
-                    // Starts level with the brand bar across the crease, not at the top edge.
+                    // Starts level with the brand bar's title across the crease, not at the top
+                    // edge: the 42pt row centres the title, so skip the space above it.
                     thisWeek()
-                        .padding(.top, 4)
+                        .padding(.top, 4 + max(0, (42 - brandContentHeight) / 2))
                         .alignsWithSideClock(naturalTop: 12, height: 42)
                     if shelf.reading.count > 1 { alsoReading }
                     if let clubs, !clubs.isEmpty { yourClubs(clubs) }
@@ -289,6 +293,7 @@ struct HomeView: View {
         HStack(spacing: 8) {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).lineLimit(1)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { brandContentHeight = $0 }
             Spacer()
             // Your profile and account are the You tab now, so there's no photo button here.
             NotificationBell { path.append(HomeRoute.notifications) }
