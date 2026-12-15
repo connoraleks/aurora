@@ -147,8 +147,9 @@ final class AccessibilityTests: XCTestCase {
                         Theme.bg.overlay(color)
                     }
                 }
-                let ground = pixel(image, x: 10, y: 20)
-                let text = pixel(image, x: 70, y: 20)
+                let width = Int(image.size.width), height = Int(image.size.height)
+                let ground = pixel(image, x: width / 4, y: height / 2)
+                let text = pixel(image, x: width * 3 / 4, y: height / 2)
                 // A blank capture would read as 1:1; make sure the page colour really was drawn.
                 let page = Theme.UI.bg.resolvedColor(with: traits(dark: dark, high: true))
                 XCTAssertLessThan(contrast(ground, on: page), 1.05, "\(name), dark \(dark): nothing was drawn")
@@ -158,22 +159,24 @@ final class AccessibilityTests: XCTestCase {
         }
     }
 
-    /// A SwiftUI view drawn in a real window with the given appearance, 80 x 40 points at 1x.
+    /// A SwiftUI view drawn in a real window with the given appearance, at 1x.
     private func render<V: View>(dark: Bool, high: Bool, @ViewBuilder _ content: () -> V) -> UIImage {
-        let bounds = CGRect(x: 0, y: 0, width: 80, height: 40)
-        // A window only draws inside a scene; the test host (the app) has one.
+        // A window only draws inside a scene; the test host (the app) has one. Full screen, with
+        // the content filling it edge to edge (no safe-area insets), so nothing lands off-capture.
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let bounds = scene?.screen.bounds ?? CGRect(x: 0, y: 0, width: 390, height: 844)
         let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: bounds)
         window.frame = bounds
         window.overrideUserInterfaceStyle = dark ? .dark : .light
         window.traitOverrides.accessibilityContrast = high ? .high : .normal
-        let host = UIHostingController(rootView: content().frame(width: 80, height: 40).ignoresSafeArea())
+        let host = UIHostingController(rootView: content().frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea())
+        host.safeAreaRegions = []
         window.rootViewController = host
-        window.isHidden = false
+        window.makeKeyAndVisible()
         host.view.frame = bounds
         host.view.layoutIfNeeded()
-        // Let SwiftUI commit its first frame.
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        // Let SwiftUI commit its first frames.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.preferredRange = .standard
@@ -181,6 +184,10 @@ final class AccessibilityTests: XCTestCase {
             window.drawHierarchy(in: bounds, afterScreenUpdates: true)
         }
         window.isHidden = true
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "render dark \(dark) high \(high)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
         return image
     }
 
