@@ -477,7 +477,7 @@ struct ReaderView: View {
         let columnTrailing: CGFloat = 48 - button / 2
         let spread = size.width > size.height
         return ZStack {
-            sideRailFades(column: column, top: top, spread: spread)
+            sideRailFades(column: column, top: top, bottom: max(insets.bottom, 14) + 2 + 96, spread: spread)
 
             // Top: bookmark on the left; the book and chapter centred over the text.
             ZStack(alignment: .topLeading) {
@@ -569,29 +569,30 @@ struct ReaderView: View {
 
     /// The page colour fading in behind the controls, so the text that runs under them
     /// softens instead of colliding with the buttons.
-    private func sideRailFades(column: CGFloat, top: CGFloat, spread: Bool) -> some View {
-        let solid = pageBackground.opacity(0.94), clear = pageBackground.opacity(0)
-        // Solid behind the controls themselves, then a soft edge.
-        func fade(_ solidLength: CGFloat, _ softLength: CGFloat) -> LinearGradient {
+    private func sideRailFades(column: CGFloat, top: CGFloat, bottom: CGFloat, spread: Bool) -> some View {
+        let solid = pageBackground, clear = pageBackground.opacity(0)
+        // Solid page colour behind the controls themselves (no text shows through under
+        // them), then a short soft edge toward the text.
+        func band(_ solidLength: CGFloat, _ softLength: CGFloat) -> some View {
             let total = solidLength + softLength
             return LinearGradient(stops: [.init(color: solid, location: 0),
                                           .init(color: solid, location: solidLength / total),
                                           .init(color: clear, location: 1)],
-                                  startPoint: .init(x: 0.5, y: 0), endPoint: .init(x: 0.5, y: 1))
+                                  startPoint: .top, endPoint: .bottom)
+                .frame(height: total)
         }
         return ZStack {
-            LinearGradient(colors: [clear, solid], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(colors: [clear, pageBackground.opacity(0.94)], startPoint: .leading, endPoint: .trailing)
                 .frame(width: column + 28)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            fade(top + 40, 36)
-                .frame(height: top + 76)
+            band(top + 56, 22)
                 .frame(maxHeight: .infinity, alignment: .top)
             // On a spread only behind the scrubber on the gutter, so each page's number
-            // stays readable under it.
-            fade(70, 44)
+            // stays readable beside it; on a single page it also covers the page's own
+            // number, which the label under the scrubber replaces.
+            band(bottom, 22)
                 .scaleEffect(y: -1)
-                .frame(height: 114)
-                .mask { if spread { Capsule().frame(width: 400).blur(radius: 18) } else { Rectangle() } }
+                .mask { if spread { Capsule().frame(width: 400).blur(radius: 14) } else { Rectangle() } }
                 .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .allowsHitTesting(false)
