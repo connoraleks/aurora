@@ -66,8 +66,12 @@ struct ClubsView: View {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
                     }
                 }
-                // One column on a phone, two side by side on an unfolded Duo or wider.
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)], spacing: 16) {
+                // One column on a phone, two side by side on an unfolded Duo or wider. A lone
+                // club takes the whole column: in half of it, on iPad, its name wrapped beside
+                // an empty cell.
+                LazyVGrid(columns: clubs.count == 1
+                          ? [GridItem(.flexible(), alignment: .top)]
+                          : [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)], spacing: 16) {
                     ForEach(clubs) { club in
                         ClubCardView(club: club, card: cards[club.id]) { route in path.append(route) }
                             .hoverEffect(.lift)

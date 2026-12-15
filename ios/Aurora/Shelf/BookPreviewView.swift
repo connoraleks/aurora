@@ -6,6 +6,7 @@ struct BookRouteView: View {
     let api: AuroraAPI
     let bookId: UUID
     @Environment(ShelfModel.self) private var shelf
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let entry = shelf.entry(bookId: bookId) {
@@ -22,6 +23,7 @@ struct BookPreviewView: View {
     let api: AuroraAPI
     let bookId: UUID
     @Environment(ShelfModel.self) private var shelf
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(LibraryStore.self) private var library
     @State private var model = BookPageModel()
     @State private var book: BookSummary?
@@ -96,7 +98,7 @@ struct BookPreviewView: View {
 
     @ViewBuilder
     private func page(_ book: BookSummary, proxy: ScrollViewProxy) -> some View {
-        switch BookPageLayout(width: width) {
+        switch BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize) {
         case .single:
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: false)

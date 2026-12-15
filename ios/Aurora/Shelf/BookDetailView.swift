@@ -109,7 +109,7 @@ struct BookDetailView: View {
 
     @ViewBuilder
     private func page(_ entry: ShelfEntry, proxy: ScrollViewProxy) -> some View {
-        switch BookPageLayout(width: width) {
+        switch BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize) {
         case .single:
             VStack(spacing: 16) {
                 hero(entry, proxy: proxy, wide: false)
