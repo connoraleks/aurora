@@ -157,7 +157,7 @@ describe("the three copies of the palette agree", () => {
       return [...parseColor(`#${m[1]}`).slice(0, 3), m[2] ? Number(m[2]) : 1] as Rgba;
     };
     for (const name of ["bg", "surface", "surface-raised", "surface-sunken", "line", "line-strong", "field-edge", "ink", "ink-muted", "ink-faint", "primary", "primary-ink", "accent", "accent-ink", "accent-soft", "success", "danger"]) {
-      const line = swift.match(new RegExp(`static let ${camel(name)} = dynamic\\(light: (.+?\\)), dark: (.+?\\))[,)]`));
+      const line = swift.match(new RegExp(`static let ${camel(name)} = dynamic(?:Color)?\\(light: (.+?\\)), dark: (.+?\\))[,)]`));
       expect(line, `Theme.${camel(name)}`).not.toBeNull();
       expect(swiftColor(line![1]), `${name} (Paper)`).toEqual(parseColor(THEMES.Paper[name]));
       expect(swiftColor(line![2]), `${name} (Night)`).toEqual(parseColor(THEMES.Night[name]));
