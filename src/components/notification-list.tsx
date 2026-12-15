@@ -8,11 +8,22 @@ import type { NotificationItem } from "@/domain/notifications";
 import { cn } from "@/lib/cn";
 
 /** Rows of notifications: a dot when unread, the title, a muted line, and a short age. */
-export function NotificationList({ items, className }: { items: NotificationItem[]; className?: string }) {
+export function NotificationList({
+  items,
+  className,
+  dismissible = false,
+}: {
+  items: NotificationItem[];
+  className?: string;
+  /** Home's "New for you": each unread row gets a × that marks it read (it stays in the bell). */
+  dismissible?: boolean;
+}) {
+  const router = useRouter();
+  const [, start] = useTransition();
   return (
     <ul className={cn("flex flex-col", className)}>
       {items.map((item) => (
-        <li key={item.id}>
+        <li key={item.id} className="group relative">
           <Link
             href={item.href}
             onClick={() => {
@@ -31,15 +42,30 @@ export function NotificationList({ items, className }: { items: NotificationItem
               </span>
               {item.body && <span className="mt-0.5 block truncate text-sm text-ink-muted">{item.body}</span>}
             </span>
-            <span className="shrink-0 pt-0.5 text-xs text-ink-faint tabular-nums">{item.age}</span>
+            <span className={cn("shrink-0 pt-0.5 text-xs text-ink-faint tabular-nums", dismissible && item.unread && "mr-9")}>{item.age}</span>
           </Link>
+          {dismissible && item.unread && (
+            <button
+              type="button"
+              aria-label={`Mark read: ${item.title}`}
+              onClick={() =>
+                start(async () => {
+                  await markNotificationsReadAction([item.id]);
+                  router.refresh();
+                })
+              }
+              className="absolute top-1.5 right-1 grid size-11 place-items-center rounded-full text-ink-faint hover:bg-surface-sunken hover:text-ink"
+            >
+              <span aria-hidden>×</span>
+            </button>
+          )}
         </li>
       ))}
     </ul>
   );
 }
 
-export function MarkAllReadButton() {
+export function MarkAllReadButton({ label = "Mark all read", className }: { label?: string; className?: string } = {}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -52,9 +78,9 @@ export function MarkAllReadButton() {
           router.refresh();
         })
       }
-      className="text-sm text-ink-muted hover:text-ink disabled:opacity-60"
+      className={cn(className ?? "text-sm text-ink-muted hover:text-ink", "disabled:opacity-60")}
     >
-      {pending ? "Marking…" : "Mark all read"}
+      {pending ? "Marking…" : label}
     </button>
   );
 }

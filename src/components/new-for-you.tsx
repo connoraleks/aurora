@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { NotificationList } from "@/components/notification-list";
+import { MarkAllReadButton, NotificationList } from "@/components/notification-list";
 import { toItems } from "@/domain/notifications";
 import { getMyProfile } from "@/lib/data";
 import { getMyNotifications, getNotifySettings } from "@/lib/notifications";
@@ -17,11 +17,14 @@ export async function NewForYou() {
         <h2 id="new-for-you" className="font-display text-xl font-semibold text-ink">
           New for you
         </h2>
-        <Link href="/notifications" className="text-sm text-ink-muted hover:text-ink">
-          {unread.length} new{unread.length > items.length ? " · see all" : ""}
-        </Link>
+        <span className="flex items-baseline gap-4">
+          <Link href="/notifications" className="text-sm text-ink-muted hover:text-ink">
+            {unread.length} new{unread.length > items.length ? " · see all" : ""}
+          </Link>
+          <MarkAllReadButton label="Clear" className="text-sm font-semibold text-accent hover:text-ink" />
+        </span>
       </div>
-      <NotificationList items={items} />
+      <NotificationList items={items} dismissible />
     </section>
   );
 }

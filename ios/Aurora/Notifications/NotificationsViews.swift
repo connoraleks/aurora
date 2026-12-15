@@ -57,14 +57,61 @@ struct NewForYouCard: View {
                     Button(unread.count > 5 ? "\(unread.count) new · see all" : "\(unread.count) new", action: seeAll)
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkMuted)
+                    Button("Clear") { withAnimation(.easeOut(duration: 0.2)) { model.markAllRead() } }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.leading, 8)
+                        .accessibilityLabel("Clear New for you")
+                        .accessibilityHint("Marks these notifications read. They stay in the bell.")
                 }
                 ForEach(unread.prefix(5)) { n in
                     Button { open(n) } label: { NotificationRow(notification: n, filterProfanity: model.filterProfanity) }
                         .buttonStyle(.plain)
+                        // Swipe a row away to mark it read; it stays in the bell's list.
+                        .modifier(SwipeToDismiss { withAnimation(.easeOut(duration: 0.2)) { model.markRead(n) } })
+                        .contextMenu {
+                            Button("Mark as read", systemImage: "checkmark.circle") { model.markRead(n) }
+                        }
+                        .accessibilityAction(named: "Mark as read") { model.markRead(n) }
+                        .transition(.asymmetric(insertion: .identity, removal: .move(edge: .leading).combined(with: .opacity)))
                 }
             }
             .glassPanel(padding: 16)
         }
+    }
+}
+
+/// Drag a row sideways past a threshold (or flick it) to dismiss it. Vertical drags stay
+/// with the scroll view, and a tap still reaches the row's button.
+private struct SwipeToDismiss: ViewModifier {
+    var onDismiss: () -> Void
+    @State private var offset: CGFloat = 0
+    @State private var horizontal: Bool?
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: offset)
+            .opacity(1 - min(abs(offset) / 320, 0.6))
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 16)
+                    .onChanged { value in
+                        if horizontal == nil { horizontal = abs(value.translation.width) > abs(value.translation.height) }
+                        guard horizontal == true else { return }
+                        offset = value.translation.width
+                    }
+                    .onEnded { value in
+                        defer { horizontal = nil }
+                        guard horizontal == true else { return }
+                        let far = abs(value.translation.width) > 110 || abs(value.predictedEndTranslation.width) > 260
+                        if far {
+                            withAnimation(.easeOut(duration: 0.18)) { offset = value.translation.width < 0 ? -600 : 600 }
+                            Haptics.success()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { onDismiss() }
+                        } else {
+                            withAnimation(.spring(duration: 0.25)) { offset = 0 }
+                        }
+                    }
+            )
     }
 }
 
