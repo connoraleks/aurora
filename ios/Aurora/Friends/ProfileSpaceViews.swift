@@ -2,22 +2,43 @@ import SwiftUI
 
 // MARK: - On the profile
 
-/// The profile header's themed backdrop: the chosen gradient, softened toward the page at
-/// the bottom so text stays readable on Night and Paper.
+/// The profile header: a glass panel over the page's backdrop, edged and topped in its accent.
 struct ThemedHeaderBackground: View {
     let theme: PageTheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        shape
+            .fill(.ultraThinMaterial)
+            .overlay(shape.fill(Theme.surface))
+            .overlay(alignment: .top) { theme.accent.color.frame(height: 4) }
+            .clipShape(shape)
+            .overlay(shape.stroke(theme.accent.color.opacity(0.45), lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The small preview in Customize: the chosen backdrop behind a sample of the page.
+struct ThemePreviewBackground: View {
+    let theme: PageTheme
+    var cover: URL?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 28, style: .continuous)
-            .fill(theme.backdrop.gradient)
-            .opacity(scheme == .dark ? 0.5 : 0.22)
-            .overlay {
-                LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg.opacity(0.3), Theme.bg.opacity(0.8)], startPoint: .top, endPoint: .bottom)
-                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        ZStack {
+            shape.fill(theme.backdrop.gradient).opacity(scheme == .dark ? 0.5 : 0.22)
+            if theme.backdrop == .cover, let cover {
+                AsyncImage(url: cover) { image in
+                    image.resizable().scaledToFill().blur(radius: 30).opacity(0.6)
+                } placeholder: {
+                    Color.clear
+                }
             }
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Theme.line, lineWidth: 1))
-            .accessibilityHidden(true)
+        }
+        .clipShape(shape)
+        .overlay(shape.stroke(Theme.line, lineWidth: 1))
+        .accessibilityHidden(true)
     }
 }
 
@@ -70,7 +91,7 @@ struct TopEightView: View {
                     if isMe {
                         Button(books.isEmpty ? "Pick" : "Change", action: onEdit)
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(.pageAccent)
                             .frame(minHeight: 44)
                     }
                 }
@@ -130,7 +151,7 @@ struct ThemeBookView: View {
                 if isMe {
                     Button("Change", action: onEdit)
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(.pageAccent)
                         .frame(minHeight: 44)
                 }
             }
@@ -351,9 +372,12 @@ struct CustomizePageSheet: View {
         }
     }
 
+    /// What a "Book cover" backdrop glows with: the theme book, else the first Top 8 book.
+    private var coverBook: SpaceBook? { settings.themeBook ?? settings.topBooks.first }
+
     private var themeSection: some View {
         Section {
-            // How the header will look.
+            // A small sample of the page: backdrop, heading font, accent, a button and a link.
             VStack(alignment: .leading, spacing: 6) {
                 Text("How your page looks").font(settings.theme.font.font(22)).foregroundStyle(Theme.ink)
                 HStack(spacing: 8) {
@@ -361,16 +385,30 @@ struct CustomizePageSheet: View {
                     Text(settings.statusText.isEmpty ? "Your status line" : settings.statusText).italic().foregroundStyle(Theme.ink)
                 }
                 .font(.subheadline)
+                HStack(spacing: 12) {
+                    Text("A button")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .foregroundStyle(settings.theme.recolors ? settings.theme.accent.ink : Theme.primaryInk)
+                        .background(Capsule().fill(settings.theme.recolors ? settings.theme.accent.color : Theme.primary))
+                    Text("A link").font(.footnote.weight(.semibold)).underline().foregroundStyle(settings.theme.accent.color)
+                }
+                .padding(.top, 6)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background(ThemedHeaderBackground(theme: settings.theme))
+            .background(ThemePreviewBackground(theme: settings.theme, cover: coverBook?.coverUrl.flatMap(URL.init(string:))))
             .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             .accessibilityElement(children: .combine)
 
             choiceGrid(PageBackdrop.allCases, selected: settings.theme.backdrop, label: \.label) { b in
                 RoundedRectangle(cornerRadius: 8).fill(b.gradient).frame(height: 32)
             } pick: { settings.theme.backdrop = $0 }
+            if settings.theme.backdrop == .cover {
+                Text(coverBook.map { "Your page glows with the colors of \($0.title)." }
+                     ?? "Pick a theme book or a Top 8 book below and your page glows with its cover.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
             choiceGrid(PageAccent.allCases, selected: settings.theme.accent, label: \.label) { a in
                 Circle().fill(a.color).frame(width: 24, height: 24)
             } pick: { settings.theme.accent = $0 }
@@ -380,7 +418,7 @@ struct CustomizePageSheet: View {
         } header: {
             Text("Theme")
         } footer: {
-            Text("The backdrop behind your name, a color for the little touches, and the font for your headings.")
+            Text("The backdrop behind your whole page, a color for its buttons, links and little touches, and the font for every heading.")
         }
     }
 

@@ -506,29 +506,68 @@
 }
 
 /*
- * Profile themes (Customize your page): a backdrop behind the profile's header, an accent for
- * its small marks (status dot, Top 8 numbers, section rules) and a heading font. Text keeps
- * the ink colours, so every combination stays readable on Night and Paper. Mirrored in
- * ios/Aurora/Domain/ProfileSpace.swift.
+ * Profile themes (Customize your page) reach the whole profile, not only its header:
+ *   - the backdrop fills the window behind the page (PageBackdrop in profile-space.tsx);
+ *   - the accent replaces the app's accent AND its primary color inside .page-themed, so
+ *     buttons, links, rings, tabs and badges all take it (Cream keeps the app's own);
+ *   - the heading font replaces the display font on every heading inside .page-themed.
+ * Each accent has a tone for Night and a deeper one for Paper, so text and buttons in it
+ * stay readable on both. Mirrored in ios/Aurora/Domain/ProfileSpace.swift.
  */
-.page-backdrop-glow { --page-backdrop: var(--aurora); }
+.page-backdrop-glow, .page-backdrop-cover { --page-backdrop: var(--aurora); }
 .page-backdrop-library { --page-backdrop: linear-gradient(135deg, #7a4b26 0%, #3b2414 50%, #a0692f 100%); }
 .page-backdrop-rain { --page-backdrop: linear-gradient(160deg, #5f7d95 0%, #2c3e50 55%, #8aa3b5 100%); }
 .page-backdrop-night { --page-backdrop: radial-gradient(circle at 20% 25%, #3b3a6b 0%, transparent 45%), linear-gradient(150deg, #1b1f4a 0%, #0f1230 60%, #3a2f6b 100%); }
 .page-backdrop-meadow { --page-backdrop: linear-gradient(140deg, #6f9a5e 0%, #3e6b4a 50%, #c4b85e 100%); }
 .page-backdrop-sunset { --page-backdrop: linear-gradient(120deg, #f2a65a 0%, #d9645a 50%, #8a4a7a 100%); }
 
+.page-accent-rose { --pa-night: #ec8d82; --pa-paper: #a63f37; }
+.page-accent-amber { --pa-night: #edb055; --pa-paper: #8a5510; }
+.page-accent-sage { --pa-night: #93c4a0; --pa-paper: #3b6849; }
+.page-accent-sky { --pa-night: #86b8e2; --pa-paper: #2c5c85; }
+.page-accent-lilac { --pa-night: #b7a2e3; --pa-paper: #5c4791; }
+
 .page-accent-cream { --page-accent: var(--accent); }
-.page-accent-rose { --page-accent: #d9645a; }
-.page-accent-amber { --page-accent: #e8a44a; }
-.page-accent-sage { --page-accent: #7fa98a; }
-.page-accent-sky { --page-accent: #6a9fc9; }
-.page-accent-lilac { --page-accent: #9d86c9; }
+[class*="page-accent-"]:not(.page-accent-cream) {
+  --page-accent: var(--pa-night);
+  --page-accent-hover: color-mix(in srgb, var(--pa-night) 82%, white);
+  --page-accent-ink: #1d1611;
+  --page-accent-soft: color-mix(in srgb, var(--pa-night) 16%, transparent);
+}
+[data-theme="paper"] [class*="page-accent-"]:not(.page-accent-cream) {
+  --page-accent: var(--pa-paper);
+  --page-accent-hover: color-mix(in srgb, var(--pa-paper) 85%, black);
+  --page-accent-ink: #fffaf5;
+  --page-accent-soft: color-mix(in srgb, var(--pa-paper) 14%, transparent);
+}
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] [class*="page-accent-"]:not(.page-accent-cream) {
+    --page-accent: var(--pa-paper);
+    --page-accent-hover: color-mix(in srgb, var(--pa-paper) 85%, black);
+    --page-accent-ink: #fffaf5;
+    --page-accent-soft: color-mix(in srgb, var(--pa-paper) 14%, transparent);
+  }
+}
+/* Everything on the page that used the app's accent or primary color now uses the page's. */
+.page-themed:not(.page-accent-cream) {
+  --accent: var(--page-accent);
+  --accent-hover: var(--page-accent-hover);
+  --accent-ink: var(--page-accent-ink);
+  --accent-soft: var(--page-accent-soft);
+  --primary: var(--page-accent);
+  --primary-hover: var(--page-accent-hover);
+  --primary-ink: var(--page-accent-ink);
+  /* The goal ring's gradient becomes the one accent. */
+  --aurora-start: var(--page-accent);
+  --aurora-mid: var(--page-accent);
+  --aurora-end: var(--page-accent-hover);
+}
 
 .page-font-serif { --page-font: var(--font-display); }
 .page-font-sans { --page-font: var(--font-sans); }
 .page-font-rounded { --page-font: ui-rounded, "SF Pro Rounded", "Nunito", var(--font-sans); }
 .page-font-mono { --page-font: ui-monospace, "SF Mono", "Courier New", monospace; }
+.page-themed:not(.page-font-serif) :is(h1, h2, h3, .font-display) { font-family: var(--page-font); }
 
 @utility bg-page-backdrop {
   background-image: var(--page-backdrop);

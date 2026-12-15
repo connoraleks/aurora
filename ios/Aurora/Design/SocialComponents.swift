@@ -45,7 +45,7 @@ struct CardAction: View {
     var body: some View {
         Button(title, action: action)
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(.pageAccent)
     }
 }
 
@@ -64,8 +64,8 @@ struct SmallPillStyle: ButtonStyle {
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
-            .foregroundStyle(selected ? Theme.primaryInk : destructive ? Theme.danger : Theme.ink)
-            .background(Capsule().fill(selected ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface)))
+            .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(destructive ? Theme.danger : Theme.ink))
+            .background(Capsule().fill(selected ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface)))
             .overlay { if !selected { Capsule().stroke(Theme.line) } }
             .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
             // Looks the same size, but taps land up to 7pt above and below (about 44pt in all).

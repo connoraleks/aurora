@@ -2,20 +2,54 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { displayText } from "@/domain/moderation";
-import { statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
+import { CoverBackdrop } from "@/components/cover-backdrop";
+import { backdropBooks, statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
 
-/** The classes that carry a page's theme to everything inside it. */
+/** The classes that carry a page's theme to everything inside it (see "Profile themes" in globals.css). */
 export function themeClasses(theme: PageTheme): string {
-  return `page-backdrop-${theme.backdrop} page-accent-${theme.accent} page-font-${theme.font}`;
+  return `page-themed page-backdrop-${theme.backdrop} page-accent-${theme.accent} page-font-${theme.font}`;
 }
 
-/** The profile's header on its themed backdrop. */
+/**
+ * The theme's backdrop behind the whole profile, fixed to the window like Home's cover glow.
+ * "Book cover" glows with the reader's theme book and Top 8; the presets are washes of color
+ * that fade into the page so text stays readable all the way down.
+ */
+export function PageBackdrop({ space }: { space: ProfileSpace }) {
+  const books = backdropBooks(space);
+  if (books.length > 0) return <CoverBackdrop book={books[0]} shelf={books.slice(1)} />;
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]">
+      <div
+        className="bg-page-backdrop absolute inset-x-0 top-0 h-[max(46rem,85vh)]"
+        style={{
+          opacity: "calc(var(--backdrop-opacity) * var(--backdrop-scale, 1))",
+          maskImage: "linear-gradient(to bottom, #000 30%, transparent)",
+          WebkitMaskImage: "linear-gradient(to bottom, #000 30%, transparent)",
+        }}
+      />
+      <div
+        className="bg-page-backdrop absolute inset-x-0 bottom-0 h-[55vh]"
+        style={{
+          opacity: "calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * 0.45)",
+          maskImage: "linear-gradient(to top, #000, transparent)",
+          WebkitMaskImage: "linear-gradient(to top, #000, transparent)",
+        }}
+      />
+      <div className="absolute inset-0 bg-grain" />
+    </div>
+  );
+}
+
+/** The profile's header: a glass panel over the page's backdrop, edged in its accent. */
 export function ThemedHeader({ children }: { children: ReactNode }) {
   return (
-    <header className="relative isolate overflow-hidden rounded-[28px] border border-line p-5 sm:p-7">
-      <div aria-hidden className="bg-page-backdrop absolute inset-0 -z-10" style={{ opacity: "var(--backdrop-opacity)" }} />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-bg/80 via-bg/30 to-transparent" />
+    <header
+      className="glass relative overflow-hidden rounded-[28px] p-5 sm:p-7"
+      style={{ borderColor: "color-mix(in srgb, var(--page-accent) 45%, transparent)" }}
+    >
+      <div aria-hidden className="bg-page-accent absolute inset-x-0 top-0 h-1" />
       {children}
     </header>
   );

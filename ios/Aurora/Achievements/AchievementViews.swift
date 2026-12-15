@@ -93,7 +93,7 @@ struct TrophyCaseView: View {
             SectionHeaderRow {
                 // One long word: at the largest sizes it shrinks to fit instead of breaking
                 // as "Achieveme / nts".
-                Text("Achievements").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                Text("Achievements").pageHeading(22).foregroundStyle(Theme.ink)
                     .lineLimit(1).minimumScaleFactor(0.6)
             } trailing: {
                 Text("\(entries.filter(\.earned).count) earned").font(.footnote).foregroundStyle(Theme.inkFaint)
@@ -172,7 +172,7 @@ struct TrophyCaseView: View {
                     }
                     if isMe, let next = entry.next {
                         Text(next.goal).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
-                        ProgressView(value: next.fraction).tint(Theme.accent)
+                        ProgressView(value: next.fraction).tint(PageAccentStyle())
                     } else {
                         Text(entry.earnedText ?? entry.next?.goal ?? "").font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                     }
@@ -209,7 +209,7 @@ struct AchievementDetailSheet: View {
             if let next = entry.next {
                 VStack(spacing: 6) {
                     Text((entry.earned ? "Next: " : "") + next.goal).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                    ProgressView(value: next.fraction).tint(Theme.accent)
+                    ProgressView(value: next.fraction).tint(PageAccentStyle())
                     Text("\(Int(next.value).formatted()) of \(next.target.formatted())")
                         .font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
                 }
@@ -419,7 +419,7 @@ struct AlmostThereCard: View {
                     Text("\(next.goal) · \(Int(next.value).formatted()) of \(next.target.formatted())")
                         .font(.caption).foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
-                    ProgressView(value: next.fraction).tint(Theme.accent)
+                    ProgressView(value: next.fraction).tint(PageAccentStyle())
                         .accessibilityLabel("\(entry.copy.name) progress")
                 }
             }
