@@ -274,30 +274,36 @@ struct ClubView: View {
 
     private func activity(_ club: AuroraAPI.ClubDetail) -> some View {
         let open = polls.filter(\.isOpen).prefix(2)
+        // An idle "No round open" row next to a live poll reads as broken: while a poll is
+        // running and no vote round is, the poll stands in for the vote and the row folds
+        // into a quiet "Book vote" link beside "All polls". Same rule on the website.
+        let showsVoteRow = openRound != nil || open.isEmpty
         return SectionCard(title: "3 · Choosing the next book") {
             VStack(alignment: .leading, spacing: 16) {
                 if !club.upNext.isEmpty {
                     upNext(club)
                     RowDivider()
                 }
-                NavigationLink(value: ClubRoute.vote(club.id)) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Next book vote").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                            Text(roundStatus).font(.caption).foregroundStyle(Theme.inkMuted)
+                if showsVoteRow {
+                    NavigationLink(value: ClubRoute.vote(club.id)) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Next book vote").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                Text(roundStatus).font(.caption).foregroundStyle(Theme.inkMuted)
+                            }
+                            Spacer()
+                            Text(openRound == nil ? "View" : openRound?.status == "voting" ? "Vote" : "Nominate")
+                                .font(.footnote.weight(.semibold))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 7)
+                                .foregroundStyle(openRound == nil ? Theme.ink : Theme.primaryInk)
+                                .background(Capsule().fill(openRound == nil ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.primary)))
+                                .overlay { if openRound == nil { Capsule().stroke(Theme.line) } }
                         }
-                        Spacer()
-                        Text(openRound == nil ? "View" : openRound?.status == "voting" ? "Vote" : "Nominate")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .foregroundStyle(openRound == nil ? Theme.ink : Theme.primaryInk)
-                            .background(Capsule().fill(openRound == nil ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.primary)))
-                            .overlay { if openRound == nil { Capsule().stroke(Theme.line) } }
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 NavigationLink(value: ClubRoute.wishlists(club.id)) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -322,9 +328,14 @@ struct ClubView: View {
                         act { try await api.vote(optionId: option, on: on) }
                     }
                 }
-                NavigationLink(value: ClubRoute.polls(club.id)) { Text(open.isEmpty ? "Start a poll" : "All polls") }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                HStack(spacing: 20) {
+                    NavigationLink(value: ClubRoute.polls(club.id)) { Text(open.isEmpty ? "Start a poll" : "All polls") }
+                    if !showsVoteRow {
+                        NavigationLink(value: ClubRoute.vote(club.id)) { Text("Book vote") }
+                    }
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.accent)
             }
         }
     }

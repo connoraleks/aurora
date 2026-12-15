@@ -76,6 +76,10 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const bringingWishlist = wishlists.some((w) => w.user_id === viewer?.id);
   const openPolls = polls.filter((p) => isPollOpen(p)).slice(0, 2);
   const openRound = rounds.find((r) => r.status !== "closed");
+  // An idle "No round open" row next to a live poll reads as broken: while a poll is
+  // running and no vote round is, the poll stands in for the vote and the row folds
+  // into a quiet "Book vote" link beside "All polls".
+  const showVoteRow = Boolean(openRound) || openPolls.length === 0;
   const memberName = (id: string) => club.members.find((m) => m.user_id === id)?.profile?.display_name ?? "Member";
 
   await seen;
@@ -232,21 +236,23 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             <CardTitle>Vote, wishlists and polls</CardTitle>
           </CardHeader>
           <CardBody className="flex flex-col gap-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex flex-col">
-                <span className="text-sm font-medium">Next book vote</span>
-                <span className="text-xs text-ink-muted">
-                  {openRound
-                    ? openRound.status === "nominating"
-                      ? `${openRound.title}: nominations open`
-                      : `${openRound.title}: voting open`
-                    : "No round open"}
-                </span>
+            {showVoteRow && (
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium">Next book vote</span>
+                  <span className="text-xs text-ink-muted">
+                    {openRound
+                      ? openRound.status === "nominating"
+                        ? `${openRound.title}: nominations open`
+                        : `${openRound.title}: voting open`
+                      : "No round open"}
+                  </span>
+                </div>
+                <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant={openRound ? "primary" : "secondary"}>
+                  {openRound ? (openRound.status === "voting" ? "Vote" : "Nominate") : "View"}
+                </ButtonLink>
               </div>
-              <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant={openRound ? "primary" : "secondary"}>
-                {openRound ? (openRound.status === "voting" ? "Vote" : "Nominate") : "View"}
-              </ButtonLink>
-            </div>
+            )}
             <div className="flex items-center justify-between gap-3">
               <div className="flex flex-col">
                 <span className="text-sm font-medium">Wishlist overlap</span>
@@ -266,9 +272,16 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   <PollCard poll={poll} clubId={club.id} viewerId={viewer.id} canManage={false} />
                 </div>
               ))}
-            <ButtonLink href={`/clubs/${club.id}/polls`} size="sm" variant="ghost" className="self-start">
-              {openPolls.length ? "All polls" : "Start a poll"}
-            </ButtonLink>
+            <div className="flex flex-wrap gap-1">
+              <ButtonLink href={`/clubs/${club.id}/polls`} size="sm" variant="ghost">
+                {openPolls.length ? "All polls" : "Start a poll"}
+              </ButtonLink>
+              {!showVoteRow && (
+                <ButtonLink href={`/clubs/${club.id}/vote`} size="sm" variant="ghost">
+                  Book vote
+                </ButtonLink>
+              )}
+            </div>
           </CardBody>
         </Card>
 
