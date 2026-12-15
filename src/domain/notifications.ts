@@ -186,11 +186,7 @@ function people(data: NotificationData): number {
 function meetingWhen(data: NotificationData, opts: DescribeOptions): string | null {
   if (!data.starts_at) return null;
   const zone = opts.timeZone || data.timezone || "UTC";
-  try {
-    return formatMeetingTime(data.starts_at, zone, { withZone: !opts.timeZone });
-  } catch {
-    return formatMeetingTime(data.starts_at, "UTC", { withZone: true });
-  }
+  return formatMeetingTime(data.starts_at, zone, { withZone: !opts.timeZone });
 }
 
 export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id" | "subject_id" | "data">, opts: DescribeOptions = {}): NotificationText {

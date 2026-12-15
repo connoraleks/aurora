@@ -2,7 +2,12 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
-type CatalogWrite = "set_book_details" | "set_book_subjects" | "set_book_sources" | "set_book_apple_books";
+type CatalogWrite =
+  | "set_book_details"
+  | "set_book_subjects"
+  | "set_book_sources"
+  | "set_book_apple_books"
+  | "refresh_book_cover";
 
 let warned = false;
 
@@ -16,13 +21,21 @@ let warned = false;
  * the page still shows what was found and the next visit looks it up again.
  */
 export async function saveToCatalog(write: CatalogWrite, args: Record<string, unknown>): Promise<boolean> {
+  return (await writeCatalog(write, args)).saved;
+}
+
+/** saveToCatalog, also handing back what the database function returned. */
+export async function writeCatalog<T = unknown>(
+  write: CatalogWrite,
+  args: Record<string, unknown>,
+): Promise<{ saved: boolean; data: T | null }> {
   const admin = createAdminClient();
   if (!admin) {
     if (!warned) console.warn("Book details aren't being saved: SUPABASE_SECRET_KEY is not set");
     warned = true;
-    return false;
+    return { saved: false, data: null };
   }
-  const { error } = await admin.rpc(write, args);
+  const { data, error } = await admin.rpc(write, args);
   if (error) console.warn(`${write} failed`, error.message);
-  return !error;
+  return { saved: !error, data: error ? null : (data as T) };
 }

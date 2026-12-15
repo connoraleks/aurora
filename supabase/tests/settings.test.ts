@@ -51,7 +51,7 @@ beforeAll(async () => {
   await db.as(clubmate, (q) => q("select public.redeem_club_invite($1)", [code]));
 
   bookId = await db.as(reader, async (q) => {
-    const [row] = await q<{ id: string }>("insert into public.books (title) values ('The Hobbit') returning id");
+    const [row] = await q<{ id: string }>("select public.upsert_book('The Hobbit') as id");
     return row.id;
   });
   await db.as(reader, (q) => q("insert into public.user_books (book_id, status) values ($1, 'reading')", [bookId]));
@@ -286,5 +286,18 @@ describe("profile_access", () => {
     await setSettings(friend, { shelf_visibility: "everyone", friend_requests_from: "everyone" });
     const [open] = await db.as(stranger, (q) => q("select * from public.profile_access($1)", [friend]));
     expect(open).toEqual({ can_see_shelf: true, accepts_friend_requests: true });
+  });
+});
+
+describe("profile photos", () => {
+  it("only point at the person's own upload", async () => {
+    const me = await db.createUser("photo@example.com");
+    const photo = (user: string) => `https://abc.supabase.co/storage/v1/object/public/avatars/${user}/1734200000000.jpg`;
+    const setPhoto = (url: string | null) =>
+      db.as(me, (q) => q("update public.profiles set avatar_url = $2 where id = $1 returning id", [me, url]));
+    await expect(setPhoto("https://tracker.test/p.gif?u=1")).rejects.toThrow();
+    await expect(setPhoto(photo(clubmate))).rejects.toThrow();
+    expect(await setPhoto(photo(me))).toHaveLength(1);
+    expect(await setPhoto(null)).toHaveLength(1);
   });
 });

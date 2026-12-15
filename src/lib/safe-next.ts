@@ -11,5 +11,8 @@ export function safeNextPath(next: string | null | undefined, fallback = "/home"
     return fallback;
   }
   if (url.origin !== base) return fallback;
+  // "/.//evil.com" keeps the base origin but resolves to the path "//evil.com", which a
+  // browser reads as another site. A path never starts with two slashes here.
+  if (url.pathname.startsWith("//")) return fallback;
   return url.pathname + url.search + url.hash;
 }

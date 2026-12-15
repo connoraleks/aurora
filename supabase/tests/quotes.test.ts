@@ -83,13 +83,13 @@ beforeAll(async () => {
 
   [bookId, otherEdition, otherBook] = await db.as(ann, async (q) => {
     const a = await q<{ id: string }>(
-      "insert into public.books (title, authors) values ('Piranesi', '{Susanna Clarke}') returning id",
+      "select public.upsert_book('Piranesi', '{Susanna Clarke}') as id",
     );
     const b = await q<{ id: string }>(
       // Same book to app.book_match_key: the subtitle is dropped, the author's surname matches.
-      "insert into public.books (title, authors, isbn13) values ('Piranesi: A Novel', '{Clarke, Susanna}', '9781635575637') returning id",
+      "select public.upsert_book('Piranesi: A Novel', '{Clarke, Susanna}', p_isbn13 => '9781635575637') as id",
     );
-    const c = await q<{ id: string }>("insert into public.books (title, authors) values ('Circe', '{Madeline Miller}') returning id");
+    const c = await q<{ id: string }>("select public.upsert_book('Circe', '{Madeline Miller}') as id");
     return [a[0].id, b[0].id, c[0].id];
   });
 

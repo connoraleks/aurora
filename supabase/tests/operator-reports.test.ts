@@ -44,7 +44,7 @@ beforeAll(async () => {
   const code = await db.as(owner, async (q) => (await q<{ code: string }>("insert into public.club_invites (club_id) values ($1) returning code", [clubId]))[0].code);
   await db.as(member, (q) => q("select public.redeem_club_invite($1)", [code]));
   const bookId = await db.as(owner, async (q) =>
-    (await q<{ id: string }>("insert into public.books (title, authors) values ('Piranesi', '{Susanna Clarke}') returning id"))[0].id,
+    (await q<{ id: string }>("select public.upsert_book('Piranesi', '{Susanna Clarke}') as id"))[0].id,
   );
   const clubBookId = await db.as(owner, async (q) =>
     (await q<{ id: string }>("insert into public.club_books (club_id, book_id, status) values ($1, $2, 'current') returning id", [clubId, bookId]))[0].id,

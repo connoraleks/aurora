@@ -63,6 +63,7 @@ describe("book rounds", () => {
         q("insert into public.round_ballots (round_id, ranking) values ($1, $2) on conflict (round_id, user_id) do update set ranking = excluded.ranking", [round.id, ranking]),
       );
     await expect(vote(alice, [b, b])).rejects.toThrow();
+    await expect(vote(outsider, [a])).rejects.toThrow();
     await vote(owner, [a, b, g]); // A3 B2 G1
     await vote(alice, [b, g, a]); // B3 G2 A1
     await vote(bob, [g, a]); // G3 A2 (B unranked)

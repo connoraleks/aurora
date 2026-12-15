@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 const schema = z.object({
   reportId: z.uuid(),
   action: z.enum(["dismiss", "handled", "remove", "suspend"]),
+  targetId: z.uuid().optional(),
 });
 
 // Supabase bans take a duration; this is a century.
@@ -20,15 +21,19 @@ const FOREVER = "876000h";
  * (operator_resolve_report); suspending also needs the service role, so it's checked here first.
  */
 export async function resolveOperatorReportAction(formData: FormData) {
-  const { reportId, action } = schema.parse(Object.fromEntries(formData));
+  const { reportId, action, targetId } = schema.parse(Object.fromEntries(formData));
   const supabase = await createClient();
 
   if (action === "suspend") {
     // Only operators get a list back, and the account to suspend comes from the report
-    // itself, never from the form.
+    // itself, never from the form. The form names the account the operator was shown: if
+    // the report now points at someone else, nobody is suspended.
     const reports = await getOperatorReports();
     const report = reports?.find((r) => r.id === reportId);
     if (!report?.target_user_id) return;
+    if (report.target_user_id !== targetId) {
+      throw new Error("That report changed since the page loaded. Reload and check it again.");
+    }
     const { data: claims } = await supabase.auth.getClaims();
     if (report.target_user_id === claims?.claims?.sub) return;
     const admin = createAdminClient();

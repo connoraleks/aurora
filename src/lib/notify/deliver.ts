@@ -59,7 +59,15 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
     for (const row of rows) {
       const n = row.notification;
       const prefs = notifyPrefs(row.settings?.notify);
-      const text = describeNotification(n, { timeZone: row.settings?.time_zone, filterProfanity: row.filter_profanity });
+      // The batch is already marked delivered: one row that can't be described must not
+      // stop everyone else's pushes and emails.
+      let text: ReturnType<typeof describeNotification>;
+      try {
+        text = describeNotification(n, { timeZone: row.settings?.time_zone, filterProfanity: row.filter_profanity });
+      } catch (error) {
+        console.error("couldn't describe notification", n.id, error);
+        continue;
+      }
       if (apns && wants(prefs, n.kind, "push")) {
         for (const device of row.devices) {
           pushes.push({
@@ -90,7 +98,11 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
       if (result === "sent") report.pushed++;
       if (result === "gone") gone.push(token);
     }
-    if (gone.length) await admin.from("push_devices").delete().in("token", gone);
+    // In small batches: the tokens go in the request URL.
+    for (let i = 0; i < gone.length; i += 50) {
+      const { error: pruneError } = await admin.from("push_devices").delete().in("token", gone.slice(i, i + 50));
+      if (pruneError) console.warn("couldn't remove expired push devices", pruneError.message);
+    }
     if (rows.length < 200) break;
   }
   return report;

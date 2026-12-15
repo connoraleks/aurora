@@ -450,3 +450,11 @@ describe("Goodreads export from Book Worms", () => {
     expect(rows[1]).toMatchObject({ title: "Piranesi", status: "want_to_read", isbn13: null, rating: null, shelves: [] });
   });
 });
+
+describe("hostile files", () => {
+  it("cleans a review full of unclosed tags quickly", () => {
+    const started = Date.now();
+    expect(cleanReview("<".repeat(1_000_000))).toBe("<".repeat(5000));
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+});

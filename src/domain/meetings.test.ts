@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIcs, icsEscape, icsFold, utcToZonedLocal, zonedLocalToUtc } from "./meetings";
+import { buildIcs, formatMeetingTime, icsEscape, icsFold, utcToZonedLocal, zonedLocalToUtc } from "./meetings";
 
 describe("meeting times", () => {
   it("converts wall-clock time in a zone to UTC, across DST", () => {
@@ -13,6 +13,14 @@ describe("meeting times", () => {
   it("round-trips for editing", () => {
     expect(utcToZonedLocal("2026-12-16T00:30:00.000Z", "America/New_York")).toBe("2026-12-15T19:30");
     expect(utcToZonedLocal("2026-07-15T14:00:00Z", "Asia/Kolkata")).toBe("2026-07-15T19:30");
+  });
+});
+
+describe("formatMeetingTime", () => {
+  it("never throws on a bad time or zone", () => {
+    expect(formatMeetingTime("infinity", "UTC")).toBe("Time to be confirmed");
+    expect(formatMeetingTime("2026-03-01T18:00:00Z", "Not/AZone")).toMatch(/UTC/);
+    expect(formatMeetingTime("2026-03-01T18:00:00Z", "America/New_York")).toMatch(/1:00/);
   });
 });
 

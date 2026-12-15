@@ -47,7 +47,7 @@ beforeAll(async () => {
   await db.as(behind, (q) => q("select public.redeem_club_invite($1)", [inviteCode]));
 
   bookId = await db.as(owner, async (q) =>
-    (await q<{ id: string }>("insert into public.books (title, authors) values ('Piranesi', '{Susanna Clarke}') returning id"))[0].id,
+    (await q<{ id: string }>("select public.upsert_book('Piranesi', '{Susanna Clarke}') as id"))[0].id,
   );
   clubBookId = await db.as(owner, async (q) =>
     (await q<{ id: string }>("insert into public.club_books (club_id, book_id, status) values ($1, $2, 'current') returning id", [clubId, bookId]))[0].id,
@@ -246,5 +246,37 @@ describe("delivery", () => {
     const [row] = await db.as(behind, (q) => q<{ environment: string }>("select * from public.push_devices"));
     expect(row.environment).toBe("production");
     await expect(db.as(stranger, (q) => q("insert into public.push_devices (token, user_id) values ($1, $2)", ["cd".repeat(32), stranger]))).rejects.toThrow();
+  });
+});
+
+describe("limits on repeats", () => {
+  it("notifies about the same person's friend request at most 3 times a day", async () => {
+    const pester = await db.createUser("pester@example.com");
+    const target = await db.createUser("pestered@example.com");
+    const seen: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const [f] = await db.as(pester, (q) =>
+        q<{ id: string }>("insert into public.friendships (addressee_id) values ($1) returning id", [target]),
+      );
+      seen.push((await mine(target, "friend_request")).length);
+      await db.as(pester, (q) => q("delete from public.friendships where id = $1", [f.id]));
+    }
+    expect(seen).toEqual([1, 1, 1, 0, 0]);
+  });
+
+  it("keeps an account to 10 push devices", async () => {
+    const phones = await db.createUser("phones@example.com");
+    for (let i = 0; i < 12; i++) {
+      await db.as(phones, (q) => q("select public.register_push_device($1)", [i.toString(16).padStart(64, "a")]));
+    }
+    const [row] = await db.admin<{ n: number }>("select count(*)::int as n from public.push_devices where user_id = $1", [phones]);
+    expect(row.n).toBe(10);
+  });
+
+  it("refuses meetings at impossible times or in unknown zones", async () => {
+    const insert = (startsAt: string, zone: string) =>
+      db.as(owner, (q) => q("insert into public.meetings (club_id, title, starts_at, timezone) values ($1, 'Bad', $2, $3)", [clubId, startsAt, zone]));
+    await expect(insert("infinity", "UTC")).rejects.toThrow();
+    await expect(insert("2026-03-01T18:00:00Z", "Mars/Olympus")).rejects.toThrow(/time zone/);
   });
 });

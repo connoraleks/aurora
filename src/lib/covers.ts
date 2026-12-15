@@ -20,6 +20,7 @@ import {
   titleKey,
   type CoverOption,
 } from "@/domain/covers";
+import { writeCatalog } from "@/lib/catalog-writes";
 import { addEditionReaders } from "@/lib/cover-popularity";
 import { catalogUserAgent, inBackground, openLibraryJson } from "@/lib/open-library";
 
@@ -176,7 +177,8 @@ const KEEP = /^https:\/\/assets\.hardcover\.app\//;
 
 /**
  * Fix the covers of up to `limit` books on this reader's shelf that haven't been checked
- * yet. Runs as the reader (refresh_book_cover checks they read the book). Returns how many
+ * yet. The reader's own client picks the books (so only their shelf is looked at); the pick
+ * is saved with the server's key, since readers can't write the shared row. Returns how many
  * books were looked at and how many covers changed.
  */
 export async function refreshShelfCovers(
@@ -217,7 +219,7 @@ export async function refreshShelfCovers(
         });
         // Hardcover covers stay, but their titles still get the reader's-language fix.
         if (KEEP.test(book.cover_url ?? "")) pick = { ...pick, coverUrl: null };
-        const { data: changed } = await supabase.rpc("refresh_book_cover", {
+        const { data: changed } = await writeCatalog<boolean>("refresh_book_cover", {
           p_book: book.id,
           p_cover_url: pick.coverUrl,
           p_open_library_id: pick.workId,
@@ -246,7 +248,7 @@ export async function scheduleCoverRefresh(supabase: SupabaseClient, userId: str
   if (!userId) return;
   const lang = preferredLanguage((await headers()).get("accept-language"));
   // Cookies can't be read once the response is gone, so carry the access token over.
-  // Postgres checks it, so RLS and the RPC's reader check still apply.
+  // Postgres checks it, so RLS keeps the shelf query to this reader's own books.
   const token = (await supabase.auth.getSession()).data.session?.access_token;
   if (!token) return;
   after(() => {
