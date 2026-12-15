@@ -283,30 +283,48 @@ struct SettingsView: View {
     }
 
     private var accountSection: some View {
-        Section {
-            if case .signedIn(_, let email) = auth.state, let email {
-                LabeledContent("Signed in as", value: email)
+        Group {
+            // Sign-in: who you are and how you get back in, with the note about it right below.
+            Section {
+                if case .signedIn(_, let email) = auth.state, let email {
+                    // Stacked rather than side by side: a long address squeezed beside its
+                    // label wrapped and hyphenated mid-word.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Signed in as")
+                        Text(email)
+                            .foregroundStyle(Theme.inkMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Button(auth.hasPassword ? "Change password" : "Set a password") { showsPassword = true }
+            } header: {
+                Text("Account")
+            } footer: {
+                Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
             }
-            Button(auth.hasPassword ? "Change password" : "Set a password") { showsPassword = true }
-            NavigationLink("What's new") { WhatsNewListView().environment(\.auroraAPI, api) }
-            if let exportURL {
-                ShareLink("Share my data", item: exportURL)
-            } else {
-                Button(isExporting ? "Preparing…" : "Download my data") { export() }
-                    .disabled(isExporting)
+            Section {
+                NavigationLink("What's new") { WhatsNewListView().environment(\.auroraAPI, api) }
+                if let exportURL {
+                    ShareLink("Share my data", item: exportURL)
+                } else {
+                    Button(isExporting ? "Preparing…" : "Download my data") { export() }
+                        .disabled(isExporting)
+                }
+                if let goodreadsURL {
+                    ShareLink("Share library for Goodreads", item: goodreadsURL)
+                } else {
+                    Button(isExportingGoodreads ? "Preparing…" : "Library for Goodreads (CSV)") { exportGoodreads() }
+                        .disabled(isExportingGoodreads)
+                }
             }
-            if let goodreadsURL {
-                ShareLink("Share library for Goodreads", item: goodreadsURL)
-            } else {
-                Button(isExportingGoodreads ? "Preparing…" : "Library for Goodreads (CSV)") { exportGoodreads() }
-                    .disabled(isExportingGoodreads)
+            Section {
+                Button("Sign out") { Task { await auth.signOut() } }
+                Button("Delete account…", role: .destructive) { showsDelete = true }
             }
-            Button("Sign out") { Task { await auth.signOut() } }
-            Button("Delete account…", role: .destructive) { showsDelete = true }
-        } header: {
-            Text("Account")
-        } footer: {
-            Text(auth.hasPassword ? "Sign in with your password or a code sent to your email." : "You sign in with a code sent to your email. Add a password to sign in without waiting for it.")
         }
     }
 
@@ -315,14 +333,21 @@ struct SettingsView: View {
     private var helpSection: some View {
         Section {
             NavigationLink("Send feedback") { FeedbackView(api: api) }
-            Toggle("Share anonymous usage stats", isOn: Binding(
-                get: { usageStatsSetting != "off" },
-                set: { usageStatsSetting = $0 ? "" : "off" }
-            ))
+            // No switch until stats are really collected (UsageStats.appID set): an "on"
+            // switch that sends nothing misleads people, and the App Store privacy label
+            // declares no usage data yet. Same rule on the website.
+            if UsageStats.isConfigured {
+                Toggle("Share anonymous usage stats", isOn: Binding(
+                    get: { usageStatsSetting != "off" },
+                    set: { usageStatsSetting = $0 ? "" : "off" }
+                ))
+            }
         } header: {
             Text("Help improve Book Worms")
         } footer: {
-            Text("Counts like \u{201C}someone opened Library\u{201D} help us see what's hard to use. Never your name, books, clubs or anything you type.")
+            if UsageStats.isConfigured {
+                Text("Counts like \u{201C}someone opened Library\u{201D} help us see what's hard to use. Never your name, books, clubs or anything you type.")
+            }
         }
     }
 

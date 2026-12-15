@@ -596,7 +596,7 @@ struct ReaderView: View {
         if let page = model.bookPage, let count = model.bookPageCount {
             return "Page \(page + 1) of \(count)"
         }
-        return "\(Int(model.percent.rounded()))%"
+        return "\(Int(model.percent.rounded(.down)))%"
     }
 
     /// "12 min left in chapter · 4h 10m in book", or pages when the pace isn't known yet.

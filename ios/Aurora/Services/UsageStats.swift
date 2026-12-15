@@ -43,6 +43,9 @@ enum UsageStats {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Whether stats can be sent at all. Settings shows the switch only then.
+    static var isConfigured: Bool { !appID.isEmpty }
+
     static var isOff: Bool { UserDefaults.standard.string(forKey: optOutKey) == "off" }
 
     static func send(_ event: Event, _ payload: [String: String] = [:]) {

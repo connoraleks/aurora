@@ -402,7 +402,7 @@ struct PersonView: View {
             loaded = true
             return
         }
-        page = try? await api.person(username: currentUsername ?? username)
+        page = try? await Perf.time("profile.load") { try await api.person(username: currentUsername ?? username) }
         loaded = true
         if let id = page?.person.id { await loadAchievements(id) }
     }
@@ -420,7 +420,7 @@ struct PersonView: View {
     }
 
     private func loadAchievements(_ userId: UUID) async {
-        achievements = (try? await api.achievementBoard(userId: userId)) ?? []
+        achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? []
     }
 
     private func act(_ work: @escaping () async throws -> Void) {

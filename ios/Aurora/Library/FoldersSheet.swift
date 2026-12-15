@@ -227,7 +227,7 @@ private struct FolderFileRow: View {
         if isWorking { return "Downloading…" }
         if let book {
             if ComicRun.isFinished(book) { return "Read" }
-            return book.percent > 0.5 ? "\(Int(book.percent.rounded()))% read" : "On this \(DeviceName.casual)"
+            return book.percent > 0.5 ? "\(Int(book.percent.rounded(.down)))% read" : "On this \(DeviceName.casual)"
         }
         let size = ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)
         return file.isDownloaded || file.size > 0 ? size : "In iCloud"

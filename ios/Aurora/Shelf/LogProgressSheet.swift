@@ -176,7 +176,7 @@ struct LogProgressSheet: View {
     /// The percent as typed digits, kept between 0 and 100.
     private var percentText: Binding<String> {
         Binding(
-            get: { percent > 0 ? String(Int(percent.rounded())) : "" },
+            get: { percent > 0 ? String(Int(percent.rounded(.down))) : "" },
             set: { percent = min(100, max(0, Double($0.filter(\.isNumber).prefix(3)) ?? 0)) }
         )
     }

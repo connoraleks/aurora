@@ -512,7 +512,7 @@ struct ContinueReadingCard: View {
             }
             VStack(spacing: 8) {
                 HStack {
-                    Text("\(Int(entry.progressPercent.rounded()))%").monospacedDigit()
+                    Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
                     Spacer()
                     if let estimate {
                         Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
@@ -528,7 +528,7 @@ struct ContinueReadingCard: View {
                 // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
                 // "Conti…" and "Log pro…"). The percent is already shown above the bar.
                 ViewThatFits(in: .horizontal) {
-                    actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded()))%", logTitle: "Log progress")
+                    actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded(.down)))%", logTitle: "Log progress")
                     actionButtons(continueTitle: "Continue", logTitle: "Log progress")
                     actionButtons(continueTitle: "Continue", logTitle: "Log")
                 }
@@ -584,7 +584,7 @@ struct ShelfRow: View {
                 if entry.status == "reading" {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: entry.progressPercent / 100)
-                        Text("\(Int(entry.progressPercent.rounded()))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                        Text("\(Int(entry.progressPercent.rounded(.down)))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
                     }
                     if let estimate, let text = today.flatMap(estimate.finishText) ?? Optional(estimate.remaining) {
                         Text(text).font(.caption2).foregroundStyle(Theme.inkFaint)

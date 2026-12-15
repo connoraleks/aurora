@@ -156,8 +156,8 @@ struct ClubView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(current.book.title).font(Theme.display(22)).foregroundStyle(Theme.ink).lineLimit(3)
                 Text(current.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
-                if let finishBy = current.finishBy, let date = DateFormatting.day.date(from: String(finishBy.prefix(10))) {
-                    Text("Finish by \(date.formatted(.dateTime.month(.abbreviated).day()))").font(.footnote).foregroundStyle(Theme.inkFaint)
+                if let finishBy = current.finishBy, let label = DateFormatting.monthDay(finishBy) {
+                    Text("Finish by \(label)").font(.footnote).foregroundStyle(Theme.inkFaint)
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { currentButtons(current, club: club, mine: mine) }

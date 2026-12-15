@@ -209,7 +209,7 @@ struct BookMenuPreview: View {
                 }
                 if entry.status == "reading" {
                     AuroraProgressBar(fraction: entry.progressPercent / 100, height: 4)
-                    Text("\(Int(entry.progressPercent.rounded()))% read").font(.caption).foregroundStyle(Theme.inkMuted)
+                    Text("\(Int(entry.progressPercent.rounded(.down)))% read").font(.caption).foregroundStyle(Theme.inkMuted)
                 } else {
                     Text(BookActions.statusLabel(entry.status)).font(.caption).foregroundStyle(Theme.inkMuted)
                 }
