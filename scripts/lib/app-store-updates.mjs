@@ -15,6 +15,11 @@ export const APP_NAME = "Book Worms";
 export const APP_STORE_ID = "6845326440";
 export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 export const EVENT_KINDS = ["release", "testflight", "review"];
+/** The wide picture under a release post: the same share card bookworms.live links unfurl with. */
+export const SHARE_CARD_URL = "https://bookworms.live/opengraph-image.jpg";
+/** The app icon, for when the App Store's copy of it couldn't be read. */
+export const FALLBACK_ICON_URL =
+  "https://raw.githubusercontent.com/connoraleks/aurora/main/ios/Aurora/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png";
 
 /** Discord allows 2,000 characters of text and 4,096 in an embed; notes stay well inside both. */
 const NOTES_LIMIT = 1800;
@@ -46,16 +51,21 @@ export function trimNotes(notes) {
   return text.length <= NOTES_LIMIT ? text : `${text.slice(0, NOTES_LIMIT).trimEnd()}…`;
 }
 
-/** Everything we post goes through here, so nothing can ping @everyone and the name is ours. */
-function message(content, embed) {
+/**
+ * Everything we post goes through here, so nothing can ping @everyone, and every post carries
+ * the app's name and icon (not Discord's blank webhook face).
+ */
+function message(content, embed, icon) {
   return {
     username: APP_NAME,
+    avatar_url: icon || FALLBACK_ICON_URL,
     content,
     embeds: embed ? [{ color: EMBED_COLOR, ...embed }] : [],
     allowed_mentions: { parse: [] },
   };
 }
 
+/** @param {{ version: string, notes?: string, url?: string, icon?: string }} release */
 export function releaseMessage({ version, notes, url, icon }) {
   const body = trimNotes(notes);
   return message(
@@ -64,16 +74,20 @@ export function releaseMessage({ version, notes, url, icon }) {
       title: body ? `What's new in ${version}` : `${APP_NAME} on the App Store`,
       url: url || APP_STORE_URL,
       ...(body ? { description: body } : {}),
-      ...(icon ? { thumbnail: { url: icon } } : {}),
+      image: { url: SHARE_CARD_URL },
     },
+    icon,
   );
 }
 
-export function testflightMessage({ version, build, notes }) {
+/** @param {{ version: string, build: number, notes?: string, icon?: string }} build */
+export function testflightMessage({ version, build, notes, icon }) {
   const body = trimNotes(notes);
   return message(
     `**${APP_NAME} ${version} (${build}) is ready in TestFlight.** Open TestFlight on your iPhone or iPad to update.`,
-    body ? { title: "What to test", description: body } : null,
+    // The icon sits beside the notes so a beta post looks different from a release at a glance.
+    body ? { title: "What to test", description: body, thumbnail: { url: icon || FALLBACK_ICON_URL } } : null,
+    icon,
   );
 }
 
@@ -87,9 +101,10 @@ const REVIEW_WORDS = {
   METADATA_REJECTED: "needs changes to its listing before Apple will approve it",
 };
 
-export function reviewMessage({ version, status }) {
+/** @param {{ version: string, status: string, icon?: string }} review */
+export function reviewMessage({ version, status, icon }) {
   const words = REVIEW_WORDS[status];
-  return words ? message(`${APP_NAME} ${version} ${words}.`, null) : null;
+  return words ? message(`${APP_NAME} ${version} ${words}.`, null, icon) : null;
 }
 
 export function testMessage() {
@@ -114,6 +129,8 @@ export function testMessage() {
 export function plan(state, snapshot, events) {
   let next = { ...state };
   const posts = [];
+  // The App Store's own copy of the icon, so a new icon shows up here without a code change.
+  const icon = snapshot.release?.icon || undefined;
 
   if (events.includes("release") && snapshot.release?.version) {
     const { version } = snapshot.release;
@@ -138,7 +155,7 @@ export function plan(state, snapshot, events) {
     } else if (ready && ready.build > next.testflight) {
       posts.push({
         summary: `testflight ${ready.version} (${ready.build})`,
-        message: testflightMessage(ready),
+        message: testflightMessage({ ...ready, icon }),
         remember: (s) => ({ ...s, testflight: ready.build }),
       });
     }
@@ -149,7 +166,7 @@ export function plan(state, snapshot, events) {
     let seen = { ...(next.review ?? {}) };
     for (const { version, status } of snapshot.reviews) {
       if (!version || !status || seen[version] === status) continue;
-      const post = firstLook ? null : reviewMessage({ version, status });
+      const post = firstLook ? null : reviewMessage({ version, status, icon });
       if (post) {
         posts.push({
           summary: `review ${version} ${status}`,

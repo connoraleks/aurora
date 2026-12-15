@@ -54,6 +54,7 @@ struct SettingsView: View {
     @State private var operatorReports: Int?
     @State private var saveTask: Task<Void, Never>?
     @State private var usageStatsFailed = false
+    @State private var weeklyPicksFailed = false
     @State private var genreSaveTask: Task<Void, Never>?
     @State private var profileSaveTask: Task<Void, Never>?
 
@@ -262,6 +263,7 @@ struct SettingsView: View {
             if let leagueJoined {
                 Toggle("Join the weekly friend league", isOn: Binding(get: { leagueJoined }, set: { setLeagueJoined($0) }))
             }
+            Toggle("Picked for you each week", isOn: Binding(get: { settings.weeklyPicks }, set: { setWeeklyPicks($0) }))
         } header: {
             Text("Privacy")
         } footer: {
@@ -269,10 +271,16 @@ struct SettingsView: View {
                 Text(privacyHint)
                 Text("While a book is open here, people who can see your reading get a green ring on your photo.")
                 Text("In the league, friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you.")
+                Text(Self.weeklyPicksHint)
+                if weeklyPicksFailed { Text("Couldn't save Picked for you. Try again.").foregroundStyle(Theme.danger) }
                 if let settingsStatus { Text(settingsStatus).foregroundStyle(Theme.danger) }
             }
         }
     }
+
+    /// The same words as the website's switch (`WEEKLY_PICKS_HINT` in src/domain/settings.ts).
+    static let weeklyPicksHint =
+        "Claude, an AI model made by Anthropic, picks books for Discover from your library (titles, authors, ratings and moods) and what you told Discover. Never your name or email. Switch it off and nothing is sent, and your current list is removed."
 
     private var privacyHint: String {
         switch settings.shelfVisibility {
@@ -469,6 +477,22 @@ struct SettingsView: View {
                 settings.shareUsageStats = !on
                 UsageStats.storeOptOut(on)
                 usageStatsFailed = true
+            }
+        }
+    }
+
+    /// The "Picked for you" switch saves on its own (see `AccountSettings.weeklyPicks`).
+    private func setWeeklyPicks(_ on: Bool) {
+        settings.weeklyPicks = on
+        weeklyPicksFailed = false
+        Task {
+            do {
+                try await api.setWeeklyPicks(on)
+                AppearancePrefs.store(settings)
+                Self.announceChange()
+            } catch {
+                settings.weeklyPicks = !on
+                weeklyPicksFailed = true
             }
         }
     }

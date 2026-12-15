@@ -31,5 +31,6 @@ export const settingsSchema = z.object({
   friend_requests_from: z.enum(FRIEND_REQUESTS),
   show_reading_now: z.boolean(),
   share_usage_stats: z.boolean(),
+  weekly_picks: z.boolean(),
 });
 

@@ -314,6 +314,54 @@ describe("Picked for you", () => {
     expect(await claimAsServer(me)).toBe(true);
   });
 
+  it("is off for a reader who switched it off: no claim, no list kept", async () => {
+    const setSwitch = (on: boolean) =>
+      db.as(stranger, (q) =>
+        q(
+          "insert into public.user_settings (weekly_picks) values ($1) on conflict (user_id) do update set weekly_picks = excluded.weekly_picks",
+          [on],
+        ),
+      );
+    const saveList = () =>
+      db.admin(
+        'update public.reader_picks set picks = \'[{"title":"Piranesi"}]\', basis = 12, made_at = now() where user_id = $1',
+        [stranger],
+      );
+    const myList = () => db.as(stranger, (q) => q("select picks, basis, made_at from public.reader_picks"));
+    const callsToday = async () =>
+      (await db.admin<{ calls: number }>("select calls from public.picks_usage where day = current_date"))[0]?.calls;
+
+    // On unless switched off: the claim goes through and a list is saved.
+    expect(await claimAsServer(stranger)).toBe(true);
+    await saveList();
+    expect(await myList()).toHaveLength(1);
+
+    // Switching it off empties the list at once.
+    await setSwitch(false);
+    expect(await myList()).toEqual([{ picks: [], basis: 0, made_at: null }]);
+
+    // No claim while it's off, even when one is due, and nothing is counted against the caps.
+    await db.admin("update public.reader_picks set tried_at = now() - interval '2 days' where user_id = $1", [stranger]);
+    const before = await callsToday();
+    expect(await claimAsServer(stranger)).toBe(false);
+    expect(await callsToday()).toBe(before);
+
+    // A request that was already on its way to Claude can't save a list either.
+    await saveList();
+    expect(await myList()).toEqual([{ picks: [], basis: 0, made_at: null }]);
+
+    // Saving another setting leaves the switch alone.
+    await db.as(stranger, (q) => q("update public.user_settings set theme = 'paper'"));
+    expect(await claimAsServer(stranger)).toBe(false);
+
+    // Back on: a list is due again. Flipping the switch doesn't buy a second try the same day.
+    await setSwitch(true);
+    expect(await claimAsServer(stranger)).toBe(true);
+    await setSwitch(false);
+    await setSwitch(true);
+    expect(await claimAsServer(stranger)).toBe(false);
+  });
+
   it("stops everyone at 50 calls a day and 400 a month", async () => {
     await db.admin("update public.picks_usage set calls = 50 where day = current_date");
     expect(await claimAsServer(friend)).toBe(false);

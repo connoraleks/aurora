@@ -27,6 +27,11 @@ export interface UserSettings {
   show_reading_now: boolean;
   /** Anonymous usage stats (Settings → Help improve Book Worms). One switch for every device. */
   share_usage_stats: boolean;
+  /**
+   * The weekly "Picked for you" list in Discover. Making it sends the reader's shelf to
+   * Anthropic; off means nothing is sent and no list is kept (the database enforces both).
+   */
+  weekly_picks: boolean;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -40,10 +45,11 @@ export const DEFAULT_SETTINGS: UserSettings = {
   friend_requests_from: "everyone",
   show_reading_now: true,
   share_usage_stats: true,
+  weekly_picks: true,
 };
 
 export const SETTINGS_COLUMNS =
-  "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats";
+  "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks";
 
 export const LABELS = {
   theme: { night: "Night", paper: "Paper", system: "Match device" },
@@ -63,6 +69,10 @@ export const LABELS = {
   },
   friend_requests_from: { everyone: "Anyone", clubmates: "People in my clubs", nobody: "Nobody" },
 } as const;
+
+/** Under the "Picked for you each week" switch (Settings → Privacy). The iPhone app says the same. */
+export const WEEKLY_PICKS_HINT =
+  "Claude, an AI model made by Anthropic, picks books for Discover from your library (titles, authors, ratings and moods) and what you told Discover. Never your name or email. Switch it off and nothing is sent, and your current list is removed.";
 
 export const MAX_GENRES = 12;
 

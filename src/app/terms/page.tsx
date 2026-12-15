@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection as Section, MailLink } from "@/components/legal";
-import { SUPPORT_EMAIL } from "@/domain/site";
+import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Terms of Use" };
 
@@ -68,7 +68,7 @@ export default function TermsPage() {
       <Section title="Suggestions and recaps">
         The weekly &ldquo;Picked for you&rdquo; list is written by an AI model (Claude, made by Anthropic), and
         story recaps in the iPhone reader are written on your phone by Apple Intelligence. They can be wrong or
-        miss the mark, so treat them as suggestions.
+        miss the mark, so treat them as suggestions. You can switch the weekly list off in Settings → Privacy.
       </Section>
 
       <Section title="Stores we link to">
@@ -86,7 +86,8 @@ export default function TermsPage() {
       </Section>
 
       <Section title="Contact">
-        Questions, or something we should look at: <MailLink email={SUPPORT_EMAIL} />.
+        Book Worms is run by {OPERATOR_NAME}. Questions, or something we should look at:{" "}
+        <MailLink email={SUPPORT_EMAIL} />.
       </Section>
     </LegalPage>
   );
