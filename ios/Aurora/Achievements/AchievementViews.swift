@@ -91,7 +91,10 @@ struct TrophyCaseView: View {
         let front = AchievementBoardEntry.showcase(entries)
         VStack(alignment: .leading, spacing: 16) {
             SectionHeaderRow {
+                // One long word: at the largest sizes it shrinks to fit instead of breaking
+                // as "Achieveme / nts".
                 Text("Achievements").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).minimumScaleFactor(0.6)
             } trailing: {
                 Text("\(entries.filter(\.earned).count) earned").font(.footnote).foregroundStyle(Theme.inkFaint)
             }
