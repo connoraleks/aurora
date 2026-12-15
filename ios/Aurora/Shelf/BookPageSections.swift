@@ -4,14 +4,19 @@ import SwiftUI
 // haven't added (BookPreviewView). Matches src/app/(app)/books/[bookId]/sections.tsx.
 
 /// How the page is arranged at a given width: one column on a phone, two columns of cards on
-/// the unfolded Duo, and the header beside the cards on wider screens.
+/// the unfolded Duo, and the header beside the cards on wider screens. With accessibility text
+/// sizes the header stays on top and the cards get twice the width: in a 360-point column, or
+/// half of an upright iPad, the status card wrapped to a word or two a line and club names
+/// were cut off.
 enum BookPageLayout: Equatable {
     case single
     case twoCards
     case sideBySide(twoCards: Bool)
 
-    init(width: CGFloat) {
-        if width >= 840 {
+    init(width: CGFloat, largeText: Bool = false) {
+        if largeText {
+            self = width >= 1150 ? .twoCards : .single
+        } else if width >= 840 {
             self = .sideBySide(twoCards: width >= 1150)
         } else if width >= 600 {
             self = .twoCards
@@ -381,6 +386,9 @@ struct BookPeopleCard: View {
                             .font(.subheadline)
                             .foregroundStyle(Theme.ink)
                             .multilineTextAlignment(.leading)
+                            // Wrap rather than end in "…": in the iPad mini's half-width card the
+                            // link kept it to one line ("App Review Book Club is reading...").
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .buttonStyle(.plain)
                     if let meeting = club.meeting {

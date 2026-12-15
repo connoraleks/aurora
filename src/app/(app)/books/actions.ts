@@ -13,6 +13,7 @@ import { getBookChapters } from "@/lib/data";
 import { addComicIssue, catchUpSeries } from "@/lib/comics";
 import { MetronError } from "@/lib/metron";
 import { createClient } from "@/lib/supabase/server";
+import { BOOK_VIA, PROGRESS_FORMATS, fromList } from "@/domain/usage-stats";
 import { trackUsage } from "@/lib/usage-stats";
 
 export interface FormState {
@@ -230,7 +231,14 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
   }
   revalidatePath("/shelf");
   revalidatePath("/home");
-  await trackUsage("Book.added", { "Book.status": place.data.status ?? "want_to_read" });
+  // Only a book that's new to the library counts; moving one that was already there doesn't.
+  if (newShelfId) {
+    await trackUsage("Book.added", {
+      "Book.status": place.data.status ?? "want_to_read",
+      "Book.via": "search",
+      "Book.kind": comicBookId || kind ? "comic" : "book",
+    });
+  }
   redirect(was ? `/books/${bookId}?was=${was}` : `/books/${bookId}`);
 }
 
@@ -266,13 +274,22 @@ export async function shelveBookAction(formData: FormData) {
   const bookId = z.uuid().parse(formData.get("bookId"));
   const status = z.enum(["reading", "want_to_read"]).default("reading").parse(formData.get("status") || undefined);
   const supabase = await createClient();
-  const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
-  await supabase
+  const { data: book } = await supabase.from("books").select("page_count, comic_kind").eq("id", bookId).maybeSingle();
+  const { data: added } = await supabase
     .from("user_books")
-    .upsert({ book_id: bookId, status, total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true });
+    .upsert({ book_id: bookId, status, total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true })
+    .select("id");
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
   revalidatePath("/home");
+  if (added?.length) {
+    await trackUsage("Book.added", {
+      "Book.status": status,
+      // Which screen's button it was (a hidden field); anything else reads as the book page.
+      "Book.via": fromList(BOOK_VIA, formData.get("via"), "book page"),
+      "Book.kind": book?.comic_kind ? "comic" : "book",
+    });
+  }
   redirect(`/books/${bookId}`);
 }
 
@@ -296,12 +313,13 @@ export async function shelveAsReadAction(_prev: FormState, formData: FormData): 
   if (!parsed.success) return { error: "Check the date and try again." };
   const { bookId, finishedOn, rating } = parsed.data;
   const supabase = await createClient();
-  const { data: book } = await supabase.from("books").select("page_count").eq("id", bookId).maybeSingle();
+  const { data: book } = await supabase.from("books").select("page_count, comic_kind").eq("id", bookId).maybeSingle();
   // Shelved as want-to-read first, so the finish goes through finish_book_earlier like every
   // other past read (which also stops the finished trigger from stamping today's date).
-  const { error: shelveError } = await supabase
+  const { data: added, error: shelveError } = await supabase
     .from("user_books")
-    .upsert({ book_id: bookId, status: "want_to_read", total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true });
+    .upsert({ book_id: bookId, status: "want_to_read", total_pages: book?.page_count ?? null }, { onConflict: "user_id,book_id", ignoreDuplicates: true })
+    .select("id");
   if (shelveError) return { error: "Couldn't add it to your library." };
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
@@ -316,6 +334,9 @@ export async function shelveAsReadAction(_prev: FormState, formData: FormData): 
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
   revalidatePath("/home");
+  if (added?.length) {
+    await trackUsage("Book.added", { "Book.status": "finished", "Book.via": "book page", "Book.kind": book?.comic_kind ? "comic" : "book" });
+  }
   redirect(`/books/${bookId}`);
 }
 
@@ -400,7 +421,13 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
   revalidatePath("/home");
-  await trackUsage("Progress.logged", { "Progress.format": format, "Progress.mode": mode, "Progress.finished": String(entry.percent >= 100) });
+  await trackUsage("Progress.logged", {
+    "Progress.format": format,
+    "Progress.mode": mode,
+    // The website logs from the book page only; the iPhone app also logs from Home and club pages.
+    "Progress.via": "book page",
+    "Progress.finished": entry.percent >= 100 ? "true" : "false",
+  });
   if (entry.percent >= 100) return { ok: "Finished! Nice work." };
   return { ok: `Saved: ${Math.floor(entry.percent)}%${chapterLabel ? `, ${chapterLabel}` : ""}.` };
 }
@@ -439,9 +466,11 @@ export async function updateShelfAction(formData: FormData) {
   } else if (parsed.status === "finished") {
     // Log it, so the history and spoiler position agree with the status.
     const { data: shelf } = await supabase.from("user_books").select("format").eq("id", parsed.shelfId).maybeSingle();
-    await supabase
-      .from("progress_events")
-      .insert({ user_book_id: parsed.shelfId, format: shelf?.format ?? "physical", percent: 100 });
+    const format = fromList(PROGRESS_FORMATS, shelf?.format, "physical");
+    const { error } = await supabase.from("progress_events").insert({ user_book_id: parsed.shelfId, format, percent: 100 });
+    if (!error) {
+      await trackUsage("Progress.logged", { "Progress.format": format, "Progress.mode": "finished", "Progress.via": "book page", "Progress.finished": "true" });
+    }
   } else if (parsed.status) {
     await supabase
       .from("user_books")
@@ -617,6 +646,8 @@ export async function catchUpSeriesAction(_prev: FormState, formData: FormData):
     revalidatePath(`/books/${parsed.data.bookId}`);
     revalidatePath("/shelf");
     revalidatePath("/home");
+    // One signal for the catch-up, however many issues it marked.
+    if (marked > 0) await trackUsage("Book.added", { "Book.status": "finished", "Book.via": "series", "Book.kind": "comic" });
     return { ok: marked === 0 ? "You'd already read all of those." : `Marked ${marked} ${marked === 1 ? "issue" : "issues"} read.` };
   } catch (error) {
     return { error: error instanceof MetronError ? error.message : "Couldn't mark those issues read. Try again." };

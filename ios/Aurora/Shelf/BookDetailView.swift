@@ -109,7 +109,7 @@ struct BookDetailView: View {
 
     @ViewBuilder
     private func page(_ entry: ShelfEntry, proxy: ScrollViewProxy) -> some View {
-        switch BookPageLayout(width: width) {
+        switch BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize) {
         case .single:
             VStack(spacing: 16) {
                 hero(entry, proxy: proxy, wide: false)
@@ -700,7 +700,7 @@ struct BookDetailView: View {
                 onRemoveBook: entry.status == "finished" ? { confirmRemove = true } : nil
             )
         case .log:
-            LogProgressSheet(api: api, entry: entry) {
+            LogProgressSheet(api: api, entry: entry, via: .bookPage) {
                 await shelf.refresh()
                 Task { await model.reloadPeople(api: api, bookId: entry.bookId) }
             }
@@ -761,7 +761,7 @@ struct BookDetailView: View {
 
     private func finishToday(_ entry: ShelfEntry) {
         Task {
-            await perform($error) { try await api.finishToday(entry) }
+            await perform($error) { try await api.finishToday(entry, via: .bookPage) }
             await shelf.refresh()
             await model.reloadPeople(api: api, bookId: entry.bookId)
         }

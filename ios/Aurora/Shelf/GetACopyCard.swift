@@ -79,6 +79,7 @@ struct GetACopyCard: View {
 
     private func add(_ ebook: GetACopy.FreeEbook) {
         adding = true
+        UsageStats.storeOpened(ebook.source)
         Task {
             do {
                 try await addFreeEbook(ebook)
@@ -146,7 +147,10 @@ struct GetACopyCard: View {
 
     private func row(_ link: GetACopy.Link) -> some View {
         Button {
-            if let url = link.destination { openURL(url) }
+            if let url = link.destination {
+                UsageStats.storeOpened(link.id)
+                openURL(url)
+            }
         } label: {
             let ax = typeSize.isAccessibilitySize
             HStack(alignment: ax ? .top : .center, spacing: 12) {

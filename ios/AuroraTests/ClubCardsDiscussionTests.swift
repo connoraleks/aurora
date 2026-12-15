@@ -160,5 +160,9 @@ final class ClubCardsDiscussionTests: XCTestCase {
         XCTAssertFalse(HomeLayout.twoColumns(width: 466)) // Duo folded
         XCTAssertTrue(HomeLayout.twoColumns(width: 669)) // Duo unfolded, upright
         XCTAssertTrue(HomeLayout.twoColumns(width: 951)) // Duo unfolded, sideways
+        // Accessibility text sizes: one column unless the window is very wide.
+        XCTAssertFalse(HomeLayout.twoColumns(width: 704, largeText: true))  // iPad mini, upright
+        XCTAssertFalse(HomeLayout.twoColumns(width: 912, largeText: true))  // iPad Pro 13-inch, upright
+        XCTAssertTrue(HomeLayout.twoColumns(width: 1229, largeText: true))  // iPad Pro 13-inch, sideways
     }
 }

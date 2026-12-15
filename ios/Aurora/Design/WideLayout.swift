@@ -5,6 +5,8 @@ import SwiftUI
 enum WideLayout {
     /// A single column of cards or text: readable, and centered when the window is wider.
     static let readableWidth: CGFloat = 720
+    /// A short form (sign in): narrower than a column of cards.
+    static let formWidth: CGFloat = 520
 }
 
 /// A tab's big title is drawn at the window's left edge, which on a wide iPad sits far

@@ -278,8 +278,10 @@ struct AuroraAPI {
 
     /// Finished just now: logs 100%, so the last stretch counts as reading done today
     /// (a book never logged before counts no reading time; see `dailyActivity` on the web).
-    func finishToday(_ entry: ShelfEntry) async throws {
-        try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: entry.format ?? "physical", source: "manual")
+    func finishToday(_ entry: ShelfEntry, via: UsageStats.ProgressVia) async throws {
+        let format = entry.format ?? "physical"
+        try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: format, source: "manual")
+        UsageStats.progressLogged(format: format, mode: .finished, via: via, finished: true)
         // A happy moment: the one place the app may ask for an App Store rating.
         await ReviewPrompt.shared.bookFinished()
     }
@@ -346,13 +348,15 @@ struct AuroraAPI {
             let format: String
             let source: String
         }
-        return try await client
+        let entry: ShelfEntry = try await client
             .from("user_books")
             .insert(NewEntry(book_id: bookId, status: "reading", format: "ebook", source: "in_app"))
             .select(Self.shelfColumns)
             .single()
             .execute()
             .value
+        UsageStats.bookAdded(status: "reading", via: .file, comic: entry.book.comicKind != nil)
+        return entry
     }
 
     /// Appends a progress event. The database moves the shelf position (and so the
@@ -371,9 +375,7 @@ struct AuroraAPI {
             .from("progress_events")
             .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, chapter_label: label, source: source))
             .execute()
-        // The reader saves its place on its own; only count what the reader logged by hand.
-        if source == "manual" {
-            UsageStats.send(.progressLogged, ["Progress.format": format, "Progress.finished": String(percent >= 100)])
-        }
+        // No usage signal here: the reader saves its place on its own, and only what the
+        // reader logged by hand counts (finishToday, logManualProgress).
     }
 }

@@ -1,6 +1,8 @@
+import { StoreLink } from "@/components/usage-stats";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import type { CopyGroup, CopyLink, CopyNote, CopyTone, GetACopy } from "@/domain/get-a-copy";
+import { STORE_NAMES, fromList } from "@/domain/usage-stats";
 import { getBookCopies } from "@/lib/book-sources";
 import { cn } from "@/lib/cn";
 import { Section } from "./sections";
@@ -28,7 +30,8 @@ function Note({ note }: { note: CopyNote }) {
 function StoreRow({ link }: { link: CopyLink }) {
   return (
     <li>
-      <a
+      <StoreLink
+        store={fromList(STORE_NAMES, link.id, "other")}
         href={link.url}
         target="_blank"
         rel="noopener noreferrer"
@@ -48,7 +51,7 @@ function StoreRow({ link }: { link: CopyLink }) {
           <path d="M8 16 16 8M9 8h7v7" />
         </svg>
         <span className="sr-only">Opens in a new tab</span>
-      </a>
+      </StoreLink>
     </li>
   );
 }
@@ -100,14 +103,14 @@ export function GetACopyView({ card }: { card: GetACopy }) {
       {card.note && <Note note={card.note} />}
       {card.freeEbook && (
         <div className="flex flex-col gap-1.5">
-          <a href={card.freeEbook.downloadUrl} rel="noopener noreferrer" className={buttonClasses({ className: "w-full" })}>
+          <StoreLink store={card.freeEbook.source} href={card.freeEbook.downloadUrl} rel="noopener noreferrer" className={buttonClasses({ className: "w-full" })}>
             Download the free ebook
-          </a>
+          </StoreLink>
           <p className="text-center text-xs text-ink-muted">
             From{" "}
-            <a href={card.freeEbook.pageUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+            <StoreLink store={card.freeEbook.source} href={card.freeEbook.pageUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
               {card.freeEbook.name}
-            </a>
+            </StoreLink>
             . On your iPhone, open the file with Book Worms.
           </p>
         </div>

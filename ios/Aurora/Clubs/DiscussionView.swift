@@ -102,7 +102,7 @@ struct DiscussionView: View {
             ReportSheet(api: api, subject: .comment, subjectId: comment.id, title: "Report comment")
         }
         .sheet(item: $logging) { entry in
-            LogProgressSheet(api: api, entry: entry) {
+            LogProgressSheet(api: api, entry: entry, via: .club) {
                 await shelf.refresh()
                 await load()
             }
@@ -147,7 +147,7 @@ struct DiscussionView: View {
                         .font(.subheadline).foregroundStyle(Theme.inkMuted)
                     Button("Start reading") {
                         act {
-                            try await api.shelve(bookId: d.clubBook.bookId)
+                            try await api.shelve(bookId: d.clubBook.bookId, via: .club)
                             await shelf.refresh()
                         }
                     }

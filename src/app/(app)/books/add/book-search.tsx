@@ -6,6 +6,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { knownLabel, type BookCandidate } from "@/domain/book-search";
+import { useNoResultsSignal } from "@/lib/usage-client";
 import { addBookAction, type FormState } from "../actions";
 
 const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 text-[15px] text-ink";
@@ -166,6 +167,7 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
   const active = query.trim().length >= 2;
   const status = active ? searchStatus : "idle";
   const results = active ? found : [];
+  useNoResultsSignal("book", status === "done" && results.length === 0);
 
   return (
     <div className="flex flex-col gap-6">

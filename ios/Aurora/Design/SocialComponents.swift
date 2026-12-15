@@ -282,6 +282,10 @@ extension View {
         } message: {
             Text(message.wrappedValue ?? "")
         }
+        // Counts that an error was shown, and on which screen. Never the message.
+        .onChange(of: message.wrappedValue != nil) { _, shown in
+            if shown { UsageStats.errorShown() }
+        }
     }
 }
 

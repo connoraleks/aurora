@@ -55,6 +55,7 @@ struct VoteView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Pick the next book")
+        .usageScreen("Club vote")
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
         .task { await load() }
@@ -402,6 +403,7 @@ struct PollsView: View {
         .ambientBackground()
         .scrollContentBackground(.hidden)
         .navigationTitle("Polls")
+        .usageScreen("Club polls")
         .floatingNavigationBar()
         .task { await load() }
         .refreshable { await load() }

@@ -99,6 +99,7 @@ struct ClubSettingsView: View {
                 }
             }
             .navigationTitle("Club settings")
+            .usageScreen("Club settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .confirmationDialog("Remove \(confirmRemove?.profile?.displayName ?? "them") from the club?", isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {

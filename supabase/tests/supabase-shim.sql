@@ -25,6 +25,9 @@ create table if not exists auth.users (
   email text unique,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
   encrypted_password varchar(255),
+  -- Set when the person enters their emailed code (or a provider vouches for the address).
+  email_confirmed_at timestamptz,
+  last_sign_in_at timestamptz,
   deleted_at timestamptz,
   created_at timestamptz not null default now()
 );

@@ -8,6 +8,9 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.foldPosture) private var foldPosture
     @State private var backdrop: UIImage?
+    /// The height of the brand bar's title, centred in its 42pt row (the bell's tap target), so
+    /// the right pane in book posture can start level with the title rather than the row's box.
+    @State private var brandContentHeight: CGFloat = 42
     @State private var openBook: LocalBook?
     @State private var path = NavigationPath()
     @State private var readingNow: [ReadingNow] = []
@@ -88,7 +91,7 @@ struct HomeView: View {
                 ImportBooksView(api: api) { await shelf.refresh() }
             }
             .sheet(item: $logging) { entry in
-                LogProgressSheet(api: api, entry: entry) { await shelf.refresh() }
+                LogProgressSheet(api: api, entry: entry, via: .home) { await shelf.refresh() }
             }
             .fullScreenCover(item: $openBook) { book in
                 OpenBookView(book: book, library: library, sessions: sessions, api: api)
@@ -180,9 +183,10 @@ struct HomeView: View {
                 }
             } second: {
                 homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
-                    // Starts level with the brand bar across the crease, not at the top edge.
+                    // Starts level with the brand bar's title across the crease, not at the top
+                    // edge: the 42pt row centres the title, so skip the space above it.
                     thisWeek()
-                        .padding(.top, 4)
+                        .padding(.top, 4 + max(0, (42 - brandContentHeight) / 2))
                         .alignsWithSideClock(naturalTop: 12, height: 42)
                     if shelf.reading.count > 1 { alsoReading }
                     if let clubs, !clubs.isEmpty { yourClubs(clubs) }
@@ -289,6 +293,7 @@ struct HomeView: View {
         HStack(spacing: 8) {
             Circle().fill(Theme.aurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).lineLimit(1)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { brandContentHeight = $0 }
             Spacer()
             // Your profile and account are the You tab now, so there's no photo button here.
             NotificationBell { path.append(HomeRoute.notifications) }
@@ -326,7 +331,8 @@ struct HomeView: View {
 
     /// Two columns need room for both and something to put in the second.
     private var twoColumns: Bool {
-        HomeLayout.twoColumns(width: width) && (shelf.stats != nil || clubs?.isEmpty == false)
+        HomeLayout.twoColumns(width: width, largeText: typeSize.isAccessibilitySize)
+            && (shelf.stats != nil || clubs?.isEmpty == false)
     }
 
     /// One column of a two-column row on Home.
@@ -777,9 +783,14 @@ enum HomeRoute: Hashable { case stats, notifications }
 
 /// When Home lays its cards out in two columns. The same 600 the website uses, which an
 /// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.
+/// Accessibility text sizes need twice that: in half an iPad mini, titles were cut to
+/// "The Pictu…" and "Done by Sun, Dec 27" took four lines.
 enum HomeLayout {
     static let twoColumnWidth: CGFloat = 600
-    static func twoColumns(width: CGFloat) -> Bool { width >= twoColumnWidth }
+    static let largeTextTwoColumnWidth: CGFloat = 1150
+    static func twoColumns(width: CGFloat, largeText: Bool = false) -> Bool {
+        width >= (largeText ? largeTextTwoColumnWidth : twoColumnWidth)
+    }
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }

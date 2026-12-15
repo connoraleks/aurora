@@ -269,8 +269,12 @@ struct NotificationsView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        // A pushed page: on iPad the rows ran the whole 13-inch width, unlike every other
+        // page's centered column. The background still fills the window.
+        .readableColumn()
         .ambientBackground()
         .navigationTitle("Notifications")
+        .usageScreen("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !unread.isEmpty {

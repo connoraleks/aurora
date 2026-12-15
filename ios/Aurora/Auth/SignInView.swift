@@ -49,6 +49,9 @@ struct SignInView: View {
                 }
             }
             .padding(.horizontal, 24)
+            // A sign-in form, not a page of cards: on iPad the buttons and field stretched the
+            // whole 13-inch width. Phones are narrower than the cap, so nothing changes there.
+            .readableColumn(WideLayout.formWidth)
             .animation(.snappy, value: step)
         }
         .ambientBackground()

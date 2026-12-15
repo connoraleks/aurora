@@ -437,6 +437,7 @@ struct MoreLikeView: View {
         .scrollContentBackground(.hidden)
         .ambientBackground()
         .navigationTitle("More like \(item.candidate.title)")
+        .usageScreen("Discover")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -76,6 +76,22 @@ describe("user_settings", () => {
     ).rejects.toThrow();
   });
 
+  it("shares usage stats until the reader says no, and lets only the reader say so", async () => {
+    // The switch in Settings → Help improve Book Worms, for the website and the iPhone app alike.
+    await setSettings(reader, { theme: "paper" });
+    expect(await db.as(reader, (q) => q("select share_usage_stats from public.user_settings"))).toEqual([{ share_usage_stats: true }]);
+    await setSettings(reader, { share_usage_stats: false });
+    expect(await db.as(reader, (q) => q("select share_usage_stats, theme from public.user_settings"))).toEqual([
+      { share_usage_stats: false, theme: "paper" },
+    ]);
+    // Saving another setting leaves it alone (the iPhone app saves the rest without it).
+    await setSettings(reader, { theme: "night" });
+    expect(await db.as(reader, (q) => q("select share_usage_stats from public.user_settings"))).toEqual([{ share_usage_stats: false }]);
+    await db.as(stranger, (q) => q("update public.user_settings set share_usage_stats = true where user_id = $1", [reader]));
+    expect(await db.as(reader, (q) => q("select share_usage_stats from public.user_settings"))).toEqual([{ share_usage_stats: false }]);
+    await setSettings(reader, { share_usage_stats: true });
+  });
+
   it("rejects values outside the allowed set", async () => {
     await expect(setSettings(reader, { theme: "neon" })).rejects.toThrow();
     await expect(setSettings(reader, { backdrop_intensity: 400 })).rejects.toThrow();

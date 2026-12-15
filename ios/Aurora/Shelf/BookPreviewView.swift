@@ -6,6 +6,7 @@ struct BookRouteView: View {
     let api: AuroraAPI
     let bookId: UUID
     @Environment(ShelfModel.self) private var shelf
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let entry = shelf.entry(bookId: bookId) {
@@ -22,6 +23,7 @@ struct BookPreviewView: View {
     let api: AuroraAPI
     let bookId: UUID
     @Environment(ShelfModel.self) private var shelf
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(LibraryStore.self) private var library
     @State private var model = BookPageModel()
     @State private var book: BookSummary?
@@ -96,7 +98,7 @@ struct BookPreviewView: View {
 
     @ViewBuilder
     private func page(_ book: BookSummary, proxy: ScrollViewProxy) -> some View {
-        switch BookPageLayout(width: width) {
+        switch BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize) {
         case .single:
             VStack(spacing: 16) {
                 hero(book, proxy: proxy, wide: false)
@@ -211,7 +213,7 @@ struct BookPreviewView: View {
     /// Once the shelf reloads, BookRouteView swaps this for the full book page.
     private func addFreeEbook(_ ebook: GetACopy.FreeEbook) async throws {
         let file = try await FreeEbookDownloader.add(ebook, to: library)
-        _ = try await api.shelve(bookId: bookId, status: "want_to_read")
+        _ = try await api.shelve(bookId: bookId, status: "want_to_read", via: .bookPage)
         let entry = try await api.ensureShelfEntry(bookId: bookId)
         if file.shelfEntryId == nil {
             library.update(file.id) {
@@ -261,7 +263,7 @@ struct BookPreviewView: View {
         adding = true
         Task {
             // Once the shelf reloads, BookRouteView swaps this for the full book page.
-            await perform($error) { _ = try await api.shelve(bookId: bookId, status: status) }
+            await perform($error) { _ = try await api.shelve(bookId: bookId, status: status, via: .bookPage) }
             await shelf.refresh()
             adding = false
         }

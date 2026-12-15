@@ -181,6 +181,7 @@ struct WhatsNewSheet: View {
         }
         .ambientBackground()
         .presentationDragIndicator(.visible)
+        .usageScreen("What's new")
     }
 }
 
@@ -209,6 +210,7 @@ struct WhatsNewListView: View {
         .scrollContentBackground(.hidden)
         .ambientBackground()
         .navigationTitle("What's new")
+        .usageScreen("What's new")
         .task {
             guard releases == nil, let api else { return }
             do {

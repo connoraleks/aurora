@@ -1,0 +1,113 @@
+# Current State: reverse-engineered from codebase
+# Scanned: 2026-12-15 (main at c69d19c)
+# SDK: none (hand-rolled HTTP POST to TelemetryDeck ingest v2, web + iPhone)
+
+events:
+  - name: "Screen.viewed"
+    status: LIVE
+    locations:
+      - file: "src/components/usage-stats.tsx"
+        line: 30
+      - file: "ios/Aurora/Services/UsageStats.swift"
+        line: 79
+    properties: [Screen.name]
+    source: frontend
+    notes: >
+      Web: one signal per path change, signed-in (app) layout only. Names from screenName()
+      (33 names). Landing, Sign in, Welcome and Join a club are named but their routes sit
+      outside the layout that mounts the sender. iPhone: .usageScreen() on 11 views
+      (Home, Library, Book, Clubs, Club, Club discussion, Friends, Profile, Customize page,
+      Reader, Send feedback); fires on every onAppear, including returning from a pushed screen.
+
+  - name: "Onboarding.finished"
+    status: LIVE
+    locations:
+      - file: "src/app/welcome/actions.ts"
+        line: 39
+      - file: "ios/Aurora/Services/AccountAPI.swift"
+        line: 120
+    properties: []
+    source: both
+
+  - name: "Book.added"
+    status: LIVE
+    locations:
+      - file: "src/app/(app)/books/actions.ts"
+        line: 233
+      - file: "ios/Aurora/Services/SocialAPI.swift"
+        line: 1714
+    properties: [Book.status]
+    source: both
+    notes: >
+      Web: addBookAction only (search), and also when the book was already in the library and
+      only moved. Not sent by shelveBookAction, shelveAsReadAction, Discover or Import.
+      iPhone: place() only, new adds only. Not sent by shelve(bookId:) callers (club
+      "Start reading", discussion, Discover, book preview) or shelveAsRead.
+
+  - name: "Progress.logged"
+    status: LIVE
+    locations:
+      - file: "src/app/(app)/books/actions.ts"
+        line: 403
+      - file: "ios/Aurora/Services/AuroraAPI.swift"
+        line: 376
+      - file: "ios/Aurora/Services/ChaptersAPI.swift"
+        line: 186
+    properties: [Progress.format, Progress.mode, Progress.finished]
+    source: both
+    notes: "Progress.mode is sent by the website only. Manual logs only; the reader saving its place is not counted."
+
+  - name: "Club.joined"
+    status: LIVE
+    locations:
+      - file: "src/app/join/[code]/page.tsx"
+        line: 47
+      - file: "src/app/(app)/clubs/actions.ts"
+        line: 107
+      - file: "ios/Aurora/Services/SocialAPI.swift"
+        line: 1475
+      - file: "ios/Aurora/Services/ClubInvitesAPI.swift"
+        line: 137
+    properties: [Club.via]
+    source: both
+    notes: "Club.via is 'invite link' or 'in-app invite'. Creating a club sends nothing."
+
+  - name: "Feedback.sent"
+    status: LIVE
+    locations:
+      - file: "src/app/(app)/settings/actions.ts"
+        line: 166
+      - file: "ios/Aurora/Settings/FeedbackView.swift"
+        line: 96
+    properties: []
+    source: both
+
+  - name: "Reader.opened"
+    status: LIVE
+    locations:
+      - file: "ios/Aurora/Reader/ReaderView.swift"
+        line: 47
+    properties: []
+    source: frontend
+    notes: "iPhone only (the website has no reader). Sent together with Screen.viewed 'Reader' on the same onAppear."
+
+common_properties:
+  - BookWorms.platform            # web | ios, every signal
+  - TelemetryDeck.AppInfo.version # iPhone always; web never (no appVersion passed)
+  - TelemetryDeck.Device.systemVersion  # iPhone only
+
+identity:
+  identify_calls: []
+  group_calls: []
+  client_user: "sha256('bookworms-usage-v1:<account uuid>'), computed in src/lib/usage-stats.ts:22 and UsageStats.swift:42"
+  session_id: "web: per-tab UUID in sessionStorage, Screen.viewed only (server-sent events carry none); iPhone: one UUID per launch"
+  reset: "iPhone: UsageStats.setUser(nil) on sign-out (AuthModel.swift:64,69); web: hash is derived per request from the signed-in viewer"
+  signed_out: "nothing is sent on either platform"
+
+patterns:
+  naming_style: "UpperCamel object, lowercase past-tense action, dot-separated (Book.added)"
+  naming_format: "Object.action; properties Object.attribute"
+  centralized: "true: one typed list (USAGE_EVENTS / UsageStats.Event) and one sender per platform"
+  error_handling: "non-blocking, failures ignored; web server events sent in after(); iPhone fire-and-forget dataTask, no queue or retry"
+  test_mode: "web: VERCEL_ENV != production; iPhone: DEBUG builds. TestFlight and App Store builds both send live signals"
+  opt_out: "per device: web cookie aurora-usage-stats=off, iPhone AppStorage of the same name; not synced between them"

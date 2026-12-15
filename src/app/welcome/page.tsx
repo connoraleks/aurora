@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
+import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { getMyProfile } from "@/lib/data";
 import { safeNextPath } from "@/lib/safe-next";
 import { WelcomeForm } from "./welcome-form";
@@ -16,6 +17,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/welcome"
 
   return (
     <main id="main" tabIndex={-1} className="flex min-h-dvh flex-col items-center justify-center px-6 py-12">
+      <UsageStatsMount />
       <div className="flex w-full max-w-sm flex-col gap-8">
         <Wordmark />
         <div className="flex flex-col gap-2">

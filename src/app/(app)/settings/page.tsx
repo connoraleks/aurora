@@ -12,7 +12,7 @@ import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } fro
 import { getLeagueJoined } from "@/lib/competition";
 import { getNotifySettings } from "@/lib/notifications";
 import { createClient, getViewer } from "@/lib/supabase/server";
-import { usageStatsAppId, usageStatsOff } from "@/lib/usage-stats";
+import { usageStatsAppId } from "@/lib/usage-stats";
 import { DeleteAccount } from "./delete-account";
 import { FeedbackForm, UsageStatsSetting } from "./feedback";
 import { AppearanceSettings, LeagueSetting, PrivacySettings, ReadingSettings } from "./preferences";
@@ -34,7 +34,7 @@ const SECTIONS = [
 ] as const;
 
 export default async function SettingsPage() {
-  const [profile, settings, viewer, notify, operator, openReports, leagueJoined, statsOff] = await Promise.all([
+  const [profile, settings, viewer, notify, operator, openReports, leagueJoined] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getViewer(),
@@ -42,7 +42,6 @@ export default async function SettingsPage() {
     isOperator(),
     countOperatorOpenReports(),
     getLeagueJoined(),
-    usageStatsOff(),
   ]);
   if (!profile || !viewer) return null;
 
@@ -206,7 +205,7 @@ export default async function SettingsPage() {
               misleads people, and the App Store privacy label declares no usage data yet. */}
           {usageStatsAppId() && (
             <div className="border-t border-line pt-5">
-              <UsageStatsSetting initialOn={!statsOff} />
+              <UsageStatsSetting initialOn={settings.share_usage_stats} />
             </div>
           )}
         </CardBody>
