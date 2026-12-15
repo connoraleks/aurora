@@ -90,7 +90,13 @@ final class BookSession {
     /// The chapter's content, or a one-paragraph notice when it can't be parsed.
     func content(at index: Int) async -> ChapterContent {
         if let cached = contents[index] { return cached }
-        if let running = contentTasks[index] { return await running.value }
+        if let running = contentTasks[index] {
+            // Whoever started it keeps the result once they're resumed, which can be after
+            // this caller is: keep it here too, so it's there when this caller looks next.
+            let content = await running.value
+            contents[index] = content
+            return content
+        }
         let document = document
         let fonts = fonts
         let message = Self.brokenChapterMessage
@@ -119,7 +125,14 @@ final class BookSession {
     func layout(at index: Int, style: TextStyle, theme: ReaderTheme, pageSize: CGSize) async -> ChapterLayout {
         let key = LayoutKey(index, style, theme, pageSize)
         if let cached = layouts[key] { return cached }
-        if let running = layoutTasks[key] { return await running.value }
+        if let running = layoutTasks[key] {
+            // As for the content: a caller that joins a layout under way can be resumed before
+            // the one that started it, and must still find the layout cached afterwards (a
+            // page turn into the next chapter looks it up straight away).
+            let layout = await running.value
+            layouts[key] = layout
+            return layout
+        }
         let task = Task { () -> ChapterLayout in
             let content = await self.content(at: index)
             let fonts = self.fonts
