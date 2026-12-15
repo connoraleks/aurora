@@ -94,7 +94,7 @@ export default async function OperatorReportsPage() {
                         </Resolve>
                       )}
                       {r.target_user_id && (
-                        <Resolve id={r.id} action="suspend" danger>
+                        <Resolve id={r.id} action="suspend" targetId={r.target_user_id} danger>
                           Suspend account
                         </Resolve>
                       )}
@@ -170,10 +170,24 @@ function FeedbackList({ notes }: { notes: OperatorFeedback[] }) {
   );
 }
 
-function Resolve({ id, action, danger, children }: { id: string; action: string; danger?: boolean; children: React.ReactNode }) {
+function Resolve({
+  id,
+  action,
+  targetId,
+  danger,
+  children,
+}: {
+  id: string;
+  action: string;
+  /** For "suspend": the account shown, so a different one is never suspended. */
+  targetId?: string;
+  danger?: boolean;
+  children: React.ReactNode;
+}) {
   const form = (label: React.ReactNode) => (
     <form action={resolveOperatorReportAction}>
       <input type="hidden" name="reportId" value={id} />
+      {targetId && <input type="hidden" name="targetId" value={targetId} />}
       <input type="hidden" name="action" value={action} />
       <Button type="submit" size="sm" variant="ghost" className={danger ? "text-danger" : undefined}>
         {label}

@@ -166,6 +166,51 @@ describe("clubs and invites", () => {
     expect(row.role).toBe("member");
   });
 
+  it("leave role changes to the owner", async () => {
+    // An admin can't demote another admin (then remove them) or promote anyone.
+    await expect(
+      db.as(admin, (q) => q("select public.set_club_member_role($1, $2, 'admin')", [clubId, member])),
+    ).rejects.toThrow(/only the owner/);
+    await db.as(owner, (q) => q("select public.set_club_member_role($1, $2, 'admin')", [clubId, member]));
+    await db.as(owner, (q) => q("select public.set_club_member_role($1, $2, 'member')", [clubId, member]));
+    const [row] = await db.admin<{ role: string }>(
+      "select role from public.club_memberships where club_id = $1 and user_id = $2",
+      [clubId, member],
+    );
+    expect(row.role).toBe("member");
+  });
+
+  it("keep who created a club or meeting", async () => {
+    await db.as(admin, (q) => q("update public.clubs set created_by = $2, description = 'Still us' where id = $1", [clubId, member]));
+    const [club] = await db.admin<{ created_by: string; description: string }>(
+      "select created_by, description from public.clubs where id = $1",
+      [clubId],
+    );
+    expect(club).toEqual({ created_by: owner, description: "Still us" });
+  });
+
+  it("don't let admins rewrite comments whose author deleted their account", async () => {
+    const [c] = await db.as(member, (q) =>
+      q<{ id: string }>("insert into public.comments (club_book_id, body, anchor_percent) values ($1, 'Mine', 0) returning id", [clubBookId]),
+    );
+    // What deleting the account leaves behind.
+    await db.admin("update public.comments set author_id = null where id = $1", [c.id]);
+    await expectDenied(db.as(admin, (q) => q("update public.comments set body = 'Not what they said' where id = $1", [c.id])));
+    await db.as(admin, (q) => q("update public.comments set hidden_at = now() where id = $1", [c.id]));
+    const [row] = await db.admin<{ body: string; hidden: boolean }>("select body, hidden_at is not null as hidden from public.comments where id = $1", [c.id]);
+    expect(row).toEqual({ body: "Mine", hidden: true });
+    await db.admin("delete from public.comments where id = $1", [c.id]);
+  });
+
+  it("date invites by the server's clock", async () => {
+    // A creation time far ahead would have let an admin make an invite that never expires.
+    await expectDenied(
+      db.as(owner, (q) =>
+        q("insert into public.club_invites (club_id, created_at, expires_at) values ($1, now() + interval '50 years', now() + interval '50 years')", [clubId]),
+      ),
+    );
+  });
+
   it("don't let the owner leave without transferring", async () => {
     const deleted = await db.as(owner, (q) =>
       q("delete from public.club_memberships where club_id = $1 and user_id = $2 returning *", [clubId, owner]),
