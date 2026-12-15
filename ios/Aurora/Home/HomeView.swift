@@ -652,15 +652,28 @@ struct AccountMenu: View {
     /// 42pt on Home, the App Store's account button size; 30pt in toolbars.
     var size: CGFloat = 30
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
+    @Environment(\.auroraAPI) private var api
     @State private var showsSheet = false
 
     var body: some View {
-        Button { showsSheet = true } label: {
+        Button {
+            // Start the fetch before the sheet slides up (presenting it keeps the main thread busy).
+            if let api, let username = shelf?.username { PersonPageCache.prefetch(username, api: api) }
+            showsSheet = true
+        } label: {
             AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: size)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Your profile")
         .sheet(isPresented: $showsSheet) { AccountSheet() }
+        // Your profile, fetched ahead once your books are in, so the photo button opens it
+        // without a spinner.
+        .task(id: shelf?.settledVersion) {
+            guard let api, let username = shelf?.username, (shelf?.settledVersion ?? 0) > 0 else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            PersonPageCache.prefetch(username, api: api)
+        }
     }
 }
 

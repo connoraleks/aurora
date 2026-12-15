@@ -152,6 +152,7 @@ final class AuthModel {
         await PushRegistration.shared.signOut()
         try? await client.auth.signOut()
         ShelfModel.clearSnapshots()
+        PersonPageCache.clear()
         WidgetSync.storeAuth(nil)
         state = .signedOut
         hasPassword = false

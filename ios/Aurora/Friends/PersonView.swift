@@ -402,7 +402,19 @@ struct PersonView: View {
             loaded = true
             return
         }
-        page = try? await Perf.time("profile.load") { try await api.person(username: currentUsername ?? username) }
+        let name = currentUsername ?? username
+        let firstLoad = !loaded
+        // A profile seen before (your own is fetched ahead) shows at once; the fresh copy
+        // replaces it when it comes.
+        if page == nil, let kept = PersonPageCache.cached(name) {
+            page = kept
+            loaded = true
+        }
+        // The first load joins a fetch already under way (the photo button starts one); reloads
+        // after a change (friend request, Settings) fetch afresh.
+        if let fresh = await PersonPageCache.load(name, api: api, joinRunning: firstLoad) {
+            page = fresh
+        }
         loaded = true
         if let id = page?.person.id { await loadAchievements(id) }
     }
