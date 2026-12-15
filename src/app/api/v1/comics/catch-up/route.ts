@@ -3,6 +3,7 @@ import { z } from "zod";
 import { COMIC_KINDS } from "@/domain/comics";
 import { catchUpSeries } from "@/lib/comics";
 import { MetronError } from "@/lib/metron";
+import { rateLimited, withinRateLimit } from "@/lib/rate-limit";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 const body = z.object({
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
   if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
+  if (!(await withinRateLimit(auth.supabase, "comics"))) return rateLimited();
   const { metronSeriesId, seriesName, kind, through, finishedOn } = parsed.data;
   try {
     const result = await catchUpSeries(auth.supabase, { metronSeriesId, name: seriesName, kind }, through, finishedOn);

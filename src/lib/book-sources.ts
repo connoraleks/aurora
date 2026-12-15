@@ -143,7 +143,13 @@ export async function loadGetACopy(
   const settled = (!askOpenLibrary || found !== null) && (!askApple || appleBooksId !== undefined);
 
   const referrals: ReferralContext = { ids: referralIdsFrom(process.env), surface };
-  return { card: getACopy({ title: book.title, authors: book.authors, isbn13: book.isbn13 }, sources, referrals), settled };
+  try {
+    return { card: getACopy({ title: book.title, authors: book.authors, isbn13: book.isbn13 }, sources, referrals), settled };
+  } catch (error) {
+    // One odd title mustn't break the whole book page.
+    console.error("Get a copy: couldn't build the card", error);
+    return { card: null, settled };
+  }
 }
 
 /** Looks the book up on Open Library and saves what it found. Null when it couldn't be reached. */

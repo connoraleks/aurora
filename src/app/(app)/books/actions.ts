@@ -12,6 +12,7 @@ import { parseSeriesFix } from "@/domain/series-shelf";
 import { getBookChapters } from "@/lib/data";
 import { addComicIssue, catchUpSeries } from "@/lib/comics";
 import { MetronError } from "@/lib/metron";
+import { RATE_LIMITED_MESSAGE, withinRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { BOOK_VIA, PROGRESS_FORMATS, fromList } from "@/domain/usage-stats";
 import { trackUsage } from "@/lib/usage-stats";
@@ -636,6 +637,7 @@ export async function catchUpSeriesAction(_prev: FormState, formData: FormData):
     .eq("id", parsed.data.bookId)
     .maybeSingle();
   if (!book?.metron_series_id || !book.series_name) return { error: "This comic isn't linked to a series." };
+  if (!(await withinRateLimit(supabase, "comics"))) return { error: RATE_LIMITED_MESSAGE };
   try {
     const { marked } = await catchUpSeries(
       supabase,

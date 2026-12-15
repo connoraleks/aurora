@@ -81,6 +81,14 @@ describe("storeQuery and sameTitle", () => {
     expect(storeQuery("2: A Number", ["Some Author"])).toBe("2: A Number Some Author");
   });
 
+  it("cuts long titles by character, so an emoji at the cut can't break the card", () => {
+    const title = `${"a".repeat(159)}😀 more`;
+    const q = storeQuery(title, []);
+    expect(Array.from(q)).toHaveLength(160);
+    expect(q.endsWith("😀")).toBe(true);
+    expect(() => getACopy({ title, authors: [] }, NO_SOURCES)).not.toThrow();
+  });
+
   it("matches titles across subtitles, articles and punctuation", () => {
     expect(sameTitle("The Way of Kings", "Way of Kings: Book One of the Stormlight Archive")).toBe(true);
     expect(sameTitle("Pride & Prejudice", "Pride and Prejudice (Annotated)")).toBe(true);

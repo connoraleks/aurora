@@ -172,7 +172,9 @@ export function storeQuery(title: string, authors: readonly string[]): string {
   const colon = main.indexOf(": ");
   if (colon >= 3) main = main.slice(0, colon);
   const author = (authors[0] ?? "").replace(/\s*\(.*\)\s*$/, "").trim();
-  return [main || title.trim(), author].filter(Boolean).join(" ").replace(/\s+/g, " ").slice(0, 160);
+  const query = [main || title.trim(), author].filter(Boolean).join(" ").replace(/\s+/g, " ");
+  // By character, not UTF-16 unit: cutting an emoji in half would make encodeURIComponent throw.
+  return Array.from(query).slice(0, 160).join("");
 }
 
 // ---------------------------------------------------------------------------

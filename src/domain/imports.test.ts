@@ -449,6 +449,28 @@ describe("Goodreads export from Book Worms", () => {
     });
     expect(rows[1]).toMatchObject({ title: "Piranesi", status: "want_to_read", isbn13: null, rating: null, shelves: [] });
   });
+
+  it("never writes a cell a spreadsheet would run as a formula", async () => {
+    const { goodreadsRow } = await import("./goodreads-export");
+    const row = goodreadsRow({
+      status: "finished",
+      format: null,
+      rating: null,
+      review: "@SUM(1+1)",
+      review_has_spoilers: false,
+      finished_on: null,
+      created_at: "2024-01-01T10:00:00Z",
+      read_count: 1,
+      total_pages: null,
+      book: { title: '=HYPERLINK("https://evil.example","Click")', authors: ["+Someone", "-Other"], isbn13: '1"),A1', goodreads_id: null, page_count: null, published_year: null, series_name: null, series_position: null },
+      shelves: [],
+    });
+    expect(row[1]).toBe(`'=HYPERLINK("https://evil.example","Click")`);
+    expect(row[2]).toBe("'+Someone");
+    expect(row[6]).toBe('=""');
+    expect(row[19]).toBe("'@SUM(1+1)");
+    for (const cell of row.filter((_, i) => i !== 6)) expect(cell).not.toMatch(/^[=+@]/);
+  });
 });
 
 describe("hostile files", () => {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { COMIC_KINDS } from "@/domain/comics";
 import { MetronError, seriesIssues } from "@/lib/metron";
+import { rateLimited, withinRateLimit } from "@/lib/rate-limit";
 import { authenticateRequest } from "@/lib/supabase/request";
 
 const query = z.object({
@@ -17,6 +18,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/comics/se
   const { seriesId } = await ctx.params;
   const params = query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!/^\d{1,12}$/.test(seriesId) || !params.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
+  if (!(await withinRateLimit(auth.supabase, "comics"))) return rateLimited();
   try {
     const found = await seriesIssues({ metronSeriesId: seriesId, name: params.data.name, kind: params.data.kind }, params.data.page);
     return NextResponse.json(found, { headers: { "Cache-Control": "private, max-age=300" } });

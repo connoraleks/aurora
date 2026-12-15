@@ -550,7 +550,7 @@ export interface BookReview {
 }
 
 /** books columns the book page needs beyond BOOK_COLUMNS (series link, comic kind). */
-const BOOK_PAGE_EXTRA_COLUMNS = "series_slug, comic_kind, issue_number, metron_series_id, created_by";
+const BOOK_PAGE_EXTRA_COLUMNS = "series_slug, comic_kind, issue_number, metron_series_id";
 
 export async function getBookPage(bookId: string): Promise<BookPage | null> {
   const viewer = await getViewer();
@@ -561,7 +561,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   // neighbours (which need the book's series id) wait for a second one.
   const ownCopy = (columns: string) =>
     supabase.from("user_books").select(columns).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle();
-  const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows] = await Promise.all([
+  const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe] = await Promise.all([
     supabase.from("books").select(`${BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
     (async (): Promise<{ data: (ShelfEntry & ShelfOwnColumns) | null }> => {
       const columns = `${SHELF_COLUMNS}, own_genre, own_series_name, own_series_position`;
@@ -597,6 +597,8 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .eq("book_id", bookId)
       .order("created_at", { ascending: false })
       .limit(50),
+    // Who added a book isn't readable; only whether it was you.
+    supabase.rpc("book_added_by_me", { p_book: bookId }),
   ]);
   if (!bookRow.data) return null;
   type BookExtras = {
@@ -604,12 +606,11 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     comic_kind: ComicKind | null;
     issue_number: string | null;
     metron_series_id: string | null;
-    created_by: string | null;
   };
-  const { series_slug, comic_kind, issue_number, metron_series_id, created_by, ...book } = bookRow.data as unknown as BookRow & BookExtras;
+  const { series_slug, comic_kind, issue_number, metron_series_id, ...book } = bookRow.data as unknown as BookRow & BookExtras;
 
   const comic: BookComic | null = comic_kind
-    ? { kind: comic_kind, issue_number, metron_series_id, added_by_me: created_by === viewer.id }
+    ? { kind: comic_kind, issue_number, metron_series_id, added_by_me: addedByMe.data === true }
     : null;
 
   let series: BookSeries | null = null;
