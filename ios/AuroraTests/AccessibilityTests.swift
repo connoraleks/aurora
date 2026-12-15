@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 @testable import Aurora
@@ -124,15 +125,84 @@ final class AccessibilityTests: XCTestCase {
         for dark in [false, true] {
             for high in [false, true] {
                 let with = traits(dark: dark, high: high)
-                let ground = UIColor(Theme.bg).resolvedColor(with: with)
-                for (name, color) in [("muted", Theme.inkMuted), ("faint", Theme.inkFaint), ("accent", Theme.accent), ("success", Theme.success)] {
-                    let ratio = contrast(UIColor(color).resolvedColor(with: with), on: ground)
+                let ground = Theme.UI.bg.resolvedColor(with: with)
+                for (name, color) in [("muted", Theme.UI.inkMuted), ("faint", Theme.UI.inkFaint), ("accent", Theme.UI.accent), ("success", Theme.UI.success)] {
+                    let ratio = contrast(color.resolvedColor(with: with), on: ground)
                     // 4.5:1 is WCAG AA for text; with Increase Contrast the grey text reaches 7:1.
                     let needed: CGFloat = high && (name == "muted" || name == "faint") ? 7 : 4.5
                     XCTAssertGreaterThanOrEqual(ratio, needed, "\(name), dark \(dark), high contrast \(high)")
                 }
             }
         }
+    }
+
+    /// What SwiftUI actually paints with Increase Contrast on, on whichever iOS runs the tests:
+    /// the grey text colours drawn over the page must reach 7:1.
+    func testSwiftUIPaintsTheIncreaseContrastGreys() {
+        for dark in [false, true] {
+            for (name, color) in [("muted", Theme.inkMuted), ("faint", Theme.inkFaint)] {
+                let image = render(dark: dark, high: true) {
+                    HStack(spacing: 0) {
+                        Theme.bg
+                        Theme.bg.overlay(color)
+                    }
+                }
+                let width = Int(image.size.width), height = Int(image.size.height)
+                let ground = pixel(image, x: width / 4, y: height / 2)
+                let text = pixel(image, x: width * 3 / 4, y: height / 2)
+                // A blank capture would read as 1:1; make sure the page colour really was drawn.
+                let page = Theme.UI.bg.resolvedColor(with: traits(dark: dark, high: true))
+                XCTAssertLessThan(contrast(ground, on: page), 1.05, "\(name), dark \(dark): nothing was drawn")
+                let ratio = contrast(text, on: ground)
+                XCTAssertGreaterThanOrEqual(ratio, 7, "\(name), dark \(dark): SwiftUI painted \(ratio):1")
+            }
+        }
+    }
+
+    /// A SwiftUI view drawn in a real window with the given appearance, at 1x.
+    private func render<V: View>(dark: Bool, high: Bool, @ViewBuilder _ content: () -> V) -> UIImage {
+        // A window only draws inside a scene; the test host (the app) has one. Full screen, with
+        // the content filling it edge to edge (no safe-area insets), so nothing lands off-capture.
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let bounds = scene?.screen.bounds ?? CGRect(x: 0, y: 0, width: 390, height: 844)
+        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: bounds)
+        window.frame = bounds
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        window.traitOverrides.accessibilityContrast = high ? .high : .normal
+        let host = UIHostingController(rootView: content().frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea())
+        host.safeAreaRegions = []
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.frame = bounds
+        host.view.layoutIfNeeded()
+        // Let SwiftUI commit its first frames.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+            window.drawHierarchy(in: bounds, afterScreenUpdates: true)
+        }
+        window.isHidden = true
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "render dark \(dark) high \(high)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        return image
+    }
+
+    /// One opaque sRGB pixel of an image (x, y from the top left, in pixels).
+    private func pixel(_ image: UIImage, x: Int, y: Int) -> UIColor {
+        guard let cg = image.cgImage, let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { return .clear }
+        var data = [UInt8](repeating: 0, count: 4)
+        data.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(
+                data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return }
+            context.draw(cg, in: CGRect(x: -x, y: y + 1 - cg.height, width: cg.width, height: cg.height))
+        }
+        return UIColor(red: CGFloat(data[0]) / 255, green: CGFloat(data[1]) / 255, blue: CGFloat(data[2]) / 255, alpha: 1)
     }
 
     // MARK: - Charts
