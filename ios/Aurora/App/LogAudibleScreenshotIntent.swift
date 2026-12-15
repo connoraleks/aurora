@@ -12,7 +12,9 @@ import UserNotifications
 struct LogAudibleScreenshotIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Audible Screenshot"
     static let description = IntentDescription(
-        "Reads a screenshot of the Audible player on your iPhone and saves your place in the audiobook you're listening to. Pictures that aren't Audible's player are skipped.",
+        // App Store Connect refuses a build whose App Intent text names an Apple device
+        // (ITMS-90626, "cannot contain 'iphone'"). src/domain/app-intent-copy.test.ts checks this.
+        "Reads a screenshot of the Audible player and saves your place in the audiobook you're listening to. Pictures that aren't Audible's player are skipped.",
         categoryName: "Progress"
     )
     static let openAppWhenRun = false
