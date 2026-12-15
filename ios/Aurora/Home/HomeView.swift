@@ -603,11 +603,21 @@ struct ContinueReadingCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The card's width, to size the stretched layout (unfolded sideways vs upright Duo).
     @State private var cardWidth: CGFloat = 0
+    /// The space above the buttons in the wide stretched card, which the cover fills.
+    @State private var bigRowSize: CGSize = .zero
 
     /// Stretched and wide enough for a big cover beside the title (Duo unfolded sideways),
     /// with the progress anchored just above the buttons. A narrower stretched card (unfolded upright) puts the title above a cover
     /// that grows to fill the height instead.
     private var bigCover: Bool { fillsHeight && cardWidth >= 380 }
+
+    private var bigCoverBeside: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "bigCoverLayout") == "beside"
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -619,14 +629,7 @@ struct ContinueReadingCard: View {
                     .overlay(alignment: .leading) { cover(width: nil) }
                 progress
             } else if bigCover {
-                // Cover and title at the top, the progress just above the buttons.
-                HStack(alignment: .top, spacing: 18) {
-                    cover(width: 172)
-                    titleBlock
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                progress
+                bigCoverRow
             } else {
                 // At accessibility sizes the cover goes above the title, which otherwise had a
                 // column so narrow it broke "Dracula" mid-word.
@@ -671,6 +674,45 @@ struct ContinueReadingCard: View {
         .accessibilityAction(named: "Open book page", onOpen)
     }
 
+    /// The wide stretched card (Duo unfolded sideways, beside This week): the cover grows with
+    /// the height above the buttons, up to 45% of the width, and the progress sits level with
+    /// its foot. DEBUG `-bigCoverLayout beside` keeps the title beside the cover, for comparing;
+    /// otherwise the title runs full width on top, which leaves the cover the most height.
+    private var bigCoverRow: some View {
+        let beside = bigCoverBeside
+        return VStack(alignment: .leading, spacing: 16) {
+            if !beside { titleBlock }
+            Color.clear
+                .frame(maxWidth: .infinity, minHeight: beside ? 220 : 150, maxHeight: .infinity)
+                .onGeometryChange(for: CGSize.self, of: { $0.size }) { bigRowSize = $0 }
+                // When the 45% cap leaves the cover shorter than the space, the spare height
+                // goes above the buttons, keeping the cover under its title.
+                .overlay(alignment: .topLeading) {
+                    let coverWidth = min(bigRowSize.height * 2 / 3, bigRowSize.width * 0.45)
+                    HStack(alignment: .top, spacing: 18) {
+                        cover(width: coverWidth)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if beside { titleBlock } else { bookDetails }
+                            Spacer(minLength: 12)
+                            progress.fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(height: coverWidth * 1.5)
+                    }
+                }
+        }
+    }
+
+    /// Who wrote it and where you are, beside the big cover when the title is above it.
+    private var bookDetails: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                .lineLimit(2)
+            if let chapter = local?.chapter {
+                Text(chapter).font(.subheadline).foregroundStyle(Theme.inkFaint).lineLimit(1)
+            }
+        }
+    }
+
     /// `nil` width: the cover fits the space it's given, keeping its 2:3 shape.
     private func cover(width: CGFloat?) -> some View {
         BookCoverView(
@@ -686,11 +728,18 @@ struct ContinueReadingCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Overline("Continue reading", color: Theme.accent)
             Text(entry.book.title)
-                .font(Theme.display(bigCover ? 28 : 24))
+                .font(Theme.display(bigCover ? 22 : 24))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(3)
+                // In the narrow column beside the big cover a long title steps down a little
+                // rather than ending in "…".
+                .minimumScaleFactor(bigCover ? 0.85 : 1)
                 .fixedSize(horizontal: false, vertical: true)
-            if let chapter = local?.chapter {
+            if bigCover {
+                // Beside the big cover there's room for both (see bigCoverRow); above it, the
+                // details go beside the cover instead.
+                if bigCoverBeside { bookDetails }
+            } else if let chapter = local?.chapter {
                 Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
             } else {
                 Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
@@ -704,12 +753,14 @@ struct ContinueReadingCard: View {
             // At accessibility sizes the time left goes under the percent and wraps,
             // instead of being cut to "223 pages le…".
             let ax = typeSize.isAccessibilitySize
-            AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
+            // Beside the big cover the column is narrow too: the estimate goes under the percent.
+            let stacked = ax || bigCover
+            AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
-                if !ax { Spacer() }
+                if !stacked { Spacer() }
                 if let estimate {
                     Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                        .lineLimit(ax ? 4 : 1)
+                        .lineLimit(ax ? 4 : bigCover ? 2 : 1)
                         .minimumScaleFactor(ax ? 1 : 0.8)
                 }
             }

@@ -20,8 +20,11 @@ enum ShowcaseFixtures {
     static let lantern = id(101), orchard = id(102), rivers = id(103), pines = id(104), salt = id(105), ember = id(106)
     /// Not in Sam's library: the book page's "add it" state.
     static let tide = id(107)
+    /// `-showcaseHome longtitle` gives the book you're reading a long title, for Home's layout.
+    static let lanternTitle = Showcase.homeState.contains("longtitle")
+        ? "The Lighthouse Keeper's Midnight Masquerade" : "The Lantern Keeper"
     static let books: [(UUID, String, String)] = [
-        (lantern, "The Lantern Keeper", "Mara Ellison"), (orchard, "The Glass Orchard", "Theo Vance"),
+        (lantern, lanternTitle, "Mara Ellison"), (orchard, "The Glass Orchard", "Theo Vance"),
         (rivers, "A Map of Quiet Rivers", "Ines Calder"), (pines, "Hollow Pines", "R. J. Okafor"),
         (salt, "Salt and Starlight", "June Hartley"), (ember, "Ember Season", "Cal Whitmore"),
         (tide, "The Tidewater Almanac", "Noor Haddad"),
