@@ -5,7 +5,7 @@ import SwiftUI
 struct AuroraApp: App {
     /// Push tokens and notification taps.
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var services = AppServices.make()
+    @State private var services = AppServices.shared
     @State private var links = DeepLinks()
     @AppStorage(AppearancePrefs.themeKey) private var theme = "system"
 
@@ -53,7 +53,12 @@ struct AppServices {
     let sessions: SessionLog
     let api: AuroraAPI
 
-    static func make() -> AppServices? {
+    /// One set for the whole process: the app's screens and Shortcuts actions run in the
+    /// background (LogAudibleScreenshotIntent) share one Supabase client, so they never refresh
+    /// the same sign-in twice.
+    static let shared = make()
+
+    private static func make() -> AppServices? {
         guard let url = AppConfig.supabaseURL, let key = AppConfig.supabaseKey else { return nil }
         let client = SupabaseClient(
             supabaseURL: url,
