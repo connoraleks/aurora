@@ -52,24 +52,28 @@ struct HomeView: View {
                         GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
                     }
                     if twoColumns {
-                        // Side by side, like the website from 600px: your books on the left (the
-                        // one you're in, then what's next), your week and your clubs on the right.
+                        // Side by side, like the website from 600px, in rows whose cards line
+                        // up: the book you're in beside your week, then your other books beside
+                        // your clubs. Up next runs full width under both.
+                        let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
                         HStack(alignment: .top, spacing: 20) {
-                            VStack(alignment: .leading, spacing: 28) {
-                                currentRead
-                                if shelf.reading.count > 1 { alsoReading }
-                                if !shelf.upNext.isEmpty { upNext }
+                            homeColumn { currentRead(fillsHeight: hasWeek) }
+                            homeColumn {
+                                if hasWeek { thisWeek(fillsHeight: true) } else if let clubList { yourClubs(clubList) }
                             }
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                            VStack(alignment: .leading, spacing: 28) {
-                                thisWeek
-                                if let clubs, !clubs.isEmpty { yourClubs(clubs) }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
+                        // Both cards take the taller one's height.
+                        .fixedSize(horizontal: false, vertical: true)
+                        if shelf.reading.count > 1 || (hasWeek && clubList != nil) {
+                            HStack(alignment: .top, spacing: 20) {
+                                homeColumn { if shelf.reading.count > 1 { alsoReading } }
+                                homeColumn { if hasWeek, let clubList { yourClubs(clubList) } }
+                            }
+                        }
+                        if !shelf.upNext.isEmpty { upNext }
                     } else {
-                        currentRead
-                        thisWeek
+                        currentRead()
+                        thisWeek()
                         if shelf.reading.count > 1 { alsoReading }
                         if let clubs, !clubs.isEmpty { yourClubs(clubs) }
                         if !shelf.upNext.isEmpty { upNext }
@@ -238,14 +242,21 @@ struct HomeView: View {
         HomeLayout.twoColumns(width: width) && (shelf.stats != nil || clubs?.isEmpty == false)
     }
 
+    /// One column of a two-column row on Home.
+    private func homeColumn(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 28) { content() }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     /// The book you're in the middle of, or a nudge to add one.
-    @ViewBuilder private var currentRead: some View {
+    @ViewBuilder private func currentRead(fillsHeight: Bool = false) -> some View {
         if let current = shelf.reading.first {
             ContinueReadingCard(
                 entry: current,
                 local: localBook(for: current),
                 estimate: shelf.stats?.estimate(for: current.id),
-                today: shelf.stats?.today
+                today: shelf.stats?.today,
+                fillsHeight: fillsHeight
             ) { local in
                 openBook = local
             } onLog: {
@@ -259,14 +270,19 @@ struct HomeView: View {
         }
     }
 
-    @ViewBuilder private var thisWeek: some View {
+    /// Whether there's anything for the This week card (stats, or an "Almost there" nudge).
+    private var hasWeek: Bool {
+        shelf.stats != nil || (almost?.next != nil && shelf.username != nil)
+    }
+
+    @ViewBuilder private func thisWeek(fillsHeight: Bool = false) -> some View {
         if let stats = shelf.stats {
-            NavigationLink(value: HomeRoute.stats) { ThisWeekCard(stats: stats, showsLink: true) }
-                .buttonStyle(.plain)
-        }
-        if let almost, let username = shelf.username {
-            NavigationLink(value: PersonRoute(username: username)) { AlmostThereCard(entry: almost) }
-                .buttonStyle(.plain)
+            ThisWeekCard(stats: stats, showsLink: true, almost: almost, username: shelf.username, fillsHeight: fillsHeight)
+        } else if let almost, almost.next != nil, let username = shelf.username {
+            NavigationLink(value: PersonRoute(username: username)) {
+                AlmostThereCard(entry: almost).glassPanel(padding: 16)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -301,6 +317,8 @@ struct HomeView: View {
         }
     }
 
+    /// Heading above the card, like Your clubs and Up next, so side by side the two headings
+    /// and the cards under them start level.
     private var alsoReading: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
@@ -315,8 +333,8 @@ struct HomeView: View {
                     if entry.id != shelf.reading.last?.id { Divider().overlay(Theme.line) }
                 }
             }
+            .glassPanel()
         }
-        .glassPanel()
     }
 
     private var upNext: some View {
@@ -479,6 +497,9 @@ struct ContinueReadingCard: View {
     let local: LocalBook?
     let estimate: ReadingStats.FinishEstimate?
     let today: String?
+    /// In Home's two-column rows the card stretches to This week's height: cover and title stay
+    /// at the top, the progress line and buttons move to the bottom.
+    var fillsHeight = false
     var onRead: (LocalBook) -> Void
     /// Opens the log sheet right here (the most common thing people do on Home).
     var onLog: () -> Void = {}
@@ -514,6 +535,7 @@ struct ContinueReadingCard: View {
                     }
                 }
             }
+            if fillsHeight { Spacer(minLength: 0) }
             VStack(spacing: 8) {
                 HStack {
                     Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
@@ -543,6 +565,7 @@ struct ContinueReadingCard: View {
                     .accessibilityHidden(true)
             }
         }
+        .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
         .glassPanel(padding: 22)
         .contentShape(.rect(cornerRadius: 24))
         .onTapGesture(perform: onOpen)
@@ -619,13 +642,37 @@ enum HomeLayout {
     static let clubCards = 3
 }
 
-/// This week's bars plus the yearly goal, like the website's Home card. On Home the whole
-/// card opens the full stats page.
+/// This week's bars plus the yearly goal, like the website's Home card. On Home the card
+/// opens the full stats page, and "Almost there" sits at its foot as a second link (to your
+/// profile), as on the website.
 struct ThisWeekCard: View {
     let stats: ReadingStats
     var showsLink = false
+    var almost: AchievementBoardEntry?
+    var username: String?
+    /// In Home's two-column rows the card stretches to its neighbour's height.
+    var fillsHeight = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if showsLink {
+                NavigationLink(value: HomeRoute.stats) { week.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            } else {
+                week
+            }
+            if let almost, almost.next != nil, let username {
+                if fillsHeight { Spacer(minLength: 0) }
+                Divider().overlay(Theme.line)
+                NavigationLink(value: PersonRoute(username: username)) { AlmostThereCard(entry: almost) }
+                    .buttonStyle(.plain)
+            }
+        }
+        .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
+        .glassPanel()
+    }
+
+    private var week: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
                 Text("This week").font(Theme.display(22)).foregroundStyle(Theme.ink)
@@ -648,7 +695,6 @@ struct ThisWeekCard: View {
                 GoalSummary(goal: goal, year: stats.year.year)
             }
         }
-        .glassPanel()
     }
 }
 
