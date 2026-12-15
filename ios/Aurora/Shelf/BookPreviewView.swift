@@ -121,12 +121,18 @@ struct BookPreviewView: View {
                 VStack(spacing: 16) {
                     hero(book, proxy: proxy, wide: false)
                     addCard
+                    // As on a book in your library: "More" fills the left side here.
+                    if !twoCards { moreCard }
                 }
                 .frame(width: 360)
                 if twoCards {
                     cardColumns
                 } else {
-                    VStack(spacing: 16) { allCards }
+                    VStack(spacing: 16) {
+                        aboutCard
+                        getCopyCard
+                        peopleCard
+                    }
                 }
             }
         }

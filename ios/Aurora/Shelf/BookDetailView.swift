@@ -132,12 +132,21 @@ struct BookDetailView: View {
                 VStack(spacing: 16) {
                     hero(entry, proxy: proxy, wide: false)
                     stateCard(entry)
+                    // With one column of cards beside the header (the unfolded Duo held
+                    // sideways), "More" goes under the progress card: the two sides come out
+                    // about the same height, so the left half isn't empty as you scroll.
+                    if !twoCards { moreCard(entry) }
                 }
                 .frame(width: 360)
                 if twoCards {
                     cardColumns(entry)
                 } else {
-                    VStack(spacing: 16) { allCards(entry) }
+                    VStack(spacing: 16) {
+                        aboutCard(entry)
+                        getCopyCard(entry)
+                        peopleCard(entry)
+                        comicCard(entry)
+                    }
                 }
             }
         }
