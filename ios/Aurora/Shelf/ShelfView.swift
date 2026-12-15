@@ -20,6 +20,8 @@ struct ShelfView: View {
     @AppStorage("shelf.collectionSort") private var shelfSort: BookcaseSort = .custom
     /// Library sections folded shut on this phone (a JSON list of section ids).
     @AppStorage("library.collapsed") private var collapsedSections = "[]"
+    /// The Library's pushed screens, so a second tap on its rail tab can go back to the top.
+    @State private var path = NavigationPath()
     @State private var arrangingShelves = false
     /// Select mode: books picked to move, shelve or remove together.
     @State private var selecting: Set<UUID>?
@@ -110,10 +112,11 @@ struct ShelfView: View {
     var body: some View {
         screenBody
             .usageScreen("Library")
+            .popsToRoot(on: .shelf, path: $path)
     }
 
     @ViewBuilder private var screenBody: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Picker("Library", selection: $mode) {

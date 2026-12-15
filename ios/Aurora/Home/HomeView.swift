@@ -36,6 +36,7 @@ struct HomeView: View {
     var body: some View {
         screenBody
             .usageScreen("Home")
+            .popsToRoot(on: .home, path: $path)
     }
 
     @ViewBuilder private var screenBody: some View {
