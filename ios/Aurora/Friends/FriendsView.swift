@@ -123,15 +123,20 @@ struct FriendsView: View {
         case .twoCards:
             VStack(spacing: 16) {
                 hero
+                // A short timeline takes Your friends under it, so neither column runs on alone.
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
                         sideCards
-                        friendsCard
+                        if !shortFeed { friendsCard }
                         findPeople
                         if !overview.blocked.isEmpty { blockedCard }
                     }
                     .frame(maxWidth: .infinity)
-                    activityCard.frame(maxWidth: .infinity)
+                    VStack(spacing: 16) {
+                        activityCard
+                        if shortFeed { friendsCard }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
         case .sideBySide(let twoCards):
@@ -165,6 +170,9 @@ struct FriendsView: View {
     }
 
     // MARK: Sections
+
+    /// Few enough timeline rows that the card is short beside the other column.
+    private var shortFeed: Bool { feed.count < 4 }
 
     /// What friends are reading right now, then what they read last: the covers up top and
     /// the color behind the page.
@@ -209,9 +217,11 @@ struct FriendsView: View {
                                 PresenceAvatar(person: row.user, reading: true, size: 38)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(row.user.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                        .lineLimit(1)
+                                    // Two lines in a narrow column, so "for 18 min" isn't cut off.
                                     Text("\(row.book.title) · \(row.readingFor)").font(.caption).foregroundStyle(Theme.inkMuted)
+                                        .lineLimit(2)
                                 }
-                                .lineLimit(1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .contentShape(Rectangle())
