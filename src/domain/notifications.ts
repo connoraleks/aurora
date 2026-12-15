@@ -33,6 +33,12 @@ export const NOTIFICATION_KINDS = [
   "club_quest",
   "feedback",
   "guestbook",
+  "recommendation",
+  "recommendation_added",
+  "spot_note",
+  "spot_note_reached",
+  "buddy_invite",
+  "buddy_joined",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -47,7 +53,7 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and canceled meetings, and a reminder the day before." },
   clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, and new members (for admins)." },
-  friends: { label: "Friends and invites", hint: "Friend requests, duels, invites to join a club, notes in your guestbook, and when someone accepts your request." },
+  friends: { label: "Friends and invites", hint: "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
 };
 
@@ -69,6 +75,7 @@ export function categoryOf(kind: string): NotifyCategory {
   if (kind === "discussion") return "discussion";
   if (kind.startsWith("meeting_")) return "meetings";
   if (kind === "friend_request" || kind === "friend_accepted" || kind === "club_invite" || kind === "guestbook" || kind.startsWith("duel_")) return "friends";
+  if (kind === "recommendation" || kind === "recommendation_added" || kind.startsWith("spot_note") || kind.startsWith("buddy_")) return "friends";
   if (kind === "cheer") return "cheers";
   return "clubs";
 }
@@ -119,6 +126,8 @@ export interface NotificationData {
   club_book_id?: string;
   comment_id?: string;
   snippet?: string;
+  /** A note waiting at a spot: where in the book (never its words). */
+  percent?: number | string;
   /** Guestbook: the page's owner (the person notified), for the link. */
   profile_username?: string;
   anchor_label?: string | null;
@@ -199,6 +208,9 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
   const clubPath = n.club_id ? `/clubs/${n.club_id}` : "/clubs";
   const snippet = d.snippet ? displayText(d.snippet, filter) : null;
   const discussionPath = d.club_book_id ? `${clubPath}/books/${d.club_book_id}` : clubPath;
+  // Notes and recommendations from friends live in the book page's "Friends" row in More.
+  const bookPath = d.book_id ? `/books/${d.book_id}#friends` : "/friends";
+  const buddyPath = n.subject_id ? `/buddy-reads/${n.subject_id}` : "/friends";
   const commentPath = d.comment_id ? `${discussionPath}#comment-${d.comment_id}` : discussionPath;
 
   switch (n.kind) {
@@ -213,6 +225,24 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         body: count <= 1 ? snippet : null,
         href: d.profile_username ? `/people/${d.profile_username}#guestbook` : "/home",
       };
+    }
+    case "recommendation":
+      return { title: `${actor} thinks you'd like ${book}`, body: snippet, href: bookPath };
+    case "recommendation_added":
+      return { title: `${actor} added ${book} to their library`, body: "You recommended it.", href: d.book_id ? `/books/${d.book_id}` : "/friends" };
+    case "spot_note":
+      return {
+        title: `${actor} left you a note in ${book}`,
+        body: d.percent != null ? `It opens when you reach ${Math.round(Number(d.percent))}%.` : "It opens when you get there.",
+        href: bookPath,
+      };
+    case "spot_note_reached":
+      return { title: `You reached ${actor}'s note in ${book}`, body: snippet, href: bookPath };
+    case "buddy_invite":
+      return { title: `${actor} invited you to buddy read ${book}`, body: "Join to see each other's progress.", href: buddyPath };
+    case "buddy_joined": {
+      const who = people(d);
+      return { title: who <= 1 ? `${actor} joined your buddy read of ${book}` : `${actor} and ${others(who - 1)} joined your buddy read of ${book}`, body: null, href: buddyPath };
     }
     case "club_invite":
       return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Social.", href: "/clubs" };
@@ -322,7 +352,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         href: clubPath,
       };
     case "report": {
-      const about = d.subject_type === "user" ? "a person" : d.subject_type === "guestbook" ? "a guestbook note" : d.subject_type ? `a ${d.subject_type}` : "something";
+      const about = d.subject_type === "user" ? "a person" : d.subject_type === "guestbook" ? "a guestbook note" : d.subject_type === "friend_note" ? "a note between friends" : d.subject_type ? `a ${d.subject_type}` : "something";
       return {
         title: count <= 1 ? `New report about ${about}` : `${count} new reports to review`,
         body: count <= 1 && d.reason ? `Reason: ${REPORT_REASONS[d.reason] ?? d.reason}. Review it within 24 hours.` : "Review them within 24 hours.",

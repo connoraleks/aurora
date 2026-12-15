@@ -70,7 +70,7 @@ export interface ReportState {
 }
 
 const reportSchema = z.object({
-  subjectType: z.enum(["user", "comment", "club", "meeting", "quote", "guestbook"]),
+  subjectType: z.enum(["user", "comment", "club", "meeting", "quote", "guestbook", "friend_note"]),
   subjectId: z.uuid(),
   reason: z.enum(["spam", "harassment", "hate", "sexual", "spoilers", "piracy", "other"], "Pick a reason."),
   details: z

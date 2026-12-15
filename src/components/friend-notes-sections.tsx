@@ -1,0 +1,126 @@
+import Link from "next/link";
+import { answerBuddyReadAction } from "@/app/(app)/books/friend-note-actions";
+import { FriendNoteItem, RecommendationCard, WaitingNoteRow } from "@/components/friend-notes";
+import { BookCover } from "@/components/ui/book-cover";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { SectionCard } from "@/components/ui/section-card";
+import { MORE_ICON, MoreRow } from "@/app/(app)/books/[bookId]/more-list";
+import { buddySummary, friendsRowValue, type BuddyRead } from "@/domain/friend-notes";
+import type { BookFriendNotes, FriendInbox } from "@/lib/friend-notes";
+
+/** One buddy read as a row: the book, who it's with, and Join / Open. */
+export function BuddyReadRow({ read, viewerId, showBook = true }: { read: BuddyRead; viewerId: string; showBook?: boolean }) {
+  const me = read.members.find((m) => m.id === viewerId);
+  return (
+    <li className="flex items-center gap-3 py-3">
+      {showBook && (
+        <Link href={`/buddy-reads/${read.id}`} className="shrink-0" tabIndex={-1} aria-hidden>
+          <BookCover title={read.book.title} authors={read.book.authors} src={read.book.cover_url} className="w-10" />
+        </Link>
+      )}
+      <Link href={`/buddy-reads/${read.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
+        <span className="truncate text-sm font-semibold text-ink">{showBook ? read.book.title : "Buddy read"}</span>
+        <span className="truncate text-xs text-ink-muted">
+          {buddySummary(read, viewerId)}
+          {read.my_status === "joined" && me?.percent != null ? ` · you're at ${Math.round(me.percent)}%` : ""}
+        </span>
+      </Link>
+      {read.my_status === "invited" ? (
+        <span className="flex shrink-0 gap-1">
+          <form action={answerBuddyReadAction}>
+            <input type="hidden" name="id" value={read.id} />
+            <input type="hidden" name="join" value="true" />
+            <Button type="submit" size="sm">
+              Join
+            </Button>
+          </form>
+          <form action={answerBuddyReadAction}>
+            <input type="hidden" name="id" value={read.id} />
+            <input type="hidden" name="join" value="false" />
+            <Button type="submit" size="sm" variant="ghost">
+              Decline
+            </Button>
+          </form>
+        </span>
+      ) : (
+        <ButtonLink href={`/buddy-reads/${read.id}`} size="sm" variant="secondary">
+          Open
+        </ButtonLink>
+      )}
+    </li>
+  );
+}
+
+/**
+ * A book's "Friends" row in More: buddy reads of it, what friends sent you about it (notes
+ * past your place stay locked), and what you sent. Always offers "Share with friends".
+ */
+export function BookFriendsRow({ bookId, notes, viewerId, filterProfanity }: { bookId: string; notes: BookFriendNotes; viewerId: string; filterProfanity: boolean }) {
+  const empty = notes.received.length + notes.sent.length + notes.waiting.length + notes.buddyReads.length === 0;
+  return (
+    <MoreRow id="friends" icon={MORE_ICON.friends} label="Friends" value={friendsRowValue(notes)}>
+      {empty ? (
+        <p className="text-sm text-ink-muted">Recommend this to a friend, leave them a note that waits at a spot in the book, or read it together.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line">
+          {notes.buddyReads.map((r) => (
+            <BuddyReadRow key={r.id} read={r} viewerId={viewerId} showBook={false} />
+          ))}
+          {notes.waiting.map((w) => (
+            <WaitingNoteRow key={w.id} note={w} />
+          ))}
+          {notes.received.map((n) => (
+            <FriendNoteItem key={n.id} note={n} viewerId={viewerId} filterProfanity={filterProfanity} />
+          ))}
+          {notes.sent.map((n) => (
+            <FriendNoteItem key={n.id} note={n} viewerId={viewerId} filterProfanity={filterProfanity} />
+          ))}
+        </ul>
+      )}
+      <div>
+        <ButtonLink href={`/books/${bookId}/share`} size="sm" variant="secondary">
+          Share with friends
+        </ButtonLink>
+      </div>
+    </MoreRow>
+  );
+}
+
+/** The Friends tab: buddy reads, books friends recommended, and notes waiting or just reached. */
+export function FriendInboxCards({ inbox, viewerId, filterProfanity }: { inbox: FriendInbox; viewerId: string; filterProfanity: boolean }) {
+  const notes = inbox.waiting.length + inbox.reached.length;
+  return (
+    <>
+      {inbox.buddyReads.length > 0 && (
+        <SectionCard id="buddy-reads" title="Buddy reads">
+          <ul className="flex flex-col divide-y divide-line">
+            {inbox.buddyReads.map((r) => (
+              <BuddyReadRow key={r.id} read={r} viewerId={viewerId} />
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+      {inbox.recommendations.length > 0 && (
+        <SectionCard id="recommended" title="Recommended to you">
+          <ul className="flex flex-col divide-y divide-line">
+            {inbox.recommendations.map((n) => (
+              <RecommendationCard key={n.id} note={n} filterProfanity={filterProfanity} />
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+      {notes > 0 && (
+        <SectionCard id="notes" title="Notes from friends">
+          <ul className="flex flex-col divide-y divide-line">
+            {inbox.reached.map((n) => (
+              <FriendNoteItem key={n.id} note={n} viewerId={viewerId} filterProfanity={filterProfanity} showBook />
+            ))}
+            {inbox.waiting.map((w) => (
+              <WaitingNoteRow key={w.id} note={w} showBook />
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+    </>
+  );
+}

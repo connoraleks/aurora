@@ -1348,7 +1348,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
 
 export interface ReportRow {
   id: string;
-  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook";
+  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note";
   subject_id: string;
   reason: string;
   details: string | null;
@@ -1385,7 +1385,7 @@ export async function getClubReports(clubId: string): Promise<{ reports: ReportR
 
 export interface OperatorReport {
   id: string;
-  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook";
+  subject_type: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note";
   subject_id: string;
   reason: string;
   details: string | null;

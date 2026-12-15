@@ -22,7 +22,7 @@ export function ReportButton({
   subjectId,
   label = "Report",
 }: {
-  subjectType: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook";
+  subjectType: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note";
   subjectId: string;
   label?: string;
 }) {

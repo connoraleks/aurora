@@ -78,6 +78,7 @@ export const SCREENS = [
   "Club wishlists",
   "Friends",
   "League",
+  "Buddy read",
   "People",
   "Profile",
   "Customize page",
@@ -330,6 +331,8 @@ export function screenName(pathname: string): ScreenName {
       return "Club";
     case "friends":
       return second === "league" ? "League" : "Friends";
+    case "buddy-reads":
+      return second ? "Buddy read" : "Friends";
     case "people":
       return second ? "Profile" : "People";
     case "profile":
