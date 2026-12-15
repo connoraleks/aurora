@@ -179,6 +179,42 @@ struct CreaseGutter: Equatable {
         leadingWidth = crease.minX - Self.margin - frame.minX
         spacing = crease.width + Self.margin * 2
     }
+
+    /// The part of a measured frame the gutter depends on: x and width, rounded to whole
+    /// points, with y and height dropped. Stored in state, so scrolling and sub-point
+    /// rounding don't rewrite it and re-lay out the page.
+    static func across(_ frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX.rounded(), y: 0, width: frame.width.rounded(), height: 0)
+    }
+}
+
+/// Two columns either side of the crease, at exactly the width offered: the first at
+/// `leadingWidth`, the second filling the rest after `spacing`. Unlike an HStack it never
+/// reports more than the offered width, even when the second column's content is wider, so
+/// the view's position (which the gutter is computed from) can't depend on its content.
+struct CreaseColumnsLayout: Layout {
+    let leadingWidth: CGFloat
+    let spacing: CGFloat
+
+    func trailingWidth(in width: CGFloat) -> CGFloat { max(0, width - leadingWidth - spacing) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? (leadingWidth + spacing + (subviews.dropFirst().first?.sizeThatFits(.unspecified).width ?? 0))
+        let widths = [leadingWidth, trailingWidth(in: width)]
+        let height = zip(subviews, widths)
+            .map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+            .max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = [leadingWidth, trailingWidth(in: bounds.width)]
+        let xs = [bounds.minX, bounds.minX + leadingWidth + spacing]
+        for (index, subview) in subviews.prefix(2).enumerated() {
+            subview.place(at: CGPoint(x: xs[index], y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: widths[index], height: nil))
+        }
+    }
 }
 
 /// The two columns of a wide page (a book page, Friends, Clubs, a profile). Flat, either a
@@ -200,7 +236,11 @@ struct PageColumns<Leading: View, Trailing: View>: View {
     var body: some View {
         Group {
             if let gutter = CreaseGutter(posture, in: frame) {
-                HStack(alignment: .top, spacing: gutter.spacing) {
+                // Always exactly the width offered, whatever the columns hold. An HStack grew
+                // when the second column's content was wider than its share; the page then
+                // re-centred, which moved this view, which moved the gutter, and so on: a
+                // layout loop that froze the app when it was folded (see `CreaseColumnsLayout`).
+                CreaseColumnsLayout(leadingWidth: gutter.leadingWidth, spacing: gutter.spacing) {
                     column(leading, width: gutter.leadingWidth, crease: .init(trailing: true))
                     column(trailing, width: nil, crease: .init(leading: true))
                 }
@@ -220,7 +260,8 @@ struct PageColumns<Leading: View, Trailing: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame = $0 }
+        // Only where it sits across the window: scrolling (its y) changes nothing here.
+        .onGeometryChange(for: CGRect.self, of: { CreaseGutter.across($0.frame(in: .global)) }) { frame = $0 }
     }
 
     private func column(_ content: some View, width: CGFloat?, crease: SideStatusColumn.Sides) -> some View {
@@ -247,7 +288,7 @@ private struct ReadableColumn: ViewModifier {
             .frame(maxWidth: min(width, pane?.width ?? .infinity))
             .environment(\.creaseSides, pane?.sides ?? .init())
             .frame(maxWidth: .infinity, alignment: pane?.alignment ?? .center)
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame = $0 }
+            .onGeometryChange(for: CGRect.self, of: { CreaseGutter.across($0.frame(in: .global)) }) { frame = $0 }
     }
 
     /// The wider of the two panes inside `frame`, when the crease runs through it.
@@ -289,7 +330,7 @@ private struct BeforeCrease: ViewModifier {
             .frame(maxWidth: width ?? .infinity, alignment: .leading)
             .environment(\.creaseSides, width == nil ? .init() : .init(trailing: true))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame = $0 }
+            .onGeometryChange(for: CGRect.self, of: { CreaseGutter.across($0.frame(in: .global)) }) { frame = $0 }
     }
 
     static func width(_ posture: FoldPosture, in frame: CGRect, margin: CGFloat) -> CGFloat? {
