@@ -169,7 +169,11 @@ struct HomeView: View {
         if let list = try? await cl { clubs = list }
         if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
         clubCards = await cards
-        almost = AlmostThereCard.pick(await board)
+        // A failed load gets one more try, then keeps what was showing (as clubs do). It used
+        // to clear the row, so "Almost there" went missing until the next refresh.
+        var achievements = await board
+        if achievements == nil { achievements = await myAchievements() }
+        if let achievements { almost = AlmostThereCard.pick(achievements) }
         await loadLastWeekLeague()
     }
 
@@ -183,9 +187,10 @@ struct HomeView: View {
         lastWeekLeague = try? await api.league(weeksAgo: 1)
     }
 
-    private func myAchievements() async -> [AchievementBoardEntry] {
-        guard let me = try? await api.currentUserId() else { return [] }
-        return (try? await api.achievementBoard(userId: me)) ?? []
+    /// Nil when the load failed, as opposed to an empty board.
+    private func myAchievements() async -> [AchievementBoardEntry]? {
+        guard let me = try? await api.currentUserId() else { return nil }
+        return try? await api.achievementBoard(userId: me)
     }
 
     private var cheersList: some View {
