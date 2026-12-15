@@ -247,6 +247,7 @@ struct ShelfView: View {
                 SeriesStackView(api: api, seriesKey: route.key, kind: kindFilter, layout: layout, localCover: localCover, inApp: isInApp)
             }
             .socialDestinations(api: api)
+            .notificationsDestination(path: $path)
             .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
         }
         .bookActions(bookActions)
@@ -451,7 +452,10 @@ struct ShelfView: View {
             .accessibilityLabel("Add")
             .disabled(isImporting)
         }
-        // Settings from any tab: the same gear as on Home and Social, rightmost.
+        // The bell and the gear on every tab, as on Home and Social: gear rightmost.
+        ToolbarItem(placement: .topBarTrailing) {
+            NotificationBell(inToolbar: true) { path.append(NotificationsRoute()) }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             // The image carries the color: on a toolbar button's own label the tint wins
             // and the gear came out gold beside the ink filter and + buttons.

@@ -26,8 +26,11 @@ struct SocialView: View {
             .navigationTitle("Social")
             // Each half has its own big serif title in its header, as a book's page does.
             .navigationBarTitleDisplayMode(.inline)
-            // Settings from any tab: the same gear as on Home and Library.
+            // The bell and the gear on every tab, as on Home and Library: gear rightmost.
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NotificationBell(inToolbar: true) { path.append(NotificationsRoute()) }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     // The image carries the color, as Library's toolbar buttons do.
                     Button { showsSettings = true } label: {
@@ -37,6 +40,7 @@ struct SocialView: View {
                 }
             }
             .socialDestinations(api: api)
+            .notificationsDestination(path: $path)
             // A duel notification or a "What's new" button: open the league page, which
             // lives under Friends.
             .onChange(of: links.pending, initial: true) { _, route in
