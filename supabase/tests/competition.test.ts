@@ -340,6 +340,8 @@ describe("club quests", () => {
   let eve: string;
   let fay: string;
   let gus: string;
+  let hal: string;
+  let ivy: string;
   let clubId: string;
   let clubBookId: string;
   let meetingId: string;
@@ -348,6 +350,8 @@ describe("club quests", () => {
     eve = await db.createUser("comp-eve@example.com");
     fay = await db.createUser("comp-fay@example.com");
     gus = await db.createUser("comp-gus@example.com");
+    hal = await db.createUser("comp-quest-hal@example.com");
+    ivy = await db.createUser("comp-quest-ivy@example.com");
     for (const u of [eve, fay, gus]) {
       shelf[u] = {};
       for (const key of ["club", "long"]) {
@@ -415,6 +419,21 @@ describe("club quests", () => {
         [clubId, clubBookId],
       ),
     );
+    // Two more members who aren't reading it: one only wants to, one gave up after a start.
+    // Neither counts as a reader, so neither holds the club back.
+    const [{ code }] = await db.as(eve, (q) =>
+      q<{ code: string }>("insert into public.club_invites (club_id, max_uses) values ($1, 10) returning code", [clubId]),
+    );
+    for (const u of [hal, ivy]) await db.as(u, (q) => q("select public.redeem_club_invite($1)", [code]));
+    await db.as(hal, (q) => q("insert into public.user_books (book_id, status, format) values ($1, 'want_to_read', 'ebook')", [books.club]));
+    shelf[ivy] = {
+      club: await db.as(ivy, async (q) =>
+        (await q<{ id: string }>("insert into public.user_books (book_id, status, format) values ($1, 'reading', 'ebook') returning id", [books.club]))[0].id,
+      ),
+    };
+    await log(ivy, "club", 12);
+    await db.as(ivy, (q) => q("update public.user_books set status = 'did_not_finish' where id = $1", [shelf[ivy].club]));
+
     await log(fay, "club", 50);
     let half = (await quests(eve, clubId)).find((r) => r.kind === "halfway")!;
     expect(half.participants).toBe(3);
@@ -432,6 +451,10 @@ describe("club quests", () => {
     half = (await quests(fay, clubId)).find((r) => r.id === half.id)!;
     expect(half.completed_at).not.toBeNull();
     expect(half.helped).toBe(true);
+    // Only the three who read it are credited.
+    const credited = await db.admin<{ user_id: string }>("select user_id from public.club_quest_members where quest_id = $1", [half.id]);
+    expect(credited.map((c) => c.user_id).sort()).toEqual([eve, fay, gus].sort());
+    expect((await quests(hal, clubId)).find((r) => r.id === half.id)!.helped).toBe(false);
   });
 
   it("a quest that wasn't reached goes away without a word", async () => {
@@ -451,7 +474,7 @@ describe("club quests", () => {
       q("insert into public.user_settings (user_id, shelf_visibility) values ($1, 'only_me') on conflict (user_id) do update set shelf_visibility = 'only_me'", [fay]),
     );
     const [{ n }] = await db.admin<{ n: string }>("select count(*) as n from app.quest_members($1)", [clubId]);
-    expect(Number(n)).toBe(2);
+    expect(Number(n)).toBe(4);
     await db.as(fay, (q) => q("update public.user_settings set shelf_visibility = 'friends_and_clubs' where user_id = $1", [fay]));
   });
 

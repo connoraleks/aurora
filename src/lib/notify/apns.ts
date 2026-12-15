@@ -52,14 +52,26 @@ export interface PushMessage {
   data: Record<string, string>;
 }
 
-export type PushResult = "sent" | "gone" | "failed";
+/**
+ * "gone": the phone no longer takes our pushes (its token is removed). "failed": may work
+ * later (APNs down, busy, slow, or our key refused), so it is tried again. "rejected": APNs
+ * will never take this message, so it isn't.
+ */
+export type PushResult = "sent" | "gone" | "failed" | "rejected";
 
 const HOSTS = { production: "https://api.push.apple.com", sandbox: "https://api.sandbox.push.apple.com" } as const;
 
-/** Sends a batch over one HTTP/2 connection per environment. Returns a result per token. */
-export async function sendPushes(cfg: ApnsConfig, messages: PushMessage[]): Promise<Map<string, PushResult>> {
-  const results = new Map<string, PushResult>();
-  if (messages.length === 0) return results;
+/** Whether a refused push is worth another try: nothing came back, APNs is busy or down, or our key was refused. */
+export function pushFailure(status: number): Extract<PushResult, "failed" | "rejected"> {
+  return status === 0 || status === 403 || status === 429 || status >= 500 ? "failed" : "rejected";
+}
+
+/**
+ * Sends a batch over one HTTP/2 connection per environment. Returns a result per message, in
+ * the order given (one phone can be sent several notifications in a batch).
+ */
+export async function sendPushes(cfg: ApnsConfig, messages: PushMessage[]): Promise<PushResult[]> {
+  if (messages.length === 0) return [];
   const jwt = apnsJwt(cfg);
   const sessions = new Map<string, ClientHttp2Session>();
 
@@ -114,22 +126,25 @@ export async function sendPushes(cfg: ApnsConfig, messages: PushMessage[]): Prom
       req.on("end", () => {
         if (status === 200) return resolve("sent");
         // 410 Unregistered, or a token from the other environment / another app.
-        const reason = body ? (JSON.parse(body) as { reason?: string }).reason : undefined;
+        let reason: string | undefined;
+        try {
+          reason = body ? (JSON.parse(body) as { reason?: string }).reason : undefined;
+        } catch {
+          reason = undefined;
+        }
         if (status === 410 || reason === "BadDeviceToken" || reason === "Unregistered" || reason === "DeviceTokenNotForTopic") {
           return resolve("gone");
         }
         console.error("apns rejected", status, reason);
-        resolve("failed");
+        resolve(pushFailure(status));
       });
       req.on("error", () => resolve("failed"));
       req.end(payload);
     });
 
   try {
-    const settled = await Promise.all(messages.map(async (m) => [m.token, await one(m)] as const));
-    for (const [token, result] of settled) results.set(token, result);
+    return await Promise.all(messages.map(one));
   } finally {
     for (const s of sessions.values()) s.close();
   }
-  return results;
 }

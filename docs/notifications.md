@@ -12,7 +12,7 @@ recipient into `notifications`:
 | `reply` | the author of the comment replied to (if they can read the reply) | Replies to you |
 | `discussion` | club members who can read the new post (anchor at or behind their position) | Club discussions |
 | `meeting_new`, `meeting_changed`, `meeting_cancelled` | club members | Meetings |
-| `meeting_reminder` | members who didn't say "can't go", once, within a day of the meeting | Meetings |
+| `meeting_reminder` | members who didn't say "can't go", once, within a day of the meeting, and not until six hours after they last heard about it (`meetings.announced_at`: made, or its time or place changed), so a meeting made for tonight isn't followed by a reminder within the hour | Meetings |
 | `round_nominating`, `round_voting`, `poll`, `club_read` | club members | Club news |
 | `member_joined` | club owner and admins | Club news |
 | `friend_request`, `friend_accepted` | the other person | Friends |
@@ -20,7 +20,9 @@ recipient into `notifications`:
 | `cheer` | whoever was cheered | Cheers |
 
 Rules: never yourself, never across a block, never a comment past your position (spoilers).
-Deleting or hiding a comment removes its words from notifications. Posts in the same
+Deleting or hiding a comment removes its words from notifications. Editing one updates the
+words for everyone who can read it; if the edit moves it later in the book, people who haven't
+read that far lose it as if it had been removed. Posts in the same
 discussion, cheers and new members fold into one unread row (`group_key`), which is pushed
 and emailed only once until it's read.
 
@@ -51,6 +53,16 @@ service role) and sends:
 It runs when the database wakes it (pg_net, right after rows are written) and once a day as a
 sweep (pg_cron job `aurora-notification-sweep`), which also queues meeting reminders and
 clears out old notifications. pg_cron queues reminders hourly too.
+
+A push or email that fails for a reason that may pass (APNs or Resend down, busy, slow, or
+refusing our key) is tried again: the sender hands back what is still owed
+(`retry_notification_deliveries`: the email, and the phones that got no push), kept in
+`app.notification_retries`, and that part alone is offered again after 5 minutes, then 30
+minutes, then 3 hours, then given up. What arrived is never sent twice, a retry is dropped
+once the reader has seen the notification in the app, and a message the service will never
+accept (a bad address, a payload it rejects) isn't retried. pg_cron job
+`aurora-notification-retry` checks every 10 minutes and wakes the sender only when something
+is waiting, which also picks up a notification whose first wake-up was lost.
 
 The endpoint only answers callers with the jobs' secret (`src/lib/job-auth.ts`), sent as
 `Authorization: Bearer …`. The database makes that secret itself (`app.config`, key

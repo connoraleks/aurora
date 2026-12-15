@@ -175,6 +175,12 @@ describe("meetings", () => {
   it("reminds people once, skipping those who can't come", async () => {
     await db.as(behind, (q) => q("insert into public.meeting_rsvps (meeting_id, response) values ($1, 'not_going')", [meetingId]));
     await expect(db.as(ahead, (q) => q("select public.queue_meeting_reminders()"))).rejects.toThrow();
+    // Members were told about the move a moment ago: no reminder on top of that yet.
+    const [early] = await db.admin<{ n: number }>("select public.queue_meeting_reminders() as n");
+    expect(early.n).toBe(0);
+    expect(await mine(ahead, "meeting_reminder")).toHaveLength(0);
+    // Six hours on.
+    await db.admin("update public.meetings set announced_at = now() - interval '6 hours 1 minute' where id = $1", [meetingId]);
     const [first] = await db.admin<{ n: number }>("select public.queue_meeting_reminders() as n");
     expect(first.n).toBe(2);
     const [again] = await db.admin<{ n: number }>("select public.queue_meeting_reminders() as n");
@@ -183,9 +189,33 @@ describe("meetings", () => {
     expect(await mine(behind, "meeting_reminder")).toHaveLength(0);
   });
 
+  it("doesn't follow a meeting made for tonight with a reminder straight away", async () => {
+    const tonight = await db.as(owner, async (q) =>
+      (await q<{ id: string }>("insert into public.meetings (club_id, title, starts_at, timezone) values ($1, 'Tonight', now() + interval '8 hours', 'UTC') returning id", [clubId]))[0].id,
+    );
+    const reminders = () =>
+      db.admin<{ user_id: string }>("select user_id from public.notifications where kind = 'meeting_reminder' and subject_id = $1", [tonight]);
+    expect((await mine(ahead, "meeting_new")).some((n) => n.data.title === "Tonight")).toBe(true);
+    await db.admin("select public.queue_meeting_reminders()");
+    expect(await reminders()).toHaveLength(0);
+
+    // Whoever runs the club can't backdate the notice to get a second one out early.
+    await db.as(owner, (q) => q("update public.meetings set announced_at = now() - interval '1 day', notes = 'rooftop' where id = $1", [tonight]));
+    await db.admin("select public.queue_meeting_reminders()");
+    expect(await reminders()).toHaveLength(0);
+
+    // Six hours later, two hours before it starts, the reminder goes out, once.
+    await db.admin("update public.meetings set announced_at = now() - interval '6 hours 1 minute' where id = $1", [tonight]);
+    await db.admin("select public.queue_meeting_reminders()");
+    expect(await reminders()).toHaveLength(3);
+    await db.admin("select public.queue_meeting_reminders()");
+    expect(await reminders()).toHaveLength(3);
+    await db.as(owner, (q) => q("delete from public.meetings where id = $1", [tonight]));
+  });
+
   it("says when an upcoming meeting is cancelled", async () => {
     await db.as(owner, (q) => q("delete from public.meetings where id = $1", [meetingId]));
-    expect((await mine(ahead, "meeting_cancelled"))[0].data.title).toBe("Wrap-up");
+    expect((await mine(ahead, "meeting_cancelled")).some((n) => n.data.title === "Wrap-up")).toBe(true);
   });
 });
 
@@ -238,6 +268,56 @@ describe("delivery", () => {
     expect(await db.admin("select * from public.claim_notification_deliveries(500)")).toHaveLength(0);
   });
 
+  it("offers a failed push or email again, later, with only what is still owed", async () => {
+    type Claim = { notification: Row; retry: { attempts: number; email: boolean; push: string[] } | null };
+    const claim = () => db.asServer((q) => q<Claim>("select * from public.claim_notification_deliveries(500)"));
+    const handBack = (items: unknown[]) =>
+      db.asServer(async (q) => (await q<{ n: number }>("select public.retry_notification_deliveries($1::jsonb) as n", [JSON.stringify(items)]))[0].n);
+    const due = (id: string) => db.admin("update app.notification_retries set retry_at = now() - interval '1 second' where notification_id = $1", [id]);
+
+    const asker = await db.createUser("n-asker@example.com");
+    await db.as(asker, (q) => q("insert into public.friendships (addressee_id) values ($1)", [ahead]));
+    const [first] = await claim();
+    expect(first.notification.kind).toBe("friend_request");
+    expect(first.retry).toBeNull();
+    const id = first.notification.id;
+    const token = "ef".repeat(32);
+
+    // Readers can't hand anything back, nor see what is waiting.
+    await expect(db.as(ahead, (q) => q("select public.retry_notification_deliveries($1::jsonb)", [JSON.stringify([{ id, email: true }])]))).rejects.toThrow();
+    await expect(db.as(ahead, (q) => q("select * from app.notification_retries"))).rejects.toThrow();
+
+    // Nothing owed, or a notification that doesn't exist: nothing is queued.
+    expect(await handBack([{ id, email: false, push: [] }, { id: "00000000-0000-0000-0000-000000000000", email: true }])).toBe(0);
+
+    // The push to one phone failed. Not offered again until five minutes have passed.
+    expect(await handBack([{ id, email: false, push: [token] }])).toBe(1);
+    expect(await claim()).toHaveLength(0);
+    const [wait] = await db.admin<{ minutes: number }>(
+      "select round(extract(epoch from retry_at - now()) / 60)::int as minutes from app.notification_retries where notification_id = $1", [id]);
+    expect(wait.minutes).toBe(5);
+    await due(id);
+    const [second] = await claim();
+    expect(second.notification.id).toBe(id);
+    expect(second.retry).toEqual({ attempts: 1, email: false, push: [token] });
+    expect(await claim()).toHaveLength(0);
+
+    // Fails again, and again: 30 minutes, then 3 hours.
+    expect(await handBack([{ id, email: false, push: [token] }])).toBe(1);
+    await due(id);
+    expect((await claim())[0].retry?.attempts).toBe(2);
+    expect(await handBack([{ id, email: true, push: [] }])).toBe(1);
+    await due(id);
+    expect((await claim())[0].retry).toEqual({ attempts: 3, email: true, push: [] });
+
+    // The fourth failure is the last: it is left alone.
+    expect(await handBack([{ id, email: true, push: [] }])).toBe(0);
+    await due(id);
+    expect(await claim()).toHaveLength(0);
+    const [row] = await db.admin<{ delivered_at: string | null }>("select delivered_at from public.notifications where id = $1", [id]);
+    expect(row.delivered_at).not.toBeNull();
+  });
+
   it("moves a phone's token to whoever signs in on it", async () => {
     const token = "ab".repeat(32);
     await db.as(ahead, (q) => q("select public.register_push_device($1, 'sandbox', '1.0')", [token]));
@@ -278,5 +358,60 @@ describe("limits on repeats", () => {
       db.as(owner, (q) => q("insert into public.meetings (club_id, title, starts_at, timezone) values ($1, 'Bad', $2, $3)", [clubId, startsAt, zone]));
     await expect(insert("infinity", "UTC")).rejects.toThrow();
     await expect(insert("2026-03-01T18:00:00Z", "Mars/Olympus")).rejects.toThrow(/time zone/);
+  });
+});
+
+describe("edited comments", () => {
+  const post = (body: string, anchor: number) =>
+    db.as(owner, async (q) =>
+      (await q<{ id: string }>("insert into public.comments (club_book_id, body, anchor_percent) values ($1, $2, $3) returning id", [clubBookId, body, anchor]))[0].id,
+    );
+  const about = (user: string, commentId: string) =>
+    db.admin<Row>("select * from public.notifications where user_id = $1 and data ->> 'comment_id' = $2", [user, commentId]);
+  const unreadDiscussion = (user: string) =>
+    db.admin<Row>("select * from public.notifications where user_id = $1 and kind = 'discussion' and read_at is null", [user]);
+
+  it("gives everyone who can read it the new words", async () => {
+    // An earlier test left the owner blocking Bo.
+    await db.admin("delete from public.blocks");
+    await db.admin("update public.notifications set read_at = now() where read_at is null");
+    const id = await post("Teh statues", 5);
+    expect((await about(behind, id))[0].data.snippet).toBe("Teh statues");
+    await db.as(owner, (q) => q("update public.comments set body = 'The statues' where id = $1", [id]));
+    expect((await about(behind, id))[0].data.snippet).toBe("The statues");
+    expect((await about(ahead, id))[0].data.snippet).toBe("The statues");
+  });
+
+  it("takes a comment moved later in the book away from people who haven't read that far", async () => {
+    await db.admin("update public.notifications set read_at = now() where read_at is null");
+    // Ada has read to 80%, Bo to 10%.
+    const id = await post("Something odd about the tides", 5);
+    expect(await about(ahead, id)).toHaveLength(1);
+    expect(await about(behind, id)).toHaveLength(1);
+
+    await db.as(owner, (q) => q("update public.comments set body = 'The tides give away who the Other is', anchor_percent = 50 where id = $1", [id]));
+    // Ada can still read it, where it is now.
+    const [kept] = await about(ahead, id);
+    expect(kept.data.snippet).toBe("The tides give away who the Other is");
+    expect(kept.data.anchor_percent).toBe(50);
+    // Bo can't: his notification was about this comment alone, so it goes.
+    expect(await about(behind, id)).toHaveLength(0);
+    expect(await unreadDiscussion(behind)).toHaveLength(0);
+    expect(JSON.stringify(await mine(behind))).not.toContain("who the Other is");
+  });
+
+  it("keeps a folded notification but drops the words nobody there may read yet", async () => {
+    await db.admin("update public.notifications set read_at = now() where read_at is null");
+    await post("First impressions", 5);
+    const id = await post("A small thing", 5);
+    expect((await unreadDiscussion(behind))[0].data.count).toBe(2);
+
+    await db.as(owner, (q) => q("update public.comments set body = 'A small thing: the ending is a trick', anchor_percent = 95 where id = $1", [id]));
+    for (const user of [ahead, behind]) {
+      const [n] = await unreadDiscussion(user);
+      expect(n.data.count).toBe(2);
+      expect(n.data.snippet).toBeUndefined();
+      expect(n.data.comment_id).toBeUndefined();
+    }
   });
 });

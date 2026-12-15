@@ -3,7 +3,7 @@ import "server-only";
 import { describeNotification, notifyPrefs, wants, type NotificationRow } from "@/domain/notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { apnsConfig, sendPushes, type PushMessage } from "./apns";
-import { emailConfigured, sendEmail } from "./email";
+import { emailConfigured, sendEmail, type EmailResult } from "./email";
 
 interface Claimed {
   notification: NotificationRow & { user_id: string; group_key: string | null };
@@ -12,6 +12,15 @@ interface Claimed {
   filter_profanity: boolean;
   unread: number;
   devices: { token: string; environment: "sandbox" | "production" }[];
+  /** Null the first time. On a later try: what is still owed after a failed send. */
+  retry?: { attempts: number; email: boolean; push: string[] } | null;
+}
+
+/** What one notification is still owed after a try: its email, and the phones that got no push. */
+interface Owed {
+  id: string;
+  email: boolean;
+  push: string[];
 }
 
 export interface DeliveryReport {
@@ -19,6 +28,8 @@ export interface DeliveryReport {
   claimed: number;
   pushed: number;
   emailed: number;
+  /** Notifications with a failed push or email that will be tried again. */
+  retrying: number;
   reminders?: number;
 }
 
@@ -27,13 +38,15 @@ const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || "https://bookworms.li
 /**
  * Send push and email for notifications nobody has delivered yet. Safe to call any number of
  * times at once: each notification is claimed by exactly one caller.
+ * A push or email that fails for a reason that may pass is handed back to the database, which
+ * offers just that part again later (5 minutes, 30 minutes, 3 hours, then it gives up).
  * With `sweep`, also queues meeting reminders and clears out old notifications first.
  */
 export async function deliverPending({ sweep = false } = {}): Promise<DeliveryReport> {
   const admin = createAdminClient();
-  if (!admin) return { configured: false, claimed: 0, pushed: 0, emailed: 0 };
+  if (!admin) return { configured: false, claimed: 0, pushed: 0, emailed: 0, retrying: 0 };
 
-  const report: DeliveryReport = { configured: true, claimed: 0, pushed: 0, emailed: 0 };
+  const report: DeliveryReport = { configured: true, claimed: 0, pushed: 0, emailed: 0, retrying: 0 };
   if (sweep) {
     const { data } = await admin.rpc("queue_meeting_reminders");
     report.reminders = typeof data === "number" ? data : 0;
@@ -55,12 +68,17 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
     report.claimed += rows.length;
 
     const pushes: PushMessage[] = [];
-    const emails: Promise<boolean>[] = [];
+    // The notification each push belongs to, in the same order.
+    const pushOf: string[] = [];
+    const emails: { id: string; sent: Promise<EmailResult> }[] = [];
     for (const row of rows) {
       const n = row.notification;
+      const retry = row.retry ?? null;
+      // They've seen it in the app since the first try: a late push or email is only noise.
+      if (retry && n.read_at) continue;
       const prefs = notifyPrefs(row.settings?.notify);
-      // The batch is already marked delivered: one row that can't be described must not
-      // stop everyone else's pushes and emails.
+      // The batch is already claimed: one row that can't be described must not stop
+      // everyone else's pushes and emails.
       let text: ReturnType<typeof describeNotification>;
       try {
         text = describeNotification(n, { timeZone: row.settings?.time_zone, filterProfanity: row.filter_profanity });
@@ -70,6 +88,8 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
       }
       if (apns && wants(prefs, n.kind, "push")) {
         for (const device of row.devices) {
+          if (retry && !retry.push.includes(device.token)) continue;
+          pushOf.push(n.id);
           pushes.push({
             token: device.token,
             environment: device.environment,
@@ -81,26 +101,45 @@ export async function deliverPending({ sweep = false } = {}): Promise<DeliveryRe
           });
         }
       }
-      if (canEmail && row.email && wants(prefs, n.kind, "email")) {
-        emails.push(
-          sendEmail({ to: row.email, title: text.title, body: text.body, url: `${site}${text.href}`, settingsUrl: `${site}/settings#notifications` }),
-        );
+      if (canEmail && row.email && wants(prefs, n.kind, "email") && (!retry || retry.email)) {
+        emails.push({
+          id: n.id,
+          sent: sendEmail({ to: row.email, title: text.title, body: text.body, url: `${site}${text.href}`, settingsUrl: `${site}/settings#notifications` }),
+        });
       }
     }
 
     const [pushResults, emailResults] = await Promise.all([
-      apns ? sendPushes(apns, pushes) : Promise.resolve(new Map()),
-      Promise.all(emails),
+      apns ? sendPushes(apns, pushes) : Promise.resolve([]),
+      Promise.all(emails.map((e) => e.sent)),
     ]);
-    report.emailed += emailResults.filter(Boolean).length;
-    const gone: string[] = [];
-    for (const [token, result] of pushResults) {
+
+    const owed = new Map<string, Owed>();
+    const owe = (id: string) => {
+      let o = owed.get(id);
+      if (!o) owed.set(id, (o = { id, email: false, push: [] }));
+      return o;
+    };
+    const gone = new Set<string>();
+    pushResults.forEach((result, i) => {
       if (result === "sent") report.pushed++;
-      if (result === "gone") gone.push(token);
+      else if (result === "gone") gone.add(pushes[i].token);
+      else if (result === "failed") owe(pushOf[i]).push.push(pushes[i].token);
+    });
+    emailResults.forEach((result, i) => {
+      if (result === "sent") report.emailed++;
+      else if (result === "failed") owe(emails[i].id).email = true;
+    });
+
+    if (owed.size > 0) {
+      const { data: requeued, error: retryError } = await admin.rpc("retry_notification_deliveries", { p_items: [...owed.values()] });
+      if (retryError) console.error("couldn't queue notification retries", retryError.message);
+      else report.retrying += typeof requeued === "number" ? requeued : 0;
     }
     // In small batches: the tokens go in the request URL.
-    for (let i = 0; i < gone.length; i += 50) {
-      const { error: pruneError } = await admin.from("push_devices").delete().in("token", gone.slice(i, i + 50));
+    const goneTokens = [...gone];
+    for (let i = 0; i < goneTokens.length; i += 50) {
+      const { error: pruneError } = await admin.from("push_devices").delete().in("token", goneTokens.slice(i, i + 50));
       if (pruneError) console.warn("couldn't remove expired push devices", pruneError.message);
     }
     if (rows.length < 200) break;
