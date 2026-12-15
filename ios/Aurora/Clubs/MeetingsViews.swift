@@ -9,7 +9,20 @@ enum MeetingTime {
         f.locale = Locale(identifier: "en_US")
         f.timeZone = zone
         f.dateFormat = "EEE, MMM d, h:mm a zzz"
-        return f.string(from: date)
+        // Keep "Jan 4" and "7:00 PM EST" whole when the line wraps ("7:00" / "PM EST" read badly).
+        return MeetingTime.keepTogether(f.string(from: date))
+    }
+
+    /// No-break spaces inside the day ("Jan 4") and the time ("7:00 PM EST"); the line may
+    /// still break after each comma.
+    static func keepTogether(_ text: String) -> String {
+        text.split(separator: ",", omittingEmptySubsequences: false)
+            .map { part in
+                let trimmed = part.drop { $0 == " " }
+                let lead = part.count - trimmed.count
+                return String(repeating: " ", count: lead) + trimmed.replacingOccurrences(of: " ", with: "\u{00A0}")
+            }
+            .joined(separator: ",")
     }
 }
 

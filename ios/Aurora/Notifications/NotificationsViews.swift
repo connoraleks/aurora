@@ -163,7 +163,10 @@ struct PushPromptCard: View {
                         .buttonStyle(.pillSecondary)
                 }
             }
-            .glassPanel(padding: 16)
+            // Full width with the usual padding, like New for you right under it; it used to
+            // hug its text, so on a wide screen it was narrower than the card below.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel()
         }
     }
 }
