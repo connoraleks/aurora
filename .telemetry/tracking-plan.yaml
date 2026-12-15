@@ -1,0 +1,280 @@
+meta:
+  product: "Book Worms"
+  version: "1.0.0"
+  created: 2026-12-15
+  updated: 2026-12-15
+  owner: "Connor"
+  status: proposed   # becomes "approved" when Connor OKs it
+  destinations: [telemetrydeck]
+  platforms: [web, ios]
+  naming: "Object.action (UpperCamel object, lowercase past-tense action); properties Object.attribute; shared context BookWorms.attribute. Unchanged from today: it matches TelemetryDeck's own naming guide and there is no data worth migrating."
+  pii_policy: none
+  internal_user_policy: >
+    Debug builds and preview deploys send test-mode signals (as today). The App Review demo
+    account never sends. TestFlight and App Store are told apart by BookWorms.channel.
+    Connor counts as a real reader.
+  volume_budget: >
+    TelemetryDeck's free plan is 50,000 signals a month for this account; past it the namespace
+    stops accepting data. Screen views are capped at one per screen per device per day, which
+    puts a typical reader at roughly 9 signals a day (estimate), so the free plan lasts to about
+    180 daily readers. Today's "every screen open" design would reach the cap near 40.
+  rules:
+    - Never a name, email, username, title, author, club name, id, URL, search text or anything typed.
+    - Every property value comes from a fixed list written in code. No free text, no raw numbers.
+    - Nothing is sent while signed out, or when the reader has switched usage stats off.
+    - If the database already records it exactly (votes, RSVPs, reviews, imports, quotes, Discover answers), it gets no signal.
+    - One name list for both platforms; a test fails when the website and the iPhone app drift apart.
+
+questions:
+  - id: Q1
+    ask: "Do new people get going?"
+    answered_by: "Funnel: Screen.viewed(Welcome) -> Onboarding.finished -> Book.added -> Progress.logged -> Club.joined or Friend.requested, split by BookWorms.accountAge and platform"
+    decides: "Whether onboarding / first-run is one of the flows to redesign"
+  - id: Q2
+    ask: "Do they come back, and on which platform?"
+    answered_by: "Weekly readers and week-1 / week-4 retention from any signal, split by BookWorms.platform and BookWorms.channel"
+    decides: "Whether effort goes to keeping readers or to finding them; web vs iPhone priority"
+  - id: Q3
+    ask: "How do people actually track their reading?"
+    answered_by: "Progress.logged by Progress.format x Progress.mode x Progress.via; Reader.opened by Reader.kind against manual logs"
+    decides: "Reader vs logging investment; audiobook player priority; which logger entry point to polish"
+  - id: Q4
+    ask: "Do clubs and friends come alive?"
+    answered_by: "Club.joined by Club.via, Discussion.posted, Friend.requested, plus reach of the club sub-screens"
+    decides: "Which club tools to simplify or hide; which social ideas to build next"
+  - id: Q5
+    ask: "Which features earn their place?"
+    answered_by: "Screen.viewed reach (share of weekly readers who open each screen at least once), Store.opened"
+    decides: "What to promote, simplify or retire (Discover, Import, Stats, League, Quotes, Story So Far, Get a copy)"
+  - id: Q6
+    ask: "Where do people get stuck?"
+    answered_by: "Error.shown and Search.noResults by screen, funnel drop-offs from Q1, Feedback.sent, read next to the feedback inbox"
+    decides: "The 2-3 flows for the designer decision after 4-6 weeks"
+  - id: Q7
+    ask: "What are they holding?"
+    answered_by: "BookWorms.layout, BookWorms.theme, text size and device model on every signal"
+    decides: "How much Duo-unfolded, iPad and large-text work matters"
+
+entities:
+  user:
+    id_property: clientUser
+    id_format: "sha256('bookworms-usage-v1:<account uuid>') - unchanged"
+    traits: []   # TelemetryDeck has no profiles; segmentation uses the context properties below
+
+groups: []   # No group hierarchy: user-level tracking only (clubs are social groups, not accounts)
+
+context:   # sent on every signal, both platforms unless noted
+  - name: BookWorms.platform
+    type: string
+    enum: [web, ios]
+    required: true
+  - name: BookWorms.channel
+    type: string
+    enum: [web, app store, testflight]
+    required: true
+  - name: TelemetryDeck.AppInfo.version
+    type: string
+    required: true
+    notes: "web sends the package version (missing today)"
+  - name: TelemetryDeck.AppInfo.buildNumber
+    type: string
+    required: false
+    notes: "iPhone only"
+  - name: BookWorms.layout
+    type: string
+    enum: [phone, folded, unfolded, tablet, desktop]
+    required: true
+    notes: "web: from window width; iPhone: from size class and fold state"
+  - name: BookWorms.theme
+    type: string
+    enum: [night, paper]
+    required: true
+  - name: BookWorms.accountAge
+    type: string
+    enum: [first day, first week, first month, older]
+    required: true
+    notes: "bucket, never the date"
+  - name: TelemetryDeck.Device.modelName
+    type: string
+    required: false
+    notes: "iPhone only"
+  - name: TelemetryDeck.Device.systemVersion
+    type: string
+    required: false
+    notes: "iPhone only (sent today)"
+  - name: TelemetryDeck.Accessibility.preferredContentSizeCategory
+    type: string
+    required: false
+    notes: "iPhone only"
+
+events:
+  # -- Lifecycle --
+  - name: Screen.viewed
+    category: navigation
+    description: "A reader opened a screen, counted once per screen per device per day"
+    platforms: [web, ios]
+    properties:
+      - name: Screen.name
+        type: string
+        enum: "the shared SCREENS list (one list, both platforms)"
+        required: true
+    expected_frequency: medium
+    answers: [Q1, Q2, Q5]
+
+  - name: Onboarding.finished
+    category: lifecycle
+    description: "A new reader saved their name and username"
+    platforms: [web, ios]
+    properties: []
+    expected_frequency: low
+    answers: [Q1]
+
+  # -- Core value --
+  - name: Book.added
+    category: core_value
+    description: "A book or comic entered the reader's library for the first time (imports excluded)"
+    platforms: [web, ios]
+    properties:
+      - name: Book.status
+        type: string
+        enum: [want_to_read, reading, finished]
+        required: true
+      - name: Book.via
+        type: string
+        enum: [search, book page, discover, club, preview, series, other]
+        required: true
+      - name: Book.kind
+        type: string
+        enum: [book, comic]
+        required: true
+    expected_frequency: medium
+    answers: [Q1, Q5]
+
+  - name: Progress.logged
+    category: core_value
+    description: "A reader logged progress by hand (the reader saving its own place is not counted)"
+    platforms: [web, ios]
+    properties:
+      - name: Progress.format
+        type: string
+        enum: [physical, ebook, audiobook]
+        required: true
+      - name: Progress.mode
+        type: string
+        enum: [page, percent, chapter, left, time, finished]
+        required: true
+      - name: Progress.via
+        type: string
+        enum: [home, book page, club, screenshot, other]
+        required: true
+      - name: Progress.finished
+        type: boolean
+        required: true
+    expected_frequency: high
+    answers: [Q1, Q3]
+
+  - name: Reader.opened
+    category: core_value
+    description: "A reader opened a book or comic in the iPhone reader"
+    platforms: [ios]
+    properties:
+      - name: Reader.kind
+        type: string
+        enum: [book, comic]
+        required: true
+    expected_frequency: medium
+    answers: [Q3]
+
+  # -- Clubs and friends --
+  - name: Club.joined
+    category: collaboration
+    description: "A reader became a member of a club, including by starting one"
+    platforms: [web, ios]
+    properties:
+      - name: Club.via
+        type: string
+        enum: [invite link, in-app invite, created]
+        required: true
+    expected_frequency: low
+    answers: [Q1, Q4]
+
+  - name: Discussion.posted
+    category: collaboration
+    description: "A reader posted in a club book's discussion"
+    platforms: [web, ios]
+    properties:
+      - name: Discussion.kind
+        type: string
+        enum: [comment, reply]
+        required: true
+    expected_frequency: medium
+    answers: [Q4]
+
+  - name: Friend.requested
+    category: collaboration
+    description: "A reader sent a friend request"
+    platforms: [web, ios]
+    properties: []
+    expected_frequency: low
+    answers: [Q1, Q4]
+
+  # -- Things the database cannot see --
+  - name: Store.opened
+    category: navigation
+    description: "A reader followed a Get a copy link out of the app"
+    platforms: [web, ios]
+    properties:
+      - name: Store.name
+        type: string
+        enum: "the store keys in src/domain/get-a-copy.ts (kindle, audible, libby, ...)"
+        required: true
+    expected_frequency: low
+    answers: [Q5]
+
+  - name: Search.noResults
+    category: friction
+    description: "A book or comic search settled with nothing found (once per search screen visit; the words are never sent)"
+    platforms: [web, ios]
+    properties:
+      - name: Search.kind
+        type: string
+        enum: [book, comic, people]
+        required: true
+    expected_frequency: low
+    answers: [Q6]
+
+  - name: Error.shown
+    category: friction
+    description: "The app showed the reader an error message (the message text is never sent)"
+    platforms: [web, ios]
+    properties:
+      - name: Screen.name
+        type: string
+        enum: "the shared SCREENS list"
+        required: true
+    expected_frequency: low
+    answers: [Q6]
+
+  - name: Feedback.sent
+    category: friction
+    description: "A reader sent feedback from Settings"
+    platforms: [web, ios]
+    properties: []
+    expected_frequency: low
+    answers: [Q6]
+
+not_tracked:
+  database_already_knows: [ratings and reviews, votes and polls, meeting RSVPs, imports, Discover answers, quotes saved, goals, achievements, cheers, invites created]
+  privacy: [book titles, club names, search text, usernames, anything typed]
+  noise: [taps, scrolls, page turns, time on screen, reader settings changes]
+  later_if_needed: [push notification opened, widgets installed, share sheet used, signed-out landing to sign-up]
+
+dashboards:
+  - "Weekly readers by platform and channel (Q2)"
+  - "Activation funnel for new accounts (Q1)"
+  - "Week-1 and week-4 retention (Q2)"
+  - "How progress is logged: format x mode x entry point, reader vs manual (Q3)"
+  - "Screen reach: share of weekly readers opening each screen (Q5)"
+  - "Clubs and friends: joins by route, posts, friend requests (Q4)"
+  - "Trouble spots: errors, empty searches and feedback by screen (Q6)"
+  - "Devices: layout, theme, text size (Q7)"
