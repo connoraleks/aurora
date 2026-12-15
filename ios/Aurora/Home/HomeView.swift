@@ -95,6 +95,11 @@ struct HomeView: View {
                 }
             }
             .onChange(of: shelf.version) { openLinkedBook() }
+            // Reading the cheer notification (New for you, the list, Clear all) clears the cheers
+            // line too, as it does on the server.
+            .onChange(of: notifications.unreadItems.contains { $0.kind == "cheer" }) { had, has in
+                if had && !has { withAnimation(.snappy) { cheers = [] } }
+            }
             .sheet(isPresented: $importingBooks) {
                 ImportBooksView(api: api) { await shelf.refresh() }
             }
@@ -148,6 +153,34 @@ struct HomeView: View {
     }
 
     private var cheersList: some View {
+        HStack(alignment: .top, spacing: 4) {
+            cheerLines.frame(maxWidth: .infinity, alignment: .leading)
+            // Puts the cheers away for good, on the website too; new ones show up again.
+            Button {
+                let cleared = cheers
+                withAnimation(.snappy) { cheers = [] }
+                Task {
+                    do {
+                        try await api.clearMyCheers()
+                        notifications.cheersCleared()
+                    } catch {
+                        withAnimation(.snappy) { cheers = cleared }
+                    }
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.inkFaint)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, -12)
+            .accessibilityLabel("Clear cheers")
+        }
+    }
+
+    private var cheerLines: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(HomeCheers.group(Array(cheers.prefix(3)), subject: cheerSubject), id: \.subject) { group in
                 if let first = group.cheers.first, let from = first.from, let cheer = first.cheer {

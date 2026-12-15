@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
 import { NewForYou } from "@/components/new-for-you";
+import { ClearableCheers } from "@/components/clear-cheers";
 import { getMyNotifications } from "@/lib/notifications";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ReadingGoal } from "@/components/reading-goal";
@@ -109,35 +110,37 @@ export default async function HomePage() {
           </div>
         )}
         {cheers.length > 0 && (
-          <ul aria-label="Cheers for you" className="flex flex-col gap-1 text-sm text-ink-muted">
-            {cheers.slice(0, 3).map((c) => (
-              <li key={c.id}>
-                <span aria-hidden>{CHEER_EMOJI[c.emoji]}</span>{" "}
-                <Link href={`/people/${c.from!.username}`} className="font-semibold text-ink hover:text-accent">
-                  {c.from!.display_name.split(" ")[0]}
-                </Link>{" "}
-                cheered{" "}
-                {c.event?.book ? (
-                  <>
-                    your {c.event.percent >= 100 ? "finish of" : "progress in"}{" "}
-                    <Link href={`/books/${c.event.book.id}`} className="font-medium text-ink hover:text-accent">
-                      {c.event.book.title}
-                    </Link>
-                  </>
-                ) : c.achievement ? (
-                  <>
-                    your{" "}
-                    <Link href={`/people/${profile?.username}`} className="font-medium text-ink hover:text-accent">
-                      {ACHIEVEMENTS[c.achievement.key]?.name ?? "achievement"}
-                    </Link>{" "}
-                    stamp
-                  </>
-                ) : (
-                  "your reading"
-                )}
-              </li>
-            ))}
-          </ul>
+          <ClearableCheers>
+            <ul aria-label="Cheers for you" className="flex flex-col gap-1 text-sm text-ink-muted">
+              {cheers.slice(0, 3).map((c) => (
+                <li key={c.id}>
+                  <span aria-hidden>{CHEER_EMOJI[c.emoji]}</span>{" "}
+                  <Link href={`/people/${c.from!.username}`} className="font-semibold text-ink hover:text-accent">
+                    {c.from!.display_name.split(" ")[0]}
+                  </Link>{" "}
+                  cheered{" "}
+                  {c.event?.book ? (
+                    <>
+                      your {c.event.percent >= 100 ? "finish of" : "progress in"}{" "}
+                      <Link href={`/books/${c.event.book.id}`} className="font-medium text-ink hover:text-accent">
+                        {c.event.book.title}
+                      </Link>
+                    </>
+                  ) : c.achievement ? (
+                    <>
+                      your{" "}
+                      <Link href={`/people/${profile?.username}`} className="font-medium text-ink hover:text-accent">
+                        {ACHIEVEMENTS[c.achievement.key]?.name ?? "achievement"}
+                      </Link>{" "}
+                      stamp
+                    </>
+                  ) : (
+                    "your reading"
+                  )}
+                </li>
+              ))}
+            </ul>
+          </ClearableCheers>
         )}
       </header>
 

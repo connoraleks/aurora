@@ -49,6 +49,12 @@ final class NotificationsModel {
         }
     }
 
+    /// Clearing the cheers on Home marks the cheer notifications read on the server; match it here.
+    func cheersCleared() {
+        markLocally { $0.kind == "cheer" }
+        Task { await refreshBadges() }
+    }
+
     /// Opening a discussion, a club or the friend list marks what's about it read.
     func seen(club: UUID? = nil, clubBook: UUID? = nil, friends: Bool = false) {
         markLocally { n in

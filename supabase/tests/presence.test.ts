@@ -88,6 +88,43 @@ describe("cheers", () => {
     expect(await db.as(stranger, (q) => q("select * from public.cheers"))).toHaveLength(0);
   });
 
+  it("can be cleared off Home by the reader who got them", async () => {
+    const visible = () =>
+      db.as(ana, (q) =>
+        q(
+          `select c.id from public.cheers c left join public.user_settings s on s.user_id = c.to_user
+           where c.to_user = $1 and c.created_at > coalesce(s.cheers_cleared_at, '-infinity')`,
+          [ana],
+        ),
+      );
+    const unreadCheers = () => db.as(ana, (q) => q("select id from public.notifications where kind = 'cheer' and read_at is null"));
+    expect(await visible()).toHaveLength(1);
+    expect(await unreadCheers()).toHaveLength(1);
+
+    await db.as(ana, (q) => q("select public.clear_my_cheers()"));
+    expect(await visible()).toHaveLength(0);
+    expect(await unreadCheers()).toHaveLength(0);
+    await expect(db.as(null, (q) => q("select public.clear_my_cheers()"))).rejects.toThrow();
+    // The helper isn't callable from the app, so nobody clears someone else's.
+    await expect(db.as(ben, (q) => q("select app.clear_cheers_up_to($1, now())", [ana]))).rejects.toThrow();
+  });
+
+  it("clears off Home when the cheer notification is read", async () => {
+    await db.admin("update public.user_settings set cheers_cleared_at = null where user_id = $1", [ana]);
+    await db.as(ben, (q) => q("insert into public.cheers (progress_event_id, emoji) values ($1, 'fire')", [eventId]));
+    const [note] = await db.as(ana, (q) =>
+      q<{ id: string }>("select id from public.notifications where kind = 'cheer' and read_at is null"),
+    );
+    await db.as(ana, (q) => q("select public.mark_notifications_read(array[$1]::uuid[])", [note.id]));
+    const [row] = await db.admin<{ cleared: boolean }>(
+      `select s.cheers_cleared_at >= (select max(created_at) from public.cheers where to_user = $1) as cleared
+       from public.user_settings s where s.user_id = $1`,
+      [ana],
+    );
+    expect(row.cleared).toBe(true);
+    await db.as(ben, (q) => q("delete from public.cheers where emoji = 'fire'"));
+  });
+
   it("can be taken back by the sender only", async () => {
     await db.as(ana, (q) => q("delete from public.cheers"));
     expect(await db.as(ben, (q) => q("select * from public.cheers"))).toHaveLength(1);

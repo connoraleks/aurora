@@ -1241,6 +1241,17 @@ extension AuroraAPI {
     func cheersForMe(days: Int = 14, limit: Int = 12) async throws -> [CheerReceived] {
         let me = try await currentUserId()
         let since = Timestamp.string(Date().addingTimeInterval(-Double(days) * 86_400))
+        struct Cleared: Decodable {
+            let cheersClearedAt: String?
+            enum CodingKeys: String, CodingKey { case cheersClearedAt = "cheers_cleared_at" }
+        }
+        async let cleared: [Cleared] = client
+            .from("user_settings")
+            .select("cheers_cleared_at")
+            .eq("user_id", value: me.uuidString)
+            .limit(1)
+            .execute()
+            .value
         let rows: [CheerReceived] = try await client
             .from("cheers")
             .select("id, emoji, created_at, from:profiles!cheers_from_user_fkey(\(Self.person)), event:progress_events(percent, book:books(id, title)), achievement:user_achievements(key, level)")
@@ -1250,7 +1261,18 @@ extension AuroraAPI {
             .limit(limit)
             .execute()
             .value
-        return rows.filter { $0.from != nil && $0.cheer != nil }
+        // Cheers you cleared (the ✕ on Home, or reading the cheer notification) stay off Home.
+        let clearedAt = ((try? await cleared)?.first?.cheersClearedAt).flatMap(Timestamp.date)
+        return rows.filter { c in
+            guard c.from != nil, c.cheer != nil else { return false }
+            guard let clearedAt else { return true }
+            return (Timestamp.date(c.createdAt) ?? .distantPast) > clearedAt
+        }
+    }
+
+    /// Takes the cheers line off Home (here and on the website) and marks cheer notifications read.
+    func clearMyCheers() async throws {
+        try await client.rpc("clear_my_cheers").execute()
     }
 
     /// Sends a request, or accepts theirs if they already asked.
