@@ -232,26 +232,16 @@ struct DiscoverSection: View {
                 .accessibilityAddTraits(.isHeader)
             // Stays inside the page's margins: no bleed into the Duo's status column.
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(Array(items.enumerated()), id: \.element.key) { i, item in
-                        FeaturedSuggestionCard(
-                            item: item,
-                            eyebrow: items.count > 1 ? "\(i + 1) of \(items.count)" : row.title,
-                            busy: busy.contains(item.key),
-                            added: added.contains(item.key),
-                            rounds: rounds,
-                            onOpen: { open(item) },
-                            onWant: { item.onShelf ? startReading(item) : want(item) },
-                            onRead: { rating = item },
-                            onMoreLike: { moreLike = item },
-                            onSuggest: { suggest(item, to: $0) },
-                            onDismiss: { dismiss(item, as: $0) }
-                        )
-                        .containerRelativeFrame(.horizontal)
-                        .id(item.key)
-                    }
+                // On iOS 17 `scrollPosition(id:)` only follows a lazy stack: with a plain HStack
+                // the page dots stayed on the first card. iOS 18 keeps the plain stack, which
+                // stays the tallest card's height instead of resizing as you page.
+                if #available(iOS 18.0, *) {
+                    HStack(alignment: .top, spacing: 12) { featuredCards(items, row: row) }
+                        .scrollTargetLayout()
+                } else {
+                    LazyHStack(alignment: .top, spacing: 12) { featuredCards(items, row: row) }
+                        .scrollTargetLayout()
                 }
-                .scrollTargetLayout()
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $featuredKey)
@@ -269,6 +259,27 @@ struct DiscoverSection: View {
             if let note = row.note {
                 Text(note).font(.caption).foregroundStyle(Theme.inkFaint)
             }
+        }
+    }
+
+    /// The big cards, one per page of the Picked for you carousel.
+    private func featuredCards(_ items: [Suggestion], row: SuggestionRow) -> some View {
+        ForEach(Array(items.enumerated()), id: \.element.key) { i, item in
+            FeaturedSuggestionCard(
+                item: item,
+                eyebrow: items.count > 1 ? "\(i + 1) of \(items.count)" : row.title,
+                busy: busy.contains(item.key),
+                added: added.contains(item.key),
+                rounds: rounds,
+                onOpen: { open(item) },
+                onWant: { item.onShelf ? startReading(item) : want(item) },
+                onRead: { rating = item },
+                onMoreLike: { moreLike = item },
+                onSuggest: { suggest(item, to: $0) },
+                onDismiss: { dismiss(item, as: $0) }
+            )
+            .containerRelativeFrame(.horizontal)
+            .id(item.key)
         }
     }
 
