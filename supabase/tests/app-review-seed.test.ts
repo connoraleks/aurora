@@ -67,6 +67,23 @@ describe("App Review sample content", () => {
     expect(seen.some((c) => c.author_id === BUDDY)).toBe(true);
     expect(await count("select count(*) as n from public.comments where club_id = $1", [CLUB])).toBe(7);
     expect(await count("select count(*) as n from public.polls where club_id = $1", [CLUB])).toBe(1);
+    const [member] = await db.admin<{ username: string; display_name: string }>(
+      "select username, display_name from public.profiles where id = $1",
+      [BUDDY],
+    );
+    expect(member).toEqual({ username: "maya_reed", display_name: "Maya Reed" });
+    // The owner joined before the sample comments, so Home counts them as new.
+    expect(
+      await count(
+        `select count(*) as n from public.comments c join public.club_memberships m on m.club_id = c.club_id
+         where c.club_id = $1 and m.user_id = $2 and c.author_id <> $2 and c.created_at > m.joined_at`,
+        [CLUB, reviewer],
+      ),
+    ).toBeGreaterThan(0);
+    // Two copies carry chosen art in place of the catalog's plain bindings.
+    expect(
+      await count("select count(*) as n from public.user_books where user_id = $1 and cover_url is not null", [reviewer]),
+    ).toBe(2);
     expect(await count("select count(*) as n from public.meetings where club_id = $1 and starts_at > now()", [CLUB])).toBe(1);
   });
 

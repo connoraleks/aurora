@@ -1,4 +1,4 @@
--- Removes exactly what seed.sql added: Review Buddy and everything of theirs, the App Review
+-- Removes exactly what seed.sql added: Maya Reed and everything of theirs, the App Review
 -- Book Club, and the demo account's sample books, logs, shelf and quotes. Anything the demo
 -- account added by itself stays, and so do the shared catalog rows in public.books. Run by
 -- hand in the Supabase SQL editor; safe to run when nothing is there.
@@ -21,7 +21,7 @@ begin
   -- The club takes its books, comments, meeting, poll and notifications with it.
   delete from public.clubs where id = c_club;
 
-  -- Review Buddy's cheers, friendship, shelf and quotes go with the account.
+  -- Maya Reed's cheers, friendship, shelf and quotes go with the account.
   delete from public.notifications where actor_id = c_buddy;
   delete from auth.users where id = c_buddy;
 

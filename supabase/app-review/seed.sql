@@ -1,7 +1,7 @@
 -- Sample content for the App Review demo account, so a reviewer who signs in sees a lived-in
 -- app without being in anyone's real club: a library across every status, a series, reading
 -- logs, quotes, a shelf of their own, and a club ("App Review Book Club") with a second
--- member, Review Buddy, whose posts they can react to, report and block.
+-- member, Maya Reed, whose posts they can react to, report and block.
 --
 -- Not a migration: it is run by hand, once, in the Supabase SQL editor (it needs a role that
 -- bypasses RLS). It refuses to run twice; cleanup.sql removes exactly what it added. Every
@@ -9,7 +9,7 @@
 -- reviewer can add and open in the iPhone reader.
 --
 -- The demo account is matched by a hash of its sign-in email, so the address isn't written
--- here. Review Buddy can't be signed in to (no password, an address nobody receives, banned
+-- here. Maya Reed can't be signed in to (no password, an address nobody receives, banned
 -- from sign-in) and isn't onboarded, which keeps it out of people search.
 
 begin;
@@ -54,7 +54,7 @@ begin
   end if;
 
   -- -------------------------------------------------------------------------
-  -- Review Buddy. Only the columns this database's auth.users has are written,
+  -- Maya Reed. Only the columns this database's auth.users has are written,
   -- so the same script runs on Supabase and on the test shim.
   -- -------------------------------------------------------------------------
   v_user := jsonb_build_object(
@@ -65,7 +65,7 @@ begin
     'email', c_buddy_email,
     'email_confirmed_at', v_now,
     'raw_app_meta_data', jsonb_build_object('provider', 'email', 'providers', jsonb_build_array('email')),
-    'raw_user_meta_data', jsonb_build_object('username', 'review_buddy', 'full_name', 'Review Buddy'),
+    'raw_user_meta_data', jsonb_build_object('username', 'maya_reed', 'full_name', 'Maya Reed'),
     'created_at', v_now - interval '9 days',
     'updated_at', v_now,
     -- The auth server can't read these as NULL.
@@ -106,7 +106,7 @@ begin
   ) on commit drop;
   insert into _sample_books (key, title, author, work, cover, year, pages) values
     ('dracula',    'Dracula',                           'Bram Stoker',            'OL85892W',   12216503, 1897, 384),
-    ('pride',      'Pride and Prejudice',               'Jane Austen',            'OL66554W',   14348537, 1813, 351),
+    ('pride',      'Pride and Prejudice',               'Jane Austen',            'OL66554W',   14534721, 1813, 351),
     ('frank',      'Frankenstein',                      'Mary Shelley',           'OL450063W',  12356249, 1818, 240),
     ('scarlet',    'A Study in Scarlet',                'Arthur Conan Doyle',     'OL262496W',  13405534, 1887, 162),
     ('sign',       'The Sign of the Four',              'Arthur Conan Doyle',     'OL262438W',  9247987,  1890, 156),
@@ -117,7 +117,7 @@ begin
     ('treasure',   'Treasure Island',                   'Robert Louis Stevenson', 'OL24034W',   13859660, 1883, 248),
     ('eyre',       'Jane Eyre',                         'Charlotte Brontë',       'OL1095427W', 8235363,  1847, 480),
     ('wuthering',  'Wuthering Heights',                 'Emily Brontë',           'OL21177W',   12818862, 1847, 318),
-    ('dorian',     'The Picture of Dorian Gray',        'Oscar Wilde',            'OL8193416W', 14314858, 1890, 246),
+    ('dorian',     'The Picture of Dorian Gray',        'Oscar Wilde',            'OL8193416W', 15156805, 1890, 246),
     ('moby',       'Moby Dick',                         'Herman Melville',        'OL102749W',  10544254, 1851, 450);
 
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_me, 'role', 'authenticated')::text, true);
@@ -330,8 +330,14 @@ begin
   join _sample_books b on b.key = q.key
   where exists (select 1 from public.user_books ub where ub.user_id = v_me and ub.book_id = b.book_id);
 
+  -- Art chosen for these two copies: the catalog's own cover for them is a plain cloth binding.
+  update public.user_books ub
+  set cover_url = 'https://covers.openlibrary.org/b/id/' || b.cover || '-L.jpg'
+  from _sample_books b
+  where b.key in ('pride', 'dorian') and ub.book_id = b.book_id and ub.external_id = c_marker;
+
   -- -------------------------------------------------------------------------
-  -- The club. Set up by the reviewer before Review Buddy joins.
+  -- The club. Set up by the reviewer before Maya Reed joins.
   -- -------------------------------------------------------------------------
   insert into public.clubs (id, name, description, created_by, created_at)
   values (
@@ -339,6 +345,10 @@ begin
     'A sample club for trying Book Worms: one book at a time, comments that stay hidden until you reach them, a vote on what comes next and a meeting to talk it over.',
     v_me, v_now - interval '80 days'
   );
+  -- The owner joined when the club began, so the sample comments count as new on Home.
+  update public.club_memberships
+  set joined_at = v_now - interval '80 days'
+  where club_id = c_club and user_id = v_me;
 
   insert into public.club_books (club_id, book_id, status, start_on, finish_by, added_by, created_at)
   select c_club, b.book_id, 'finished', (v_now - interval '78 days')::date, (v_now - interval '58 days')::date,
@@ -375,7 +385,7 @@ begin
   values (c_buddy, v_me, 'accepted', v_now - interval '79 days', v_now - interval '79 days');
 
   -- -------------------------------------------------------------------------
-  -- Discussion. Review Buddy is further into Dracula than the reviewer, so one
+  -- Discussion. Maya Reed is further into Dracula than the reviewer, so one
   -- of their comments stays hidden until the reviewer reads that far.
   -- -------------------------------------------------------------------------
   perform set_config('request.jwt.claims', jsonb_build_object('sub', c_buddy, 'role', 'authenticated')::text, true);
@@ -420,7 +430,7 @@ begin
     'No spoilers above this line, but chapter 13 changes how I read everything before it.',
     58, 'Chapter 13', v_now - interval '1 day 12 hours');
 
-  -- A cheer for the reviewer's latest log, when their privacy setting lets Review Buddy see it.
+  -- A cheer for the reviewer's latest log, when their privacy setting lets Maya Reed see it.
   begin
     select e.id into v_event
     from public.progress_events e join _sample_books b on b.book_id = e.book_id
