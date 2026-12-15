@@ -1,0 +1,119 @@
+import SwiftUI
+import os
+
+/// How the iPhone Duo is held when its hinge is part-way open, so screens can lay out around
+/// the crease instead of across it.
+/// - `book`: the crease runs top to bottom (held sideways, like an open book). Two columns,
+///   with the gap between them on the crease.
+/// - `laptop`: the crease runs side to side (held upright and propped open). Content on the
+///   top half, controls on the bottom half.
+/// - `flat`: closed, fully open, or a device without a hinge. Nothing changes.
+///
+/// From the hinge APIs in iOS 27.1 (`onHingeChange` and the `.division` reserved region). Older
+/// systems are always `flat`. In DEBUG, `-foldPosture book|laptop|flat` forces one, with the
+/// crease across the middle of the window, for devices and simulators that can't fold.
+enum FoldPosture: Equatable {
+    case flat
+    case book(crease: CGRect)
+    case laptop(crease: CGRect)
+
+    /// The crease in the window's coordinates (global), when part-way open.
+    var crease: CGRect? {
+        switch self {
+        case .flat: nil
+        case .book(let c), .laptop(let c): c
+        }
+    }
+
+    var isBook: Bool { if case .book = self { true } else { false } }
+    var isLaptop: Bool { if case .laptop = self { true } else { false } }
+
+    /// The posture for a crease rect: taller than wide is a book's spine.
+    static func from(crease: CGRect?) -> FoldPosture {
+        guard let crease, !crease.isNull else { return .flat }
+        return crease.height > crease.width ? .book(crease: crease) : .laptop(crease: crease)
+    }
+
+    #if DEBUG
+    /// `-foldPosture book|laptop`: a 24pt crease across the middle of a window this size.
+    static func forced(in size: CGSize) -> FoldPosture? {
+        switch UserDefaults.standard.string(forKey: "foldPosture") {
+        case "book": .book(crease: CGRect(x: size.width / 2 - 12, y: 0, width: 24, height: size.height))
+        case "laptop": .laptop(crease: CGRect(x: 0, y: size.height / 2 - 12, width: size.width, height: 24))
+        case "flat": .flat
+        default: nil
+        }
+    }
+    #endif
+}
+
+private struct FoldPostureKey: EnvironmentKey {
+    static let defaultValue = FoldPosture.flat
+}
+
+extension EnvironmentValues {
+    /// See `FoldPosture`. Set once at the root with `tracksFoldPosture()`.
+    var foldPosture: FoldPosture {
+        get { self[FoldPostureKey.self] }
+        set { self[FoldPostureKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Reads the hinge and puts the posture in the environment for everything below.
+    func tracksFoldPosture() -> some View { modifier(TracksFoldPosture()) }
+}
+
+private struct TracksFoldPosture: ViewModifier {
+    @State private var posture = FoldPosture.flat
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.foldPosture, posture)
+            .background {
+                if #available(iOS 27.1, *) {
+                    HingeReader(posture: $posture)
+                } else {
+                    #if DEBUG
+                    GeometryReader { proxy in
+                        Color.clear.onAppear { posture = FoldPosture.forced(in: proxy.size) ?? .flat }
+                    }
+                    .ignoresSafeArea()
+                    #endif
+                }
+            }
+    }
+}
+
+@available(iOS 27.1, *)
+private struct HingeReader: View {
+    @Binding var posture: FoldPosture
+    @State private var partlyOpen = false
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "aurora", category: "fold")
+
+    var body: some View {
+        GeometryReader { proxy in
+            let crease = proxy.reservedRegions(kind: .division).first(where: \.isActive)?.frame
+            let found = resolve(crease: crease, size: proxy.size)
+            Color.clear
+                .onChange(of: found, initial: true) { _, new in
+                    if new != posture {
+                        Self.log.debug("posture \(String(describing: new), privacy: .public) open=\(partlyOpen) crease=\(String(describing: crease), privacy: .public)")
+                        posture = new
+                    }
+                }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .onHingeChange { _, new in
+            partlyOpen = new.hinge?.status == .partiallyOpen
+        }
+    }
+
+    private func resolve(crease: CGRect?, size: CGSize) -> FoldPosture {
+        #if DEBUG
+        if let forced = FoldPosture.forced(in: size) { return forced }
+        #endif
+        return partlyOpen ? FoldPosture.from(crease: crease) : .flat
+    }
+}
