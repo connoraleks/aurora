@@ -1,6 +1,5 @@
 import PhotosUI
 import SwiftUI
-import Vision
 
 /// Log progress for a book read or listened to outside the app: percent, page, audiobook
 /// time left or listened, or a chapter (with time in it). Audiobook listeners can fill it in
@@ -296,6 +295,11 @@ struct LogProgressSheet: View {
             }
             .disabled(isReadingPhoto)
             if let photoNote { Text(photoNote).font(.footnote).foregroundStyle(Theme.inkMuted) }
+            NavigationLink {
+                AudibleAutoLogView()
+            } label: {
+                Label("Log from Audible automatically", systemImage: "wand.and.sparkles")
+            }
         } footer: {
             Text("A screenshot of the Audible player. It's read on your \(DeviceName.model), not uploaded.")
         }
@@ -313,7 +317,7 @@ struct LogProgressSheet: View {
             photoNote = "Couldn't open that picture."
             return
         }
-        let text = await Self.recognizeText(in: image)
+        let text = await ScreenText.recognize(in: image)
         let r = PlayerScreenshot.read(text, chapters: chapters)
         var parts: [String] = []
         if let t = r.chapterTitle { parts.append(t) }
@@ -355,38 +359,6 @@ struct LogProgressSheet: View {
         } else {
             photoNote = "Couldn't find the chapter or time left. Screenshot the full player screen."
         }
-    }
-
-    /// Text lines top to bottom, recognised on the device.
-    private static func recognizeText(in image: CGImage) async -> String {
-        await Task.detached(priority: .userInitiated) {
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = false
-            let handler = VNImageRequestHandler(cgImage: image)
-            try? handler.perform([request])
-            var boxes = (request.results ?? []).compactMap { o -> (box: CGRect, text: String)? in
-                o.topCandidates(1).first.map { (o.boundingBox, $0.string) }
-            }
-            // A whole-screen pass can garble a small time ("- 22:09" as "- 22:0ął", or "OLZZ-"
-            // on the unfolded Duo); reading just that box, with some margin, gets it right.
-            for i in PlayerScreenshot.boxesToReread(boxes) {
-                let b = boxes[i].box
-                let roi = b.insetBy(dx: -b.width * 0.5, dy: -b.height * 0.5)
-                    .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-                let closer = VNRecognizeTextRequest()
-                closer.recognitionLevel = .accurate
-                closer.usesLanguageCorrection = false
-                closer.regionOfInterest = roi
-                try? handler.perform([closer])
-                if let better = closer.results?.compactMap({ $0.topCandidates(1).first?.string })
-                    .first(where: { $0.contains(":") && !PlayerScreenshot.needsCloserLook($0) })
-                {
-                    boxes[i].text = better
-                }
-            }
-            return PlayerScreenshot.lines(from: boxes)
-        }.value
     }
 
     // MARK: - Saving

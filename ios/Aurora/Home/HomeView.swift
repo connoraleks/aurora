@@ -25,6 +25,10 @@ struct HomeView: View {
     @State private var clubCards: [UUID: ClubCard] = [:]
     @State private var friendCount: Int?
     @State private var importingBooks = false
+    /// Another app is playing audio (Audible?), for the "Listening to …?" card.
+    @State private var otherAudioPlaying = false
+    @AppStorage("home.listeningNudge.hiddenUntil") private var nudgeHiddenUntil: Double = 0
+    @Environment(\.scenePhase) private var scenePhase
     /// How wide Home is right now: an unfolded iPhone Duo (about 669pt) fits two columns.
     @State private var width: CGFloat = 0
     @Environment(DeepLinks.self) private var links
@@ -59,6 +63,7 @@ struct HomeView: View {
                 switch route {
                 case .stats: StatsView(api: api)
                 case .notifications: NotificationsView(open: openNotification)
+                case .audibleSetup: AudibleAutoLogView()
                 }
             }
             .socialDestinations(api: api)
@@ -70,6 +75,9 @@ struct HomeView: View {
             .task { await shelf.load() }
             .task { await loadSocial() }
             .task(id: shelf.reading.first?.id) { await loadBackdrop() }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { otherAudioPlaying = ListeningNudge.otherAudioPlaying }
+            }
             // A widget tap (aurora://book/<id>) lands here, possibly before the shelf has loaded.
             .onChange(of: links.pending, initial: true) {
                 if links.pending == .stats {
@@ -179,6 +187,7 @@ struct HomeView: View {
                     brandBar
                     header
                     ReadingNowStrip(rows: readingNow)
+                    listeningNudge
                     currentRead()
                 }
             } second: {
@@ -205,6 +214,7 @@ struct HomeView: View {
                     PushPromptCard()
                     NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
                     ReadingNowStrip(rows: readingNow)
+                    listeningNudge
                     thisWeek()
                     if shelf.reading.count > 1 { alsoReading }
                     if let clubs, !clubs.isEmpty { yourClubs(clubs) }
@@ -236,6 +246,7 @@ struct HomeView: View {
             NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
             if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
             ReadingNowStrip(rows: readingNow)
+            listeningNudge
             if let clubs, let friendCount, !shelf.isLoading {
                 GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
             }
@@ -287,6 +298,22 @@ struct HomeView: View {
         .padding(.top, 8)
         .padding(.bottom, 32)
     }
+    }
+
+    /// "Listening to …?" while another app plays audio and an audiobook is on the go.
+    @ViewBuilder private var listeningNudge: some View {
+        if let entry = ListeningNudge.entry(
+            reading: shelf.reading, otherAudioPlaying: otherAudioPlaying,
+            hiddenUntil: Date(timeIntervalSince1970: nudgeHiddenUntil)
+        ) {
+            ListeningNudgeCard(entry: entry) {
+                logging = entry
+            } onAutomate: {
+                path.append(HomeRoute.audibleSetup)
+            } onHide: {
+                nudgeHiddenUntil = Date().addingTimeInterval(ListeningNudge.hideFor).timeIntervalSince1970
+            }
+        }
     }
 
     private var brandBar: some View {
@@ -832,7 +859,7 @@ struct ShelfRow: View {
 }
 
 /// Pages Home pushes onto its own stack.
-enum HomeRoute: Hashable { case stats, notifications }
+enum HomeRoute: Hashable { case stats, notifications, audibleSetup }
 
 /// When Home lays its cards out in two columns. The same 600 the website uses, which an
 /// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.

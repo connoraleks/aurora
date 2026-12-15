@@ -91,6 +91,7 @@ enum UsageStats {
         case bookPage = "book page"
         case club
         case screenshot
+        case shortcut
         case other
     }
 
