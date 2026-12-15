@@ -236,9 +236,21 @@ struct NotificationBell: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) { icon }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.badges.unread > 0 ? "Notifications, \(model.badges.unread) unread" : "Notifications")
+        if inToolbar {
+            // A system-styled button, like the gear beside it: with `.plain` the bar treats
+            // it as a custom view, and on the folded Duo it stayed up by the title instead of
+            // moving into the side column with the other buttons.
+            Button(action: action) { icon }
+                .accessibilityLabel(label)
+        } else {
+            Button(action: action) { icon }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private var label: String {
+        model.badges.unread > 0 ? "Notifications, \(model.badges.unread) unread" : "Notifications"
     }
 
     @ViewBuilder private var icon: some View {
