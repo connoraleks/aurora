@@ -58,9 +58,18 @@ struct QuadOut {
 // turned-over part's edge, and the shadow falls off with that.
 static float flapShadow(float2 p, float s, constant CurlUniforms &u) {
     float r = max(u.radius, 0.001);
-    float2 above = p + u.normal * (M_PI_F * r - 2.0 * s);
+    float2 n = u.normal;
+    float2 above = p + n * (M_PI_F * r - 2.0 * s);
     float2 off = max(float2(0.0), max(-above, above - u.sheetSize));
-    float strength = 0.8 * u.shadow * exp(-length(off) / max(u.shadowWidth * 0.7, 1.0));
+    // How much of the sheet has turned over, at its widest: a sliver casts a sliver of
+    // shadow, close in, and it widens and deepens as more of the page comes over.
+    float2 a = u.axisPoint;
+    float2 size = u.sheetSize;
+    float farthest = max(max(dot(-a, n), dot(float2(size.x, 0.0) - a, n)),
+                         max(dot(float2(0.0, size.y) - a, n), dot(size - a, n)));
+    float turned = max(farthest - M_PI_F * r, 0.0);
+    float reach = min(u.shadowWidth * 0.7, 2.0 + 0.4 * turned);
+    float strength = 0.8 * u.shadow * exp(-length(off) / reach) * smoothstep(0.0, 40.0, turned);
     // Fades in as the page lifts, so a page at rest casts none.
     return strength * clamp(u.radius / 12.0, 0.0, 1.0);
 }
