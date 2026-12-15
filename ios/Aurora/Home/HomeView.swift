@@ -521,8 +521,8 @@ struct ContinueReadingCard: View {
     /// The card's width, to size the stretched layout (unfolded sideways vs upright Duo).
     @State private var cardWidth: CGFloat = 0
 
-    /// Stretched and wide enough for a big cover with the progress beside it (Duo unfolded
-    /// sideways). A narrower stretched card (unfolded upright) puts the title above a cover
+    /// Stretched and wide enough for a big cover beside the title (Duo unfolded sideways),
+    /// with the progress anchored just above the buttons. A narrower stretched card (unfolded upright) puts the title above a cover
     /// that grows to fill the height instead.
     private var bigCover: Bool { fillsHeight && cardWidth >= 380 }
 
@@ -535,23 +535,21 @@ struct ContinueReadingCard: View {
                     .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
                     .overlay(alignment: .leading) { cover(width: nil) }
                 progress
+            } else if bigCover {
+                // Cover and title at the top, the progress just above the buttons.
+                HStack(alignment: .top, spacing: 18) {
+                    cover(width: 172)
+                    titleBlock
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                progress
             } else {
                 HStack(alignment: .top, spacing: 18) {
-                    // Stretched beside This week, a bigger cover fills the card instead of
-                    // leaving a hollow middle.
-                    cover(width: bigCover ? 172 : 96)
-                    VStack(alignment: .leading, spacing: 6) {
-                        titleBlock
-                        // The progress sits beside the big cover, level with its foot.
-                        if bigCover {
-                            Spacer(minLength: 12)
-                            progress
-                        }
-                    }
-                    .frame(maxHeight: bigCover ? .infinity : nil, alignment: .top)
+                    cover(width: 96)
+                    titleBlock
                 }
-                .fixedSize(horizontal: false, vertical: bigCover)
-                if bigCover { Spacer(minLength: 0) } else { progress }
+                progress
             }
             HStack(spacing: 10) {
                 // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
@@ -606,32 +604,17 @@ struct ContinueReadingCard: View {
 
     private var progress: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if bigCover {
-                // Narrower beside the cover: the percent on its own line, the estimate under it.
-                Text("\(Int(entry.progressPercent.rounded(.down)))%")
-                    .font(Theme.display(28)).monospacedDigit().foregroundStyle(Theme.ink)
+            HStack {
+                Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
+                Spacer()
                 if let estimate {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(estimate.remaining)
-                        if let finish = today.flatMap(estimate.finishText) { Text(finish) }
-                    }
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
-            } else {
-                HStack {
-                    Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
-                    Spacer()
-                    if let estimate {
-                        Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                }
-                .font(.footnote)
-                .foregroundStyle(Theme.inkMuted)
             }
+            .font(.footnote)
+            .foregroundStyle(Theme.inkMuted)
             AuroraProgressBar(fraction: entry.progressPercent / 100)
         }
     }
