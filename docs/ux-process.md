@@ -23,8 +23,10 @@ public, so the job prints counts only.
 ## 2. Usage stats (TelemetryDeck)
 
 Anonymous counts, web + iPhone, defined in `src/domain/usage-stats.ts` and mirrored in
-`ios/Aurora/Services/UsageStats.swift`. Nothing is sent until `TELEMETRYDECK_APP_ID` (web) and
-`UsageStats.appID` (iPhone) hold the app id from the TelemetryDeck dashboard. Readers can switch
+`ios/Aurora/Services/UsageStats.swift`. TelemetryDeck app "Bookworms", id
+`7E263679-739B-4B85-B3D4-3ADC5F8C6D26`, organization namespace `com.bookworms` (signals go to
+`https://nom.telemetrydeck.com/v2/namespace/com.bookworms/`). Emptying `TELEMETRYDECK_APP_ID`
+(web) and `UsageStats.appID` (iPhone) turns stats and the Settings switch off. Readers can switch
 it off in Settings (web cookie / iPhone AppStorage `aurora-usage-stats`).
 
 Events: `Screen.viewed` (payload `Screen.name`), `Onboarding.finished`, `Book.added`,

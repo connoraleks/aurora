@@ -11,8 +11,9 @@ import UIKit
 /// in Settings → Help improve Book Worms (AppStorage `UsageStats.optOutKey`).
 enum UsageStats {
     /// Set once the TelemetryDeck app exists (same value as TELEMETRYDECK_APP_ID). Empty = off.
-    static let appID = ""
-    static let endpoint = URL(string: "https://nom.telemetrydeck.com/v2/")!
+    static let appID = "7E263679-739B-4B85-B3D4-3ADC5F8C6D26"
+    /// The organization's namespace endpoint (same as TELEMETRYDECK_URL).
+    static let endpoint = URL(string: "https://nom.telemetrydeck.com/v2/namespace/com.bookworms/")!
     static let salt = "bookworms-usage-v1"
     /// Holds "off" when the reader opted out (same name as the website's cookie).
     static let optOutKey = "aurora-usage-stats"
