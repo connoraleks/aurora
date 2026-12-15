@@ -719,7 +719,7 @@ extension ComicSpreadController {
             parts.append(String(format: "shown=%.2f fill=%.2f offCentre=(%.0f,%.0f)", shown, fill, offCentre.x, offCentre.y))
             if shown < 0.97 { warnings.append(String(format: "panel %d cut off: %.0f%% on screen", index + 1, shown * 100)) }
             if abs(offCentre.x) > 4 || abs(offCentre.y) > 4 {
-                warnings.append(String(format: "panel %d not centred: off by (%.0f, %.0f)", index + 1, offCentre.x, offCentre.y))
+                warnings.append(String(format: "panel %d not centered: off by (%.0f, %.0f)", index + 1, offCentre.x, offCentre.y))
             }
             if fill < 0.6 { warnings.append(String(format: "panel %d only fills %.0f%% of the screen", index + 1, fill * 100)) }
             if dim.path == nil { warnings.append("panel \(index + 1) showing without the dim") }

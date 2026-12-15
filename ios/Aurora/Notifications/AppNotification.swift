@@ -110,7 +110,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             let when = meetingWhen.map { $0 + (d.location.map { " · \($0)" } ?? "") }
             return Text(title: title, body: when ?? club)
         case "meeting_cancelled":
-            return Text(title: "\(d.title ?? "A meeting") was cancelled", body: meetingWhen.map { "\(club) · was \($0)" } ?? club)
+            return Text(title: "\(d.title ?? "A meeting") was canceled", body: meetingWhen.map { "\(club) · was \($0)" } ?? club)
         case "round_nominating":
             let per = d.nominationsPerMember.map { ": suggest up to \($0) book\($0 == 1 ? "" : "s")" } ?? ""
             return Text(title: "Nominations are open in \(club)", body: (d.roundTitle ?? "Next book") + per)
@@ -302,7 +302,7 @@ struct NotifyPrefs: Equatable {
     static let categories: [(key: String, label: String, hint: String)] = [
         ("replies", "Replies to you", "When someone answers your comment."),
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
-        ("meetings", "Meetings", "New, moved and cancelled meetings, and a reminder the day before."),
+        ("meetings", "Meetings", "New, moved and canceled meetings, and a reminder the day before."),
         ("clubs", "Club news", "Votes, polls, the next club read, finished quests, and new members (for admins)."),
         ("friends", "Friends and invites", "Friend requests, duels, invites to join a club, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),

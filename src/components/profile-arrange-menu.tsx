@@ -125,7 +125,7 @@ export function ProfileArrangeMenu({
         <p className={menuHeading}>Pinned first</p>
         {choices.length === 0 ? (
           <p className="px-3 pb-2 text-sm text-ink-muted">
-            Arrange by series, author or your shelves to pin your favourite groups to the top.
+            Arrange by series, author or your shelves to pin your favorite groups to the top.
           </p>
         ) : (
           choices.map((c) => {

@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Vote" };
 
 const STATUS_COPY = {
   nominating: { badge: "Nominating", help: "Suggest books for the club. When everyone's had a say, an admin opens voting." },
-  voting: { badge: "Voting", help: "Rank the books, favourite first. Results stay hidden until the round closes." },
+  voting: { badge: "Voting", help: "Rank the books, favorite first. Results stay hidden until the round closes." },
   closed: { badge: "Closed", help: "" },
 } as const;
 

@@ -607,7 +607,7 @@ struct ProfileQuotesSection: View {
                         if data.total > 0 { Text("\(data.total)").font(.footnote).foregroundStyle(Theme.inkFaint) }
                     }
                     if quotes.isEmpty, isMe {
-                        Text("Lines you save from your books show here. Add one from any book's page, or select text while reading in the app. Pin up to three favourites to the top.")
+                        Text("Lines you save from your books show here. Add one from any book's page, or select text while reading in the app. Pin up to three favorites to the top.")
                             .font(.footnote)
                             .foregroundStyle(Theme.inkMuted)
                             .frame(maxWidth: .infinity, alignment: .leading)

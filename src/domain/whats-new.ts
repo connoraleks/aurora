@@ -58,7 +58,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Choose how others see your bookcase",
-        how: "On your profile, open How others see it to arrange your bookcase by series, author or your shelves, pin favourites to the top, and hide when you read each book.",
+        how: "On your profile, open How others see it to arrange your bookcase by series, author or your shelves, pin favorites to the top, and hide when you read each book.",
         icon: "people",
       },
       {

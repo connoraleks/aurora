@@ -409,7 +409,7 @@ enum ShowcaseFixtures {
             "note": args[i + 1] == "check" ? unsure : NSNull(),
             "links": [
                 link("bookshop", "Bookshop.org", "B", "Supports local bookshops", ebookTag.0, ebookTag.1),
-                link("kobo", "Kobo", "K", sure ? "Download the EPUB after buying" : "Biggest catalogue", ebookTag.0, ebookTag.1),
+                link("kobo", "Kobo", "K", sure ? "Download the EPUB after buying" : "Biggest catalog", ebookTag.0, ebookTag.1),
                 link("ebooks_com", "eBooks.com", "e", "Labels DRM-free clearly", ebookTag.0, ebookTag.1),
             ],
         ]

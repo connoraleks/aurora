@@ -495,7 +495,7 @@ final class TextSelectionController: NSObject, UIEditMenuInteractionDelegate {
             let remove = UIAction(title: "Remove Highlight", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
                 self?.send(.removeHighlight(id))
             }
-            let colour = UIMenu(title: "Colour", image: UIImage(systemName: "paintpalette"), children: colours)
+            let colour = UIMenu(title: "Color", image: UIImage(systemName: "paintpalette"), children: colours)
             return UIMenu(children: [copy, colour, saveQuote, share, remove])
         }
         if let id = selection.highlight {

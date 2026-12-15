@@ -168,9 +168,11 @@ export function SignInForm({
                   Continue with Google
                 </Button>
               )}
-              <div className="flex items-center gap-3 text-xs text-ink-faint">
-                <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
-              </div>
+            </div>
+          )}
+          {(appleEnabled || googleEnabled) && (
+            <div className="flex items-center gap-3 text-xs text-ink-faint">
+              <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
             </div>
           )}
           <form key="email" onSubmit={submitEmail} className="flex flex-col gap-4">
@@ -200,7 +202,7 @@ export function SignInForm({
             </Link>{" "}
             and{" "}
             <Link href="/privacy" className="underline underline-offset-4">
-              Privacy policy
+              Privacy Policy
             </Link>
             . No abusive or objectionable content.
           </p>

@@ -138,7 +138,7 @@ export async function deleteAccountAction(_prev: FormState, form: FormData): Pro
   }
 
   const { error } = await supabase.rpc("delete_my_account");
-  if (error) return { error: "Couldn't delete your account. Try again, or contact the club organiser." };
+  if (error) return { error: "Couldn't delete your account. Try again, or contact the club organizer." };
 
   await supabase.auth.signOut({ scope: "local" });
   redirect("/?account=deleted");

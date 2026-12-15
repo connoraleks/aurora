@@ -50,7 +50,7 @@ export default function SupportPage() {
       </Section>
 
       <Section title="Book data">
-        <p>Book Worms doesn&rsquo;t have its own catalogue. Thank you to:</p>
+        <p>Book Worms doesn&rsquo;t have its own catalog. Thank you to:</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           {DATA_CREDITS.map((c) => (
             <li key={c.name}>

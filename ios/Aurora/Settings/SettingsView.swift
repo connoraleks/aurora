@@ -351,7 +351,7 @@ struct SettingsView: View {
                 Link("How it's paid for", destination: paidFor)
             }
             Link("Terms of Use", destination: AppConfig.webURL.appending(path: "terms"))
-            Link("Privacy policy", destination: AppConfig.webURL.appending(path: "privacy"))
+            Link("Privacy Policy", destination: AppConfig.webURL.appending(path: "privacy"))
             NavigationLink("Book data credits") {
                 List {
                     Section {
@@ -359,7 +359,7 @@ struct SettingsView: View {
                             Link(credit.name, destination: credit.url)
                         }
                     } footer: {
-                        Text("Book Worms doesn't have its own catalogue. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors.")
+                        Text("Book Worms doesn't have its own catalog. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors.")
                     }
                 }
                 .scrollContentBackground(.hidden)

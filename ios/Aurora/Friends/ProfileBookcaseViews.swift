@@ -75,7 +75,7 @@ struct ProfileBookcaseSheet: View {
                 Section {
                     let groups = choices(choice)
                     if groups.isEmpty {
-                        Text("Arrange by series, author or your shelves to pin your favourite groups to the top.")
+                        Text("Arrange by series, author or your shelves to pin your favorite groups to the top.")
                             .font(.subheadline).foregroundStyle(Theme.inkMuted)
                     }
                     ForEach(groups) { group in

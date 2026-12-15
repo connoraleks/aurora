@@ -743,12 +743,12 @@ export async function loadDiscover(
   const seedsToday = await Promise.all(dailyMix(favourites, seed, opts.quick ? 3 : 6).map((f) => profiled(f)));
   const dislikedSubjects = opts.quick ? new Set<string>() : await dislikedSubjectsFor(ctx);
   if (seedsToday.length > 0) {
-    const blend = await quietly(similarToSeeds(seedsToday, ctx, dislikedSubjects), null, "favourites");
+    const blend = await quietly(similarToSeeds(seedsToday, ctx, dislikedSubjects), null, "favorites");
     if (blend) {
       pushRow(
         rows,
         "loved",
-        "Based on your favourites",
+        "Based on your favorites",
         blend.seeds.length > 1
           ? `What ${titleList(blend.seeds.slice(0, 4))} have in common`
           : `More like ${titleList(blend.seeds)}`,
@@ -772,7 +772,7 @@ export async function loadDiscover(
     genreSlugs.map(async (g) => {
       const inGenre = seedsToday.filter((s) => s.profile.genres.includes(g));
       const similar = inGenre.length
-        ? await quietly(similarToSeeds(inGenre, ctx, dislikedSubjects, g), null, `genre ${g} favourites`)
+        ? await quietly(similarToSeeds(inGenre, ctx, dislikedSubjects, g), null, `genre ${g} favorites`)
         : null;
       if (similar) return similar.items;
       const label = genre(g)?.label ?? g;
