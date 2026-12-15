@@ -415,9 +415,10 @@ struct QuoteEditorSheet: View {
 
 // MARK: - Book page
 
-/// The Quotes card of a book's page: yours first with "Add a quote", then your friends' and
-/// clubmates'. Quotes from further on than you have read are counted, never shown.
-struct BookQuotesCard: View {
+/// The Quotes row of a book's "More" card. Closed, it says how many you've saved; open:
+/// yours first with "Add a quote", then your friends' and clubmates'. Quotes from further
+/// on than you have read are counted, never shown.
+struct BookQuotesRow: View {
     let api: AuroraAPI
     let bookId: UUID
     let title: String
@@ -461,11 +462,12 @@ struct BookQuotesCard: View {
         let split = QuoteCopy.split(data?.quotes ?? [])
         let locked = QuoteCopy.lockedMessage(count: data?.lockedCount ?? 0, next: data?.nextLockedPercent)
         let postable = QuoteCopy.postableClubs(clubs)
-        BookPageCard(title: "Quotes") {
-            if let count = data?.quotes.count, count > 0 {
-                Text("\(count)").font(.footnote).foregroundStyle(Theme.inkFaint)
-            }
-        } content: {
+        // "2 saved", "3 from friends", or the nudge to save one.
+        let value = !split.mine.isEmpty
+            ? "\(split.mine.count) saved"
+            : (!split.others.isEmpty ? "\(split.others.count) from friends" : "Save a line you love")
+        // The first row of "More": no line above it.
+        BookMoreRow(icon: "quote.opening", label: "Quotes", value: data == nil ? nil : value, divider: false) {
             if data != nil, split.mine.isEmpty {
                 Text("Keep the lines you love, from any copy. Type, paste or scan one here, or select text while reading in the app.")
                     .font(.footnote)

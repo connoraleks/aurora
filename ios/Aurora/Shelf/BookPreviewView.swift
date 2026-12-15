@@ -18,7 +18,8 @@ struct BookRouteView: View {
 }
 
 /// A book that isn't in the reader's library: the same header and cards as their own book
-/// page (about the book, your people, what readers say), with a way to add it.
+/// page (about the book with what readers say, where to get a copy, your people, and "More"
+/// with its quotes), with a way to add it.
 struct BookPreviewView: View {
     let api: AuroraAPI
     let bookId: UUID
@@ -30,6 +31,8 @@ struct BookPreviewView: View {
     @State private var comic: BookComic?
     @State private var backdrop: UIImage?
     @State private var width: CGFloat = 0
+    /// The ratings line in "About this book": a tap on the header's rating opens it.
+    @State private var readersOpen = false
     @State private var loaded = false
     @State private var adding = false
     @State private var showsAlreadyRead = false
@@ -135,8 +138,7 @@ struct BookPreviewView: View {
         aboutCard
         getCopyCard
         peopleCard
-        readersCard
-        quotesCard
+        moreCard
     }
 
     private var cardColumns: some View {
@@ -148,8 +150,7 @@ struct BookPreviewView: View {
             .frame(maxWidth: .infinity)
             VStack(spacing: 16) {
                 peopleCard
-                readersCard
-                quotesCard
+                moreCard
             }
             .frame(maxWidth: .infinity)
         }
@@ -163,7 +164,10 @@ struct BookPreviewView: View {
             kindLabel: comic?.kind.label,
             model: model,
             wide: wide,
-            onRating: { withAnimation { proxy.scrollTo("readers", anchor: .top) } },
+            onRating: {
+                readersOpen = true
+                withAnimation { proxy.scrollTo("readers", anchor: .top) }
+            },
             onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } }
         )
         .padding(.bottom, 4)
@@ -209,7 +213,7 @@ struct BookPreviewView: View {
     @ViewBuilder
     private var getCopyCard: some View {
         if comic == nil, let card = model.copies, !library.books.contains(where: { $0.auroraBookId == bookId }) {
-            GetACopyCard(card: card) { try await addFreeEbook($0) }
+            GetACopyCard(card: card, style: .short) { try await addFreeEbook($0) }
         }
     }
 
@@ -237,29 +241,28 @@ struct BookPreviewView: View {
 
     @ViewBuilder
     private var aboutCard: some View {
-        if let details = model.details, details.hasAbout {
-            BookAboutCard(api: api, bookId: bookId, details: details)
+        if let details = model.details, details.hasAbout || model.ratings?.isEmpty == false {
+            BookAboutCard(api: api, bookId: bookId, details: details, ratings: model.ratings, readersOpen: $readersOpen)
         } else {
-            // No description or facts to show: the series still gets its line.
+            // No description or ratings to show: the series still gets its line.
             SeriesLineView(api: api, bookId: bookId, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private var readersCard: some View {
-        WhatReadersSayView(ratings: model.ratings).id("readers")
-    }
-
-    /// Quotes can be saved from a book that isn't in the library yet (a paper copy, say).
+    /// Quotes can be saved from a book that isn't in the library yet (a paper copy, say). The
+    /// other rows of "More" (shelves, chapters, the reading log) come with adding the book.
     @ViewBuilder
-    private var quotesCard: some View {
+    private var moreCard: some View {
         if let book {
-            BookQuotesCard(
-                api: api, bookId: bookId, title: book.title, authors: book.authors,
-                totalPages: model.details?.pageCount, filterProfanity: model.filterProfanity,
-                coverUrl: book.coverUrl, clubs: model.clubs
-            )
-            .id("quotes")
+            BookMoreCard {
+                BookQuotesRow(
+                    api: api, bookId: bookId, title: book.title, authors: book.authors,
+                    totalPages: model.details?.pageCount, filterProfanity: model.filterProfanity,
+                    coverUrl: book.coverUrl, clubs: model.clubs
+                )
+                .id("quotes")
+            }
         }
     }
 
