@@ -1,7 +1,7 @@
 import "server-only";
 
-import { createSign } from "node:crypto";
 import { APP_STORE_ID, parseEvents, plan, testMessage } from "@/domain/app-store-updates.mjs";
+import { ascClient } from "@/lib/app-store-connect";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -17,8 +17,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *   store_updates_state             what was already announced (see the domain module)
  * The secrets arrive once from GitHub's repository secrets (src/lib/github-oidc.ts).
  */
-
-const ASC = "https://api.appstoreconnect.apple.com";
 
 export type StoreUpdatesMode = "check" | "dry-run" | "test";
 
@@ -82,37 +80,8 @@ async function liveRelease(): Promise<NonNullable<Snapshot["release"]>> {
 // TestFlight: App Store Connect (asks only for the fields it uses)
 // ---------------------------------------------------------------------------
 
-const b64url = (input: string | Buffer) =>
-  Buffer.from(input).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-
-/** App Store Connect wants a short-lived ES256 JWT signed with the API key. */
-function ascToken(keyId: string, issuerId: string, privateKey: string) {
-  const header = b64url(JSON.stringify({ alg: "ES256", kid: keyId, typ: "JWT" }));
-  const now = Math.floor(Date.now() / 1000);
-  const payload = b64url(JSON.stringify({ iss: issuerId, iat: now, exp: now + 10 * 60, aud: "appstoreconnect-v1" }));
-  const signer = createSign("SHA256");
-  signer.update(`${header}.${payload}`);
-  return `${header}.${payload}.${b64url(signer.sign({ key: privateKey, dsaEncoding: "ieee-p1363" }))}`;
-}
-
-interface AscItem {
-  id: string;
-  type: string;
-  attributes?: Record<string, unknown>;
-  relationships?: Record<string, { data?: { id?: string } }>;
-}
-
 async function testflightBuilds(settings: Settings, after: unknown): Promise<NonNullable<Snapshot["builds"]>> {
-  const token = ascToken(settings.ascKeyId!, settings.ascIssuerId!, settings.ascPrivateKey!);
-  const asc = async (path: string) => {
-    const res = await fetch(`${ASC}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) throw new Error(`App Store Connect ${path.split("?")[0]}: HTTP ${res.status}`);
-    return (await res.json()) as { data?: AscItem[]; included?: AscItem[] };
-  };
+  const asc = ascClient({ keyId: settings.ascKeyId!, issuerId: settings.ascIssuerId!, privateKey: settings.ascPrivateKey! }).get;
 
   const json = await asc(
     `/v1/builds?filter[app]=${APP_STORE_ID}&sort=-uploadedDate&limit=20` +
@@ -121,7 +90,7 @@ async function testflightBuilds(settings: Settings, after: unknown): Promise<Non
       "&fields[preReleaseVersions]=version&fields[buildBetaDetails]=externalBuildState",
   );
   const included = new Map((json.included ?? []).map((item) => [`${item.type}:${item.id}`, item.attributes ?? {}]));
-  const related = (b: AscItem, name: string, type: string) =>
+  const related = (b: { relationships?: Record<string, { data?: { id?: string } }> }, name: string, type: string) =>
     included.get(`${type}:${b.relationships?.[name]?.data?.id}`) ?? {};
   const builds = (json.data ?? [])
     .filter((b) => !b.attributes?.expired)

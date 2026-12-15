@@ -90,3 +90,23 @@ describe("App Store updates to Discord", () => {
     expect(sent[0].timeout_milliseconds).toBe(30000);
   });
 });
+
+describe("TestFlight feedback copy", () => {
+  it("gets the App Store Connect key the Discord posts use, server only", async () => {
+    await saveSecrets([null, "KEYFORFB12", "deade9e5-fd9f-49d3-9df2-35494fd4b14b", "-----BEGIN PRIVATE KEY-----\ny\n-----END PRIVATE KEY-----"]);
+    const key = await db.asServer((q) => q<{ k: Record<string, string> }>("select public.app_store_connect_key() as k").then((r) => r[0].k));
+    expect(key.keyId).toBe("KEYFORFB12");
+    expect(key.privateKey).toContain("BEGIN PRIVATE KEY");
+    for (const who of [reader, null]) {
+      await expect(db.as(who, (q) => q("select public.app_store_connect_key()"))).rejects.toThrow();
+    }
+  });
+
+  it("is woken daily with the jobs' secret", async () => {
+    await db.admin("delete from net.sent");
+    await db.admin(`select app.call_site_job('testflight_feedback_url', '{"source":"db"}'::jsonb, 60000)`);
+    const sent = await db.admin<{ url: string; headers: Record<string, string> }>("select * from net.sent");
+    expect(sent.map((s) => s.url)).toEqual(["https://bookworms.live/api/v1/testflight-feedback"]);
+    expect(sent[0].headers.Authorization).toMatch(/^Bearer [0-9a-f]{64}$/);
+  });
+});
