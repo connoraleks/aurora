@@ -30,6 +30,10 @@ struct PersonView: View {
     @State private var challenging = false
     /// "How others see your bookcase" (your own profile).
     @State private var arranging = false
+    /// Status line, theme, theme book and Top 8 (profile_space()).
+    @State private var space = ProfileSpace.empty
+    @State private var filterProfanity = true
+    @State private var customizing = false
 
     var body: some View {
         screenBody
@@ -100,6 +104,9 @@ struct PersonView: View {
                 )
             }
         }
+        .sheet(isPresented: $customizing) {
+            CustomizePageSheet(api: api) { Task { await load() } }
+        }
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
@@ -121,6 +128,12 @@ struct PersonView: View {
                                 showsSort: selectedShelf != nil)
         }
         if page.isMe {
+            if preview == nil {
+                Button { customizing = true } label: {
+                    Image(systemName: "paintbrush").foregroundStyle(Theme.ink)
+                }
+                .accessibilityLabel("Customize your page")
+            }
             if showsEditButton {
                 Button { settingsAtPrivacy = false; editingProfile = true } label: {
                     Image(systemName: "pencil").foregroundStyle(Theme.ink)
@@ -143,21 +156,30 @@ struct PersonView: View {
     }
 
     private func content(_ page: PersonPage) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .center, spacing: 16) {
-                AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                    .frame(width: 76, height: 76)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(page.person.displayName).font(Theme.display(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
-                    Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+        let firstName = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
+        return VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 16) {
+                    AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
+                        .frame(width: 76, height: 76)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
+                        Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
+                    }
+                }
+                if let status = space.status {
+                    StatusLineView(status: status, theme: space.theme, filterProfanity: filterProfanity)
+                }
+                if let bio = page.person.bio, !bio.isEmpty {
+                    Text(bio).foregroundStyle(Theme.inkMuted)
+                }
+                if !page.person.favoriteGenres.isEmpty {
+                    Text("Loves \(page.person.favoriteGenres.joined(separator: " · "))").font(.footnote).foregroundStyle(Theme.inkFaint)
                 }
             }
-            if let bio = page.person.bio, !bio.isEmpty {
-                Text(bio).foregroundStyle(Theme.inkMuted)
-            }
-            if !page.person.favoriteGenres.isEmpty {
-                Text("Loves \(page.person.favoriteGenres.joined(separator: " · "))").font(.footnote).foregroundStyle(Theme.inkFaint)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(ThemedHeaderBackground(theme: space.theme))
             if !page.sharedClubs.isEmpty {
                 PageRow {
                     HStack(spacing: 8) {
@@ -169,6 +191,13 @@ struct PersonView: View {
                 }
             }
             if !page.isMe { friendActions(page) }
+
+            if let themeBook = space.themeBook {
+                ThemeBookView(themeBook: themeBook, isMe: page.isMe, theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
+            }
+            if space.showsBooks || page.isMe {
+                TopEightView(books: space.topBooks, isMe: page.isMe && preview == nil, firstName: firstName, theme: space.theme) { customizing = true }
+            }
 
             if page.summary != nil || page.goal != nil { readingPanel(page) }
             if !achievements.isEmpty {
@@ -190,6 +219,12 @@ struct PersonView: View {
                     firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName,
                     isMe: page.isMe
                 )
+                if page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
+                    GuestbookSection(
+                        api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
+                        canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme
+                    )
+                }
             }
         }
     }
@@ -257,7 +292,7 @@ struct PersonView: View {
         let first = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text(page.isMe ? "Your bookcase" : "\(first)'s bookcase").font(Theme.display(26)).foregroundStyle(Theme.ink)
+                PageSectionTitle(text: page.isMe ? "Your bookcase" : "\(first)'s bookcase", theme: space.theme)
                 Spacer()
                 if page.canSeeShelf, !page.shelf.isEmpty {
                     Text("\(Bookcase.countLabel(page.shelf.count)), \(page.shelf.filter { $0.status == "finished" }.count) read")
@@ -404,7 +439,12 @@ struct PersonView: View {
         }
         page = try? await api.person(username: currentUsername ?? username)
         loaded = true
-        if let id = page?.person.id { await loadAchievements(id) }
+        guard let id = page?.person.id else { return }
+        async let fresh = api.profileSpace(userId: id)
+        async let mine = api.editableProfile()
+        await loadAchievements(id)
+        space = (try? await fresh) ?? .empty
+        if let mine = try? await mine { filterProfanity = mine.filterProfanity }
     }
 
     private func findGenres() async {

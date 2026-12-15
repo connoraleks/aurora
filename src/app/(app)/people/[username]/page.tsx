@@ -17,7 +17,11 @@ import { countLabel, filterKind, offersKindFilter, parseKind, parseSort, parseVi
 import { QuoteItem } from "@/components/quotes";
 import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
 import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
+import { GuestbookNoteItem, SignGuestbook } from "@/components/guestbook";
+import { PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses } from "@/components/profile-space";
+import { guestbookTitle } from "@/domain/profile-space";
 import { getMyProfile, getPerson } from "@/lib/data";
+import { getGuestbook, getProfileSpace } from "@/lib/profile-space";
 import { getReaderQuotes } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
@@ -32,9 +36,12 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const kind = parseKind(query.type);
   const stackId = typeof query.stack === "string" ? query.stack : null;
   const seriesKey = typeof query.series === "string" ? query.series : null;
-  const [page, viewer] = await Promise.all([getPerson(username), getViewer()]);
+  const [page, viewer, me] = await Promise.all([getPerson(username), getViewer(), getMyProfile()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
+  const space = await getProfileSpace(page.person.id);
+  const filterProfanity = me?.filter_profanity ?? true;
+  const firstName = page.person.display_name.split(" ")[0];
   const { person, isMe, friendship, sharedClubs, collections, canSeeShelf, acceptsFriendRequests, bookcase } = page;
   // Your own profile shows what others see: for them the server has already blanked the dates.
   const shelf = isMe && !bookcase.showDates ? withoutDates(page.shelf) : page.shelf;
@@ -42,12 +49,14 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const achievements = page.achievements.map(describe);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
+    <div className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`}>
+      <ThemedHeader>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <Avatar name={person.display_name} src={person.avatar_url} size="lg" />
         <div className="flex flex-1 flex-col gap-1">
-          <h1 className="font-display text-3xl font-semibold tracking-tight">{person.display_name}</h1>
+          <h1 className="font-page text-3xl font-semibold tracking-tight">{person.display_name}</h1>
           <p className="text-sm text-ink-faint">@{person.username}</p>
+          {space.status && <StatusLine status={space.status} filterProfanity={filterProfanity} />}
           {person.bio && <p className="text-ink-muted">{person.bio}</p>}
           {person.favorite_genres.length > 0 && (
             <p className="text-sm text-ink-faint">Loves {person.favorite_genres.join(" · ")}</p>
@@ -64,6 +73,9 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         </div>
         {isMe && (
           <div className="flex flex-wrap items-center gap-2 self-start">
+            <ButtonLink href="/profile/customize" variant="secondary" size="sm">
+              Customize your page
+            </ButtonLink>
             <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my profile" />
             <AccountOptionsMenu email={viewer?.email ?? null} />
           </div>
@@ -102,14 +114,18 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             )}
           </div>
         )}
-      </header>
+      </div>
+      </ThemedHeader>
+
+      {space.theme_book && <ThemeBook book={space.theme_book} isMe={isMe} filterProfanity={filterProfanity} />}
+      {(space.shows_books || isMe) && <TopEight books={space.top_books} isMe={isMe} firstName={firstName} />}
 
       {(page.summary || page.goal) && (
         <section aria-labelledby="reading-title">
           <Card>
             <CardBody className="flex flex-col gap-4">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 id="reading-title" className="font-display text-xl font-semibold tracking-tight">
+                <h2 id="reading-title" className="font-page text-xl font-semibold tracking-tight">
                   Reading
                 </h2>
                 {isMe && (
@@ -154,7 +170,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
 
       <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="bookcase-title" className="font-display text-3xl font-semibold tracking-tight">
+          <h2 id="bookcase-title" className="font-page text-3xl font-semibold tracking-tight">
             {isMe ? "Your bookcase" : `${person.display_name.split(" ")[0]}'s bookcase`}
           </h2>
           {canSeeShelf && shelf.length > 0 && (
@@ -207,6 +223,19 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         <ProfileQuotes userId={person.id} firstName={person.display_name.split(" ")[0]} isMe={isMe} />
       </Suspense>
 
+      {(isMe || canSeeShelf || friendship?.status === "accepted") && viewer && (
+        <Suspense fallback={null}>
+          <Guestbook
+            ownerId={person.id}
+            viewerId={viewer.id}
+            firstName={firstName}
+            isMe={isMe}
+            canSign={!isMe && friendship?.status === "accepted"}
+            filterProfanity={filterProfanity}
+          />
+        </Suspense>
+      )}
+
       {!isMe && (
         <div className="flex flex-wrap items-start gap-1 border-t border-line pt-4">
           <form action={blockAction}>
@@ -220,6 +249,43 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         </div>
       )}
     </div>
+  );
+}
+
+/** Notes friends left on the page, newest first, with the sign form for friends. */
+async function Guestbook({
+  ownerId,
+  viewerId,
+  firstName,
+  isMe,
+  canSign,
+  filterProfanity,
+}: {
+  ownerId: string;
+  viewerId: string;
+  firstName: string;
+  isMe: boolean;
+  canSign: boolean;
+  filterProfanity: boolean;
+}) {
+  const notes = await getGuestbook(ownerId);
+  if (notes.length === 0 && !canSign && !isMe) return null;
+  return (
+    <section id="guestbook" aria-labelledby="guestbook-title" className="flex scroll-mt-24 flex-col gap-4">
+      <PageHeading id="guestbook-title">{guestbookTitle(firstName, isMe)}</PageHeading>
+      {canSign && <SignGuestbook profileId={ownerId} firstName={firstName} />}
+      {notes.length === 0 ? (
+        <p className="glass rounded-2xl p-5 text-sm text-ink-muted">
+          {isMe ? "Friends can leave you notes here: a rec, a hello, a \"you HAVE to read this\"." : "No notes yet. Be the first."}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {notes.map((n) => (
+            <GuestbookNoteItem key={n.id} note={n} viewerId={viewerId} ownerId={ownerId} filterProfanity={filterProfanity} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -245,7 +311,7 @@ async function ProfileQuotes({ userId, firstName, isMe }: { userId: string; firs
   return (
     <section aria-labelledby="quotes-title" className="flex flex-col gap-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="quotes-title" className="font-display text-3xl font-semibold tracking-tight">
+        <h2 id="quotes-title" className="font-page text-3xl font-semibold tracking-tight">
           {isMe ? "Your quotes" : `${firstName}'s quotes`}
         </h2>
         {data.total > 0 && <span className="text-sm text-ink-faint">{data.total}</span>}

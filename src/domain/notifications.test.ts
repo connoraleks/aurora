@@ -4,6 +4,14 @@ import { DEFAULT_NOTIFY_PREFS, categoryOf, describeNotification, notifyPrefs, sh
 const base = { club_id: "c1", subject_id: null };
 
 describe("describeNotification", () => {
+  it("links guestbook notes to your page and folds several signers", () => {
+    const one = describeNotification({ club_id: null, subject_id: "g1", kind: "guestbook", data: { actor_name: "Sam", snippet: "Read Piranesi!", profile_username: "connor", count: 1, actor_ids: ["s"] } });
+    expect(one).toEqual({ title: "Sam signed your guestbook", body: "Read Piranesi!", href: "/people/connor#guestbook" });
+    const many = describeNotification({ club_id: null, subject_id: "g2", kind: "guestbook", data: { actor_name: "Ana", count: 3, actor_ids: ["s", "a"] } });
+    expect(many.title).toBe("Ana and 1 other signed your guestbook");
+    expect(categoryOf("guestbook")).toBe("friends");
+  });
+
   it("folds discussion posts into one line", () => {
     const one = describeNotification({ ...base, kind: "discussion", data: { actor_name: "Ana", book_title: "Dune", club_name: "Owls", snippet: "So good", club_book_id: "b1", comment_id: "x", count: 1, actor_ids: ["a"] } });
     expect(one.title).toBe("Ana posted about Dune");

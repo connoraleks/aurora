@@ -16,13 +16,13 @@ const REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-/** Report a comment, person, meeting, club or quote. Comment and meeting reports go to the club's admins. */
+/** Report a comment, person, meeting, club, quote or guestbook note. Comment and meeting reports go to the club's admins. */
 export function ReportButton({
   subjectType,
   subjectId,
   label = "Report",
 }: {
-  subjectType: "user" | "comment" | "club" | "meeting" | "quote";
+  subjectType: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook";
   subjectId: string;
   label?: string;
 }) {

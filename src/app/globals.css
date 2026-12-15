@@ -364,3 +364,44 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-stamp-in { animation: none; }
 }
+
+/*
+ * Profile themes (Customize your page): a backdrop behind the profile's header, an accent for
+ * its small marks (status dot, Top 8 numbers, section rules) and a heading font. Text keeps
+ * the ink colours, so every combination stays readable on Night and Paper. Mirrored in
+ * ios/Aurora/Domain/ProfileSpace.swift.
+ */
+.page-backdrop-glow { --page-backdrop: var(--aurora); }
+.page-backdrop-library { --page-backdrop: linear-gradient(135deg, #7a4b26 0%, #3b2414 50%, #a0692f 100%); }
+.page-backdrop-rain { --page-backdrop: linear-gradient(160deg, #5f7d95 0%, #2c3e50 55%, #8aa3b5 100%); }
+.page-backdrop-night { --page-backdrop: radial-gradient(circle at 20% 25%, #3b3a6b 0%, transparent 45%), linear-gradient(150deg, #1b1f4a 0%, #0f1230 60%, #3a2f6b 100%); }
+.page-backdrop-meadow { --page-backdrop: linear-gradient(140deg, #6f9a5e 0%, #3e6b4a 50%, #c4b85e 100%); }
+.page-backdrop-sunset { --page-backdrop: linear-gradient(120deg, #f2a65a 0%, #d9645a 50%, #8a4a7a 100%); }
+
+.page-accent-cream { --page-accent: var(--accent); }
+.page-accent-rose { --page-accent: #d9645a; }
+.page-accent-amber { --page-accent: #e8a44a; }
+.page-accent-sage { --page-accent: #7fa98a; }
+.page-accent-sky { --page-accent: #6a9fc9; }
+.page-accent-lilac { --page-accent: #9d86c9; }
+
+.page-font-serif { --page-font: var(--font-display); }
+.page-font-sans { --page-font: var(--font-sans); }
+.page-font-rounded { --page-font: ui-rounded, "SF Pro Rounded", "Nunito", var(--font-sans); }
+.page-font-mono { --page-font: ui-monospace, "SF Mono", "Courier New", monospace; }
+
+@utility bg-page-backdrop {
+  background-image: var(--page-backdrop);
+}
+@utility font-page {
+  font-family: var(--page-font);
+}
+@utility bg-page-accent {
+  background-color: var(--page-accent);
+}
+@utility text-page-accent {
+  color: var(--page-accent);
+}
+@utility border-page-accent {
+  border-color: var(--page-accent);
+}

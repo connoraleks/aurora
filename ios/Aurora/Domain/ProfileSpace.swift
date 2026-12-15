@@ -1,0 +1,288 @@
+import SwiftUI
+
+/// Your profile as your own space: a status line, a theme, a theme book, Top 8 Books and a
+/// guestbook. The database decides who sees what (profile_space(), guestbook_entries RLS);
+/// this holds the presets, limits and wording. Mirrors src/domain/profile-space.ts and the
+/// page-* classes in src/app/globals.css.
+enum ProfileSpaceRules {
+    static let statusMax = 80
+    static let themeNoteMax = 140
+    static let guestbookMax = 280
+    static let topBooksMax = 8
+    /// A status line that isn't pinned stops showing after this many days.
+    static let statusDays = 7
+
+    /// Spaces folded, trimmed, cut to the limit; empty means "no status".
+    static func cleanLine(_ text: String, max: Int) -> String {
+        let folded = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return String(folded.prefix(max))
+    }
+
+    /// "Set today", "Set 3 days ago", "Pinned".
+    static func statusAge(setAt: String, pinned: Bool, now: Date = Date()) -> String {
+        if pinned { return "Pinned" }
+        guard let set = Timestamp.date(setAt) else { return "" }
+        let days = Int(floor(now.timeIntervalSince(set) / 86_400))
+        if days <= 0 { return "Set today" }
+        if days == 1 { return "Set yesterday" }
+        return "Set \(days) days ago"
+    }
+
+    /// When an unpinned status disappears, for the editor: "Shows until Dec 22".
+    static func statusUntil(setAt: String?, now: Date = Date()) -> String {
+        let start = setAt.flatMap(Timestamp.date) ?? now
+        let end = start.addingTimeInterval(Double(statusDays) * 86_400)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.dateFormat = "MMM d"
+        return "Shows until \(f.string(from: end))"
+    }
+
+    /// A guestbook note's time: "Just now", "5 min ago", "3 h ago", "Dec 12".
+    static func noteTime(_ createdAt: String, now: Date = Date()) -> String {
+        guard let at = Timestamp.date(createdAt) else { return "" }
+        let minutes = Int(floor(now.timeIntervalSince(at) / 60))
+        if minutes < 1 { return "Just now" }
+        if minutes < 60 { return "\(minutes) min ago" }
+        if minutes < 24 * 60 { return "\(minutes / 60) h ago" }
+        let calendar = Calendar(identifier: .gregorian)
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.dateFormat = calendar.component(.year, from: at) == calendar.component(.year, from: now) ? "MMM d" : "MMM d, yyyy"
+        return f.string(from: at)
+    }
+
+    static func guestbookTitle(firstName: String, isMe: Bool) -> String {
+        isMe ? "Your guestbook" : "\(firstName)'s guestbook"
+    }
+
+    /// What the database's rate limit and policies mean, in words.
+    static func guestbookError(_ message: String) -> String {
+        if message.contains("guestbook_rate_limit") { return "You've left a lot of notes today. Try again tomorrow." }
+        if message.contains("row-level security") { return "Only friends can sign this guestbook." }
+        return "Couldn't post that note. Try again."
+    }
+}
+
+enum PageBackdrop: String, CaseIterable, Identifiable, Codable {
+    case glow, library, rain, night, meadow, sunset
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .glow: "Cover glow"
+        case .library: "Old library"
+        case .rain: "Rainy window"
+        case .night: "Night sky"
+        case .meadow: "Meadow"
+        case .sunset: "Sunset"
+        }
+    }
+
+    /// Same stops as the web's .page-backdrop-* classes.
+    var gradient: LinearGradient {
+        let c = { (hex: UInt32) in Color(UIColor.hex(hex)) }
+        switch self {
+        case .glow: return Theme.aurora
+        case .library: return LinearGradient(colors: [c(0x7A4B26), c(0x3B2414), c(0xA0692F)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .rain: return LinearGradient(colors: [c(0x5F7D95), c(0x2C3E50), c(0x8AA3B5)], startPoint: .top, endPoint: .bottomTrailing)
+        case .night: return LinearGradient(colors: [c(0x1B1F4A), c(0x0F1230), c(0x3A2F6B)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .meadow: return LinearGradient(colors: [c(0x6F9A5E), c(0x3E6B4A), c(0xC4B85E)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .sunset: return LinearGradient(colors: [c(0xF2A65A), c(0xD9645A), c(0x8A4A7A)], startPoint: .leading, endPoint: .trailing)
+        }
+    }
+}
+
+enum PageAccent: String, CaseIterable, Identifiable, Codable {
+    case cream, rose, amber, sage, sky, lilac
+    var id: String { rawValue }
+
+    var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+    var color: Color {
+        switch self {
+        case .cream: Theme.accent
+        case .rose: Color(UIColor.hex(0xD9645A))
+        case .amber: Color(UIColor.hex(0xE8A44A))
+        case .sage: Color(UIColor.hex(0x7FA98A))
+        case .sky: Color(UIColor.hex(0x6A9FC9))
+        case .lilac: Color(UIColor.hex(0x9D86C9))
+        }
+    }
+}
+
+enum PageFont: String, CaseIterable, Identifiable, Codable {
+    case serif, sans, rounded, mono
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .serif: "Classic"
+        case .sans: "Clean"
+        case .rounded: "Rounded"
+        case .mono: "Typewriter"
+        }
+    }
+
+    func font(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        switch self {
+        case .serif: Theme.display(size, weight: weight)
+        case .sans: .system(size: size, weight: weight, design: .default)
+        case .rounded: .system(size: size, weight: weight, design: .rounded)
+        case .mono: .system(size: size, weight: weight, design: .monospaced)
+        }
+    }
+}
+
+struct PageTheme: Equatable, Codable {
+    var backdrop: PageBackdrop = .glow
+    var accent: PageAccent = .cream
+    var font: PageFont = .serif
+
+    init(backdrop: PageBackdrop = .glow, accent: PageAccent = .cream, font: PageFont = .serif) {
+        self.backdrop = backdrop
+        self.accent = accent
+        self.font = font
+    }
+
+    enum CodingKeys: String, CodingKey { case backdrop, accent, font }
+
+    /// Unknown values fall back to the defaults, as on the web.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        backdrop = (try? c.decodeIfPresent(String.self, forKey: .backdrop)).flatMap { PageBackdrop(rawValue: $0) } ?? .glow
+        accent = (try? c.decodeIfPresent(String.self, forKey: .accent)).flatMap { PageAccent(rawValue: $0) } ?? .cream
+        font = (try? c.decodeIfPresent(String.self, forKey: .font)).flatMap { PageFont(rawValue: $0) } ?? .serif
+    }
+}
+
+/// A book as a profile shows it (the owner's cover art for their copy when they chose one).
+struct SpaceBook: Codable, Hashable, Identifiable {
+    let id: UUID
+    let title: String
+    let authors: [String]
+    let coverUrl: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, authors
+        case coverUrl = "cover_url"
+    }
+
+    init(id: UUID, title: String, authors: [String], coverUrl: String?) {
+        self.id = id
+        self.title = title
+        self.authors = authors
+        self.coverUrl = coverUrl
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        authors = (try? c.decodeIfPresent([String].self, forKey: .authors)) ?? []
+        coverUrl = try? c.decodeIfPresent(String.self, forKey: .coverUrl)
+    }
+}
+
+/// What profile_space() returns for someone's page.
+struct ProfileSpace: Decodable, Equatable {
+    struct Status: Decodable, Equatable {
+        let text: String
+        let setAt: String
+        let pinned: Bool
+        enum CodingKeys: String, CodingKey { case text, pinned, setAt = "set_at" }
+    }
+
+    struct ThemeBook: Decodable, Equatable {
+        let book: SpaceBook
+        let note: String?
+
+        init(book: SpaceBook, note: String?) {
+            self.book = book
+            self.note = note
+        }
+
+        init(from decoder: Decoder) throws {
+            book = try SpaceBook(from: decoder)
+            let c = try decoder.container(keyedBy: Key.self)
+            let note = try? c.decodeIfPresent(String.self, forKey: .note)
+            self.note = (note ?? "").isEmpty ? nil : note
+        }
+        private enum Key: String, CodingKey { case note }
+    }
+
+    var status: Status?
+    var theme = PageTheme()
+    /// False when the viewer can't see this reader's library: no Top 8, no theme book.
+    var showsBooks = false
+    var topBooks: [SpaceBook] = []
+    var themeBook: ThemeBook?
+
+    static let empty = ProfileSpace()
+
+    init(status: Status? = nil, theme: PageTheme = PageTheme(), showsBooks: Bool = false, topBooks: [SpaceBook] = [], themeBook: ThemeBook? = nil) {
+        self.status = status
+        self.theme = theme
+        self.showsBooks = showsBooks
+        self.topBooks = topBooks
+        self.themeBook = themeBook
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case status, theme
+        case showsBooks = "shows_books"
+        case topBooks = "top_books"
+        case themeBook = "theme_book"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = try? c.decodeIfPresent(Status.self, forKey: .status)
+        theme = (try? c.decodeIfPresent(PageTheme.self, forKey: .theme)) ?? PageTheme()
+        showsBooks = (try? c.decodeIfPresent(Bool.self, forKey: .showsBooks)) ?? false
+        // One odd row never hides the rest.
+        let rows = (try? c.decodeIfPresent([Lossy<SpaceBook>].self, forKey: .topBooks)) ?? []
+        topBooks = rows.compactMap(\.value)
+        themeBook = try? c.decodeIfPresent(ThemeBook.self, forKey: .themeBook)
+    }
+}
+
+/// Decodes what it can, nil for anything else.
+struct Lossy<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+}
+
+/// A note on someone's page.
+struct GuestbookNote: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let body: String
+    let createdAt: String
+    let author: Person?
+    enum CodingKeys: String, CodingKey {
+        case id, body, author
+        case createdAt = "created_at"
+    }
+}
+
+/// Your page's settings, for the editor.
+struct MyPageSettings: Equatable {
+    var statusText = ""
+    var statusSetAt: String?
+    var statusPinned = false
+    var theme = PageTheme()
+    var themeBook: SpaceBook?
+    var themeNote = ""
+    var topBooks: [SpaceBook] = []
+}
+
+extension Array {
+    /// The list after moving the item at `from` to `to` (both 0-based); out of range does nothing.
+    func moving(from: Int, to: Int) -> [Element] {
+        guard from != to, indices.contains(from), indices.contains(to) else { return self }
+        var next = self
+        let item = next.remove(at: from)
+        next.insert(item, at: to)
+        return next
+    }
+}

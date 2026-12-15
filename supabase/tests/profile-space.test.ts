@@ -1,0 +1,182 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createTestDb, type TestDb } from "./harness";
+
+let db: TestDb;
+let owner: string; // the page
+let friend: string;
+let clubmate: string; // can see the library, isn't a friend
+let stranger: string;
+let blocked: string; // a friend the owner later blocks
+let operator: string;
+let books: string[];
+
+interface Space {
+  status: { text: string; pinned: boolean } | null;
+  theme: { backdrop: string; accent: string; font: string };
+  shows_books: boolean;
+  top_books: { id: string; title: string; cover_url: string | null }[];
+  theme_book: { id: string; title: string; note: string | null } | null;
+}
+
+const space = async (viewer: string) =>
+  (await db.as(viewer, (q) => q<{ s: Space | null }>("select public.profile_space($1) as s", [owner])))[0].s;
+
+const sign = (author: string, body: string) =>
+  db.as(author, (q) => q<{ id: string }>("insert into public.guestbook_entries (profile_id, body) values ($1, $2) returning id", [owner, body]));
+
+const notes = (viewer: string) =>
+  db.as(viewer, (q) => q<{ body: string }>("select body from public.guestbook_entries where profile_id = $1 order by created_at", [owner]));
+
+beforeAll(async () => {
+  db = await createTestDb();
+  owner = await db.createUser("space-owner@example.com");
+  friend = await db.createUser("space-friend@example.com");
+  clubmate = await db.createUser("space-clubmate@example.com");
+  stranger = await db.createUser("space-stranger@example.com");
+  blocked = await db.createUser("space-blocked@example.com");
+  operator = await db.createUser("space-op@example.com");
+  await db.admin("insert into app.operators (user_id) values ($1)", [operator]);
+  for (const other of [friend, blocked]) {
+    await db.admin("insert into public.friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')", [owner, other]);
+  }
+  const club = await db.as(owner, (q) => q<{ id: string }>("select public.create_club('Space club', null) as id"));
+  await db.admin("insert into public.club_memberships (club_id, user_id, role) values ($1, $2, 'member')", [club[0].id, clubmate]);
+  books = (
+    await db.admin<{ id: string }>(
+      "insert into public.books (title, cover_url) values ('One', 'https://covers.openlibrary.org/b/id/1-L.jpg'), ('Two', null), ('Three', null) returning id",
+    )
+  ).map((r) => r.id);
+});
+
+afterAll(async () => {
+  await db?.close();
+});
+
+describe("your page: status, theme, Top 8, theme book", () => {
+  it("shows the defaults and no books until the owner sets anything", async () => {
+    expect(await space(friend)).toEqual({
+      status: null,
+      theme: { backdrop: "glow", accent: "cream", font: "serif" },
+      shows_books: true,
+      top_books: [],
+      theme_book: null,
+    });
+  });
+
+  it("saves a status, a theme and a theme book, and dates the status", async () => {
+    await db.as(owner, (q) =>
+      q(
+        `insert into public.profile_pages (status_text, backdrop, accent, heading_font, theme_book_id, theme_note)
+         values ('  Ch. 32,   do not talk to me ', 'rain', 'sage', 'rounded', $1, ' Read it every winter ')`,
+        [books[1]],
+      ),
+    );
+    const s = await space(friend);
+    expect(s?.status).toMatchObject({ text: "Ch. 32, do not talk to me", pinned: false });
+    expect(s?.theme).toEqual({ backdrop: "rain", accent: "sage", font: "rounded" });
+    expect(s?.theme_book).toMatchObject({ id: books[1], title: "Two", note: "Read it every winter" });
+  });
+
+  it("drops an unpinned status after 7 days, keeps a pinned one", async () => {
+    await db.admin("alter table public.profile_pages disable trigger profile_pages_fill");
+    await db.admin("update public.profile_pages set status_set_at = now() - interval '8 days' where user_id = $1", [owner]);
+    expect((await space(friend))?.status).toBeNull();
+    await db.admin("update public.profile_pages set status_pinned = true where user_id = $1", [owner]);
+    expect((await space(friend))?.status).toMatchObject({ pinned: true });
+    await db.admin("alter table public.profile_pages enable trigger profile_pages_fill");
+  });
+
+  it("restarts the 7 days when the status changes, and clears the pin with the text", async () => {
+    await db.as(owner, (q) => q("update public.profile_pages set status_text = 'Looking for a cozy fantasy' where user_id = $1", [owner]));
+    const [row] = await db.admin<{ fresh: boolean; pinned: boolean }>(
+      "select status_set_at > now() - interval '1 minute' as fresh, status_pinned as pinned from public.profile_pages where user_id = $1",
+      [owner],
+    );
+    expect(row.fresh).toBe(true);
+    await db.as(owner, (q) => q("update public.profile_pages set status_text = '   ' where user_id = $1", [owner]));
+    const [cleared] = await db.admin<{ status_text: string | null; status_pinned: boolean }>(
+      "select status_text, status_pinned from public.profile_pages where user_id = $1",
+      [owner],
+    );
+    expect(cleared).toEqual({ status_text: null, status_pinned: false });
+  });
+
+  it("rejects themes that don't exist", async () => {
+    await expect(db.as(owner, (q) => q("update public.profile_pages set backdrop = 'neon' where user_id = $1", [owner]))).rejects.toThrow();
+  });
+
+  it("keeps the Top 8 in order, dedupes, and caps it at 8", async () => {
+    await db.as(owner, (q) => q("select public.set_top_books($1)", [[books[2], books[0], books[2]]]));
+    expect((await space(friend))?.top_books.map((b) => b.title)).toEqual(["Three", "One"]);
+    expect((await space(friend))?.top_books[1].cover_url).toContain("covers.openlibrary.org");
+    await expect(
+      db.as(owner, (q) => q("select public.set_top_books($1)", [Array.from({ length: 9 }, () => crypto.randomUUID())])),
+    ).rejects.toThrow(/at most 8/);
+  });
+
+  it("shows books only to people who can see the library, and nothing across a block", async () => {
+    expect((await space(clubmate))?.top_books).toHaveLength(2);
+    const s = await space(stranger);
+    expect(s?.shows_books).toBe(false);
+    expect(s?.top_books).toEqual([]);
+    expect(s?.theme_book).toBeNull();
+    expect(s?.theme.backdrop).toBe("rain");
+    // The tables themselves stay the owner's.
+    expect(await db.as(friend, (q) => q("select * from public.profile_pages"))).toEqual([]);
+    expect(await db.as(friend, (q) => q("select * from public.top_books"))).toEqual([]);
+  });
+});
+
+describe("guestbook", () => {
+  it("lets friends sign, not strangers, clubmates or the owner", async () => {
+    await sign(friend, "  You HAVE to read Piranesi next ");
+    await expect(sign(stranger, "hi")).rejects.toThrow();
+    await expect(sign(clubmate, "hi")).rejects.toThrow();
+    await expect(sign(owner, "hi")).rejects.toThrow();
+    expect(await notes(owner)).toEqual([{ body: "You HAVE to read Piranesi next" }]);
+  });
+
+  it("tells the owner, folding several notes into one", async () => {
+    await sign(blocked, "Hello from me");
+    const rows = await db.admin<{ kind: string; data: { count: number; profile_username: string; snippet: string } }>(
+      "select kind, data from public.notifications where user_id = $1 and kind = 'guestbook'",
+      [owner],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].data.count).toBe(2);
+    expect(rows[0].data.snippet).toBe("Hello from me");
+  });
+
+  it("is readable by people who can see the library, minus blocked authors", async () => {
+    expect(await notes(clubmate)).toHaveLength(2);
+    expect(await notes(stranger)).toEqual([]);
+    await db.as(owner, (q) => q("insert into public.blocks (blocker_id, blocked_id) values ($1, $2)", [owner, blocked]));
+    expect(await notes(friend)).toEqual([{ body: "You HAVE to read Piranesi next" }]);
+  });
+
+  it("lets the owner and the author delete, nobody else", async () => {
+    const [note] = await sign(friend, "Second thoughts");
+    expect(await db.as(clubmate, (q) => q("delete from public.guestbook_entries where id = $1 returning id", [note.id]))).toEqual([]);
+    expect(await db.as(friend, (q) => q("delete from public.guestbook_entries where id = $1 returning id", [note.id]))).toHaveLength(1);
+  });
+
+  it("refuses notes over 280 characters", async () => {
+    await expect(sign(friend, "x".repeat(281))).rejects.toThrow();
+  });
+
+  it("can be reported and an operator can take a note down", async () => {
+    const [note] = await sign(friend, "something rude");
+    await db.as(clubmate, (q) =>
+      q("insert into public.reports (subject_type, subject_id, reason) values ('guestbook', $1, 'harassment')", [note.id]),
+    );
+    await expect(
+      db.as(stranger, (q) => q("insert into public.reports (subject_type, subject_id, reason) values ('guestbook', $1, 'spam')", [note.id])),
+    ).rejects.toThrow(/unknown guestbook note/);
+    const inbox = await db.as(operator, (q) =>
+      q<{ id: string; content: string; target_user_id: string }>("select id, content, target_user_id from public.operator_reports() where subject_type = 'guestbook'"),
+    );
+    expect(inbox[0]).toMatchObject({ content: "something rude", target_user_id: friend });
+    await db.as(operator, (q) => q("select public.operator_resolve_report($1, 'remove')", [inbox[0].id]));
+    expect((await notes(owner)).map((n) => n.body)).not.toContain("something rude");
+  });
+});

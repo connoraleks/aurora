@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import {
+  cleanLine,
+  guestbookError,
+  moveBook,
+  noteTime,
+  parseSpace,
+  parseTheme,
+  statusAge,
+  statusUntil,
+} from "./profile-space";
+
+describe("profile space", () => {
+  it("parses what profile_space() returns", () => {
+    const s = parseSpace({
+      status: { text: "Ch. 32", set_at: "2026-12-14T10:00:00Z", pinned: false },
+      theme: { backdrop: "rain", accent: "sage", font: "mono" },
+      shows_books: true,
+      top_books: [{ id: "a", title: "Piranesi", authors: ["Susanna Clarke"], cover_url: null }, { nope: true }],
+      theme_book: { id: "b", title: "Dune", authors: [], cover_url: "x", note: "" },
+    });
+    expect(s.status?.text).toBe("Ch. 32");
+    expect(s.theme).toEqual({ backdrop: "rain", accent: "sage", font: "mono" });
+    expect(s.top_books.map((b) => b.title)).toEqual(["Piranesi"]);
+    expect(s.theme_book).toMatchObject({ id: "b", note: null });
+  });
+
+  it("falls back to an empty page across a block or before the migration", () => {
+    expect(parseSpace(null)).toMatchObject({ status: null, top_books: [], shows_books: false });
+    expect(parseTheme({ backdrop: "neon", accent: "rose" })).toEqual({ backdrop: "glow", accent: "rose", font: "serif" });
+  });
+
+  it("tidies a status line", () => {
+    expect(cleanLine("  Reading   in \n the bath  ", 80)).toBe("Reading in the bath");
+    expect(cleanLine("x".repeat(100), 80)).toHaveLength(80);
+  });
+
+  it("says how old a status is", () => {
+    const now = new Date("2026-12-15T12:00:00Z");
+    expect(statusAge({ set_at: "2026-12-15T09:00:00Z", pinned: false }, now)).toBe("Set today");
+    expect(statusAge({ set_at: "2026-12-14T09:00:00Z", pinned: false }, now)).toBe("Set yesterday");
+    expect(statusAge({ set_at: "2026-12-11T09:00:00Z", pinned: false }, now)).toBe("Set 4 days ago");
+    expect(statusAge({ set_at: "2026-12-01T09:00:00Z", pinned: true }, now)).toBe("Pinned");
+    expect(statusUntil("2026-12-15T12:00:00Z")).toBe("Shows until Dec 22");
+  });
+
+  it("times guestbook notes", () => {
+    const now = new Date("2026-12-15T12:00:00Z");
+    expect(noteTime("2026-12-15T11:59:40Z", now)).toBe("Just now");
+    expect(noteTime("2026-12-15T11:40:00Z", now)).toBe("20 min ago");
+    expect(noteTime("2026-12-15T07:00:00Z", now)).toBe("5 h ago");
+    expect(noteTime("2026-12-10T07:00:00Z", now)).toBe("Dec 10");
+  });
+
+  it("explains a refused note", () => {
+    expect(guestbookError("guestbook_rate_limit")).toMatch(/tomorrow/);
+    expect(guestbookError('new row violates row-level security policy for table "guestbook_entries"')).toMatch(/Only friends/);
+  });
+
+  it("moves a book within the Top 8", () => {
+    expect(moveBook(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
+    expect(moveBook(["a", "b"], 0, 5)).toEqual(["a", "b"]);
+  });
+});
