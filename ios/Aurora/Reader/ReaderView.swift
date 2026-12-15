@@ -24,6 +24,7 @@ struct ReaderView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.foldPosture) private var foldPosture
 
     init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?) {
         _model = State(initialValue: ReaderModel(book: book, library: library, sessions: sessions, api: api))
@@ -64,16 +65,20 @@ struct ReaderView: View {
                     style: model.textStyle,
                     theme: model.theme,
                     pageTurn: model.preferences.pageTurn,
-                    allowsSpreads: model.preferences.spreads
+                    // Half open like a book, the crease is the gutter: always two pages.
+                    allowsSpreads: model.preferences.spreads || foldPosture.isBook
                 ) {
                     withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
                 }
+                // Half open like a laptop, the page stays on the top half (see laptopDeck).
+                .frame(height: laptopCrease?.minY)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .ignoresSafeArea()
             }
         }
         // A ribbon in the corner of a bookmarked page, like a real one.
         .overlay(alignment: .topTrailing) {
-            if isReady, !showsChrome, model.isBookmarked {
+            if isReady, !showsChrome || laptopCrease != nil, model.isBookmarked {
                 // Pinned to the screen's top corner, above the text's top margin.
                 Color.clear
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -96,7 +101,9 @@ struct ReaderView: View {
             // Full screen; the safe area's real insets choose the layout.
             GeometryReader { geo in
                 let insets = safeInsets
-                if usesSideRail(insets, size: geo.size) {
+                if let crease = laptopCrease {
+                    laptopDeck(insets, size: geo.size, crease: crease)
+                } else if usesSideRail(insets, size: geo.size) {
                     if showsChrome || !isReady { sideRail(insets, size: geo.size) }
                 } else {
                     VStack(spacing: 0) {
@@ -446,6 +453,41 @@ struct ReaderView: View {
             AuroraProgressBar(fraction: model.percent / 100)
                 .padding(.vertical, 13)
         }
+    }
+
+    // MARK: - Laptop posture (iPhone Duo half open, upright)
+
+    /// The crease when the Duo is propped open upright like a laptop, else nil.
+    private var laptopCrease: CGRect? { foldPosture.isLaptop ? foldPosture.crease : nil }
+
+    /// Half open like a laptop: the page fills the top half and the bottom half is a deck of
+    /// controls, always on show, in the page's colour so the crease is a clean edge. The book's
+    /// title, close and bookmark head the deck; the scrubber, tools and light/dark switch sit at
+    /// its foot, nearest the hand, as they do at the bottom of the screen otherwise.
+    private func laptopDeck(_ insets: EdgeInsets, size: CGSize, crease: CGRect) -> some View {
+        VStack(spacing: 14) {
+            if laptopDeckGrouped { Spacer(minLength: 0) }
+            topBar
+            if !laptopDeckGrouped { Spacer(minLength: 0) }
+            bottomBar(width: size.width - insets.leading - insets.trailing)
+        }
+        .padding(.top, crease.maxY + 12)
+        .padding(.bottom, max(insets.bottom, 14))
+        .padding(.leading, insets.leading)
+        .padding(.trailing, insets.trailing)
+        .frame(width: size.width, height: size.height, alignment: .top)
+        .background(alignment: .bottom) {
+            pageBackground.frame(height: max(0, size.height - crease.minY))
+        }
+    }
+
+    /// DEBUG `-laptopDeck grouped`: title and tools together at the foot, for comparison.
+    private var laptopDeckGrouped: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "laptopDeck") == "grouped"
+        #else
+        false
+        #endif
     }
 
     // MARK: - Side rail (iPhone Duo)

@@ -1,20 +1,45 @@
 import SwiftUI
 
-/// The Clubs tab: your clubs, and ways to start or join one.
+/// What the Clubs half of Social last loaded. SocialView keeps it, so switching to Friends
+/// and back shows your clubs at once while they refresh.
+@Observable final class ClubsData {
+    var clubs: [ClubSummary] = []
+    var cards: [UUID: ClubCard] = [:]
+    var invites: [MyClubInvite] = []
+    var loaded = false
+}
+
+/// Social's Clubs half: your clubs, and ways to start or join one. SocialView owns the
+/// navigation stack; this is its first screen while the switch is on Clubs.
 struct ClubsView: View {
     let api: AuroraAPI
-    @State private var clubs: [ClubSummary] = []
-    @State private var cards: [UUID: ClubCard] = [:]
-    @State private var loaded = false
-    @State private var path = NavigationPath()
+    let data: ClubsData
+    @Binding var section: SocialSection
+    @Binding var path: NavigationPath
     @State private var creating = false
     @State private var joining = false
     @State private var inviteCode = ""
     @State private var error: String?
-    @State private var invites: [MyClubInvite] = []
     @State private var answering: UUID?
     @Environment(DeepLinks.self) private var links
     @Environment(NotificationsModel.self) private var notifications: NotificationsModel?
+
+    private var clubs: [ClubSummary] {
+        get { data.clubs }
+        nonmutating set { data.clubs = newValue }
+    }
+    private var cards: [UUID: ClubCard] {
+        get { data.cards }
+        nonmutating set { data.cards = newValue }
+    }
+    private var invites: [MyClubInvite] {
+        get { data.invites }
+        nonmutating set { data.invites = newValue }
+    }
+    private var loaded: Bool {
+        get { data.loaded }
+        nonmutating set { data.loaded = newValue }
+    }
 
     @ViewBuilder private var clubButtons: some View {
         Button("Start a club") { creating = true }.buttonStyle(.pill)
@@ -22,96 +47,87 @@ struct ClubsView: View {
     }
 
     var body: some View {
-        screenBody
-            .usageScreen("Clubs")
-            .popsToRoot(on: .clubs, path: $path)
-    }
-
-    @ViewBuilder private var screenBody: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if !invites.isEmpty {
-                        ClubInvitesCard(invites: invites, answering: answering, respond: respond)
-                    }
-                    if clubs.isEmpty {
-                        if loaded {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Overline("No clubs yet")
-                                Text("Start one for your friends, or join with an invite someone sent you.")
-                                    .foregroundStyle(Theme.inkMuted)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .glassPanel()
-                        } else {
-                            ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                SocialSwitch(section: $section)
+                if !invites.isEmpty {
+                    ClubInvitesCard(invites: invites, answering: answering, respond: respond)
+                }
+                if clubs.isEmpty {
+                    if loaded {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Overline("No clubs yet")
+                            Text("Start one for your friends, or join with an invite someone sent you.")
+                                .foregroundStyle(Theme.inkMuted)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassPanel()
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
                     }
-                    // One column on a phone, two side by side on an unfolded Duo or wider. A lone
-                    // club takes the whole column: in half of it, on iPad, its name wrapped beside
-                    // an empty cell.
-                    LazyVGrid(columns: clubs.count == 1
-                              ? [GridItem(.flexible(), alignment: .top)]
-                              : [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)], spacing: 16) {
-                        ForEach(clubs) { club in
-                            ClubCardView(club: club, card: cards[club.id]) { route in path.append(route) }
-                                .hoverEffect(.lift)
-                        }
+                }
+                // One column on a phone, two side by side on an unfolded Duo or wider. A lone
+                // club takes the whole column: in half of it, on iPad, its name wrapped beside
+                // an empty cell.
+                LazyVGrid(columns: clubs.count == 1
+                          ? [GridItem(.flexible(), alignment: .top)]
+                          : [GridItem(.adaptive(minimum: 290), spacing: 16, alignment: .top)], spacing: 16) {
+                    ForEach(clubs) { club in
+                        ClubCardView(club: club, card: cards[club.id]) { route in path.append(route) }
+                            .hoverEffect(.lift)
                     }
-                    // Side by side when both labels fit; stacked with large text, so neither truncates.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { clubButtons }
-                        VStack(alignment: .leading, spacing: 10) { clubButtons }
-                    }
-                    .padding(.top, 4)
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
-            }
-            .ambientBackground()
-            .scrollContentBackground(.hidden)
-            .navigationTitle("Clubs")
-            .wideTitleInline()
-            .floatingNavigationBar()
-            .socialDestinations(api: api)
-            .refreshable { await load() }
-            .task { await load() }
-            // Back from a club you just left, deleted or renamed: show the list as it is now.
-            .onChange(of: path.count) { old, new in if new < old { Task { await load() } } }
-            .sheet(isPresented: $creating) {
-                NewClubSheet(api: api) { id in
-                    await load()
-                    path.append(ClubRoute.club(id))
+                // Side by side when both labels fit; stacked with large text, so neither truncates.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { clubButtons }
+                    VStack(alignment: .leading, spacing: 10) { clubButtons }
                 }
+                .padding(.top, 4)
             }
-            .sheet(isPresented: $joining) {
-                JoinClubSheet(api: api, initialInput: inviteCode) { id in
-                    await load()
-                    path.append(ClubRoute.club(id))
-                }
-            }
-            .errorAlert($error)
-            // An invite link opened the app: show that club's invite.
-            .onChange(of: links.pending, initial: true) { _, route in
-                switch route {
-                case .join(let code):
-                    links.pending = nil
-                    inviteCode = code
-                    joining = true
-                case .club(let clubRoute):
-                    // A notification or link to a club screen.
-                    links.pending = nil
-                    path = NavigationPath([clubRoute])
-                default:
-                    break
-                }
-            }
-            .onChange(of: joining) { _, open in if !open { inviteCode = "" } }
-            // A club invite just arrived (or was withdrawn): show it without a pull to refresh.
-            .onChange(of: notifications?.badges.clubsTotal) { _, _ in Task { await loadInvites() } }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
         }
+        .ambientBackground()
+        .scrollContentBackground(.hidden)
+        .floatingNavigationBar()
+        .usageScreen("Clubs")
+        .refreshable { await load() }
+        .task { await load() }
+        // Back from a club you just left, deleted or renamed: show the list as it is now.
+        .onChange(of: path.count) { old, new in if new < old { Task { await load() } } }
+        .sheet(isPresented: $creating) {
+            NewClubSheet(api: api) { id in
+                await load()
+                path.append(ClubRoute.club(id))
+            }
+        }
+        .sheet(isPresented: $joining) {
+            JoinClubSheet(api: api, initialInput: inviteCode) { id in
+                await load()
+                path.append(ClubRoute.club(id))
+            }
+        }
+        .errorAlert($error)
+        // An invite link opened the app: show that club's invite.
+        .onChange(of: links.pending, initial: true) { _, route in
+            switch route {
+            case .join(let code):
+                links.pending = nil
+                inviteCode = code
+                joining = true
+            case .club(let clubRoute):
+                // A notification or link to a club screen.
+                links.pending = nil
+                path = NavigationPath([clubRoute])
+            default:
+                break
+            }
+        }
+        .onChange(of: joining) { _, open in if !open { inviteCode = "" } }
+        // A club invite just arrived (or was withdrawn): show it without a pull to refresh.
+        .onChange(of: notifications?.badges.clubsTotal) { _, _ in Task { await loadInvites() } }
     }
 
     private func loadInvites() async {

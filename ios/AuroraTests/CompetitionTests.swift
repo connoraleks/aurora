@@ -152,7 +152,7 @@ final class CompetitionTests: XCTestCase {
     func testDuelNotifications() throws {
         let challenge = try notification(kind: "duel_challenge", data: #"{"actor_name":"Sam","metric":"days","length_days":14}"#)
         XCTAssertEqual(challenge.text().title, "Sam challenged you to a duel")
-        XCTAssertEqual(challenge.text().body, "Most days read in two weeks. Accept or decline in Friends.")
+        XCTAssertEqual(challenge.text().body, "Most days read in two weeks. Accept or decline in Social.")
         XCTAssertEqual(challenge.destination, .league)
         let accepted = try notification(kind: "duel_accepted", data: #"{"actor_name":"Sam","metric":"finish","book_title":"Dune"}"#)
         XCTAssertEqual(accepted.text().body, "First to finish Dune. It starts now.")

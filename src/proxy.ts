@@ -12,6 +12,8 @@ const PUBLIC_PREFIXES = [
   "/privacy",
   "/terms",
   "/support",
+  "/acknowledgements",
+  "/third-party-notices.txt",
 ];
 
 function isPublic(pathname: string) {

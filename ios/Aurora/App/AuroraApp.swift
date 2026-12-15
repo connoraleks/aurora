@@ -33,6 +33,8 @@ struct AuroraApp: App {
                 }
             }
             .tint(Theme.accent)
+            // iPhone Duo part-way open: book or laptop posture, for screens that use the crease.
+            .tracksFoldPosture()
             // Settings → Appearance (Night / Paper / Match device), synced with the website.
             .preferredColorScheme(AppearancePrefs.colorScheme(for: theme))
             // Open sheets follow too (see applyToWindows).
