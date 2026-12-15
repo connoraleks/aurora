@@ -23,11 +23,8 @@ extension View {
     /// Small centered navigation title in regular-width windows (iPad); unchanged on phones.
     func wideTitleInline() -> some View { modifier(WideTitleInline()) }
 
-    /// Caps the content at a readable width and centers it in a wider window. Phones are
-    /// narrower than the cap, so nothing changes there.
-    func readableColumn(_ width: CGFloat = WideLayout.readableWidth) -> some View {
-        frame(maxWidth: width).frame(maxWidth: .infinity)
-    }
+    // readableColumn(_:) lives with the fold postures (FoldPosture.swift): on a half-open Duo
+    // it keeps the column to one side of the crease.
 
     /// A tall sheet: on iPad a page-size sheet instead of the short centered form card, which
     /// cut off the bottom of long forms (Log progress). Same as before on iPhone.
