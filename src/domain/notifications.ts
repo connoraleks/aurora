@@ -219,7 +219,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       };
     }
     case "club_invite":
-      return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Clubs.", href: "/clubs" };
+      return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Social.", href: "/clubs" };
     case "reply":
       return { title: `${actor} replied to you about ${book}`, body: snippet, href: commentPath };
     case "discussion": {
@@ -304,7 +304,7 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
       const what = duelTitle({ metric: (d.metric ?? "pages") as DuelMetric, length_days: d.length_days ?? 7 }, d.book_title);
       return {
         title: n.kind === "duel_challenge" ? `${actor} challenged you to a duel` : `${actor} accepted your duel`,
-        body: n.kind === "duel_challenge" ? `${what}. Accept or decline in Friends.` : `${what}. It starts now.`,
+        body: n.kind === "duel_challenge" ? `${what}. Accept or decline in Social.` : `${what}. It starts now.`,
         href: "/friends/league",
       };
     }

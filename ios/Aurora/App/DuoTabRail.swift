@@ -3,7 +3,7 @@ import SwiftUI
 /// The tab bar for an iPhone whose status bar sits in a column down the right edge (the
 /// iPhone Duo folded, or unfolded sideways). There iOS draws its tab bar as a small
 /// icon-only pill at the foot of that column; this rail uses the column's height instead:
-/// Home, Library, Clubs and Friends top to bottom, each with its label, anchored toward
+/// Home, Library, Social and You top to bottom, each with its label, anchored toward
 /// the bottom where the thumb is.
 enum DuoTabRailLayout {
     /// The trailing inset from which the status bar is a side column (it's 84pt on the
