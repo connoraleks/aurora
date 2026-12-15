@@ -114,8 +114,8 @@ extension AuroraAPI {
             theme_book_id: s.themeBook?.id,
             theme_note: s.themeBook == nil || note.isEmpty ? nil : note
         )
-        async let page: Void = client.from("profile_pages").upsert(row, onConflict: "user_id").execute()
-        async let top: Void = client.rpc("set_top_books", params: Params(p_books: Array(s.topBooks.prefix(ProfileSpaceRules.topBooksMax).map(\.id)))).execute()
+        async let page = client.from("profile_pages").upsert(row, onConflict: "user_id").execute()
+        async let top = client.rpc("set_top_books", params: Params(p_books: Array(s.topBooks.prefix(ProfileSpaceRules.topBooksMax).map(\.id)))).execute()
         _ = try await (page, top)
     }
 }
