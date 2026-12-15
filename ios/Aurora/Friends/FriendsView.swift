@@ -77,6 +77,8 @@ struct FriendsView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.inkFaint)
+                    // Leaves the field the room at accessibility sizes.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 TextField("Find people by name or @username", text: $query)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()

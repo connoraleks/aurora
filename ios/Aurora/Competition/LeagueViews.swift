@@ -408,9 +408,10 @@ struct LeagueSummaryCard: View {
     var body: some View {
         NavigationLink(value: LeagueRoute()) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
+                // The pill goes under the heading at accessibility sizes.
+                SectionHeaderRow(alignment: .center) {
                     Text("League and duels").font(Theme.display(22)).foregroundStyle(Theme.ink)
-                    Spacer(minLength: 8)
+                } trailing: {
                     Text(invites > 0 ? "Answer" : league.joined ? "Open" : "Join")
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
@@ -419,6 +420,7 @@ struct LeagueSummaryCard: View {
                         .foregroundStyle(invites > 0 || !league.joined ? Theme.primaryInk : Theme.ink)
                         .background(Capsule().fill(invites > 0 || !league.joined ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface)))
                         .overlay { if !(invites > 0 || !league.joined) { Capsule().stroke(Theme.line) } }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
                 Text(leagueLine).font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
                 Text(duelLine).font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
