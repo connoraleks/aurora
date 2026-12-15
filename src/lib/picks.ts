@@ -38,6 +38,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *   50 calls a day and 400 a month for everyone together. It runs with the secret key only.
  * - One request per claim: no retries, a capped max_tokens and a timeout.
  * - Kill switch: PICKS_ENABLED=false in Vercel stops every call. No ANTHROPIC_API_KEY, no calls.
+ *
+ * Each reader has their own off switch too (Settings → Privacy, `user_settings.weekly_picks`).
+ * While it is off the database refuses the claim and keeps no list, so nothing here can
+ * send that reader's shelf to Anthropic; the checks in this file only save the wasted work.
  */
 
 const MODEL = "claude-opus-5-5";
@@ -50,6 +54,16 @@ const PicksSchema = z.object({
 
 export function picksEnabled(): boolean {
   return !!process.env.ANTHROPIC_API_KEY?.trim() && process.env.PICKS_ENABLED?.trim().toLowerCase() !== "false";
+}
+
+/** Whether the reader has "Picked for you" on. It is on unless they switched it off. */
+export async function weeklyPicksOn(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  const { data } = await supabase
+    .from("user_settings")
+    .select("weekly_picks")
+    .eq("user_id", userId)
+    .maybeSingle<{ weekly_picks: boolean }>();
+  return data?.weekly_picks !== false;
 }
 
 /** The reader's current picks as a Discover row, or null when there are none yet. */
@@ -133,6 +147,8 @@ interface ShelfBookRow {
 async function makePicks(userId: string) {
   const admin = createAdminClient();
   if (!admin || !picksEnabled()) return;
+  // Switched off by the reader: don't even read their shelf.
+  if (!(await weeklyPicksOn(admin, userId))) return;
 
   const [{ data: shelfData }, { data: dismissals }, { data: taste }] = await Promise.all([
     admin

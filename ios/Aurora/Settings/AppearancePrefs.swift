@@ -6,6 +6,8 @@ enum AppearancePrefs {
     static let themeKey = "aurora.theme"
     static let backdropStyleKey = "aurora.backdropStyle"
     static let backdropIntensityKey = "aurora.backdropIntensity"
+    /// The account's "Picked for you" switch, so Discover can say when it is off.
+    static let weeklyPicksKey = "aurora.weeklyPicks"
 
     /// "night" → dark, "paper" → light, "system" → follow the phone.
     static func colorScheme(for theme: String) -> ColorScheme? {
@@ -23,6 +25,7 @@ enum AppearancePrefs {
         defaults.set(settings.backdropIntensity, forKey: backdropIntensityKey)
         // Not appearance, but the same job: the account's usage-stats switch, kept on the device.
         UsageStats.mirrorAccountSwitch(on: settings.shareUsageStats)
+        defaults.set(settings.weeklyPicks, forKey: weeklyPicksKey)
     }
 
     /// Sets the theme on every window, so sheets that are already open (Settings, your

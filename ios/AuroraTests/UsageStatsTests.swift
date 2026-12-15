@@ -78,4 +78,20 @@ final class UsageStatsTests: XCTestCase {
         XCTAssertNil(saved["share_usage_stats"])
         XCTAssertEqual(saved["theme"] as? String, "paper")
     }
+
+    /// "Picked for you" (Settings → Privacy) follows the same rule: read with the other
+    /// settings, on unless switched off, and never written back by saving something else.
+    func testThePicksSwitchIsReadWithSettingsButNeverSavedWithThem() throws {
+        let off = try JSONDecoder().decode(AccountSettings.self, from: Data(#"{"theme":"paper","weekly_picks":false}"#.utf8))
+        XCTAssertFalse(off.weeklyPicks)
+        XCTAssertTrue(try JSONDecoder().decode(AccountSettings.self, from: Data(#"{"theme":"paper"}"#.utf8)).weeklyPicks)
+        XCTAssertTrue(AccountSettings.defaults.weeklyPicks)
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(off)) as? [String: Any])
+        XCTAssertNil(saved["weekly_picks"])
+    }
+
+    func testDiscoverSaysWhenPicksAreOff() {
+        XCTAssertTrue(DiscoverSection.picksNote(on: true).contains("switch it off in Settings"))
+        XCTAssertTrue(DiscoverSection.picksNote(on: false).hasPrefix("Picked for you is off."))
+    }
 }

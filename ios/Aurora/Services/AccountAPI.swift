@@ -37,6 +37,11 @@ struct AccountSettings: Codable, Equatable {
     /// but saved on its own (`setShareUsageStats`), so saving another setting from a phone
     /// that hasn't heard of a change made elsewhere can never switch stats back on.
     var shareUsageStats: Bool = true
+    /// The weekly "Picked for you" list in Discover. Making it sends the reader's shelf to
+    /// Anthropic; off means nothing is sent and no list is kept (the database enforces both).
+    /// Saved on its own like the stats switch (`setWeeklyPicks`), so a phone that hasn't
+    /// heard it was switched off elsewhere can never switch it back on.
+    var weeklyPicks: Bool = true
 
     static let defaults = AccountSettings()
 
@@ -51,6 +56,7 @@ struct AccountSettings: Codable, Equatable {
         case friendRequestsFrom = "friend_requests_from"
         case showReadingNow = "show_reading_now"
         case shareUsageStats = "share_usage_stats"
+        case weeklyPicks = "weekly_picks"
     }
 
     init() {}
@@ -67,10 +73,11 @@ struct AccountSettings: Codable, Equatable {
         friendRequestsFrom = try c.decodeIfPresent(String.self, forKey: .friendRequestsFrom) ?? "everyone"
         showReadingNow = try c.decodeIfPresent(Bool.self, forKey: .showReadingNow) ?? true
         shareUsageStats = try c.decodeIfPresent(Bool.self, forKey: .shareUsageStats) ?? true
+        weeklyPicks = try c.decodeIfPresent(Bool.self, forKey: .weeklyPicks) ?? true
     }
 
-    // Encode default_format even when nil, so "A mix" clears it. share_usage_stats is left
-    // out on purpose (see `shareUsageStats`).
+    // Encode default_format even when nil, so "A mix" clears it. share_usage_stats and
+    // weekly_picks are left out on purpose (see `shareUsageStats` and `weeklyPicks`).
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(theme, forKey: .theme)
@@ -88,7 +95,7 @@ struct AccountSettings: Codable, Equatable {
 extension AuroraAPI {
     private static let profileColumns = "username, display_name, bio, avatar_url, favorite_genres, filter_profanity"
     private static let settingsColumns =
-        "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats"
+        "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks"
 
     func editableProfile() async throws -> EditableProfile {
         let userId = try await currentUserId()
@@ -261,6 +268,19 @@ extension AuroraAPI {
             .execute()
     }
 
+    /// Saves the "Picked for you" switch alone, for the website and the app alike.
+    func setWeeklyPicks(_ on: Bool) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let weekly_picks: Bool
+        }
+        try await client
+            .from("user_settings")
+            .upsert(Row(user_id: userId, weekly_picks: on), onConflict: "user_id")
+            .execute()
+    }
+
     /// Brings the account's settings onto this device when the app opens: appearance changed
     /// on the website, and the usage-stats switch.
     func syncDeviceSettings() async {
@@ -280,6 +300,7 @@ extension AuroraAPI {
             AppearancePrefs.store(settings)
         } else {
             UsageStats.mirrorAccountSwitch(on: settings.shareUsageStats)
+            UserDefaults.standard.set(settings.weeklyPicks, forKey: AppearancePrefs.weeklyPicksKey)
         }
     }
 

@@ -10,6 +10,7 @@ import {
   PROGRESS_UNITS,
   SHELF_VISIBILITY,
   THEMES,
+  WEEKLY_PICKS_HINT,
   type UserSettings,
 } from "@/domain/settings";
 import { cn } from "@/lib/cn";
@@ -233,6 +234,12 @@ export function PrivacySettings({ initial }: { initial: UserSettings }) {
         hint="People who can see your reading get a green ring on your photo while a book is open in the iPhone app."
         checked={values.show_reading_now}
         onChange={(show_reading_now) => update({ show_reading_now })}
+      />
+      <Toggle
+        label="Picked for you each week"
+        hint={WEEKLY_PICKS_HINT}
+        checked={values.weekly_picks}
+        onChange={(weekly_picks) => update({ weekly_picks })}
       />
       <p className="text-sm text-ink-muted">Your name, username, photo and bio are visible to people signed in to Book Worms.</p>
       {indicator}

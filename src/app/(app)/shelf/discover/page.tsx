@@ -10,6 +10,7 @@ import Link from "next/link";
 import { LENGTHS, type DiscoverFilters, type LengthFilter, type SuggestionRow } from "@/domain/discovery";
 import { genre, GENRES } from "@/domain/genres";
 import { cn } from "@/lib/cn";
+import { getMySettings } from "@/lib/data";
 import { loadDiscover, loadOpenRounds, loadTaste } from "@/lib/discovery";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -57,7 +58,8 @@ function href(f: DiscoverFilters) {
  * ran under the iPhone Duo's side status column). The chips wrap inside the panel.
  */
 async function Toolbar({ filters }: { filters: DiscoverFilters }) {
-  const [viewer, supabase] = await Promise.all([getViewer(), createClient()]);
+  // The layout has already loaded the settings for this request, so this costs nothing.
+  const [viewer, supabase, settings] = await Promise.all([getViewer(), createClient(), getMySettings()]);
   const taste = viewer ? await loadTaste(supabase, viewer.id) : null;
   const slugs = [...new Set([...(taste?.genres ?? []), ...POPULAR])].filter((g) => !taste?.avoidGenres.includes(g));
   if (filters.genre && !slugs.includes(filters.genre)) slugs.unshift(filters.genre);
@@ -155,8 +157,14 @@ async function Toolbar({ filters }: { filters: DiscoverFilters }) {
           <a href="https://openlibrary.org" className="underline hover:text-ink" target="_blank" rel="noreferrer">
             Open Library
           </a>
-          . Friends&apos; picks only include people whose library you can already see. Picked for you is chosen from
-          your ratings each week.
+          . Friends&apos; picks only include people whose library you can already see.{" "}
+          {settings.weekly_picks
+            ? "Picked for you is chosen by Claude from your library each week. You can switch it off in "
+            : "Picked for you is off. Turn it on in "}
+          <Link href="/settings#privacy" className="underline hover:text-ink">
+            Settings
+          </Link>
+          .
         </p>
       </details>
     </div>

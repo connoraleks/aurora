@@ -1,3 +1,6 @@
+/** Who runs Book Worms and answers for people's data (named on Privacy and Terms). */
+export const OPERATOR_NAME = "Connor Aleksandrowicz";
+
 /** Where people reach the humans behind Book Worms (shown on Support, Terms, Privacy and in Settings). */
 export const SUPPORT_EMAIL = "support@bookworms.live";
 

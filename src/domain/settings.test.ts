@@ -15,6 +15,9 @@ describe("normalizeSettings", () => {
     expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(normalizeSettings({ theme: "paper" }).theme).toBe("paper");
     expect(normalizeSettings({ theme: "neon" })).toEqual(DEFAULT_SETTINGS);
+    // "Picked for you" is on unless the reader switched it off.
+    expect(DEFAULT_SETTINGS.weekly_picks).toBe(true);
+    expect(normalizeSettings({ weekly_picks: false }).weekly_picks).toBe(false);
   });
 });
 
