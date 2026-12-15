@@ -1,9 +1,9 @@
 import Foundation
 
-/// The two halves of the Social tab. It opens on Clubs. Same names and order as the
-/// website's switch (src/domain/nav.ts, SOCIAL_SECTIONS).
+/// The two halves of the Social tab, in switch order. It opens on Friends. Same names and
+/// order as the website's switch (src/domain/nav.ts, SOCIAL_SECTIONS).
 enum SocialSection: String, CaseIterable, Identifiable, Hashable {
-    case clubs, friends
+    case friends, clubs
 
     var id: String { rawValue }
 

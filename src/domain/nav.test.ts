@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { MAIN_TABS, MAIN_TAB_LABELS, activeTab, socialHasUnread, socialUnread, tabHref } from "./nav";
+import { MAIN_TABS, MAIN_TAB_LABELS, SOCIAL_SECTIONS, activeTab, socialHasUnread, socialUnread, tabHref } from "./nav";
 
 describe("main tabs", () => {
   it("are Home, Library, Social and You, in that order", () => {
     expect(MAIN_TABS.map((t) => MAIN_TAB_LABELS[t])).toEqual(["Home", "Library", "Social", "You"]);
   });
 
-  it("Social opens on Clubs and You opens your own profile", () => {
-    expect(tabHref("social", "sam")).toBe("/clubs");
+  it("Social opens on Friends and You opens your own profile", () => {
+    expect(tabHref("social", "sam")).toBe("/friends");
     expect(tabHref("you", "sam")).toBe("/people/sam");
     expect(tabHref("you")).toBe("/settings");
   });
@@ -49,6 +49,10 @@ describe("activeTab", () => {
 });
 
 describe("social badges", () => {
+  it("lists Friends before Clubs", () => {
+    expect(SOCIAL_SECTIONS).toEqual(["friends", "clubs"]);
+  });
+
   it("counts each half and shows the dot when either has something new", () => {
     expect(socialUnread({ friends: 2, clubs: { a: 1, b: 3 } })).toEqual({ clubs: 4, friends: 2 });
     expect(socialHasUnread({ friends: 0, clubs: { a: 0 } })).toBe(false);

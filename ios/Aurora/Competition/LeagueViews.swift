@@ -391,13 +391,27 @@ struct LeagueSummaryCard: View {
     private var invites: Int { duels.filter { $0.row.status == "pending" && $0.row.opponentId == me }.count }
     private var running: Int { duels.filter { $0.row.status == "active" }.count }
 
-    private var leagueLine: String {
-        guard league.joined else { return "A weekly league with friends, scored in pages read, so every format counts the same." }
-        let mine = league.rows.first { $0.row.userId == me }
-        if let mine, league.rows.count > 1 {
-            return "You're \(Competition.ordinal(mine.row.rank)) of \(league.rows.count) this week with \(Competition.n(mine.row.points)) points."
+    /// Your place in big serif figures, like the numbers on a book's page, with the rest beside it.
+    @ViewBuilder private var leagueSummary: some View {
+        if league.joined, let mine = league.rows.first(where: { $0.row.userId == me }) {
+            let ranked = league.rows.count > 1
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(ranked ? Competition.ordinal(mine.row.rank) : Competition.n(mine.row.points))
+                    .font(Theme.display(36))
+                    .foregroundStyle(Theme.ink)
+                Text(ranked
+                     ? "of \(league.rows.count) this week · \(Competition.n(mine.row.points)) points"
+                     : "points this week. No friends in the league yet.")
+                    .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    .multilineTextAlignment(.leading)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(league.joined
+                 ? "0 points this week. No friends in the league yet."
+                 : "A weekly league with friends, scored in pages read, so every format counts the same.")
+                .font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
         }
-        return "\(Competition.n(mine?.row.points ?? 0)) points this week. No friends in the league yet."
     }
 
     private var duelLine: String {
@@ -408,10 +422,10 @@ struct LeagueSummaryCard: View {
 
     var body: some View {
         NavigationLink(value: LeagueRoute()) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 // The pill goes under the heading at accessibility sizes.
                 SectionHeaderRow(alignment: .center) {
-                    Text("League and duels").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                    Text("League and duels").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 } trailing: {
                     Text(invites > 0 ? "Answer" : league.joined ? "Open" : "Join")
                         .font(.footnote.weight(.semibold))
@@ -423,7 +437,7 @@ struct LeagueSummaryCard: View {
                         .overlay { if !(invites > 0 || !league.joined) { Capsule().stroke(Theme.line) } }
                         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
-                Text(leagueLine).font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                leagueSummary
                 Text(duelLine).font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -3,9 +3,9 @@ import XCTest
 
 /// The Social tab's switch and badges (mirrors src/domain/nav.test.ts).
 final class MainTabsTests: XCTestCase {
-    func testSocialOpensOnClubsThenFriends() {
-        XCTAssertEqual(SocialSection.allCases, [.clubs, .friends])
-        XCTAssertEqual(SocialSection.allCases.map(\.title), ["Clubs", "Friends"])
+    func testSocialOpensOnFriendsThenClubs() {
+        XCTAssertEqual(SocialSection.allCases, [.friends, .clubs])
+        XCTAssertEqual(SocialSection.allCases.map(\.title), ["Friends", "Clubs"])
     }
 
     func testSocialBadgeAddsClubsAndFriends() {

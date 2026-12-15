@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Social tab: your clubs and your friends behind one switch, opening on Clubs. One
+/// The Social tab: your friends and your clubs behind one switch, opening on Friends. One
 /// navigation stack for both, so a club, a profile or the league pushes the same way from
 /// either half. Matches the website, where Social is /clubs and /friends under one tab.
 struct SocialView: View {
@@ -22,7 +22,8 @@ struct SocialView: View {
                 }
             }
             .navigationTitle("Social")
-            .wideTitleInline()
+            // Each half has its own big serif title in its header, as a book's page does.
+            .navigationBarTitleDisplayMode(.inline)
             .socialDestinations(api: api)
             // A duel notification or a "What's new" button: open the league page, which
             // lives under Friends.
@@ -37,7 +38,7 @@ struct SocialView: View {
     }
 }
 
-/// Clubs | Friends, at the top of the Social tab. Each half shows how many new things wait
+/// Friends | Clubs, at the top of the Social tab. Each half shows how many new things wait
 /// there, so the badge on the tab always leads somewhere.
 struct SocialSwitch: View {
     @Binding var section: SocialSection

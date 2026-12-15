@@ -165,7 +165,10 @@ struct ClubInvitesCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Overline(invites.count == 1 ? "You're invited" : "\(invites.count) invites")
+            // Headed like a card on a book's page, as in the rest of Social.
+            Text(invites.count == 1 ? "You're invited" : "\(invites.count) invites")
+                .font(Theme.display(20)).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
             ForEach(invites) { invite in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .top, spacing: 12) {
@@ -173,7 +176,7 @@ struct ClubInvitesCard: View {
                             BookCoverView(title: title, url: invite.currentBookCover.flatMap(URL.init(string:)), width: 44)
                         }
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(invite.clubName).font(Theme.display(20)).foregroundStyle(Theme.ink)
+                            Text(invite.clubName).font(.headline).foregroundStyle(Theme.ink)
                             Text(invite.summary).font(.footnote).foregroundStyle(Theme.inkMuted)
                             if let about = invite.clubDescription, !about.isEmpty {
                                 Text(about).font(.footnote).foregroundStyle(Theme.inkFaint).lineLimit(2)

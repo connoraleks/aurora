@@ -6,19 +6,19 @@ import { socialUnread, type SocialSection } from "@/domain/nav";
 import { cn } from "@/lib/cn";
 
 const tabs: { id: SocialSection; href: string; label: string }[] = [
-  { id: "clubs", href: "/clubs", label: "Clubs" },
   { id: "friends", href: "/friends", label: "Friends" },
+  { id: "clubs", href: "/clubs", label: "Clubs" },
 ];
 
 /**
- * Social's two halves: your clubs, and your friends. Each shows how many new things wait
+ * Social's two halves: your friends (where it opens), and your clubs. Each shows how many new things wait
  * there, so the dot on the Social tab always leads somewhere. Same switch as the iPhone
  * app's Social tab (SocialSwitch).
  */
 export function SocialTabs({ active }: { active: SocialSection }) {
   const unread = socialUnread(useBadges());
   return (
-    <nav aria-label="Social" className="mb-6">
+    <nav aria-label="Social" className="mb-5">
       <ul className="glass inline-flex rounded-full p-1">
         {tabs.map((t) => {
           // Opening Friends marks it read, so its count would only flash on the way in.

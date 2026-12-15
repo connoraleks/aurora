@@ -9,8 +9,8 @@ export type MainTab = (typeof MAIN_TABS)[number];
 
 export const MAIN_TAB_LABELS: Record<MainTab, string> = { home: "Home", library: "Library", social: "Social", you: "You" };
 
-/** Social's two halves. It opens on Clubs. */
-export const SOCIAL_SECTIONS = ["clubs", "friends"] as const;
+/** Social's two halves, in switch order. It opens on Friends (Connor, 2026-12-15). */
+export const SOCIAL_SECTIONS = ["friends", "clubs"] as const;
 export type SocialSection = (typeof SOCIAL_SECTIONS)[number];
 
 /** Where each tab goes. `me` is your username; without it You has nowhere better than Settings. */
@@ -21,7 +21,7 @@ export function tabHref(tab: MainTab, me?: string): string {
     case "library":
       return "/shelf";
     case "social":
-      return "/clubs";
+      return "/friends";
     case "you":
       return me ? `/people/${me}` : "/settings";
   }

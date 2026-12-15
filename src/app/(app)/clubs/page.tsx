@@ -4,10 +4,13 @@ import { ClubCardView } from "@/components/club-card";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
-import { PageHeader } from "@/components/ui/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { SectionCard } from "@/components/ui/section-card";
+import { CoverBackdrop } from "@/components/cover-backdrop";
+import { distinctBooks, SocialHero } from "@/components/social-hero";
+import { formatMeetingTime } from "@/domain/meetings";
 import { PendingButton } from "@/components/ui/pending-button";
 import { SocialTabs } from "@/components/social-tabs";
 import { inviteSummary, type MyClubInvite } from "@/domain/club-invites";
@@ -43,12 +46,8 @@ function JoinWithCode({ failed }: { failed: boolean }) {
 function InvitesForYou({ invites }: { invites: MyClubInvite[] }) {
   if (invites.length === 0) return null;
   return (
-    <Card className="mb-6" id="invites">
-      <CardHeader>
-        <CardTitle>{invites.length === 1 ? "You're invited" : `${invites.length} invites`}</CardTitle>
-      </CardHeader>
-      <CardBody className="pt-1">
-        <ul className="flex flex-col divide-y divide-line">
+    <SectionCard id="invites" title={invites.length === 1 ? "You're invited" : `${invites.length} invites`}>
+      <ul className="-my-3 flex flex-col divide-y divide-line">
           {invites.map((invite) => (
             <li key={invite.id} className="flex flex-wrap items-center gap-3 py-3">
               {invite.current_book_title ? (
@@ -72,9 +71,8 @@ function InvitesForYou({ invites }: { invites: MyClubInvite[] }) {
               </form>
             </li>
           ))}
-        </ul>
-      </CardBody>
-    </Card>
+      </ul>
+    </SectionCard>
   );
 }
 
@@ -87,30 +85,60 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
     getMyClubInvites(),
   ]);
   const badCode = params.code === "invalid";
+  // What your clubs are reading, for the covers up top and the color behind the page.
+  const heroBooks = distinctBooks(
+    clubs.map((club) => {
+      const card = cards.get(club.id);
+      return card?.bookId && card.bookTitle ? { id: card.bookId, title: card.bookTitle, authors: card.bookAuthors, cover_url: card.coverUrl } : null;
+    }),
+  );
+  const next = clubs
+    .map((club) => cards.get(club.id)?.meeting)
+    .filter((m) => m != null)
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+  const meta = [
+    clubs.length > 0 && `${clubs.length} ${clubs.length === 1 ? "club" : "clubs"}`,
+    next && `next meeting ${formatMeetingTime(next.startsAt, timeZone ?? next.timeZone)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <>
+      {heroBooks[0] && <CoverBackdrop book={heroBooks[0]} shelf={heroBooks.slice(1)} />}
       <SocialTabs active="clubs" />
-      <PageHeader eyebrow="Clubs" title="Your clubs" />
-      {params.invite === "gone" && (
-        <Alert tone="danger" className="mb-4">
-          That invite isn&apos;t open any more.
-        </Alert>
-      )}
-      <InvitesForYou invites={invites} />
-      {clubs.length === 0 ? (
-        <EmptyState title="You're not in any clubs yet">Start one for your friends, or join with an invite someone sent you.</EmptyState>
-      ) : (
-        <ul className="grid grid-cols-1 gap-4 min-[600px]:grid-cols-2">
-          {clubs.map((club) => (
-            <li key={club.id}>
-              <ClubCardView club={club} card={cards.get(club.id)} timeZone={timeZone} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-6 flex flex-wrap items-start gap-3">
-        <ButtonLink href="/clubs/new">Start a club</ButtonLink>
-        <JoinWithCode failed={badCode} />
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-28 lg:w-[23.5rem] lg:shrink-0">
+          <SocialHero
+            title="Your clubs"
+            meta={meta}
+            description={clubs.length === 0 ? "Start one for your friends, or join with an invite someone sent you." : "Read together, meet up, and talk it over without spoilers."}
+            books={heroBooks}
+          />
+          {params.invite === "gone" && <Alert tone="danger">That invite isn&apos;t open any more.</Alert>}
+          <InvitesForYou invites={invites} />
+          <Card className="flex flex-col gap-3 p-5">
+            <div className="flex flex-wrap items-start gap-3">
+              <ButtonLink href="/clubs/new">Start a club</ButtonLink>
+              <JoinWithCode failed={badCode} />
+            </div>
+            <p className="text-xs text-ink-faint">Got an invite link? Opening it takes you straight to the club.</p>
+          </Card>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          {clubs.length === 0 ? (
+            <EmptyState title="You're not in any clubs yet">Start one for your friends, or join with an invite someone sent you.</EmptyState>
+          ) : (
+            <ul className={clubs.length === 1 ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 min-[640px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"}>
+              {clubs.map((club) => (
+                <li key={club.id}>
+                  <ClubCardView club={club} card={cards.get(club.id)} timeZone={timeZone} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </>
   );
