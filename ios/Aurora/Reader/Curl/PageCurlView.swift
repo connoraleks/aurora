@@ -37,16 +37,19 @@ struct CurlLighting: Equatable {
 
     init(theme: ReaderTheme) {
         if theme.isDark {
-            // No light added at all: any sheen or lifted grey reads as a glow on black. The
-            // turning page shows by its print showing through and the bend's shading.
+            // No sheen: any highlight reads as a glow on black. The back of the turning page
+            // gets a faint paper tone, or on a pure black page it couldn't be seen at all;
+            // the shader fades it out as the page lifts and lands, so a page at rest (and
+            // the page it lands as) stays exactly as drawn.
             sheen = 0
             shade = 0.5
-            backLift = 0
+            backLift = 0.08
             shadow = 0.6
             seeThrough = 0.16
             #if DEBUG
-            // `-curlBackLift 0.08`: tries a paper tone on the turning page's back.
-            backLift = UserDefaults.standard.float(forKey: "curlBackLift")
+            // `-curlBackLift 0.12` tries another strength (`-curlBackLift 0.0001`: none).
+            let tried = UserDefaults.standard.float(forKey: "curlBackLift")
+            if tried > 0 { backLift = tried }
             #endif
         } else {
             sheen = 0.16
