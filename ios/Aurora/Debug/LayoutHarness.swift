@@ -149,7 +149,7 @@ private struct SchemeProbe: View {
     }
 }
 
-/// Mirrors AccountSheet: the profile is the sheet's root, account actions in a gear menu.
+/// Mirrors the You tab (YouView): the profile is the root, account actions in a gear menu.
 private struct HarnessProfileSheet: View {
     var body: some View {
         NavigationStack {

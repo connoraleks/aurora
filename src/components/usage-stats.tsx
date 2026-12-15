@@ -8,15 +8,15 @@ function optedOut(): boolean {
   return document.cookie.split("; ").some((c) => c === `${USAGE_STATS_OPT_OUT}=off`);
 }
 
-/** One id per browser tab, so TelemetryDeck can tell visits apart. Not tied to the person. */
+/**
+ * One id per page load, so TelemetryDeck can tell visits apart. Not tied to the person, and
+ * kept in memory only: nothing is written to the device for stats (no cookie, no storage),
+ * which is what EU cookie rules ask of anything a site doesn't strictly need.
+ */
+let visitId: string | null = null;
 function sessionId(): string {
-  const key = "aurora-usage-session";
-  let id = sessionStorage.getItem(key);
-  if (!id) {
-    id = crypto.randomUUID();
-    sessionStorage.setItem(key, id);
-  }
-  return id;
+  visitId ??= crypto.randomUUID();
+  return visitId;
 }
 
 /**

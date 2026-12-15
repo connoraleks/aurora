@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { SocialTabs } from "@/components/social-tabs";
 import { AchievementFeedRow } from "@/components/achievement-feed-item";
 import { ordinal } from "@/domain/competition";
 import { gainLabel, quoteFeedVerb } from "@/domain/friend-feed";
@@ -64,6 +65,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   await seen;
   return (
     <>
+      <SocialTabs active="friends" />
       <PageHeader eyebrow="Friends" title="Your reading friends" description="Friends see your library and progress, even outside a club." />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-6">

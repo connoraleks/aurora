@@ -1,7 +1,7 @@
 import SwiftUI
 
 // The league and duels screen, matching the website's /friends/league, and the cards that
-// lead to it (Friends tab, Home on Mondays). Mirrors src/components/league.tsx.
+// lead to it (Social's Friends half, Home on Mondays). Mirrors src/components/league.tsx.
 
 /// Navigation value for the league screen, so any stack can push it.
 struct LeagueRoute: Hashable {
@@ -381,7 +381,7 @@ struct LastWeekLeagueCard: View {
     }
 }
 
-/// The Friends tab's way in: your place this week and any duels waiting.
+/// The way in from Social's Friends half: your place this week and any duels waiting.
 struct LeagueSummaryCard: View {
     let league: League
     let duels: [Duel]

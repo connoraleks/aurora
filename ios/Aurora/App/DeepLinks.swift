@@ -12,17 +12,20 @@ final class DeepLinks {
         case stats
         /// An Aurora book id: Home opens it (the reader if the file is on this device).
         case book(UUID)
-        /// In-app only (Home's getting-started steps): switch to that tab.
+        /// In-app only (Home's getting-started steps): switch to Library, or to the Social tab
+        /// on its Clubs or Friends half.
         case shelf, clubs, friends
-        /// League and duels: the app switches to Friends and FriendsView pushes the page.
+        /// In-app only: the You tab (your own profile and account).
+        case you
+        /// League and duels: the app switches to Social's Friends half and pushes the page.
         case league
         /// Library → Discover (Home's "Find your next read" card).
         case discover
         /// Library's Import books sheet, and Library's book search ("What's new" buttons).
         case importBooks, findBook
-        /// A club invite (bookworms.live/join/CODE): Clubs opens the join sheet with the code.
+        /// A club invite (bookworms.live/join/CODE): Social's Clubs half opens the join sheet with the code.
         case join(String)
-        /// A club screen: the app switches to the Clubs tab and ClubsView pushes it there, so the
+        /// A club screen: the app switches to the Social tab and ClubsView pushes it there, so the
         /// tab bar shows where you are.
         case club(ClubRoute)
         /// A notification tapped (push): a website path such as /clubs/<id>/books/<id>.

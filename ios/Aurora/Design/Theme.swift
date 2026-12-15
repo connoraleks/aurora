@@ -228,6 +228,8 @@ struct PageRow<Content: View>: View {
     @ViewBuilder let content: Content
     /// Sides where the iPhone Duo's status column (clock, toolbar buttons, tab bar) sits.
     @State private var columnSides = SideStatusColumn.Sides()
+    /// Sides where the pane meets the crease of a half-open iPhone Duo.
+    @Environment(\.creaseSides) private var creaseSides
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) { content }
@@ -239,9 +241,9 @@ struct PageRow<Content: View>: View {
             // column the last few points fade, so the cut-off item reads as "more this way".
             .mask {
                 HStack(spacing: 0) {
-                    if columnSides.leading { edgeFade(.trailing) }
+                    if columnSides.leading || creaseSides.leading { edgeFade(.trailing) }
                     Rectangle()
-                    if columnSides.trailing { edgeFade(.leading) }
+                    if columnSides.trailing || creaseSides.trailing { edgeFade(.leading) }
                 }
                 .padding(.vertical, -40)
             }

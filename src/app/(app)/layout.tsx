@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
-import { AccountMenu } from "@/components/account-menu";
 import { AchievementUnlocks } from "@/components/achievement-unlocks";
 import { AccountThemeButton } from "@/components/account-theme";
 import { AccountThemeSync } from "@/components/theme-toggle";
@@ -52,13 +51,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </nav>
           {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
           <div className="col-start-3 flex items-center justify-end gap-1">
+            {/* Your profile and account are the You tab; no photo button up here. */}
             <NotificationBell />
             <AccountThemeButton />
-            <AccountMenu
-              displayName={profile.display_name}
-              username={profile.username}
-              avatarUrl={profile.avatar_url}
-            />
           </div>
         </div>
       </StickyHeader>

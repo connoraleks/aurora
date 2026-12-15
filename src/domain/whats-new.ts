@@ -41,6 +41,24 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-15",
+    // Set when this merges to main (a later time only delays the pop-up).
+    liveAt: "2026-12-15T12:00:00Z",
+    items: [
+      {
+        title: "Clubs and friends are now Social",
+        how: "The Social tab holds both: switch between Clubs and Friends at the top. It opens on your clubs.",
+        icon: "people",
+        action: { label: "Open Social", to: "clubs" },
+      },
+      {
+        title: "You: your own tab",
+        how: "Your profile is the fourth tab now, so it's one tap from anywhere. Settings, your password and sign out are behind its gear button.",
+        icon: "star",
+      },
+    ],
+  },
+  {
     id: "2026-12-14d",
     liveAt: "2026-12-14T02:53:58Z",
     items: [

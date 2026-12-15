@@ -371,7 +371,17 @@ export async function AboutCard({ bookId, audioSeconds, series }: { bookId: stri
       {facts.length > 0 && <ul className="flex gap-3">{facts.map((f) => <Fact key={f.label} {...f} />)}</ul>}
       {series}
       {details.description && details.descriptionSource && (
-        <p className="text-xs text-ink-faint">Description from {DESCRIPTION_SOURCE_LABEL[details.descriptionSource]}.</p>
+        <p className="text-xs text-ink-faint">
+          Description from{" "}
+          {details.descriptionUrl ? (
+            <a href={details.descriptionUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-ink-muted">
+              {DESCRIPTION_SOURCE_LABEL[details.descriptionSource]}
+            </a>
+          ) : (
+            DESCRIPTION_SOURCE_LABEL[details.descriptionSource]
+          )}
+          .
+        </p>
       )}
     </Section>
   );
