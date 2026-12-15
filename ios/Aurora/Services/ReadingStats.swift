@@ -141,7 +141,8 @@ struct ReadingStats: Codable {
 }
 
 enum DateFormatting {
-    /// YYYY-MM-DD, at noon UTC so the day never shifts.
+    /// YYYY-MM-DD, parsed as midnight UTC. Format the result in UTC (see monthDay), never in the
+    /// device zone, or the day shifts back one west of Greenwich.
     static let day: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -149,6 +150,17 @@ enum DateFormatting {
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
+
+    /// "Jan 14" for a YYYY-MM-DD day. The day parses as midnight UTC, so it must be shown in UTC
+    /// too: the device's own zone would show the day before anywhere west of Greenwich.
+    static func monthDay(_ day: String) -> String? {
+        guard let date = DateFormatting.day.date(from: String(day.prefix(10))) else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "MMM d"
+        return f.string(from: date)
+    }
 
     /// "Thursday", for the streak line and VoiceOver.
     static func weekdayName(_ day: String) -> String {

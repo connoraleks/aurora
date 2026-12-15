@@ -12,6 +12,22 @@ enum Perf {
     @MainActor static var sink: ((String) -> Void)?
     #endif
 
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "aurora", category: "perf")
+
+    /// Times one request of a screen's load: an interval in Instruments, and a "perf" log line
+    /// with the milliseconds (`log stream --predicate 'category == "perf"'`), so a slow screen
+    /// shows which of its requests held it up.
+    static func time<T>(_ name: StaticString, _ work: () async throws -> T) async rethrows -> T {
+        let state = signposter.beginInterval(name)
+        let start = ContinuousClock.now
+        defer {
+            signposter.endInterval(name, state)
+            let ms = Int((ContinuousClock.now - start) / .milliseconds(1))
+            log.notice("\(String(describing: name), privacy: .public) \(ms, privacy: .public) ms")
+        }
+        return try await work()
+    }
+
     @MainActor
     static func mark(_ name: StaticString) {
         signposter.emitEvent(name)

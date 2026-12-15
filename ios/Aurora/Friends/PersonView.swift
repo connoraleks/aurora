@@ -437,7 +437,19 @@ struct PersonView: View {
             loaded = true
             return
         }
-        page = try? await api.person(username: currentUsername ?? username)
+        let name = currentUsername ?? username
+        let firstLoad = !loaded
+        // A profile seen before (your own is fetched ahead) shows at once; the fresh copy
+        // replaces it when it comes.
+        if page == nil, let kept = PersonPageCache.cached(name) {
+            page = kept
+            loaded = true
+        }
+        // The first load joins a fetch already under way (the photo button starts one); reloads
+        // after a change (friend request, Settings) fetch afresh.
+        if let fresh = await PersonPageCache.load(name, api: api, joinRunning: firstLoad) {
+            page = fresh
+        }
         loaded = true
         guard let id = page?.person.id else { return }
         async let fresh = api.profileSpace(userId: id)
@@ -460,7 +472,7 @@ struct PersonView: View {
     }
 
     private func loadAchievements(_ userId: UUID) async {
-        achievements = (try? await api.achievementBoard(userId: userId)) ?? []
+        achievements = (try? await Perf.time("profile.achievements") { try await api.achievementBoard(userId: userId) }) ?? []
     }
 
     private func act(_ work: @escaping () async throws -> Void) {

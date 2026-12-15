@@ -1314,14 +1314,14 @@ extension AuroraAPI {
     // MARK: People
 
     func person(username: String) async throws -> PersonPage? {
-        let me = try await currentUserId()
-        let found: [PersonPage.Detail] = try await client
+        let me = try await Perf.time("profile.session") { try await currentUserId() }
+        let found: [PersonPage.Detail] = try await Perf.time("profile.person") { try await client
             .from("profiles")
             .select("\(Self.person), bio, favorite_genres")
             .eq("username", value: username.lowercased())
             .limit(1)
             .execute()
-            .value
+            .value }
         guard let person = found.first else { return nil }
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
 
@@ -1348,21 +1348,21 @@ extension AuroraAPI {
         struct Params: Encodable { let p_user: UUID }
 
         let pid = person.id.uuidString
-        async let friendship: [FriendshipRow] = client
+        async let friendship: [FriendshipRow] = Perf.time("profile.friendship") { try await client
             .from("friendships")
             .select("id, status, requester_id")
             .or("and(requester_id.eq.\(me.uuidString),addressee_id.eq.\(pid)),and(requester_id.eq.\(pid),addressee_id.eq.\(me.uuidString))")
             .limit(1)
             .execute()
-            .value
-        async let theirClubs: [ClubRow] = client.from("club_memberships").select("club:clubs(id, name)").eq("user_id", value: pid).execute().value
-        async let myClubs: [MyClub] = client.from("club_memberships").select("club_id").eq("user_id", value: me.uuidString).execute().value
-        async let shelf = friendShelf(userId: person.id)
-        async let collections = self.collections(userId: person.id)
-        async let bookcase = profileBookcase(userId: person.id)
-        async let stacks = stackNames(userId: person.id)
-        async let goal: [Goal] = client.from("reading_goals").select("books").eq("user_id", value: pid).eq("year", value: year).limit(1).execute().value
-        async let finished = client
+            .value }
+        async let theirClubs: [ClubRow] = Perf.time("profile.theirClubs") { try await client.from("club_memberships").select("club:clubs(id, name)").eq("user_id", value: pid).execute().value }
+        async let myClubs: [MyClub] = Perf.time("profile.myClubs") { try await client.from("club_memberships").select("club_id").eq("user_id", value: me.uuidString).execute().value }
+        async let shelf = Perf.time("profile.shelf") { try await friendShelf(userId: person.id) }
+        async let collections = Perf.time("profile.collections") { try await self.collections(userId: person.id) }
+        async let bookcase = Perf.time("profile.bookcase") { try await profileBookcase(userId: person.id) }
+        async let stacks = Perf.time("profile.stacks") { try await stackNames(userId: person.id) }
+        async let goal: [Goal] = Perf.time("profile.goal") { try await client.from("reading_goals").select("books").eq("user_id", value: pid).eq("year", value: year).limit(1).execute().value }
+        async let finished = Perf.time("profile.finished") { try await client
             .from("user_books")
             .select("id", head: true, count: .exact)
             .eq("user_id", value: pid)
@@ -1370,14 +1370,14 @@ extension AuroraAPI {
             .gte("finished_on", value: "\(year)-01-01")
             .lte("finished_on", value: "\(year)-12-31")
             .execute()
-            .count
-        async let access: [Access] = client.rpc("profile_access", params: Params(p_user: person.id)).execute().value
+            .count }
+        async let access: [Access] = Perf.time("profile.access") { try await client.rpc("profile_access", params: Params(p_user: person.id)).execute().value }
         struct SummaryParams: Encodable { let p_user: UUID; let p_tz: String }
         // No row when their privacy settings hide their reading from this viewer.
-        async let summary: [ReaderSummary] = client
+        async let summary: [ReaderSummary] = Perf.time("profile.summary") { try await client
             .rpc("reader_summary", params: SummaryParams(p_user: person.id, p_tz: TimeZone.current.identifier))
             .execute()
-            .value
+            .value }
 
         let mine = Set(((try? await myClubs) ?? []).map(\.clubId))
         let f = (try? await friendship)?.first

@@ -512,7 +512,7 @@ struct ContinueReadingCard: View {
             }
             VStack(spacing: 8) {
                 HStack {
-                    Text("\(Int(entry.progressPercent.rounded()))%").monospacedDigit()
+                    Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
                     Spacer()
                     if let estimate {
                         Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
@@ -528,7 +528,7 @@ struct ContinueReadingCard: View {
                 // Shorter labels when the full ones don't fit (folded iPhone Duo cut them to
                 // "Conti…" and "Log pro…"). The percent is already shown above the bar.
                 ViewThatFits(in: .horizontal) {
-                    actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded()))%", logTitle: "Log progress")
+                    actionButtons(continueTitle: "Continue · \(Int(entry.progressPercent.rounded(.down)))%", logTitle: "Log progress")
                     actionButtons(continueTitle: "Continue", logTitle: "Log progress")
                     actionButtons(continueTitle: "Continue", logTitle: "Log")
                 }
@@ -584,7 +584,7 @@ struct ShelfRow: View {
                 if entry.status == "reading" {
                     HStack(spacing: 8) {
                         AuroraProgressBar(fraction: entry.progressPercent / 100)
-                        Text("\(Int(entry.progressPercent.rounded()))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                        Text("\(Int(entry.progressPercent.rounded(.down)))%").font(.caption.monospacedDigit()).foregroundStyle(Theme.inkMuted)
                     }
                     if let estimate, let text = today.flatMap(estimate.finishText) ?? Optional(estimate.remaining) {
                         Text(text).font(.caption2).foregroundStyle(Theme.inkFaint)
@@ -652,15 +652,28 @@ struct AccountMenu: View {
     /// 42pt on Home, the App Store's account button size; 30pt in toolbars.
     var size: CGFloat = 30
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
+    @Environment(\.auroraAPI) private var api
     @State private var showsSheet = false
 
     var body: some View {
-        Button { showsSheet = true } label: {
+        Button {
+            // Start the fetch before the sheet slides up (presenting it keeps the main thread busy).
+            if let api, let username = shelf?.username { PersonPageCache.prefetch(username, api: api) }
+            showsSheet = true
+        } label: {
             AccountAvatar(url: shelf?.avatarUrl, name: shelf?.displayName ?? "", size: size)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Your profile")
         .sheet(isPresented: $showsSheet) { AccountSheet() }
+        // Your profile, fetched ahead once your books are in, so the photo button opens it
+        // without a spinner.
+        .task(id: shelf?.settledVersion) {
+            guard let api, let username = shelf?.username, (shelf?.settledVersion ?? 0) > 0 else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            PersonPageCache.prefetch(username, api: api)
+        }
     }
 }
 
@@ -772,7 +785,13 @@ struct AccountSheet: View {
     private var accountOptions: some View {
         Menu {
             if let email {
-                Text("Signed in as \(email)")
+                // Label and address on lines of their own: run together, a long address
+                // wrapped and hyphenated mid-word.
+                Button {} label: {
+                    Text("Signed in as")
+                    Text(email)
+                }
+                .disabled(true)
             }
             if api != nil {
                 // One entry: Settings opens with your profile (name, photo, bio) at the top.

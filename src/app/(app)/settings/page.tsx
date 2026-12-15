@@ -12,7 +12,7 @@ import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } fro
 import { getLeagueJoined } from "@/lib/competition";
 import { getNotifySettings } from "@/lib/notifications";
 import { createClient, getViewer } from "@/lib/supabase/server";
-import { usageStatsOff } from "@/lib/usage-stats";
+import { usageStatsAppId, usageStatsOff } from "@/lib/usage-stats";
 import { DeleteAccount } from "./delete-account";
 import { FeedbackForm, UsageStatsSetting } from "./feedback";
 import { AppearanceSettings, LeagueSetting, PrivacySettings, ReadingSettings } from "./preferences";
@@ -202,9 +202,13 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardBody className="flex flex-col gap-6">
           <FeedbackForm />
-          <div className="border-t border-line pt-5">
-            <UsageStatsSetting initialOn={!statsOff} />
-          </div>
+          {/* No switch until stats are really collected: an "on" switch that sends nothing
+              misleads people, and the App Store privacy label declares no usage data yet. */}
+          {usageStatsAppId() && (
+            <div className="border-t border-line pt-5">
+              <UsageStatsSetting initialOn={!statsOff} />
+            </div>
+          )}
         </CardBody>
       </Card>
 

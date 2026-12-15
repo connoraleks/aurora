@@ -9,6 +9,8 @@
 - UI changes (see `docs/ux-process.md`): ship on web and iPhone together; check Apple's Human Interface Guidelines basics (44 pt / 44 px tap targets, Dynamic Type and text zoom, contrast on Night and Paper, standard navigation and back behavior); attach screenshots at both iPhone Duo sizes (folded ~466 pt, unfolded ~626 pt) and the web at 466 px and 1280 px wide.
 - Usage stats: new screens get a name in `screenName()` (`src/domain/usage-stats.ts`) and `.usageScreen("…")` on iPhone, with the same words. Never put names, titles, ids or typed text in a payload.
 - User-facing text is US English (color, favorite, canceled, organize). `src/domain/us-spelling.test.ts` checks web, iPhone and widget strings.
+- Reading progress shows whole percents rounded DOWN on web and iPhone (`Math.floor`, `.rounded(.down)`), so every screen agrees and 99.6% never reads as 100%.
+- Date-only values (`finish_by`, `finished_on`, `started_on`): iPhone parses them as midnight UTC (`DateFormatting.day`), so format them in UTC (`DateFormatting.monthDay`), never in the device zone; the web passes `timeZone: "UTC"`.
 - Checks: `npm run typecheck && npm run lint && npm test && npm run test:db && npm run build`.
 
 <!-- BEGIN:nextjs-agent-rules -->

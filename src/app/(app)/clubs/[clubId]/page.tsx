@@ -156,7 +156,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                     <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
                     {current.finish_by && (
                       <span className="text-sm text-ink-faint">
-                        Finish by {new Date(current.finish_by).toLocaleDateString("en", { month: "short", day: "numeric" })}
+                        Finish by {new Date(current.finish_by).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
                       </span>
                     )}
                     <div className="mt-2 flex flex-wrap gap-2">
