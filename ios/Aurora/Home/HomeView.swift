@@ -694,7 +694,9 @@ struct ContinueReadingCard: View {
                 Color.clear
                     .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
                     .overlay(alignment: .leading) { cover(width: nil) }
-                progress
+                // Its natural height: the percent row's Spacer sits in an AnyLayout and would
+                // otherwise stretch down too, taking half the cover's height.
+                progress.fixedSize(horizontal: false, vertical: true)
             } else if bigCover {
                 bigCoverRow
             } else {
@@ -822,14 +824,15 @@ struct ContinueReadingCard: View {
             // At accessibility sizes the time left goes under the percent and wraps,
             // instead of being cut to "223 pages le…".
             let ax = typeSize.isAccessibilitySize
-            // Beside the big cover the column is narrow too: the estimate goes under the percent.
-            let stacked = ax || bigCover
+            // In a stretched card (beside the big cover, or a narrow column on the unfolded
+            // Duo) there's no room for both on one line: the estimate goes under the percent.
+            let stacked = ax || fillsHeight
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
                 if !stacked { Spacer() }
                 if let estimate {
                     Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                        .lineLimit(ax ? 4 : bigCover ? 2 : 1)
+                        .lineLimit(ax ? 4 : fillsHeight ? 2 : 1)
                         .minimumScaleFactor(ax ? 1 : 0.8)
                 }
             }
