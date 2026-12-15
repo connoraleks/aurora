@@ -235,12 +235,15 @@ struct PageColumns<Leading: View, Trailing: View>: View {
 /// wider) when the Duo is half open like a book, instead of centred across the fold.
 private struct ReadableColumn: ViewModifier {
     let width: CGFloat
+    var splits = false
     @Environment(\.foldPosture) private var posture
     @State private var frame: CGRect = .zero
 
     func body(content: Content) -> some View {
-        let pane = Self.pane(posture, in: frame)
-        content
+        // Content that splits itself at the crease (`PageColumns`) takes both panes.
+        let pane = splits ? nil : Self.pane(posture, in: frame)
+        let width = splits && posture.isBook ? .infinity : width
+        return content
             .frame(maxWidth: min(width, pane?.width ?? .infinity))
             .environment(\.creaseSides, pane?.sides ?? .init())
             .frame(maxWidth: .infinity, alignment: pane?.alignment ?? .center)
@@ -264,5 +267,43 @@ extension View {
     /// column keeps to one side of the crease (the wider pane) instead.
     func readableColumn(_ width: CGFloat = WideLayout.readableWidth) -> some View {
         modifier(ReadableColumn(width: width))
+    }
+
+    /// `readableColumn` for a page that splits itself either side of the crease
+    /// (`PageColumns`): capped and centred when flat, both panes when half open like a book.
+    func readableColumn(_ width: CGFloat = WideLayout.readableWidth, splitsAtCrease: Bool) -> some View {
+        modifier(ReadableColumn(width: width, splits: splitsAtCrease))
+    }
+}
+
+/// See `View.beforeCrease`: when the Duo is half open like a book and the crease runs through
+/// this view, it stops `margin` points short of the crease, in the left pane.
+private struct BeforeCrease: ViewModifier {
+    let margin: CGFloat
+    @Environment(\.foldPosture) private var posture
+    @State private var frame: CGRect = .zero
+
+    func body(content: Content) -> some View {
+        let width = Self.width(posture, in: frame, margin: margin)
+        content
+            .frame(maxWidth: width ?? .infinity, alignment: .leading)
+            .environment(\.creaseSides, width == nil ? .init() : .init(trailing: true))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame = $0 }
+    }
+
+    static func width(_ posture: FoldPosture, in frame: CGRect, margin: CGFloat) -> CGFloat? {
+        guard case .book(let crease) = posture, frame.width > 0,
+              crease.minX > frame.minX, crease.maxX < frame.maxX else { return nil }
+        return max(0, crease.minX - margin - frame.minX)
+    }
+}
+
+extension View {
+    /// Keeps a full-width control (a segmented switch, a row of pills) in the left pane when
+    /// the Duo is half open like a book, instead of running across the crease. A side-scrolling
+    /// row fades at its end there (`creaseSides`). Flat, nothing changes.
+    func beforeCrease(margin: CGFloat = CreaseGutter.margin) -> some View {
+        modifier(BeforeCrease(margin: margin))
     }
 }

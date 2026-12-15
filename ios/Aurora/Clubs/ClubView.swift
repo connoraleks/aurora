@@ -53,8 +53,8 @@ struct ClubView: View {
                 content(club)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 32)
-                    // Centred when flat; in one pane when the Duo is half open like a book.
-                    .readableColumn(720)
+                    // Centred when flat; half and half when the Duo is half open like a book.
+                    .readableColumn(720, splitsAtCrease: true)
             } else if loaded {
                 ContentUnavailableView("Club not found", systemImage: "person.3", description: Text("You may have left this club."))
                     .padding(.top, 60)
@@ -136,23 +136,33 @@ struct ClubView: View {
         .errorAlert($error)
     }
 
+    /// One column when flat. Half open like a book: the club and its book on the left, the
+    /// meetings, activity and people on the right.
     private func content(_ club: AuroraAPI.ClubDetail) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
-                Overline("Club · \(club.members.count) \(club.members.count == 1 ? "member" : "members")")
-                Text(club.name).font(Theme.display(34)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
-                if let d = club.description, !d.isEmpty {
-                    Text(d).foregroundStyle(Theme.inkMuted)
-                }
-                ClubSeals(quests: quests)
+        PageColumns(flat: .stacked(spacing: 20)) {
+            VStack(alignment: .leading, spacing: 20) {
+                clubHeader(club)
+                readingNow(club)
             }
-            .padding(.top, 4)
-
-            readingNow(club)
-            meetings(club)
-            activity(club)
-            people(club)
+        } trailing: {
+            VStack(alignment: .leading, spacing: 20) {
+                meetings(club)
+                activity(club)
+                people(club)
+            }
         }
+    }
+
+    private func clubHeader(_ club: AuroraAPI.ClubDetail) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Overline("Club · \(club.members.count) \(club.members.count == 1 ? "member" : "members")")
+            Text(club.name).font(Theme.display(34)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
+            if let d = club.description, !d.isEmpty {
+                Text(d).foregroundStyle(Theme.inkMuted)
+            }
+            ClubSeals(quests: quests)
+        }
+        .padding(.top, 4)
     }
 
     private func choose(_ status: String) {

@@ -46,89 +46,99 @@ struct StatsView: View {
         }
     }
 
+    /// One column when flat. Half open like a book: today, this week and the goal on the
+    /// left; the year, every day and the rest on the right.
     private func content(_ stats: ReadingStats) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
-
-            if let rings = stats.rings, !rings.isEmpty {
-                DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20) { await shelf.refreshEverything() }
-            }
-
-            NavigationLink {
-                SavedWordsView()
-            } label: {
-                HStack {
-                    Label("Saved words", systemImage: "character.book.closed")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.inkFaint)
-                }
-                .glassPanel()
-            }
-            .buttonStyle(.plain)
-
-            factRow {
-                StatTile(label: "Streak", value: "\(stats.streaks.current)", hint: "Longest \(stats.streaks.longest)")
-                StatTile(label: "This week", value: stats.thisWeek.pages > 0 ? stats.thisWeek.pages.formatted() : DateFormatting.hours(stats.thisWeek.seconds),
-                         hint: stats.thisWeek.pages > 0 ? "pages" : "listened")
-                StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: (stats.year.booksFinished == 1 ? "book" : "books") + ((stats.year.issuesFinished ?? 0) > 0 ? " + \(stats.year.issuesFinished!) issues" : ""))
-            }
-            // Equal-height tiles: each fills the row's tallest.
-            .fixedSize(horizontal: false, vertical: true)
-
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Last 7 days").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                WeekBars(days: stats.lastSevenDays, today: stats.today)
-            }
-            .glassPanel()
-
-            VStack(alignment: .leading, spacing: 14) {
-                headerRow {
-                    Text("Goal for \(String(stats.year.year))").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                    if !typeSize.isAccessibilitySize { Spacer() }
-                    Button(stats.goal == nil ? "Set a goal" : "Change") { showsGoalEditor = true }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                }
-                if let goal = stats.goal {
-                    GoalSummary(goal: goal, year: stats.year.year)
-                } else {
-                    Text("Pick a number of books for the year and we'll tell you if you're on pace.")
-                        .font(.footnote).foregroundStyle(Theme.inkMuted)
-                }
-            }
-            .glassPanel()
-
-            VStack(alignment: .leading, spacing: 14) {
-                Text("The year").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                MonthBars(counts: stats.year.finishedByMonth, currentMonth: Calendar.current.component(.month, from: Date()) - 1)
-                factRow {
-                    yearFact("\(stats.year.finishedPages.formatted())", "pages finished")
-                    yearFact(DateFormatting.hours(stats.year.finishedSeconds), "listened")
-                    yearFact("\(stats.year.activeDays)", "reading days")
-                }
-            }
-            .glassPanel()
-
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Every day").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                ActivityHeatmap(weeks: stats.heatmap)
-            }
-            .glassPanel()
-
-            if !sessions.sessions.isEmpty { onThisPhone }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Overline("All time")
-                Text("\(stats.allTime.booksFinished) books\((stats.allTime.issuesFinished ?? 0) > 0 ? " · \(stats.allTime.issuesFinished!) comic issues" : "") · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(stats.allTime.activeDays) days")
-                    .font(.footnote).foregroundStyle(Theme.inkMuted)
-            }
-            .padding(.horizontal, 4)
+        PageColumns(flat: .stacked(spacing: 20)) {
+            VStack(alignment: .leading, spacing: 20) { summary(stats) }
+        } trailing: {
+            VStack(alignment: .leading, spacing: 20) { longer(stats) }
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 32)
-        .readableColumn()
+        .readableColumn(splitsAtCrease: true)
+    }
+
+    @ViewBuilder private func summary(_ stats: ReadingStats) -> some View {
+        Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
+
+        if let rings = stats.rings, !rings.isEmpty {
+            DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20) { await shelf.refreshEverything() }
+        }
+
+        NavigationLink {
+            SavedWordsView()
+        } label: {
+            HStack {
+                Label("Saved words", systemImage: "character.book.closed")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.inkFaint)
+            }
+            .glassPanel()
+        }
+        .buttonStyle(.plain)
+
+        factRow {
+            StatTile(label: "Streak", value: "\(stats.streaks.current)", hint: "Longest \(stats.streaks.longest)")
+            StatTile(label: "This week", value: stats.thisWeek.pages > 0 ? stats.thisWeek.pages.formatted() : DateFormatting.hours(stats.thisWeek.seconds),
+                     hint: stats.thisWeek.pages > 0 ? "pages" : "listened")
+            StatTile(label: "In \(String(stats.year.year))", value: "\(stats.year.booksFinished)", hint: (stats.year.booksFinished == 1 ? "book" : "books") + ((stats.year.issuesFinished ?? 0) > 0 ? " + \(stats.year.issuesFinished!) issues" : ""))
+        }
+        // Equal-height tiles: each fills the row's tallest.
+        .fixedSize(horizontal: false, vertical: true)
+
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Last 7 days").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            WeekBars(days: stats.lastSevenDays, today: stats.today)
+        }
+        .glassPanel()
+
+        VStack(alignment: .leading, spacing: 14) {
+            headerRow {
+                Text("Goal for \(String(stats.year.year))").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                if !typeSize.isAccessibilitySize { Spacer() }
+                Button(stats.goal == nil ? "Set a goal" : "Change") { showsGoalEditor = true }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            if let goal = stats.goal {
+                GoalSummary(goal: goal, year: stats.year.year)
+            } else {
+                Text("Pick a number of books for the year and we'll tell you if you're on pace.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+        }
+        .glassPanel()
+    }
+
+    @ViewBuilder private func longer(_ stats: ReadingStats) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("The year").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            MonthBars(counts: stats.year.finishedByMonth, currentMonth: Calendar.current.component(.month, from: Date()) - 1)
+            factRow {
+                yearFact("\(stats.year.finishedPages.formatted())", "pages finished")
+                yearFact(DateFormatting.hours(stats.year.finishedSeconds), "listened")
+                yearFact("\(stats.year.activeDays)", "reading days")
+            }
+        }
+        .glassPanel()
+
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Every day").font(Theme.display(20)).foregroundStyle(Theme.ink)
+            ActivityHeatmap(weeks: stats.heatmap)
+        }
+        .glassPanel()
+
+        if !sessions.sessions.isEmpty { onThisPhone }
+
+        VStack(alignment: .leading, spacing: 6) {
+            Overline("All time")
+            Text("\(stats.allTime.booksFinished) books\((stats.allTime.issuesFinished ?? 0) > 0 ? " · \(stats.allTime.issuesFinished!) comic issues" : "") · \(DateFormatting.amount(pages: stats.allTime.pages, seconds: stats.allTime.seconds)) · \(stats.allTime.activeDays) days")
+                .font(.footnote).foregroundStyle(Theme.inkMuted)
+        }
+        .padding(.horizontal, 4)
     }
 
     /// Time spent in the app's reader, logged on this phone.

@@ -12,6 +12,7 @@ struct BookDetailView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(SessionLog.self) private var sessions
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.foldPosture) private var posture
     @State private var model = BookPageModel()
     @State private var events: [ProgressEvent] = []
     @State private var comic: BookComic?
@@ -41,21 +42,25 @@ struct BookDetailView: View {
 
     @ViewBuilder private var screenBody: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                // Wait for the width, so the page isn't built once narrow and again wide.
-                if let entry, width > 0 {
-                    VStack(alignment: .leading, spacing: 0) {
-                        page(entry, proxy: proxy)
-                        moreLike(bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors)
+            if case .laptop(let crease) = posture, let entry {
+                laptopPage(entry, crease: crease, proxy: proxy)
+            } else {
+                ScrollView {
+                    // Wait for the width, so the page isn't built once narrow and again wide.
+                    if let entry, width > 0 {
+                        VStack(alignment: .leading, spacing: 0) {
+                            page(entry, proxy: proxy)
+                            moreLike(bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors)
+                        }
+                            .padding(.horizontal, 20)
+                            .padding(.top, 8)
+                            .padding(.bottom, 40)
+                            .frame(maxWidth: 1180)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        // An empty scroll view has no width to report, so the page would never appear.
+                        Color.clear.frame(maxWidth: .infinity).frame(height: 1)
                     }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
-                        .padding(.bottom, 40)
-                        .frame(maxWidth: 1180)
-                        .frame(maxWidth: .infinity)
-                } else {
-                    // An empty scroll view has no width to report, so the page would never appear.
-                    Color.clear.frame(maxWidth: .infinity).frame(height: 1)
                 }
             }
         }
@@ -100,6 +105,37 @@ struct BookDetailView: View {
     }
 
     // MARK: Layout
+
+    /// Half open like a laptop: the book and what it's about on the top half, and where you
+    /// are with it (Continue, Log progress) and everything else below the crease, so no
+    /// button lands on the fold. Each half scrolls on its own.
+    private func laptopPage(_ entry: ShelfEntry, crease: CGRect, proxy: ScrollViewProxy) -> some View {
+        CreaseSplit(crease: crease) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    hero(entry, proxy: proxy, wide: false)
+                    aboutCard(entry)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
+            }
+        } second: {
+            ScrollView {
+                VStack(spacing: 16) {
+                    stateCard(entry)
+                    getCopyCard(entry)
+                    peopleCard(entry)
+                    comicCard(entry)
+                    moreCard(entry)
+                    moreLike(bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 40)
+            }
+        }
+    }
 
     /// "More like this" and "More by <author>" at the foot of the page (not for comics).
     @ViewBuilder
