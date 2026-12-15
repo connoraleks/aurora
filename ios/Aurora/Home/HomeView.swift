@@ -254,7 +254,8 @@ struct HomeView: View {
 
     /// Two columns need room for both and something to put in the second.
     private var twoColumns: Bool {
-        HomeLayout.twoColumns(width: width) && (shelf.stats != nil || clubs?.isEmpty == false)
+        HomeLayout.twoColumns(width: width, largeText: typeSize.isAccessibilitySize)
+            && (shelf.stats != nil || clubs?.isEmpty == false)
     }
 
     /// One column of a two-column row on Home.
@@ -705,9 +706,14 @@ enum HomeRoute: Hashable { case stats, notifications }
 
 /// When Home lays its cards out in two columns. The same 600 the website uses, which an
 /// unfolded iPhone Duo (669pt upright, 951pt sideways) clears and a folded one (466pt) doesn't.
+/// Accessibility text sizes need twice that: in half an iPad mini, titles were cut to
+/// "The Pictu…" and "Done by Sun, Dec 27" took four lines.
 enum HomeLayout {
     static let twoColumnWidth: CGFloat = 600
-    static func twoColumns(width: CGFloat) -> Bool { width >= twoColumnWidth }
+    static let largeTextTwoColumnWidth: CGFloat = 1150
+    static func twoColumns(width: CGFloat, largeText: Bool = false) -> Bool {
+        width >= (largeText ? largeTextTwoColumnWidth : twoColumnWidth)
+    }
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }
