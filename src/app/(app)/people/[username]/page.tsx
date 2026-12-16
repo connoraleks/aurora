@@ -3,7 +3,6 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { AccountOptionsMenu } from "@/components/account-menu";
 import { ReportButton } from "@/components/report-button";
 import { Bookcase } from "@/components/bookcase";
 import { ShareLinkButton } from "@/components/share-link-button";
@@ -81,7 +80,6 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               Customize your page
             </ButtonLink>
             <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my profile" />
-            <AccountOptionsMenu email={viewer?.email ?? null} />
           </div>
         )}
         {!isMe && (
