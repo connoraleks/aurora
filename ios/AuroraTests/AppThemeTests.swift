@@ -63,7 +63,7 @@ final class AppThemeTests: XCTestCase {
     }
 
     func testDecodesCustomColorsFromProfileSpace() throws {
-        let json = #"{"backdrop":"custom","accent":"custom","font":"rounded","accent_color":"#5B8DEF","backdrop_color":"#2f6f73"}"#
+        let json = ##"{"backdrop":"custom","accent":"custom","font":"rounded","accent_color":"#5B8DEF","backdrop_color":"#2f6f73"}"##
         let theme = try JSONDecoder().decode(PageTheme.self, from: Data(json.utf8))
         XCTAssertEqual(theme, PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: "#5b8def", backdropColor: "#2f6f73"))
     }

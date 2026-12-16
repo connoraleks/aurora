@@ -132,7 +132,7 @@ enum PageAccent: String, CaseIterable, Identifiable, Codable {
         case .lilac: Theme.dynamic(light: .hex(0x5C4791), dark: .hex(0xB7A2E3))
         }
     }
-
+}
 
 enum PageFont: String, CaseIterable, Identifiable, Codable {
     case serif, sans, rounded, mono
