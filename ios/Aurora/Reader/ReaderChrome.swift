@@ -11,6 +11,13 @@ struct BookScrubber: View {
     let ticks: [Double]
     var onChanged: (Double?) -> Void
     var onCommit: (Double) -> Void
+    /// Runs right to left (a manga's pages): 0 at the right edge.
+    var reversed = false
+    var accessibilityName = "Position in book"
+    /// What VoiceOver reads for the value; the percent when nil.
+    var accessibilityValueText: String?
+    /// How far one swipe up or down with VoiceOver moves, in percent.
+    var adjustStep: Double = 1
 
     @State private var dragPercent: Double?
     private let thumb: CGFloat = 18
@@ -20,21 +27,23 @@ struct BookScrubber: View {
     var body: some View {
         GeometryReader { geo in
             let usable = max(1, geo.size.width - thumb)
-            let x = thumb / 2 + CGFloat(shown / 100) * usable
+            let drawn = reversed ? 100 - shown : shown
+            let x = thumb / 2 + CGFloat(drawn / 100) * usable
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(Theme.surfaceSunken)
                     .frame(height: 4)
                     .padding(.horizontal, thumb / 2)
+                // Filled from the start of the run: the left, or the right when reversed.
                 Capsule()
                     .fill(Theme.aurora)
-                    .frame(width: max(0, x - thumb / 2), height: 4)
-                    .offset(x: thumb / 2)
+                    .frame(width: max(0, reversed ? usable - (x - thumb / 2) : x - thumb / 2), height: 4)
+                    .offset(x: reversed ? x : thumb / 2)
                 ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in
                     Capsule()
                         .fill(Theme.inkFaint)
                         .frame(width: 1.5, height: 9)
-                        .offset(x: thumb / 2 + CGFloat(tick) * usable - 0.75)
+                        .offset(x: thumb / 2 + CGFloat(reversed ? 1 - tick : tick) * usable - 0.75)
                 }
                 Circle()
                     .fill(Theme.surfaceRaised)
@@ -50,7 +59,8 @@ struct BookScrubber: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         let fraction = (value.location.x - thumb / 2) / usable
-                        let next = (min(1, max(0, Double(fraction))) * 100)
+                        let along = min(1, max(0, Double(fraction))) * 100
+                        let next = reversed ? 100 - along : along
                         if dragPercent == nil { UISelectionFeedbackGenerator().selectionChanged() }
                         dragPercent = next
                         onChanged(next)
@@ -64,12 +74,12 @@ struct BookScrubber: View {
         }
         .frame(height: 30)
         .accessibilityElement()
-        .accessibilityLabel("Position in book")
-        .accessibilityValue("\(Int(percent.rounded(.down))) percent")
+        .accessibilityLabel(accessibilityName)
+        .accessibilityValue(accessibilityValueText ?? "\(Int(percent.rounded(.down))) percent")
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: onCommit(min(100, percent + 1))
-            case .decrement: onCommit(max(0, percent - 1))
+            case .increment: onCommit(min(100, percent + adjustStep))
+            case .decrement: onCommit(max(0, percent - adjustStep))
             @unknown default: break
             }
         }
@@ -110,6 +120,178 @@ extension View {
                 .overlay(shape.stroke(Theme.line, lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
         }
+    }
+}
+
+// MARK: - Layout shared by the book and comic readers
+
+/// One reading tool in the glass capsule.
+struct ReaderTool: Identifiable {
+    let systemImage: String
+    let label: String
+    /// Drawn in the accent colour, for a tool that is a switch and is on.
+    var isOn = false
+    let action: () -> Void
+
+    var id: String { label }
+}
+
+/// The reading tools in one glass capsule: down the iPhone Duo's side column, or across the
+/// bottom everywhere else. Same tools, same order, in every layout; the book and comic
+/// readers both use it.
+struct ReaderToolCapsule: View {
+    let tools: [ReaderTool]
+    let vertical: Bool
+
+    var body: some View {
+        Group {
+            if vertical {
+                VStack(spacing: 2) { buttons }
+                    .padding(.vertical, 6)
+            } else {
+                HStack(spacing: 2) { buttons }
+                    .padding(.horizontal, 6)
+            }
+        }
+        .readerGlass(in: Capsule())
+    }
+
+    private var buttons: some View {
+        ForEach(tools) { tool in
+            Button(action: tool.action) {
+                Image(systemName: tool.systemImage)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(tool.isOn ? Theme.accent : Color.primary)
+                    .frame(width: vertical ? 48 : 46, height: vertical ? 46 : 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(tool.label)
+            .accessibilityAddTraits(tool.isOn ? .isSelected : [])
+        }
+    }
+}
+
+/// Where the iPhone Duo's side-column controls sit, as Apple Books places them there
+/// (measured on Connor's). Folded and unfolded sideways the status bar is a column down the
+/// right edge and the controls share it; unfolded upright (status bar back on top) they keep
+/// a column on the right below it. Other iPhones use the top and bottom bars.
+struct ReaderRailMetrics {
+    /// The status bar is a column down the right edge.
+    let statusColumn: Bool
+    /// How wide the right-hand column is.
+    let column: CGFloat
+    /// Where close sits: just under the status items.
+    let closeTop: CGFloat
+    /// The top of the title row.
+    let top: CGFloat
+    /// Two pages side by side (wider than tall).
+    let spread: Bool
+    let button: CGFloat = 48
+    var columnTrailing: CGFloat { 48 - button / 2 }
+
+    init(insets: EdgeInsets, size: CGSize) {
+        statusColumn = insets.trailing >= 50
+        column = statusColumn ? insets.trailing : 84
+        // About 270pt down folded (window upright), about 148 unfolded sideways, and just
+        // under the top status bar unfolded upright.
+        closeTop = statusColumn ? (size.height > size.width ? 246 : 124) : insets.top + 12
+        top = max(24, insets.top + 8)
+        spread = size.width > size.height
+    }
+
+    /// Whether this screen gets the side column at all.
+    static func applies(insets: EdgeInsets, size: CGSize) -> Bool {
+        let statusColumn = insets.trailing >= 50 && insets.leading < 20
+        let duoUpright = UIDevice.current.userInterfaceIdiom == .phone
+            && size.width >= 600 && size.height > size.width
+        return statusColumn || duoUpright
+    }
+}
+
+/// The page colour fading in behind the side-column controls, so whatever runs under them
+/// softens instead of colliding with the buttons.
+struct ReaderRailFades: View {
+    let page: Color
+    let column: CGFloat
+    let top: CGFloat
+    let bottom: CGFloat
+    let spread: Bool
+
+    var body: some View {
+        let clear = page.opacity(0)
+        ZStack {
+            LinearGradient(colors: [clear, page.opacity(0.94)], startPoint: .leading, endPoint: .trailing)
+                .frame(width: column + 28)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            band(top + 56, 22)
+                .frame(maxHeight: .infinity, alignment: .top)
+            // On a spread only behind the scrubber on the gutter, so each page stays readable
+            // beside it; on a single page it also covers the page's own number, which the
+            // label under the scrubber replaces.
+            band(bottom, 22)
+                .scaleEffect(y: -1)
+                .mask { if spread { Capsule().frame(width: 400).blur(radius: 14) } else { Rectangle() } }
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .transition(.opacity)
+    }
+
+    /// Solid page colour behind the controls themselves, then a short soft edge.
+    private func band(_ solidLength: CGFloat, _ softLength: CGFloat) -> some View {
+        let total = solidLength + softLength
+        return LinearGradient(stops: [.init(color: page, location: 0),
+                                      .init(color: page, location: solidLength / total),
+                                      .init(color: page.opacity(0), location: 1)],
+                              startPoint: .top, endPoint: .bottom)
+            .frame(height: total)
+    }
+}
+
+/// "Back to page 212", after a jump: tap to go back, or the x to dismiss it.
+struct ReaderJumpBackPill: View {
+    let title: String
+    let onBack: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: onBack) {
+                Label(title, systemImage: "arrow.uturn.backward")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.leading, 16)
+                    .padding(.trailing, 6)
+                    .padding(.vertical, 11)
+            }
+            Button {
+                withAnimation { onDismiss() }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .padding(.trailing, 14)
+                    .padding(.leading, 4)
+                    .padding(.vertical, 11)
+            }
+            .accessibilityLabel("Dismiss")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.primaryInk)
+        .background(Theme.primary, in: Capsule())
+        .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
+        .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+    }
+}
+
+/// DEBUG `-readerChrome 1`: open a reader with its controls showing, for screenshots.
+enum ReaderChromeHarness {
+    static var startsShown: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "readerChrome") == "1"
+        #else
+        false
+        #endif
     }
 }
 

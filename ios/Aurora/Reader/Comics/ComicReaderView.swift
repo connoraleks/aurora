@@ -2,16 +2,20 @@ import ReaderKit
 import SwiftUI
 
 /// The comic reader, modelled on Panels: pages edge to edge on black, a tap shows the
-/// controls, a thumbnail strip to jump around, and one or two pages at a time.
+/// controls, a thumbnail strip to jump around, and one or two pages at a time. Its controls
+/// sit where the book reader's do (ReaderView): top and bottom bars on a phone, the right-hand
+/// column on the iPhone Duo, and the bottom half when the Duo is propped open like a laptop.
 struct ComicReaderView: View {
     @State private var model: ComicReaderModel
     @State private var showsChrome = false
+    @State private var showsSettings = false
     @State private var safeInsets = EdgeInsets()
-    /// The page the slider is being dragged to, for its label.
-    @State private var scrubPage: Double?
+    /// The page the scrubber is being dragged to, for its label and preview.
+    @State private var scrubPage: Int?
     @State private var viewHeight: CGFloat = 800
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.foldPosture) private var foldPosture
 
     /// Opens another comic in place of this one (the next issue).
     private let onOpen: ((LocalBook) -> Void)?
@@ -45,45 +49,42 @@ struct ComicReaderView: View {
                 ContentUnavailableView("Can't open this comic", systemImage: "book.closed", description: Text(message))
                     .foregroundStyle(.white)
             case .ready:
-                if let cache = model.pageCache, model.vertical {
-                    ComicStripHost(model: model, cache: cache, nextUp: nextUp) {
-                        withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
-                    }
+                pages
+                    // Half open like a laptop, the pages stay on the top half (see laptopDeck).
+                    .frame(height: laptopCrease?.minY)
+                    .frame(maxHeight: .infinity, alignment: .top)
                     .ignoresSafeArea()
-                } else if let cache = model.pageCache, !model.spreads.isEmpty {
-                    ComicPagesHost(model: model, cache: cache, nextUp: nextUp) {
-                        withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
-                    }
-                    .ignoresSafeArea()
-                }
             }
         }
         .usageScreen("Reader")
-        .onAppear { UsageStats.readerOpened(.comic) }
-        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
-            model.setViewSize(size)
-            viewHeight = size.height
+        .onAppear {
+            UsageStats.readerOpened(.comic)
+            if ReaderChromeHarness.startsShown { showsChrome = true }
         }
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
+            viewHeight = size.height
+            pageAreaChanged(size)
+        }
+        .onChange(of: foldPosture) { _, _ in pageAreaChanged(nil) }
         .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
         .overlay {
-            VStack(spacing: 0) {
-                if showsChrome || !isReady { topBar }
-                Spacer(minLength: 0)
-                // A bigger look at the page the slider is being dragged to.
-                if showsChrome, isReady, let scrubPage, let thumbs = model.thumbnailCache, viewHeight >= 420 {
-                    ComicThumbnail(cache: thumbs, page: Int(scrubPage), isCurrent: false, width: viewHeight >= 520 ? 132 : 96)
-                        .id(Int(scrubPage))
-                        .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
-                        .padding(.bottom, 10)
-                        .transition(.opacity)
-                        .accessibilityHidden(true)
+            // Full screen; the safe area's real insets choose the layout, as in the book reader.
+            GeometryReader { geo in
+                let insets = safeInsets
+                if let crease = laptopCrease {
+                    laptopDeck(insets, size: geo.size, crease: crease)
+                } else if ReaderRailMetrics.applies(insets: insets, size: geo.size) {
+                    if showsChrome || !isReady { sideRail(insets, size: geo.size) }
+                } else {
+                    VStack(spacing: 0) {
+                        if showsChrome || !isReady { topBar }
+                        Spacer(minLength: 0)
+                        if showsChrome, isReady { scrubPreview(maxHeight: geo.size.height) }
+                        if showsChrome, isReady { bottomBar(width: geo.size.width - insets.leading - insets.trailing) }
+                    }
+                    .safeAreaPadding(insets)
                 }
-                if showsChrome, isReady { bottomBar }
             }
-            .padding(.top, safeInsets.top)
-            .padding(.bottom, safeInsets.bottom)
-            .padding(.leading, safeInsets.leading)
-            .padding(.trailing, safeInsets.trailing)
             .ignoresSafeArea()
         }
         .environment(\.colorScheme, .dark)
@@ -95,139 +96,319 @@ struct ComicReaderView: View {
             if phase == .active { model.resume() } else { model.flush() }
         }
         .onDisappear { model.flush() }
+        .sheet(isPresented: $showsSettings) { ComicSettingsSheet(model: model) }
     }
+
+    @ViewBuilder private var pages: some View {
+        if let cache = model.pageCache, model.vertical {
+            ComicStripHost(model: model, cache: cache, nextUp: nextUp, onTapCenter: { toggleChrome() })
+        } else if let cache = model.pageCache, !model.spreads.isEmpty {
+            ComicPagesHost(model: model, cache: cache, nextUp: nextUp, onTapCenter: { toggleChrome() })
+        }
+    }
+
+    private func toggleChrome() {
+        withAnimation(.easeInOut(duration: 0.2)) { showsChrome.toggle() }
+    }
+
+    /// The space the pages get: the whole screen, or the top half when half open like a
+    /// laptop. Decides Auto's one or two pages.
+    private func pageAreaChanged(_ size: CGSize?) {
+        let full = size ?? CGSize(width: lastSize.width, height: lastSize.height)
+        lastSize = full
+        if let crease = laptopCrease {
+            model.setViewSize(CGSize(width: full.width, height: crease.minY))
+        } else {
+            model.setViewSize(full)
+        }
+    }
+
+    @State private var lastSize: CGSize = .zero
 
     // MARK: - Top
 
+    /// Close on the left, the comic's title in the middle, as in the book reader. The right
+    /// keeps the bookmark's place, so the title stays centred.
     private var topBar: some View {
-        HStack(spacing: 10) {
-            ReaderBarButton(systemImage: "xmark", label: "Close comic") {
-                model.flush()
-                dismiss()
-            }
+        HStack(alignment: .center, spacing: 10) {
+            closeButton(size: 44)
             Spacer(minLength: 0)
             if isReady {
-                Text(model.title)
-                    .font(Theme.display(14))
-                    .lineLimit(1)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .readerGlass(in: Capsule())
-                    .frame(maxWidth: 320)
+                titleCapsule
                 Spacer(minLength: 0)
-                settingsMenu
+                Color.clear.frame(width: 44, height: 44)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(.primary)
         .padding(.horizontal, 14)
         .padding(.top, 6)
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
-    private var settingsMenu: some View {
-        Menu {
-            Section {
-                Toggle(isOn: Binding(get: { model.vertical }, set: { model.setVertical($0) })) {
-                    Label("Vertical scroll (webtoon)", systemImage: "arrow.up.and.down")
-                }
-            }
-            // Turning pages, pairing them and trimming margins only apply page by page.
-            if !model.vertical {
-                Toggle(isOn: $model.preferences.panelView) {
-                    Label("Panel View", systemImage: "rectangle.split.2x2")
-                }
-            }
-            if !model.vertical, !model.preferences.panelView {
-                Picker("Pages", selection: $model.preferences.spreadMode) {
-                    ForEach(ComicSpreadMode.allCases) { mode in
-                        Text(mode.label).tag(mode)
-                    }
-                }
-                .pickerStyle(.inline)
-            }
-            Section {
-                if !model.vertical {
-                    Toggle(isOn: Binding(get: { model.rightToLeft }, set: { _ in model.toggleDirection() })) {
-                        Label("Right to left (manga)", systemImage: "arrow.left")
-                    }
-                    Toggle(isOn: $model.preferences.cropBorders) {
-                        Label("Crop borders", systemImage: "crop")
-                    }
-                    Toggle(isOn: $model.preferences.coverAlone) {
-                        Label("Cover on its own", systemImage: "book.closed")
-                    }
-                }
-                Toggle(isOn: $model.preferences.keepAwake) {
-                    Label("Keep screen on", systemImage: "sun.max")
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-                .readerGlass(in: Circle(), interactive: true)
+    private var titleCapsule: some View {
+        Text(model.title)
+            .font(Theme.display(14))
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .readerGlass(in: Capsule())
+            .frame(maxWidth: 320)
+    }
+
+    private func closeButton(size: CGFloat) -> some View {
+        ReaderBarButton(systemImage: "xmark", label: "Close comic", size: size) {
+            model.flush()
+            dismiss()
         }
-        .menuOrder(.fixed)
-        .accessibilityLabel("Comic settings")
     }
 
     // MARK: - Bottom
 
-    private var bottomBar: some View {
-        VStack(spacing: 10) {
-            // On a short screen (a phone on its side) the slider alone keeps the page in view.
-            if let thumbs = model.thumbnailCache, viewHeight >= 520 {
-                ComicThumbnailStrip(model: model, cache: thumbs, scrubPage: scrubPage.map { Int($0) }) { page in
-                    model.jump(toPage: page)
+    /// Below this width the tools sit in a row above the progress card; at or above it (the
+    /// Duo unfolded) beside it. The book reader's breakpoint.
+    private static let sideBySideWidth = ReaderView.sideBySideWidth
+
+    /// After a jump, "Back to page 12"; then the tools and the progress card, laid out as the
+    /// book reader lays out its own.
+    private func bottomBar(width: CGFloat) -> some View {
+        let sideBySide = width >= Self.sideBySideWidth
+        return VStack(alignment: .leading, spacing: 10) {
+            jumpBackPill
+            if sideBySide {
+                HStack(alignment: .center, spacing: 10) {
+                    progressCard
+                    toolCapsule(vertical: false)
                 }
-            }
-            HStack(spacing: 10) {
-                Text(scrubLabel ?? model.pageText)
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
-            }
-            if model.pageCount > 1 {
-                Slider(
-                    value: Binding(
-                        get: { scrubPage ?? Double(model.shownPage) },
-                        set: { scrubPage = $0 }
-                    ),
-                    in: 0 ... Double(model.pageCount - 1),
-                    step: 1
-                ) { editing in
-                    if !editing, let target = scrubPage {
-                        model.jump(toPage: Int(target))
-                        scrubPage = nil
-                    }
-                }
-                .tint(Theme.accent)
-                // A right-to-left comic's slider runs right to left too.
-                .environment(\.layoutDirection, model.stripRightToLeft ? .rightToLeft : .leftToRight)
-                .accessibilityLabel("Page")
-                .accessibilityValue(model.pageText)
+            } else {
+                toolCapsule(vertical: false)
+                progressCard
             }
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .readerGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .frame(maxWidth: 640)
+        .frame(maxWidth: sideBySide ? 680 : 640)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 14)
         .padding(.bottom, 6)
+        .animation(.easeInOut(duration: 0.2), value: model.jumpBackTitle)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// The thumbnails, where the reader is, the scrubber and the time left.
+    private var progressCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if showsStrip { thumbnailStrip }
+            HStack(spacing: 6) {
+                Text(scrubLabel ?? model.pageText)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                syncIcon
+            }
+            scrubber
+            Text(model.timeLeftText ?? " ")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .opacity(scrubPage == nil && model.timeLeftText != nil ? 1 : 0)
+                .accessibilityHidden(model.timeLeftText == nil)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .readerGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private var syncIcon: some View {
+        Image(systemName: model.isLinked ? "checkmark.icloud" : "icloud.slash")
+            .font(.caption)
+            .foregroundStyle(.tertiary)
+            .accessibilityLabel(model.isLinked ? "Syncing to Book Worms" : "Not linked to Book Worms")
+    }
+
+    /// On a short screen (a phone on its side) the scrubber alone keeps the page in view.
+    private var showsStrip: Bool { model.thumbnailCache != nil && viewHeight >= 520 }
+
+    @ViewBuilder private var thumbnailStrip: some View {
+        if let thumbs = model.thumbnailCache {
+            ComicThumbnailStrip(model: model, cache: thumbs, scrubPage: scrubPage) { page in
+                model.jump(toPage: page)
+            }
+        }
+    }
+
+    /// A bigger look at the page the scrubber is being dragged to.
+    @ViewBuilder private func scrubPreview(maxHeight: CGFloat) -> some View {
+        if let scrubPage, let thumbs = model.thumbnailCache, maxHeight >= 420 {
+            ComicThumbnail(cache: thumbs, page: scrubPage, isCurrent: false, width: maxHeight >= 520 ? 132 : 96)
+                .id(scrubPage)
+                .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
+                .padding(.bottom, 10)
+                .frame(maxWidth: .infinity)
+                .transition(.opacity)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// The book reader's scrubber, over the pages: a page at a time, right to left for manga.
+    @ViewBuilder private var scrubber: some View {
+        if model.pageCount > 1 {
+            let last = Double(model.pageCount - 1)
+            BookScrubber(
+                percent: Double(model.shownPage) / last * 100,
+                ticks: [],
+                onChanged: { percent in scrubPage = percent.map { page(atPercent: $0) } },
+                onCommit: { percent in model.jump(toPage: page(atPercent: percent)) },
+                reversed: model.stripRightToLeft,
+                accessibilityName: "Page",
+                accessibilityValueText: model.pageText,
+                adjustStep: 100 / last
+            )
+        } else {
+            AuroraProgressBar(fraction: model.percent / 100)
+                .padding(.vertical, 13)
+        }
+    }
+
+    private func page(atPercent percent: Double) -> Int {
+        let last = max(0, model.pageCount - 1)
+        return min(last, max(0, Int((percent / 100 * Double(last)).rounded())))
     }
 
     private var scrubLabel: String? {
         guard let scrubPage else { return nil }
-        return "Page \(Int(scrubPage) + 1) of \(model.pageCount)"
+        return "Page \(scrubPage + 1) of \(model.pageCount)"
+    }
+
+    /// "Back to page 12", after a jump.
+    @ViewBuilder private var jumpBackPill: some View {
+        if let back = model.jumpBackTitle {
+            ReaderJumpBackPill(title: back, onBack: { model.goBack() }, onDismiss: { model.dismissJumpBack() })
+        }
+    }
+
+    // MARK: - Reading tools
+
+    /// The same glass capsule as the book reader's, with the comic's tools.
+    private func toolCapsule(vertical: Bool) -> some View {
+        ReaderToolCapsule(tools: tools, vertical: vertical)
+    }
+
+    private var tools: [ReaderTool] {
+        var tools: [ReaderTool] = []
+        if !model.vertical {
+            let on = model.preferences.panelView
+            tools.append(ReaderTool(systemImage: "rectangle.split.2x2", label: on ? "Turn off Panel View" : "Panel View", isOn: on) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                model.preferences.panelView.toggle()
+            })
+        }
+        tools.append(ReaderTool(systemImage: "slider.horizontal.3", label: "Comic settings") { showsSettings = true })
+        return tools
+    }
+
+    // MARK: - Laptop posture (iPhone Duo half open, upright)
+
+    /// The crease when the Duo is propped open upright like a laptop, else nil.
+    private var laptopCrease: CGRect? { foldPosture.isLaptop ? foldPosture.crease : nil }
+
+    /// Half open like a laptop: the pages fill the top half and the bottom half holds the
+    /// controls, always on show, as in the book reader.
+    private func laptopDeck(_ insets: EdgeInsets, size: CGSize, crease: CGRect) -> some View {
+        VStack(spacing: 14) {
+            topBar
+            Spacer(minLength: 0)
+            if isReady { bottomBar(width: size.width - insets.leading - insets.trailing) }
+        }
+        .padding(.top, crease.maxY + 12)
+        .padding(.bottom, max(insets.bottom, 14))
+        .padding(.leading, insets.leading)
+        .padding(.trailing, insets.trailing)
+        .frame(width: size.width, height: size.height, alignment: .top)
+        .background(alignment: .bottom) {
+            Color.black.frame(height: max(0, size.height - crease.minY))
+        }
+    }
+
+    // MARK: - Side rail (iPhone Duo)
+
+    /// The book reader's Duo layout (ReaderRailMetrics): the title top centre; close under
+    /// the status items and the tools at the foot of the right column; the thumbnails,
+    /// scrubber and page bottom centre. Black bands behind them, as the book reader uses its
+    /// page colour.
+    private func sideRail(_ insets: EdgeInsets, size: CGSize) -> some View {
+        let rail = ReaderRailMetrics(insets: insets, size: size)
+        let button = rail.button
+        let bottomInset = max(insets.bottom, 14) + 2
+        return ZStack {
+            ReaderRailFades(page: .black, column: rail.column, top: rail.top, bottom: bottomInset + 96 + (showsStrip ? 96 : 0), spread: rail.spread)
+
+            // Top: the comic's title, centred over the page.
+            if isReady {
+                Text(model.title)
+                    .font(Theme.display(15))
+                    .lineLimit(1)
+                    .frame(height: button)
+                    .padding(.leading, 20 + button + 12)
+                    .padding(.trailing, rail.spread ? 20 + button + 12 : rail.column + 12)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, rail.top)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+
+            // The right column: close under the status items, the tools at the foot.
+            VStack(spacing: 11) {
+                closeButton(size: button)
+                Spacer(minLength: 0)
+                if isReady { toolCapsule(vertical: true) }
+            }
+            .padding(.top, rail.closeTop)
+            .padding(.bottom, 24)
+            .padding(.trailing, rail.columnTrailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+
+            // Bottom: the thumbnails, then where the reader is, centred under the page.
+            if isReady {
+                VStack(alignment: .leading, spacing: 10) {
+                    Spacer(minLength: 0)
+                    scrubPreview(maxHeight: size.height)
+                    jumpBackPill
+                    if showsStrip { thumbnailStrip }
+                    sideRailProgress
+                        .frame(maxWidth: 280)
+                        .frame(maxWidth: .infinity)
+                }
+                .padding(.leading, showsStrip ? 20 : 70)
+                .padding(.trailing, rail.spread ? (showsStrip ? 20 : 70) : rail.column + 12)
+                .padding(.bottom, bottomInset)
+                .animation(.easeInOut(duration: 0.2), value: model.jumpBackTitle)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .foregroundStyle(.primary)
+        .ignoresSafeArea()
+    }
+
+    /// The scrubber, the page and the time left, under the page.
+    private var sideRailProgress: some View {
+        VStack(spacing: 4) {
+            scrubber
+            Text(scrubLabel ?? model.pageText)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+            if scrubPage == nil, let time = model.timeLeftText {
+                Text(time)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
     }
 }
 
