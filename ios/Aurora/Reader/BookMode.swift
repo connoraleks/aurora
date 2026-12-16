@@ -188,8 +188,8 @@ struct BookCoverScreen: View {
         // frame, and a content shape stops touches outside it reaching what's added inside
         // (the buttons drew but didn't work on Connor's Duo, 2026-12-16).
         .overlay {
-            // The column itself, under the buttons: a tap there shows or hides the controls
-            // like a tap on the cover, instead of falling through to the hidden page and
+            // The column itself, under the buttons: a tap there brings the controls up,
+            // instead of falling through to the hidden page and
             // turning it (as it did with the controls hidden or fading).
             if hasColumn {
                 // Only the column's strip takes touches (shape before the full-size frame),
@@ -198,7 +198,9 @@ struct BookCoverScreen: View {
                     .frame(width: 84)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
-                    .onTapGesture { setDetails(!showsDetails) }
+                    // Only brings them up: a tap meant for a button as it slides in keeps
+                    // the controls up instead of hiding them again (a tap on the cover hides).
+                    .onTapGesture { setDetails(true) }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
