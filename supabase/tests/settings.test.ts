@@ -95,6 +95,20 @@ describe("user_settings", () => {
   it("rejects values outside the allowed set", async () => {
     await expect(setSettings(reader, { theme: "neon" })).rejects.toThrow();
     await expect(setSettings(reader, { backdrop_intensity: 400 })).rejects.toThrow();
+    await expect(setSettings(reader, { icon_size: "huge" })).rejects.toThrow();
+  });
+
+  it("keeps icons standard until the reader picks large", async () => {
+    // Settings → Appearance → Icon size, for the website and the iPhone app alike.
+    await setSettings(reader, { theme: "paper" });
+    expect(await db.as(reader, (q) => q("select icon_size from public.user_settings"))).toEqual([{ icon_size: "standard" }]);
+    await setSettings(reader, { icon_size: "large" });
+    // An app that hasn't heard of the setting saves the rest without it.
+    await setSettings(reader, { theme: "night" });
+    expect(await db.as(reader, (q) => q("select icon_size, theme from public.user_settings"))).toEqual([
+      { icon_size: "large", theme: "night" },
+    ]);
+    await setSettings(reader, { icon_size: "standard" });
   });
 });
 
