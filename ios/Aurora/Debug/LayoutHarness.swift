@@ -15,6 +15,8 @@ import SwiftUI
 ///   comic:   opens a comic and steps through it by itself (ComicHarness.swift)
 ///   bookcover: the reader's folded cover screen (book mode) with its Close; add
 ///            -bookCoverClosed for the "folded mid-read" version
+///   sheetclose: a long settings-like sheet with `sheetClose("Done")`, scrolled down after 2s,
+///            to check where its Done sits (side column on a folded Duo, top bar elsewhere)
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -56,6 +58,13 @@ struct LayoutHarnessView: View {
                 onReadHere: { print("[bookcover] read here") },
                 onClose: { print("[bookcover] close") }
             )
+        } else if mode == "sheetclose" {
+            Color.black.ignoresSafeArea()
+                .task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    showsAccount = true
+                }
+                .sheet(isPresented: $showsAccount) { SheetCloseHarness() }
         } else {
             sheetHarness
         }
@@ -70,6 +79,36 @@ struct LayoutHarnessView: View {
             .sheet(isPresented: $showsAccount) {
                 if mode == "account" { HarnessProfileSheet() } else { HarnessAccountSheet(mode: mode) }
             }
+    }
+}
+
+/// A settings-like sheet on `sheetClose`, scrolled to its foot after 2s.
+private struct SheetCloseHarness: View {
+    @State private var on = true
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                Form {
+                    ForEach(0..<8) { section in
+                        Section("Section \(section + 1)") {
+                            Toggle("A setting", isOn: $on)
+                            Text("Another row")
+                            Text("And one more")
+                        }
+                        .id(section)
+                    }
+                }
+                .task {
+                    try? await Task.sleep(for: .seconds(2))
+                    withAnimation { proxy.scrollTo(7, anchor: .bottom) }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
+        }
+        .sheetClose("Done") { print("[sheetclose] done") }
     }
 }
 
