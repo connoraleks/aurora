@@ -9,6 +9,7 @@ struct ComicReaderView: View {
     @State private var model: ComicReaderModel
     @State private var showsChrome = false
     @State private var showsSettings = false
+    @State private var showsContents = false
     @State private var safeInsets = EdgeInsets()
     /// The page the scrubber is being dragged to, for its label and preview.
     @State private var scrubPage: Int?
@@ -56,6 +57,25 @@ struct ComicReaderView: View {
                     .ignoresSafeArea()
             }
         }
+        // A ribbon in the corner of a bookmarked page, as in the book reader.
+        .overlay(alignment: .topTrailing) {
+            if isReady, !showsChrome || laptopCrease != nil, model.isBookmarked {
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "bookmark.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(Theme.accent)
+                            .shadow(color: .black.opacity(0.4), radius: 2)
+                            .padding(.top, 10)
+                            .padding(.trailing, 28)
+                            .accessibilityLabel("Bookmarked page")
+                    }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
         .usageScreen("Reader")
         .onAppear {
             UsageStats.readerOpened(.comic)
@@ -97,6 +117,7 @@ struct ComicReaderView: View {
         }
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsSettings) { ComicSettingsSheet(model: model) }
+        .sheet(isPresented: $showsContents) { ComicContentsSheet(model: model, isPresented: $showsContents) }
     }
 
     @ViewBuilder private var pages: some View {
@@ -127,8 +148,8 @@ struct ComicReaderView: View {
 
     // MARK: - Top
 
-    /// Close on the left, the comic's title in the middle, as in the book reader. The right
-    /// keeps the bookmark's place, so the title stays centred.
+    /// Close on the left, the comic's title in the middle, the bookmark on the right, as in
+    /// the book reader.
     private var topBar: some View {
         HStack(alignment: .center, spacing: 10) {
             closeButton(size: 44)
@@ -136,7 +157,7 @@ struct ComicReaderView: View {
             if isReady {
                 titleCapsule
                 Spacer(minLength: 0)
-                Color.clear.frame(width: 44, height: 44)
+                bookmarkButton(size: 44)
             }
         }
         .foregroundStyle(.primary)
@@ -159,6 +180,18 @@ struct ComicReaderView: View {
         ReaderBarButton(systemImage: "xmark", label: "Close comic", size: size) {
             model.flush()
             dismiss()
+        }
+    }
+
+    private func bookmarkButton(size: CGFloat) -> some View {
+        ReaderBarButton(
+            systemImage: model.isBookmarked ? "bookmark.fill" : "bookmark",
+            label: model.isBookmarked ? "Remove bookmark" : "Bookmark this page",
+            isOn: model.isBookmarked,
+            size: size
+        ) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            model.toggleBookmark()
         }
     }
 
@@ -296,7 +329,9 @@ struct ComicReaderView: View {
     }
 
     private var tools: [ReaderTool] {
-        var tools: [ReaderTool] = []
+        var tools: [ReaderTool] = [
+            ReaderTool(systemImage: "list.bullet", label: "Pages and bookmarks") { showsContents = true },
+        ]
         if !model.vertical {
             let on = model.preferences.panelView
             tools.append(ReaderTool(systemImage: "rectangle.split.2x2", label: on ? "Turn off Panel View" : "Panel View", isOn: on) {
@@ -333,7 +368,8 @@ struct ComicReaderView: View {
 
     // MARK: - Side rail (iPhone Duo)
 
-    /// The book reader's Duo layout (ReaderRailMetrics): the title top centre; close under
+    /// The book reader's Duo layout (ReaderRailMetrics): bookmark top left and the title top
+    /// centre; close under
     /// the status items and the tools at the foot of the right column; the thumbnails,
     /// scrubber and page bottom centre. Black bands behind them, as the book reader uses its
     /// page colour.
@@ -344,19 +380,23 @@ struct ComicReaderView: View {
         return ZStack {
             ReaderRailFades(page: .black, column: rail.column, top: rail.top, bottom: bottomInset + 96 + (showsStrip ? 96 : 0), spread: rail.spread)
 
-            // Top: the comic's title, centred over the page.
-            if isReady {
-                Text(model.title)
-                    .font(Theme.display(15))
-                    .lineLimit(1)
-                    .frame(height: button)
-                    .padding(.leading, 20 + button + 12)
-                    .padding(.trailing, rail.spread ? 20 + button + 12 : rail.column + 12)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, rail.top)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+            // Top: bookmark on the left; the comic's title centred over the page.
+            ZStack(alignment: .topLeading) {
+                if isReady {
+                    Text(model.title)
+                        .font(Theme.display(15))
+                        .lineLimit(1)
+                        .frame(height: button)
+                        .padding(.leading, 20 + button + 12)
+                        .padding(.trailing, rail.spread ? 20 + button + 12 : rail.column + 12)
+                        .frame(maxWidth: .infinity)
+                    bookmarkButton(size: button)
+                        .padding(.leading, 20)
+                }
             }
+            .padding(.top, rail.top)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .transition(.move(edge: .top).combined(with: .opacity))
 
             // The right column: close under the status items, the tools at the foot.
             VStack(spacing: 11) {
@@ -448,7 +488,7 @@ private struct ComicThumbnailStrip: View {
     }
 }
 
-private struct ComicThumbnail: View {
+struct ComicThumbnail: View {
     let cache: ComicPageCache
     let page: Int
     let isCurrent: Bool

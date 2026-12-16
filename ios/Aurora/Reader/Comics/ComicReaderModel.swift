@@ -86,6 +86,8 @@ final class ComicReaderModel {
     private(set) var jumpBackPage: Int?
     /// Time left in this issue at the reader's pace, once it's known.
     private(set) var timeLeft: TimeInterval?
+    /// Bookmarked pages, in order.
+    private(set) var bookmarks: [Int]
     var preferences = ComicPreferences.load() {
         didSet {
             preferences.save()
@@ -120,6 +122,7 @@ final class ComicReaderModel {
         pageCount = book.comic?.pageCount ?? 0
         rightToLeft = book.comic?.rightToLeft ?? false
         vertical = book.comic?.vertical ?? false
+        bookmarks = book.comic?.bookmarks ?? []
         self.library = library
         self.sessions = sessions
         self.api = api
@@ -240,6 +243,32 @@ final class ComicReaderModel {
             turnsSinceJump = 0
         }
         land(on: target)
+    }
+
+    // MARK: - Bookmarks
+
+    /// A page on screen is bookmarked.
+    var isBookmarked: Bool { bookmarks.contains { isShowing($0) } }
+
+    /// Marks the page showing (the later one of two), or unmarks what's showing.
+    func toggleBookmark() {
+        if isBookmarked {
+            bookmarks.removeAll { isShowing($0) }
+        } else {
+            bookmarks.append(shownPage)
+            bookmarks.sort()
+        }
+        saveBookmarks()
+    }
+
+    func removeBookmark(_ page: Int) {
+        bookmarks.removeAll { $0 == page }
+        saveBookmarks()
+    }
+
+    private func saveBookmarks() {
+        let marks = bookmarks
+        library.update(bookId) { $0.comic?.bookmarks = marks.isEmpty ? nil : marks }
     }
 
     /// "Back to page 12".
