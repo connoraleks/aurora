@@ -391,7 +391,8 @@ struct FriendsView: View {
     }
 
     private var friendsCard: some View {
-        BookPageCard(title: "Your friends") {
+        // "All friends": the header's big title is already "Your friends".
+        BookPageCard(title: "All friends") {
             if !overview.friends.isEmpty {
                 Text("\(overview.friends.count)").font(.subheadline).monospacedDigit().foregroundStyle(Theme.inkFaint)
             }
