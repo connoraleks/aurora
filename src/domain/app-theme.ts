@@ -1,0 +1,212 @@
+/**
+ * Your theme across the whole app (thread "Carry profile themes across the app", 2026-12-16).
+ *
+ * The theme you pick for your profile (presets, or any accent and backdrop color you like)
+ * also colors your own Home, Library, Social and You, unless you switch that off. Friends
+ * still see it only on your profile. The reader keeps its own Paper and Night.
+ *
+ * Readability: whatever accent you pick, the app keeps its hue and nudges its lightness
+ * (lighter on Night, darker on Paper) until it reads at 4.5:1 on every surface it can sit
+ * on, including the backdrop's wash. Colors that already pass are used exactly as picked.
+ *
+ * Mirrored on iPhone in ios/Aurora/Domain/AppTheme.swift; both are checked against
+ * ios/AuroraTests/Fixtures/app-theme-cases.json so the two always pick the same colors.
+ */
+import { normalizeHex, type Backdrop, type PageTheme } from "./profile-space";
+
+export { normalizeHex };
+
+export type Mode = "night" | "paper";
+
+/** How strongly a backdrop's colors wash over the page, before the Appearance setting scales it. */
+export const WASH_OPACITY: Record<Mode, number> = { night: 0.3, paper: 0.15 };
+
+/** The page, and what text and buttons sit on, in each mode (same as globals.css / Theme.swift). */
+const BG: Record<Mode, string> = { night: "#0e0c0b", paper: "#f5f0e8" };
+const RAISED: Record<Mode, string> = { night: "#1b1816", paper: "#fffdf9" };
+/** Text on a button filled with the accent. */
+export const ACCENT_INK: Record<Mode, string> = { night: "#1d1611", paper: "#fffaf5" };
+/** Night's sunken fill (chips, fields), the lightest thing accent text sits on. */
+const NIGHT_SUNKEN = { color: "#ffffff", alpha: 0.07 };
+
+export const MIN_CONTRAST = 4.5;
+
+/** The preset accents' Night and Paper tones (cream = the app's own accent). */
+export const PRESET_ACCENTS = {
+  cream: { night: "#f0b768", paper: "#a24b26" },
+  rose: { night: "#ec8d82", paper: "#a63f37" },
+  amber: { night: "#edb055", paper: "#8a5510" },
+  sage: { night: "#93c4a0", paper: "#3b6849" },
+  sky: { night: "#86b8e2", paper: "#2c5c85" },
+  lilac: { night: "#b7a2e3", paper: "#5c4791" },
+} as const;
+
+/** The color stops of each washing backdrop (Aurora and Book cover keep the app's own glow). */
+export const BACKDROP_STOPS: Partial<Record<Backdrop, string[]>> = {
+  library: ["#7a4b26", "#3b2414", "#a0692f"],
+  rain: ["#5f7d95", "#2c3e50", "#8aa3b5"],
+  night: ["#3b3a6b", "#1b1f4a", "#0f1230", "#3a2f6b"],
+  meadow: ["#6f9a5e", "#3e6b4a", "#c4b85e"],
+  sunset: ["#f2a65a", "#d9645a", "#8a4a7a"],
+};
+
+/** Ready-made themes: one tap sets backdrop, accent and heading font together. */
+export const PRESETS = [
+  { id: "default", label: "Book Worms", theme: { backdrop: "glow", accent: "cream", font: "serif" } },
+  { id: "cover", label: "Book cover", theme: { backdrop: "cover", accent: "cream", font: "serif" } },
+  { id: "library", label: "Old library", theme: { backdrop: "library", accent: "amber", font: "serif" } },
+  { id: "rain", label: "Rainy window", theme: { backdrop: "rain", accent: "sky", font: "sans" } },
+  { id: "night", label: "Night sky", theme: { backdrop: "night", accent: "lilac", font: "serif" } },
+  { id: "meadow", label: "Meadow", theme: { backdrop: "meadow", accent: "sage", font: "rounded" } },
+  { id: "sunset", label: "Sunset", theme: { backdrop: "sunset", accent: "rose", font: "serif" } },
+] as const satisfies readonly { id: string; label: string; theme: Pick<PageTheme, "backdrop" | "accent" | "font"> }[];
+
+/** Custom colors before any are picked. */
+export const DEFAULT_CUSTOM_ACCENT = "#5b8def";
+export const DEFAULT_CUSTOM_BACKDROP = "#2f6f73";
+
+// ---------------------------------------------------------------------------
+// Colors
+// ---------------------------------------------------------------------------
+
+type Rgb = [number, number, number];
+
+function rgb(hex: string): Rgb {
+  const h = hex.replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
+}
+
+function toHex(c: Rgb): string {
+  return `#${c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** `top` at `alpha` over `under`. */
+export function mix(under: string, top: string, alpha: number): string {
+  const a = rgb(under);
+  const b = rgb(top);
+  return toHex([0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * alpha) as Rgb);
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = rgb(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function toHsl(hex: string): [number, number, number] {
+  const [r, g, b] = rgb(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h /= 6;
+  return [h, s, l];
+}
+
+function fromHsl(h: number, s: number, l: number): string {
+  if (s === 0) return toHex([l * 255, l * 255, l * 255]);
+  const hue = (p: number, q: number, t: number) => {
+    let x = t;
+    if (x < 0) x += 1;
+    if (x > 1) x -= 1;
+    if (x < 1 / 6) return p + (q - p) * 6 * x;
+    if (x < 1 / 2) return q;
+    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
+    return p;
+  };
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return toHex([hue(p, q, h + 1 / 3) * 255, hue(p, q, h) * 255, hue(p, q, h - 1 / 3) * 255]);
+}
+
+// ---------------------------------------------------------------------------
+// The theme's colors
+// ---------------------------------------------------------------------------
+
+/** The colors a custom backdrop washes with: a lighter tint, the color, a deeper shade. */
+export function customStops(color: string): string[] {
+  return [mix(color, "#ffffff", 0.25), color, mix(color, "#000000", 0.35)];
+}
+
+/** A theme's backdrop colors, or null for Aurora and Book cover (the app's own glow). */
+export function washStops(theme: Pick<PageTheme, "backdrop" | "backdropColor">): string[] | null {
+  if (theme.backdrop === "custom") return theme.backdropColor ? customStops(theme.backdropColor) : null;
+  return BACKDROP_STOPS[theme.backdrop] ?? null;
+}
+
+/** The custom backdrop as CSS, the same shape as the presets' (.page-backdrop-* in globals.css). */
+export function customBackdropCss(color: string): string {
+  const [light, mid, deep] = customStops(color);
+  return `linear-gradient(140deg, ${light} 0%, ${mid} 50%, ${deep} 100%)`;
+}
+
+/** Everything accent-colored text or an accent button can sit on, in this mode. */
+export function accentSurfaces(mode: Mode, stops: string[] | null): string[] {
+  const out = [RAISED[mode], ACCENT_INK[mode]];
+  for (const stop of stops ?? []) {
+    const washed = mix(BG[mode], stop, WASH_OPACITY[mode]);
+    out.push(mode === "night" ? mix(washed, NIGHT_SUNKEN.color, NIGHT_SUNKEN.alpha) : washed);
+  }
+  return out;
+}
+
+/**
+ * `color` made readable on `surfaces`: same hue, lightness stepped lighter (Night) or darker
+ * (Paper) one percent at a time until it reaches 4.5:1 on all of them.
+ */
+export function fitAccent(color: string, mode: Mode, surfaces: string[]): string {
+  const worst = (c: string) => Math.min(...surfaces.map((s) => contrast(c, s)));
+  const [h, s, start] = toHsl(color);
+  let l = start;
+  let out = color;
+  for (let i = 0; i < 100 && worst(out) < MIN_CONTRAST; i++) {
+    l = Math.max(0, Math.min(1, l + (mode === "night" ? 0.01 : -0.01)));
+    out = fromHsl(h, s, l);
+  }
+  return out;
+}
+
+export interface ResolvedAccent {
+  night: string;
+  paper: string;
+  /** What you picked, for "we lightened it a little" (null for presets). */
+  picked: string | null;
+}
+
+/**
+ * The accent to draw with in each mode, or null for Cream on the app's own backdrop (nothing
+ * changes). Presets keep their tones unless the backdrop's wash would make them hard to read.
+ */
+export function resolveAccent(theme: Pick<PageTheme, "backdrop" | "accent" | "accentColor" | "backdropColor">): ResolvedAccent | null {
+  const stops = washStops(theme);
+  const custom = theme.accent === "custom" ? theme.accentColor : null;
+  if (!custom && theme.accent === "custom") return null;
+  if (theme.accent === "cream" && !stops) return null;
+  const base = custom ? { night: custom, paper: custom } : PRESET_ACCENTS[theme.accent as keyof typeof PRESET_ACCENTS];
+  return {
+    night: fitAccent(base.night, "night", accentSurfaces("night", stops)),
+    paper: fitAccent(base.paper, "paper", accentSurfaces("paper", stops)),
+    picked: custom,
+  };
+}
+
+/** True when anything differs from the app's own look. */
+export function isCustomized(theme: PageTheme): boolean {
+  return theme.backdrop !== "glow" || theme.accent !== "cream" || theme.font !== "serif";
+}
+
+/** Which preset a theme matches, or null when it's your own mix. */
+export function presetFor(theme: PageTheme): (typeof PRESETS)[number]["id"] | null {
+  const hit = PRESETS.find((p) => p.theme.backdrop === theme.backdrop && p.theme.accent === theme.accent && p.theme.font === theme.font);
+  return hit?.id ?? null;
+}

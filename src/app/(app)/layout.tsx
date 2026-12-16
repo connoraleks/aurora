@@ -14,15 +14,20 @@ import { SettingsLink } from "@/components/settings-link";
 import { StickyHeader } from "@/components/sticky-header";
 import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { UpdateReady } from "@/components/update-ready";
+import { ThemeWash, themeClasses, themeStyle } from "@/components/profile-space";
+import { washStops } from "@/domain/app-theme";
+import { getMyAppTheme } from "@/lib/profile-space";
+import { cn } from "@/lib/cn";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // In parallel: these were two back-to-back trips to the database on every page.
-  const [profile, settings, badges, notify] = await Promise.all([
+  const [profile, settings, badges, notify, appTheme] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getNotificationBadges(),
     getNotifySettings(),
+    getMyAppTheme(),
   ]);
   if (!profile) redirect("/sign-in");
   if (!profile.onboarded_at) redirect("/welcome");
@@ -30,10 +35,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <NotificationBadgesProvider initial={badges}>
     <div
-      className="flex min-h-dvh flex-col"
+      // Your theme across the app (Customize your page > "Use it across the app"): accent,
+      // heading font and backdrop for everything below. A friend's page sets theirs on top.
+      className={cn("flex min-h-dvh flex-col", appTheme && themeClasses(appTheme, "app"))}
       data-backdrop={settings.backdrop_style}
       data-icon-size={settings.icon_size}
-      style={{ "--backdrop-scale": backdropScale(settings) } as CSSProperties}
+      style={{ "--backdrop-scale": backdropScale(settings), ...(appTheme ? themeStyle(appTheme) : {}) } as CSSProperties}
     >
       <TimeZoneSync saved={notify.time_zone} />
       <UsageStatsMount />
@@ -61,6 +68,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <nav aria-label="Main" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 sm:hidden">
         <NavLinks mobile me={profile.username} />
       </nav>
+      {/* After <main>, so it paints over a page's own cover glow; a profile's backdrop sits above it. */}
+      {appTheme && washStops(appTheme) && <ThemeWash />}
     </div>
     </NotificationBadgesProvider>
   );

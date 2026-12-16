@@ -1,0 +1,109 @@
+import Observation
+import SwiftUI
+
+/// Your theme across the app: the theme on your profile also colors your own Home, Library,
+/// Social and You, unless you switched "Use it across the app" off. Only you see it there.
+///
+/// Theme.accent, .primary, .aurora and .display read this store, and SwiftUI's observation
+/// redraws every view that read them when it changes, so a save shows everywhere at once.
+/// Kept on the device per account, so the app opens in your theme before anything loads.
+/// Mirrors getMyAppTheme() and .app-themed on the website.
+@Observable
+final class AppThemeStore {
+    static let shared = AppThemeStore()
+
+    /// Your theme, or nil for the app's own look (never set, the default, or switched off).
+    private(set) var theme: PageTheme?
+    /// The readable accent, its button ink, a soft tint and the hover tone; nil keeps the app's.
+    private(set) var accent: Color?
+    private(set) var accentInk: Color?
+    private(set) var accentSoft: Color?
+    private(set) var accentHover: Color?
+    /// The wash behind every screen, or nil for the app's own glow (Aurora, Book cover).
+    private(set) var washGradient: LinearGradient?
+    private(set) var headingDesign: Font.Design = .serif
+
+    private var userId: UUID?
+
+    private struct Saved: Codable {
+        var theme: PageTheme
+        var appWide: Bool
+    }
+
+    private static func key(_ userId: UUID) -> String { "appTheme.\(userId.uuidString)" }
+
+    /// The theme this device last saw for this account, before the network answers.
+    func restore(userId: UUID) {
+        self.userId = userId
+        guard let data = UserDefaults.standard.data(forKey: Self.key(userId)),
+              let saved = try? JSONDecoder().decode(Saved.self, from: data) else {
+            apply(nil)
+            return
+        }
+        apply(saved.appWide ? saved.theme : nil)
+    }
+
+    /// Your theme as you saved it: shown across the app when `appWide`, remembered either way.
+    func update(theme: PageTheme, appWide: Bool) {
+        if let userId, let data = try? JSONEncoder().encode(Saved(theme: theme, appWide: appWide)) {
+            UserDefaults.standard.set(data, forKey: Self.key(userId))
+        }
+        apply(appWide ? theme : nil)
+    }
+
+    /// Signed out: back to the app's own look, and this account's copy is forgotten.
+    func clear() {
+        if let userId { UserDefaults.standard.removeObject(forKey: Self.key(userId)) }
+        userId = nil
+        apply(nil)
+    }
+
+    private func apply(_ next: PageTheme?) {
+        let shown = next.flatMap { AppTheme.isCustomized($0) ? $0 : nil }
+        guard shown != theme else { return }
+        theme = shown
+        let resolved = shown.flatMap(AppTheme.resolveAccent)
+        accent = resolved.map(\.color)
+        accentInk = resolved == nil ? nil : Theme.dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
+        accentSoft = resolved.map { Theme.dynamic(light: UIColor(hex: $0.paper, alpha: 0.14), dark: UIColor(hex: $0.night, alpha: 0.16)) }
+        accentHover = resolved.map {
+            Theme.dynamic(light: UIColor(hex: AppTheme.mix($0.paper, "#000000", 0.15)), dark: UIColor(hex: AppTheme.mix($0.night, "#ffffff", 0.18)))
+        }
+        washGradient = shown.flatMap(AppTheme.washStops).map(Self.gradient)
+        headingDesign = shown?.font.design ?? .serif
+    }
+
+    /// A backdrop's stops as a gradient, corner to corner like the website's.
+    static func gradient(_ stops: [String]) -> LinearGradient {
+        LinearGradient(colors: stops.map { Color(UIColor(hex: $0)) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+extension AppTheme.ResolvedAccent {
+    /// The fitted Night and Paper tones as one color that follows Night / Paper.
+    var color: Color { Theme.dynamic(light: UIColor(hex: paper), dark: UIColor(hex: night)) }
+}
+
+extension PageFont {
+    var design: Font.Design {
+        switch self {
+        case .serif: .serif
+        case .sans: .default
+        case .rounded: .rounded
+        case .mono: .monospaced
+        }
+    }
+}
+
+extension UIColor {
+    /// From "#rrggbb" (AppTheme's colors).
+    convenience init(hex: String, alpha: CGFloat = 1) {
+        let value = UInt32(hex.dropFirst(), radix: 16) ?? 0
+        self.init(
+            red: CGFloat((value >> 16) & 0xFF) / 255,
+            green: CGFloat((value >> 8) & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255,
+            alpha: alpha
+        )
+    }
+}

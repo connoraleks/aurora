@@ -23,11 +23,18 @@ enum Theme {
     /// Kept at 4.5:1 or better against the page in both themes: it carries dates and help text.
     static let inkFaint = Color(UI.inkFaint)
     /// Primary actions: cream pills with dark text at night, ink pills on paper.
-    static let primary = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
-    static let primaryInk = dynamic(light: .hex(0xF7F3EC), dark: .hex(0x1D1611))
-    static let accent = Color(UI.accent)
-    static let accentInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
-    static let accentSoft = dynamic(light: .hex(0xF6E4D9), dark: .hex(0xF0B768, 0.14))
+    /// With your theme across the app (AppThemeStore) the pills, the accent and its soft tint
+    /// take your theme's color instead; the `base` values are the app's own look.
+    static var primary: Color { AppThemeStore.shared.accent ?? basePrimary }
+    static var primaryInk: Color { AppThemeStore.shared.accentInk ?? basePrimaryInk }
+    static var accent: Color { AppThemeStore.shared.accent ?? baseAccent }
+    static var accentInk: Color { AppThemeStore.shared.accentInk ?? baseAccentInk }
+    static var accentSoft: Color { AppThemeStore.shared.accentSoft ?? baseAccentSoft }
+    static let basePrimary = dynamic(light: .hex(0x211D18), dark: .hex(0xF4EFE4))
+    static let basePrimaryInk = dynamic(light: .hex(0xF7F3EC), dark: .hex(0x1D1611))
+    static let baseAccent = Color(UI.accent)
+    static let baseAccentInk = dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
+    static let baseAccentSoft = dynamic(light: .hex(0xF6E4D9), dark: .hex(0xF0B768, 0.14))
     static let success = Color(UI.success)
     static let danger = dynamic(light: .hex(0xB42318), dark: .hex(0xF28B7D))
 
@@ -40,18 +47,32 @@ enum Theme {
 
     /// Paper starts in a deeper gold (3:1 on the page, so the first sliver of a progress bar
     /// shows); `--aurora` on the website.
-    static let auroraColors = [dynamic(light: .hex(0xB9781F), dark: .hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
+    static let brandAuroraColors = [dynamic(light: .hex(0xB9781F), dark: .hex(0xE8A44A)), Color(UIColor.hex(0xD9645A)), Color(UIColor.hex(0x7B5EA7))]
+    /// The brand gradient, for the "Book Worms" mark and the reader; never themed.
+    static let brandAurora = LinearGradient(colors: brandAuroraColors, startPoint: .leading, endPoint: .trailing)
 
-    /// The brand gradient, used for the wordmark and progress.
-    static let aurora = LinearGradient(colors: auroraColors, startPoint: .leading, endPoint: .trailing)
-    static let auroraVertical = LinearGradient(colors: auroraColors, startPoint: .top, endPoint: .bottom)
+    /// Progress and rings: the brand gradient, or one accent when your theme reaches the app
+    /// (the website's --aurora-* inside .app-themed).
+    static var auroraColors: [Color] {
+        let store = AppThemeStore.shared
+        guard let accent = store.accent, let hover = store.accentHover else { return brandAuroraColors }
+        return [accent, accent, hover]
+    }
+    static var aurora: LinearGradient { LinearGradient(colors: auroraColors, startPoint: .leading, endPoint: .trailing) }
+    static var auroraVertical: LinearGradient { LinearGradient(colors: auroraColors, startPoint: .top, endPoint: .bottom) }
 
     /// Display type: the system serif (New York) stands in for the web's Fraunces.
     /// Follows the reader's text size like the body text around it. It grows up to
     /// `displayMaxScale` times; past that (accessibility sizes) it tracks the body text,
     /// staying `displayOverBody` times bigger, so a title is never smaller than the line under it.
+    /// With your theme across the app, headings use its heading font (the wordmark, cover
+    /// art and the reader keep the serif).
     static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: scaledDisplaySize(size), weight: weight, design: .serif)
+        display(size, weight: weight, design: AppThemeStore.shared.headingDesign)
+    }
+
+    static func display(_ size: CGFloat, weight: Font.Weight = .semibold, design: Font.Design) -> Font {
+        .system(size: scaledDisplaySize(size), weight: weight, design: design)
     }
 
     /// Display type that stops growing at `limit`: for chrome like the "Book Worms" wordmark,
@@ -147,13 +168,24 @@ extension View {
 /// by a blurred book cover, like the website's Home.
 struct AmbientBackground: View {
     var cover: UIImage?
+    /// A friend's "Book cover" page shows their cover's glow even when your theme reaches the app.
+    var ignoresAppTheme = false
     /// Settings → Appearance: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
 
     var body: some View {
+        // Your theme across the app: its wash behind every screen, in place of the glow.
+        if !ignoresAppTheme, let wash = AppThemeStore.shared.washGradient {
+            ThemeWashView(gradient: wash)
+        } else {
+            glow
+        }
+    }
+
+    private var glow: some View {
         let scale = style == "plain" ? 0 : Double(intensity) / 100
-        ZStack {
+        return ZStack {
             Theme.bg
             GeometryReader { geo in
                 let w = geo.size.width
@@ -186,9 +218,9 @@ extension View {
     /// Puts the app backdrop behind a whole screen. It stretches the screen to every edge first:
     /// a `.background` only covers its view's own frame, and a ScrollView showing just a spinner
     /// is only as wide as the spinner, which left a thin strip of backdrop while pages loaded.
-    func ambientBackground(cover: UIImage? = nil) -> some View {
+    func ambientBackground(cover: UIImage? = nil, ignoresAppTheme: Bool = false) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AmbientBackground(cover: cover))
+            .background(AmbientBackground(cover: cover, ignoresAppTheme: ignoresAppTheme))
     }
 }
 

@@ -180,6 +180,7 @@ final class AuthModel {
         try? await client.auth.signOut()
         ShelfModel.clearSnapshots()
         PersonPageCache.clear()
+        AppThemeStore.shared.clear()
         WidgetSync.storeAuth(nil)
         state = .signedOut
         hasPassword = false

@@ -148,6 +148,13 @@ private struct SignedInRoot: View {
                 }
             }
         }
+        .task(id: userId) {
+            // Your theme across the app: this device's copy at once, then the saved one.
+            AppThemeStore.shared.restore(userId: userId)
+            if let saved = try? await api.myAppTheme() {
+                AppThemeStore.shared.update(theme: saved.theme, appWide: saved.appWide)
+            }
+        }
         .task {
             if UserDefaults.standard.bool(forKey: doneKey) {
                 needsWelcome = false

@@ -74,7 +74,12 @@ enum ProfileSpaceRules {
 
 enum PageBackdrop: String, CaseIterable, Identifiable, Codable {
     case glow, cover, library, rain, night, meadow, sunset
+    /// Any color you pick (PageTheme.backdropColor).
+    case custom
     var id: String { rawValue }
+
+    /// The ready-made backdrops, in the editor's order (Custom comes after them).
+    static let presets: [PageBackdrop] = [.glow, .cover, .library, .rain, .night, .meadow, .sunset]
 
     var label: String {
         switch self {
@@ -85,14 +90,15 @@ enum PageBackdrop: String, CaseIterable, Identifiable, Codable {
         case .night: "Night sky"
         case .meadow: "Meadow"
         case .sunset: "Sunset"
+        case .custom: "Custom"
         }
     }
 
-    /// Same stops as the web's .page-backdrop-* classes.
+    /// Same stops as the web's .page-backdrop-* classes (Custom: PageTheme.backdropGradient).
     var gradient: LinearGradient {
         let c = { (hex: UInt32) in Color(UIColor.hex(hex)) }
         switch self {
-        case .glow, .cover: return Theme.aurora
+        case .glow, .cover, .custom: return Theme.brandAurora
         case .library: return LinearGradient(colors: [c(0x7A4B26), c(0x3B2414), c(0xA0692F)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .rain: return LinearGradient(colors: [c(0x5F7D95), c(0x2C3E50), c(0x8AA3B5)], startPoint: .top, endPoint: .bottomTrailing)
         case .night: return LinearGradient(colors: [c(0x1B1F4A), c(0x0F1230), c(0x3A2F6B)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -104,15 +110,21 @@ enum PageBackdrop: String, CaseIterable, Identifiable, Codable {
 
 enum PageAccent: String, CaseIterable, Identifiable, Codable {
     case cream, rose, amber, sage, sky, lilac
+    /// Any color you pick (PageTheme.accentColor), made readable in AppTheme.swift.
+    case custom
     var id: String { rawValue }
+
+    /// The ready-made accents, in the editor's order (Custom comes after them).
+    static let presets: [PageAccent] = [.cream, .rose, .amber, .sage, .sky, .lilac]
 
     var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 
-    /// A tone for Night and a deeper one for Paper, so text and buttons in it stay readable
-    /// on both. Same values as --pa-night / --pa-paper on the web.
+    /// The swatch in the editor: a tone for Night and a deeper one for Paper. Same values as
+    /// .page-accent-* on the web. What a theme draws with is PageTheme.tint, which also keeps
+    /// the color readable over the backdrop.
     var color: Color {
         switch self {
-        case .cream: Theme.accent
+        case .cream, .custom: Theme.baseAccent
         case .rose: Theme.dynamic(light: .hex(0xA63F37), dark: .hex(0xEC8D82))
         case .amber: Theme.dynamic(light: .hex(0x8A5510), dark: .hex(0xEDB055))
         case .sage: Theme.dynamic(light: .hex(0x3B6849), dark: .hex(0x93C4A0))
@@ -121,11 +133,6 @@ enum PageAccent: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    /// Text on a button filled with this accent.
-    var ink: Color {
-        self == .cream ? Theme.accentInk : Theme.dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611))
-    }
-}
 
 enum PageFont: String, CaseIterable, Identifiable, Codable {
     case serif, sans, rounded, mono
@@ -142,7 +149,7 @@ enum PageFont: String, CaseIterable, Identifiable, Codable {
 
     func font(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
         switch self {
-        case .serif: Theme.display(size, weight: weight)
+        case .serif: Theme.display(size, weight: weight, design: .serif)
         case .sans: .system(size: size, weight: weight, design: .default)
         case .rounded: .system(size: size, weight: weight, design: .rounded)
         case .mono: .system(size: size, weight: weight, design: .monospaced)
@@ -154,21 +161,53 @@ struct PageTheme: Equatable, Codable {
     var backdrop: PageBackdrop = .glow
     var accent: PageAccent = .cream
     var font: PageFont = .serif
+    /// "#rrggbb" when accent is .custom, else nil.
+    var accentColor: String?
+    /// "#rrggbb" when backdrop is .custom, else nil.
+    var backdropColor: String?
 
-    init(backdrop: PageBackdrop = .glow, accent: PageAccent = .cream, font: PageFont = .serif) {
+    init(backdrop: PageBackdrop = .glow, accent: PageAccent = .cream, font: PageFont = .serif, accentColor: String? = nil, backdropColor: String? = nil) {
         self.backdrop = backdrop
         self.accent = accent
         self.font = font
+        self.accentColor = accentColor
+        self.backdropColor = backdropColor
     }
 
-    enum CodingKeys: String, CodingKey { case backdrop, accent, font }
+    enum CodingKeys: String, CodingKey {
+        case backdrop, accent, font
+        case accentColor = "accent_color"
+        case backdropColor = "backdrop_color"
+    }
 
-    /// Unknown values fall back to the defaults, as on the web.
+    /// Unknown values fall back to the defaults, as on the web; Custom needs a valid color.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        backdrop = (try? c.decodeIfPresent(String.self, forKey: .backdrop)).flatMap { PageBackdrop(rawValue: $0) } ?? .glow
-        accent = (try? c.decodeIfPresent(String.self, forKey: .accent)).flatMap { PageAccent(rawValue: $0) } ?? .cream
-        font = (try? c.decodeIfPresent(String.self, forKey: .font)).flatMap { PageFont(rawValue: $0) } ?? .serif
+        func string(_ key: CodingKeys) -> String? { (try? c.decodeIfPresent(String.self, forKey: key)) ?? nil }
+        self.init(
+            rawBackdrop: string(.backdrop),
+            rawAccent: string(.accent),
+            rawFont: string(.font),
+            accentColor: string(.accentColor),
+            backdropColor: string(.backdropColor)
+        )
+    }
+
+    /// From a profile_pages row or profile_space() theme, with the same fallbacks as the web's parseTheme.
+    init(rawBackdrop: String?, rawAccent: String?, rawFont: String?, accentColor: String?, backdropColor: String?) {
+        let accentHex = AppTheme.normalizeHex(accentColor)
+        let backdropHex = AppTheme.normalizeHex(backdropColor)
+        var b = rawBackdrop.flatMap(PageBackdrop.init(rawValue:)) ?? .glow
+        var a = rawAccent.flatMap(PageAccent.init(rawValue:)) ?? .cream
+        if b == .custom, backdropHex == nil { b = .glow }
+        if a == .custom, accentHex == nil { a = .cream }
+        self.init(
+            backdrop: b,
+            accent: a,
+            font: rawFont.flatMap(PageFont.init(rawValue:)) ?? .serif,
+            accentColor: a == .custom ? accentHex : nil,
+            backdropColor: b == .custom ? backdropHex : nil
+        )
     }
 }
 
@@ -287,6 +326,8 @@ struct MyPageSettings: Equatable {
     var statusSetAt: String?
     var statusPinned = false
     var theme = PageTheme()
+    /// "Use it across the app": your theme also colors your own Home, Library, Social and You.
+    var appWide = true
     var themeBook: SpaceBook?
     var themeNote = ""
     var topBooks: [SpaceBook] = []

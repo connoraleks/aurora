@@ -21,7 +21,7 @@ struct WelcomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 8) {
-                    Circle().fill(Theme.aurora).frame(width: 18, height: 18)
+                    Circle().fill(Theme.brandAurora).frame(width: 18, height: 18)
                     Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge))
                 }
                 .foregroundStyle(Theme.ink)

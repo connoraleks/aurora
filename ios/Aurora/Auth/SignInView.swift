@@ -25,7 +25,7 @@ struct SignInView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 HStack(spacing: 10) {
-                    Circle().fill(Theme.aurora).frame(width: 28, height: 28)
+                    Circle().fill(Theme.brandAurora).frame(width: 28, height: 28)
                     Text("Book Worms").font(Theme.display(22, upTo: .extraExtraExtraLarge)).foregroundStyle(Theme.ink)
                 }
                 .padding(.top, 72)

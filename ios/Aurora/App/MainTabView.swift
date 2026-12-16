@@ -201,7 +201,7 @@ struct MainTabView: View {
             .tabViewStyle(.sidebarAdaptable)
             .tabViewSidebarHeader {
                 HStack(spacing: 8) {
-                    Circle().fill(Theme.aurora).frame(width: 16, height: 16)
+                    Circle().fill(Theme.brandAurora).frame(width: 16, height: 16)
                     Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).foregroundStyle(Theme.ink)
                 }
                 .accessibilityElement(children: .combine)

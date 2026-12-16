@@ -56,7 +56,7 @@ describe("your page: status, theme, Top 8, theme book", () => {
   it("shows the defaults and no books until the owner sets anything", async () => {
     expect(await space(friend)).toEqual({
       status: null,
-      theme: { backdrop: "glow", accent: "cream", font: "serif" },
+      theme: { backdrop: "glow", accent: "cream", font: "serif", accent_color: null, backdrop_color: null },
       shows_books: true,
       top_books: [],
       theme_book: null,
@@ -73,7 +73,7 @@ describe("your page: status, theme, Top 8, theme book", () => {
     );
     const s = await space(friend);
     expect(s?.status).toMatchObject({ text: "Ch. 32, do not talk to me", pinned: false });
-    expect(s?.theme).toEqual({ backdrop: "rain", accent: "sage", font: "rounded" });
+    expect(s?.theme).toEqual({ backdrop: "rain", accent: "sage", font: "rounded", accent_color: null, backdrop_color: null });
     expect(s?.theme_book).toMatchObject({ id: books[1], title: "Two", note: "Read it every winter" });
   });
 
@@ -106,6 +106,21 @@ describe("your page: status, theme, Top 8, theme book", () => {
     await db.as(owner, (q) => q("update public.profile_pages set backdrop = 'cover' where user_id = $1", [owner]));
     await db.as(owner, (q) => q("update public.profile_pages set backdrop = 'rain' where user_id = $1", [owner]));
     await expect(db.as(owner, (q) => q("update public.profile_pages set backdrop = 'neon' where user_id = $1", [owner]))).rejects.toThrow();
+  });
+
+  it("saves custom colors, needs a real color for Custom, and keeps 'across the app' to the owner", async () => {
+    const set = (sql: string) => db.as(owner, (q) => q(`update public.profile_pages set ${sql} where user_id = $1`, [owner]));
+    await expect(set("accent = 'custom'")).rejects.toThrow();
+    await expect(set("accent = 'custom', accent_color = 'blue'")).rejects.toThrow();
+    await expect(set("backdrop = 'custom', backdrop_color = '#12345'")).rejects.toThrow();
+    await set("accent = 'custom', accent_color = '#5b8def', backdrop = 'custom', backdrop_color = '#2f6f73', app_wide = false");
+    expect((await space(friend))?.theme).toEqual({ backdrop: "custom", accent: "custom", font: "rounded", accent_color: "#5b8def", backdrop_color: "#2f6f73" });
+    // Whether your theme colors your own app is yours alone: profile_space() never says.
+    expect(JSON.stringify(await space(friend))).not.toContain("app_wide");
+    const [row] = await db.admin<{ app_wide: boolean }>("select app_wide from public.profile_pages where user_id = $1", [owner]);
+    expect(row.app_wide).toBe(false);
+    // Back to Rainy window and Sage for the tests below.
+    await set("accent = 'sage', accent_color = null, backdrop = 'rain', backdrop_color = null, app_wide = true");
   });
 
   it("keeps the Top 8 in order, dedupes, and caps it at 8", async () => {

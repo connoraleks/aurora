@@ -368,7 +368,7 @@ struct HomeView: View {
 
     private var brandBar: some View {
         HStack(spacing: 8) {
-            Circle().fill(Theme.aurora).frame(width: 18, height: 18)
+            Circle().fill(Theme.brandAurora).frame(width: 18, height: 18)
             Text("Book Worms").font(Theme.display(20, upTo: .extraExtraExtraLarge)).lineLimit(1)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { brandContentHeight = $0 }
             Spacer()

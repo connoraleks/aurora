@@ -21,14 +21,24 @@ describe("profile space", () => {
       theme_book: { id: "b", title: "Dune", authors: [], cover_url: "x", note: "" },
     });
     expect(s.status?.text).toBe("Ch. 32");
-    expect(s.theme).toEqual({ backdrop: "rain", accent: "sage", font: "mono" });
+    expect(s.theme).toEqual({ backdrop: "rain", accent: "sage", font: "mono", accentColor: null, backdropColor: null });
     expect(s.top_books.map((b) => b.title)).toEqual(["Piranesi"]);
     expect(s.theme_book).toMatchObject({ id: "b", note: null });
   });
 
   it("falls back to an empty page across a block or before the migration", () => {
     expect(parseSpace(null)).toMatchObject({ status: null, top_books: [], shows_books: false });
-    expect(parseTheme({ backdrop: "neon", accent: "rose" })).toEqual({ backdrop: "glow", accent: "rose", font: "serif" });
+    expect(parseTheme({ backdrop: "neon", accent: "rose" })).toEqual({ backdrop: "glow", accent: "rose", font: "serif", accentColor: null, backdropColor: null });
+  });
+
+  it("reads custom colors, and only allows Custom with a valid color", () => {
+    expect(parseTheme({ backdrop: "custom", accent: "custom", backdrop_color: "#2F6F73", accent_color: "5b8def" })).toMatchObject({
+      backdrop: "custom",
+      accent: "custom",
+      backdropColor: "#2f6f73",
+      accentColor: "#5b8def",
+    });
+    expect(parseTheme({ backdrop: "custom", accent: "custom", accent_color: "blue" })).toMatchObject({ backdrop: "glow", accent: "cream" });
   });
 
   it("picks the books a Book cover backdrop glows with", () => {
