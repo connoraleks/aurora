@@ -264,9 +264,15 @@ struct ReaderView: View {
     }
 
     /// "Read here": keep reading on the folded screen.
+    /// The controls stay as they were on the cover: up there, up on the page (Connor found
+    /// them vanishing when he flicked the cover off unintuitive, 2026-12-16), so the X and
+    /// the switch back to the cover stay where his thumb is.
     private func readFolded() {
         if case .closed = bookCover { model.resume() }
-        withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
+        withAnimation(.easeOut(duration: 0.25)) {
+            showsChrome = coverControlsShown
+            bookCover = nil
+        }
     }
 
     /// Floating glass controls, laid out like Apple Books': close top left, the book and
