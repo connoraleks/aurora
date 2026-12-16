@@ -128,7 +128,10 @@ struct BookCoverScreen: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            FullBookCover(title: title, author: author, image: cover, fills: fills, liveScale: pinch)
+            FullBookCover(
+                title: title, author: author, image: cover, fills: fills, liveScale: pinch,
+                titleTrailingInset: hasColumn ? insets.trailing : 0
+            )
                 .ignoresSafeArea()
                 .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
                 .accessibilityAction(named: fills ? "Show the whole cover" : "Fill the screen") {
@@ -272,6 +275,8 @@ struct FullBookCover: View {
     var fills = true
     /// A pinch in progress, scaling the cover live.
     var liveScale: CGFloat = 1
+    /// Keeps the placeholder's title clear of controls down the right (the Duo's side column).
+    var titleTrailingInset: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -330,6 +335,7 @@ struct FullBookCover: View {
             }
             .foregroundStyle(.white)
             .padding(40)
+            .padding(.trailing, titleTrailingInset)
         }
     }
 }
