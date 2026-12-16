@@ -75,7 +75,7 @@ export function SocialHero({
               </li>
             ))}
             {people.length > 6 && (
-              <li className="grid size-8 place-items-center rounded-full bg-surface-sunken text-xs font-semibold text-ink-muted ring-2 ring-bg">
+              <li className="grid size-8 place-items-center rounded-full bg-bg bg-linear-to-b from-surface-sunken to-surface-sunken text-xs font-semibold text-ink-muted ring-2 ring-bg">
                 +{people.length - 6}
               </li>
             )}
