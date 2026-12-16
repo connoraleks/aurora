@@ -16,7 +16,8 @@ import SwiftUI
 ///   bookcover: the reader's folded cover screen (book mode) with its Close; add
 ///            -bookCoverClosed for the "folded mid-read" version
 ///   sheetclose: a long settings-like sheet with `sheetClose("Done")`, scrolled down after 2s,
-///            to check where its Done sits (side column on a folded Duo, top bar elsewhere)
+///            to check where its Done sits (side column on a folded Duo, top bar elsewhere);
+///            tapping Done closes it. bookcover shows "CLOSE tapped" / "READ HERE tapped".
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -40,6 +41,7 @@ enum LayoutHarness {
 struct LayoutHarnessView: View {
     let mode: String
     @State private var showsAccount = false
+    @State private var tapped: String?
 
     var body: some View {
         if let screen = Showcase.screen(from: mode) {
@@ -55,9 +57,15 @@ struct LayoutHarnessView: View {
                 title: "The Name of the Wind", author: "Patrick Rothfuss", cover: nil,
                 place: "Chapter 14 · page 212 of 662 · 32%", percent: 32,
                 sittingText: ProcessInfo.processInfo.arguments.contains("-bookCoverClosed") ? "Saved · 18 pages in 25 min" : nil,
-                onReadHere: { print("[bookcover] read here") },
-                onClose: { print("[bookcover] close") }
+                onReadHere: { tapped = "READ HERE tapped" },
+                onClose: { tapped = "CLOSE tapped" }
             )
+            // What was tapped, on screen, so a screenshot shows the buttons work.
+            .overlay(alignment: .center) {
+                if let tapped {
+                    Text(tapped).font(.largeTitle.bold()).padding().background(.red)
+                }
+            }
         } else if mode == "sheetclose" {
             Color.black.ignoresSafeArea()
                 .task {
@@ -108,7 +116,8 @@ private struct SheetCloseHarness: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
         }
-        .sheetClose("Done") { print("[sheetclose] done") }
+        // Closes the sheet: a screenshot after tapping Done shows a black screen.
+        .sheetClose("Done")
     }
 }
 

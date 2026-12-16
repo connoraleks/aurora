@@ -112,6 +112,11 @@ struct BookCoverScreen: View {
     let percent: Double
     /// Set when the book closed on a sitting (folded mid-read).
     let sittingText: String?
+    /// The reader's chosen cover art is still on its way: a plain dark cover, not a stand-in.
+    var waitsForArt = false
+    /// The controls came or went: the reader shows the status bar only with them (Connor,
+    /// 2026-12-16), as hiding it collapses the Duo's side column the buttons sit in.
+    var onControlsChange: (Bool) -> Void = { _ in }
     let onReadHere: () -> Void
     let onClose: () -> Void
 
@@ -130,7 +135,7 @@ struct BookCoverScreen: View {
         ZStack(alignment: .bottom) {
             FullBookCover(
                 title: title, author: author, image: cover, fills: fills, liveScale: pinch,
-                titleTrailingInset: hasColumn ? insets.trailing : 0
+                titleTrailingInset: hasColumn ? 84 : 0, waitsForArt: waitsForArt
             )
                 .ignoresSafeArea()
                 .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
@@ -142,26 +147,12 @@ struct BookCoverScreen: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        // Always a way out, as in Apple Books on the Duo: a round X just under the status
-        // items in the side column, with the cover/page switch below it, at the same spots
-        // as the reader's own close and closed-book buttons (ReaderView.sideRail).
-        .overlay {
-            if hasColumn {
-                VStack(spacing: 11) {
-                    ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
-                    ReaderBarButton(systemImage: "book.pages", label: "Open to your page", size: 48, action: onReadHere)
-                }
-                .padding(.top, 246)
-                .padding(.trailing, 24)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .ignoresSafeArea()
-            }
-        }
         .onGeometryChange(for: [CGFloat].self) { proxy in
             let i = proxy.safeAreaInsets
             return [i.top, i.leading, i.bottom, i.trailing]
         } action: { v in
             insets = EdgeInsets(top: v[0], leading: v[1], bottom: v[2], trailing: v[3])
+            if SheetCloseLayout.showsColumnButton(insets: insets) { sawColumn = true }
         }
         .contentShape(Rectangle())
         .onTapGesture { setDetails(!showsDetails) }
@@ -190,17 +181,43 @@ struct BookCoverScreen: View {
                 }
             }
         )
+        // A way out, as in Apple Books on the Duo: with the controls, a round X just under
+        // the status items in the side column, with the cover/page switch below it, at the same spots
+        // as the reader's own close and closed-book buttons (ReaderView.sideRail). It goes
+        // after the content shape and gestures above: the column is outside this view's
+        // frame, and a content shape stops touches outside it reaching what's added inside
+        // (the buttons drew but didn't work on Connor's Duo, 2026-12-16).
+        .overlay {
+            if hasColumn, showsDetails {
+                VStack(spacing: 11) {
+                    ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
+                    ReaderBarButton(systemImage: "book.pages", label: "Open to your page", size: 48, action: onReadHere)
+                }
+                .padding(.top, 246)
+                .padding(.trailing, 24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .ignoresSafeArea()
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .onChange(of: showsDetails) { _, shown in onControlsChange(shown) }
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Read here", onReadHere)
         .accessibilityAction(named: "Close book", onClose)
         // Show the controls for a moment, so how to read or leave is there to find.
-        .onAppear { setDetails(true) }
+        .onAppear {
+            onControlsChange(showsDetails)
+            setDetails(true)
+        }
         .onDisappear { hideTask?.cancel() }
     }
 
-    /// The folded Duo's side column, which gets the close and cover/page buttons.
-    private var hasColumn: Bool { SheetCloseLayout.showsColumnButton(insets: insets) }
+    /// The folded Duo's side column, which gets the close and cover/page buttons. Kept once
+    /// seen: with the controls hidden the status bar goes and the column with it, and the
+    /// card shouldn't grow its own buttons for the moment before it comes back.
+    private var hasColumn: Bool { sawColumn || SheetCloseLayout.showsColumnButton(insets: insets) }
+    @State private var sawColumn = false
 
     /// Shows the details, and hides them again after a few seconds (not with VoiceOver).
     private func setDetails(_ show: Bool) {
@@ -277,6 +294,8 @@ struct FullBookCover: View {
     var liveScale: CGFloat = 1
     /// Keeps the placeholder's title clear of controls down the right (the Duo's side column).
     var titleTrailingInset: CGFloat = 0
+    /// Art is on its way: plain dark, not the made-up cover, so nothing flashes before it.
+    var waitsForArt = false
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -294,6 +313,8 @@ struct FullBookCover: View {
                         .scaleEffect(liveScale)
                 }
                 .clipped()
+            } else if waitsForArt {
+                Color.black
             } else {
                 placeholder
             }

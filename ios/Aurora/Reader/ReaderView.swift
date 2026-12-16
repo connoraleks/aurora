@@ -19,6 +19,10 @@ struct ReaderView: View {
     @State private var fold: FoldState = .unknown
     /// The cover art the reader chose for this copy, when it isn't the file's own.
     @State private var chosenCover: UIImage?
+    /// Their chosen cover art couldn't be loaded (offline, say): the file's own cover instead.
+    @State private var chosenCoverFailed = false
+    /// The closed book's controls are up (the status bar shows with them).
+    @State private var coverControlsShown = false
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
@@ -120,7 +124,9 @@ struct ReaderView: View {
         .overlay { bookCoverOverlay }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { _ in foldChanged() }
         .onChange(of: bookCover) { _, cover in bookCoverChanged(cover) }
-        .statusBarHidden(!showsChrome)
+        // The closed book shows the status bar with its controls (Connor, 2026-12-16): on the
+        // folded Duo hiding it collapses the side column the close and page buttons sit in.
+        .statusBarHidden(bookCover == nil ? !showsChrome : !coverControlsShown)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
         .task { await model.keepPresence() }
@@ -176,6 +182,8 @@ struct ReaderView: View {
                 ),
                 percent: model.percent,
                 sittingText: closedSittingText,
+                waitsForArt: waitsForChosenCover,
+                onControlsChange: { coverControlsShown = $0 },
                 onReadHere: readFolded,
                 onClose: { dismiss() }
             )
@@ -185,16 +193,36 @@ struct ReaderView: View {
     }
 
     /// The cover the reader sees everywhere else: their pick for this copy, else the file's.
-    private var bookModeCover: UIImage? { chosenCover ?? model.coverImage }
+    /// With a pick, never the file's own while the pick loads (it showed first and then
+    /// swapped, Connor 2026-12-16): the copy Home or the Library already drew stands in.
+    private var bookModeCover: UIImage? {
+        if let chosenCover { return chosenCover }
+        if let url = chosenCoverURL, !chosenCoverFailed { return CoverImages.cachedAnySize(url) }
+        return model.coverImage
+    }
+
+    /// The reader's own pick of cover art for this copy, if any.
+    private var chosenCoverURL: URL? {
+        guard let entryId = model.shelfEntryId else { return nil }
+        return shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
+    }
+
+    /// Their pick is still loading with nothing to stand in: a plain dark cover until it
+    /// comes, rather than the file's own cover for a moment.
+    private var waitsForChosenCover: Bool {
+        chosenCover == nil && chosenCoverURL != nil && !chosenCoverFailed && bookModeCover == nil
+    }
 
     /// The full-screen cover: the reader's pick for this copy, else the file's own, decoded
     /// at screen size (list covers are decoded at 900 px, which looks soft full screen).
     private func loadChosenCover() async {
         guard chosenCover == nil else { return }
-        if let entryId = model.shelfEntryId,
-           let url = shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
-        {
-            chosenCover = await CoverImages.image(for: url, maxPixels: 2400)
+        if let url = chosenCoverURL {
+            let image = await CoverImages.image(for: url, maxPixels: 2400)
+            withAnimation(.easeInOut(duration: 0.2)) {
+                chosenCover = image
+                chosenCoverFailed = image == nil
+            }
         } else {
             chosenCover = await model.fullCoverImage()
         }
