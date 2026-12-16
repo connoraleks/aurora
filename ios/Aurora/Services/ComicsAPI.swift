@@ -37,11 +37,13 @@ extension AuroraAPI {
         return (body.series, body.issues)
     }
 
-    /// A page of a series' issues, in reading order.
-    func comicSeriesIssues(_ series: ComicSeries, page: Int) async throws -> (issues: [ComicIssue], hasMore: Bool) {
+    /// A page of a series' issues, in reading order, and the ones a trade on the reader's
+    /// shelf already collects (Metron id → that trade's title).
+    func comicSeriesIssues(_ series: ComicSeries, page: Int) async throws -> (issues: [ComicIssue], hasMore: Bool, inTrades: [String: String]) {
         struct Body: Decodable {
             let issues: [ComicIssue]
             let hasMore: Bool
+            let inTrades: [String: String]?
         }
         let data = try await comicsRequest("api/v1/comics/series/\(series.metronSeriesId)", query: [
             URLQueryItem(name: "name", value: series.name),
@@ -49,17 +51,46 @@ extension AuroraAPI {
             URLQueryItem(name: "page", value: String(page)),
         ])
         let body = try JSONDecoder().decode(Body.self, from: data)
-        return (body.issues, body.hasMore)
+        return (body.issues, body.hasMore, body.inTrades ?? [:])
     }
 
-    /// Saves a Metron issue in the catalog with its details; returns its book id and page count.
-    func addComic(_ issue: ComicIssue) async throws -> (bookId: UUID, pageCount: Int?) {
+    /// Saves a Metron issue in the catalog with its details; returns its book id, page count,
+    /// and for a trade how many of the issues it collects the reader already read.
+    func addComic(_ issue: ComicIssue) async throws -> (bookId: UUID, pageCount: Int?, collects: CollectsProgress?) {
         struct Body: Decodable {
             let bookId: UUID
             let pageCount: Int?
+            let collects: CollectsProgress?
         }
         let body = try JSONDecoder().decode(Body.self, from: try await comicsRequest("api/v1/comics/add", body: try JSONEncoder().encode(issue)))
-        return (body.bookId, body.pageCount)
+        return (body.bookId, body.pageCount, body.collects)
+    }
+
+    /// A trade's single issues and how many the reader has read, for its book page. Nil for
+    /// anything else (or before that migration is live).
+    func comicCollects(bookId: UUID) async -> CollectsProgress? {
+        struct Row: Decodable {
+            let collects_metron_ids: [String]?
+            let collects_label: String?
+        }
+        guard let row: Row = try? await client.from("books")
+            .select("collects_metron_ids, collects_label")
+            .eq("id", value: bookId.uuidString)
+            .single()
+            .execute()
+            .value,
+            let ids = row.collects_metron_ids, !ids.isEmpty, let label = row.collects_label
+        else { return nil }
+        struct Read: Decodable { let book_id: UUID }
+        guard let me = try? await currentUserId() else { return CollectsProgress(label: label, total: ids.count, read: 0) }
+        let read: [Read] = (try? await client.from("user_books")
+            .select("book_id, books!inner(metron_id)")
+            .eq("user_id", value: me.uuidString)
+            .eq("status", value: "finished")
+            .in("books.metron_id", values: Array(ids.prefix(300)))
+            .execute()
+            .value) ?? []
+        return CollectsProgress(label: label, total: ids.count, read: read.count)
     }
 
     /// Marks every issue of the book's series up to `through` read (as past reads).

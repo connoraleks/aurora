@@ -141,6 +141,8 @@ function SeriesIssues({ series, onBack, ...rest }: { series: ComicSeries; onBack
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [status, setStatus] = useState<"loading" | "error" | "done">("loading");
+  /** Issues a trade on the reader's shelf already collects: Metron id → that trade's title. */
+  const [inTrades, setInTrades] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,8 +151,9 @@ function SeriesIssues({ series, onBack, ...rest }: { series: ComicSeries; onBack
         const params = new URLSearchParams({ name: series.name, kind: series.kind, page: String(page) });
         const res = await fetch(`/api/v1/comics/series/${series.metronSeriesId}?${params}`, { signal: controller.signal });
         if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as { issues: ComicIssue[]; hasMore: boolean };
+        const body = (await res.json()) as { issues: ComicIssue[]; hasMore: boolean; inTrades?: Record<string, string> };
         setIssues((prev) => (page === 1 ? body.issues : [...prev, ...body.issues]));
+        setInTrades((prev) => (page === 1 ? (body.inTrades ?? {}) : { ...prev, ...body.inTrades }));
         setHasMore(body.hasMore);
         setStatus("done");
       } catch (e) {
@@ -169,8 +172,10 @@ function SeriesIssues({ series, onBack, ...rest }: { series: ComicSeries; onBack
         <span className="font-display font-semibold">{series.name}</span>
       </div>
       {status === "error" && <Alert tone="danger">Couldn&apos;t load this series. Try again in a minute.</Alert>}
-      {!rest.clubId && issues.length > 1 && <WholeSeries series={series} count={hasMore ? series.issueCount : issues.length} />}
-      {issues.length > 0 && <IssueList issues={issues} {...rest} />}
+      {!rest.clubId && issues.length > 1 && (
+        <WholeSeries series={series} count={hasMore ? series.issueCount : issues.length} covered={tradeNote(issues, inTrades)} />
+      )}
+      {issues.length > 0 && <IssueList issues={issues} inTrades={inTrades} {...rest} />}
       {status === "loading" && <p className="text-sm text-ink-muted">Loading issues…</p>}
       {hasMore && status === "done" && (
         <Button
@@ -199,7 +204,7 @@ const selectClass = "h-10 rounded-xl border border-line bg-surface-sunken px-3 t
  * The whole run in one step, for someone who has read it (or means to): every issue goes in
  * as read, or on Want to read, instead of adding them one at a time.
  */
-function WholeSeries({ series, count }: { series: ComicSeries; count: number | null }) {
+function WholeSeries({ series, count, covered }: { series: ComicSeries; count: number | null; covered: string | null }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addComicSeriesAction, {});
   const [when, setWhen] = useState("earlier");
   const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
@@ -215,6 +220,7 @@ function WholeSeries({ series, count }: { series: ComicSeries; count: number | n
           {count != null ? `All ${count} ${noun} in one step.` : `Every ${noun === "issues" ? "issue" : "volume"} in one step.`} Ones already in your
           library stay as they are.
         </span>
+        {covered && <span className="text-sm text-ink">{covered}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" name="status" value="finished" size="sm" disabled={pending}>
@@ -245,7 +251,30 @@ function WholeSeries({ series, count }: { series: ComicSeries; count: number | n
   );
 }
 
-function IssueList({ issues, action, pending, clubId, roundId }: { issues: ComicIssue[] } & ActionProps) {
+/**
+ * "Your World War Hulk HC already has 5 of these." Said before adding, so a story read in a
+ * trade isn't logged again as issues by accident. Null when no trade covers any.
+ */
+function tradeNote(issues: readonly ComicIssue[], inTrades: Record<string, string>): string | null {
+  const titles = new Map<string, number>();
+  for (const issue of issues) {
+    const title = inTrades[issue.metronId];
+    if (title) titles.set(title, (titles.get(title) ?? 0) + 1);
+  }
+  if (titles.size === 0) return null;
+  const covered = issues.filter((i) => inTrades[i.metronId]).length;
+  if (titles.size > 1) return `Trades in your library already have ${covered} of these.`;
+  return `Your ${[...titles.keys()][0]} already has ${covered} of these.`;
+}
+
+function IssueList({
+  issues,
+  inTrades = {},
+  action,
+  pending,
+  clubId,
+  roundId,
+}: { issues: ComicIssue[]; inTrades?: Record<string, string> } & ActionProps) {
   return (
     <ul className="flex flex-col divide-y divide-line glass rounded-2xl">
       {issues.map((issue) => (
@@ -258,6 +287,7 @@ function IssueList({ issues, action, pending, clubId, roundId }: { issues: Comic
                 .filter(Boolean)
                 .join(" · ")}
             </span>
+            {inTrades[issue.metronId] && <span className="text-sm text-ink">In your {inTrades[issue.metronId]}</span>}
             <form action={action} className="mt-2 flex flex-wrap items-center gap-2">
               <input
                 type="hidden"

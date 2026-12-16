@@ -53,6 +53,8 @@ struct BookSearchSheet: View {
     @State private var seriesWithDate = false
     @State private var seriesDay = Date()
     @State private var seriesNotice: String?
+    /// Issues a trade on the reader's shelf already collects: Metron id → that trade's title.
+    @State private var inTrades: [String: String] = [:]
 
     enum Mode: String { case books, comics }
 
@@ -237,6 +239,11 @@ struct BookSearchSheet: View {
             Text("\(all) in one step. Ones already in your library stay as they are.")
                 .font(.footnote).foregroundStyle(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
+            // Said before adding, so a story read in a trade isn't logged again as issues.
+            if let note = ComicTrades.note(issues: seriesIssues, inTrades: inTrades) {
+                Text(note).font(.footnote).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Toggle("Finished on a date", isOn: $seriesWithDate.animation()).font(.subheadline).tint(Theme.accent)
             if seriesWithDate {
                 DatePicker("Finished on", selection: $seriesDay, in: ...Date(), displayedComponents: .date)
@@ -280,7 +287,7 @@ struct BookSearchSheet: View {
     private func issueRows(_ issues: [ComicIssue]) -> some View {
         VStack(spacing: 0) {
             ForEach(issues) { issue in
-                Button { pickedComic = issue } label: { ComicIssueRow(issue: issue) }
+                Button { pickedComic = issue } label: { ComicIssueRow(issue: issue, inTrade: inTrades[issue.metronId]) }
                     .buttonStyle(.plain)
                 if issue.id != issues.last?.id { RowDivider() }
             }
@@ -291,6 +298,7 @@ struct BookSearchSheet: View {
     private func open(_ series: ComicSeries) {
         openSeries = series
         seriesIssues = []
+        inTrades = [:]
         seriesNotice = nil
         Task { await loadSeries(series, page: 1) }
     }
@@ -302,6 +310,7 @@ struct BookSearchSheet: View {
             let found = try await api.comicSeriesIssues(series, page: page)
             guard openSeries?.id == series.id else { return }
             seriesIssues = page == 1 ? found.issues : seriesIssues + found.issues
+            inTrades = page == 1 ? found.inTrades : inTrades.merging(found.inTrades) { first, _ in first }
             seriesPage = page
             seriesHasMore = found.hasMore
             comicError = nil
@@ -312,7 +321,7 @@ struct BookSearchSheet: View {
 
     private func placement(comic: ComicIssue) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            ComicIssueRow(issue: comic, large: true)
+            ComicIssueRow(issue: comic, inTrade: inTrades[comic.metronId], large: true)
             placementControls
         }
     }
@@ -440,13 +449,16 @@ struct BookSearchSheet: View {
         let candidate = picked
         Task {
             var outcome: ShelveOutcome?
+            var collectsNotice: String?
             do {
                 if let comic {
                     let added = try await api.addComic(comic)
                     switch purpose {
                     case .club(let clubId): try await api.chooseClubBook(clubId: clubId, bookId: added.bookId, status: clubStatus)
                     case .nominate(let roundId): try await api.nominate(roundId: roundId, bookId: added.bookId, pitch: pitch)
-                    case .shelf: outcome = try await api.place(bookId: added.bookId, status: shelfStatus, pages: added.pageCount)
+                    case .shelf:
+                        outcome = try await api.place(bookId: added.bookId, status: shelfStatus, pages: added.pageCount)
+                        collectsNotice = added.collects?.addedNotice
                     }
                 } else if let c = candidate {
                     switch purpose {
@@ -457,7 +469,7 @@ struct BookSearchSheet: View {
                 }
                 await onDone()
                 // Already on the shelf: say what happened before closing, so it isn't silent.
-                if let note = outcome?.notice {
+                if let note = outcome?.notice ?? collectsNotice {
                     notice = note
                     Haptics.success()
                     try? await Task.sleep(for: .seconds(1.6))
@@ -473,6 +485,8 @@ struct BookSearchSheet: View {
 
 private struct ComicIssueRow: View {
     let issue: ComicIssue
+    /// The trade on the reader's shelf that already collects this issue.
+    var inTrade: String? = nil
     var large = false
 
     var body: some View {
@@ -482,6 +496,9 @@ private struct ComicIssueRow: View {
                 Text(issue.title).font(large ? Theme.display(22) : .subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(3)
                 let facts = [issue.seriesName, issue.storeDate ?? issue.publishedYear.map(String.init)].compactMap { $0 }
                 Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                if let inTrade {
+                    Text("In your \(inTrade)").font(.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(2)
+                }
             }
             Spacer(minLength: 0)
         }

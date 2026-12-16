@@ -67,6 +67,43 @@ struct ComicSeries: Codable, Hashable, Identifiable {
     var unitPlural: String { kind == .issue ? "issues" : "volumes" }
 }
 
+/// A trade's single issues, and how many of them the reader has read (CollectsProgress on
+/// the website).
+struct CollectsProgress: Codable, Hashable {
+    let label: String
+    let total: Int
+    let read: Int
+
+    /// "You've read all 5 of these as single issues." Nil when none are read. Mirrors
+    /// collectsReadLine in src/domain/comics.ts.
+    var readLine: String? {
+        guard read > 0, total > 0 else { return nil }
+        if read >= total { return total == 1 ? "You've read this one as a single issue." : "You've read all \(total) of these as single issues." }
+        return "You've read \(read) of these \(total) as single issues."
+    }
+
+    /// Said right after adding a trade whose issues were already read, so it isn't logged
+    /// twice without noticing. Nil when none were.
+    var addedNotice: String? {
+        guard read > 0, total > 0 else { return nil }
+        if read >= total { return "Added. You'd already read all \(total) issues it collects." }
+        return "Added. You'd already read \(read) of the \(total) issues it collects."
+    }
+}
+
+enum ComicTrades {
+    /// "Your World War Hulk HC already has 5 of these." from a series page's issues and the
+    /// trades on the shelf that collect them (Metron id → trade title). Mirrors tradeNote on
+    /// the website.
+    static func note(issues: [ComicIssue], inTrades: [String: String]) -> String? {
+        let covered = issues.filter { inTrades[$0.metronId] != nil }
+        guard !covered.isEmpty else { return nil }
+        let titles = Set(covered.compactMap { inTrades[$0.metronId] })
+        if titles.count > 1 { return "Trades in your library already have \(covered.count) of these." }
+        return "Your \(titles.first ?? "trade") already has \(covered.count) of these."
+    }
+}
+
 /// What adding a whole series does: mark its issues read, or put them on Want to read.
 /// Mirrors SERIES_ADD_STATUSES in src/domain/comics.ts.
 enum SeriesAddStatus: String {

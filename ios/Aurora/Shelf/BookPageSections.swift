@@ -628,6 +628,8 @@ struct BookAboutCard: View {
     let bookId: UUID
     let details: BookDetails
     var ratings: BookRatings?
+    /// For a trade: the single issues it collects.
+    var collects: CollectsProgress? = nil
     /// Whether the ratings line is open. The page owns it, so a tap on the header's rating opens it.
     @Binding var readersOpen: Bool
     @State private var expanded = false
@@ -663,6 +665,7 @@ struct BookAboutCard: View {
                 Text("No description for this one yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             SeriesLineView(api: api, bookId: bookId, alignment: .leading)
+            if let collects { CollectsLine(collects: collects) }
             if let ratings, !ratings.isEmpty {
                 BookReadersFold(ratings: ratings, open: $readersOpen)
             }
@@ -684,6 +687,22 @@ struct BookAboutCard: View {
         if let credit = details.descriptionCredit {
             Text(credit).font(.caption).foregroundStyle(Theme.inkFaint).tint(Theme.inkMuted)
         }
+    }
+}
+
+/// A trade's single issues: "Collects World War Hulk #1–5", and when the reader already read
+/// some of them as issues, how many, so the same story isn't logged twice by accident.
+struct CollectsLine: View {
+    let collects: CollectsProgress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Collects \(collects.label)").foregroundStyle(Theme.inkMuted)
+            if let read = collects.readLine { Text(read).foregroundStyle(Theme.ink) }
+        }
+        .font(.footnote)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

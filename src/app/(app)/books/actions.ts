@@ -104,7 +104,11 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
     const parsed = comicSchema.safeParse(json);
     if (!parsed.success) return { error: "That comic is missing details. Try another issue." };
     const supabase = await createClient();
-    const added = await addComicIssue(supabase, { ...parsed.data, storeDate: null, pageCount: null, authors: [], isbn13: null });
+    const { data: claims } = await supabase.auth.getClaims();
+    const userId = claims?.claims?.sub;
+    if (!userId) return { error: "Sign in again to add books." };
+    // A trade's page then says how many of its issues were already read.
+    const added = await addComicIssue(supabase, { ...parsed.data, storeDate: null, pageCount: null, authors: [], isbn13: null }, userId);
     if (!added) return { error: "Couldn't save that comic. Try again." };
     comicBookId = added.bookId;
     candidate = {

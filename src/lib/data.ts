@@ -1,4 +1,4 @@
-import type { ComicKind } from "@/domain/comics";
+import type { CollectsProgress, ComicKind } from "@/domain/comics";
 import "server-only";
 
 import { cache } from "react";
@@ -15,6 +15,7 @@ import { nameStacks } from "@/lib/stack-names";
 import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-bookcase";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
+import { collectsProgress } from "@/lib/comics";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 
@@ -527,6 +528,8 @@ export interface BookComic {
   metron_series_id: string | null;
   /** Whoever added the book (only they can change its kind once set). */
   added_by_me: boolean;
+  /** For a collected edition: the issues it reprints and how many the viewer read singly. */
+  collects: CollectsProgress | null;
 }
 
 export interface BookSeries {
@@ -561,7 +564,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   // neighbours (which need the book's series id) wait for a second one.
   const ownCopy = (columns: string) =>
     supabase.from("user_books").select(columns).eq("user_id", viewer.id).eq("book_id", bookId).maybeSingle();
-  const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe] = await Promise.all([
+  const [bookRow, shelf, clubReads, meeting, reviewRows, eventRows, addedByMe, collectsRow] = await Promise.all([
     supabase.from("books").select(`${BOOK_COLUMNS}, ${BOOK_PAGE_EXTRA_COLUMNS}`).eq("id", bookId).maybeSingle(),
     (async (): Promise<{ data: (ShelfEntry & ShelfOwnColumns) | null }> => {
       const columns = `${SHELF_COLUMNS}, own_genre, own_series_name, own_series_position`;
@@ -599,6 +602,9 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .limit(50),
     // Who added a book isn't readable; only whether it was you.
     supabase.rpc("book_added_by_me", { p_book: bookId }),
+    // A trade's single issues, in a query of its own so the page still loads before that
+    // migration is live.
+    supabase.from("books").select("collects_metron_ids, collects_label").eq("id", bookId).maybeSingle(),
   ]);
   if (!bookRow.data) return null;
   type BookExtras = {
@@ -609,8 +615,13 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   };
   const { series_slug, comic_kind, issue_number, metron_series_id, ...book } = bookRow.data as unknown as BookRow & BookExtras;
 
+  const trade = collectsRow.error ? null : (collectsRow.data as { collects_metron_ids: string[] | null; collects_label: string | null } | null);
+  const collects =
+    comic_kind && trade?.collects_metron_ids?.length && trade.collects_label
+      ? await collectsProgress(supabase, viewer.id, trade.collects_metron_ids, trade.collects_label)
+      : null;
   const comic: BookComic | null = comic_kind
-    ? { kind: comic_kind, issue_number, metron_series_id, added_by_me: addedByMe.data === true }
+    ? { kind: comic_kind, issue_number, metron_series_id, added_by_me: addedByMe.data === true, collects }
     : null;
 
   let series: BookSeries | null = null;

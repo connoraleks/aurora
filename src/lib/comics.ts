@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { issuesThrough, type ComicIssue, type ComicSeries, type SeriesAddStatus } from "@/domain/comics";
+import { issuesThrough, type CollectsProgress, type ComicIssue, type ComicSeries, type SeriesAddStatus } from "@/domain/comics";
 import { allSeriesIssues, comicIssue } from "@/lib/metron";
 
 /** Save a Metron issue in the shared catalog (de-duplicated by its Metron id); its book id. */
@@ -26,13 +26,15 @@ export async function saveComicIssue(supabase: SupabaseClient, issue: ComicIssue
 }
 
 /**
- * Add one issue from Metron: looks up its details first (pages, writers), falling back to
- * what the list showed if that fails. Returns the book id and page count.
+ * Add one issue from Metron: looks up its details first (pages, writers, and for a trade the
+ * issues it reprints), falling back to what the list showed if that fails. Returns the book
+ * id, page count, and for a trade how many of its issues the reader already read.
  */
 export async function addComicIssue(
   supabase: SupabaseClient,
   listed: ComicIssue,
-): Promise<{ bookId: string; pageCount: number | null } | null> {
+  userId: string,
+): Promise<{ bookId: string; pageCount: number | null; collects: CollectsProgress | null } | null> {
   let issue = listed;
   try {
     const detail = await comicIssue(listed.metronId, listed.kind);
@@ -41,7 +43,50 @@ export async function addComicIssue(
     // Keep the list's details.
   }
   const bookId = await saveComicIssue(supabase, issue);
-  return bookId ? { bookId, pageCount: issue.pageCount } : null;
+  if (!bookId) return null;
+  let collects: CollectsProgress | null = null;
+  if (issue.collects) {
+    // Fills only once per trade; fine to fail before the migration is live.
+    await supabase.rpc("set_comic_collects", { p_book: bookId, p_metron_ids: issue.collects.metronIds, p_label: issue.collects.label });
+    collects = await collectsProgress(supabase, userId, issue.collects.metronIds, issue.collects.label);
+  }
+  return { bookId, pageCount: issue.pageCount, collects };
+}
+
+/** Of these Metron issues, how many the reader has marked read. */
+export async function collectsProgress(
+  supabase: SupabaseClient,
+  userId: string,
+  metronIds: readonly string[],
+  label: string,
+): Promise<CollectsProgress> {
+  const { data } = await supabase
+    .from("user_books")
+    .select("book_id, books!inner(metron_id)")
+    .eq("user_id", userId)
+    .eq("status", "finished")
+    .in("books.metron_id", metronIds.slice(0, 300));
+  return { label, total: metronIds.length, read: data?.length ?? 0 };
+}
+
+/**
+ * Which of these issues a trade on the reader's shelf already collects: Metron issue id →
+ * the trade's title. Empty when none do (or before the migration is live).
+ */
+export async function tradesCollecting(supabase: SupabaseClient, userId: string, metronIds: readonly string[]): Promise<Record<string, string>> {
+  if (metronIds.length === 0) return {};
+  const { data, error } = await supabase
+    .from("user_books")
+    .select("books!inner(title, collects_metron_ids)")
+    .eq("user_id", userId)
+    .overlaps("books.collects_metron_ids", metronIds.slice(0, 300));
+  if (error || !data) return {};
+  const wanted = new Set(metronIds);
+  const out: Record<string, string> = {};
+  for (const row of data as unknown as { books: { title: string; collects_metron_ids: string[] | null } }[]) {
+    for (const id of row.books.collects_metron_ids ?? []) if (wanted.has(id) && !out[id]) out[id] = row.books.title;
+  }
+  return out;
 }
 
 /**
