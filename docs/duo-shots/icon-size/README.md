@@ -9,3 +9,8 @@ Showcase data, iPhone Duo simulator, iOS 27.2, Night unless named. Each image pa
 - sideways-library: unfolded sideways (951x669).
 - upright-home: in-page bell and gear in Home's brand row (unfolded upright, top bar like an ordinary iPhone).
 - upright-library: navigation-bar glyphs; stands in for an ordinary iPhone (the tab bar is the system's and doesn't change).
+
+Settings picker (single shots, not pairs; folded, Night, merged head e1f2be0):
+
+- settings-picker: the Appearance section with the Icon size row at Standard; the column's Done capsule is standard.
+- settings-picker-large: the same right after choosing Large; the Done capsule grows at once, with no relaunch.
