@@ -15,6 +15,27 @@ enum CoverImages {
         return cache
     }()
 
+    /// The biggest copy of each cover loaded so far, whatever size it was asked at: a stand-in
+    /// for a bigger load of the same cover (the reader's full-screen cover starts with the
+    /// one Home or the Library already drew). Holds the same images as `memory`, no copies.
+    private static let anySize: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 300
+        return cache
+    }()
+
+    /// The biggest copy of this cover already in memory, at any size, for drawing it at once
+    /// while the size wanted loads.
+    @MainActor static func cachedAnySize(_ url: URL) -> UIImage? {
+        anySize.object(forKey: url.absoluteString as NSString) ?? provisional[url]
+    }
+
+    private static func noteAnySize(_ image: UIImage, for url: URL) {
+        let key = url.absoluteString as NSString
+        if let old = anySize.object(forKey: key), old.size.width * old.scale >= image.size.width * image.scale { return }
+        anySize.setObject(image, forKey: key)
+    }
+
     private static let session: URLSession = {
         let config = URLSessionConfiguration.default
         let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
@@ -120,6 +141,7 @@ enum CoverImages {
         if let image {
             let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
             memory.setObject(image, forKey: cacheKey, cost: cost)
+            noteAnySize(image, for: url)
         }
         return image
     }
