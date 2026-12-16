@@ -1,0 +1,213 @@
+import SwiftUI
+
+/// "There's a newer Book Worms": a card on Home and a row in Settings when the App Store has a
+/// newer version than this phone runs, or (for testers) TestFlight has a newer build. The newest
+/// versions come from bookworms.live/api/v1/app-version, which knows exactly what the club's
+/// Discord updates announced (src/domain/app-update.ts), so the card appears as the post goes out
+/// and never for a build testers can't install yet. Builds from Xcode never show it.
+enum AppUpdate: Equatable {
+    case appStore(version: String)
+    case testFlight(build: Int)
+
+    /// What this copy of the app is.
+    struct Installed: Equatable {
+        var version: String
+        var build: Int
+        var testFlight: Bool
+    }
+
+    /// What the website says is newest.
+    struct Latest: Decodable, Equatable {
+        var version: String?
+        var testflightBuild: Int?
+        var appStoreUrl: URL
+        var testflightUrl: URL
+    }
+
+    /// A TestFlight copy hears about newer TestFlight builds first, then about a newer App Store
+    /// version (someone who stopped testing still runs their TestFlight copy). An App Store copy
+    /// hears only about the App Store.
+    static func available(latest: Latest, installed: Installed) -> AppUpdate? {
+        if installed.testFlight, let build = latest.testflightBuild, build > installed.build {
+            return .testFlight(build: build)
+        }
+        if let version = latest.version, compare(version, installed.version) > 0 {
+            return .appStore(version: version)
+        }
+        return nil
+    }
+
+    /// "1.10.0" vs "1.9": positive when `a` is newer; missing parts count as 0 (same as
+    /// compareVersions on the website).
+    static func compare(_ a: String, _ b: String) -> Int {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }
+        let y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0 ..< max(x.count, y.count) {
+            let diff = (i < x.count ? x[i] : 0) - (i < y.count ? y[i] : 0)
+            if diff != 0 { return diff }
+        }
+        return 0
+    }
+
+    /// Remembers which update the Home card was closed for, so the next one shows again.
+    var dismissKey: String {
+        switch self {
+        case .appStore(let version): "app-store-\(version)"
+        case .testFlight(let build): "testflight-\(build)"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .appStore(let version): "Book Worms \(version) is out"
+        case .testFlight: "A new test build is ready"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .appStore: "Update to get the newest features and fixes."
+        case .testFlight(let build): "Build \(build) is waiting for you in TestFlight."
+        }
+    }
+
+    var buttonTitle: String {
+        switch self {
+        case .appStore: "Update"
+        case .testFlight: "Open TestFlight"
+        }
+    }
+
+    static var installed: Installed? {
+        let info = Bundle.main.infoDictionary
+        // Release builds carry the time their code was taken from main (release-testflight.sh);
+        // a build from Xcode doesn't, and it's newer than anything published anyway.
+        guard let stamp = info?["AuroraSourceDate"] as? String, TimeInterval(stamp) != nil,
+              let version = info?["CFBundleShortVersionString"] as? String,
+              let build = (info?["CFBundleVersion"] as? String).flatMap({ Int($0) })
+        else { return nil }
+        return Installed(version: version, build: build, testFlight: UsageStats.channel == "testflight")
+    }
+}
+
+/// Asks the website what's newest when the app opens or comes back, at most every 30 minutes.
+@MainActor
+@Observable
+final class AppUpdateCheck {
+    static let shared = AppUpdateCheck()
+
+    private(set) var update: AppUpdate?
+    private(set) var latest: AppUpdate.Latest?
+    private var checkedAt: Date?
+
+    func refresh() async {
+        #if DEBUG
+        // `-showcaseUpdate appstore|testflight`: the card and row with a made-up update, for
+        // screenshots (Xcode builds never see a real one).
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-showcaseUpdate"), i + 1 < args.count {
+            update = args[i + 1] == "testflight" ? .testFlight(build: 16) : .appStore(version: "1.2.0")
+            return
+        }
+        #endif
+        guard let installed = AppUpdate.installed else { return }
+        if let checkedAt, Date().timeIntervalSince(checkedAt) < 30 * 60 { return }
+        checkedAt = Date()
+        struct Response: Decodable { let ios: AppUpdate.Latest }
+        var request = URLRequest(url: AppConfig.webURL.appending(path: "api/v1/app-version"))
+        request.timeoutInterval = 15
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let body = try? JSONDecoder().decode(Response.self, from: data)
+        else {
+            checkedAt = nil
+            return
+        }
+        latest = body.ios
+        update = AppUpdate.available(latest: body.ios, installed: installed)
+    }
+
+    /// The App Store page, or Book Worms in the TestFlight app.
+    func url(for update: AppUpdate) -> URL {
+        switch update {
+        case .appStore: latest?.appStoreUrl ?? AppConfig.appStoreURL
+        case .testFlight: latest?.testflightUrl ?? AppConfig.appStoreURL
+        }
+    }
+}
+
+/// Opens the update, falling back to the App Store page when TestFlight isn't installed.
+private struct OpenUpdate {
+    let openURL: OpenURLAction
+
+    func callAsFunction(_ update: AppUpdate) {
+        let check = AppUpdateCheck.shared
+        openURL(check.url(for: update)) { opened in
+            if !opened { openURL(check.latest?.appStoreUrl ?? AppConfig.appStoreURL) }
+        }
+    }
+}
+
+/// Home's card. "Not now" hides it until the next version.
+struct UpdateAvailableCard: View {
+    @AppStorage("appUpdate.dismissed") private var dismissed = ""
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var check = AppUpdateCheck.shared
+
+    var body: some View {
+        if let update = check.update, update.dismissKey != dismissed {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "arrow.down.app.fill")
+                    .font(.title2)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(update.title)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Theme.ink)
+                        Text(update.detail)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))) {
+                        Button(update.buttonTitle) { OpenUpdate(openURL: openURL)(update) }
+                            .buttonStyle(.smallPill)
+                        Button("Not now") { dismissed = update.dismissKey }
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(Theme.inkMuted)
+                            .frame(minHeight: 44)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel(padding: 16)
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
+/// Settings > About: stays while an update is waiting, even after the Home card was closed.
+struct UpdateAvailableRow: View {
+    @Environment(\.openURL) private var openURL
+    private var check = AppUpdateCheck.shared
+
+    var body: some View {
+        if let update = check.update {
+            Button {
+                OpenUpdate(openURL: openURL)(update)
+            } label: {
+                HStack {
+                    Label(update.title, systemImage: "arrow.down.app.fill")
+                        .foregroundStyle(Theme.ink)
+                    Spacer()
+                    Text(update.buttonTitle)
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+        }
+    }
+}

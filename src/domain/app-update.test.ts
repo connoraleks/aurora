@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { IOS_APP_STORE_URL, IOS_TESTFLIGHT_URL, versionInfoFrom, webUpdateReady } from "./app-update";
+
+describe("versionInfoFrom", () => {
+  it("reads the announced App Store version and TestFlight build", () => {
+    expect(versionInfoFrom({ release: "1.1.0", testflight: 15, review: { "1.1.0": "IN_REVIEW" } }, "abc123")).toEqual({
+      ios: { version: "1.1.0", testflightBuild: 15, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
+      web: "abc123",
+    });
+  });
+
+  it("says nothing it can't vouch for", () => {
+    for (const state of [null, undefined, "x", [], {}, { release: "soon", testflight: "15" }, { release: 2, testflight: 0 }]) {
+      const info = versionInfoFrom(state, undefined);
+      expect(info.ios.version).toBeNull();
+      expect(info.ios.testflightBuild).toBeNull();
+      expect(info.web).toBeNull();
+    }
+    expect(versionInfoFrom({}, "  ").web).toBeNull();
+  });
+
+  it("links to the App Store listing and the TestFlight app", () => {
+    expect(IOS_APP_STORE_URL).toBe("https://apps.apple.com/app/id6845326440");
+    expect(IOS_TESTFLIGHT_URL).toBe("itms-beta://beta.itunes.apple.com/v1/app/6845326440");
+  });
+});
+
+describe("webUpdateReady", () => {
+  it("offers a reload only when both builds are known and differ", () => {
+    expect(webUpdateReady("aaa", "bbb")).toBe(true);
+    expect(webUpdateReady("aaa", "aaa")).toBe(false);
+    expect(webUpdateReady("", "bbb")).toBe(false);
+    expect(webUpdateReady(undefined, "bbb")).toBe(false);
+    expect(webUpdateReady("aaa", null)).toBe(false);
+  });
+});

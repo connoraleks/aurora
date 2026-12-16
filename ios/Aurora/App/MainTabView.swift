@@ -93,6 +93,8 @@ struct MainTabView: View {
         .achievementUnlocks(api: api, trigger: shelf.version)
         // Once after an update with new features (the list comes from the website).
         .whatsNewOnUpdate(api: api)
+        // "A newer version is out" on Home and in Settings (checked again when the app comes back).
+        .task { await AppUpdateCheck.shared.refresh() }
         // Pick up settings changed on the website (theme, background, usage-stats switch).
         .task { await api.syncDeviceSettings() }
         // Progress logged as an audiobook or paper copy moves the in-app book along too.
@@ -115,6 +117,7 @@ struct MainTabView: View {
                     await shelf.load()
                 }
                 Task { await notifications.refresh() }
+                Task { await AppUpdateCheck.shared.refresh() }
             }
         }
         .onChange(of: links.pending, initial: true) { _, route in

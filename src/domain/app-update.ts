@@ -1,0 +1,45 @@
+import { APP_STORE_ID } from "./app-store-updates.mjs";
+
+/**
+ * "There's a newer version": what the iPhone app and the website ask /api/v1/app-version, and
+ * the rules for when each shows its notice. No network here, so app-update.test.ts checks it.
+ *
+ * iPhone: the newest App Store version and the newest TestFlight build that outside testers
+ * can install. Both come from what the club's Discord updates already announced
+ * (app.config 'store_updates_state', see src/lib/store-updates.ts), so the notice appears the
+ * moment the post goes out and never for a build testers can't get yet.
+ * Website: the commit the live site was built from. A tab still running an older build offers
+ * to reload.
+ */
+export interface AppVersionInfo {
+  ios: {
+    /** Newest version on the App Store, e.g. "1.2.0". */
+    version: string | null;
+    /** Newest TestFlight build outside testers can install, e.g. 16. */
+    testflightBuild: number | null;
+    appStoreUrl: string;
+    testflightUrl: string;
+  };
+  /** The commit the live website was built from (null when not deployed, e.g. local dev). */
+  web: string | null;
+}
+
+export const IOS_APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
+/** Opens Book Worms in Apple's TestFlight app. */
+export const IOS_TESTFLIGHT_URL = `itms-beta://beta.itunes.apple.com/v1/app/${APP_STORE_ID}`;
+
+/** Builds the public answer from the Discord updates' remembered state. */
+export function versionInfoFrom(state: unknown, webBuild: string | null | undefined): AppVersionInfo {
+  const s = state && typeof state === "object" ? (state as Record<string, unknown>) : {};
+  const version = typeof s.release === "string" && /^\d+(\.\d+){0,3}$/.test(s.release) ? s.release : null;
+  const build = Number.isInteger(s.testflight) && (s.testflight as number) > 0 ? (s.testflight as number) : null;
+  return {
+    ios: { version, testflightBuild: build, appStoreUrl: IOS_APP_STORE_URL, testflightUrl: IOS_TESTFLIGHT_URL },
+    web: webBuild?.trim() || null,
+  };
+}
+
+/** The website: offer a reload when the live site was built from a different commit than this tab. */
+export function webUpdateReady(mine: string | null | undefined, live: string | null | undefined): boolean {
+  return Boolean(mine && live && mine !== live);
+}

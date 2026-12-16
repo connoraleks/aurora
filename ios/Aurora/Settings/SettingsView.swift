@@ -383,6 +383,7 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
+            UpdateAvailableRow()
             if let operatorReports {
                 Link(destination: AppConfig.webURL.appending(path: "reports")) {
                     LabeledContent("Reports inbox", value: operatorReports == 0 ? "All clear" : "\(operatorReports) waiting")

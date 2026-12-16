@@ -14,6 +14,9 @@ enum AppConfig {
     /// Where the web app lives, for links out (e.g. a book's discussion).
     static let webURL = URL(string: "https://bookworms.live")!
 
+    /// Book Worms on the App Store (the "update available" card falls back to it).
+    static let appStoreURL = URL(string: "https://apps.apple.com/app/id6845326440")!
+
     /// Where people reach the humans behind Book Worms (same address as the website's /support).
     static let supportEmail = "support@bookworms.live"
 
