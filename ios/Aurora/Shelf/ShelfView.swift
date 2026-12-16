@@ -39,6 +39,7 @@ struct ShelfView: View {
     @State private var newShelf = false
     /// The gear at the top right: Settings, as from the You tab.
     @State private var showsSettings = false
+    @Environment(\.usesSideColumn) private var usesSideColumn
     @State private var editingShelf: ShelfCollection?
     @State private var confirmDelete = false
     @State private var error: String?
@@ -415,58 +416,58 @@ struct ShelfView: View {
 
     @ToolbarContentBuilder
     private var libraryToolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if mode == .books {
-                if selectedShelf != nil {
-                    BookcaseOptionsMenu(sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding)
-                } else {
-                    LibraryOptionsMenu(arrangement: $arrangement, layout: $layout, status: $statusFilter, kind: kindBinding)
-                }
-            }
-            if mode == .books, let c = selectedShelf {
-                Menu {
-                    Button("Edit shelf", systemImage: "pencil") { editingShelf = c }
-                    if shelf.collections.count > 1 {
-                        Button("Arrange shelves", systemImage: "arrow.up.arrow.down") { arrangingShelves = true }
+        let plan = LibraryToolbarPlan.items(booksMode: mode == .books)
+        TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
+                       settings: { showsSettings = true }) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if plan.contains(.options) {
+                    Group {
+                        if selectedShelf != nil {
+                            BookcaseOptionsMenu(
+                                sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding,
+                                shelfActions: shelfActions
+                            )
+                        } else {
+                            LibraryOptionsMenu(arrangement: $arrangement, layout: $layout, status: $statusFilter, kind: kindBinding,
+                                               shelfActions: shelfActions)
+                        }
                     }
-                    Button("Delete shelf", systemImage: "trash", role: .destructive) { confirmDelete = true }
-                } label: {
-                    Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
+                    .columnToolbarMeasured("options")
                 }
-                .accessibilityLabel("Shelf options")
+                addMenu.columnToolbarMeasured("add")
             }
-            Menu {
-                // Paper, Kindle or Audible books: put them on the shelf to log progress.
-                Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
-                Button("Import from Goodreads and more", systemImage: "square.and.arrow.down") { importingBooks = true }
-                Button("Import an EPUB or comic", systemImage: "doc.badge.plus") { showsImporter = true }
-                Button("Read from a folder", systemImage: "folder") { showsFolders = true }
-                Divider()
-                if !shelf.entries.isEmpty {
-                    Button("Select books", systemImage: "checkmark.circle") { selecting = [] }
-                }
-                Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
-                if shelf.collections.count > 1 {
-                    Button("Arrange shelves", systemImage: "arrow.up.arrow.down") { arrangingShelves = true }
-                }
-            } label: {
-                Image(systemName: "plus").foregroundStyle(Theme.ink)
+        }
+    }
+
+    /// The options menu's Shelves section, the one place to arrange shelves or edit or
+    /// delete the selected one.
+    private var shelfActions: ShelfMenuActions {
+        let plan = LibraryToolbarPlan.shelfActions(shelfSelected: selectedShelf != nil, shelfCount: shelf.collections.count)
+        let c = selectedShelf
+        return ShelfMenuActions(
+            edit: plan.contains(.edit) ? { editingShelf = c } : nil,
+            arrange: plan.contains(.arrange) ? { arrangingShelves = true } : nil,
+            delete: plan.contains(.delete) ? { confirmDelete = true } : nil
+        )
+    }
+
+    private var addMenu: some View {
+        Menu {
+            // Paper, Kindle or Audible books: put them on the shelf to log progress.
+            Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
+            Button("Import from Goodreads and more", systemImage: "square.and.arrow.down") { importingBooks = true }
+            Button("Import an EPUB or comic", systemImage: "doc.badge.plus") { showsImporter = true }
+            Button("Read from a folder", systemImage: "folder") { showsFolders = true }
+            Divider()
+            if !shelf.entries.isEmpty {
+                Button("Select books", systemImage: "checkmark.circle") { selecting = [] }
             }
-            .accessibilityLabel("Add")
-            .disabled(isImporting)
+            Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
+        } label: {
+            Image(systemName: "plus").foregroundStyle(Theme.ink)
         }
-        // The bell and the gear on every tab, as on Home and Social: gear rightmost.
-        ToolbarItem(placement: .topBarTrailing) {
-            NotificationBell(inToolbar: true) { path.append(NotificationsRoute()) }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            // The image carries the color: on a toolbar button's own label the tint wins
-            // and the gear came out gold beside the ink filter and + buttons.
-            Button { showsSettings = true } label: {
-                Image(systemName: "gearshape").foregroundStyle(Theme.ink)
-            }
-            .accessibilityLabel("Settings")
-        }
+        .accessibilityLabel("Add")
+        .disabled(isImporting)
     }
 
     /// What the search or status filter left, with a way back to everything.

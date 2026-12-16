@@ -13,6 +13,7 @@ struct SocialView: View {
     @State private var friends = FriendsData()
     /// The gear at the top right: Settings, as from the You tab.
     @State private var showsSettings = false
+    @Environment(\.usesSideColumn) private var usesSideColumn
     @Environment(DeepLinks.self) private var links
 
     var body: some View {
@@ -26,18 +27,10 @@ struct SocialView: View {
             .navigationTitle("Social")
             // Each half has its own big serif title in its header, as a book's page does.
             .navigationBarTitleDisplayMode(.inline)
-            // The bell and the gear on every tab, as on Home and Library: gear rightmost.
+            // The bell and the gear, placed as on every tab.
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NotificationBell(inToolbar: true) { path.append(NotificationsRoute()) }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    // The image carries the color, as Library's toolbar buttons do.
-                    Button { showsSettings = true } label: {
-                        Image(systemName: "gearshape").foregroundStyle(Theme.ink)
-                    }
-                    .accessibilityLabel("Settings")
-                }
+                TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
+                               settings: { showsSettings = true })
             }
             .socialDestinations(api: api)
             .notificationsDestination(path: $path)

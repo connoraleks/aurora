@@ -34,6 +34,44 @@ enum DuoTabRailLayout {
     /// - `tall`: the first version, stretched to two thirds of the column.
     enum Style: String { case slim, compact, tall }
 
+    /// How the slim rail's tabs are sized right now.
+    struct Fit: Equatable {
+        /// One tab's height.
+        var tabHeight: CGFloat
+        /// Between the capsule and the tabs.
+        var padding: CGFloat
+        /// Icon and label; false is icon only.
+        var showsLabels: Bool
+
+        static var slim: Fit {
+            let m = IconMetrics.current
+            return Fit(tabHeight: m.railTab, padding: m.railPadding, showsLabels: true)
+        }
+
+        func height(tabs: Int) -> CGFloat { CGFloat(tabs) * tabHeight + 2 * padding }
+    }
+
+    /// The clear space kept between the column's toolbar buttons and the rail.
+    static let toolbarGap: CGFloat = 8
+
+    /// The slim rail, or as little less of it as keeps it `toolbarGap` below the column's
+    /// toolbar buttons (they end at `toolbarBottom`, from the top of the window; nil when
+    /// the screen has none): first shorter tabs, down to `railTabMinimum` with their labels,
+    /// then icons only with no padding. The rail's foot stays at `railBottom`.
+    static func fit(toolbarBottom: CGFloat?, railBottom: CGFloat, tabs: Int) -> Fit {
+        let slim = Fit.slim
+        guard let toolbarBottom, tabs > 0 else { return slim }
+        let room = railBottom - toolbarBottom - toolbarGap
+        if room >= slim.height(tabs: tabs) { return slim }
+        let m = IconMetrics.current
+        let labelled = ((room - 2 * m.railPadding) / CGFloat(tabs)).rounded(.down)
+        if labelled >= m.railTabMinimum {
+            return Fit(tabHeight: labelled, padding: m.railPadding, showsLabels: true)
+        }
+        // Icons only and no padding, still full touch targets: the least the rail can be.
+        return Fit(tabHeight: m.railTabMinimum, padding: 0, showsLabels: false)
+    }
+
     /// DEBUG `-tabRailStyle slim|compact|tall`, for comparing them in screenshots.
     static var style: Style {
         #if DEBUG
@@ -61,6 +99,9 @@ struct DuoTabRail: View {
     let height: CGFloat
     /// A tap on the tab that's already showing (back to its first screen).
     var onReselect: (MainTabView.Tab) -> Void = { _ in }
+    /// The slim rail's size, made smaller when the column's toolbar needs the room.
+    var fit = DuoTabRailLayout.Fit.slim
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let style = DuoTabRailLayout.style
 
@@ -68,9 +109,9 @@ struct DuoTabRail: View {
 
     var body: some View {
         let count = CGFloat(max(items.count, 1))
-        let padding: CGFloat = slim ? 4 : 6
+        let padding: CGFloat = slim ? fit.padding : 6
         // `height` is only a ceiling, except in the tall style, which fills it.
-        let fitted = min(slim ? 50 : 56, (height - 2 * padding) / count)
+        let fitted = min(slim ? fit.tabHeight : 56, (height - 2 * padding) / count)
         let itemHeight = style == .tall ? max(56, (height - 2 * padding) / count) : fitted
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -78,13 +119,14 @@ struct DuoTabRail: View {
             }
         }
         .padding(padding)
-        .frame(width: slim ? min(width, 60) : width)
+        .frame(width: slim ? min(width, IconMetrics.current.railWidth) : width)
         .modifier(RailGlass())
         // Centred in the space the column gives it.
         .frame(width: width)
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tab bar")
+        .animation(reduceMotion ? nil : .snappy, value: fit)
     }
 
     private func button(_ item: Item, index: Int, height: CGFloat) -> some View {
@@ -92,11 +134,12 @@ struct DuoTabRail: View {
         return Button {
             if selected { onReselect(item.tab) } else { selection = item.tab }
         } label: {
-            VStack(spacing: slim ? 2 : 4) {
+            let m = IconMetrics.current
+            VStack(spacing: slim ? m.railIconLabelSpacing : 4) {
                 Image(systemName: item.systemImage)
-                    .font(.system(size: slim ? 19 : 21, weight: .medium))
+                    .font(.system(size: slim ? m.railIcon : 21, weight: .medium))
                     .symbolVariant(selected ? .fill : .none)
-                    .frame(height: slim ? 22 : 26)
+                    .frame(height: slim ? m.railIconFrame : 26)
                     .overlay(alignment: .topTrailing) {
                         if item.badge > 0 {
                             Text(item.badge > 99 ? "99+" : "\(item.badge)")
@@ -109,10 +152,12 @@ struct DuoTabRail: View {
                                 .offset(x: slim ? 11 : 12, y: slim ? -7 : -6)
                         }
                     }
-                Text(item.title)
-                    .font(slim ? .system(size: 10, weight: .semibold) : .caption2.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(slim ? 0.8 : 0.7)
+                if !slim || fit.showsLabels {
+                    Text(item.title)
+                        .font(slim ? .system(size: m.railLabel, weight: .semibold) : .caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(slim ? 0.8 : 0.7)
+                }
             }
             .foregroundStyle(selected ? Theme.accent : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: height)

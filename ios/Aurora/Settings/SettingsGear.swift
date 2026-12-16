@@ -9,10 +9,10 @@ struct SettingsGearButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "gearshape")
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: IconMetrics.current.inPageGlyph, weight: .medium))
                 .foregroundStyle(Theme.ink)
-                // Same 42pt target as the bell beside it on Home.
-                .frame(width: 42, height: 42)
+                // Same target as the bell beside it on Home.
+                .frame(width: IconMetrics.current.inPageTarget, height: IconMetrics.current.inPageTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
