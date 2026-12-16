@@ -50,6 +50,13 @@ struct ComicSettingsSheet: View {
                         }
                     }
                 }
+                if FoldDetector.deviceFolds {
+                    Section {
+                        Toggle("Book mode", isOn: $model.preferences.bookMode)
+                    } footer: {
+                        Text("Open a comic folded to see its cover, and unfold to open it at your page. Folding while you read closes it and saves your place.")
+                    }
+                }
                 Section {
                     Toggle(isOn: $model.preferences.keepAwake) {
                         Label("Keep screen on", systemImage: "sun.max")

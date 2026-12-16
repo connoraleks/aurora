@@ -334,8 +334,8 @@ struct SettingsView: View {
                 }
             }
             Section {
-                // Asks first, like the You tab's account menu, which Settings replaces once
-                // that tab's gear opens Settings directly (Connor 2026-12-16).
+                // Asks first: since the You tab's gear opens Settings (Connor 2026-12-16), this
+                // is the one way to sign out, and the old account menu asked too.
                 Button("Sign out") { confirmSignOut = true }
                     .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) { Task { await auth.signOut() } }

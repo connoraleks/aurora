@@ -211,6 +211,14 @@ struct PersonView: View {
                     }
                 }
                 if !page.isMe { friendActions(page) }
+                if page.isMe && !showsShareButton {
+                    // The You tab keeps its toolbar to the bell, the gear and the page's own two
+                    // buttons, so sharing sits on the page, as on the website's profile.
+                    ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
+                        Label("Share my profile", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.pillSecondary)
+                }
 
                 if let themeBook = space.themeBook {
                     ThemeBookView(themeBook: themeBook, isMe: page.isMe, theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
