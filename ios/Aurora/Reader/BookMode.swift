@@ -188,6 +188,23 @@ struct BookCoverScreen: View {
         // frame, and a content shape stops touches outside it reaching what's added inside
         // (the buttons drew but didn't work on Connor's Duo, 2026-12-16).
         .overlay {
+            // The column itself, under the buttons: a tap there shows or hides the controls
+            // like a tap on the cover, instead of falling through to the hidden page and
+            // turning it (as it did with the controls hidden or fading).
+            if hasColumn {
+                // Only the column's strip takes touches (shape before the full-size frame),
+                // so the cover keeps its pinch and swipes.
+                Color.clear
+                    .frame(width: 84)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { setDetails(!showsDetails) }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+            }
+        }
+        .overlay {
             if hasColumn, showsDetails {
                 VStack(spacing: 11) {
                     ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
