@@ -207,7 +207,10 @@ struct BookCoverScreen: View {
             }
         }
         .overlay {
-            if hasColumn, showsDetails {
+            // Always there, faded and slid in and out: hit testing goes by where they're
+            // headed, so a tap lands the moment they start to appear (with a transition
+            // they began off screen and the first half second of taps missed).
+            if hasColumn {
                 VStack(spacing: 11) {
                     ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
                     ReaderBarButton(systemImage: "book.pages", label: "Open to your page", size: 48, action: onReadHere)
@@ -216,7 +219,10 @@ struct BookCoverScreen: View {
                 .padding(.trailing, 24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .ignoresSafeArea()
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .offset(x: showsDetails ? 0 : 24)
+                .opacity(showsDetails ? 1 : 0)
+                .allowsHitTesting(showsDetails)
+                .accessibilityHidden(!showsDetails)
             }
         }
         .onChange(of: showsDetails) { _, shown in onControlsChange(shown) }
