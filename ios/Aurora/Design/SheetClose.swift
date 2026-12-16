@@ -17,10 +17,11 @@ import SwiftUI
 /// - The bar button keeps the standard top-left `.cancellationAction` placement, with the
 ///   same title, so ordinary iPhones and VoiceOver see what they saw before. On iOS 27 it
 ///   also stops the bar from minimizing on scroll, so the button doesn't scroll away.
-/// - On a Duo (folded, unfolded sideways, or half open), whose status bar is a column down
-///   the right edge, `sheetClose` also draws a close capsule at the foot of that column,
-///   where the tab rail's lowest tab sits, so the thumb is already there. Nothing changes
-///   where there's no column (other iPhones, the Duo unfolded upright, iPad).
+/// - On a folded Duo a sheet covers the status column down the right edge, so `sheetClose`
+///   also draws a close capsule at the foot of that column, where the tab rail's lowest tab
+///   sits and the thumb already is. Nothing changes where the sheet has no column of its
+///   own: other iPhones, iPad, the Duo unfolded upright, and the Duo unfolded sideways or
+///   half open (there iOS shows the sheet as a card that stops short of the column).
 /// - The action defaults to `dismiss`. Pass one when closing does more (Settings saves
 ///   unsaved profile edits) or a Cancel must undo something.
 /// - `disabled` greys out both buttons. It doesn't block swipe-down; a sheet that must not
