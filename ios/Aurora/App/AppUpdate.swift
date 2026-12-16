@@ -137,13 +137,15 @@ final class AppUpdateCheck {
 }
 
 /// Opens the update, falling back to the App Store page when TestFlight isn't installed.
+@MainActor
 private struct OpenUpdate {
     let openURL: OpenURLAction
 
     func callAsFunction(_ update: AppUpdate) {
         let check = AppUpdateCheck.shared
+        let fallback = check.latest?.appStoreUrl ?? AppConfig.appStoreURL
         openURL(check.url(for: update)) { opened in
-            if !opened { openURL(check.latest?.appStoreUrl ?? AppConfig.appStoreURL) }
+            if !opened { openURL(fallback) }
         }
     }
 }
