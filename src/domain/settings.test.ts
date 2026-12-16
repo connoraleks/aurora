@@ -18,6 +18,10 @@ describe("normalizeSettings", () => {
     // "Picked for you" is on unless the reader switched it off.
     expect(DEFAULT_SETTINGS.weekly_picks).toBe(true);
     expect(normalizeSettings({ weekly_picks: false }).weekly_picks).toBe(false);
+    // Icons are standard unless the reader picked large.
+    expect(DEFAULT_SETTINGS.icon_size).toBe("standard");
+    expect(normalizeSettings({ icon_size: "large" }).icon_size).toBe("large");
+    expect(normalizeSettings({ icon_size: "huge" }).icon_size).toBe("standard");
   });
 });
 

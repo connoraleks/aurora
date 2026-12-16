@@ -23,6 +23,9 @@ enum AppearancePrefs {
         defaults.set(settings.theme, forKey: themeKey)
         defaults.set(settings.backdropStyle, forKey: backdropStyleKey)
         defaults.set(settings.backdropIntensity, forKey: backdropIntensityKey)
+        // Read live by `iconSizeFromSettings()` at the root. An unknown value (a newer app
+        // saved it) falls back to standard there.
+        defaults.set(settings.iconSize, forKey: IconSize.storageKey)
         // Not appearance, but the same job: the account's usage-stats switch, kept on the device.
         UsageStats.mirrorAccountSwitch(on: settings.shareUsageStats)
         defaults.set(settings.weeklyPicks, forKey: weeklyPicksKey)

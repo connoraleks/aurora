@@ -74,7 +74,7 @@ struct SettingsToolbarGear: View {
         // The image carries the color: on a toolbar button's own label the tint wins and
         // the gear came out gold beside the ink buttons.
         Button(action: action) {
-            Image(systemName: "gearshape").foregroundStyle(Theme.ink)
+            Image(systemName: "gearshape").foregroundStyle(Theme.ink).toolbarGlyph()
         }
         .accessibilityLabel("Settings")
     }

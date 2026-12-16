@@ -5,14 +5,15 @@ import SwiftUI
 /// Matches the website, whose header has the same gear beside the bell on every page.
 struct SettingsGearButton: View {
     var action: () -> Void
+    @Environment(\.iconMetrics) private var metrics
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "gearshape")
-                .font(.system(size: IconMetrics.current.inPageGlyph, weight: .medium))
+                .font(.system(size: metrics.inPageGlyph, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 // Same target as the bell beside it on Home.
-                .frame(width: IconMetrics.current.inPageTarget, height: IconMetrics.current.inPageTarget)
+                .frame(width: metrics.inPageTarget, height: metrics.inPageTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

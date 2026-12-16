@@ -84,11 +84,11 @@ export function NotificationBell() {
       aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative grid size-10 place-items-center rounded-full text-ink-muted transition-colors hover:text-ink",
+        "relative grid size-(--icon-target) place-items-center rounded-full text-ink-muted transition-colors hover:text-ink",
         active && "text-ink",
       )}
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-(--icon-glyph)" aria-hidden>
         <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
         <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
       </svg>

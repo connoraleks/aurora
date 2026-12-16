@@ -464,7 +464,7 @@ struct ShelfView: View {
             }
             Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
         } label: {
-            Image(systemName: "plus").foregroundStyle(Theme.ink)
+            Image(systemName: "plus").foregroundStyle(Theme.ink).toolbarGlyph()
         }
         .accessibilityLabel("Add")
         .disabled(isImporting)

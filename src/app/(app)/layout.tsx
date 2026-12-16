@@ -31,6 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div
       className="flex min-h-dvh flex-col"
       data-backdrop={settings.backdrop_style}
+      data-icon-size={settings.icon_size}
       style={{ "--backdrop-scale": backdropScale(settings) } as CSSProperties}
     >
       <TimeZoneSync saved={notify.time_zone} />
