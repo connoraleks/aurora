@@ -14,6 +14,14 @@ struct ComicReaderView: View {
     /// The page the scrubber is being dragged to, for its label and preview.
     @State private var scrubPage: Int?
     @State private var viewHeight: CGFloat = 800
+    /// Book mode on a foldable: the closed comic shown over the pages, if any.
+    @State private var bookCover: BookCoverState?
+    @State private var fold: FoldState = .unknown
+    /// The cover art the reader chose for this copy, else the first page, at screen size.
+    @State private var fullCover: UIImage?
+    @State private var coverControlsShown = false
+    @Environment(ShelfModel.self) private var shelf: ShelfModel?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.foldPosture) private var foldPosture
@@ -80,10 +88,12 @@ struct ComicReaderView: View {
         .onAppear {
             UsageStats.readerOpened(.comic)
             if ReaderChromeHarness.startsShown { showsChrome = true }
+            appeared()
         }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
             viewHeight = size.height
             pageAreaChanged(size)
+            foldChanged()
         }
         .onChange(of: foldPosture) { _, _ in pageAreaChanged(nil) }
         .onGeometryChange(for: EdgeInsets.self, of: { $0.safeAreaInsets }) { safeInsets = $0 }
@@ -107,9 +117,12 @@ struct ComicReaderView: View {
             }
             .ignoresSafeArea()
         }
+        // Book mode: the closed comic, over everything else.
+        .overlay { bookCoverOverlay }
+        .onChange(of: bookCover) { _, cover in model.isBookClosed = cover != nil && cover != .opening }
         .environment(\.colorScheme, .dark)
-        .statusBarHidden(!showsChrome)
-        .persistentSystemOverlays(showsChrome ? .automatic : .hidden)
+        .statusBarHidden(bookCover == nil ? !showsChrome : !coverControlsShown)
+        .persistentSystemOverlays(showsChrome || bookCover != nil ? .automatic : .hidden)
         .task { await model.load() }
         .task { await model.keepPresence() }
         .onChange(of: scenePhase) { _, phase in
@@ -126,6 +139,101 @@ struct ComicReaderView: View {
         } else if let cache = model.pageCache, !model.spreads.isEmpty {
             ComicPagesHost(model: model, cache: cache, nextUp: nextUp, onTapCenter: { toggleChrome() })
         }
+    }
+
+    // MARK: - Book mode (foldables), as in the book reader
+
+    private func appeared() {
+        // Opened folded: show the cover first, like picking up a closed comic.
+        fold = FoldDetector.current()
+        if fold == .folded, model.preferences.bookMode {
+            bookCover = .opened
+            model.isBookClosed = true
+        }
+    }
+
+    @ViewBuilder
+    private var bookCoverOverlay: some View {
+        switch bookCover {
+        case nil:
+            EmptyView()
+        case .opening:
+            BookCoverSwing(cover: coverArt, title: model.title, author: model.author) {
+                bookCover = nil
+            }
+        case .opened, .closed:
+            BookCoverScreen(
+                title: model.title,
+                author: model.author,
+                cover: coverArt,
+                place: BookModeText.place(chapter: nil, bookPage: model.shownPage, bookPageCount: model.pageCount, percent: model.percent),
+                percent: model.percent,
+                sittingText: closedSittingText,
+                onControlsChange: { coverControlsShown = $0 },
+                onReadHere: readFolded,
+                onClose: {
+                    model.flush()
+                    dismiss()
+                }
+            )
+            .transition(.opacity)
+            .task { await loadFullCover() }
+        }
+    }
+
+    /// The reader's pick of cover art for this copy, else the comic's own cover.
+    private var coverArt: UIImage? { fullCover ?? model.coverImage }
+
+    private var chosenCoverURL: URL? {
+        guard let entryId = model.shelfEntryId else { return nil }
+        return shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
+    }
+
+    private func loadFullCover() async {
+        guard fullCover == nil else { return }
+        if let url = chosenCoverURL, let image = await CoverImages.image(for: url, maxPixels: 2400) {
+            fullCover = image
+        } else {
+            fullCover = await model.fullCoverImage()
+        }
+    }
+
+    private var closedSittingText: String? {
+        guard case .closed(let sitting) = bookCover else { return nil }
+        return BookModeText.sitting(sitting, bookPageCount: model.pageCount)
+    }
+
+    /// Unfolding opens the closed comic onto the page; folding while reading closes it.
+    private func foldChanged() {
+        let now = FoldDetector.current()
+        guard now != fold else { return }
+        let was = fold
+        fold = now
+        guard model.preferences.bookMode else { return }
+        if now == .unfolded, let cover = bookCover, cover != .opening {
+            if case .closed = cover { model.resume() }
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
+            } else {
+                bookCover = .opening
+            }
+        } else if now == .folded, was == .unfolded, bookCover == nil, isReady {
+            closeToCover()
+        }
+    }
+
+    /// Closes the comic onto its cover, saving the place and the sitting, as folding does.
+    private func closeToCover() {
+        withAnimation(.easeInOut(duration: 0.2)) { showsChrome = false }
+        model.isBookClosed = true
+        let sitting = model.flush()
+        withAnimation(.easeInOut(duration: 0.25)) { bookCover = .closed(sitting) }
+    }
+
+    /// "Read here": keep reading on the folded screen.
+    private func readFolded() {
+        if case .closed = bookCover { model.resume() }
+        withAnimation(.easeOut(duration: 0.25)) { bookCover = nil }
     }
 
     private func toggleChrome() {
@@ -401,6 +509,9 @@ struct ComicReaderView: View {
             // The right column: close under the status items, the tools at the foot.
             VStack(spacing: 11) {
                 closeButton(size: button)
+                if isReady, fold == .folded, model.preferences.bookMode {
+                    ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
+                }
                 Spacer(minLength: 0)
                 if isReady { toolCapsule(vertical: true) }
             }
