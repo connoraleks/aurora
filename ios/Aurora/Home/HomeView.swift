@@ -259,6 +259,7 @@ struct HomeView: View {
                 homePane {
                     brandBar
                     header
+                    UpdateAvailableCard()
                     PushPromptCard()
                     NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
                     ReadingNowStrip(rows: readingNow)
@@ -290,6 +291,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 28) {
             brandBar
             header
+            UpdateAvailableCard()
             PushPromptCard()
             NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
             if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }

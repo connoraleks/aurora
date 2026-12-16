@@ -13,6 +13,7 @@ import { getNotificationBadges, getNotifySettings } from "@/lib/notifications";
 import { SettingsLink } from "@/components/settings-link";
 import { StickyHeader } from "@/components/sticky-header";
 import { UsageStatsMount } from "@/components/usage-stats-mount";
+import { UpdateReady } from "@/components/update-ready";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -38,6 +39,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <UsageStatsMount />
       <AchievementUnlocks />
       <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
+      <UpdateReady />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
       <StickyHeader>
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
