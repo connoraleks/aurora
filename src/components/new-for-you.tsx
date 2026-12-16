@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { MarkAllReadButton, NotificationList } from "@/components/notification-list";
-import { toItems } from "@/domain/notifications";
+import { newForYouRows, toItems } from "@/domain/notifications";
 import { getMyProfile } from "@/lib/data";
 import { getMyNotifications, getNotifySettings } from "@/lib/notifications";
 
-/** Home's "New for you" card: unread notifications, newest first. Hidden when nothing is new. */
-export async function NewForYou() {
+/**
+ * Home's "New for you" card: unread notifications, newest first. Hidden when nothing is new.
+ * `skipCheers` while Home's cheers line already shows your cheers.
+ */
+export async function NewForYou({ skipCheers = false }: { skipCheers?: boolean }) {
   const [rows, profile, settings] = await Promise.all([getMyNotifications(20), getMyProfile(), getNotifySettings()]);
-  const unread = rows.filter((n) => !n.read_at);
+  const unread = newForYouRows(rows, skipCheers);
   if (unread.length === 0) return null;
   const items = toItems(unread.slice(0, 5), {
     timeZone: settings.time_zone,

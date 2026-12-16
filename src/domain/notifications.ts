@@ -379,6 +379,15 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
 }
 
 /** "now", "5m", "2h", "3d", "4w" — the list's short age. */
+/**
+ * What Home's New for you card lists: unread notifications, less cheers while the cheers
+ * line under the greeting shows them (the same cheers twice on one screen). They stay in
+ * the bell's list. Mirrors NewForYou.items on iPhone.
+ */
+export function newForYouRows<T extends Pick<NotificationRow, "kind" | "read_at">>(rows: T[], skipCheers: boolean): T[] {
+  return rows.filter((n) => !n.read_at && !(skipCheers && n.kind === "cheer"));
+}
+
 export function shortAge(iso: string, now: number = Date.now()): string {
   const minutes = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
   if (minutes < 1) return "now";
