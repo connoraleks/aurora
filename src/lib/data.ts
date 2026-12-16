@@ -15,6 +15,7 @@ import { nameStacks } from "@/lib/stack-names";
 import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-bookcase";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
+import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggestions";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 
@@ -1071,6 +1072,22 @@ export async function searchPeople(query: string): Promise<PersonSummary[]> {
     .not("onboarded_at", "is", null)
     .limit(10);
   return (data ?? []) as PersonSummary[];
+}
+
+export interface FriendSuggestion extends PersonSummary, SuggestionWhy {}
+
+/**
+ * People you likely already know and aren't friends with yet: invite ties, clubmates, friends
+ * of friends. The database applies blocks, the "who can send me requests" setting and the
+ * finished-sign-up rule (friend_suggestions()). Empty for most people; show nothing then.
+ */
+export async function getFriendSuggestions(limit = 8): Promise<FriendSuggestion[]> {
+  const viewer = await getViewer();
+  if (!viewer) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("friend_suggestions", { p_limit: limit });
+  if (error) return [];
+  return ((data ?? []) as FriendSuggestion[]).filter((s) => isSuggestionReason(s.reason));
 }
 
 export interface FriendActivity {

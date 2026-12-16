@@ -1131,6 +1131,14 @@ extension AuroraAPI {
             .value
     }
 
+    /// People you likely already know and aren't friends with yet (friend_suggestions()). Empty
+    /// for most people, and empty when it can't load: the Friends screen shows nothing then.
+    func friendSuggestions(limit: Int = 8) async -> [FriendSuggestion] {
+        struct Params: Encodable { let p_limit: Int }
+        guard let data = try? await client.rpc("friend_suggestions", params: Params(p_limit: limit)).execute().data else { return [] }
+        return FriendSuggestion.decodeList(data)
+    }
+
     /// Each person's own cover art for these books, keyed "user:book" (RLS: shelves you can see).
     func ownCovers(users: [UUID], books: [UUID]) async -> [String: String] {
         guard !users.isEmpty, !books.isEmpty else { return [:] }
