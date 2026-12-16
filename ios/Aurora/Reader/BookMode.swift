@@ -173,15 +173,24 @@ struct BookCoverScreen: View {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fills = fill }
                 }
         )
-        // Swiping the cover aside opens the book here, like turning it over.
+        // Swiping the cover aside opens the book here, like turning it over; swiping it down
+        // puts the book away, as it does for any full-screen cover.
         .gesture(
             DragGesture(minimumDistance: 30).onEnded { value in
-                if value.translation.width < -60, abs(value.translation.height) < 80 { onReadHere() }
+                let (dx, dy) = (value.translation.width, value.translation.height)
+                if dx < -60, abs(dy) < 80 {
+                    onReadHere()
+                } else if dy > 120, abs(dx) < 80 {
+                    onClose()
+                }
             }
         )
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Read here", onReadHere)
+        .accessibilityAction(named: "Close book", onClose)
+        // Show the controls for a moment, so how to read or leave is there to find.
+        .onAppear { setDetails(true) }
         .onDisappear { hideTask?.cancel() }
     }
 
