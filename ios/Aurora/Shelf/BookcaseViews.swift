@@ -821,7 +821,7 @@ struct BookcaseOptionsMenu: View {
                 }
             }
             if let status {
-                Picker("Status", selection: status) {
+                Picker("Filter by status", selection: status) {
                     Text("Any status").tag(String?.none)
                     ForEach(Bookcase.statusFilters, id: \.self) { s in
                         Text(Bookcase.statusTitles[s] ?? s).tag(String?.some(s))
@@ -895,7 +895,7 @@ struct LibraryOptionsMenu: View {
             .pickerStyle(.inline)
             .labelsHidden()
             Section {
-                Picker("Status", selection: $status) {
+                Picker("Filter by status", selection: $status) {
                     Text("Any status").tag(String?.none)
                     ForEach(Bookcase.statusFilters, id: \.self) { s in
                         Text(Bookcase.statusTitles[s] ?? s).tag(String?.some(s))
