@@ -190,3 +190,35 @@ export function unlockTitle(key: string, level: number, levelCount: number, year
   if (yearly) return `${name} ${level}`;
   return levelCount > 1 && level > 1 ? `${name}, Level ${level}` : name;
 }
+
+/** A newly earned achievement level, as the unlock stamp shows it. */
+export interface Unlock {
+  key: string;
+  level: number;
+  levelCount: number;
+  yearly: boolean;
+  backfilled: boolean;
+  /** What it took, e.g. "Finish 10 books". */
+  text: string;
+}
+
+/** sync_achievements() rows (what the reader hasn't seen yet) with the catalog's thresholds. */
+export function toUnlocks(
+  unseen: { key: string; level: number; backfilled: boolean }[],
+  catalog: { key: string; thresholds: number[]; yearly: boolean }[],
+): Unlock[] {
+  const byKey = new Map(catalog.map((a) => [a.key, a]));
+  return unseen.map((u) => {
+    const entry = byKey.get(u.key);
+    const yearly = entry?.yearly ?? false;
+    const threshold = yearly ? 1 : (entry?.thresholds[u.level - 1] ?? 1);
+    return {
+      key: u.key,
+      level: u.level,
+      levelCount: entry?.thresholds.length ?? 1,
+      yearly,
+      backfilled: u.backfilled,
+      text: ACHIEVEMENTS[u.key]?.goal(threshold) ?? "",
+    };
+  });
+}
