@@ -175,13 +175,14 @@ struct SheetCloseCapsule: View {
     let disabled: Bool
     let action: () -> Void
     var look: SheetCloseLook = .current
+    @Environment(\.iconMetrics) private var metrics
 
     var body: some View {
         Button(action: action) {
             label
                 .foregroundStyle(Theme.accent)
                 .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 48)
+                .frame(maxWidth: .infinity, minHeight: metrics.closeHeight)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -200,7 +201,8 @@ struct SheetCloseCapsule: View {
         switch look {
         case .word:
             Text(title)
-                .font(.body.weight(.medium))
+                // Standard keeps the bar's own Dynamic Type body; large is fixed, as the rail is.
+                .font(metrics.size == .large ? .system(size: metrics.closeFont, weight: .medium) : .body.weight(.medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         case .arrowDown:

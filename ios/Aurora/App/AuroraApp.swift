@@ -33,6 +33,8 @@ struct AuroraApp: App {
                 }
             }
             .tint(Theme.accent)
+            // Standard or large icons (IconMetrics), live.
+            .iconSizeFromSettings()
             // Tap off a text field and the keyboard goes away, on every screen and sheet.
             .dismissesKeyboardOnTapOutside()
             // iPhone Duo part-way open: book or laptop posture, for screens that use the crease.

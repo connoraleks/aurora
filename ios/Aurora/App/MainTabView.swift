@@ -21,6 +21,7 @@ struct MainTabView: View {
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.iconMetrics) private var iconMetrics
     private var reviewPrompt = ReviewPrompt.shared
 
     /// Four tabs, the same as the website's nav (src/domain/nav.ts): Home, Library, Social
@@ -241,7 +242,8 @@ struct MainTabView: View {
             let fit = DuoTabRailLayout.fit(
                 toolbarBottom: columnToolbar.bottom(for: selection).map { $0 + ColumnToolbarLayout.debugOffset },
                 railBottom: fullHeight - bottomPadding,
-                tabs: 4
+                tabs: 4,
+                metrics: iconMetrics
             )
             DuoTabRail(
                 items: [
@@ -256,7 +258,9 @@ struct MainTabView: View {
                 onReselect: { reselect.reselect($0) },
                 fit: fit
             )
-            .padding(.trailing, 6)
+            // Under the clock and the column's toolbar buttons, which iOS centers a few
+            // points left of the column's middle.
+            .padding(.trailing, 6 + DuoTabRailLayout.systemCenterShift)
             .padding(.bottom, bottomPadding)
         }
     }

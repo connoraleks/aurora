@@ -113,7 +113,7 @@ struct YouView: View {
                 Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
             }
         } label: {
-            Image(systemName: "gearshape").foregroundStyle(Theme.ink)
+            Image(systemName: "gearshape").foregroundStyle(Theme.ink).toolbarGlyph()
         }
         .accessibilityLabel("Account and settings")
     }

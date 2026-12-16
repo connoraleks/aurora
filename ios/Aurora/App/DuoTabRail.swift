@@ -43,13 +43,21 @@ enum DuoTabRailLayout {
         /// Icon and label; false is icon only.
         var showsLabels: Bool
 
-        static var slim: Fit {
-            let m = IconMetrics.current
-            return Fit(tabHeight: m.railTab, padding: m.railPadding, showsLabels: true)
+        /// The rail at standard icons, untouched.
+        static var slim: Fit { natural(.standard) }
+
+        /// The rail untouched at these icon sizes.
+        static func natural(_ m: IconMetrics) -> Fit {
+            Fit(tabHeight: m.railTab, padding: m.railPadding, showsLabels: true)
         }
 
         func height(tabs: Int) -> CGFloat { CGFloat(tabs) * tabHeight + 2 * padding }
     }
+
+    /// How far left of the column's middle iOS centers the clock and the column's toolbar
+    /// capsule (measured: 6pt on the Duo, folded and unfolded sideways). The rail and the
+    /// sheets' close button sit on that line too, so the column reads as one stack.
+    static let systemCenterShift: CGFloat = 6
 
     /// The clear space kept between the column's toolbar buttons and the rail.
     static let toolbarGap: CGFloat = 8
@@ -58,12 +66,11 @@ enum DuoTabRailLayout {
     /// toolbar buttons (they end at `toolbarBottom`, from the top of the window; nil when
     /// the screen has none): first shorter tabs, down to `railTabMinimum` with their labels,
     /// then icons only with no padding. The rail's foot stays at `railBottom`.
-    static func fit(toolbarBottom: CGFloat?, railBottom: CGFloat, tabs: Int) -> Fit {
-        let slim = Fit.slim
+    static func fit(toolbarBottom: CGFloat?, railBottom: CGFloat, tabs: Int, metrics m: IconMetrics = .standard) -> Fit {
+        let slim = Fit.natural(m)
         guard let toolbarBottom, tabs > 0 else { return slim }
         let room = railBottom - toolbarBottom - toolbarGap
         if room >= slim.height(tabs: tabs) { return slim }
-        let m = IconMetrics.current
         let labelled = ((room - 2 * m.railPadding) / CGFloat(tabs)).rounded(.down)
         if labelled >= m.railTabMinimum {
             return Fit(tabHeight: labelled, padding: m.railPadding, showsLabels: true)
@@ -102,6 +109,7 @@ struct DuoTabRail: View {
     /// The slim rail's size, made smaller when the column's toolbar needs the room.
     var fit = DuoTabRailLayout.Fit.slim
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.iconMetrics) private var metrics
 
     private let style = DuoTabRailLayout.style
 
@@ -119,7 +127,7 @@ struct DuoTabRail: View {
             }
         }
         .padding(padding)
-        .frame(width: slim ? min(width, IconMetrics.current.railWidth) : width)
+        .frame(width: slim ? min(width, metrics.railWidth) : width)
         .modifier(RailGlass())
         // Centred in the space the column gives it.
         .frame(width: width)
@@ -134,7 +142,7 @@ struct DuoTabRail: View {
         return Button {
             if selected { onReselect(item.tab) } else { selection = item.tab }
         } label: {
-            let m = IconMetrics.current
+            let m = metrics
             VStack(spacing: slim ? m.railIconLabelSpacing : 4) {
                 Image(systemName: item.systemImage)
                     .font(.system(size: slim ? m.railIcon : 21, weight: .medium))

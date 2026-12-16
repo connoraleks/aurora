@@ -234,6 +234,7 @@ struct NotificationBell: View {
     /// the icon goes in bare there, like the toolbar buttons beside it.
     var inToolbar = false
     var action: () -> Void
+    @Environment(\.iconMetrics) private var metrics
 
     var body: some View {
         if inToolbar {
@@ -258,11 +259,11 @@ struct NotificationBell: View {
             .symbolRenderingMode(.palette)
             .foregroundStyle(Theme.accent, Theme.ink)
         if inToolbar {
-            image
+            image.toolbarGlyph()
         } else {
             image
-                .font(.system(size: IconMetrics.current.inPageGlyph, weight: .medium))
-                .frame(width: IconMetrics.current.inPageTarget, height: IconMetrics.current.inPageTarget)
+                .font(.system(size: metrics.inPageGlyph, weight: .medium))
+                .frame(width: metrics.inPageTarget, height: metrics.inPageTarget)
                 .contentShape(Rectangle())
         }
     }

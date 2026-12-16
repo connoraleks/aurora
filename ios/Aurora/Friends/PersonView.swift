@@ -137,20 +137,20 @@ struct PersonView: View {
         if page.isMe {
             if preview == nil {
                 Button { customizing = true } label: {
-                    Image(systemName: "paintbrush").foregroundStyle(Theme.ink)
+                    Image(systemName: "paintbrush").foregroundStyle(Theme.ink).toolbarGlyph()
                 }
                 .accessibilityLabel("Customize your page")
                 .columnToolbarMeasured("person-customize")
             }
             if showsEditButton {
                 Button { settingsAtPrivacy = false; editingProfile = true } label: {
-                    Image(systemName: "pencil").foregroundStyle(Theme.ink)
+                    Image(systemName: "pencil").foregroundStyle(Theme.ink).toolbarGlyph()
                 }
                 .accessibilityLabel("Edit profile")
             }
             if showsShareButton {
                 ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                    Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
+                    Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink).toolbarGlyph()
                 }
                 .accessibilityLabel("Share my profile")
                 .columnToolbarMeasured("person-share")
@@ -160,7 +160,7 @@ struct PersonView: View {
                 Button("Report", systemImage: "flag") { reporting = true }
                 Button("Block", systemImage: "hand.raised", role: .destructive) { confirmBlock = true }
             } label: {
-                Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
+                Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink).toolbarGlyph()
             }
             .accessibilityLabel("More")
             .columnToolbarMeasured("person-more")

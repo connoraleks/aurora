@@ -841,6 +841,7 @@ struct BookcaseOptionsMenu: View {
         } label: {
             Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .foregroundStyle(Theme.ink)
+                .toolbarGlyph()
         }
         .accessibilityLabel(shelfActions.map { !$0.isEmpty } == true ? "Shelves, sort and view" : showsSort ? "Sort and view" : "View")
     }
@@ -913,6 +914,7 @@ struct LibraryOptionsMenu: View {
         } label: {
             Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .foregroundStyle(Theme.ink)
+                .toolbarGlyph()
         }
         .accessibilityLabel(shelfActions.map { !$0.isEmpty } == true ? "Shelves, arrange and view" : "Arrange and view")
         .accessibilityValue(arrangement.summary)
