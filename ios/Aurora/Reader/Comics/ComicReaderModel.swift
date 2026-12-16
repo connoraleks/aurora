@@ -33,6 +33,8 @@ struct ComicPreferences: Equatable {
     /// Read one panel at a time: taps step through a page's panels where they can be
     /// found, and the page shows whole where they can't.
     var panelView = false
+    /// On a foldable: opening folded shows the cover, unfolding opens it, folding closes it.
+    var bookMode = true
 
     private static let key = "comicReader.preferences"
 
@@ -44,6 +46,7 @@ struct ComicPreferences: Equatable {
         if let cover = dict["coverAlone"] as? Bool { prefs.coverAlone = cover }
         if let awake = dict["keepAwake"] as? Bool { prefs.keepAwake = awake }
         if let panels = dict["panelView"] as? Bool { prefs.panelView = panels }
+        if let bookMode = dict["bookMode"] as? Bool { prefs.bookMode = bookMode }
         return prefs
     }
 
@@ -54,6 +57,7 @@ struct ComicPreferences: Equatable {
             "coverAlone": coverAlone,
             "keepAwake": keepAwake,
             "panelView": panelView,
+            "bookMode": bookMode,
         ], forKey: Self.key)
     }
 }
@@ -88,6 +92,11 @@ final class ComicReaderModel {
     private(set) var timeLeft: TimeInterval?
     /// Bookmarked pages, in order.
     private(set) var bookmarks: [Int]
+    /// Closed on its cover (book mode): page changes under the cover don't start a sitting.
+    /// Opening it starts one.
+    var isBookClosed = false {
+        didSet { if oldValue, !isBookClosed, case .ready = loadState { touchSession(at: Date()) } }
+    }
     var preferences = ComicPreferences.load() {
         didSet {
             preferences.save()
@@ -304,7 +313,7 @@ final class ComicReaderModel {
         let last = shown
         page = last
         let now = Date()
-        touchSession(at: now)
+        if !isBookClosed { touchSession(at: now) }
         if !landingJump {
             pace.record(position: last, at: now)
             if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
@@ -361,11 +370,14 @@ final class ComicReaderModel {
 
     // MARK: - Lifecycle
 
-    func flush() {
+    /// Saves the place and ends the sitting, which it returns (for the closed cover).
+    @discardableResult
+    func flush() -> ReadingSession? {
         syncer?.positionChanged(force: true)
-        endSession()
+        let sitting = endSession()
         endPresence()
         UIApplication.shared.isIdleTimerDisabled = false
+        return sitting
     }
 
     func resume() {
@@ -409,12 +421,28 @@ final class ComicReaderModel {
         }
     }
 
-    private func endSession() {
-        guard var current = reading else { return }
+    @discardableResult
+    private func endSession() -> ReadingSession? {
+        guard var current = reading else { return nil }
         let tail = min(Date().timeIntervalSince(lastActivity), 5 * 60)
         current.endedAt = lastActivity.addingTimeInterval(tail)
         current.endPercent = percent
         sessions.upsert(current)
         reading = nil
+        return current
+    }
+
+    // MARK: - Book mode
+
+    var author: String? { library.book(id: bookId)?.authors.first }
+    var shelfEntryId: UUID? { library.book(id: bookId)?.shelfEntryId }
+    var coverImage: UIImage? { library.book(id: bookId).flatMap { library.coverImage(for: $0) } }
+
+    /// The first page at full screen size, for the closed cover.
+    func fullCoverImage() async -> UIImage? {
+        guard let cache = pageCache, pageCount > 0 else { return nil }
+        return await withCheckedContinuation { continuation in
+            cache.image(page: 0, maxPixels: 2400, crop: false) { continuation.resume(returning: $0) }
+        }
     }
 }
