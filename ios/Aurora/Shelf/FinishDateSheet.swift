@@ -40,11 +40,12 @@ struct FinishDateSheet: View {
             }
             .navigationTitle(entry.status == "finished" ? "Finish date" : "Read it before")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(isSaving) }
             }
         }
+        .sheetClose("Cancel")
         .presentationDetents([.medium])
     }
 

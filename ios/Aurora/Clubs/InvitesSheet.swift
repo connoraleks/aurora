@@ -87,8 +87,9 @@ struct InvitesSheet: View {
             .ambientBackground()
             .navigationTitle("Invite people")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheetCloseToolbarItem(placement: .confirmationAction)
         }
+        .sheetClose("Done")
     }
 
     private func detail(_ invite: ClubInvite) -> String {

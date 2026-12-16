@@ -101,9 +101,7 @@ struct ProfileBookcaseSheet: View {
             }
             .navigationTitle("How others see your bookcase")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .sheetCloseToolbarItem(placement: .confirmationAction)
             .onAppear {
                 guard !loaded else { return }
                 choice = initial
@@ -111,6 +109,7 @@ struct ProfileBookcaseSheet: View {
             }
             .errorAlert($error)
         }
+        .sheetClose("Done")
         .presentationDetents([.medium, .large])
     }
 

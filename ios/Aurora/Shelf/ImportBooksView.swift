@@ -56,11 +56,7 @@ struct ImportBooksView: View {
             .navigationTitle("Import books")
             .usageScreen("Import")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }.disabled(isRunning)
-                }
-            }
+            .sheetCloseToolbarItem()
             .task { await loadOverview() }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.commaSeparatedText, .plainText, .text, .data]) { result in
                 if case .success(let url) = result { read(url) }
@@ -77,6 +73,7 @@ struct ImportBooksView: View {
             }
             .errorAlert($error)
         }
+        .sheetClose("Done", disabled: isRunning)
         .interactiveDismissDisabled(isRunning)
     }
 

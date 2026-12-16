@@ -761,10 +761,9 @@ struct BookDetailView: View {
                 .scrollContentBackground(.hidden)
                 .navigationTitle(entry.book.title)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Close") { sheet = nil } }
-                }
+                .sheetCloseToolbarItem()
             }
+            .sheetClose { sheet = nil }
             .presentationDetents([.medium, .large])
         }
     }
@@ -978,11 +977,12 @@ struct ReviewSheet: View {
             }
             .navigationTitle(entry.book.title)
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(isSaving) }
             }
         }
+        .sheetClose("Cancel")
     }
 
     private var hasSaved: Bool {

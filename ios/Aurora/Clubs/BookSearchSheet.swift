@@ -77,8 +77,8 @@ struct BookSearchSheet: View {
             .usageNoResults(.book, when: mode == .books && hasQuery && !searching && !searchFailed && results.isEmpty)
             .usageNoResults(.comic, when: mode == .comics && hasQuery && !searching && comicError == nil && openSeries == nil && comicSeries.isEmpty && comicIssues.isEmpty)
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 if picked != nil || pickedComic != nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Back") {
@@ -95,6 +95,7 @@ struct BookSearchSheet: View {
                 clubStatus = initialClubStatus
             }
         }
+        .sheetClose("Cancel")
     }
 
     private var title: String {

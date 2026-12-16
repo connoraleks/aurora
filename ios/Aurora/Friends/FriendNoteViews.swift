@@ -334,12 +334,11 @@ struct ShareWithFriendsSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(onlySpot ? "Leave a note" : "Share with friends")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-            }
+            .sheetCloseToolbarItem()
             .task { await load() }
             .errorAlert($error)
         }
+        .sheetClose()
         .presentationDetents([.large])
     }
 

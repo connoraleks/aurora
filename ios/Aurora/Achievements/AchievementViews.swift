@@ -201,10 +201,9 @@ struct AchievementDetailSheet: View {
         NavigationStack {
             details
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                }
+                .sheetCloseToolbarItem(placement: .confirmationAction)
         }
+        .sheetClose("Done")
     }
 
     private var details: some View {

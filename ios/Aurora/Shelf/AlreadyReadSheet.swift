@@ -44,11 +44,12 @@ struct AlreadyReadSheet: View {
             }
             .navigationTitle("Already read")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Add", action: save).disabled(isSaving) }
             }
         }
+        .sheetClose("Cancel")
         .presentationDetents([.medium, .large])
     }
 

@@ -81,13 +81,12 @@ struct WordSheet: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .sheetCloseToolbarItem(placement: .confirmationAction)
             .sheet(isPresented: $showsDictionary) {
                 DictionaryView(term: picked.word).ignoresSafeArea()
             }
         }
+        .sheetClose("Done")
         .presentationDetents([.height(350), .medium])
     }
 }

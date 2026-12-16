@@ -79,14 +79,13 @@ struct CoverPickerSheet: View {
             .background(Theme.bg.ignoresSafeArea())
             .navigationTitle(club == nil ? "Choose cover art" : "Club cover art")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            }
+            .sheetCloseToolbarItem()
             .task { await load() }
             .onChange(of: photoItem) { _, item in
                 if let item { upload(item) }
             }
         }
+        .sheetClose("Cancel")
     }
 
     private func tile(_ option: CoverOption) -> some View {

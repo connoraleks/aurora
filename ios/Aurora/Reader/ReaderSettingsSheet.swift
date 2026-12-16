@@ -83,10 +83,9 @@ struct ReaderSettingsSheet: View {
             }
             .navigationTitle("Reading")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .sheetCloseToolbarItem(placement: .confirmationAction)
         }
+        .sheetClose("Done")
         .presentationDetents([.medium, .large])
     }
 }

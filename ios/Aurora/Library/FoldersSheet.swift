@@ -48,10 +48,8 @@ struct FoldersSheet: View {
             .ambientBackground()
             .navigationTitle("Folders")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add a folder", systemImage: "folder.badge.plus") { picking = true }
                 }
@@ -59,6 +57,7 @@ struct FoldersSheet: View {
             .refreshable { await store.rescan() }
             .task { await store.rescan() }
         }
+        .sheetClose("Done")
         .followsAppTheme()
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }

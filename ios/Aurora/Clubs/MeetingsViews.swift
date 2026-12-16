@@ -385,14 +385,15 @@ struct MeetingFormSheet: View {
             .ambientBackground()
             .navigationTitle(meeting == nil ? "Schedule a meeting" : "Edit meeting")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(saving ? "Saving…" : "Save") { save() }
                         .disabled(saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
+        .sheetClose("Cancel")
     }
 
     private func save() {

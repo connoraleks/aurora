@@ -151,11 +151,7 @@ struct ReaderContentsSheet: View {
                 .padding(.bottom, 8)
                 .background(.bar)
             }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { isPresented = false }
-                }
-            }
+            .sheetCloseToolbarItem(placement: .confirmationAction)
             .task { await model.loadQuotes() }
             .sheet(item: $quoteDraft) { draft in
                 if let api = model.quoteAPI {
@@ -168,6 +164,7 @@ struct ReaderContentsSheet: View {
                 }
             }
         }
+        .sheetClose("Done") { isPresented = false }
         .presentationDetents([.medium, .large])
     }
 
