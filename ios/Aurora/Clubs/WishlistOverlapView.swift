@@ -240,6 +240,8 @@ private struct MiniAvatar: View {
 
     var body: some View {
         ZStack {
+            // Solid underneath, so a stacked avatar hides the one below it.
+            Circle().fill(Theme.bg)
             Circle().fill(Theme.accentSoft)
             Text(name.first.map { String($0).uppercased() } ?? "?")
                 .font(Theme.displayFixed(size * 0.55))

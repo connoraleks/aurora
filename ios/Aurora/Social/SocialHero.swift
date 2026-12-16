@@ -55,6 +55,7 @@ struct SocialHero: View {
                     .foregroundStyle(Theme.inkMuted)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(Theme.surfaceSunken))
+                    .background(Circle().fill(Theme.bg))
                     .overlay(Circle().stroke(Theme.bg, lineWidth: 2))
             }
         }
