@@ -138,7 +138,7 @@ struct SignInView: View {
                     auth.prepare(request)
                 } onCompletion: { result in
                     if case .failure(let error as ASAuthorizationError) = result, error.code == .canceled { return }
-                    run { try await auth.completeAppleSignIn(result) }
+                    run(.other) { try await auth.completeAppleSignIn(result) }
                 }
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                 .frame(height: 50)
@@ -147,7 +147,7 @@ struct SignInView: View {
             }
             if auth.providers.google {
                 Button {
-                    run { try await auth.signInWithGoogle() }
+                    run(.other) { try await auth.signInWithGoogle() }
                 } label: {
                     HStack(spacing: 10) {
                         Image("GoogleLogo").resizable().scaledToFit().frame(width: 20, height: 20)
@@ -225,8 +225,13 @@ struct SignInView: View {
     private func continueWithEmail() {
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard address.contains("@"), !isWorking else { return }
+        // Same check as the website, so a typo is called a typo instead of reaching Supabase.
+        guard SignInErrors.isValidEmail(address) else {
+            error = SignInErrors.badEmail
+            return
+        }
         KeyboardDismissal.keepOpen()
-        run {
+        run(.sendCode) {
             // A failed lookup shows an error and sends nothing. Falling back to a code here
             // emailed one to people who have a password.
             switch try await auth.signInMethod(for: address) {
@@ -243,7 +248,7 @@ struct SignInView: View {
     private func signIn(_ address: String) {
         guard !password.isEmpty, !isWorking else { return }
         KeyboardDismissal.keepOpen()
-        run {
+        run(.password) {
             try await auth.signIn(email: address, password: password)
         } onError: {
             password = ""
@@ -253,7 +258,7 @@ struct SignInView: View {
     private func sendCode(to address: String) {
         guard !isWorking else { return }
         KeyboardDismissal.keepOpen()
-        run {
+        run(.sendCode) {
             try await auth.sendCode(to: address)
             code = ""
             step = .code(email: address)
@@ -264,42 +269,24 @@ struct SignInView: View {
     private func verify(_ address: String) {
         guard code.count == 6, !isWorking else { return }
         KeyboardDismissal.keepOpen()
-        run {
+        run(.verifyCode) {
             try await auth.verify(email: address, code: code)
         } onError: {
             code = ""
         }
     }
 
-    private func run(_ work: @escaping () async throws -> Void, onError: (() -> Void)? = nil) {
+    private func run(_ action: SignInErrors.Action, _ work: @escaping () async throws -> Void, onError: (() -> Void)? = nil) {
         isWorking = true
         error = nil
         Task {
             do {
                 try await work()
             } catch {
-                self.error = Self.message(for: error)
+                self.error = SignInErrors.message(for: error, action: action)
                 onError?()
             }
             isWorking = false
         }
-    }
-
-    private static func message(for error: Error) -> String {
-        if let lookup = error as? AuthModel.SignInLookupError { return lookup.localizedDescription }
-        let text = error.localizedDescription.lowercased()
-        if text.contains("invalid login") || text.contains("invalid_credentials") {
-            return "That password isn't right. Try again, or email yourself a code."
-        }
-        if text.contains("expired") || text.contains("invalid") {
-            return "That code didn't work. Check the latest email, or send a new one."
-        }
-        if text.contains("rate") || text.contains("seconds") {
-            return "Too many tries. Wait a minute and try again."
-        }
-        if text.contains("canceled") || text.contains("cancelled") { // spelling-ok: matches either spelling in system errors
-            return "Sign-in was canceled."
-        }
-        return error.localizedDescription
     }
 }
