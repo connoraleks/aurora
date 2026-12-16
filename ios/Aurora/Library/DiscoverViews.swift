@@ -120,6 +120,8 @@ struct DiscoverSection: View {
                 markRead(item, rating: value)
             }
             .presentationDetents([.height(260)])
+            // Swiping down leaves without marking it read ("Skip" still marks it): show the grabber.
+            .presentationDragIndicator(.visible)
         }
         .errorAlert($error)
     }

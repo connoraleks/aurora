@@ -155,7 +155,8 @@ struct TrophyCaseView: View {
             AchievementDetailSheet(api: api, entry: entry, isMe: isMe, pinnedKeys: entries.filter(\.pinned).map(\.key)) {
                 await onChange()
             }
-            .presentationDetents([.medium])
+            // Grows when the text is large or the screen is short (the folded Duo).
+            .presentationDetents([.medium, .large])
         }
     }
 
@@ -196,9 +197,20 @@ struct AchievementDetailSheet: View {
     @State private var error: String?
 
     var body: some View {
+        // A top bar with Done, like the app's other sheets: swiping down was the only way out.
+        NavigationStack {
+            details
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
+        }
+    }
+
+    private var details: some View {
         VStack(spacing: 14) {
             AchievementStamp(symbol: entry.copy.symbol, tone: entry.tone, size: 120)
-                .padding(.top, 28)
+                .padding(.top, 4)
             Text(entry.copy.name).font(Theme.display(26)).foregroundStyle(Theme.ink)
             if let text = entry.earnedText {
                 Text(text).font(.subheadline).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
@@ -266,7 +278,11 @@ struct AchievementUnlockOverlay<Trigger: Equatable>: ViewModifier {
             .overlay {
                 if !summary.isEmpty || !queue.isEmpty {
                     ZStack {
+                        // Tapping beside the card closes it, the same as its button (and as the website).
                         Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture { dismiss() }
+                            .accessibilityHidden(true)
                         card.padding(28)
                     }
                     .transition(.opacity)

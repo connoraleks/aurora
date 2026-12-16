@@ -64,7 +64,16 @@ export function AchievementUnlocks() {
   };
 
   return (
-    <div ref={dialog} className="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="unlock-title" onKeyDown={(e) => e.key === "Escape" && dismiss()}>
+    <div
+      ref={dialog}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="unlock-title"
+      onKeyDown={(e) => e.key === "Escape" && dismiss()}
+      // A click beside the card closes it, the same as its button (and as the iPhone app).
+      onClick={(e) => e.target === e.currentTarget && dismiss()}
+    >
       <div className="glass flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl px-6 py-8 text-center shadow-[var(--shadow-md)]">
         {summary ? (
           <>
