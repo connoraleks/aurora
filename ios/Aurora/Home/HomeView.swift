@@ -125,6 +125,8 @@ struct HomeView: View {
         async let f = api.friendsOverview()
         async let cards = api.clubCards()
         async let board = myAchievements()
+        // Monday's last-week league rides with the rest instead of waiting for it (as on the web).
+        async let lastWeek = lastWeekLeagueIfMonday()
         readingNow = (try? await r) ?? []
         cheers = (try? await c) ?? []
         // Left nil on failure, so the getting-started card doesn't nag about steps already done.
@@ -136,17 +138,18 @@ struct HomeView: View {
         var achievements = await board
         if achievements == nil { achievements = await myAchievements() }
         if let achievements { almost = AlmostThereCard.pick(achievements) }
-        await loadLastWeekLeague()
+        let (you, league) = await lastWeek
+        me = you
+        lastWeekLeague = league
     }
 
-    private func loadLastWeekLeague() async {
+    /// How last week's friend league ended, on Mondays only (nil on other days or on failure).
+    private func lastWeekLeagueIfMonday() async -> (UUID?, League?) {
         // Weekday 2 is Monday in the Gregorian calendar, whatever day the week starts on here.
-        guard Calendar(identifier: .gregorian).component(.weekday, from: Date()) == 2 else {
-            lastWeekLeague = nil
-            return
-        }
-        me = try? await api.currentUserId()
-        lastWeekLeague = try? await api.league(weeksAgo: 1)
+        guard Calendar(identifier: .gregorian).component(.weekday, from: Date()) == 2 else { return (me, nil) }
+        async let you = try? api.currentUserId()
+        async let league = try? api.league(weeksAgo: 1)
+        return (await you, await league)
     }
 
     /// Nil when the load failed, as opposed to an empty board.
