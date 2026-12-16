@@ -290,7 +290,7 @@ struct PersonView: View {
                         Circle().stroke(Theme.surfaceSunken, lineWidth: 6)
                         Circle()
                             .trim(from: 0, to: min(1, Double(goal.finished) / Double(max(1, goal.books))))
-                            .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.accent.color) : AnyShapeStyle(Theme.aurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         Text("\(goal.finished)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
                     }

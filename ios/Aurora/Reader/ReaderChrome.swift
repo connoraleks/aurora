@@ -36,7 +36,7 @@ struct BookScrubber: View {
                     .padding(.horizontal, thumb / 2)
                 // Filled from the start of the run: the left, or the right when reversed.
                 Capsule()
-                    .fill(Theme.aurora)
+                    .fill(Theme.brandAurora)
                     .frame(width: max(0, reversed ? usable - (x - thumb / 2) : x - thumb / 2), height: 4)
                     .offset(x: reversed ? x : thumb / 2)
                 ForEach(Array(ticks.enumerated()), id: \.offset) { _, tick in

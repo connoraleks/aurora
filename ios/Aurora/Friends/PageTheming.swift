@@ -5,6 +5,8 @@ import SwiftUI
 // font is used on every heading. The profile sets `pageTheme` in the environment; shared
 // pieces (pill buttons, card links, the trophy case, quotes) read it and fall back to the
 // app's own look anywhere else. Mirrors "Profile themes" in src/app/globals.css.
+// Your own theme can also reach the whole app (AppThemeStore); a friend's page still shows
+// theirs over it, and a friend whose page keeps the app's look gets the app's own colors.
 
 private struct PageThemeKey: EnvironmentKey {
     static let defaultValue: PageTheme? = nil
@@ -19,30 +21,45 @@ extension EnvironmentValues {
 }
 
 extension PageTheme {
-    /// Cream keeps the app's own colors, so an unthemed profile looks like the rest of the app.
-    var recolors: Bool { accent != .cream }
-}
+    /// The accent fitted to read at 4.5:1 on Night and Paper and over the backdrop's wash;
+    /// nil when the page keeps the app's own colors (Cream on the app's own backdrop).
+    var resolvedAccent: AppTheme.ResolvedAccent? { AppTheme.resolveAccent(self) }
 
-/// The page's accent on a themed profile, the app's accent anywhere else.
-struct PageAccentStyle: ShapeStyle {
-    func resolve(in environment: EnvironmentValues) -> Color {
-        environment.pageTheme?.accent.color ?? Theme.accent
+    /// False keeps the app's own colors, so an unthemed profile looks like the rest of the app.
+    var recolors: Bool { resolvedAccent != nil }
+
+    /// The color for buttons, links and little touches: the fitted accent, or the app's own.
+    var tint: Color { resolvedAccent?.color ?? Theme.baseAccent }
+
+    /// The fill and text of a primary button on this page.
+    var primaryFill: Color { resolvedAccent?.color ?? Theme.basePrimary }
+    var primaryInk: Color { recolors ? Theme.dynamic(light: .hex(0xFFFAF5), dark: .hex(0x1D1611)) : Theme.basePrimaryInk }
+
+    /// The backdrop's colors (a custom color as a tint, the color and a deeper shade).
+    var backdropGradient: LinearGradient {
+        if backdrop == .custom, let stops = AppTheme.washStops(self) { return AppThemeStore.gradient(stops) }
+        return backdrop.gradient
     }
 }
 
-/// The fill of a primary button: the page's accent on a themed profile, else the cream pill.
+/// The page's accent on a themed profile, your app's accent anywhere else.
+struct PageAccentStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.pageTheme?.tint ?? Theme.accent
+    }
+}
+
+/// The fill of a primary button: the page's accent on a themed profile, else your app's pill.
 struct PagePrimaryStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        guard let theme = environment.pageTheme, theme.recolors else { return Theme.primary }
-        return theme.accent.color
+        environment.pageTheme?.primaryFill ?? Theme.primary
     }
 }
 
 /// Text on a primary button.
 struct PagePrimaryInkStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        guard let theme = environment.pageTheme, theme.recolors else { return Theme.primaryInk }
-        return theme.accent.ink
+        environment.pageTheme?.primaryInk ?? Theme.primaryInk
     }
 }
 
@@ -75,26 +92,29 @@ extension View {
     }
 }
 
-/// The preset backdrop behind a whole profile: the theme's colors washing down from the top
-/// and faintly up from the bottom, fading into the page so text stays readable all the way down.
-struct PageBackdropView: View {
-    let backdrop: PageBackdrop
+/// A theme's backdrop behind a whole screen: its colors washing down from the top and faintly
+/// up from the bottom, fading into the page so text stays readable all the way down. Used
+/// behind a themed profile and, with your theme across the app, behind every screen
+/// (AmbientBackground). Strength is AppTheme's wash (the website's --theme-wash).
+struct ThemeWashView: View {
+    let gradient: LinearGradient
     /// Settings → Appearance: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let scale = style == "plain" ? 0 : Double(intensity) / 100
-        let strength = min(1, (scheme == .dark ? 0.5 : 0.22) * scale)
+        // Never stronger than the default: the accent is fitted to read over this much wash.
+        let scale = style == "plain" ? 0 : min(1, Double(intensity) / 100)
+        let strength = AppTheme.washOpacity(scheme == .dark ? .night : .paper) * scale
         ZStack {
             Theme.bg
             GeometryReader { geo in
-                backdrop.gradient
+                gradient
                     .frame(height: geo.size.height * 0.85)
                     .opacity(strength)
                     .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
-                backdrop.gradient
+                gradient
                     .frame(height: geo.size.height * 0.5)
                     .opacity(strength * 0.45)
                     .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
@@ -106,20 +126,29 @@ struct PageBackdropView: View {
     }
 }
 
+/// The backdrop behind a whole profile (presets and custom colors).
+struct PageBackdropView: View {
+    let theme: PageTheme
+
+    var body: some View {
+        ThemeWashView(gradient: theme.backdropGradient)
+    }
+}
+
 private struct PageThemed: ViewModifier {
     let space: ProfileSpace
 
     func body(content: Content) -> some View {
         let themed = content
             .environment(\.pageTheme, space.theme)
-            .tint(space.theme.accent.color)
+            .tint(space.theme.tint)
         if let cover = ProfileSpaceRules.backdropBooks(space).first {
             // "Book cover": the app's cover glow, from the theme book (or the first Top 8 book).
-            themed.coverBackdrop(cover.coverUrl.flatMap(URL.init(string:)))
+            themed.coverBackdrop(cover.coverUrl.flatMap(URL.init(string:)), ignoresAppTheme: true)
         } else {
             themed
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(PageBackdropView(backdrop: space.theme.backdrop))
+                .background(PageBackdropView(theme: space.theme))
         }
     }
 }

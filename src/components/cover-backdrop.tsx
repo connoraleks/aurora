@@ -40,10 +40,10 @@ const DUST = [
  * The reader's backdrop setting (Settings → Appearance) scales it through --backdrop-scale and
  * hides the shelf glow and dust in "calm" (see [data-backdrop] in globals.css).
  */
-export function CoverBackdrop({ book, shelf = [] }: { book: BackdropBook; shelf?: BackdropBook[] }) {
+export function CoverBackdrop({ book, shelf = [], className }: { book: BackdropBook; shelf?: BackdropBook[]; className?: string }) {
   const glow = shelf.slice(0, 6);
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]">
+    <div aria-hidden className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
       <div className="relative h-full">
         <div
           className="absolute -top-[max(12rem,12vw)] left-1/2 h-[max(52rem,62vw)] w-[max(84rem,100vw)] -translate-x-[58%]"

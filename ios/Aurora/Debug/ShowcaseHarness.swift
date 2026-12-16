@@ -56,6 +56,19 @@ enum Showcase {
 
     /// `-showcaseReader sepia,slide,single`: the reader's page colour (paper, sepia, night;
     /// otherwise it follows the theme), a sliding turn, and one page even on a wide screen.
+    /// `-showcaseAppTheme <preset id | custom>`: your theme across the app, for screenshots
+    /// (custom = a teal backdrop and a blue accent in the rounded font).
+    static func applyAppTheme() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-showcaseAppTheme"), i + 1 < args.count else { return }
+        let name = args[i + 1]
+        if name == "custom" {
+            AppThemeStore.shared.update(theme: PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: "#5b8def", backdropColor: "#2f6f73"), appWide: true)
+        } else if let p = AppTheme.presets.first(where: { $0.id == name }) {
+            AppThemeStore.shared.update(theme: PageTheme(backdrop: p.backdrop, accent: p.accent, font: p.font), appWide: true)
+        }
+    }
+
     static func applyReaderOptions() {
         let options = Set((argument("-showcaseReader") ?? "").split(separator: ",").map(String.init))
         var prefs = ReaderPreferences()
@@ -141,6 +154,7 @@ struct ShowcaseRoot: View {
             _ = try? await client.auth.setSession(accessToken: Showcase.accessToken, refreshToken: "showcase")
             auth = AuthModel(client: client)
             try? await Task.sleep(for: .milliseconds(900))
+            Showcase.applyAppTheme()
             if let route = ShowcaseFixtures.route(for: screen) { links.pending = route }
             if screen == "log" {
                 try? await Task.sleep(for: .milliseconds(600))

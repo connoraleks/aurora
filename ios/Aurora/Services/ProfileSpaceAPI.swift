@@ -52,13 +52,16 @@ extension AuroraAPI {
             let backdrop: String
             let accent: String
             let heading_font: String
+            let accent_color: String?
+            let backdrop_color: String?
+            let app_wide: Bool?
             let theme_note: String?
             let theme_book: SpaceBook?
         }
         struct TopRow: Decodable { let book: SpaceBook? }
         async let pages: [PageRow] = client
             .from("profile_pages")
-            .select("status_text, status_set_at, status_pinned, backdrop, accent, heading_font, theme_note, theme_book:books(id, title, authors, cover_url)")
+            .select("status_text, status_set_at, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_note, theme_book:books(id, title, authors, cover_url)")
             .eq("user_id", value: me.uuidString)
             .limit(1)
             .execute()
@@ -77,15 +80,42 @@ extension AuroraAPI {
             settings.statusSetAt = page.status_set_at
             settings.statusPinned = page.status_pinned
             settings.theme = PageTheme(
-                backdrop: PageBackdrop(rawValue: page.backdrop) ?? .glow,
-                accent: PageAccent(rawValue: page.accent) ?? .cream,
-                font: PageFont(rawValue: page.heading_font) ?? .serif
+                rawBackdrop: page.backdrop,
+                rawAccent: page.accent,
+                rawFont: page.heading_font,
+                accentColor: page.accent_color,
+                backdropColor: page.backdrop_color
             )
+            settings.appWide = page.app_wide ?? true
             settings.themeBook = page.theme_book
             settings.themeNote = page.theme_note ?? ""
         }
         settings.topBooks = top.compactMap(\.book)
         return settings
+    }
+
+    /// Your theme and whether it reaches the whole app, for AppThemeStore. Nil before you
+    /// ever saved a page (the app's own look).
+    func myAppTheme() async throws -> (theme: PageTheme, appWide: Bool)? {
+        let me = try await currentUserId()
+        struct Row: Decodable {
+            let backdrop: String
+            let accent: String
+            let heading_font: String
+            let accent_color: String?
+            let backdrop_color: String?
+            let app_wide: Bool?
+        }
+        let rows: [Row] = try await client
+            .from("profile_pages")
+            .select("backdrop, accent, heading_font, accent_color, backdrop_color, app_wide")
+            .eq("user_id", value: me.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        guard let row = rows.first else { return nil }
+        let theme = PageTheme(rawBackdrop: row.backdrop, rawAccent: row.accent, rawFont: row.heading_font, accentColor: row.accent_color, backdropColor: row.backdrop_color)
+        return (theme, row.app_wide ?? true)
     }
 
     /// Saves everything on Customize your page at once.
@@ -98,6 +128,9 @@ extension AuroraAPI {
             let backdrop: String
             let accent: String
             let heading_font: String
+            let accent_color: String?
+            let backdrop_color: String?
+            let app_wide: Bool
             let theme_book_id: UUID?
             let theme_note: String?
         }
@@ -111,6 +144,9 @@ extension AuroraAPI {
             backdrop: s.theme.backdrop.rawValue,
             accent: s.theme.accent.rawValue,
             heading_font: s.theme.font.rawValue,
+            accent_color: s.theme.accent == .custom ? s.theme.accentColor : nil,
+            backdrop_color: s.theme.backdrop == .custom ? s.theme.backdropColor : nil,
+            app_wide: s.appWide,
             theme_book_id: s.themeBook?.id,
             theme_note: s.themeBook == nil || note.isEmpty ? nil : note
         )

@@ -1,30 +1,57 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { displayText } from "@/domain/moderation";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
+import { customBackdropCss, resolveAccent } from "@/domain/app-theme";
 
-/** The classes that carry a page's theme to everything inside it (see "Profile themes" in globals.css). */
-export function themeClasses(theme: PageTheme): string {
-  return `page-themed page-backdrop-${theme.backdrop} page-accent-${theme.accent} page-font-${theme.font}`;
+/**
+ * The classes that carry a theme to everything inside it (see "Profile themes" in globals.css).
+ * The accent is always the resolved one (themeStyle), so it reads at 4.5:1 over the backdrop.
+ */
+export function themeClasses(theme: PageTheme, scope: "page" | "app" = "page"): string {
+  const accent = resolveAccent(theme) ? "custom" : "cream";
+  return `${scope}-themed page-backdrop-${theme.backdrop} page-accent-${accent} page-font-${theme.font}`;
+}
+
+/** The theme's colors as CSS variables: the readable accent for each mode, a custom backdrop. */
+export function themeStyle(theme: PageTheme): CSSProperties {
+  const accent = resolveAccent(theme);
+  const style: Record<string, string> = {};
+  if (accent) {
+    style["--pa-night"] = accent.night;
+    style["--pa-paper"] = accent.paper;
+  }
+  if (theme.backdrop === "custom" && theme.backdropColor) style["--page-backdrop"] = customBackdropCss(theme.backdropColor);
+  return style as CSSProperties;
 }
 
 /**
  * The theme's backdrop behind the whole profile, fixed to the window like Home's cover glow.
  * "Book cover" glows with the reader's theme book and Top 8; the presets are washes of color
- * that fade into the page so text stays readable all the way down.
+ * that fade into the page so text stays readable all the way down. It sits one layer above
+ * the app's own backdrop (z -9), so a friend's page shows their backdrop over yours.
  */
 export function PageBackdrop({ space }: { space: ProfileSpace }) {
   const books = backdropBooks(space);
-  if (books.length > 0) return <CoverBackdrop book={books[0]} shelf={books.slice(1)} />;
+  if (books.length > 0) return <CoverBackdrop book={books[0]} shelf={books.slice(1)} className="-z-[9]" />;
+  return <ThemeWash className="-z-[9]" />;
+}
+
+/**
+ * A theme's backdrop as a wash of color down from the top and faintly up from the bottom,
+ * at --theme-wash strength (scaled by Settings > Appearance). Reads --page-backdrop from the
+ * nearest theme. Also behind your whole app when your theme reaches it (src/app/(app)/layout.tsx).
+ */
+export function ThemeWash({ className }: { className?: string }) {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]">
+    <div aria-hidden className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
       <div
         className="bg-page-backdrop absolute inset-x-0 top-0 h-[max(46rem,85vh)]"
         style={{
-          opacity: "calc(var(--backdrop-opacity) * var(--backdrop-scale, 1))",
+          opacity: "calc(var(--theme-wash) * min(var(--backdrop-scale, 1), 1))",
           maskImage: "linear-gradient(to bottom, #000 30%, transparent)",
           WebkitMaskImage: "linear-gradient(to bottom, #000 30%, transparent)",
         }}
@@ -32,7 +59,7 @@ export function PageBackdrop({ space }: { space: ProfileSpace }) {
       <div
         className="bg-page-backdrop absolute inset-x-0 bottom-0 h-[55vh]"
         style={{
-          opacity: "calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * 0.45)",
+          opacity: "calc(var(--theme-wash) * min(var(--backdrop-scale, 1), 1) * 0.45)",
           maskImage: "linear-gradient(to top, #000, transparent)",
           WebkitMaskImage: "linear-gradient(to top, #000, transparent)",
         }}

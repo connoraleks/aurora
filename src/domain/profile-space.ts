@@ -13,13 +13,15 @@ export const TOP_BOOKS_MAX = 8;
 export const STATUS_DAYS = 7;
 
 export const BACKDROPS = ["glow", "cover", "library", "rain", "night", "meadow", "sunset"] as const;
-export type Backdrop = (typeof BACKDROPS)[number];
+/** A preset backdrop, or "custom": any color you pick (backdropColor). */
+export type Backdrop = (typeof BACKDROPS)[number] | "custom";
 export const ACCENTS = ["cream", "rose", "amber", "sage", "sky", "lilac"] as const;
-export type Accent = (typeof ACCENTS)[number];
+/** A preset accent, or "custom": any color you pick (accentColor), made readable in app-theme.ts. */
+export type Accent = (typeof ACCENTS)[number] | "custom";
 export const HEADING_FONTS = ["serif", "sans", "rounded", "mono"] as const;
 export type HeadingFont = (typeof HEADING_FONTS)[number];
 
-export const BACKDROP_LABELS: Record<Backdrop, string> = {
+export const BACKDROP_LABELS: Record<(typeof BACKDROPS)[number], string> = {
   glow: "Aurora",
   cover: "Book cover",
   library: "Old library",
@@ -28,7 +30,7 @@ export const BACKDROP_LABELS: Record<Backdrop, string> = {
   meadow: "Meadow",
   sunset: "Sunset",
 };
-export const ACCENT_LABELS: Record<Accent, string> = {
+export const ACCENT_LABELS: Record<(typeof ACCENTS)[number], string> = {
   cream: "Cream",
   rose: "Rose",
   amber: "Amber",
@@ -47,8 +49,12 @@ export interface PageTheme {
   backdrop: Backdrop;
   accent: Accent;
   font: HeadingFont;
+  /** "#rrggbb" when accent is "custom", else null. */
+  accentColor: string | null;
+  /** "#rrggbb" when backdrop is "custom", else null. */
+  backdropColor: string | null;
 }
-export const DEFAULT_THEME: PageTheme = { backdrop: "glow", accent: "cream", font: "serif" };
+export const DEFAULT_THEME: PageTheme = { backdrop: "glow", accent: "cream", font: "serif", accentColor: null, backdropColor: null };
 
 export interface SpaceBook {
   id: string;
@@ -68,16 +74,32 @@ export interface ProfileSpace {
 
 export const EMPTY_SPACE: ProfileSpace = { status: null, theme: DEFAULT_THEME, shows_books: false, top_books: [], theme_book: null };
 
+/** "#A1b2C3" or "a1b2c3" as "#a1b2c3"; null for anything else. */
+export function normalizeHex(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const m = value.trim().toLowerCase().match(/^#?([0-9a-f]{6})$/);
+  return m ? `#${m[1]}` : null;
+}
+
 const pick = <T extends string>(list: readonly T[], value: unknown, fallback: T): T =>
   typeof value === "string" && (list as readonly string[]).includes(value) ? (value as T) : fallback;
 
-/** A theme from anything stored or sent, unknown values falling back to the defaults. */
+/**
+ * A theme from anything stored or sent, unknown values falling back to the defaults. A custom
+ * color without a valid "#rrggbb" falls back too, so a bad value never reaches the page.
+ */
 export function parseTheme(raw: unknown): PageTheme {
   const t = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const accentColor = normalizeHex(t.accent_color ?? t.accentColor);
+  const backdropColor = normalizeHex(t.backdrop_color ?? t.backdropColor);
+  const customAccent = t.accent === "custom" && !!accentColor;
+  const customBackdrop = t.backdrop === "custom" && !!backdropColor;
   return {
-    backdrop: pick(BACKDROPS, t.backdrop, "glow"),
-    accent: pick(ACCENTS, t.accent, "cream"),
+    backdrop: customBackdrop ? "custom" : pick(BACKDROPS, t.backdrop, "glow"),
+    accent: customAccent ? "custom" : pick(ACCENTS, t.accent, "cream"),
     font: pick(HEADING_FONTS, t.font ?? t.heading_font, "serif"),
+    accentColor: customAccent ? accentColor : null,
+    backdropColor: customBackdrop ? backdropColor : null,
   };
 }
 

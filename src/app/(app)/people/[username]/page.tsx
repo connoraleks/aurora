@@ -18,7 +18,7 @@ import { QuoteItem } from "@/components/quotes";
 import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
 import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
 import { GuestbookNoteItem, SignGuestbook } from "@/components/guestbook";
-import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses } from "@/components/profile-space";
+import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses, themeStyle } from "@/components/profile-space";
 import { guestbookTitle } from "@/domain/profile-space";
 import { getMyProfile, getPerson } from "@/lib/data";
 import { getGuestbook, getProfileSpace } from "@/lib/profile-space";
@@ -51,7 +51,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const collapsed = profileFolds(parseCollapsed(cookieStore.get(PROFILE_COLLAPSED_COOKIE)?.value), person.id);
 
   return (
-    <div className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`}>
+    <div className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`} style={themeStyle(space.theme)}>
       <PageBackdrop space={space} />
       <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">

@@ -101,18 +101,19 @@ extension Array where Element == BookSummary {
 extension View {
     /// The app backdrop tinted by a cover, as on a book's page: loads the art for `url`
     /// and keeps the last one while the next loads.
-    func coverBackdrop(_ url: URL?) -> some View {
-        modifier(CoverBackdropModifier(url: url))
+    func coverBackdrop(_ url: URL?, ignoresAppTheme: Bool = false) -> some View {
+        modifier(CoverBackdropModifier(url: url, ignoresAppTheme: ignoresAppTheme))
     }
 }
 
 private struct CoverBackdropModifier: ViewModifier {
     let url: URL?
+    var ignoresAppTheme = false
     @State private var image: UIImage?
 
     func body(content: Content) -> some View {
         content
-            .ambientBackground(cover: image)
+            .ambientBackground(cover: image, ignoresAppTheme: ignoresAppTheme)
             .task(id: url) {
                 guard let url else { return }
                 if let loaded = await CoverLoader.image(for: url) { image = loaded }

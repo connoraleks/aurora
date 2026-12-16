@@ -11,9 +11,9 @@ struct ThemedHeaderBackground: View {
         shape
             .fill(.ultraThinMaterial)
             .overlay(shape.fill(Theme.surface))
-            .overlay(alignment: .top) { theme.accent.color.frame(height: 4) }
+            .overlay(alignment: .top) { theme.tint.frame(height: 4) }
             .clipShape(shape)
-            .overlay(shape.stroke(theme.accent.color.opacity(0.45), lineWidth: 1))
+            .overlay(shape.stroke(theme.tint.opacity(0.45), lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
@@ -27,7 +27,7 @@ struct ThemePreviewBackground: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         ZStack {
-            shape.fill(theme.backdrop.gradient).opacity(scheme == .dark ? 0.5 : 0.22)
+            shape.fill(theme.backdropGradient).opacity(AppTheme.washOpacity(scheme == .dark ? .night : .paper))
             if theme.backdrop == .cover, let cover {
                 AsyncImage(url: cover) { image in
                     image.resizable().scaledToFill().blur(radius: 30).opacity(0.6)
@@ -50,7 +50,7 @@ struct PageSectionTitle: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Capsule().fill(theme.accent.color).frame(width: 5, height: size * 0.8).accessibilityHidden(true)
+            Capsule().fill(theme.tint).frame(width: 5, height: size * 0.8).accessibilityHidden(true)
             Text(text).font(theme.font.font(size)).foregroundStyle(Theme.ink)
         }
         .accessibilityAddTraits(.isHeader)
@@ -65,7 +65,7 @@ struct StatusLineView: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Circle().fill(theme.accent.color).frame(width: 9, height: 9).accessibilityHidden(true)
+            Circle().fill(theme.tint).frame(width: 9, height: 9).accessibilityHidden(true)
             Text(DiscussionCopy.display(status.text, filter: filterProfanity)).italic().foregroundStyle(Theme.ink)
             Text(ProfileSpaceRules.statusAge(setAt: status.setAt, pinned: status.pinned)).font(.caption).foregroundStyle(Theme.inkFaint)
         }
@@ -110,7 +110,7 @@ struct TopEightView: View {
                                             .font(.caption.weight(.bold).monospacedDigit())
                                             .foregroundStyle(Color(UIColor.hex(0x1D1611)))
                                             .frame(width: 24, height: 24)
-                                            .background(Circle().fill(theme.accent.color))
+                                            .background(Circle().fill(theme.tint))
                                             .offset(x: -6, y: -6)
                                     }
                             }
@@ -140,7 +140,7 @@ struct ThemeBookView: View {
             }
             .buttonStyle(.plain)
             VStack(alignment: .leading, spacing: 6) {
-                Text("THEME BOOK").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(theme.accent.color)
+                Text("THEME BOOK").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(theme.tint)
                 Text(themeBook.book.title).font(theme.font.font(22)).foregroundStyle(Theme.ink).lineLimit(3)
                 if !themeBook.book.authors.isEmpty {
                     Text(themeBook.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
@@ -303,6 +303,9 @@ struct CustomizePageSheet: View {
     @State private var saving = false
     @State private var error: String?
     @State private var picking: Picking?
+    /// Custom colors are remembered while you try presets, and saved only when picked.
+    @State private var customAccent = AppTheme.defaultCustomAccent
+    @State private var customBackdrop = AppTheme.defaultCustomBackdrop
 
     private enum Picking: String, Identifiable {
         case themeBook, topBook
@@ -382,7 +385,7 @@ struct CustomizePageSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("How your page looks").font(settings.theme.font.font(22)).foregroundStyle(Theme.ink)
                 HStack(spacing: 8) {
-                    Circle().fill(settings.theme.accent.color).frame(width: 9, height: 9)
+                    Circle().fill(settings.theme.tint).frame(width: 9, height: 9)
                     Text(settings.statusText.isEmpty ? "Your status line" : settings.statusText).italic().foregroundStyle(Theme.ink)
                 }
                 .font(.subheadline)
@@ -390,9 +393,9 @@ struct CustomizePageSheet: View {
                     Text("A button")
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 14).padding(.vertical, 7)
-                        .foregroundStyle(settings.theme.recolors ? settings.theme.accent.ink : Theme.primaryInk)
-                        .background(Capsule().fill(settings.theme.recolors ? settings.theme.accent.color : Theme.primary))
-                    Text("A link").font(.footnote.weight(.semibold)).underline().foregroundStyle(settings.theme.accent.color)
+                        .foregroundStyle(settings.theme.primaryInk)
+                        .background(Capsule().fill(settings.theme.primaryFill))
+                    Text("A link").font(.footnote.weight(.semibold)).underline().foregroundStyle(settings.theme.tint)
                 }
                 .padding(.top, 6)
             }
@@ -402,24 +405,120 @@ struct CustomizePageSheet: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
             .accessibilityElement(children: .combine)
 
-            choiceGrid(PageBackdrop.allCases, selected: settings.theme.backdrop, label: \.label) { b in
-                RoundedRectangle(cornerRadius: 8).fill(b.gradient).frame(height: 32)
-            } pick: { settings.theme.backdrop = $0 }
+            presetGrid
+
+            choiceGrid(PageBackdrop.presets + [.custom], selected: settings.theme.backdrop, label: \.label) { b in
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(b == .custom ? AppThemeStore.gradient(AppTheme.customStops(customBackdrop)) : b.gradient)
+                    .frame(height: 32)
+            } pick: { pickBackdrop($0) }
+            if settings.theme.backdrop == .custom {
+                ColorPicker("Backdrop color", selection: hexBinding($customBackdrop) { settings.theme.backdropColor = $0 }, supportsOpacity: false)
+            }
             if settings.theme.backdrop == .cover {
                 Text(coverBook.map { "Your page glows with the colors of \($0.title)." }
                      ?? "Pick a theme book or a Top 8 book below and your page glows with its cover.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            choiceGrid(PageAccent.allCases, selected: settings.theme.accent, label: \.label) { a in
-                Circle().fill(a.color).frame(width: 24, height: 24)
-            } pick: { settings.theme.accent = $0 }
+            choiceGrid(PageAccent.presets + [.custom], selected: settings.theme.accent, label: \.label) { a in
+                Circle().fill(a == .custom ? Color(UIColor(hex: customAccent)) : a.color).frame(width: 24, height: 24)
+            } pick: { pickAccent($0) }
+            if settings.theme.accent == .custom {
+                ColorPicker("Accent color", selection: hexBinding($customAccent) { settings.theme.accentColor = $0 }, supportsOpacity: false)
+                if let note = nudgeNote {
+                    Text(note).font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+            }
             choiceGrid(PageFont.allCases, selected: settings.theme.font, label: \.label) { f in
                 Text("Aa").font(f.font(20)).foregroundStyle(Theme.ink)
             } pick: { settings.theme.font = $0 }
+
+            Toggle(isOn: $settings.appWide) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Use it across the app")
+                    Text("Your Home, Library, Social and You take this theme too. Only you see it there; friends see it on your page. Books you read keep their own Paper or Night.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
+            }
         } header: {
             Text("Theme")
         } footer: {
-            Text("The backdrop behind your whole page, a color for its buttons, links and little touches, and the font for every heading.")
+            Text("Pick a ready-made theme or mix your own: the backdrop behind your page, a color for buttons, links and little touches, and the font for every heading.")
+        }
+    }
+
+    /// One tap sets backdrop, accent and heading font together; "Your own" switches both colors to Custom.
+    private var presetGrid: some View {
+        let current = AppTheme.preset(for: settings.theme)?.id
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+            ForEach(AppTheme.presets) { preset in
+                presetButton(label: preset.label, selected: current == preset.id,
+                             backdrop: preset.backdrop.gradient, accent: preset.accent.color) {
+                    settings.theme = PageTheme(backdrop: preset.backdrop, accent: preset.accent, font: preset.font)
+                }
+            }
+            presetButton(label: "Your own", selected: current == nil,
+                         backdrop: AppThemeStore.gradient(AppTheme.customStops(customBackdrop)), accent: Color(UIColor(hex: customAccent))) {
+                pickBackdrop(.custom)
+                pickAccent(.custom)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Ready-made themes")
+    }
+
+    private func presetButton(label: String, selected: Bool, backdrop: LinearGradient, accent: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(backdrop)
+                    .frame(height: 36)
+                    .overlay(alignment: .bottomTrailing) {
+                        Circle().fill(accent).frame(width: 14, height: 14)
+                            .overlay(Circle().stroke(Theme.surfaceRaised, lineWidth: 2))
+                            .padding(6)
+                    }
+                Text(label).font(.caption).foregroundStyle(selected ? Theme.ink : Theme.inkMuted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.ink : Theme.line, lineWidth: selected ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func pickBackdrop(_ b: PageBackdrop) {
+        settings.theme.backdrop = b
+        settings.theme.backdropColor = b == .custom ? customBackdrop : nil
+    }
+
+    private func pickAccent(_ a: PageAccent) {
+        settings.theme.accent = a
+        settings.theme.accentColor = a == .custom ? customAccent : nil
+    }
+
+    /// "We made your color a little lighter on Night..." when the picked color had to move.
+    private var nudgeNote: String? {
+        guard let r = settings.theme.resolvedAccent, let picked = r.picked else { return nil }
+        let moved = [r.night != picked ? "lighter on Night" : nil, r.paper != picked ? "darker on Paper" : nil].compactMap { $0 }
+        guard !moved.isEmpty else { return nil }
+        return "We made your color a little \(moved.joined(separator: " and ")) so buttons and links stay easy to read. The hue stays yours."
+    }
+
+    /// A ColorPicker's color as "#rrggbb", written back to `hex` and passed to `then`.
+    private func hexBinding(_ hex: Binding<String>, then: @escaping (String) -> Void) -> Binding<Color> {
+        Binding {
+            Color(UIColor(hex: hex.wrappedValue))
+        } set: { color in
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+            let next = AppTheme.toHex([r, g, b].map { Double(max(0, min(1, $0))) * 255 })
+            hex.wrappedValue = next
+            then(next)
         }
     }
 
@@ -513,6 +612,9 @@ struct CustomizePageSheet: View {
             let fresh = try await page
             settings = fresh
             original = fresh
+            if let c = fresh.theme.accentColor { customAccent = c }
+            if let c = fresh.theme.backdropColor { customBackdrop = c }
+            AppThemeStore.shared.update(theme: fresh.theme, appWide: fresh.appWide)
         } catch {
             self.error = "Couldn't load your page. Try again."
         }
@@ -528,6 +630,7 @@ struct CustomizePageSheet: View {
         Task {
             do {
                 try await api.saveMyPage(settings)
+                AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide)
                 NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
                 onSaved()
                 dismiss()

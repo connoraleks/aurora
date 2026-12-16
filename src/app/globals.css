@@ -44,7 +44,18 @@
   --danger-soft: rgb(242 139 125 / 0.14);
 
   --aurora-start: #e8a44a;
+  /* The same accent and primary again, for a friend's page that keeps the app's look inside
+     your themed app (see "Profile themes" below). Keep in step with the values above. */
+  --base-accent: #f0b768;
+  --base-accent-hover: #f5c787;
+  --base-accent-ink: #1d1611;
+  --base-accent-soft: rgb(240 183 104 / 0.14);
+  --base-primary: #f4efe4;
+  --base-primary-hover: #fffaf0;
+  --base-primary-ink: #1d1611;
+  --base-aurora-start: #e8a44a;
   --aurora: linear-gradient(100deg, #e8a44a 0%, #d9645a 48%, #7b5ea7 100%);
+  --base-aurora: linear-gradient(100deg, #e8a44a 0%, #d9645a 48%, #7b5ea7 100%);
   --focus: #b8a2e0;
 
   /* Ambient glow behind every screen */
@@ -98,7 +109,16 @@
   --danger-soft: #fbe4e1;
 
   --aurora-start: #b9781f;
+  --base-accent: #a24b26;
+  --base-accent-hover: #8a3f1f;
+  --base-accent-ink: #fffaf5;
+  --base-accent-soft: #f6e4d9;
+  --base-primary: #211d18;
+  --base-primary-hover: #3a332b;
+  --base-primary-ink: #f7f3ec;
+  --base-aurora-start: #b9781f;
   --aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
+  --base-aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
   --focus: #7b5ea7;
 
   --glow-1: #f2b48f;
@@ -150,7 +170,16 @@
     --danger-soft: #fbe4e1;
 
     --aurora-start: #b9781f;
+    --base-accent: #a24b26;
+    --base-accent-hover: #8a3f1f;
+    --base-accent-ink: #fffaf5;
+    --base-accent-soft: #f6e4d9;
+    --base-primary: #211d18;
+    --base-primary-hover: #3a332b;
+    --base-primary-ink: #f7f3ec;
+    --base-aurora-start: #b9781f;
     --aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
+    --base-aurora: linear-gradient(100deg, #b9781f 0%, #d9645a 48%, #7b5ea7 100%);
     --focus: #7b5ea7;
 
     --glow-1: #f2b48f;
@@ -524,10 +553,23 @@
  *   - the accent replaces the app's accent AND its primary color inside .page-themed, so
  *     buttons, links, rings, tabs and badges all take it (Cream keeps the app's own);
  *   - the heading font replaces the display font on every heading inside .page-themed.
- * Each accent has a tone for Night and a deeper one for Paper, so text and buttons in it
- * stay readable on both. Mirrored in ios/Aurora/Domain/ProfileSpace.swift.
+ * The same theme also colors your own app (.app-themed on the app's root, see
+ * src/app/(app)/layout.tsx) unless you switch that off. A friend's page sets its own
+ * theme on top, and one that keeps the app's look resets to it (.page-accent-cream,
+ * .page-font-serif below), so your theme never leaks onto their page.
+ * The accent comes from resolveAccent() (src/domain/app-theme.ts) as --pa-night / --pa-paper,
+ * already nudged so it reads at 4.5:1 on Night and Paper and over the backdrop's wash; the
+ * preset classes below only paint the swatches in the editor. Custom backdrops come inline
+ * as --page-backdrop. --theme-wash is how strongly a backdrop washes the page (WASH_OPACITY).
+ * Mirrored in ios/Aurora/Friends/PageTheming.swift.
  */
-.page-backdrop-glow, .page-backdrop-cover { --page-backdrop: var(--aurora); }
+:root { --theme-wash: 0.3; }
+[data-theme="paper"] { --theme-wash: 0.15; }
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] { --theme-wash: 0.15; }
+}
+
+.page-backdrop-glow, .page-backdrop-cover { --page-backdrop: var(--base-aurora); }
 .page-backdrop-library { --page-backdrop: linear-gradient(135deg, #7a4b26 0%, #3b2414 50%, #a0692f 100%); }
 .page-backdrop-rain { --page-backdrop: linear-gradient(160deg, #5f7d95 0%, #2c3e50 55%, #8aa3b5 100%); }
 .page-backdrop-night { --page-backdrop: radial-gradient(circle at 20% 25%, #3b3a6b 0%, transparent 45%), linear-gradient(150deg, #1b1f4a 0%, #0f1230 60%, #3a2f6b 100%); }
@@ -540,7 +582,7 @@
 .page-accent-sky { --pa-night: #86b8e2; --pa-paper: #2c5c85; }
 .page-accent-lilac { --pa-night: #b7a2e3; --pa-paper: #5c4791; }
 
-.page-accent-cream { --page-accent: var(--accent); }
+.page-accent-cream { --page-accent: var(--base-accent); }
 [class*="page-accent-"]:not(.page-accent-cream) {
   --page-accent: var(--pa-night);
   --page-accent-hover: color-mix(in srgb, var(--pa-night) 82%, white);
@@ -561,8 +603,8 @@
     --page-accent-soft: color-mix(in srgb, var(--pa-paper) 14%, transparent);
   }
 }
-/* Everything on the page that used the app's accent or primary color now uses the page's. */
-.page-themed:not(.page-accent-cream) {
+/* Everything on the page (or your whole app) that used the app's accent or primary color now uses the theme's. */
+:is(.page-themed, .app-themed):not(.page-accent-cream) {
   --accent: var(--page-accent);
   --accent-hover: var(--page-accent-hover);
   --accent-ink: var(--page-accent-ink);
@@ -570,17 +612,37 @@
   --primary: var(--page-accent);
   --primary-hover: var(--page-accent-hover);
   --primary-ink: var(--page-accent-ink);
-  /* The goal ring's gradient becomes the one accent. */
+  /* Progress bars and the goal ring: the one accent instead of the brand gradient. */
+  --aurora: linear-gradient(100deg, var(--page-accent) 0%, var(--page-accent-hover) 100%);
   --aurora-start: var(--page-accent);
   --aurora-mid: var(--page-accent);
   --aurora-end: var(--page-accent-hover);
+}
+/* A page that keeps the app's look, inside your themed app: back to the app's own colors. */
+.page-themed.page-accent-cream {
+  --accent: var(--base-accent);
+  --accent-hover: var(--base-accent-hover);
+  --accent-ink: var(--base-accent-ink);
+  --accent-soft: var(--base-accent-soft);
+  --primary: var(--base-primary);
+  --primary-hover: var(--base-primary-hover);
+  --primary-ink: var(--base-primary-ink);
+  --aurora: var(--base-aurora);
+  --aurora-start: var(--base-aurora-start);
+  --aurora-mid: #d9645a;
+  --aurora-end: #7b5ea7;
 }
 
 .page-font-serif { --page-font: var(--font-display); }
 .page-font-sans { --page-font: var(--font-sans); }
 .page-font-rounded { --page-font: ui-rounded, "SF Pro Rounded", "Nunito", var(--font-sans); }
 .page-font-mono { --page-font: ui-monospace, "SF Mono", "Courier New", monospace; }
+/* Your heading font across the app: the weakest rule there is, so any page's own theme wins.
+   The "Book Worms" wordmark (data-brand) keeps the brand's serif. */
+:where(.app-themed:not(.page-font-serif)) :where(h1, h2, h3, .font-display):not([data-brand]) { font-family: var(--page-font); }
 .page-themed:not(.page-font-serif) :is(h1, h2, h3, .font-display) { font-family: var(--page-font); }
+/* A page in the app's own serif, inside your themed app: its headings back to how the page styles them. */
+.page-themed.page-font-serif :is(h1, h2, h3, .font-display) { font-family: revert-layer; }
 
 @utility bg-page-backdrop {
   background-image: var(--page-backdrop);

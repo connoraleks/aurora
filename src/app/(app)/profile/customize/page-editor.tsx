@@ -6,7 +6,16 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { themeClasses } from "@/components/profile-space";
+import { themeClasses, themeStyle } from "@/components/profile-space";
+import {
+  DEFAULT_CUSTOM_ACCENT,
+  DEFAULT_CUSTOM_BACKDROP,
+  PRESETS,
+  customBackdropCss,
+  normalizeHex,
+  presetFor,
+  resolveAccent,
+} from "@/domain/app-theme";
 import {
   ACCENTS,
   ACCENT_LABELS,
@@ -56,6 +65,39 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
   );
 }
 
+/** A color well plus its hex, for a custom accent or backdrop. */
+function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
+  const [text, setText] = useState(value);
+  const [shown, setShown] = useState(value);
+  if (value !== shown) {
+    setShown(value);
+    setText(value);
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="color"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+        className="size-11 shrink-0 cursor-pointer rounded-xl border border-line bg-transparent p-1"
+      />
+      <Input
+        value={text}
+        maxLength={7}
+        onChange={(e) => {
+          setText(e.target.value);
+          const hex = normalizeHex(e.target.value);
+          if (hex) onChange(hex);
+        }}
+        aria-label={`${label}, as a hex code`}
+        className="w-28 font-mono"
+        spellCheck={false}
+      />
+    </div>
+  );
+}
+
 /** Books from your library, filtered as you type, to add to the Top 8 or pick as theme book. */
 function LibraryPicker({ library, exclude, onPick, label }: { library: SpaceBook[]; exclude: Set<string>; onPick: (b: SpaceBook) => void; label: string }) {
   const [q, setQ] = useState("");
@@ -99,6 +141,10 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
   const [status, setStatus] = useState(page.status.text);
   const [pinned, setPinned] = useState(page.status.pinned);
   const [theme, setTheme] = useState<PageTheme>(page.theme);
+  const [appWide, setAppWide] = useState(page.appWide);
+  // Custom colors are remembered while you try presets, and saved only when picked.
+  const [accentColor, setAccentColor] = useState(page.theme.accentColor ?? DEFAULT_CUSTOM_ACCENT);
+  const [backdropColor, setBackdropColor] = useState(page.theme.backdropColor ?? DEFAULT_CUSTOM_BACKDROP);
   const [top, setTop] = useState<SpaceBook[]>(page.topBooks);
   const [themeBook, setThemeBook] = useState<SpaceBook | null>(
     page.themeBookId ? (page.library.find((b) => b.id === page.themeBookId) ?? null) : null,
@@ -109,6 +155,16 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
   // What a "Book cover" backdrop glows with: the theme book, else the first Top 8 book.
   const coverBook = themeBook ?? top[0] ?? null;
   const statusChanged = status.trim() !== page.status.text;
+  const shownTheme: PageTheme = {
+    ...theme,
+    accentColor: theme.accent === "custom" ? accentColor : null,
+    backdropColor: theme.backdrop === "custom" ? backdropColor : null,
+  };
+  const preset = presetFor(shownTheme);
+  const resolved = resolveAccent(shownTheme);
+  const nudged = resolved?.picked
+    ? [resolved.night !== resolved.picked && "lighter on Night", resolved.paper !== resolved.picked && "darker on Paper"].filter(Boolean)
+    : [];
 
   function save() {
     start(async () => {
@@ -116,9 +172,12 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
         await savePageAction({
           status,
           pinned,
-          backdrop: theme.backdrop,
-          accent: theme.accent,
-          font: theme.font,
+          backdrop: shownTheme.backdrop,
+          accent: shownTheme.accent,
+          font: shownTheme.font,
+          accentColor: shownTheme.accentColor,
+          backdropColor: shownTheme.backdropColor,
+          appWide,
           themeBookId: themeBook?.id ?? "",
           themeNote: note,
           topBooks: top.map((b) => b.id),
@@ -151,13 +210,17 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
         </div>
       </Section>
 
-      <Section id="theme" title="Theme" hint="The backdrop behind your whole page, a color for its buttons, links and little touches, and the font for every heading.">
-        <div className={cn("relative isolate overflow-hidden rounded-2xl border border-line p-5", themeClasses(theme))}>
+      <Section
+        id="theme"
+        title="Theme"
+        hint="Pick a ready-made theme or mix your own: the backdrop behind your page, a color for buttons, links and little touches, and the font for every heading."
+      >
+        <div className={cn("relative isolate overflow-hidden rounded-2xl border border-line p-5", themeClasses(shownTheme))} style={themeStyle(shownTheme)}>
           {theme.backdrop === "cover" && coverBook?.cover_url ? (
             // eslint-disable-next-line @next/next/no-img-element -- a blurred wash of a catalog cover, like CoverBackdrop
             <img src={coverBook.cover_url} alt="" aria-hidden className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-60 blur-2xl saturate-150" />
           ) : (
-            <div aria-hidden className="bg-page-backdrop absolute inset-0 -z-10" style={{ opacity: "var(--backdrop-opacity)" }} />
+            <div aria-hidden className="bg-page-backdrop absolute inset-0 -z-10" style={{ opacity: "var(--theme-wash)" }} />
           )}
           <p className="font-page text-2xl font-semibold text-ink">How your page looks</p>
           <p className="flex items-center gap-2 pt-1 text-sm italic text-ink">
@@ -177,26 +240,64 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
           </p>
         )}
         <fieldset className="flex flex-col gap-2">
+          <legend className="pb-2 text-sm font-medium text-ink">Ready-made themes</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {PRESETS.map((p) => (
+              <Choice key={p.id} selected={preset === p.id} onClick={() => setTheme({ ...theme, ...p.theme })}>
+                <span aria-hidden className={cn("bg-page-backdrop relative h-10 w-full rounded-lg", `page-backdrop-${p.theme.backdrop}`)}>
+                  <span className={cn("bg-page-accent absolute right-1.5 bottom-1.5 size-4 rounded-full ring-2 ring-surface", `page-accent-${p.theme.accent}`)} />
+                </span>
+                {p.label}
+              </Choice>
+            ))}
+            <Choice selected={preset === null} onClick={() => setTheme({ ...theme, accent: "custom", backdrop: "custom" })}>
+              <span aria-hidden className="relative h-10 w-full rounded-lg" style={{ backgroundImage: customBackdropCss(backdropColor) }}>
+                <span className="absolute right-1.5 bottom-1.5 size-4 rounded-full ring-2 ring-surface" style={{ backgroundColor: accentColor }} />
+              </span>
+              Your own
+            </Choice>
+          </div>
+        </fieldset>
+        <fieldset className="flex flex-col gap-2">
           <legend className="pb-2 text-sm font-medium text-ink">Backdrop</legend>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-7">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {BACKDROPS.map((b) => (
               <Choice key={b} selected={theme.backdrop === b} onClick={() => setTheme({ ...theme, backdrop: b })}>
                 <span aria-hidden className={cn("bg-page-backdrop h-8 w-full rounded-lg", `page-backdrop-${b}`)} />
                 {BACKDROP_LABELS[b]}
               </Choice>
             ))}
+            <Choice selected={theme.backdrop === "custom"} onClick={() => setTheme({ ...theme, backdrop: "custom" })}>
+              <span aria-hidden className="h-8 w-full rounded-lg" style={{ backgroundImage: customBackdropCss(backdropColor) }} />
+              Custom
+            </Choice>
           </div>
+          {theme.backdrop === "custom" && <ColorField label="Backdrop color" value={backdropColor} onChange={setBackdropColor} />}
         </fieldset>
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-2 text-sm font-medium text-ink">Accent</legend>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
             {ACCENTS.map((a) => (
               <Choice key={a} selected={theme.accent === a} onClick={() => setTheme({ ...theme, accent: a })}>
                 <span aria-hidden className={cn("bg-page-accent size-6 rounded-full", `page-accent-${a}`)} />
                 {ACCENT_LABELS[a]}
               </Choice>
             ))}
+            <Choice selected={theme.accent === "custom"} onClick={() => setTheme({ ...theme, accent: "custom" })}>
+              <span aria-hidden className="size-6 rounded-full" style={{ backgroundColor: accentColor }} />
+              Custom
+            </Choice>
           </div>
+          {theme.accent === "custom" && (
+            <>
+              <ColorField label="Accent color" value={accentColor} onChange={setAccentColor} />
+              {nudged.length > 0 && (
+                <p className="text-sm text-ink-muted" aria-live="polite">
+                  We made your color a little {nudged.join(" and ")} so buttons and links stay easy to read. The hue stays yours.
+                </p>
+              )}
+            </>
+          )}
         </fieldset>
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-2 text-sm font-medium text-ink">Heading font</legend>
@@ -211,6 +312,15 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
             ))}
           </div>
         </fieldset>
+        <label className="flex items-start justify-between gap-4 rounded-2xl border border-line p-4">
+          <span>
+            <span className="block text-sm font-medium text-ink">Use it across the app</span>
+            <span className="block text-sm text-ink-muted">
+              Your Home, Library, Social and You take this theme too. Only you see it there; friends see it on your page. Books you read keep their own Paper or Night.
+            </span>
+          </span>
+          <input type="checkbox" role="switch" checked={appWide} onChange={(e) => setAppWide(e.target.checked)} className="mt-1 size-5 shrink-0 accent-accent" />
+        </label>
       </Section>
 
       <Section id="theme-book" title="Theme book" hint="One book that sums you up, shown big near the top of your page, with a line about it.">

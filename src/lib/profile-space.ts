@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { isCustomized } from "@/domain/app-theme";
 import { DEFAULT_THEME, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -32,10 +33,29 @@ export async function getGuestbook(profileId: string, limit = 30): Promise<Guest
   return (data ?? []) as unknown as GuestbookNote[];
 }
 
+const THEME_COLUMNS = "backdrop, accent, heading_font, accent_color, backdrop_color, app_wide";
+
+/**
+ * Your theme for your own app: null when it's the app's own look or you switched "Use it
+ * across the app" off (or before the migration is live). One small read, beside the others
+ * the app's layout makes on every page.
+ */
+export const getMyAppTheme = cache(async (): Promise<PageTheme | null> => {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("profile_pages").select(THEME_COLUMNS).eq("user_id", viewer.id).maybeSingle();
+  if (error || !data || (data as { app_wide?: boolean }).app_wide === false) return null;
+  const theme = parseTheme(data);
+  return isCustomized(theme) ? theme : null;
+});
+
 /** Your page's settings for the editor. */
 export interface MyPage {
   status: { text: string; setAt: string | null; pinned: boolean };
   theme: PageTheme;
+  /** "Use it across the app": your theme also colors your own Home, Library, Social and You. */
+  appWide: boolean;
   themeBookId: string | null;
   themeNote: string;
   topBooks: SpaceBook[];
@@ -50,7 +70,7 @@ export async function getMyPage(): Promise<MyPage | null> {
   const [page, top, library] = await Promise.all([
     supabase
       .from("profile_pages")
-      .select("status_text, status_set_at, status_pinned, backdrop, accent, heading_font, theme_book_id, theme_note")
+      .select(`status_text, status_set_at, status_pinned, theme_book_id, theme_note, ${THEME_COLUMNS}`)
       .eq("user_id", viewer.id)
       .maybeSingle(),
     supabase.from("top_books").select("position, book:books(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
@@ -79,6 +99,7 @@ export async function getMyPage(): Promise<MyPage | null> {
   return {
     status: { text: p?.status_text ?? "", setAt: p?.status_set_at ?? null, pinned: p?.status_pinned ?? false },
     theme: p ? parseTheme(p) : DEFAULT_THEME,
+    appWide: (p?.app_wide as boolean | undefined) ?? true,
     themeBookId: p?.theme_book_id ?? null,
     themeNote: p?.theme_note ?? "",
     topBooks: ((top.data ?? []) as unknown as Row[])
