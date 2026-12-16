@@ -1,10 +1,12 @@
 
 // Account settings: the values the website and the iPhone app both read from `user_settings`.
 // A reader with no row gets DEFAULT_SETTINGS. Keep in step with the CHECKs in
-// supabase/migrations/20261210000300_account_settings.sql and ios/Aurora/Settings.
+// supabase/migrations/20261210000300_account_settings.sql (icon_size: 20270201000100) and
+// ios/Aurora/Settings.
 
 export const THEMES = ["night", "paper", "system"] as const;
 export const BACKDROP_STYLES = ["cover", "calm", "plain"] as const;
+export const ICON_SIZES = ["standard", "large"] as const;
 export const PROGRESS_UNITS = ["page", "percent"] as const;
 export const FORMATS = ["physical", "ebook", "audiobook"] as const;
 export const SHELF_VISIBILITY = ["everyone", "friends_and_clubs", "friends", "only_me"] as const;
@@ -12,12 +14,18 @@ export const FRIEND_REQUESTS = ["everyone", "clubmates", "nobody"] as const;
 
 export type ThemeSetting = (typeof THEMES)[number];
 export type BackdropStyle = (typeof BACKDROP_STYLES)[number];
+export type IconSize = (typeof ICON_SIZES)[number];
 
 export interface UserSettings {
   theme: ThemeSetting;
   backdrop_style: BackdropStyle;
   /** 0–150, where 100 is the designed look. */
   backdrop_intensity: number;
+  /**
+   * Standard or large icons in the app's own chrome: the website's header buttons, and on
+   * iPhone the Duo's tab rail, toolbar buttons and sheet close button (IconMetrics.swift).
+   */
+  icon_size: IconSize;
   default_format: (typeof FORMATS)[number] | null;
   progress_unit: (typeof PROGRESS_UNITS)[number];
   default_spoiler_shield: boolean;
@@ -38,6 +46,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   theme: "night",
   backdrop_style: "cover",
   backdrop_intensity: 100,
+  icon_size: "standard",
   default_format: null,
   progress_unit: "page",
   default_spoiler_shield: true,
@@ -49,7 +58,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
 };
 
 export const SETTINGS_COLUMNS =
-  "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks";
+  "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks";
 
 export const LABELS = {
   theme: { night: "Night", paper: "Paper", system: "Match device" },
@@ -59,6 +68,7 @@ export const LABELS = {
     calm: "Just the soft cover wash. No shelf glow or drifting dust.",
     plain: "A flat background.",
   },
+  icon_size: { standard: "Standard", large: "Large" },
   format: { physical: "Paper", ebook: "Ebook", audiobook: "Audiobook" },
   progress_unit: { page: "Pages", percent: "Percent" },
   shelf_visibility: {
@@ -69,6 +79,10 @@ export const LABELS = {
   },
   friend_requests_from: { everyone: "Anyone", clubmates: "People in my clubs", nobody: "Nobody" },
 } as const;
+
+/** Under "Icon size" (Settings → Appearance), on the website. The iPhone app says what changes there. */
+export const ICON_SIZE_HINT =
+  "Large makes the bell, settings and theme buttons at the top of every page bigger. In the iPhone app it makes the toolbar icons bigger, and the tab rail on an iPhone Duo.";
 
 /** Under the "Picked for you each week" switch (Settings → Privacy). The iPhone app says the same. */
 export const WEEKLY_PICKS_HINT =

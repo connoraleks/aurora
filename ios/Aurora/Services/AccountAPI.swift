@@ -26,6 +26,8 @@ struct AccountSettings: Codable, Equatable {
     var theme: String = "night"
     var backdropStyle: String = "cover"
     var backdropIntensity: Int = 100
+    /// "standard" or "large" (IconSize): icons in the app's own chrome, on every device.
+    var iconSize: String = IconSize.standard.rawValue
     var defaultFormat: String?
     var progressUnit: String = "page"
     var defaultSpoilerShield: Bool = true
@@ -49,6 +51,7 @@ struct AccountSettings: Codable, Equatable {
         case theme
         case backdropStyle = "backdrop_style"
         case backdropIntensity = "backdrop_intensity"
+        case iconSize = "icon_size"
         case defaultFormat = "default_format"
         case progressUnit = "progress_unit"
         case defaultSpoilerShield = "default_spoiler_shield"
@@ -66,6 +69,7 @@ struct AccountSettings: Codable, Equatable {
         theme = try c.decodeIfPresent(String.self, forKey: .theme) ?? "night"
         backdropStyle = try c.decodeIfPresent(String.self, forKey: .backdropStyle) ?? "cover"
         backdropIntensity = try c.decodeIfPresent(Int.self, forKey: .backdropIntensity) ?? 100
+        iconSize = try c.decodeIfPresent(String.self, forKey: .iconSize) ?? IconSize.standard.rawValue
         defaultFormat = try c.decodeIfPresent(String.self, forKey: .defaultFormat)
         progressUnit = try c.decodeIfPresent(String.self, forKey: .progressUnit) ?? "page"
         defaultSpoilerShield = try c.decodeIfPresent(Bool.self, forKey: .defaultSpoilerShield) ?? true
@@ -83,6 +87,7 @@ struct AccountSettings: Codable, Equatable {
         try c.encode(theme, forKey: .theme)
         try c.encode(backdropStyle, forKey: .backdropStyle)
         try c.encode(backdropIntensity, forKey: .backdropIntensity)
+        try c.encode(iconSize, forKey: .iconSize)
         try c.encode(defaultFormat, forKey: .defaultFormat)
         try c.encode(progressUnit, forKey: .progressUnit)
         try c.encode(defaultSpoilerShield, forKey: .defaultSpoilerShield)
@@ -95,7 +100,7 @@ struct AccountSettings: Codable, Equatable {
 extension AuroraAPI {
     private static let profileColumns = "username, display_name, bio, avatar_url, favorite_genres, filter_profanity"
     private static let settingsColumns =
-        "theme, backdrop_style, backdrop_intensity, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks"
+        "theme, backdrop_style, backdrop_intensity, icon_size, default_format, progress_unit, default_spoiler_shield, shelf_visibility, friend_requests_from, show_reading_now, share_usage_stats, weekly_picks"
 
     func editableProfile() async throws -> EditableProfile {
         let userId = try await currentUserId()

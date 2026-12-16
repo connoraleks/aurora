@@ -198,10 +198,13 @@ struct SettingsView: View {
                     }
                 }
             }
+            Picker("Icon size", selection: setting(\.iconSize)) {
+                ForEach(IconSize.allCases) { Text($0.label).tag($0.rawValue) }
+            }
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Saved to your account, so the website matches.")
+            Text("Saved to your account, so the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo.")
         }
     }
 
@@ -512,6 +515,7 @@ struct SettingsView: View {
             } else {
                 // Never saved: start from what this phone shows today.
                 settings.theme = UserDefaults.standard.string(forKey: AppearancePrefs.themeKey) ?? "system"
+                settings.iconSize = UserDefaults.standard.string(forKey: IconSize.storageKey) ?? IconSize.standard.rawValue
             }
             goal = loadedGoal
             leagueJoined = try? await api.leagueJoined()

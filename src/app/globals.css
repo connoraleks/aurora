@@ -407,6 +407,19 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+/*
+ * Icon size setting (Settings → Appearance): the header's icon buttons (bell, gear, theme).
+ * The app layout sets data-icon-size; the iPhone app has the same two sizes (IconMetrics.swift).
+ */
+:root {
+  --icon-glyph: 1.25rem;
+  --icon-target: 2.5rem;
+}
+[data-icon-size="large"] {
+  --icon-glyph: 1.5rem;
+  --icon-target: 3rem;
+}
+
 /* Backdrop setting (Settings → Appearance). The scale itself is --backdrop-scale, set inline. */
 [data-backdrop="calm"] .backdrop-extra,
 [data-backdrop="plain"] .backdrop-extra {

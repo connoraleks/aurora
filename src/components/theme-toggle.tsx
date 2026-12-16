@@ -65,13 +65,14 @@ export function ThemeCycleButton({ onChange }: { onChange?: (theme: Theme) => vo
         setTheme(NEXT[theme]);
         onChange?.(NEXT[theme]);
       }}
-      className="grid size-9 place-items-center rounded-full text-ink-muted hover:bg-surface-sunken hover:text-ink"
+      // A little smaller than the bell and gear beside it, at either icon size.
+      className="grid size-[calc(var(--icon-target)-0.25rem)] place-items-center rounded-full text-ink-muted hover:bg-surface-sunken hover:text-ink"
       title={`Theme: ${LABELS[theme]} (switch to ${LABELS[NEXT[theme]]})`}
       aria-label={`Theme: ${LABELS[theme]}. Switch to ${LABELS[NEXT[theme]]}`}
     >
       <svg
         viewBox="0 0 24 24"
-        className="size-[18px]"
+        className="size-[calc(var(--icon-glyph)-2px)]"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.8"

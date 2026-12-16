@@ -6,9 +6,11 @@ import {
   BACKDROP_STYLES,
   FORMATS,
   FRIEND_REQUESTS,
+  ICON_SIZES,
   LABELS,
   PROGRESS_UNITS,
   SHELF_VISIBILITY,
+  ICON_SIZE_HINT,
   THEMES,
   WEEKLY_PICKS_HINT,
   type UserSettings,
@@ -151,6 +153,19 @@ export function AppearanceSettings({ initial }: { initial: UserSettings }) {
           />
         </label>
       )}
+      <Choice
+        label="Icon size"
+        value={values.icon_size}
+        options={ICON_SIZES}
+        labels={LABELS.icon_size}
+        onChange={(icon_size) => {
+          // Preview straight away, like the background.
+          const root = document.querySelector<HTMLElement>("[data-icon-size]");
+          if (root) root.dataset.iconSize = icon_size;
+          update({ icon_size });
+        }}
+        hint={ICON_SIZE_HINT}
+      />
       {indicator}
     </div>
   );

@@ -6,10 +6,25 @@ final class IconMetricsTests: XCTestCase {
     /// The folded Duo: the rail's foot at 644pt, four tabs.
     private let railBottom: CGFloat = 644
 
-    /// Large keeps every target at 44pt or more. (Standard's in-page bell and gear are 42pt,
-    /// as they have been since Home's brand row got them.)
-    func testLargeTargetsAreAtLeast44() {
-        for target in IconMetrics.large.targets { XCTAssertGreaterThanOrEqual(target, 44) }
+    /// Either size keeps every target at 44pt or more.
+    func testTargetsAreAtLeast44() {
+        for size in IconSize.allCases {
+            for target in IconMetrics(size).targets { XCTAssertGreaterThanOrEqual(target, 44, "\(size)") }
+        }
+    }
+
+    /// The account's copy: standard unless saved, sent with the other appearance settings,
+    /// and an icon size this app doesn't know reads as standard.
+    func testIconSizeIsAnAccountSetting() throws {
+        XCTAssertEqual(AccountSettings.defaults.iconSize, "standard")
+        let saved = try JSONDecoder().decode(AccountSettings.self, from: Data(#"{"theme":"paper","icon_size":"large"}"#.utf8))
+        XCTAssertEqual(saved.iconSize, "large")
+        XCTAssertEqual(try JSONDecoder().decode(AccountSettings.self, from: Data(#"{"theme":"paper"}"#.utf8)).iconSize, "standard")
+        let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any]
+        XCTAssertEqual(sent?["icon_size"] as? String, "large")
+        XCTAssertEqual(IconSize(rawValue: "huge") ?? .standard, .standard)
+        // The same words as the website.
+        XCTAssertEqual(IconSize.allCases.map(\.label), ["Standard", "Large"])
     }
 
     func testLargeIsBiggerAndFitsTheColumn() {

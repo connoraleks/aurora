@@ -18,11 +18,11 @@ export function SettingsLink() {
       aria-label="Settings"
       aria-current={active ? "page" : undefined}
       className={cn(
-        "grid size-10 place-items-center rounded-full text-ink-muted transition-colors hover:text-ink",
+        "grid size-(--icon-target) place-items-center rounded-full text-ink-muted transition-colors hover:text-ink",
         active && "text-ink",
       )}
     >
-      <GearIcon size={20} />
+      <GearIcon className="size-(--icon-glyph)" />
     </Link>
   );
 }

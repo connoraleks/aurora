@@ -1,14 +1,23 @@
 import SwiftUI
 
-/// Standard or large icons across the app's own chrome. Stored under `IconSize.storageKey`
-/// (no Settings row yet; launching with `-iconSize large|standard` lands in the same
-/// UserDefaults key), and read through the environment, so a change applies live without
-/// a relaunch.
+/// Standard or large icons across the app's own chrome (Settings > Appearance > Icon size,
+/// saved on the account as `user_settings.icon_size`, so the website matches). The device
+/// keeps a copy under `IconSize.storageKey` (`AppearancePrefs.store`), read through the
+/// environment, so a change applies live without a relaunch. Launching with
+/// `-iconSize large|standard` overrides that copy, for screenshots.
 enum IconSize: String, CaseIterable, Identifiable {
     case standard, large
 
     static let storageKey = "iconSize"
     var id: Self { self }
+
+    /// The same words as the website (src/domain/settings.ts LABELS.icon_size).
+    var label: String {
+        switch self {
+        case .standard: "Standard"
+        case .large: "Large"
+        }
+    }
 }
 
 /// Every icon size in the app's own chrome, in one place: the tab rail on the iPhone Duo,
@@ -32,8 +41,8 @@ struct IconMetrics: Equatable {
 
     /// The glyph of an icon button that sits in the page (Home's bell and gear).
     var inPageGlyph: CGFloat { isLarge ? 22 : 18 }
-    /// Its square tap target.
-    var inPageTarget: CGFloat { isLarge ? 46 : 42 }
+    /// Its square tap target (44pt at least; standard was 42 before the icon size setting).
+    var inPageTarget: CGFloat { isLarge ? 46 : 44 }
 
     // MARK: Toolbar buttons (navigation bar, the Duo's side column)
 
