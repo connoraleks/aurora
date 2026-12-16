@@ -198,6 +198,7 @@ struct FriendsListSheet: View {
             .socialDestinations(api: api)
         }
         .sheetClose("Done")
+        .followsAppTheme()
         .usageScreen("People")
         .usageNoResults(.people, when: isSearching && !searching && results.isEmpty && friendMatches.isEmpty)
         .task(id: query) { await search() }
