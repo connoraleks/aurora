@@ -9,6 +9,8 @@ struct PersonView: View {
     var preview: PersonPage? = nil
     /// Off in the account sheet, whose gear menu has Settings (profile included).
     var showsEditButton = true
+    /// Off on the You tab, whose gear menu has "Share my profile" first.
+    var showsShareButton = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var page: PersonPage?
@@ -130,6 +132,7 @@ struct PersonView: View {
             BookcaseOptionsMenu(sort: $sort, layout: $layout,
                                 kind: Bookcase.offersKindFilter(page.shelf, kind: kind) ? $kind : nil,
                                 showsSort: selectedShelf != nil)
+                .columnToolbarMeasured("person-options")
         }
         if page.isMe {
             if preview == nil {
@@ -137,6 +140,7 @@ struct PersonView: View {
                     Image(systemName: "paintbrush").foregroundStyle(Theme.ink)
                 }
                 .accessibilityLabel("Customize your page")
+                .columnToolbarMeasured("person-customize")
             }
             if showsEditButton {
                 Button { settingsAtPrivacy = false; editingProfile = true } label: {
@@ -144,10 +148,13 @@ struct PersonView: View {
                 }
                 .accessibilityLabel("Edit profile")
             }
-            ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
+            if showsShareButton {
+                ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
+                    Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink)
+                }
+                .accessibilityLabel("Share my profile")
+                .columnToolbarMeasured("person-share")
             }
-            .accessibilityLabel("Share my profile")
         } else {
             Menu {
                 Button("Report", systemImage: "flag") { reporting = true }
@@ -156,6 +163,7 @@ struct PersonView: View {
                 Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
             }
             .accessibilityLabel("More")
+            .columnToolbarMeasured("person-more")
         }
     }
 

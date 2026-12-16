@@ -763,6 +763,37 @@ struct ArrangeShelvesSheet: View {
     }
 }
 
+/// The Library options menu's Shelves section: arrange the shelves, and edit or delete the
+/// selected one. A nil action is left out.
+struct ShelfMenuActions {
+    var edit: (() -> Void)?
+    var arrange: (() -> Void)?
+    /// Asks for confirmation before deleting.
+    var delete: (() -> Void)?
+
+    var isEmpty: Bool { edit == nil && arrange == nil && delete == nil }
+}
+
+/// The Shelves section, shared by both Library options menus.
+struct ShelvesMenuSection: View {
+    let actions: ShelfMenuActions?
+
+    var body: some View {
+        if let actions, !actions.isEmpty {
+            Section("Shelves") {
+                if let edit = actions.edit { Button("Edit shelf", systemImage: "pencil", action: edit) }
+                if let arrange = actions.arrange {
+                    Button("Arrange shelves", systemImage: "arrow.up.arrow.down", action: arrange)
+                }
+                // Asks first.
+                if let delete = actions.delete {
+                    Button("Delete shelf", systemImage: "trash", role: .destructive, action: delete)
+                }
+            }
+        }
+    }
+}
+
 /// Sort and covers/list, as one toolbar menu.
 struct BookcaseOptionsMenu: View {
     @Binding var sort: BookcaseSort
@@ -775,11 +806,14 @@ struct BookcaseOptionsMenu: View {
     var kind: Binding<BookcaseKind?>? = nil
     /// Off for a profile's whole bookcase, which its owner arranged.
     var showsSort = true
+    /// The Library's Shelves section, first in the menu.
+    var shelfActions: ShelfMenuActions? = nil
 
     private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil }
 
     var body: some View {
         Menu {
+            ShelvesMenuSection(actions: shelfActions)
             if let kind {
                 Picker("Show", selection: kind) {
                     Text("Books and comics").tag(BookcaseKind?.none)
@@ -787,7 +821,7 @@ struct BookcaseOptionsMenu: View {
                 }
             }
             if let status {
-                Picker("Status", selection: status) {
+                Picker("Filter by status", selection: status) {
                     Text("Any status").tag(String?.none)
                     ForEach(Bookcase.statusFilters, id: \.self) { s in
                         Text(Bookcase.statusTitles[s] ?? s).tag(String?.some(s))
@@ -808,7 +842,7 @@ struct BookcaseOptionsMenu: View {
             Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .foregroundStyle(Theme.ink)
         }
-        .accessibilityLabel(showsSort ? "Sort and view" : "View")
+        .accessibilityLabel(shelfActions.map { !$0.isEmpty } == true ? "Shelves, sort and view" : showsSort ? "Sort and view" : "View")
     }
 }
 
@@ -822,6 +856,9 @@ struct LibraryOptionsMenu: View {
     /// Only books or only comics (nil = both); offered when the Library holds both.
     var kind: Binding<BookcaseKind?>? = nil
 
+    /// The Shelves section, first in the menu (Arrange shelves with more than one).
+    var shelfActions: ShelfMenuActions? = nil
+
     private var narrowed: Bool { status != nil || kind?.wrappedValue != nil }
 
     private var by: Binding<ArrangeBy> {
@@ -831,6 +868,7 @@ struct LibraryOptionsMenu: View {
 
     var body: some View {
         Menu {
+            ShelvesMenuSection(actions: shelfActions)
             Section("Arrange by") {
                 Picker("Arrange by", selection: by) {
                     ForEach(ArrangeBy.allCases) { Text($0.label).tag($0) }
@@ -857,7 +895,7 @@ struct LibraryOptionsMenu: View {
             .pickerStyle(.inline)
             .labelsHidden()
             Section {
-                Picker("Status", selection: $status) {
+                Picker("Filter by status", selection: $status) {
                     Text("Any status").tag(String?.none)
                     ForEach(Bookcase.statusFilters, id: \.self) { s in
                         Text(Bookcase.statusTitles[s] ?? s).tag(String?.some(s))
@@ -876,7 +914,7 @@ struct LibraryOptionsMenu: View {
             Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 .foregroundStyle(Theme.ink)
         }
-        .accessibilityLabel("Arrange and view")
+        .accessibilityLabel(shelfActions.map { !$0.isEmpty } == true ? "Shelves, arrange and view" : "Arrange and view")
         .accessibilityValue(arrangement.summary)
     }
 }

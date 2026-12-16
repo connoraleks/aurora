@@ -261,8 +261,8 @@ struct NotificationBell: View {
             image
         } else {
             image
-                .font(.system(size: 18, weight: .medium))
-                .frame(width: 42, height: 42)
+                .font(.system(size: IconMetrics.current.inPageGlyph, weight: .medium))
+                .frame(width: IconMetrics.current.inPageTarget, height: IconMetrics.current.inPageTarget)
                 .contentShape(Rectangle())
         }
     }

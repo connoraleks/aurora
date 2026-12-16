@@ -15,6 +15,8 @@ struct MainTabView: View {
     @State private var insets = EdgeInsets()
     @State private var windowSize = CGSize.zero
     @State private var reselect = TabReselect()
+    /// Where each tab's toolbar buttons end in the Duo's side column, so the rail keeps clear.
+    @State private var columnToolbar = ColumnToolbarMetrics()
     @Environment(LibraryStore.self) private var library
     @Environment(DeepLinks.self) private var links
     @Environment(\.scenePhase) private var scenePhase
@@ -56,6 +58,8 @@ struct MainTabView: View {
                 }
             }
             .environment(reselect)
+            .environment(columnToolbar)
+            .environment(\.usesSideColumn, usesRail)
         // Your name or photo changed in Settings: Home's greeting and the You tab show it right away.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
             Task { await shelf.load(force: true) }
@@ -203,19 +207,23 @@ struct MainTabView: View {
             let barVisibility: Visibility = usesRail ? .hidden : .automatic
             TabView(selection: $selection) {
                 HomeView(api: api)
+                    .environment(\.columnToolbarTab, .home)
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Home", systemImage: "house") }
                     .tag(Tab.home)
                 ShelfView(api: api, incomingFile: $incomingFile)
+                    .environment(\.columnToolbarTab, .shelf)
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                     .tag(Tab.shelf)
                 SocialView(api: api, section: $socialSection)
+                    .environment(\.columnToolbarTab, .social)
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Social", systemImage: "person.2") }
                     .badge(notifications.badges.socialTotal)
                     .tag(Tab.social)
                 YouView(api: api)
+                    .environment(\.columnToolbarTab, .you)
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("You", systemImage: "person.crop.circle") }
                     .tag(Tab.you)
@@ -227,8 +235,14 @@ struct MainTabView: View {
     /// the status items.
     @ViewBuilder private var rail: some View {
         if usesRail, UIDevice.current.userInterfaceIdiom == .phone {
-            let free = windowSize.height + insets.top + insets.bottom
-                - DuoTabRailLayout.statusBottom(size: windowSize) - insets.bottom - 12
+            let fullHeight = windowSize.height + insets.top + insets.bottom
+            let free = fullHeight - DuoTabRailLayout.statusBottom(size: windowSize) - insets.bottom - 12
+            let bottomPadding = max(insets.bottom, 8)
+            let fit = DuoTabRailLayout.fit(
+                toolbarBottom: columnToolbar.bottom(for: selection).map { $0 + ColumnToolbarLayout.debugOffset },
+                railBottom: fullHeight - bottomPadding,
+                tabs: 4
+            )
             DuoTabRail(
                 items: [
                     .init(tab: .home, title: "Home", systemImage: "house"),
@@ -239,10 +253,11 @@ struct MainTabView: View {
                 selection: $selection,
                 width: insets.trailing - 12,
                 height: max(4 * 56 + 12, free * DuoTabRailLayout.fraction),
-                onReselect: { reselect.reselect($0) }
+                onReselect: { reselect.reselect($0) },
+                fit: fit
             )
             .padding(.trailing, 6)
-            .padding(.bottom, max(insets.bottom, 8))
+            .padding(.bottom, bottomPadding)
         }
     }
 

@@ -7,6 +7,8 @@ struct HomeView: View {
     @Environment(SessionLog.self) private var sessions
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.foldPosture) private var foldPosture
+    /// The Duo's side column: the bell and gear go there, as on the other tabs.
+    @Environment(\.usesSideColumn) private var usesSideColumn
     @State private var backdrop: UIImage?
     /// The height of the brand bar's title, centred in its 42pt row (the bell's tap target), so
     /// the right pane in book posture can start level with the title rather than the row's box.
@@ -53,12 +55,22 @@ struct HomeView: View {
     @ViewBuilder private var screenBody: some View {
         NavigationStack(path: $path) {
             postureLayout
+            // In the Duo's column the navigation bar is there only to hold the bell and gear
+            // (iOS stacks them in the column), with nothing of its own across the top: the
+            // page runs up under it so the brand row stays where it was.
+            .ignoresSafeArea(.container, edges: usesSideColumn ? .top : [])
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
             .ambientBackground(cover: backdrop)
             .scrollContentBackground(.hidden)
             // The brand row lives in the content, not the toolbar: on iOS 26 a custom view in a
             // toolbar item is clipped into a small glass circle, which showed only "B".
-            .toolbar(.hidden, for: .navigationBar)
+            .toolbar(usesSideColumn ? .visible : .hidden, for: .navigationBar)
+            .toolbar {
+                if usesSideColumn {
+                    TabRootToolbar(column: true, bell: { path.append(HomeRoute.notifications) },
+                                   settings: { showsSettings = true })
+                }
+            }
             .navigationDestination(for: ShelfEntry.self) { entry in
                 BookDetailView(api: api, entryId: entry.id)
             }
@@ -359,10 +371,12 @@ struct HomeView: View {
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { brandContentHeight = $0 }
             Spacer()
             // Your profile is the You tab, so there's no photo button here; the gear opens
-            // Settings, as on Library and Social.
-            HStack(spacing: 0) {
-                NotificationBell { path.append(HomeRoute.notifications) }
-                SettingsGearButton { showsSettings = true }
+            // Settings, as on Library and Social. In the Duo's column they're toolbar buttons.
+            if !usesSideColumn {
+                HStack(spacing: 0) {
+                    NotificationBell { path.append(HomeRoute.notifications) }
+                    SettingsGearButton { showsSettings = true }
+                }
             }
         }
         .frame(height: 42)
