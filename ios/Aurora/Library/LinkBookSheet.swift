@@ -118,11 +118,7 @@ struct LinkBookSheet: View {
             }
             .navigationTitle("Link to Book Worms")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Not now") { dismiss() }
-                }
-            }
+            .sheetCloseToolbarItem()
             .task { await loadShelf() }
             .task {
                 guard let comicName else { return }
@@ -130,6 +126,7 @@ struct LinkBookSheet: View {
                 await searchComics()
             }
         }
+        .sheetClose("Not now")
     }
 
     // MARK: - Comics

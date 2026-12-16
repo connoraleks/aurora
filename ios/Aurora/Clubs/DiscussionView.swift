@@ -467,8 +467,8 @@ private struct CommentComposer: View {
             .ambientBackground()
             .navigationTitle(parent == nil ? "New comment" : "Reply")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(posting ? "Posting…" : parent == nil ? "Post" : "Reply") { post() }
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || posting)
@@ -479,6 +479,7 @@ private struct CommentComposer: View {
                 focused = true
             }
         }
+        .sheetClose("Cancel")
     }
 
     private var minAnchor: Double { min(100, floor.rounded(.up)) }
@@ -543,8 +544,8 @@ private struct EditCommentSheet: View {
             .ambientBackground()
             .navigationTitle("Edit comment")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         saving = true
@@ -563,5 +564,6 @@ private struct EditCommentSheet: View {
                 }
             }
         }
+        .sheetClose("Cancel")
     }
 }

@@ -162,8 +162,8 @@ struct LogProgressSheet: View {
             .ambientBackground()
             .navigationTitle("Log progress")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save).disabled(isSaving)
                 }
@@ -182,6 +182,7 @@ struct LogProgressSheet: View {
                 Task { await readScreenshot(item) }
             }
         }
+        .sheetClose("Cancel")
         .presentationDetents([.large])
         .tallSheetOnPad()
     }

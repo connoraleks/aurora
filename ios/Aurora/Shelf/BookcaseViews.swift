@@ -741,8 +741,8 @@ struct ArrangeShelvesSheet: View {
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Arrange shelves")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         saving = true
@@ -758,6 +758,7 @@ struct ArrangeShelvesSheet: View {
             .onAppear { if order.isEmpty { order = collections } }
             .errorAlert($error)
         }
+        .sheetClose("Cancel")
         .presentationDetents([.medium, .large])
     }
 }
@@ -914,8 +915,8 @@ struct ShelfNameSheet: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(saving) }
             }
             .onAppear {
@@ -923,6 +924,7 @@ struct ShelfNameSheet: View {
                 description = initialDescription
             }
         }
+        .sheetClose("Cancel")
         .presentationDetents([.medium])
     }
 

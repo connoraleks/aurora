@@ -307,14 +307,15 @@ struct QuoteEditorSheet: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle(isNew ? "Save a quote" : "Edit quote")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isSaving ? "Saving…" : "Save", action: save).disabled(isSaving || isOver || cleaned.isEmpty)
                 }
             }
             .task { await loadChapters() }
         }
+        .sheetClose("Cancel")
         .presentationDetents([.large])
         .tallSheetOnPad()
     }
@@ -731,11 +732,10 @@ struct QuoteCardSheet: View {
             .ambientBackground()
             .navigationTitle("Share as picture")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .sheetCloseToolbarItem(placement: .confirmationAction)
             .task(id: Choice(shape: shapeName, look: lookName)) { await draw() }
         }
+        .sheetClose("Done")
         .presentationDetents([.large])
     }
 

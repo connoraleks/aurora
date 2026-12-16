@@ -409,8 +409,8 @@ struct SeriesFixSheet: View {
             }
             .navigationTitle("Series")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: submit).disabled(saving) }
             }
             .onAppear {
@@ -418,6 +418,7 @@ struct SeriesFixSheet: View {
                 number = placement?.position.map(seriesNumber) ?? ""
             }
         }
+        .sheetClose("Cancel")
         .presentationDetents([.medium, .large])
     }
 

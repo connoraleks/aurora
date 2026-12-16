@@ -276,8 +276,8 @@ private struct StartRoundSheet: View {
             .ambientBackground()
             .navigationTitle("Start a round")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") {
                         saving = true
@@ -296,6 +296,7 @@ private struct StartRoundSheet: View {
                 }
             }
         }
+        .sheetClose("Cancel")
     }
 }
 
@@ -461,8 +462,8 @@ private struct NewPollSheet: View {
             .ambientBackground()
             .navigationTitle("New poll")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
                         saving = true
@@ -481,6 +482,7 @@ private struct NewPollSheet: View {
                 }
             }
         }
+        .sheetClose("Cancel")
     }
 }
 

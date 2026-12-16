@@ -34,12 +34,13 @@ struct GenreFixSheet: View {
             }
             .navigationTitle("Genre")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(saving) }
             }
             .onAppear { picked = entry.genre.flatMap { Genres.known($0) ? $0 : nil } }
         }
+        .sheetClose("Cancel")
         .presentationDetents([.medium, .large])
     }
 

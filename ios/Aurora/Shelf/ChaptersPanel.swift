@@ -122,8 +122,9 @@ struct AudibleSearchSheet: View {
             }
             .navigationTitle("Audiobook chapters")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .sheetCloseToolbarItem()
         }
+        .sheetClose("Cancel")
     }
 
     private func details(_ r: AudibleEdition) -> String {
@@ -231,11 +232,12 @@ struct ChapterListEditor: View {
             }
             .navigationTitle("Chapter lists")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(saving ? "Saving…" : "Save", action: save).disabled(saving) }
             }
         }
+        .sheetClose("Done")
     }
 
     private func save() {

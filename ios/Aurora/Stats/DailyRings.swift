@@ -111,8 +111,8 @@ struct DailyRingsPanel: View {
                 }
                 .navigationTitle("Daily goal")
                 .navigationBarTitleDisplayMode(.inline)
+                .sheetCloseToolbarItem()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editing = false } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") {
                             Task {
@@ -124,6 +124,7 @@ struct DailyRingsPanel: View {
                     }
                 }
             }
+            .sheetClose("Cancel") { editing = false }
             .presentationDetents([.height(240)])
         }
     }

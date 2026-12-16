@@ -826,9 +826,7 @@ struct StorySoFarSheet: View {
             .navigationTitle("The Story So Far")
             .usageScreen("Story so far")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .sheetCloseToolbarItem(placement: .confirmationAction)
             .task {
                 guard !loaded else { return }
                 if let src = await source() { worker.refresh(src, eager: true) }
@@ -844,6 +842,7 @@ struct StorySoFarSheet: View {
                 Text("Recaps call the narrator by this name. Leave it empty if no one person tells the story.")
             }
         }
+        .sheetClose("Done")
     }
 
     /// Who the recaps take "I" to be, for a book told in the first person, with a way to

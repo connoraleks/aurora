@@ -34,9 +34,10 @@ extension View {
     }
 
     /// The bar button for the `sheetClose` around this sheet. Put it on the root view inside
-    /// the sheet's NavigationStack.
-    func sheetCloseToolbarItem() -> some View {
-        modifier(SheetCloseBarButton())
+    /// the sheet's NavigationStack. A sheet whose only button is Done keeps it on the right
+    /// with `placement: .confirmationAction`, as it was before.
+    func sheetCloseToolbarItem(placement: ToolbarItemPlacement = .cancellationAction) -> some View {
+        modifier(SheetCloseBarButton(placement: placement))
     }
 }
 
@@ -116,13 +117,14 @@ private struct SheetCloseColumn: ViewModifier {
 }
 
 private struct SheetCloseBarButton: ViewModifier {
+    let placement: ToolbarItemPlacement
     @Environment(\.sheetClose) private var close
 
     func body(content: Content) -> some View {
         if let close {
             content
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: placement) {
                         Button(close.title, action: close.action).disabled(close.disabled)
                     }
                 }

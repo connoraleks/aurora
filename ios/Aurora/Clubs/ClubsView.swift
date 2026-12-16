@@ -261,8 +261,9 @@ struct NewClubSheet: View {
             .ambientBackground()
             .navigationTitle("Start a club")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .sheetCloseToolbarItem()
         }
+        .sheetClose("Cancel")
     }
 
     private func create() {
@@ -329,10 +330,11 @@ struct JoinClubSheet: View {
             .navigationTitle("Join a club")
             .usageScreen("Join a club")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .sheetCloseToolbarItem()
             .task(id: code) { await check() }
             .onAppear { if input.isEmpty { input = initialInput } }
         }
+        .sheetClose("Cancel")
     }
 
     private func check() async {

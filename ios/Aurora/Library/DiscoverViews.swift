@@ -120,6 +120,8 @@ struct DiscoverSection: View {
                 markRead(item, rating: value)
             }
             .presentationDetents([.height(260)])
+            // Swiping down leaves without marking it read ("Skip" still marks it): show the grabber.
+            .presentationDragIndicator(.visible)
         }
         .errorAlert($error)
     }
@@ -719,6 +721,7 @@ struct DiscoverFilterSheet: View {
             }
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem(placement: .confirmationAction)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if genre != nil || length != nil {
@@ -728,11 +731,9 @@ struct DiscoverFilterSheet: View {
                         }
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
             }
         }
+        .sheetClose("Done")
         .presentationDetents([.medium, .large])
         .followsAppTheme()
     }
@@ -868,8 +869,8 @@ struct TastePickerView: View {
             }
             .navigationTitle("Tune your picks")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }.disabled(saving)
                 }
@@ -884,6 +885,7 @@ struct TastePickerView: View {
             .onAppear { taste = initial }
             .errorAlert($error)
         }
+        .sheetClose("Cancel")
     }
 
     private func genreChips(selected: [String], tint: Color, toggle: @escaping (String) -> Void) -> some View {

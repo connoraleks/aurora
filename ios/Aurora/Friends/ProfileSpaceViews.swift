@@ -325,8 +325,8 @@ struct CustomizePageSheet: View {
             .background(Theme.bg)
             .navigationTitle("Customize your page")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(saving ? "Saving\u{2026}" : "Save") { save() }
                         .disabled(!loaded || saving || settings == original)
@@ -348,6 +348,7 @@ struct CustomizePageSheet: View {
             }
             .errorAlert($error)
         }
+        .sheetClose("Cancel")
         .usageScreen("Customize page")
     }
 
@@ -579,7 +580,8 @@ struct LibraryBookPicker: View {
             .searchable(text: $query, prompt: "Search your library")
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .sheetCloseToolbarItem()
         }
+        .sheetClose("Cancel")
     }
 }

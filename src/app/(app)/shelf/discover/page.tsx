@@ -145,28 +145,30 @@ async function Toolbar({ filters }: { filters: DiscoverFilters }) {
       <Link href="/shelf/discover/tune" className={pillClass}>
         Tune your picks
       </Link>
-      <details className="relative ml-auto">
-        <summary
-          className="grid size-9 cursor-pointer list-none place-items-center rounded-full text-ink-faint hover:text-ink [&::-webkit-details-marker]:hidden"
-          aria-label="Where suggestions come from"
+      {/* A Popover, not a <details>: it closes on Escape or a tap anywhere else, like every other menu. */}
+      <div className="ml-auto">
+        <Popover
+          label={<InfoIcon />}
+          ariaLabel="Where suggestions come from"
+          buttonClassName="grid size-9 place-items-center rounded-full text-ink-faint hover:text-ink"
+          panelClassName="w-72"
         >
-          <InfoIcon />
-        </summary>
-        <p className="glass absolute top-full right-0 z-40 mt-2 w-72 rounded-2xl bg-surface-raised p-4 text-xs leading-relaxed text-ink-muted shadow-xl">
-          Ratings and popular books come from{" "}
-          <a href="https://openlibrary.org" className="underline hover:text-ink" target="_blank" rel="noreferrer">
-            Open Library
-          </a>
-          . Friends&apos; picks only include people whose library you can already see.{" "}
-          {settings.weekly_picks
-            ? "Picked for you is chosen by Claude from your library each week. You can switch it off in "
-            : "Picked for you is off. Turn it on in "}
-          <Link href="/settings#privacy" className="underline hover:text-ink">
-            Settings
-          </Link>
-          .
-        </p>
-      </details>
+          <p className="p-2.5 text-xs leading-relaxed text-ink-muted">
+            Ratings and popular books come from{" "}
+            <a href="https://openlibrary.org" className="underline hover:text-ink" target="_blank" rel="noreferrer">
+              Open Library
+            </a>
+            . Friends&apos; picks only include people whose library you can already see.{" "}
+            {settings.weekly_picks
+              ? "Picked for you is chosen by Claude from your library each week. You can switch it off in "
+              : "Picked for you is off. Turn it on in "}
+            <Link href="/settings#privacy" className="underline hover:text-ink">
+              Settings
+            </Link>
+            .
+          </p>
+        </Popover>
+      </div>
     </div>
   );
 }

@@ -241,10 +241,9 @@ struct ReportSheet: View {
             .ambientBackground()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(sent ? "Done" : "Cancel") { dismiss() } }
-            }
+            .sheetCloseToolbarItem()
         }
+        .sheetClose(sent ? "Done" : "Cancel")
         .presentationDetents([.large])
     }
 
