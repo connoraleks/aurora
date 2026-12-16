@@ -140,6 +140,7 @@ enum ShowcaseFixtures {
             var row = person(p.0)
             row["bio"] = p.0 == me ? "Mysteries on the train, fantasy before bed." : NSNull()
             row["favorite_genres"] = ["Fantasy", "Mystery"]
+            row["filter_profanity"] = false
             row["onboarded_at"] = ago(minutes: 60 * 24 * 200)
             return row
         }

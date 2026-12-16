@@ -235,13 +235,14 @@ struct GoalEditor: View {
             }
             .navigationTitle("Reading goal")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save(books) }.disabled(isSaving)
                 }
             }
         }
+        .sheetClose("Cancel")
         .presentationDetents([.medium])
     }
 
