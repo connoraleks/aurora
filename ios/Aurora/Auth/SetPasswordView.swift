@@ -49,12 +49,9 @@ struct SetPasswordView: View {
             }
             .padding(24)
             .ambientBackground()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(isOffer ? "Not now" : "Cancel") { dismiss() }
-                }
-            }
+            .sheetCloseToolbarItem()
         }
+        .sheetClose(isOffer ? "Not now" : "Cancel")
         .presentationDetents([.large])
         .onAppear { focused = true }
     }

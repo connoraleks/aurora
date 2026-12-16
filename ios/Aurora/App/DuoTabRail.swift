@@ -137,8 +137,9 @@ struct DuoTabRail: View {
     }
 }
 
-/// The system tab bar's glass on iOS 26 and later, a thin material before that.
-private struct RailGlass: ViewModifier {
+/// The system tab bar's glass on iOS 26 and later, a thin material before that (also the
+/// sheets' close button in the Duo's column, SheetClose.swift).
+struct RailGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content.glassEffect(.regular.interactive(), in: .capsule)

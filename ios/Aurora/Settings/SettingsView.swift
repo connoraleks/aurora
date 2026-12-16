@@ -81,14 +81,8 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .usageScreen("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
             .toolbar {
-                // Done keeps unsaved profile edits instead of dropping them.
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
-                        if profile != nil, profile != savedProfile { saveProfile(thenDismiss: true) } else { dismiss() }
-                    }
-                    .disabled(isSavingProfile)
-                }
                 // Other fields save themselves; Save is for a new username or a failed save.
                 if profile?.username != savedProfile?.username || (profileError != nil && profile != savedProfile) {
                     ToolbarItem(placement: .confirmationAction) {
@@ -119,6 +113,10 @@ struct SettingsView: View {
                 DeleteAccountSheet(api: api, username: savedProfile?.username ?? "")
             }
           }
+        }
+        // Done keeps unsaved profile edits instead of dropping them.
+        .sheetClose("Done", disabled: isSavingProfile) {
+            if profile != nil, profile != savedProfile { saveProfile(thenDismiss: true) } else { dismiss() }
         }
         .followsAppTheme()
     }
@@ -813,10 +811,9 @@ struct DeleteAccountSheet: View {
             }
             .navigationTitle("Delete account")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            }
+            .sheetCloseToolbarItem()
         }
+        .sheetClose("Cancel")
     }
 
     private func delete() {
