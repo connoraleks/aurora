@@ -260,7 +260,7 @@ struct HomeView: View {
                     brandBar
                     header
                     PushPromptCard()
-                    NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
+                    NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
                     ReadingNowStrip(rows: readingNow)
                     listeningNudge
                     thisWeek()
@@ -291,7 +291,7 @@ struct HomeView: View {
             brandBar
             header
             PushPromptCard()
-            NewForYouCard(open: openNotification) { path.append(HomeRoute.notifications) }
+            NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
             if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
             ReadingNowStrip(rows: readingNow)
             listeningNudge

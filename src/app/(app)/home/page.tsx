@@ -149,7 +149,7 @@ export default async function HomePage() {
         )}
       </header>
 
-      <NewForYou />
+      <NewForYou skipCheers={cheers.length > 0} />
 
       {lastWeek && podium(lastWeek.rows).length > 0 && (
         <Card>

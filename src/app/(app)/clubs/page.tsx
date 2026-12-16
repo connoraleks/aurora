@@ -128,7 +128,8 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
 
         <div className="min-w-0 flex-1">
           {clubs.length === 0 ? (
-            <EmptyState title="You're not in any clubs yet">Start one for your friends, or join with an invite someone sent you.</EmptyState>
+            // The header above already says how to start or join one, so this says what lands here.
+            <EmptyState title="You're not in any clubs yet">Clubs you start or join show up here, with each one&apos;s book and next meeting.</EmptyState>
           ) : (
             <ul className={clubs.length === 1 ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 min-[640px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"}>
               {clubs.map((club) => (

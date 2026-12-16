@@ -178,7 +178,8 @@ struct ClubsView: View {
         if clubs.isEmpty {
             if loaded {
                 BookPageCard(title: "You're not in any clubs yet") {
-                    Text("Start one for your friends, or join with an invite someone sent you.")
+                    // The header already says how to start or join one; this says what lands here.
+                    Text("Clubs you start or join show up here, with each one's book and next meeting.")
                         .font(.subheadline).foregroundStyle(Theme.inkMuted)
                 }
             } else {
