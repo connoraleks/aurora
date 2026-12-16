@@ -1,6 +1,14 @@
 "use server";
 
-import { codeSchema, emailSchema, hasPassword, lookUpSignInMethod, passwordSchema } from "@/domain/auth";
+import {
+  AUTH_MESSAGES,
+  authErrorMessage,
+  codeSchema,
+  emailSchema,
+  hasPassword,
+  lookUpSignInMethod,
+  passwordSchema,
+} from "@/domain/auth";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 // These run on the server so the session cookie is set by our response, not by page script.
@@ -8,14 +16,7 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 
 export type AuthResult = { ok: true; hasPassword: boolean } | { ok: false; error: string };
 
-const OFFLINE = "Couldn't reach Book Worms. Try again in a moment.";
 const LOOKUP_FAILED = "Couldn't check that email. Try again in a moment.";
-
-function failure(error: { status?: number; code?: string; message: string }, fallback: string): AuthResult {
-  if (error.status === 429) return { ok: false, error: "Too many attempts. Wait a minute and try again." };
-  if (!error.status) return { ok: false, error: OFFLINE };
-  return { ok: false, error: fallback };
-}
 
 export type ContinueResult = { ok: true; method: "password" | "code" } | { ok: false; error: string };
 
@@ -40,7 +41,7 @@ export async function sendCodeAction(email: string): Promise<AuthResult> {
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({ email: parsed.data, options: { shouldCreateUser: true } });
-  if (error) return failure(error, error.message);
+  if (error) return { ok: false, error: authErrorMessage(error, "send-code") };
   return { ok: true, hasPassword: false };
 }
 
@@ -51,7 +52,7 @@ export async function verifyCodeAction(email: string, code: string): Promise<Aut
   if (!parsedCode.success) return { ok: false, error: parsedCode.error.issues[0].message };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ email: parsedEmail.data, token: parsedCode.data, type: "email" });
-  if (error || !data.user) return failure(error ?? { message: "", status: 400 }, "That code didn't work. Check it, or send a new one.");
+  if (error || !data.user) return { ok: false, error: authErrorMessage(error ?? { status: 400 }, "verify-code") };
   return { ok: true, hasPassword: hasPassword(data.user.user_metadata) };
 }
 
@@ -61,9 +62,7 @@ export async function passwordSignInAction(email: string, password: string): Pro
   if (!password) return { ok: false, error: "Enter your password." };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: parsedEmail.data, password });
-  if (error) {
-    return failure(error, "That password isn't right. Try again, or email yourself a code.");
-  }
+  if (error) return { ok: false, error: authErrorMessage(error, "password") };
   return { ok: true, hasPassword: true };
 }
 
@@ -77,7 +76,9 @@ export async function setPasswordAction(password: string): Promise<AuthResult> {
   if (error) {
     if (error.code === "same_password") return { ok: true, hasPassword: true };
     if (error.code === "weak_password") return { ok: false, error: "Pick a less common password." };
-    return failure(error, error.message);
+    if (!error.status) return { ok: false, error: AUTH_MESSAGES.offline };
+    if (error.status === 429) return { ok: false, error: AUTH_MESSAGES.tooMany };
+    return { ok: false, error: error.status >= 500 ? AUTH_MESSAGES.serverDown : error.message };
   }
   return { ok: true, hasPassword: true };
 }

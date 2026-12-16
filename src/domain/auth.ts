@@ -55,3 +55,39 @@ export function parseAuthSettings(body: unknown): AuthProviders {
   const external = (body as { external?: Record<string, unknown> } | null)?.external ?? {};
   return { apple: external.apple === true, google: external.google === true };
 }
+
+/** What the sign-in form was doing when Supabase answered with an error. */
+export type AuthAction = "send-code" | "verify-code" | "password";
+
+/** Sign-in error wording. ios/Aurora/Auth/SignInErrors.swift says the same things. */
+export const AUTH_MESSAGES = {
+  offline: "Couldn't reach Book Worms. Try again in a moment.",
+  tooMany: "Too many tries. Wait a minute and try again.",
+  badEmail: "Enter a valid email address.",
+  emailNotSent: "We couldn't email your code just now. Try again in a few minutes.",
+  badCode: "That code didn't work. Check the latest email, or send a new one.",
+  badPassword: "That password isn't right. Try again, or email yourself a code.",
+  serverDown: "Something went wrong on our end. Try again in a moment.",
+} as const;
+
+/**
+ * Turns a Supabase auth error into words for the sign-in form. A tester once saw "Error sending
+ * magic link email" when the email service refused to send, and a mistyped address was shown as
+ * a bad code; this keeps the message about the step the person is on.
+ */
+export function authErrorMessage(
+  error: { status?: number; code?: string; message?: string },
+  action: AuthAction,
+): string {
+  const code = error.code ?? "";
+  const text = (error.message ?? "").toLowerCase();
+  if (!error.status) return AUTH_MESSAGES.offline;
+  if (error.status === 429 || code.startsWith("over_")) return AUTH_MESSAGES.tooMany;
+  if (code === "email_address_invalid" || (code === "validation_failed" && text.includes("email"))) {
+    return AUTH_MESSAGES.badEmail;
+  }
+  if (error.status >= 500) return action === "send-code" ? AUTH_MESSAGES.emailNotSent : AUTH_MESSAGES.serverDown;
+  if (action === "verify-code") return AUTH_MESSAGES.badCode;
+  if (action === "password") return AUTH_MESSAGES.badPassword;
+  return AUTH_MESSAGES.serverDown;
+}
