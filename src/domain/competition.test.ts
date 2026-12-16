@@ -4,6 +4,7 @@ import {
   duelScore,
   duelTitle,
   leagueDetail,
+  leagueRowText,
   ordinal,
   podium,
   questFraction,
@@ -53,6 +54,39 @@ describe("league", () => {
 
   it("writes ordinals", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
+  });
+});
+
+describe("the League row on Friends", () => {
+  const base = { joined: true, mine: { rank: 2, points: 1340 }, players: 5, duelInvites: 0, duelsRunning: 0 };
+
+  it("gives your place and points", () => {
+    expect(leagueRowText(base)).toEqual({ title: "League · 2nd of 5 this week", detail: "1,340 points · Challenge a friend to a duel", answer: false });
+    expect(leagueRowText({ ...base, duelsRunning: 1 }).detail).toBe("1,340 points · 1 duel running");
+    expect(leagueRowText({ ...base, mine: { rank: 1, points: 1 }, duelsRunning: 2 }).detail).toBe("1 point · 2 duels running");
+  });
+
+  it("asks for an answer when a friend has challenged you", () => {
+    expect(leagueRowText({ ...base, duelInvites: 1, duelsRunning: 3 })).toEqual({
+      title: "League · 2nd of 5 this week",
+      detail: "1,340 points · A friend challenged you to a duel",
+      answer: true,
+    });
+    expect(leagueRowText({ ...base, duelInvites: 2 }).detail).toBe("1,340 points · 2 friends challenged you to a duel");
+  });
+
+  it("shows points alone when no friends have joined", () => {
+    expect(leagueRowText({ ...base, players: 1 })).toEqual({ title: "League · 1,340 points this week", detail: "No friends in the league yet", answer: false });
+    expect(leagueRowText({ ...base, mine: null, players: 0 }).title).toBe("League · 0 points this week");
+  });
+
+  it("invites you in before you join", () => {
+    expect(leagueRowText({ ...base, joined: false, mine: null })).toEqual({
+      title: "League and duels",
+      detail: "Join the weekly league, scored in pages read",
+      answer: false,
+    });
+    expect(leagueRowText({ ...base, joined: false, mine: null, duelInvites: 1 }).detail).toBe("A friend challenged you to a duel");
   });
 });
 
