@@ -28,8 +28,8 @@ export function FriendsBar({ friends, statuses }: { friends: PersonSummary[]; st
           </Link>
         )}
       </div>
-      {/* One row to swipe on a phone; beside the timeline on a wide screen it wraps instead, so "Add" is never off the edge. */}
-      <ul className="-mx-2 flex gap-1.5 overflow-x-auto px-2 pt-2 pb-1 lg:flex-wrap lg:overflow-visible">
+      {/* One row to swipe on a phone; beside the timeline on a wide screen it is rows of six, so "Add" is never off the edge. */}
+      <ul className="-mx-2 flex gap-1.5 overflow-x-auto px-2 pt-2 pb-1 lg:grid lg:grid-cols-6 lg:gap-x-0 lg:gap-y-2 lg:overflow-visible">
         {friends.map((p) => {
           const status = statusOf(statuses, p.id);
           const caption = chipCaption(status);
@@ -37,7 +37,7 @@ export function FriendsBar({ friends, statuses }: { friends: PersonSummary[]; st
             <li key={p.id} className="shrink-0">
               <Link
                 href={`/people/${p.username}`}
-                className="flex w-16 flex-col items-center gap-1 rounded-2xl py-1 text-center hover:bg-surface-sunken"
+                className="flex w-16 flex-col items-center gap-1 rounded-2xl py-1 text-center hover:bg-surface-sunken lg:w-full"
               >
                 <span className="relative inline-flex">
                   <PresenceAvatar name={p.display_name} src={p.avatar_url} size="lg" reading={status.reading != null} />
@@ -59,7 +59,7 @@ export function FriendsBar({ friends, statuses }: { friends: PersonSummary[]; st
           <Link
             href="/friends/people"
             aria-label="Add a friend"
-            className="group flex w-16 flex-col items-center gap-1 rounded-2xl py-1 text-center"
+            className="group flex w-16 flex-col items-center gap-1 rounded-2xl py-1 text-center lg:w-full"
           >
             <span className="flex size-14 items-center justify-center rounded-full border border-dashed border-line-strong text-ink-muted group-hover:border-ink-muted group-hover:text-ink">
               <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
