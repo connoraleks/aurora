@@ -119,7 +119,8 @@ struct FriendStatusRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let line = status.line()
+        // No-break spaces keep "· 2h" on the line with the last word of the title.
+        let line = status.line()?.replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}")
         let reading = status.reading != nil
         let ax = typeSize.isAccessibilitySize
         HStack(spacing: 12) {
