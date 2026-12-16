@@ -152,15 +152,24 @@ struct BookCoverScreen: View {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fills = fill }
                 }
         )
-        // Swiping the cover aside opens the book here, like turning it over.
+        // Swiping the cover aside opens the book here, like turning it over; swiping it down
+        // puts the book away, as it does for any full-screen cover.
         .gesture(
             DragGesture(minimumDistance: 30).onEnded { value in
-                if value.translation.width < -60, abs(value.translation.height) < 80 { onReadHere() }
+                let (dx, dy) = (value.translation.width, value.translation.height)
+                if dx < -60, abs(dy) < 80 {
+                    onReadHere()
+                } else if dy > 120, abs(dx) < 80 {
+                    onClose()
+                }
             }
         )
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Read here", onReadHere)
+        .accessibilityAction(named: "Close book", onClose)
+        // Show the controls for a moment, so the way out is there to find.
+        .onAppear { setDetails(true) }
         .onDisappear { hideTask?.cancel() }
     }
 
@@ -190,13 +199,16 @@ struct BookCoverScreen: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.success)
             }
+            if sittingText == nil {
+                Label("Unfold to read", systemImage: "book")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
             HStack(spacing: 10) {
                 if sittingText == nil {
-                    Label("Unfold to read", systemImage: "book")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                    Spacer(minLength: 0)
+                    Button("Close", action: onClose)
+                        .buttonStyle(.pillSecondary)
                     Button("Read here", action: onReadHere)
                         .buttonStyle(.pillSecondary)
                 } else {
