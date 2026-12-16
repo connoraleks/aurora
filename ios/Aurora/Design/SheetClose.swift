@@ -169,8 +169,7 @@ enum SheetCloseLook {
 }
 
 /// The close button in the Duo's side column: the bar's Done/Cancel moved within reach,
-/// drawn like it (gold on a glass pill). Also the way out of the reader's folded cover
-/// screen (BookCoverScreen).
+/// drawn like it (gold on a glass pill).
 struct SheetCloseCapsule: View {
     let title: String
     let disabled: Bool

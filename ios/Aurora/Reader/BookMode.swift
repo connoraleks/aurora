@@ -139,16 +139,18 @@ struct BookCoverScreen: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        // Always a way out: Close at the foot of the Duo's side column, where every sheet's
-        // Close sits (SheetClose), without first tapping for the details.
+        // Always a way out, as in Apple Books on the Duo: a round X just under the status
+        // items in the side column, with the cover/page switch below it, at the same spots
+        // as the reader's own close and closed-book buttons (ReaderView.sideRail).
         .overlay {
             if hasColumn {
-                ZStack(alignment: .bottomTrailing) {
-                    Color.clear.allowsHitTesting(false)
-                    SheetCloseCapsule(title: "Close", disabled: false, action: onClose)
-                        .frame(width: insets.trailing)
-                        .padding(.bottom, SheetCloseLayout.bottomPadding(insets: insets))
+                VStack(spacing: 11) {
+                    ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
+                    ReaderBarButton(systemImage: "book.pages", label: "Open to your page", size: 48, action: onReadHere)
                 }
+                .padding(.top, 246)
+                .padding(.trailing, 24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .ignoresSafeArea()
             }
         }
@@ -194,7 +196,7 @@ struct BookCoverScreen: View {
         .onDisappear { hideTask?.cancel() }
     }
 
-    /// The folded Duo's side column, which gets the Close capsule.
+    /// The folded Duo's side column, which gets the close and cover/page buttons.
     private var hasColumn: Bool { SheetCloseLayout.showsColumnButton(insets: insets) }
 
     /// Shows the details, and hides them again after a few seconds (not with VoiceOver).
@@ -224,7 +226,13 @@ struct BookCoverScreen: View {
                     .foregroundStyle(Theme.success)
             }
             HStack(spacing: 10) {
-                if sittingText == nil {
+                if hasColumn {
+                    // The side column has close and open; one of each, not two.
+                    Label("Unfold to read", systemImage: "book")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                } else if sittingText == nil {
                     Label("Unfold to read", systemImage: "book")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -232,11 +240,8 @@ struct BookCoverScreen: View {
                     Spacer(minLength: 0)
                     Button("Read here", action: onReadHere)
                         .buttonStyle(.pillSecondary)
-                    // Without the side column's Close (VoiceOver finds it here too).
-                    if !hasColumn {
-                        Button("Close", action: onClose)
-                            .buttonStyle(.pillSecondary)
-                    }
+                    Button("Close", action: onClose)
+                        .buttonStyle(.pillSecondary)
                 } else {
                     Button("Keep reading here", action: onReadHere)
                         .buttonStyle(.pillSecondary)
