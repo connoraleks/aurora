@@ -67,11 +67,13 @@ struct MainTabView: View {
         .environment(shelf)
         .environment(notifications)
         // Notifications: the list and badges, this phone's push token, taps on a push.
-        .task {
-            await push.attach(api: api)
-            await notifications.loadProfanitySetting()
-            await notifications.refresh()
-        }
+        // Three tasks that run side by side: the badges used to wait for push setup (iOS's
+        // notification settings, then a time-zone save) and the profanity setting, and on
+        // a fresh install showed ~35 s late. The filter applies when rows draw and starts on,
+        // so the list can load before it.
+        .task { await notifications.refresh() }
+        .task { await notifications.loadProfanitySetting() }
+        .task { await push.attach(api: api) }
         .onChange(of: push.received) { _, _ in Task { await notifications.refresh() } }
         // Just finished a book: let the sheet close, then let iOS decide whether to ask for a rating.
         .onChange(of: reviewPrompt.askCount) { _, _ in
