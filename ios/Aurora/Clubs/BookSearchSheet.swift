@@ -48,6 +48,11 @@ struct BookSearchSheet: View {
     @State private var seriesHasMore = false
     @State private var loadingSeries = false
     @State private var pickedComic: ComicIssue?
+    // Adding a whole series in one step.
+    @State private var addingSeries = false
+    @State private var seriesWithDate = false
+    @State private var seriesDay = Date()
+    @State private var seriesNotice: String?
 
     enum Mode: String { case books, comics }
 
@@ -208,6 +213,7 @@ struct BookSearchSheet: View {
                 Spacer()
                 Text(series.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
             }
+            if case .shelf = purpose, seriesIssues.count > 1 { wholeSeries(series) }
             if !seriesIssues.isEmpty { issueRows(seriesIssues) }
             if loadingSeries { ProgressView().frame(maxWidth: .infinity) }
             if seriesHasMore && !loadingSeries {
@@ -215,9 +221,59 @@ struct BookSearchSheet: View {
                     .buttonStyle(.pillSecondary)
             }
             if case .shelf = purpose, !seriesIssues.isEmpty {
-                Text("Caught up on a run already? Add the latest issue you read, then use \u{201C}Mark earlier issues read\u{201D} on its page.")
+                Text("Only read part of it? Add the last issue you read, then use \u{201C}Mark earlier issues read\u{201D} on its page.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
+        }
+    }
+
+    /// The whole run in one step, for someone who has read it (or means to): every issue goes
+    /// in as read, or on Want to read, instead of adding them one at a time.
+    private func wholeSeries(_ series: ComicSeries) -> some View {
+        let count: Int? = seriesHasMore ? series.issueCount : seriesIssues.count
+        let all = count.map { "All \($0) \(series.unitPlural)" } ?? "Every one"
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Add the whole series").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+            Text("\(all) in one step. Ones already in your library stay as they are.")
+                .font(.footnote).foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            Toggle("Finished on a date", isOn: $seriesWithDate.animation()).font(.subheadline).tint(Theme.accent)
+            if seriesWithDate {
+                DatePicker("Finished on", selection: $seriesDay, in: ...Date(), displayedComponents: .date)
+                    .font(.subheadline)
+            }
+            Button(addingSeries ? "Adding…" : "I've read them all") { addWholeSeries(series, status: .finished) }
+                .buttonStyle(.pillWide)
+                .disabled(addingSeries)
+            Button("Want to read them all") { addWholeSeries(series, status: .wantToRead) }
+                .buttonStyle(.pillSecondaryWide)
+                .disabled(addingSeries)
+            if let seriesNotice {
+                Label(seriesNotice, systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(Theme.ink)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel(padding: 14)
+    }
+
+    private func addWholeSeries(_ series: ComicSeries, status: SeriesAddStatus) {
+        addingSeries = true
+        comicError = nil
+        seriesNotice = nil
+        let day = seriesWithDate ? FinishDateSheet.localDay.string(from: seriesDay) : nil
+        Task {
+            do {
+                let added = try await api.addComicSeries(series, status: status, finishedOn: day)
+                await onDone()
+                seriesNotice = status.message(added: added, kind: series.kind)
+                Haptics.success()
+                // Say what happened before closing, so it isn't silent.
+                try? await Task.sleep(for: .seconds(1.6))
+                dismiss()
+            } catch {
+                comicError = (error as? SocialError)?.errorDescription ?? "Couldn't add that series. Try again."
+            }
+            addingSeries = false
         }
     }
 
@@ -235,6 +291,7 @@ struct BookSearchSheet: View {
     private func open(_ series: ComicSeries) {
         openSeries = series
         seriesIssues = []
+        seriesNotice = nil
         Task { await loadSeries(series, page: 1) }
     }
 

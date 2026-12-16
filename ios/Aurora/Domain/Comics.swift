@@ -58,9 +58,28 @@ struct ComicSeries: Codable, Hashable, Identifiable {
         var parts: [String] = []
         if let publisher { parts.append(publisher) }
         if let yearBegan { parts.append(yearEnd.map { "\(yearBegan)–\($0)" } ?? "\(yearBegan)–") }
-        if let issueCount { parts.append("\(issueCount) \(kind == .issue ? "issues" : "volumes")") }
+        if let issueCount { parts.append("\(issueCount) \(kind == .issue ? "issue" : "volume")\(issueCount == 1 ? "" : "s")") }
         if let seriesType { parts.append(seriesType) }
         return parts.joined(separator: " · ")
+    }
+
+    /// "issues" or "volumes", for the whole-series card.
+    var unitPlural: String { kind == .issue ? "issues" : "volumes" }
+}
+
+/// What adding a whole series does: mark its issues read, or put them on Want to read.
+/// Mirrors SERIES_ADD_STATUSES in src/domain/comics.ts.
+enum SeriesAddStatus: String {
+    case finished
+    case wantToRead = "want_to_read"
+
+    /// The sentence a reader sees after adding a series (seriesAddedMessage on the website).
+    func message(added: Int, kind: ComicKind) -> String {
+        let noun = kind == .issue ? (added == 1 ? "issue" : "issues") : (added == 1 ? "volume" : "volumes")
+        if added == 0 {
+            return self == .finished ? "You'd already read all of these." : "These are all in your library already."
+        }
+        return self == .finished ? "Marked \(added) \(noun) read." : "Added \(added) \(noun) to Want to read."
     }
 }
 

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { issuesThrough, type ComicIssue, type ComicSeries } from "@/domain/comics";
+import { issuesThrough, type ComicIssue, type ComicSeries, type SeriesAddStatus } from "@/domain/comics";
 import { allSeriesIssues, comicIssue } from "@/lib/metron";
 
 /** Save a Metron issue in the shared catalog (de-duplicated by its Metron id); its book id. */
@@ -45,6 +45,41 @@ export async function addComicIssue(
 }
 
 /**
+ * Add a run to the reader's library in one step: every issue of the series (or every issue
+ * numbered up to `through`) goes on the shelf, as read (on `finishedOn`, or no date) or as
+ * Want to read. Issues already on the shelf stay as they are. `added` counts the issues that
+ * changed; `issues` how many the series had.
+ */
+export async function addSeries(
+  supabase: SupabaseClient,
+  series: Pick<ComicSeries, "metronSeriesId" | "name" | "kind">,
+  options: { through: number | null; status: SeriesAddStatus; finishedOn: string | null },
+): Promise<{ added: number; issues: number }> {
+  const all = await allSeriesIssues(series);
+  const issues = options.through == null ? all : issuesThrough(all, options.through);
+  const ids: string[] = [];
+  for (let i = 0; i < issues.length; i += 20) {
+    const saved = await Promise.all(issues.slice(i, i + 20).map((issue) => saveComicIssue(supabase, issue)));
+    ids.push(...saved.filter((id): id is string => !!id));
+  }
+  if (ids.length === 0) return { added: 0, issues: 0 };
+  if (options.status === "want_to_read") {
+    const { data, error } = await supabase
+      .from("user_books")
+      .upsert(
+        ids.map((book_id) => ({ book_id, status: "want_to_read" as const })),
+        { onConflict: "user_id,book_id", ignoreDuplicates: true },
+      )
+      .select("id");
+    if (error) throw error;
+    return { added: data?.length ?? 0, issues: ids.length };
+  }
+  const { data, error } = await supabase.rpc("mark_books_read", { p_books: ids, p_finished_on: options.finishedOn });
+  if (error) throw error;
+  return { added: (data as number) ?? 0, issues: ids.length };
+}
+
+/**
  * Catch up on a run: every issue of the series numbered up to `through` goes on the
  * reader's shelf as read (on `finishedOn`, or no date). Issues already read stay as they are.
  */
@@ -54,14 +89,7 @@ export async function catchUpSeries(
   through: number,
   finishedOn: string | null,
 ): Promise<{ marked: number; issues: number }> {
-  const issues = issuesThrough(await allSeriesIssues(series), through);
-  const ids: string[] = [];
-  for (let i = 0; i < issues.length; i += 20) {
-    const saved = await Promise.all(issues.slice(i, i + 20).map((issue) => saveComicIssue(supabase, issue)));
-    ids.push(...saved.filter((id): id is string => !!id));
-  }
-  if (ids.length === 0) return { marked: 0, issues: 0 };
-  const { data, error } = await supabase.rpc("mark_books_read", { p_books: ids, p_finished_on: finishedOn });
-  if (error) throw error;
-  return { marked: (data as number) ?? 0, issues: ids.length };
+  const { added, issues } = await addSeries(supabase, series, { through, status: "finished", finishedOn });
+  return { marked: added, issues };
 }
+

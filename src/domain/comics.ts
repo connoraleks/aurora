@@ -262,3 +262,47 @@ function parseIssue(
 export function issuesThrough(issues: readonly ComicIssue[], through: number): ComicIssue[] {
   return issues.filter((i) => i.position != null && i.position <= through);
 }
+
+const searchKey = (text: string): string =>
+  text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/^the /, "")
+    .trim();
+
+/** A one-shot: a single special, not a run to read. */
+export function isOneShot(series: Pick<ComicSeries, "seriesType" | "issueCount">): boolean {
+  return /one[\s-]?shot/i.test(series.seriesType ?? "") || series.issueCount === 1;
+}
+
+/**
+ * Series in the order a reader is most likely to want them: the run named exactly what they
+ * typed first ("World War Hulk (2007)" for "world war hulk"), then names that start with it,
+ * then names that only contain it, with one-shots after the runs at each step. Ties keep
+ * Metron's order (alphabetical), so the list stays predictable.
+ */
+export function rankComicSeries<T extends Pick<ComicSeries, "name" | "seriesType" | "issueCount">>(series: readonly T[], query: string): T[] {
+  const q = searchKey(query);
+  const score = (s: T): number => {
+    const title = searchKey(seriesTitle(s.name));
+    const match = !q ? 0 : title === q ? 0 : title.startsWith(q) ? 1 : title.includes(q) ? 2 : 3;
+    return match * 2 + (isOneShot(s) ? 1 : 0);
+  };
+  return series
+    .map((s, i) => ({ s, i, k: score(s) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((x) => x.s);
+}
+
+/** What adding a whole series does: mark its issues read, or put them on Want to read. */
+export const SERIES_ADD_STATUSES = ["finished", "want_to_read"] as const;
+export type SeriesAddStatus = (typeof SERIES_ADD_STATUSES)[number];
+
+/** The sentence a reader sees after adding a series. */
+export function seriesAddedMessage(added: number, status: SeriesAddStatus, kind: ComicKind): string {
+  const noun = kind === "issue" ? (added === 1 ? "issue" : "issues") : added === 1 ? "volume" : "volumes";
+  if (added === 0) return status === "finished" ? "You'd already read all of these." : "These are all in your library already.";
+  return status === "finished" ? `Marked ${added} ${noun} read.` : `Added ${added} ${noun} to Want to read.`;
+}

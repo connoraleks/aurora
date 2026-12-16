@@ -10,6 +10,8 @@ import {
   parseMetronIssue,
   parseMetronIssueList,
   parseMetronSeriesList,
+  rankComicSeries,
+  seriesAddedMessage,
   seriesTitle,
 } from "./comics";
 
@@ -130,5 +132,48 @@ describe("Metron", () => {
       isbn13: "9781607066019",
       kind: "issue",
     });
+  });
+});
+
+describe("rankComicSeries", () => {
+  const s = (name: string, seriesType: string, issueCount: number) => ({ name, seriesType, issueCount });
+  // Metron's answer for "world war hulk", alphabetical.
+  const found = [
+    s("Marvel Spotlight: World War Hulk (2007)", "One-Shot", 1),
+    s("What If? World War Hulk (2010)", "One-Shot", 1),
+    s("World War Hulk (2007)", "Limited Series", 5),
+    s("World War Hulk Aftersmash: Damage Control (2008)", "Limited Series", 3),
+    s("World War Hulk Prologue: World Breaker (2007)", "One-Shot", 1),
+    s("World War Hulks (2010)", "Limited Series", 2),
+  ];
+
+  it("puts the run named exactly what was typed first", () => {
+    expect(rankComicSeries(found, "world war hulk").map((x) => x.name)).toEqual([
+      "World War Hulk (2007)",
+      "World War Hulk Aftersmash: Damage Control (2008)",
+      "World War Hulks (2010)",
+      "World War Hulk Prologue: World Breaker (2007)",
+      "Marvel Spotlight: World War Hulk (2007)",
+      "What If? World War Hulk (2010)",
+    ]);
+  });
+
+  it("ignores case, punctuation and a leading The", () => {
+    const list = [s("Amazing Spider-Man: Renew Your Vows (2015)", "Limited Series", 5), s("The Amazing Spider-Man (1963)", "Ongoing Series", 441)];
+    expect(rankComicSeries(list, "amazing spider man")[0].name).toBe("The Amazing Spider-Man (1963)");
+  });
+
+  it("keeps Metron's order when nothing stands out", () => {
+    const list = [s("Batman (2016)", "Ongoing Series", 150), s("Batman (2011)", "Ongoing Series", 52)];
+    expect(rankComicSeries(list, "batman").map((x) => x.name)).toEqual(["Batman (2016)", "Batman (2011)"]);
+  });
+});
+
+describe("seriesAddedMessage", () => {
+  it("says what changed", () => {
+    expect(seriesAddedMessage(5, "finished", "issue")).toBe("Marked 5 issues read.");
+    expect(seriesAddedMessage(1, "want_to_read", "collected")).toBe("Added 1 volume to Want to read.");
+    expect(seriesAddedMessage(0, "finished", "issue")).toBe("You'd already read all of these.");
+    expect(seriesAddedMessage(0, "want_to_read", "issue")).toBe("These are all in your library already.");
   });
 });

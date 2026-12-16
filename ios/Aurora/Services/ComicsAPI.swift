@@ -83,6 +83,30 @@ extension AuroraAPI {
         return marked
     }
 
+    /// Adds a whole series in one step: every issue as read (on `finishedOn`, or no date) or on
+    /// Want to read. Issues already in the library stay as they are. Returns how many changed.
+    func addComicSeries(_ series: ComicSeries, status: SeriesAddStatus, finishedOn day: String?) async throws -> Int {
+        struct Request: Encodable {
+            let metronSeriesId: String
+            let seriesName: String
+            let kind: String
+            let status: String
+            let finishedOn: String?
+        }
+        struct Body: Decodable { let marked: Int }
+        let payload = try JSONEncoder().encode(Request(
+            metronSeriesId: series.metronSeriesId,
+            seriesName: series.name,
+            kind: series.kind.rawValue,
+            status: status.rawValue,
+            finishedOn: status == .finished ? day : nil
+        ))
+        let added = try JSONDecoder().decode(Body.self, from: try await comicsRequest("api/v1/comics/catch-up", body: payload)).marked
+        // One signal for the series, however many issues it added (like the website).
+        if added > 0 { UsageStats.bookAdded(status: status.rawValue, via: .series, comic: true) }
+        return added
+    }
+
     /// A catalog book's comic details, or nil for a prose book (or before the comics migration).
     func comicDetails(bookId: UUID) async throws -> BookComic? {
         async let rows = comicRows(bookId: bookId)
