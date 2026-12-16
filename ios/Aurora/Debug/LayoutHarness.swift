@@ -13,6 +13,10 @@ import SwiftUI
 ///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
 ///            (one big day, two small ones, nothing today, behind on a yearly goal)
 ///   comic:   opens a comic and steps through it by itself (ComicHarness.swift)
+///   bookcover: the reader's folded cover screen (book mode) with its Close; add
+///            -bookCoverClosed for the "folded mid-read" version
+///   sheetclose: a long settings-like sheet with `sheetClose("Done")`, scrolled down after 2s,
+///            to check where its Done sits (side column on a folded Duo, top bar elsewhere)
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -46,6 +50,21 @@ struct LayoutHarnessView: View {
             WeekHarness()
         } else if mode == "comic" {
             ComicHarnessView()
+        } else if mode == "bookcover" {
+            BookCoverScreen(
+                title: "The Name of the Wind", author: "Patrick Rothfuss", cover: nil,
+                place: "Chapter 14 · page 212 of 662 · 32%", percent: 32,
+                sittingText: ProcessInfo.processInfo.arguments.contains("-bookCoverClosed") ? "Saved · 18 pages in 25 min" : nil,
+                onReadHere: { print("[bookcover] read here") },
+                onClose: { print("[bookcover] close") }
+            )
+        } else if mode == "sheetclose" {
+            Color.black.ignoresSafeArea()
+                .task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    showsAccount = true
+                }
+                .sheet(isPresented: $showsAccount) { SheetCloseHarness() }
         } else {
             sheetHarness
         }
@@ -60,6 +79,36 @@ struct LayoutHarnessView: View {
             .sheet(isPresented: $showsAccount) {
                 if mode == "account" { HarnessProfileSheet() } else { HarnessAccountSheet(mode: mode) }
             }
+    }
+}
+
+/// A settings-like sheet on `sheetClose`, scrolled to its foot after 2s.
+private struct SheetCloseHarness: View {
+    @State private var on = true
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                Form {
+                    ForEach(0..<8) { section in
+                        Section("Section \(section + 1)") {
+                            Toggle("A setting", isOn: $on)
+                            Text("Another row")
+                            Text("And one more")
+                        }
+                        .id(section)
+                    }
+                }
+                .task {
+                    try? await Task.sleep(for: .seconds(2))
+                    withAnimation { proxy.scrollTo(7, anchor: .bottom) }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
+        }
+        .sheetClose("Done") { print("[sheetclose] done") }
     }
 }
 

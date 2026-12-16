@@ -18,8 +18,9 @@ import SwiftUI
 ///   same title, so ordinary iPhones and VoiceOver see what they saw before. On iOS 27 it
 ///   also stops the bar from minimizing on scroll, so the button doesn't scroll away.
 /// - On a folded Duo a sheet covers the status column down the right edge, so `sheetClose`
-///   also draws a close capsule at the foot of that column, where the tab rail's lowest tab
-///   sits and the thumb already is. Nothing changes where the sheet has no column of its
+///   moves the button there instead: the same title in gold on a glass pill, at the foot of
+///   the column, where the tab rail's lowest tab sits and the thumb already is. The top bar
+///   then leaves it out, so there is one Done, not two. Nothing changes where the sheet has no column of its
 ///   own: other iPhones, iPad, the Duo unfolded upright, and the Duo unfolded sideways or
 ///   half open (there iOS shows the sheet as a card that stops short of the column).
 /// - The action defaults to `dismiss`. Pass one when closing does more (Settings saves
@@ -46,6 +47,8 @@ struct SheetCloseConfiguration {
     var title: String
     var disabled: Bool
     var action: () -> Void
+    /// The close is in the Duo's side column, so the bar leaves it out (one Done, not two).
+    var inColumn = false
 }
 
 private struct SheetCloseKey: EnvironmentKey {
@@ -89,9 +92,14 @@ private struct SheetCloseColumn: ViewModifier {
 
     private var close: () -> Void { action ?? { dismiss() } }
 
+    private var showsColumn: Bool {
+        SheetCloseLayout.showsColumnButton(insets: insets)
+            && height + insets.top + insets.bottom >= SheetCloseLayout.minimumSheetHeight
+    }
+
     func body(content: Content) -> some View {
         content
-            .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close))
+            .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close, inColumn: showsColumn))
             .onGeometryChange(for: [CGFloat].self) { proxy in
                 let i = proxy.safeAreaInsets
                 return [i.top, i.leading, i.bottom, i.trailing, proxy.size.height]
@@ -103,8 +111,7 @@ private struct SheetCloseColumn: ViewModifier {
             .overlay {
                 ZStack(alignment: .bottomTrailing) {
                     Color.clear.allowsHitTesting(false)
-                    if SheetCloseLayout.showsColumnButton(insets: insets),
-                       height + insets.top + insets.bottom >= SheetCloseLayout.minimumSheetHeight {
+                    if showsColumn {
                         SheetCloseCapsule(title: title, disabled: disabled, action: close)
                             // Centred in the column, at the tab rail's height.
                             .frame(width: insets.trailing)
@@ -124,8 +131,11 @@ private struct SheetCloseBarButton: ViewModifier {
         if let close {
             content
                 .toolbar {
-                    ToolbarItem(placement: placement) {
-                        Button(close.title, action: close.action).disabled(close.disabled)
+                    // On the folded Duo the side column has it, within reach (Connor, 2026-12-16).
+                    if !close.inColumn {
+                        ToolbarItem(placement: placement) {
+                            Button(close.title, action: close.action).disabled(close.disabled)
+                        }
                     }
                 }
                 .keepsSheetBarOnScroll()
@@ -147,37 +157,56 @@ private extension View {
     }
 }
 
-/// The close button in the Duo's side column, drawn like the tab rail (DuoTabRail, slim).
-private struct SheetCloseCapsule: View {
+/// How the side-column close looks. Connor (2026-12-16) found the first one, an X over a
+/// small "Done" in a round pill, out of place; `.word` matches the top bar's Done/Cancel.
+enum SheetCloseLook {
+    /// The title in gold, like the bar button it replaces.
+    case word
+    /// A gold chevron: down (the sheet slides away) or back.
+    case arrowDown, arrowBack
+
+    static let current: SheetCloseLook = .word
+}
+
+/// The close button in the Duo's side column: the bar's Done/Cancel moved within reach,
+/// drawn like it (gold on a glass pill).
+struct SheetCloseCapsule: View {
     let title: String
     let disabled: Bool
     let action: () -> Void
+    var look: SheetCloseLook = .current
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 2) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 19, weight: .medium))
-                    .frame(height: 22)
-                Text(title)
-                    .font(.system(size: 10, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(Theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .contentShape(Capsule())
+            label
+                .foregroundStyle(Theme.accent)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(disabled)
         .opacity(disabled ? 0.4 : 1)
-        .padding(4)
-        .frame(width: 60)
         .modifier(RailGlass())
+        .padding(.horizontal, 6)
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityLabel(title)
         .accessibilityShowsLargeContentViewer {
             Label(title, systemImage: "xmark")
+        }
+    }
+
+    @ViewBuilder private var label: some View {
+        switch look {
+        case .word:
+            Text(title)
+                .font(.body.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        case .arrowDown:
+            Image(systemName: "chevron.down").font(.system(size: 20, weight: .semibold))
+        case .arrowBack:
+            Image(systemName: "chevron.backward").font(.system(size: 20, weight: .semibold))
         }
     }
 }

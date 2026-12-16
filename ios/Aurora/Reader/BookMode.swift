@@ -123,10 +123,15 @@ struct BookCoverScreen: View {
     /// The pinch in progress: the cover follows the fingers, then settles on whole or filled.
     @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.35, dampingFraction: 0.85)))
     private var pinch: CGFloat = 1
+    /// The screen's safe areas: folded, the Duo's status column is the trailing one.
+    @State private var insets = EdgeInsets()
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            FullBookCover(title: title, author: author, image: cover, fills: fills, liveScale: pinch)
+            FullBookCover(
+                title: title, author: author, image: cover, fills: fills, liveScale: pinch,
+                titleTrailingInset: hasColumn ? insets.trailing : 0
+            )
                 .ignoresSafeArea()
                 .accessibilityLabel(author.map { "\(title) by \($0)" } ?? title)
                 .accessibilityAction(named: fills ? "Show the whole cover" : "Fill the screen") {
@@ -136,6 +141,27 @@ struct BookCoverScreen: View {
                 details
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        // Always a way out, as in Apple Books on the Duo: a round X just under the status
+        // items in the side column, with the cover/page switch below it, at the same spots
+        // as the reader's own close and closed-book buttons (ReaderView.sideRail).
+        .overlay {
+            if hasColumn {
+                VStack(spacing: 11) {
+                    ReaderBarButton(systemImage: "xmark", label: "Close book", size: 48, action: onClose)
+                    ReaderBarButton(systemImage: "book.pages", label: "Open to your page", size: 48, action: onReadHere)
+                }
+                .padding(.top, 246)
+                .padding(.trailing, 24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .ignoresSafeArea()
+            }
+        }
+        .onGeometryChange(for: [CGFloat].self) { proxy in
+            let i = proxy.safeAreaInsets
+            return [i.top, i.leading, i.bottom, i.trailing]
+        } action: { v in
+            insets = EdgeInsets(top: v[0], leading: v[1], bottom: v[2], trailing: v[3])
         }
         .contentShape(Rectangle())
         .onTapGesture { setDetails(!showsDetails) }
@@ -152,17 +178,29 @@ struct BookCoverScreen: View {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fills = fill }
                 }
         )
-        // Swiping the cover aside opens the book here, like turning it over.
+        // Swiping the cover aside opens the book here, like turning it over; swiping it down
+        // puts the book away, as it does for any full-screen cover.
         .gesture(
             DragGesture(minimumDistance: 30).onEnded { value in
-                if value.translation.width < -60, abs(value.translation.height) < 80 { onReadHere() }
+                let (dx, dy) = (value.translation.width, value.translation.height)
+                if dx < -60, abs(dy) < 80 {
+                    onReadHere()
+                } else if dy > 120, abs(dx) < 80 {
+                    onClose()
+                }
             }
         )
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Read here", onReadHere)
+        .accessibilityAction(named: "Close book", onClose)
+        // Show the controls for a moment, so how to read or leave is there to find.
+        .onAppear { setDetails(true) }
         .onDisappear { hideTask?.cancel() }
     }
+
+    /// The folded Duo's side column, which gets the close and cover/page buttons.
+    private var hasColumn: Bool { SheetCloseLayout.showsColumnButton(insets: insets) }
 
     /// Shows the details, and hides them again after a few seconds (not with VoiceOver).
     private func setDetails(_ show: Bool) {
@@ -191,13 +229,21 @@ struct BookCoverScreen: View {
                     .foregroundStyle(Theme.success)
             }
             HStack(spacing: 10) {
-                if sittingText == nil {
+                if hasColumn {
+                    // The side column has close and open; one of each, not two.
+                    Label("Unfold to read", systemImage: "book")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                } else if sittingText == nil {
                     Label("Unfold to read", systemImage: "book")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                     Spacer(minLength: 0)
                     Button("Read here", action: onReadHere)
+                        .buttonStyle(.pillSecondary)
+                    Button("Close", action: onClose)
                         .buttonStyle(.pillSecondary)
                 } else {
                     Button("Keep reading here", action: onReadHere)
@@ -229,6 +275,8 @@ struct FullBookCover: View {
     var fills = true
     /// A pinch in progress, scaling the cover live.
     var liveScale: CGFloat = 1
+    /// Keeps the placeholder's title clear of controls down the right (the Duo's side column).
+    var titleTrailingInset: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -287,6 +335,7 @@ struct FullBookCover: View {
             }
             .foregroundStyle(.white)
             .padding(40)
+            .padding(.trailing, titleTrailingInset)
         }
     }
 }
