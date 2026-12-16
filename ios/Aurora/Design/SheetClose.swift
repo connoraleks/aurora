@@ -148,7 +148,8 @@ private extension View {
 }
 
 /// The close button in the Duo's side column, drawn like the tab rail (DuoTabRail, slim).
-private struct SheetCloseCapsule: View {
+/// Also the way out of the reader's folded cover screen (BookCoverScreen).
+struct SheetCloseCapsule: View {
     let title: String
     let disabled: Bool
     let action: () -> Void

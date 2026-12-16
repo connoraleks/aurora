@@ -123,6 +123,8 @@ struct BookCoverScreen: View {
     /// The pinch in progress: the cover follows the fingers, then settles on whole or filled.
     @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.35, dampingFraction: 0.85)))
     private var pinch: CGFloat = 1
+    /// The screen's safe areas: folded, the Duo's status column is the trailing one.
+    @State private var insets = EdgeInsets()
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -136,6 +138,25 @@ struct BookCoverScreen: View {
                 details
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        // Always a way out: Close at the foot of the Duo's side column, where every sheet's
+        // Close sits (SheetClose), without first tapping for the details.
+        .overlay {
+            if hasColumn {
+                ZStack(alignment: .bottomTrailing) {
+                    Color.clear.allowsHitTesting(false)
+                    SheetCloseCapsule(title: "Close", disabled: false, action: onClose)
+                        .frame(width: insets.trailing)
+                        .padding(.bottom, SheetCloseLayout.bottomPadding(insets: insets))
+                }
+                .ignoresSafeArea()
+            }
+        }
+        .onGeometryChange(for: [CGFloat].self) { proxy in
+            let i = proxy.safeAreaInsets
+            return [i.top, i.leading, i.bottom, i.trailing]
+        } action: { v in
+            insets = EdgeInsets(top: v[0], leading: v[1], bottom: v[2], trailing: v[3])
         }
         .contentShape(Rectangle())
         .onTapGesture { setDetails(!showsDetails) }
@@ -163,6 +184,9 @@ struct BookCoverScreen: View {
         .accessibilityAction(named: "Read here", onReadHere)
         .onDisappear { hideTask?.cancel() }
     }
+
+    /// The folded Duo's side column, which gets the Close capsule.
+    private var hasColumn: Bool { SheetCloseLayout.showsColumnButton(insets: insets) }
 
     /// Shows the details, and hides them again after a few seconds (not with VoiceOver).
     private func setDetails(_ show: Bool) {
@@ -199,6 +223,11 @@ struct BookCoverScreen: View {
                     Spacer(minLength: 0)
                     Button("Read here", action: onReadHere)
                         .buttonStyle(.pillSecondary)
+                    // Without the side column's Close (VoiceOver finds it here too).
+                    if !hasColumn {
+                        Button("Close", action: onClose)
+                            .buttonStyle(.pillSecondary)
+                    }
                 } else {
                     Button("Keep reading here", action: onReadHere)
                         .buttonStyle(.pillSecondary)

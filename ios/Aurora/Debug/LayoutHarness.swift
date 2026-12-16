@@ -13,6 +13,8 @@ import SwiftUI
 ///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
 ///            (one big day, two small ones, nothing today, behind on a yearly goal)
 ///   comic:   opens a comic and steps through it by itself (ComicHarness.swift)
+///   bookcover: the reader's folded cover screen (book mode) with its Close; add
+///            -bookCoverClosed for the "folded mid-read" version
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -46,6 +48,14 @@ struct LayoutHarnessView: View {
             WeekHarness()
         } else if mode == "comic" {
             ComicHarnessView()
+        } else if mode == "bookcover" {
+            BookCoverScreen(
+                title: "The Name of the Wind", author: "Patrick Rothfuss", cover: nil,
+                place: "Chapter 14 · page 212 of 662 · 32%", percent: 32,
+                sittingText: ProcessInfo.processInfo.arguments.contains("-bookCoverClosed") ? "Saved · 18 pages in 25 min" : nil,
+                onReadHere: { print("[bookcover] read here") },
+                onClose: { print("[bookcover] close") }
+            )
         } else {
             sheetHarness
         }
