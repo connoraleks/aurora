@@ -106,3 +106,34 @@ export function AppShot({
     </figure>
   );
 }
+
+/**
+ * A real capture from a bigger screen (iPad, or the iPhone Duo folded or open) in a plain
+ * rounded frame. `width`/`height` are the image's pixel size, so the frame keeps its shape.
+ */
+export function DeviceShot({
+  src,
+  alt,
+  width,
+  height,
+  className,
+  sizes,
+}: {
+  /** Path under public, e.g. "/showcase/ipad-home-night.jpg". */
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+  className?: string;
+  sizes: string;
+}) {
+  return (
+    <figure
+      className={cn("relative shrink-0 rounded-[2rem] border border-line-strong bg-surface-raised p-2 shadow-md", className)}
+    >
+      <div className="relative overflow-hidden rounded-[1.5rem] bg-bg" style={{ aspectRatio: `${width} / ${height}` }}>
+        <Image src={src} alt={alt} fill sizes={sizes} className="object-cover" />
+      </div>
+    </figure>
+  );
+}
