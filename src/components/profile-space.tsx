@@ -90,11 +90,9 @@ export function TopEight({ books, isMe, firstName }: { books: ProfileSpace["top_
         )}
       </div>
       {books.length === 0 ? (
+        // One way in: "Pick your Top 8" on the heading's line, as on iPhone.
         <p className="glass rounded-2xl p-5 text-sm text-ink-muted">
-          Your eight all-time favorite books, in your order, right at the top of your page.{" "}
-          <Link href="/profile/customize#top8" className="font-medium text-ink underline-offset-2 hover:underline">
-            Pick them
-          </Link>
+          Your eight all-time favorite books, in your order, right at the top of your page.
         </p>
       ) : (
         <ol className="grid grid-cols-4 gap-3 sm:grid-cols-8">

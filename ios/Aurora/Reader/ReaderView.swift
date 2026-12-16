@@ -19,6 +19,10 @@ struct ReaderView: View {
     @State private var fold: FoldState = .unknown
     /// The cover art the reader chose for this copy, when it isn't the file's own.
     @State private var chosenCover: UIImage?
+    /// Their chosen cover art couldn't be loaded (offline, say): the file's own cover instead.
+    @State private var chosenCoverFailed = false
+    /// The closed book's controls are up (the status bar shows with them).
+    @State private var coverControlsShown = false
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
@@ -45,7 +49,10 @@ struct ReaderView: View {
     var body: some View {
         screenBody
             .usageScreen("Reader")
-            .onAppear { UsageStats.readerOpened(.book) }
+            .onAppear {
+                UsageStats.readerOpened(.book)
+                if ReaderChromeHarness.startsShown { showsChrome = true }
+            }
     }
 
     @ViewBuilder private var screenBody: some View {
@@ -120,7 +127,9 @@ struct ReaderView: View {
         .overlay { bookCoverOverlay }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { _ in foldChanged() }
         .onChange(of: bookCover) { _, cover in bookCoverChanged(cover) }
-        .statusBarHidden(!showsChrome)
+        // The closed book shows the status bar with its controls (Connor, 2026-12-16): on the
+        // folded Duo hiding it collapses the side column the close and page buttons sit in.
+        .statusBarHidden(bookCover == nil ? !showsChrome : !coverControlsShown)
         .preferredColorScheme(isDarkPage ? .dark : .light)
         .task { await model.load() }
         .task { await model.keepPresence() }
@@ -176,6 +185,8 @@ struct ReaderView: View {
                 ),
                 percent: model.percent,
                 sittingText: closedSittingText,
+                waitsForArt: waitsForChosenCover,
+                onControlsChange: { coverControlsShown = $0 },
                 onReadHere: readFolded,
                 onClose: { dismiss() }
             )
@@ -185,16 +196,36 @@ struct ReaderView: View {
     }
 
     /// The cover the reader sees everywhere else: their pick for this copy, else the file's.
-    private var bookModeCover: UIImage? { chosenCover ?? model.coverImage }
+    /// With a pick, never the file's own while the pick loads (it showed first and then
+    /// swapped, Connor 2026-12-16): the copy Home or the Library already drew stands in.
+    private var bookModeCover: UIImage? {
+        if let chosenCover { return chosenCover }
+        if let url = chosenCoverURL, !chosenCoverFailed { return CoverImages.cachedAnySize(url) }
+        return model.coverImage
+    }
+
+    /// The reader's own pick of cover art for this copy, if any.
+    private var chosenCoverURL: URL? {
+        guard let entryId = model.shelfEntryId else { return nil }
+        return shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
+    }
+
+    /// Their pick is still loading with nothing to stand in: a plain dark cover until it
+    /// comes, rather than the file's own cover for a moment.
+    private var waitsForChosenCover: Bool {
+        chosenCover == nil && chosenCoverURL != nil && !chosenCoverFailed && bookModeCover == nil
+    }
 
     /// The full-screen cover: the reader's pick for this copy, else the file's own, decoded
     /// at screen size (list covers are decoded at 900 px, which looks soft full screen).
     private func loadChosenCover() async {
         guard chosenCover == nil else { return }
-        if let entryId = model.shelfEntryId,
-           let url = shelf?.entries.first(where: { $0.id == entryId })?.ownCoverUrl.flatMap(URL.init(string:))
-        {
-            chosenCover = await CoverImages.image(for: url, maxPixels: 2400)
+        if let url = chosenCoverURL {
+            let image = await CoverImages.image(for: url, maxPixels: 2400)
+            withAnimation(.easeInOut(duration: 0.2)) {
+                chosenCover = image
+                chosenCoverFailed = image == nil
+            }
         } else {
             chosenCover = await model.fullCoverImage()
         }
@@ -410,32 +441,7 @@ struct ReaderView: View {
     @ViewBuilder
     private var jumpBackPill: some View {
         if let back = model.jumpBack.title {
-            HStack(spacing: 0) {
-                Button {
-                    model.goBack()
-                } label: {
-                    Label(back, systemImage: "arrow.uturn.backward")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.leading, 16)
-                        .padding(.trailing, 6)
-                        .padding(.vertical, 11)
-                }
-                Button {
-                    withAnimation { model.dismissJumpBack() }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .padding(.trailing, 14)
-                        .padding(.leading, 4)
-                        .padding(.vertical, 11)
-                }
-                .accessibilityLabel("Dismiss")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.primaryInk)
-            .background(Theme.primary, in: Capsule())
-            .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
-            .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
+            ReaderJumpBackPill(title: back, onBack: { model.goBack() }, onDismiss: { model.dismissJumpBack() })
         }
     }
 
@@ -492,15 +498,10 @@ struct ReaderView: View {
 
     // MARK: - Side rail (iPhone Duo)
 
-    /// The iPhone Duo keeps its controls down the right, like Apple Books there: folded and
-    /// unfolded sideways the status bar is a column down the right edge and the controls
-    /// share it; unfolded upright (status bar back on top) they keep a column on the right
-    /// below it. Other iPhones use the top and bottom bars.
+    /// The iPhone Duo keeps its controls down the right, like Apple Books there (see
+    /// ReaderRailMetrics). Other iPhones use the top and bottom bars.
     private func usesSideRail(_ insets: EdgeInsets, size: CGSize) -> Bool {
-        let statusColumn = insets.trailing >= 50 && insets.leading < 20
-        let duoUpright = UIDevice.current.userInterfaceIdiom == .phone
-            && size.width >= 600 && size.height > size.width
-        return statusColumn || duoUpright
+        ReaderRailMetrics.applies(insets: insets, size: size)
     }
 
     /// Where Apple Books puts its controls on the Duo (measured on Connor's): bookmark top
@@ -509,17 +510,15 @@ struct ReaderView: View {
     /// switch at the foot of the right column; the scrubber and page bottom centre (on the
     /// gutter of a two-page spread). The text runs under them with a soft fade.
     private func sideRail(_ insets: EdgeInsets, size: CGSize) -> some View {
-        let statusColumn = insets.trailing >= 50
-        let column: CGFloat = statusColumn ? insets.trailing : 84
-        // Close sits just under the status items: about 270pt down folded (window upright),
-        // about 148 unfolded sideways, and just under the top status bar unfolded upright.
-        let closeTop: CGFloat = statusColumn ? (size.height > size.width ? 246 : 124) : insets.top + 12
-        let top = max(24, insets.top + 8)
-        let button: CGFloat = 48
-        let columnTrailing: CGFloat = 48 - button / 2
-        let spread = size.width > size.height
+        let rail = ReaderRailMetrics(insets: insets, size: size)
+        let column = rail.column
+        let closeTop = rail.closeTop
+        let top = rail.top
+        let button = rail.button
+        let columnTrailing = rail.columnTrailing
+        let spread = rail.spread
         return ZStack {
-            sideRailFades(column: column, top: top, bottom: max(insets.bottom, 14) + 2 + 96, spread: spread)
+            ReaderRailFades(page: pageBackground, column: column, top: top, bottom: max(insets.bottom, 14) + 2 + 96, spread: spread)
 
             // Top: bookmark on the left; the book and chapter centred over the text.
             ZStack(alignment: .topLeading) {
@@ -609,82 +608,28 @@ struct ReaderView: View {
         }
     }
 
-    /// The page colour fading in behind the controls, so the text that runs under them
-    /// softens instead of colliding with the buttons.
-    private func sideRailFades(column: CGFloat, top: CGFloat, bottom: CGFloat, spread: Bool) -> some View {
-        let solid = pageBackground, clear = pageBackground.opacity(0)
-        // Solid page colour behind the controls themselves (no text shows through under
-        // them), then a short soft edge toward the text.
-        func band(_ solidLength: CGFloat, _ softLength: CGFloat) -> some View {
-            let total = solidLength + softLength
-            return LinearGradient(stops: [.init(color: solid, location: 0),
-                                          .init(color: solid, location: solidLength / total),
-                                          .init(color: clear, location: 1)],
-                                  startPoint: .top, endPoint: .bottom)
-                .frame(height: total)
-        }
-        return ZStack {
-            LinearGradient(colors: [clear, pageBackground.opacity(0.94)], startPoint: .leading, endPoint: .trailing)
-                .frame(width: column + 28)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            band(top + 56, 22)
-                .frame(maxHeight: .infinity, alignment: .top)
-            // On a spread only behind the scrubber on the gutter, so each page's number
-            // stays readable beside it; on a single page it also covers the page's own
-            // number, which the label under the scrubber replaces.
-            band(bottom, 22)
-                .scaleEffect(y: -1)
-                .mask { if spread { Capsule().frame(width: 400).blur(radius: 14) } else { Rectangle() } }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .transition(.opacity)
-    }
-
     // MARK: - Reading tools
 
-    /// The reading tools in one glass capsule: down the folded Duo's side column, or across
-    /// the bottom everywhere else. Same tools, same order, in every layout.
+    /// The reading tools in one glass capsule (ReaderToolCapsule): down the Duo's side
+    /// column, or across the bottom everywhere else. Same tools, same order, in every layout.
     private func toolCapsule(vertical: Bool) -> some View {
-        Group {
-            if vertical {
-                VStack(spacing: 2) { toolButtons(vertical: true) }
-                    .padding(.vertical, 6)
-            } else {
-                HStack(spacing: 2) { toolButtons(vertical: false) }
-                    .padding(.horizontal, 6)
-            }
-        }
-        .readerGlass(in: Capsule())
+        ReaderToolCapsule(tools: tools, vertical: vertical)
     }
 
-    @ViewBuilder
-    private func toolButtons(vertical: Bool) -> some View {
+    private var tools: [ReaderTool] {
+        var tools: [ReaderTool] = []
         if StorySoFar.isSupportedDevice {
-            toolButton("sparkles", label: "The Story So Far", vertical: vertical) { showsStory = true }
+            tools.append(ReaderTool(systemImage: "sparkles", label: "The Story So Far") { showsStory = true })
         }
-        toolButton("list.bullet", label: "Contents, bookmarks, highlights, quotes and words", vertical: vertical) { showsContents = true }
-        toolButton("textformat.size", label: "Themes and settings", vertical: vertical) { showsSettings = true }
+        tools.append(ReaderTool(systemImage: "list.bullet", label: "Contents, bookmarks, highlights, quotes and words") { showsContents = true })
+        tools.append(ReaderTool(systemImage: "textformat.size", label: "Themes and settings") { showsSettings = true })
         if model.canSetPlace {
-            toolButton("mappin.and.ellipse", label: "Set my place here", vertical: vertical) {
+            tools.append(ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 model.setPlaceHere()
-            }
+            })
         }
-    }
-
-    /// One tool in the glass capsule.
-    private func toolButton(_ systemImage: String, label: String, vertical: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color.primary)
-                .frame(width: vertical ? 48 : 46, height: vertical ? 46 : 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        return tools
     }
 
     /// While scrubbing: where letting go would land.

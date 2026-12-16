@@ -54,11 +54,15 @@ struct NotificationRow: View {
 /// Home's "New for you": unread notifications, newest first. Hidden when nothing is new.
 struct NewForYouCard: View {
     @Environment(NotificationsModel.self) private var model
+    /// True while Home's cheers line (under the greeting) shows your cheers: the same cheers
+    /// aren't listed a second time here. They stay in the bell's list, and reading them there
+    /// (or the line's ✕) clears both, as before.
+    var skipsCheers = false
     var open: (AppNotification) -> Void
     var seeAll: () -> Void
 
     var body: some View {
-        let unread = model.unreadItems
+        let unread = NewForYou.items(model.unreadItems, skipsCheers: skipsCheers)
         if !unread.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 SectionHeaderRow {
@@ -88,6 +92,14 @@ struct NewForYouCard: View {
             }
             .glassPanel()
         }
+    }
+}
+
+enum NewForYou {
+    /// What Home's New for you card lists: every unread notification, less cheers when the
+    /// cheers line above already shows them.
+    static func items(_ unread: [AppNotification], skipsCheers: Bool) -> [AppNotification] {
+        skipsCheers ? unread.filter { $0.kind != "cheer" } : unread
     }
 }
 

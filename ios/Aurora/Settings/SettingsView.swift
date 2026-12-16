@@ -50,6 +50,7 @@ struct SettingsView: View {
     @State private var isExportingGoodreads = false
     @State private var showsDelete = false
     @State private var showsPassword = false
+    @State private var confirmSignOut = false
     /// Open reports, when this account runs Book Worms; nil for everyone else.
     @State private var operatorReports: Int?
     @State private var saveTask: Task<Void, Never>?
@@ -333,7 +334,12 @@ struct SettingsView: View {
                 }
             }
             Section {
-                Button("Sign out") { Task { await auth.signOut() } }
+                // Asks first, like the You tab's account menu, which Settings replaces once
+                // that tab's gear opens Settings directly (Connor 2026-12-16).
+                Button("Sign out") { confirmSignOut = true }
+                    .confirmationDialog("Sign out of Book Worms?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                        Button("Sign out", role: .destructive) { Task { await auth.signOut() } }
+                    }
                 Button("Delete account…", role: .destructive) { showsDelete = true }
             }
         }
@@ -385,6 +391,7 @@ struct SettingsView: View {
             if let mail = URL(string: "mailto:\(AppConfig.supportEmail)") {
                 Link(destination: mail) { LabeledContent("Contact support", value: AppConfig.supportEmail) }
             }
+            Link("Book Worms on the web", destination: AppConfig.webURL)
             Link("Help and support", destination: AppConfig.webURL.appending(path: "support"))
                 .task { operatorReports = await api.operatorOpenReports() }
             if let paidFor = Self.paidForURL {

@@ -408,7 +408,7 @@
 }
 
 /*
- * Icon size setting (Settings → Appearance): the header's icon buttons (bell, gear, theme).
+ * Icon size setting (Settings → Appearance): the header's icon buttons (bell, gear).
  * The app layout sets data-icon-size; the iPhone app has the same two sizes (IconMetrics.swift).
  */
 :root {

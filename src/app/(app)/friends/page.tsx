@@ -290,8 +290,9 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
             )}
           </SectionCard>
 
+          {/* "All friends": the page's own title is already "Your friends". */}
           <SectionCard
-            title="Your friends"
+            title="All friends"
             aside={overview.friends.length > 0 ? <span className="text-sm text-ink-faint tabular-nums">{overview.friends.length}</span> : null}
           >
             {overview.friends.length === 0 ? (

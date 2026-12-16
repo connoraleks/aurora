@@ -79,6 +79,8 @@ struct LocalComic: Codable, Hashable {
     var number: String?
     var volume: Int?
     var year: Int?
+    /// Bookmarked pages (0-based), in order. Nil until the first bookmark.
+    var bookmarks: [Int]?
 
     /// The name to look it up by in the comic database.
     func name(fallbackTitle: String) -> ComicName {

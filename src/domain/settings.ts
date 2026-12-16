@@ -82,7 +82,7 @@ export const LABELS = {
 
 /** Under "Icon size" (Settings → Appearance), on the website. The iPhone app says what changes there. */
 export const ICON_SIZE_HINT =
-  "Large makes the bell, settings and theme buttons at the top of every page bigger. In the iPhone app it makes the toolbar icons bigger, and the tab rail on an iPhone Duo.";
+  "Large makes the bell and settings buttons at the top of every page bigger. In the iPhone app it makes the toolbar icons bigger, and the tab rail on an iPhone Duo.";
 
 /** Under the "Picked for you each week" switch (Settings → Privacy). The iPhone app says the same. */
 export const WEEKLY_PICKS_HINT =

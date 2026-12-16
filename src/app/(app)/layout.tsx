@@ -2,7 +2,6 @@ import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { Wordmark } from "@/components/brand";
 import { AchievementUnlocks } from "@/components/achievement-unlocks";
-import { AccountThemeButton } from "@/components/account-theme";
 import { AccountThemeSync } from "@/components/theme-toggle";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { WhatsNewPopup } from "@/components/whats-new";
@@ -48,10 +47,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </nav>
           {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
           <div className="col-start-3 flex items-center justify-end gap-1">
-            {/* Your profile is the You tab; the gear is a quick way into Settings from anywhere. */}
+            {/* Your profile is the You tab; the gear is the one way into Settings (theme lives there too). */}
             <NotificationBell />
             <SettingsLink />
-            <AccountThemeButton />
           </div>
         </div>
       </StickyHeader>

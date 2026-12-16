@@ -2,14 +2,32 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { markAchievementsSeenAction, syncAchievementsAction, type Unlock } from "@/app/(app)/achievement-actions";
-import { ACHIEVEMENTS, tone, unlockTitle } from "@/domain/achievements";
+import { markAchievementsSeenAction } from "@/app/(app)/achievement-actions";
+import { ACHIEVEMENTS, toUnlocks, tone, unlockTitle, type Unlock } from "@/domain/achievements";
+import { createClient } from "@/lib/supabase/client";
 import { AchievementStamp } from "./achievement-stamp";
 import { Button } from "./ui/button";
 import { useDialogFocus } from "./ui/use-dialog-focus";
 
 // Checking runs a few queries, so not more than this often while moving between pages.
 const MIN_GAP_MS = 20_000;
+
+/**
+ * Award anything newly reached and return what the reader hasn't seen yet. Asks the database
+ * straight from the browser (as the notification badges do), not through a server action:
+ * the browser runs server actions one at a time, so a check that was still running made the
+ * reader's next save (logging progress, a rating) wait for it.
+ */
+async function syncAchievements(): Promise<Unlock[]> {
+  const supabase = createClient();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const [unseen, catalog] = await Promise.all([
+    supabase.rpc("sync_achievements", { p_tz: timeZone }),
+    supabase.from("achievements").select("key, thresholds, yearly"),
+  ]);
+  if (unseen.error || !Array.isArray(unseen.data)) return [];
+  return toUnlocks(unseen.data, (catalog.data ?? []) as { key: string; thresholds: number[]; yearly: boolean }[]);
+}
 
 /**
  * Awards achievements as the reader moves around the app and stamps each new one on screen.
@@ -28,7 +46,7 @@ export function AchievementUnlocks() {
     if (Date.now() - last.current < MIN_GAP_MS) return;
     last.current = Date.now();
     let cancelled = false;
-    syncAchievementsAction()
+    syncAchievements()
       .then((unseen) => {
         if (cancelled || unseen.length === 0) return;
         const fresh = unseen.filter((u) => !u.backfilled);

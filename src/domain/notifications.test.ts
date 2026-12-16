@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_NOTIFY_PREFS, categoryOf, describeNotification, notifyPrefs, shortAge, wants } from "./notifications";
+import { DEFAULT_NOTIFY_PREFS, categoryOf, describeNotification, newForYouRows, notifyPrefs, shortAge, wants } from "./notifications";
 
 const base = { club_id: "c1", subject_id: null };
 
@@ -152,5 +152,20 @@ describe("feedback for the people who run Book Worms", () => {
     expect(one).toEqual({ title: "New feedback from the iPhone app", body: "“Love it”", href: "/reports#feedback" });
     const many = describeNotification({ kind: "feedback", club_id: null, subject_id: null, data: { count: 4, platform: "web" } });
     expect(many.title).toBe("4 new feedback notes");
+  });
+});
+
+describe("newForYouRows", () => {
+  const rows = [
+    { id: 1, kind: "cheer", read_at: null },
+    { id: 2, kind: "reply", read_at: null },
+    { id: 3, kind: "cheer", read_at: null },
+    { id: 4, kind: "friend_request", read_at: "2026-12-15T10:00:00Z" },
+  ];
+  it("leaves out cheers while Home's cheers line shows them, so they aren't listed twice", () => {
+    expect(newForYouRows(rows, true).map((n) => n.id)).toEqual([2]);
+  });
+  it("keeps cheers when the line is empty, and never lists read ones", () => {
+    expect(newForYouRows(rows, false).map((n) => n.id)).toEqual([1, 2, 3]);
   });
 });
