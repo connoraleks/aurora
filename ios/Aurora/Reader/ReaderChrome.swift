@@ -217,6 +217,9 @@ struct ReaderRailFades: View {
     let top: CGFloat
     let bottom: CGFloat
     let spread: Bool
+    /// The solid band along the bottom. The comic reader leaves it off: its bottom controls
+    /// sit on a glass card, so the art isn't blacked out under them.
+    var bottomBand = true
 
     var body: some View {
         let clear = page.opacity(0)
@@ -229,10 +232,12 @@ struct ReaderRailFades: View {
             // On a spread only behind the scrubber on the gutter, so each page stays readable
             // beside it; on a single page it also covers the page's own number, which the
             // label under the scrubber replaces.
-            band(bottom, 22)
-                .scaleEffect(y: -1)
-                .mask { if spread { Capsule().frame(width: 400).blur(radius: 14) } else { Rectangle() } }
-                .frame(maxHeight: .infinity, alignment: .bottom)
+            if bottomBand {
+                band(bottom, 22)
+                    .scaleEffect(y: -1)
+                    .mask { if spread { Capsule().frame(width: 400).blur(radius: 14) } else { Rectangle() } }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

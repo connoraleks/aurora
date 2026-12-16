@@ -378,7 +378,7 @@ struct ComicReaderView: View {
         let button = rail.button
         let bottomInset = max(insets.bottom, 14) + 2
         return ZStack {
-            ReaderRailFades(page: .black, column: rail.column, top: rail.top, bottom: bottomInset + 96 + (showsStrip ? 96 : 0), spread: rail.spread)
+            ReaderRailFades(page: .black, column: rail.column, top: rail.top, bottom: 0, spread: rail.spread, bottomBand: false)
 
             // Top: bookmark on the left; the comic's title centred over the page.
             ZStack(alignment: .topLeading) {
@@ -410,19 +410,25 @@ struct ComicReaderView: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .transition(.move(edge: .trailing).combined(with: .opacity))
 
-            // Bottom: the thumbnails, then where the reader is, centred under the page.
+            // Bottom: the thumbnails, then where the reader is, on a glass card centred under
+            // the page (the art shows around it, rather than under a black band).
             if isReady {
                 VStack(alignment: .leading, spacing: 10) {
                     Spacer(minLength: 0)
                     scrubPreview(maxHeight: size.height)
                     jumpBackPill
-                    if showsStrip { thumbnailStrip }
-                    sideRailProgress
-                        .frame(maxWidth: 280)
-                        .frame(maxWidth: .infinity)
+                    VStack(spacing: 8) {
+                        if showsStrip { thumbnailStrip }
+                        sideRailProgress
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: 420)
+                    .readerGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.leading, showsStrip ? 20 : 70)
-                .padding(.trailing, rail.spread ? (showsStrip ? 20 : 70) : rail.column + 12)
+                .padding(.leading, 20)
+                .padding(.trailing, rail.spread ? 20 : rail.column + 12)
                 .padding(.bottom, bottomInset)
                 .animation(.easeInOut(duration: 0.2), value: model.jumpBackTitle)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
