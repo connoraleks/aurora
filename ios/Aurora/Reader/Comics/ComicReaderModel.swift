@@ -81,6 +81,13 @@ final class ComicReaderModel {
     private(set) var vertical: Bool
     /// The next issue of this series on the phone, offered after the last page.
     private(set) var nextUp: LocalBook?
+    /// After a jump (slider, thumbnails): the page the reader left, for "Back to page 12".
+    /// Forgotten after a few page turns, as in the book reader.
+    private(set) var jumpBackPage: Int?
+    /// Time left in this issue at the reader's pace, once it's known.
+    private(set) var timeLeft: TimeInterval?
+    /// Bookmarked pages, in order.
+    private(set) var bookmarks: [Int]
     var preferences = ComicPreferences.load() {
         didSet {
             preferences.save()
@@ -101,6 +108,10 @@ final class ComicReaderModel {
     @ObservationIgnored private let syncer: ProgressSyncer?
     @ObservationIgnored private let api: AuroraAPI?
     @ObservationIgnored private var reading: ReadingSession?
+    @ObservationIgnored private var pace: PaceTracker
+    @ObservationIgnored private var landingJump = false
+    @ObservationIgnored private var turnsSinceJump = 0
+    private static let paceKey = "comicReader.secondsPerPage"
     @ObservationIgnored private var lastActivity = Date()
     private static let sessionIdleGap: TimeInterval = 10 * 60
 
@@ -111,10 +122,16 @@ final class ComicReaderModel {
         pageCount = book.comic?.pageCount ?? 0
         rightToLeft = book.comic?.rightToLeft ?? false
         vertical = book.comic?.vertical ?? false
+        bookmarks = book.comic?.bookmarks ?? []
         self.library = library
         self.sessions = sessions
         self.api = api
         syncer = api.map { ProgressSyncer(api: $0, library: library, bookId: book.id) }
+        let saved = UserDefaults.standard.double(forKey: Self.paceKey)
+        var pace = PaceTracker(secondsPerPosition: saved > 0 ? saved : nil)
+        // A comic page can take a few seconds; quicker than that is flipping.
+        pace.minSecondsPerPosition = 2
+        self.pace = pace
     }
 
     var percent: Double { ComicLayout.percent(page: page, pageCount: pageCount) }
@@ -173,6 +190,7 @@ final class ComicReaderModel {
             relayout()
             nextUp = ComicRun.next(after: book, in: library.books)
             loadState = .ready(document)
+            updateTimeLeft()
             UIApplication.shared.isIdleTimerDisabled = preferences.keepAwake
             // Find the wide (two-page) spreads without holding up the first page.
             Task {
@@ -215,10 +233,63 @@ final class ComicReaderModel {
 
     @ObservationIgnored weak var controller: ComicPageJumping?
 
-    /// From the thumbnails or the slider.
+    /// From the thumbnails or the slider. A jump further than the next page offers
+    /// "Back to page N" afterwards.
     func jump(toPage target: Int) {
         guard pageCount > 0 else { return }
-        controller?.jump(toPage: min(max(0, target), pageCount - 1))
+        let target = min(max(0, target), pageCount - 1)
+        if !isShowing(target), abs(target - shownPage) > 1 {
+            jumpBackPage = shownPage
+            turnsSinceJump = 0
+        }
+        land(on: target)
+    }
+
+    // MARK: - Bookmarks
+
+    /// A page on screen is bookmarked.
+    var isBookmarked: Bool { bookmarks.contains { isShowing($0) } }
+
+    /// Marks the page showing (the later one of two), or unmarks what's showing.
+    func toggleBookmark() {
+        if isBookmarked {
+            bookmarks.removeAll { isShowing($0) }
+        } else {
+            bookmarks.append(shownPage)
+            bookmarks.sort()
+        }
+        saveBookmarks()
+    }
+
+    func removeBookmark(_ page: Int) {
+        bookmarks.removeAll { $0 == page }
+        saveBookmarks()
+    }
+
+    private func saveBookmarks() {
+        let marks = bookmarks
+        library.update(bookId) { $0.comic?.bookmarks = marks.isEmpty ? nil : marks }
+    }
+
+    /// "Back to page 12".
+    var jumpBackTitle: String? { jumpBackPage.map { "Back to page \($0 + 1)" } }
+
+    /// Goes back to where the reader jumped from, and offers the jump's target instead.
+    func goBack() {
+        guard let back = jumpBackPage else { return }
+        jumpBackPage = shownPage
+        turnsSinceJump = 0
+        land(on: back)
+    }
+
+    func dismissJumpBack() {
+        jumpBackPage = nil
+    }
+
+    private func land(on target: Int) {
+        landingJump = true
+        controller?.jump(toPage: target)
+        landingJump = false
     }
 
     /// The page controller settled on a spread.
@@ -234,6 +305,15 @@ final class ComicReaderModel {
         page = last
         let now = Date()
         touchSession(at: now)
+        if !landingJump {
+            pace.record(position: last, at: now)
+            if let spp = pace.secondsPerPosition { UserDefaults.standard.set(spp, forKey: Self.paceKey) }
+            if jumpBackPage != nil {
+                turnsSinceJump += 1
+                if turnsSinceJump >= 3 { jumpBackPage = nil }
+            }
+        }
+        updateTimeLeft()
         let percent = percent
         library.update(bookId) {
             $0.comic?.page = last
@@ -241,6 +321,16 @@ final class ComicReaderModel {
             $0.chapter = nil
         }
         syncer?.positionChanged()
+    }
+
+    private func updateTimeLeft() {
+        timeLeft = pace.timeLeft(positions: max(0, pageCount - 1 - shownPage))
+    }
+
+    /// "8 min left in this issue", once the reader's pace is known.
+    var timeLeftText: String? {
+        guard let timeLeft, timeLeft > 0 else { return nil }
+        return "\(PaceTracker.describe(timeLeft)) left in this issue"
     }
 
     /// What the card after the last page shows for the next issue.

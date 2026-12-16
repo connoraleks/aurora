@@ -295,19 +295,22 @@ final class ComicPagesController: UIViewController, UIPageViewControllerDataSour
 
     // MARK: - Taps
 
-    /// The outer thirds turn the page (the left side goes forward in a right-to-left
-    /// comic); the middle shows the controls. While zoomed in, taps only toggle controls.
+    /// The outer quarters turn the page, as in the book reader (fifths with two pages
+    /// showing; the left side goes forward in a right-to-left comic); the middle shows the
+    /// controls. While zoomed in, taps only toggle controls.
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
         let x = gesture.location(in: view).x
         let width = view.bounds.width
         let page = pager.viewControllers?.first as? ComicSpreadController
         // Zoomed onto a panel by Panel View isn't "zoomed in": the sides still step.
         let zoomed = (page?.isZoomed ?? false) && !(guided && page?.isOnPanel == true)
-        if zoomed || (x > width * 0.3 && x < width * 0.7) {
+        let twoUp = spreads.indices.contains(current) && spreads[current].count > 1
+        let edge: CGFloat = twoUp ? 0.2 : 0.25
+        if zoomed || (x > width * edge && x < width * (1 - edge)) {
             onTapCenter?()
             return
         }
-        let tappedRight = x >= width * 0.7
+        let tappedRight = x >= width * (1 - edge)
         step(forward: tappedRight != rightToLeft)
     }
 
