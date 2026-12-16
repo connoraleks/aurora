@@ -64,6 +64,14 @@ enum AppUpdate: Equatable {
         }
     }
 
+    /// Shorter, for the Settings row beside its button.
+    var rowTitle: String {
+        switch self {
+        case .appStore(let version): "Book Worms \(version) is out"
+        case .testFlight(let build): "Test build \(build) is ready"
+        }
+    }
+
     var detail: String {
         switch self {
         case .appStore: "Update to get the newest features and fixes."
@@ -203,8 +211,11 @@ struct UpdateAvailableRow: View {
                 OpenUpdate(openURL: openURL)(update)
             } label: {
                 HStack {
-                    Label(update.title, systemImage: "arrow.down.app.fill")
-                        .foregroundStyle(Theme.ink)
+                    Label {
+                        Text(update.rowTitle).foregroundStyle(Theme.ink)
+                    } icon: {
+                        Image(systemName: "arrow.down.app.fill").foregroundStyle(Theme.accent)
+                    }
                     Spacer()
                     Text(update.buttonTitle)
                         .foregroundStyle(Theme.accent)
