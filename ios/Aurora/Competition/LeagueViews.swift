@@ -382,66 +382,41 @@ struct LastWeekLeagueCard: View {
     }
 }
 
-/// The way in from Social's Friends half: your place this week and any duels waiting.
-struct LeagueSummaryCard: View {
+/// The way in from Social's Friends half, as one slim row: your place this week and any duels
+/// (Competition.leagueRowText). The board, the rules and the duels are a tap away.
+struct LeagueRowLink: View {
     let league: League
     let duels: [Duel]
     let me: UUID?
 
-    private var invites: Int { duels.filter { $0.row.status == "pending" && $0.row.opponentId == me }.count }
-    private var running: Int { duels.filter { $0.row.status == "active" }.count }
-
-    /// Your place in big serif figures, like the numbers on a book's page, with the rest beside it.
-    @ViewBuilder private var leagueSummary: some View {
-        if league.joined, let mine = league.rows.first(where: { $0.row.userId == me }) {
-            let ranked = league.rows.count > 1
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(ranked ? Competition.ordinal(mine.row.rank) : Competition.n(mine.row.points))
-                    .font(Theme.display(36))
-                    .foregroundStyle(Theme.ink)
-                Text(ranked
-                     ? "of \(league.rows.count) this week · \(Competition.n(mine.row.points)) points"
-                     : "points this week. No friends in the league yet.")
-                    .font(.subheadline).foregroundStyle(Theme.inkMuted)
-                    .multilineTextAlignment(.leading)
-            }
-            .accessibilityElement(children: .combine)
-        } else {
-            Text(league.joined
-                 ? "0 points this week. No friends in the league yet."
-                 : "A weekly league with friends, scored in pages read, so every format counts the same.")
-                .font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
-        }
-    }
-
-    private var duelLine: String {
-        if invites > 0 { return "\(invites == 1 ? "A friend has" : "\(invites) friends have") challenged you to a duel." }
-        if running > 0 { return "\(running) \(running == 1 ? "duel" : "duels") running." }
-        return "Challenge a friend to a duel."
-    }
-
     var body: some View {
+        let mine = league.rows.first { $0.row.userId == me }
+        let text = Competition.leagueRowText(
+            joined: league.joined, rank: mine?.row.rank, points: mine?.row.points ?? 0, players: league.rows.count,
+            duelInvites: duels.filter { $0.row.status == "pending" && $0.row.opponentId == me }.count,
+            duelsRunning: duels.filter { $0.row.status == "active" }.count
+        )
         NavigationLink(value: LeagueRoute()) {
-            VStack(alignment: .leading, spacing: 10) {
-                // The pill goes under the heading at accessibility sizes.
-                SectionHeaderRow(alignment: .center) {
-                    Text("League and duels").font(Theme.display(20)).foregroundStyle(Theme.ink)
-                } trailing: {
-                    Text(invites > 0 ? "Answer" : league.joined ? "Open" : "Join")
-                        .font(.footnote.weight(.semibold))
-                        .lineLimit(1)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .foregroundStyle(invites > 0 || !league.joined ? Theme.primaryInk : Theme.ink)
-                        .background(Capsule().fill(invites > 0 || !league.joined ? AnyShapeStyle(Theme.primary) : AnyShapeStyle(Theme.surface)))
-                        .overlay { if !(invites > 0 || !league.joined) { Capsule().stroke(Theme.line) } }
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            HStack(spacing: 12) {
+                Image(systemName: "trophy")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Theme.accentSoft))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(text.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    Text(text.detail).font(.caption.weight(text.answer ? .semibold : .regular))
+                        .foregroundStyle(text.answer ? Theme.accent : Theme.inkMuted)
                 }
-                leagueSummary
-                Text(duelLine).font(.subheadline).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassPanel()
+            .frame(minHeight: 44)
+            .glassPanel(padding: 14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

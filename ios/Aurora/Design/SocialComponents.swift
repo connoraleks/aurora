@@ -107,6 +107,8 @@ struct PersonRowView<Actions: View>: View {
     let person: Person
     /// Shows the green "reading now" ring.
     var reading: Bool = false
+    /// Shown in place of the @username: why they're here ("Friend request", "In Night Owls").
+    var note: String? = nil
     @ViewBuilder var actions: () -> Actions
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -120,7 +122,9 @@ struct PersonRowView<Actions: View>: View {
                     PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(ax ? 3 : 1)
-                        Text("@\(person.username)").font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(ax ? 2 : 1)
+                        Text(note ?? "@\(person.username)").font(.caption).foregroundStyle(note != nil ? Theme.inkMuted : Theme.inkFaint)
+                            .lineLimit(ax ? 3 : note != nil ? 2 : 1)
+                            .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
                 }
@@ -138,8 +142,8 @@ struct PersonRowView<Actions: View>: View {
 }
 
 extension PersonRowView where Actions == EmptyView {
-    init(person: Person, reading: Bool = false) {
-        self.init(person: person, reading: reading, actions: { EmptyView() })
+    init(person: Person, reading: Bool = false, note: String? = nil) {
+        self.init(person: person, reading: reading, note: note, actions: { EmptyView() })
     }
 }
 

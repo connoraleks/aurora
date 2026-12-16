@@ -48,6 +48,32 @@ final class CompetitionTests: XCTestCase {
         XCTAssertEqual(three.podium.count, 2)
     }
 
+    func testLeagueRowOnFriends() {
+        var row = Competition.leagueRowText(joined: true, rank: 2, points: 1340, players: 5, duelInvites: 0, duelsRunning: 0)
+        XCTAssertEqual(row.title, "League · 2nd of 5 this week")
+        XCTAssertEqual(row.detail, "1,340 points · Challenge a friend to a duel")
+        XCTAssertFalse(row.answer)
+        row = Competition.leagueRowText(joined: true, rank: 1, points: 1, players: 5, duelInvites: 0, duelsRunning: 2)
+        XCTAssertEqual(row.detail, "1 point · 2 duels running")
+        row = Competition.leagueRowText(joined: true, rank: 2, points: 1340, players: 5, duelInvites: 1, duelsRunning: 3)
+        XCTAssertEqual(row.detail, "1,340 points · A friend challenged you to a duel")
+        XCTAssertTrue(row.answer)
+        row = Competition.leagueRowText(joined: true, rank: 2, points: 1340, players: 5, duelInvites: 2, duelsRunning: 0)
+        XCTAssertEqual(row.detail, "1,340 points · 2 friends challenged you to a duel")
+        // No friends in the league yet: points alone.
+        row = Competition.leagueRowText(joined: true, rank: 1, points: 1340, players: 1, duelInvites: 0, duelsRunning: 0)
+        XCTAssertEqual(row.title, "League · 1,340 points this week")
+        XCTAssertEqual(row.detail, "No friends in the league yet")
+        row = Competition.leagueRowText(joined: true, rank: nil, points: 0, players: 0, duelInvites: 0, duelsRunning: 0)
+        XCTAssertEqual(row.title, "League · 0 points this week")
+        // Before you join.
+        row = Competition.leagueRowText(joined: false, rank: nil, points: 0, players: 0, duelInvites: 0, duelsRunning: 0)
+        XCTAssertEqual(row.title, "League and duels")
+        XCTAssertEqual(row.detail, "Join the weekly league, scored in pages read")
+        row = Competition.leagueRowText(joined: false, rank: nil, points: 0, players: 0, duelInvites: 1, duelsRunning: 0)
+        XCTAssertEqual(row.detail, "A friend challenged you to a duel")
+    }
+
     func testOrdinals() {
         XCTAssertEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(Competition.ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"])
     }
