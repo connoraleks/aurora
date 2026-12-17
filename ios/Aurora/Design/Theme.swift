@@ -227,10 +227,12 @@ struct ShelfGlow: View {
 
     var body: some View {
         let shown = Array(covers.prefix(size.width < 640 ? 3 : 6))
-        // Website: max(28rem, 30vw) circles, sunk 18vh below the bottom, spread across the width.
+        // Website: max(28rem, 30vw) circles spread across the width. They sit a little higher
+        // here (8% of the screen below the bottom, not 18%), because Home's cards and the tab bar
+        // cover the bottom edge and frost what's behind them.
         let side = max(448, size.width * 0.3)
-        // --shelf-glow-opacity: 0.4 on Night, 0.14 on Paper.
-        let strength = min(1, (scheme == .dark ? 0.4 : 0.14) * scale)
+        // Website --shelf-glow-opacity is 0.4 on Night, 0.14 on Paper; a bit more here for the frost.
+        let strength = min(1, (scheme == .dark ? 0.55 : 0.2) * scale)
         ZStack(alignment: .topLeading) {
             ForEach(shown.indices, id: \.self) { i in
                 Image(uiImage: shown[i])
@@ -242,7 +244,7 @@ struct ShelfGlow: View {
                     .blur(radius: 70)
                     .offset(
                         x: size.width * (-0.06 + Double(i) / Double(shown.count)),
-                        y: size.height * 1.18 - side
+                        y: size.height * 1.08 - side
                     )
             }
         }
@@ -263,7 +265,7 @@ struct CoverGlow: View {
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
 
     /// "Calm" washes the cover in softer than "Cover glow" (--calm-cover in globals.css).
-    static let calmCover = 0.6
+    static let calmCover = 0.4
 
     var body: some View {
         let strength = style == "calm" ? scale * Self.calmCover : scale

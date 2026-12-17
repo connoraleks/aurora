@@ -456,7 +456,7 @@
 }
 /* "Calm": the cover washes in softer than "Cover glow" (CoverGlow.calmCover in ios/Aurora/Design/Theme.swift). */
 [data-backdrop="calm"] {
-  --calm-cover: 0.6;
+  --calm-cover: 0.4;
 }
 
 .backdrop-shelves {
