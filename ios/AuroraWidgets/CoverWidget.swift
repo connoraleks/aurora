@@ -9,8 +9,9 @@ import WidgetKit
 /// stats, Continue reading) stays for people who want numbers.
 struct CoverWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "Cover", intent: SelectBookIntent.self, provider: ReadingProvider()) { entry in
+        AppIntentConfiguration(kind: "Cover", intent: CoverIntent.self, provider: CoverProvider()) { entry in
             CoverWidgetView(entry: entry)
+                .environment(\.widgetPalette, entry.palette)
                 .containerBackground(for: .widget) { CoverArtBackground(book: entry.book) }
         }
         .configurationDisplayName("Cover")
@@ -78,6 +79,7 @@ struct CoverWidgetView: View {
     var size: WidgetFamily?
     @Environment(\.widgetFamily) private var widgetFamily
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.widgetPalette) private var palette
 
     private var family: WidgetFamily { size ?? widgetFamily }
 
@@ -120,8 +122,7 @@ struct CoverWidgetView: View {
     /// art, blurred ahead of time (a SwiftUI blur in a widget comes out blocky), lined up exactly
     /// with the art behind.
     private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, @ViewBuilder _ content: () -> some View) -> some View {
-        let wash = Self.washColor(for: book)
-        return content()
+        content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
@@ -129,7 +130,7 @@ struct CoverWidgetView: View {
                         Color.clear
                             .overlay(alignment: .bottom) { frosted(book, tile: tile) }
                             .clipped()
-                        wash.opacity(0.72)
+                        washLayer(book).opacity(0.72)
                     }
                     LinearGradient(colors: [.clear, .black.opacity(showsBackground ? 0.32 : 0.2)], startPoint: .top, endPoint: .bottom)
                 }
@@ -138,15 +139,39 @@ struct CoverWidgetView: View {
             }
     }
 
+    /// The panel's colour: your theme's colours corner to corner with Colors set to My theme (and a
+    /// theme with a backdrop), else the cover's own.
+    @ViewBuilder private func washLayer(_ book: WidgetSnapshot.Book) -> some View {
+        if let colors = Self.themeWash(entry) {
+            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+        } else {
+            Self.washColor(for: book)
+        }
+    }
+
+    /// Your theme's backdrop colours, deepened like the cover's, or nil to use the cover's.
+    static func themeWash(_ entry: SnapshotEntry) -> [Color]? {
+        guard entry.backdrop == .theme, let theme = entry.theme, theme.backdrop == .wash else { return nil }
+        // The widget file holds them laid over night for flat backgrounds; on the poster they're
+        // lifted back to the same dusky strength as a cover's colour.
+        let colors = theme.wash.compactMap { Color(hex: $0) }.map { deepened(UIColor($0), lift: 0.36) }
+        return colors.isEmpty ? nil : colors
+    }
+
     /// The cover's main colour, deepened so cream text reads on it: kept rich (not grey), never
     /// brighter than a dusky tone.
     static func washColor(for book: WidgetSnapshot.Book) -> Color {
-        let base = UIColor(Color(hex: book.spineTint) ?? Color(hex: book.tint) ?? book.tintColor)
+        deepened(UIColor(Color(hex: book.spineTint) ?? Color(hex: book.tint) ?? book.tintColor))
+    }
+
+    /// `base` deepened for cream text: near-greys stay grey, colours get a little richer, and
+    /// nothing is brighter than 0.42 (or darker than `lift`).
+    static func deepened(_ base: UIColor, lift: CGFloat = 0) -> Color {
         var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         guard base.getHue(&h, saturation: &sat, brightness: &b, alpha: &a) else { return Color(base) }
         // Near-grey covers keep their grey; coloured ones get a little richer.
         let saturation = sat < 0.12 ? sat : min(0.85, max(sat, 0.55))
-        return Color(hue: Double(h), saturation: Double(saturation), brightness: Double(min(b, 0.42)))
+        return Color(hue: Double(h), saturation: Double(saturation), brightness: Double(min(max(b, lift), 0.42)))
     }
 
     /// The tile's art, blurred, at the tile's size and top-aligned like `CoverArtBackground`, so
@@ -297,11 +322,11 @@ struct CoverWidgetView: View {
                     Circle().stroke(Color.white.opacity(0.18), lineWidth: 4)
                     if today.fraction == 0 {
                         // Nothing yet today: a dot where the ring starts, so it reads as a ring.
-                        Circle().fill(WidgetTheme.accent).frame(width: 4, height: 4).offset(y: -14)
+                        Circle().fill(palette.accent).frame(width: 4, height: 4).offset(y: -14)
                     }
                     Circle()
                         .trim(from: 0, to: today.fraction)
-                        .stroke(WidgetTheme.aurora, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .stroke(palette.aurora, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .widgetAccentable()
                 }
@@ -327,9 +352,9 @@ struct CoverWidgetView: View {
                     let isToday = index == days.count - 1
                     VStack(spacing: 3) {
                         Circle()
-                            .fill(day.isActive ? WidgetTheme.accent : Color.clear)
+                            .fill(day.isActive ? palette.accent : Color.clear)
                             .overlay(
-                                Circle().strokeBorder(day.isActive ? WidgetTheme.accent : WidgetTheme.ink.opacity(isToday ? 0.8 : 0.35),
+                                Circle().strokeBorder(day.isActive ? palette.accent : WidgetTheme.ink.opacity(isToday ? 0.8 : 0.35),
                                                       style: StrokeStyle(lineWidth: 1.5, dash: isToday && !day.isActive ? [2, 2] : []))
                             )
                             .frame(width: 11, height: 11)

@@ -15,6 +15,7 @@ enum CoverPreviews {
         }
         try WidgetPreviews.png(CoverSheet(), scale: 3).write(to: out.appendingPathComponent("cover-duo.png"))
         try WidgetPreviews.png(CoverStatesSheet(), scale: 3).write(to: out.appendingPathComponent("cover-books.png"))
+        try WidgetPreviews.png(CoverThemeSheet(), scale: 3).write(to: out.appendingPathComponent("cover-my-theme.png"))
     }
 }
 
@@ -28,6 +29,7 @@ struct CoverTile: View {
         ZStack {
             CoverArtBackground(book: entry.book)
             CoverWidgetView(entry: entry, size: family)
+                .environment(\.widgetPalette, entry.palette)
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -76,6 +78,29 @@ private struct CoverStatesSheet: View {
                 }
                 labelled("Nothing being read") {
                     CoverTile(entry: SnapshotEntry(date: Date(), snapshot: Samples.fresh), family: .systemMedium, size: Sizes.large.medium)
+                }
+            }
+        }
+        .padding(32)
+        .background(previewBackdrop)
+    }
+}
+
+/// Colors: Cover (the book's own) beside My theme in a few app themes, tall and medium.
+private struct CoverThemeSheet: View {
+    var body: some View {
+        let ember = SnapshotEntry(date: Date(), snapshot: CoverSamples.ember)
+        let themes: [(String, WidgetAppTheme?)] = [("Cover colors", nil), ("Night sky", .previewNightSky), ("Sunset", .previewSunset),
+                                                   ("Meadow", .previewMeadow), ("Custom", .previewCustom)]
+        HStack(alignment: .top, spacing: 30) {
+            ForEach(themes, id: \.0) { name, theme in
+                let entry = ember.with(backdrop: theme == nil ? .cover : .theme, theme: theme)
+                labelled(name) {
+                    VStack(alignment: .leading, spacing: 24) {
+                        CoverTile(entry: entry, family: .systemLarge, size: CoverPreviews.tall)
+                        CoverTile(entry: entry, family: .systemMedium, size: Sizes.large.medium)
+                        CoverTile(entry: entry, family: .systemSmall, size: Sizes.large.small)
+                    }
                 }
             }
         }
