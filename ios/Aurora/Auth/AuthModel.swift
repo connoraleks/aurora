@@ -181,6 +181,7 @@ final class AuthModel {
         ShelfModel.clearSnapshots()
         PersonPageCache.clear()
         AppThemeStore.shared.clear()
+        TabAvatar.shared.forget()
         WidgetSync.storeAuth(nil)
         state = .signedOut
         hasPassword = false

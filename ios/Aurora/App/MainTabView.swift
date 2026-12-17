@@ -22,7 +22,10 @@ struct MainTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
     @Environment(\.iconMetrics) private var iconMetrics
+    @Environment(\.colorScheme) private var colorScheme
     private var reviewPrompt = ReviewPrompt.shared
+    /// Your profile photo for the You tab, in place of the person icon.
+    private var tabAvatar = TabAvatar.shared
 
     /// Four tabs, the same as the website's nav (src/domain/nav.ts): Home, Library, Social
     /// (clubs and friends behind one switch) and You (your profile and account). Stats is a
@@ -64,6 +67,11 @@ struct MainTabView: View {
         // Your name or photo changed in Settings: Home's greeting and the You tab show it right away.
         .onReceive(NotificationCenter.default.publisher(for: .auroraProfileChanged)) { _ in
             Task { await shelf.load(force: true) }
+        }
+        // The You tab shows your photo once it's known (the last launch's straight away); a
+        // missing photo before your profile has loaded isn't a removed one.
+        .task(id: AvatarSource(url: shelf.avatarUrl, loaded: shelf.loadedAt != nil)) {
+            if shelf.avatarUrl != nil || shelf.loadedAt != nil { await tabAvatar.show(shelf.avatarUrl) }
         }
         .environment(shelf)
         .environment(notifications)
@@ -194,8 +202,10 @@ struct MainTabView: View {
                     SocialView(api: api, section: $socialSection)
                 }
                 .badge(notifications.badges.socialTotal)
-                SwiftUI.Tab("You", systemImage: "person.crop.circle", value: Tab.you) {
+                SwiftUI.Tab(value: Tab.you) {
                     YouView(api: api)
+                } label: {
+                    Label { Text("You") } icon: { youIcon }
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
@@ -231,7 +241,7 @@ struct MainTabView: View {
                 YouView(api: api)
                     .environment(\.columnToolbarTab, .you)
                     .toolbar(barVisibility, for: .tabBar)
-                    .tabItem { Label("You", systemImage: "person.crop.circle") }
+                    .tabItem { Label { Text("You") } icon: { youIcon } }
                     .tag(Tab.you)
             }
         }
@@ -255,7 +265,8 @@ struct MainTabView: View {
                     .init(tab: .home, title: "Home", systemImage: "house"),
                     .init(tab: .shelf, title: "Library", systemImage: "books.vertical"),
                     .init(tab: .social, title: "Social", systemImage: "person.2", badge: notifications.badges.socialTotal),
-                    .init(tab: .you, title: "You", systemImage: "person.crop.circle"),
+                    .init(tab: .you, title: "You", systemImage: "person.crop.circle",
+                          image: tabAvatar.tabImage(selected: selection == .you, ring: UIColor(Theme.accent), scheme: colorScheme)),
                 ],
                 selection: $selection,
                 width: insets.trailing - 12,
@@ -268,6 +279,15 @@ struct MainTabView: View {
             .padding(.trailing, 6 + DuoTabRailLayout.systemCenterShift)
             .padding(.bottom, bottomPadding)
         }
+    }
+
+    /// Your photo, ringed in the accent color while You is open, or the person icon.
+    private var youIcon: Image { tabAvatar.icon(selected: selection == .you, scheme: colorScheme) }
+
+    /// What the You tab's photo comes from.
+    private struct AvatarSource: Equatable {
+        let url: String?
+        let loaded: Bool
     }
 
     /// Opens the Social tab on one of its halves.
