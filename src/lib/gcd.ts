@@ -36,6 +36,9 @@ function authorization(): string | null {
   return null;
 }
 
+/** Signed in to the database (2,000 requests a day rather than 30 an hour). */
+export const gcdSignedIn = () => authorization() != null;
+
 async function getJson(path: string): Promise<unknown> {
   if (Date.now() < coolOffUntil) throw new GcdError("The Grand Comics Database asked us to slow down.", "rate_limited");
   const auth = authorization();
@@ -66,8 +69,8 @@ export async function gcdIssueForIsbn(isbn13: string): Promise<string | null> {
     isbn13h: parsed.isbn13h ?? null,
     isbn10h: parsed.isbn10h ?? null,
   };
-  for (const { field, value } of isbnLookups(forms)) {
-    const id = pickGcdIssue(await getJson(`/issues/?${new URLSearchParams({ [field]: value, page_size: "5" })}`));
+  for (const isbn of isbnLookups(forms)) {
+    const id = pickGcdIssue(await getJson(`/issues/?${new URLSearchParams({ isbn, page_size: "5" })}`));
     if (id) return id;
   }
   return null;

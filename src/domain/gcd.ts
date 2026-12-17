@@ -12,21 +12,17 @@ export interface IsbnForms {
 }
 
 /**
- * The lookups to try, most likely first: GCD's issue filter matches its ISBN field exactly,
- * and indexers type the ISBN as printed ("978-0-7851-3123-6", sometimes with the ISBN-10
- * after a semicolon). The barcode field holds digits only.
+ * The ISBN forms to look up, most likely first. GCD's issue filter matches its ISBN field
+ * exactly, and indexers type the ISBN as printed: hyphenated, sometimes with the ISBN-10 after
+ * a semicolon, older books with the ISBN-10 alone. (Checked against the live API 2026-12-17:
+ * Saga Vol. 1 is stored as "978-1-60706-601-9"; the barcode field holds the 18-digit barcode
+ * with its price add-on, so it can't be matched on the ISBN.) Kept to three, since a book the
+ * database doesn't have costs every one of them.
  */
-export function isbnLookups(forms: IsbnForms): { field: "isbn" | "barcode"; value: string }[] {
+export function isbnLookups(forms: IsbnForms): string[] {
   const { isbn13, isbn13h, isbn10h } = forms;
-  const values = [
-    isbn13h,
-    isbn13,
-    isbn13h && isbn10h ? `${isbn13h}; ${isbn10h}` : null,
-    isbn13h && isbn10h ? `${isbn10h}; ${isbn13h}` : null,
-    isbn10h,
-  ].filter((v): v is string => !!v);
-  const lookups: { field: "isbn" | "barcode"; value: string }[] = [...new Set(values)].map((value) => ({ field: "isbn", value }));
-  return [...lookups, { field: "barcode", value: isbn13 }];
+  if (!isbn13h) return [isbn13];
+  return [isbn13h, isbn10h ? `${isbn13h}; ${isbn10h}` : null, isbn10h].filter((v): v is string => !!v);
 }
 
 const results = (json: unknown): Record<string, unknown>[] => {

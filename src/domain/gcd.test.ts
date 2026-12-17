@@ -3,23 +3,17 @@ import { collectsLabel } from "@/domain/comics";
 import { gcdIssueNumber, gcdOriginName, isbnLookups, parseGcdReprintOrigins, pickGcdIssue, sameIssueNumber } from "@/domain/gcd";
 
 describe("isbnLookups", () => {
-  it("tries the ISBN as printed first, then plain, both ISBNs, the ISBN-10, and the barcode", () => {
-    expect(isbnLookups({ isbn13: "9780785131236", isbn13h: "978-0-7851-3123-6", isbn10h: "0-7851-3123-X" })).toEqual([
-      { field: "isbn", value: "978-0-7851-3123-6" },
-      { field: "isbn", value: "9780785131236" },
-      { field: "isbn", value: "978-0-7851-3123-6; 0-7851-3123-X" },
-      { field: "isbn", value: "0-7851-3123-X; 978-0-7851-3123-6" },
-      { field: "isbn", value: "0-7851-3123-X" },
-      { field: "barcode", value: "9780785131236" },
+  it("tries the ISBN as printed: hyphenated, with the ISBN-10 after it, then the ISBN-10 alone", () => {
+    expect(isbnLookups({ isbn13: "9781607066019", isbn13h: "978-1-60706-601-9", isbn10h: "1-60706-601-7" })).toEqual([
+      "978-1-60706-601-9",
+      "978-1-60706-601-9; 1-60706-601-7",
+      "1-60706-601-7",
     ]);
   });
 
-  it("skips the ISBN-10 forms for a 979 ISBN", () => {
-    expect(isbnLookups({ isbn13: "9798888880001", isbn13h: "979-8-88888-000-1", isbn10h: null }).map((l) => l.value)).toEqual([
-      "979-8-88888-000-1",
-      "9798888880001",
-      "9798888880001",
-    ]);
+  it("has only the one form for a 979 ISBN, and the digits when it can't be hyphenated", () => {
+    expect(isbnLookups({ isbn13: "9798888880001", isbn13h: "979-8-88888-000-1", isbn10h: null })).toEqual(["979-8-88888-000-1"]);
+    expect(isbnLookups({ isbn13: "9790000000001", isbn13h: null, isbn10h: null })).toEqual(["9790000000001"]);
   });
 });
 

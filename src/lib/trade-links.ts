@@ -2,7 +2,7 @@ import "server-only";
 
 import { collectsLabel } from "@/domain/comics";
 import { gcdOriginName } from "@/domain/gcd";
-import { GcdError, gcdIssueForIsbn, gcdReprintOrigins } from "@/lib/gcd";
+import { GcdError, gcdIssueForIsbn, gcdReprintOrigins, gcdSignedIn } from "@/lib/gcd";
 import { metronIdsForGcdIssues } from "@/lib/metron";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -84,7 +84,9 @@ export async function catchUpTradeLinks({ budgetMs = 45_000 } = {}): Promise<Tra
   const report: TradeLinkCatchUp = { configured: !!admin, checked: 0, linked: 0, failed: 0 };
   if (!admin) return report;
 
-  const { data, error } = await admin.rpc("trade_link_batch", { p_limit: 20 });
+  // Without an account the database allows 30 requests an hour, and a book it doesn't have
+  // costs three: leave room for readers opening trades' pages.
+  const { data, error } = await admin.rpc("trade_link_batch", { p_limit: gcdSignedIn() ? 20 : 5 });
   if (error) {
     console.error("trade_link_batch failed", error.message);
     return report;
