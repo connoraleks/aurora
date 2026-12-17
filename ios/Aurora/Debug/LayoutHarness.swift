@@ -41,7 +41,7 @@ enum LayoutHarness {
                       bio: "Reading my way through Dungeon Crawler Carl.", favoriteGenres: ["Fantasy", "Sci-fi"]),
         isMe: true, canSeeShelf: true, acceptsFriendRequests: true, friendship: nil,
         sharedClubs: [], shelf: [], collections: [],
-        goal: (year: 2026, books: 30, finished: 12),
+        goal: YearGoalProgress(year: 2026, unit: .books, target: 30, done: 12),
         summary: ReaderSummary(booksThisYear: 12, booksAllTime: 140, streak: 5, daysThisWeek: 4),
         portrait: portrait,
         bookplate: bookplate
@@ -259,7 +259,7 @@ private struct WeekHarness: View {
          "heatmap":[],"allTime":{"pages":9000,"seconds":0,"activeDays":300,"booksFinished":40},
          "hasActivity":true,
          "goal":{"target":30,"finished":6,"percent":20,"delta":-22,"status":"behind","perMonthNeeded":39.2,"daysLeft":19},
-         "estimates":{},"dailyGoal":20}
+         "estimates":{},"dailyGoal":20,"weekDaysGoal":5}
         """
         return try? JSONDecoder().decode(ReadingStats.self, from: Data(json.utf8))
     }()

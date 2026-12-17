@@ -41,7 +41,7 @@ struct StatsView: View {
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsGoalEditor) {
             if let stats = shelf.stats {
-                GoalEditor(api: api, year: stats.year.year, current: stats.goal?.target) {
+                GoalEditor(api: api, year: stats.year.year, current: stats.currentGoal.map { YearGoalChoice(unit: $0.goalUnit, target: $0.target) }) {
                     await shelf.refreshEverything()
                 }
             }
@@ -65,7 +65,7 @@ struct StatsView: View {
         Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
 
         if let rings = stats.rings, !rings.isEmpty {
-            DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20) { await shelf.refreshEverything() }
+            DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20, weekDaysGoal: stats.weekDaysGoal) { await shelf.refreshEverything() }
         }
 
         NavigationLink {
@@ -103,14 +103,14 @@ struct StatsView: View {
             headerRow {
                 Text("Goal for \(String(stats.year.year))").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 if !typeSize.isAccessibilitySize { Spacer() }
-                Button(stats.goal == nil ? "Set a goal" : "Change") { showsGoalEditor = true }
+                Button(stats.currentGoal == nil ? "Set a goal" : "Change") { showsGoalEditor = true }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
             }
-            if let goal = stats.goal {
+            if let goal = stats.currentGoal {
                 GoalSummary(goal: goal, year: stats.year.year)
             } else {
-                Text("Pick a number of books for the year and we'll tell you if you're on pace.")
+                Text("Pick a number of books, pages or hours for the year and we'll tell you if you're on pace.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
         }
@@ -229,34 +229,57 @@ struct StatsView: View {
 struct GoalEditor: View {
     let api: AuroraAPI
     let year: Int
-    let current: Int?
+    let current: YearGoalChoice?
     var onSaved: () async -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var books: Int
+    @State private var unit: GoalUnit
+    @State private var target: Int
     @State private var isSaving = false
     @State private var error: String?
 
-    init(api: AuroraAPI, year: Int, current: Int?, onSaved: @escaping () async -> Void) {
+    init(api: AuroraAPI, year: Int, current: YearGoalChoice?, onSaved: @escaping () async -> Void) {
         self.api = api
         self.year = year
         self.current = current
         self.onSaved = onSaved
-        _books = State(initialValue: current ?? 12)
+        _unit = State(initialValue: current?.unit ?? .books)
+        _target = State(initialValue: current?.target ?? GoalUnit.books.suggest)
+    }
+
+    /// What was typed, kept inside what the unit allows.
+    private var clamped: Int { min(unit.max, max(1, target)) }
+
+    /// "About 2.5 a month." (whole pages for a pages goal).
+    private var perMonth: String {
+        let each = Double(clamped) / 12
+        return unit == .pages ? GoalUnit.grouped(Int(each.rounded())) : String(format: "%.1f", each)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Stepper(value: $books, in: 1 ... 365) {
+                    Picker("Count the goal in", selection: $unit) {
+                        ForEach(GoalUnit.allCases) { unit in
+                            Text(unit.label).tag(unit)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Stepper(value: $target, in: 1 ... unit.max, step: unit.step) {
                         HStack {
-                            Text("Books in \(String(year))")
+                            Text("\(unit.label) in \(String(year))")
                             Spacer()
-                            Text("\(books)").monospacedDigit().foregroundStyle(Theme.inkMuted)
+                            TextField("Goal", value: $target, format: .number.grouping(.never))
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.inkMuted)
+                                .frame(minWidth: 44, maxWidth: 96)
+                                .accessibilityLabel("\(unit.label) in \(String(year))")
                         }
                     }
                 } footer: {
-                    Text("Counts books marked finished this year. About \(String(format: "%.1f", Double(books) / 12)) a month.")
+                    Text("\(unit.hint) About \(perMonth) a month.")
                 }
                 if current != nil {
                     Section {
@@ -265,28 +288,34 @@ struct GoalEditor: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Reading goal")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(books) }.disabled(isSaving)
+                    Button("Save") { save(YearGoalChoice(unit: unit, target: clamped)) }.disabled(isSaving)
                 }
+            }
+            // A number that suits books makes no sense for pages: each unit starts from its
+            // own suggestion, or from the goal already set in it.
+            .onChange(of: unit) { _, unit in
+                target = current?.unit == unit ? (current?.target ?? unit.suggest) : unit.suggest
             }
         }
         .sheetClose("Cancel")
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 
-    private func save(_ value: Int?) {
+    private func save(_ goal: YearGoalChoice?) {
         isSaving = true
         Task {
             do {
-                try await api.setYearlyGoal(year: year, books: value)
+                try await api.setYearlyGoal(year: year, goal: goal)
                 await onSaved()
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = "Couldn't save your goal. Check your connection and try again."
             }
             isSaving = false
         }

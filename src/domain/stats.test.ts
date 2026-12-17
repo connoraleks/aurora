@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_WEEK_DAYS_GOAL, WEEK_DAYS_MAX, WEEK_DAYS_MIN } from "./rings";
 import { averageStars, formatStars, toStars, topMoods } from "./reviews";
 import {
   addDays,
@@ -288,6 +289,18 @@ describe("goalPace", () => {
     expect(sql).toContain("unit in ('pages', 'hours')");
     expect(readFileSync("supabase/migrations/20261209000400_reading_goals.sql", "utf8")).toContain(`books between 1 and ${GOAL_LIMITS.books.max}`);
     expect(GOAL_UNITS).toEqual(["books", "pages", "hours"]);
+  });
+
+  it("matches the iPhone app's units and limits", () => {
+    const swift = readFileSync("ios/Aurora/Domain/YearGoal.swift", "utf8");
+    expect(swift).toContain("case books, pages, hours");
+    const numbers = (name: string) =>
+      [...(swift.split(`var ${name}: Int {`)[1]?.split("}")[0] ?? "").matchAll(/case \.(\w+): ([\d_]+)/g)].map((m) => [m[1], Number(m[2].replaceAll("_", ""))]);
+    expect(numbers("max")).toEqual(GOAL_UNITS.map((u) => [u, GOAL_LIMITS[u].max]));
+    expect(numbers("suggest")).toEqual(GOAL_UNITS.map((u) => [u, GOAL_LIMITS[u].suggest]));
+    // The week ring's range and default.
+    expect(swift).toContain(`static let standard = ${DEFAULT_WEEK_DAYS_GOAL}`);
+    expect(swift).toContain(`static let range = ${WEEK_DAYS_MIN} ... ${WEEK_DAYS_MAX}`);
   });
 });
 

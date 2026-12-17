@@ -256,7 +256,8 @@ struct PersonPage {
     let shelf: [FriendShelfEntry]
     /// Their custom shelves, visible to the same people as the shelf.
     let collections: [ShelfCollection]
-    let goal: (year: Int, books: Int, finished: Int)?
+    /// This year's goal (in books, pages or hours) and how far along it is.
+    let goal: YearGoalProgress?
     /// Books this year and all time, streak and days read this week; nil when their privacy hides it.
     let summary: ReaderSummary?
     /// The reader portrait's numbers (reader_portrait()); nil when their privacy hides it, or before the migration.
@@ -1381,7 +1382,6 @@ extension AuroraAPI {
         }
         struct ClubRow: Decodable { let club: ClubRef? }
         struct MyClub: Decodable { let clubId: UUID; enum CodingKeys: String, CodingKey { case clubId = "club_id" } }
-        struct Goal: Decodable { let books: Int }
         struct Access: Decodable {
             let canSeeShelf: Bool
             let acceptsFriendRequests: Bool
@@ -1406,16 +1406,8 @@ extension AuroraAPI {
         async let collections = Perf.time("profile.collections") { try await self.collections(userId: person.id) }
         async let bookcase = Perf.time("profile.bookcase") { try await profileBookcase(userId: person.id) }
         async let stacks = Perf.time("profile.stacks") { try await stackNames(userId: person.id) }
-        async let goal: [Goal] = Perf.time("profile.goal") { try await client.from("reading_goals").select("books").eq("user_id", value: pid).eq("year", value: year).limit(1).execute().value }
-        async let finished = Perf.time("profile.finished") { try await client
-            .from("user_books")
-            .select("id", head: true, count: .exact)
-            .eq("user_id", value: pid)
-            .eq("status", value: "finished")
-            .gte("finished_on", value: "\(year)-01-01")
-            .lte("finished_on", value: "\(year)-12-31")
-            .execute()
-            .count }
+        // Nil when they set no goal, or their reading is hidden from this viewer.
+        async let goal = Perf.time("profile.goal") { try await readerGoal(userId: person.id, year: year) }
         async let access: [Access] = Perf.time("profile.access") { try await client.rpc("profile_access", params: Params(p_user: person.id)).execute().value }
         struct SummaryParams: Encodable { let p_user: UUID; let p_tz: String }
         // No row when their privacy settings hide their reading from this viewer.
@@ -1432,10 +1424,9 @@ extension AuroraAPI {
 
         let mine = Set(((try? await myClubs) ?? []).map(\.clubId))
         let f = (try? await friendship)?.first
-        let goalRow = (try? await goal)?.first
+        let goalRow = try? await goal
         let isMe = person.id == me
         let acc = (try? await access)?.first
-        let finishedCount: Int = (try? await finished) ?? 0
         return PersonPage(
             person: person,
             isMe: isMe,
@@ -1445,7 +1436,7 @@ extension AuroraAPI {
             sharedClubs: ((try? await theirClubs) ?? []).compactMap(\.club).filter { mine.contains($0.id) },
             shelf: (try? await shelf) ?? [],
             collections: (try? await collections) ?? [],
-            goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) },
+            goal: goalRow,
             summary: (try? await summary)?.first,
             portrait: try? await portrait,
             bookplate: try? await bookplate,

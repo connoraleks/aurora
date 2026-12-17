@@ -343,13 +343,17 @@ struct PersonView: View {
                     ZStack {
                         Circle().stroke(Theme.surfaceSunken, lineWidth: 6)
                         Circle()
-                            .trim(from: 0, to: min(1, Double(goal.finished) / Double(max(1, goal.books))))
+                            .trim(from: 0, to: goal.fraction)
                             .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))
-                        Text("\(goal.finished)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+                        // A count of books fits the ring; pages and hours show how far along they are.
+                        Text(goal.ringText).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .padding(.horizontal, 8)
                     }
                     .frame(width: 52, height: 52)
-                    Text("\(goal.finished) of \(goal.books) books toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
+                    Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
                         .font(.subheadline)
                         .foregroundStyle(Theme.ink)
                 }

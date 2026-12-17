@@ -56,6 +56,9 @@ enum Showcase {
     /// `-showcaseShelf "oak|plant,bookends,cat"`: every bookcase (your Library and each profile)
     /// stands on those boards with those keepsakes out (ShelfLook.stored). Plain without it.
     static let shelfLook = argument("-showcaseShelf").map(ShelfLook.init(stored:))
+    /// `-showcaseGoal pages` (or `hours`): the year's goal counts that instead of books, on
+    /// Home, Stats, Settings and your profile.
+    static let goalUnit = argument("-showcaseGoal").flatMap(GoalUnit.init(rawValue:)) ?? .books
 
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
     static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0

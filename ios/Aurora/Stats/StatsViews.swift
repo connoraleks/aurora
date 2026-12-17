@@ -112,7 +112,7 @@ struct GoalSummary: View {
             }
             .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(goal.finished) of \(goal.target) books in \(String(year))")
+                Text("\(goal.countText) in \(String(year))")
                     .font(Theme.display(17))
                     .foregroundStyle(Theme.ink)
                 Text(goal.description).font(.footnote).foregroundStyle(Theme.inkMuted)

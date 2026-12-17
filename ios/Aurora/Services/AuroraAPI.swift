@@ -213,28 +213,6 @@ struct AuroraAPI {
         return try JSONDecoder().decode(ReadingStats.self, from: data)
     }
 
-    func setYearlyGoal(year: Int, books: Int?) async throws {
-        let userId = try await currentUserId()
-        if let books {
-            struct Goal: Encodable {
-                let user_id: UUID
-                let year: Int
-                let books: Int
-            }
-            try await client
-                .from("reading_goals")
-                .upsert(Goal(user_id: userId, year: year, books: books), onConflict: "user_id,year")
-                .execute()
-        } else {
-            try await client
-                .from("reading_goals")
-                .delete()
-                .eq("user_id", value: userId.uuidString)
-                .eq("year", value: year)
-                .execute()
-        }
-    }
-
     /// Other readers' reviews of a book that RLS lets this reader see (friends and clubmates).
     func friendsReviews(bookId: UUID) async throws -> [FriendReview] {
         let userId = try await currentUserId()

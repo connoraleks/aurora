@@ -383,6 +383,10 @@ enum ShowcaseFixtures {
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
+        case "reader_goal":
+            // The year's goal with its progress, in the unit `-showcaseGoal` picks.
+            let g = yearGoal
+            return [["unit": g["unit"] ?? "books", "target": g["target"] ?? 0, "done": g["finished"] ?? 0]]
         case "profile_bookcase":
             // `-showcaseShelf`: the boards and keepsakes every bookcase shows.
             guard let look = Showcase.shelfLook else { return nil }
@@ -655,7 +659,10 @@ enum ShowcaseFixtures {
             "heatmap": heatmap,
             "allTime": ["pages": 41_200, "seconds": 520_000, "activeDays": 812, "booksFinished": 133, "issuesFinished": 0],
             "hasActivity": true,
-            "goal": ["target": 30, "finished": 27, "percent": 90, "delta": 1, "status": "ahead", "perMonthNeeded": 3, "daysLeft": 19],
+            // `goal` is the books goal alone, as servers from before goals had units send it.
+            "goal": Showcase.goalUnit == .books ? yearGoal as Any : NSNull(),
+            "yearGoal": yearGoal,
+            "weekDaysGoal": 5,
             "estimates": [
                 s(eLantern): ["remaining": "4 h 10 min", "percentPerDay": 4.2, "daysLeft": 14, "finishDate": day(14)],
                 s(eOrchard): ["remaining": "4 h 12 min", "percentPerDay": 5.0, "daysLeft": 8, "finishDate": day(8)],
@@ -667,6 +674,18 @@ enum ShowcaseFixtures {
             ],
             "dailyGoal": 30,
         ]
+    }
+
+    /// The year's goal as /api/v1/stats sends it, in the unit `-showcaseGoal` picks.
+    static var yearGoal: [String: Any] {
+        switch Showcase.goalUnit {
+        case .books:
+            return ["unit": "books", "target": 30, "finished": 27, "percent": 90, "delta": 1, "status": "ahead", "perMonthNeeded": 3, "daysLeft": 19]
+        case .pages:
+            return ["unit": "pages", "target": 10000, "finished": 9120, "percent": 91, "delta": -400, "status": "behind", "perMonthNeeded": 880, "daysLeft": 19]
+        case .hours:
+            return ["unit": "hours", "target": 40, "finished": 45, "percent": 100, "delta": 7, "status": "done", "perMonthNeeded": 0, "daysLeft": 19]
+        }
     }
 
     static func shelfEntry(_ entryId: UUID) -> ShelfEntry? {

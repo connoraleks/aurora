@@ -34,7 +34,7 @@ struct SettingsView: View {
     @State private var profile: EditableProfile?
     @State private var savedProfile: EditableProfile?
     @State private var settings = AccountSettings.defaults
-    @State private var goal: Int?
+    @State private var goal: YearGoalChoice?
     /// The weekly friend league is opt in; nil until it has loaded.
     @State private var leagueJoined: Bool?
     @State private var loadError: String?
@@ -252,7 +252,7 @@ struct SettingsView: View {
             Button {
                 showsGoalEditor = true
             } label: {
-                LabeledContent("\(String(year)) reading goal", value: goal.map { "\($0) books" } ?? "Not set")
+                LabeledContent("\(String(year)) reading goal", value: goal?.text ?? "Not set")
             }
             .foregroundStyle(Theme.ink)
             NavigationLink("Log Audible automatically") { AudibleAutoLogView() }

@@ -155,6 +155,39 @@ struct WidgetSnapshot: Codable, Equatable {
         let finished: Int
         /// "2 books ahead of schedule".
         let paceText: String
+        /// "books", "pages" or "hours"; nil (a snapshot from an older build) means books.
+        var unit: String? = nil
+
+        /// The goal counts finished books, which the year's shelf can draw as spines.
+        var countsBooks: Bool { unit == nil || unit == "books" }
+
+        /// "book" or "books", "page" or "pages", "hour" or "hours".
+        func unitName(_ count: Int) -> String {
+            let plural = unit ?? "books"
+            return count == 1 ? String(plural.dropLast()) : plural
+        }
+
+        /// Whole percent of the goal, rounded down and capped at 100.
+        var percent: Int { target > 0 ? min(100, finished * 100 / target) : 0 }
+
+        /// What a ring's middle says: the count of books, or how far along pages and hours are.
+        var headline: String { countsBooks ? "\(finished)" : "\(percent)%" }
+
+        /// The target in a few characters: "24", "5K", "12.5K", "500K".
+        var shortTarget: String {
+            guard target >= 1000 else { return "\(target)" }
+            let tenths = target / 100
+            return tenths % 10 == 0 ? "\(tenths / 10)K" : "\(tenths / 10).\(tenths % 10)K"
+        }
+
+        /// "of 24", "of 5K pages": the line under the headline.
+        var ofTarget: String { countsBooks ? "of \(target)" : "of \(shortTarget) \(unitName(target))" }
+
+        /// "18 of 24 books this year", "8,840 of 10,000 pages this year", for VoiceOver.
+        var spoken: String {
+            let n = { (value: Int) in value.formatted(.number.locale(Locale(identifier: "en_US"))) }
+            return "\(n(finished)) of \(n(target)) \(unitName(target)) this year"
+        }
     }
 
     struct Streak: Codable, Equatable {

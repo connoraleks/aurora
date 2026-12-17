@@ -69,9 +69,12 @@ struct DailyRingsPanel: View {
     let api: AuroraAPI
     let rings: [DailyRing]
     let dailyGoal: Int
+    /// Reading days a week that close the week ring; nil from a server that can't change it.
+    var weekDaysGoal: Int? = nil
     let onChange: () async -> Void
     @State private var editing = false
     @State private var draft = 20
+    @State private var weekDraft = WeekDaysGoal.standard
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -79,7 +82,11 @@ struct DailyRingsPanel: View {
             AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())) {
                 Text("Daily rings").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 if !typeSize.isAccessibilitySize { Spacer() }
-                Button("Daily goal") { draft = dailyGoal; editing = true }
+                Button(weekDaysGoal == nil ? "Daily goal" : "Ring goals") {
+                    draft = dailyGoal
+                    weekDraft = weekDaysGoal ?? WeekDaysGoal.standard
+                    editing = true
+                }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
             }
@@ -108,8 +115,14 @@ struct DailyRingsPanel: View {
                         Text("\(draft) pages a day")
                     }
                     Text("Listening counts as the pages you heard: half of a 400-page audiobook is 200 pages.").font(.footnote).foregroundStyle(.secondary)
+                    if weekDaysGoal != nil {
+                        Stepper(value: $weekDraft, in: WeekDaysGoal.range) {
+                            Text("\(weekDraft) reading \(weekDraft == 1 ? "day" : "days") a week")
+                        }
+                        Text("The week ring closes when you read on that many days.").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
-                .navigationTitle("Daily goal")
+                .navigationTitle(weekDaysGoal == nil ? "Daily goal" : "Ring goals")
                 .navigationBarTitleDisplayMode(.inline)
                 .sheetCloseToolbarItem()
                 .toolbar {
@@ -117,6 +130,7 @@ struct DailyRingsPanel: View {
                         Button("Save") {
                             Task {
                                 try? await api.setDailyGoal(pages: draft)
+                                if let weekDaysGoal, weekDraft != weekDaysGoal { try? await api.setWeekDaysGoal(weekDraft) }
                                 editing = false
                                 await onChange()
                             }
@@ -125,7 +139,7 @@ struct DailyRingsPanel: View {
                 }
             }
             .sheetClose("Cancel") { editing = false }
-            .presentationDetents([.height(240)])
+            .presentationDetents([.height(weekDaysGoal == nil ? 240 : 360)])
         }
     }
 }
