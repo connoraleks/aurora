@@ -865,10 +865,13 @@ struct ContinueReadingCard: View {
                     let coverWidth = min(bigRowSize.height * 2 / 3, bigRowSize.width * 0.45)
                     HStack(alignment: .top, spacing: 18) {
                         cover(width: coverWidth)
+                        // A tall cover gets the bigger lines beside it; a short one (a short This
+                        // week card) keeps the small card's sizes so the column still fits.
+                        let large = coverWidth * 1.5 >= Self.largeDetailsHeight
                         VStack(alignment: .leading, spacing: 0) {
-                            if beside { titleBlock } else { bookDetails }
+                            if beside { titleBlock } else { bookDetails(large: large) }
                             Spacer(minLength: 12)
-                            progress.fixedSize(horizontal: false, vertical: true)
+                            progress(large: large).fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(height: coverWidth * 1.5)
                     }
@@ -876,16 +879,22 @@ struct ContinueReadingCard: View {
         }
     }
 
-    /// Who wrote it and where you are, beside the big cover when the title is above it.
-    private var bookDetails: some View {
+    /// Who wrote it and where you are, beside the big cover when the title is above it. A size
+    /// up from the small card's lines: beside a cover this big, subheadline read as fine print
+    /// with an empty band under it (Connor, 2026-12-17).
+    private func bookDetails(large: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(entry.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+            Text(entry.book.authors.joined(separator: ", ")).font(large ? .body : .subheadline).foregroundStyle(Theme.inkMuted)
                 .lineLimit(2)
             if let chapter = local?.chapter {
-                Text(chapter).font(.subheadline).foregroundStyle(Theme.inkFaint).lineLimit(1)
+                Text(chapter).font(large ? .body : .subheadline).foregroundStyle(Theme.inkFaint).lineLimit(large ? 2 : 1)
             }
         }
     }
+
+    /// The cover height from which the lines beside it go a size up (about 220pt: This week
+    /// with its goal, as on the open Duo held sideways).
+    static let largeDetailsHeight: CGFloat = 210
 
     /// `nil` width: the cover fits the space it's given, keeping its 2:3 shape.
     private func cover(width: CGFloat?) -> some View {
@@ -914,7 +923,7 @@ struct ContinueReadingCard: View {
             if bigCover {
                 // Beside the big cover there's room for both (see bigCoverRow); above it, the
                 // details go beside the cover instead.
-                if bigCoverBeside { bookDetails }
+                if bigCoverBeside { bookDetails(large: false) }
             } else if let chapter = local?.chapter {
                 Text(chapter).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(1)
             } else {
@@ -924,7 +933,10 @@ struct ContinueReadingCard: View {
         }
     }
 
-    private var progress: some View {
+    private var progress: some View { progress(large: false) }
+
+    /// `large`: beside a tall big cover, where the percent is the column's headline.
+    private func progress(large: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             // At accessibility sizes the time left goes under the percent and wraps,
             // instead of being cut to "223 pages le…".
@@ -934,15 +946,17 @@ struct ContinueReadingCard: View {
             let stacked = ax || fillsHeight
             AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())) {
                 Text("\(Int(entry.progressPercent.rounded(.down)))%").monospacedDigit()
+                    .font(large ? Theme.display(30) : nil)
+                    .foregroundStyle(large ? Theme.ink : Theme.inkMuted)
                 if !stacked { Spacer() }
                 if let estimate {
                     Text([estimate.remaining, today.flatMap(estimate.finishText)].compactMap { $0 }.joined(separator: " · "))
-                        .lineLimit(ax ? 4 : fillsHeight ? 2 : 1)
+                        .lineLimit(ax ? 4 : large ? 3 : fillsHeight ? 2 : 1)
                         .minimumScaleFactor(ax ? 1 : 0.8)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .font(.footnote)
+            .font(large ? .subheadline : .footnote)
             .foregroundStyle(Theme.inkMuted)
             AuroraProgressBar(fraction: entry.progressPercent / 100)
         }

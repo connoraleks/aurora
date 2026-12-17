@@ -687,8 +687,22 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     /// The live safe area, except that at an unchanged screen size it only ever shrinks, so
     /// the status bar coming and going with the menu doesn't change the page margins.
     /// A new size (rotating, folding, unfolding) starts afresh.
+    ///
+    /// While the status bar is hidden (reading), the live value is the one pages are meant
+    /// for, and it's remembered for this screen size. While the menu shows the status bar, a
+    /// size seen before uses what was remembered: unfolding the Duo with the menu open used to
+    /// lay the pages out around its 84pt status column (side margins of 92pt instead of about
+    /// 40) until the menu was tapped away (Connor, 2026-12-17).
     private func stableSafeAreaInsets(for bounds: CGSize) -> UIEdgeInsets {
         let live = view.safeAreaInsets
+        if let statusBarHidden = view.window?.windowScene?.statusBarManager?.isStatusBarHidden {
+            if statusBarHidden {
+                ReadingSafeArea.remember(live, for: bounds)
+            } else if let reading = ReadingSafeArea.remembered(for: bounds) {
+                stableSafeArea = (bounds, reading)
+                return reading
+            }
+        }
         guard let stored = stableSafeArea, stored.size == bounds else {
             stableSafeArea = (bounds, live)
             return live
@@ -1440,5 +1454,35 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
             return abs(velocity.x) > abs(velocity.y)
         }
         return true
+    }
+}
+
+/// The safe area the reader's pages get with the status bar hidden, by screen size, kept
+/// across launches. The menu shows the status bar, which on some screens (the Duo's side
+/// column) takes room the pages shouldn't give up; this is the value to lay out against then.
+enum ReadingSafeArea {
+    private static let key = "reader.readingSafeAreas"
+    /// Far more than any one device's sizes (a phone's three postures, an iPad's split views).
+    private static let maxSizes = 32
+
+    static func sizeKey(_ size: CGSize) -> String {
+        "\(Int(size.width.rounded()))x\(Int(size.height.rounded()))"
+    }
+
+    static func remembered(for size: CGSize, defaults: UserDefaults = .standard) -> UIEdgeInsets? {
+        guard let stored = defaults.dictionary(forKey: key)?[sizeKey(size)] as? [Double], stored.count == 4 else { return nil }
+        return UIEdgeInsets(top: stored[0], left: stored[1], bottom: stored[2], right: stored[3])
+    }
+
+    static func remember(_ insets: UIEdgeInsets, for size: CGSize, defaults: UserDefaults = .standard) {
+        guard size.width > 0, size.height > 0 else { return }
+        let value = [insets.top, insets.left, insets.bottom, insets.right].map(Double.init)
+        var all = defaults.dictionary(forKey: key) ?? [:]
+        let sizeKey = sizeKey(size)
+        // Called on every layout pass: only write when something changed.
+        if (all[sizeKey] as? [Double]) == value { return }
+        if all[sizeKey] == nil, all.count >= maxSizes { all = [:] }
+        all[sizeKey] = value
+        defaults.set(all, forKey: key)
     }
 }
