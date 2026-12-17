@@ -88,4 +88,51 @@ final class FrontCameraTests: XCTestCase {
         let bottomRight = DuoFrontCamera.corner(window: foldedSideways, fold: .folded, orientation: .landscapeLeft)
         XCTAssertEqual(DuoFrontCamera.topTrailingInset(28, bounds: foldedSideways, camera: bottomRight), 28)
     }
+
+    // MARK: - The running title in the band beside the camera
+
+    func testFoldedATitleFitsBesideTheCameraCentredOnTheText() {
+        let corner = DuoFrontCamera.corner(window: folded, fold: .folded, orientation: .portrait)
+        // Text 40pt from each edge, starting 80pt down.
+        let inset = DuoFrontCamera.titleInset(top: 80, margin: 40, bounds: folded, camera: corner)
+        XCTAssertEqual(inset, 46)
+        let frame = RunningTitle.frame(text: CGRect(x: 40, y: 80, width: 386, height: 550), inset: 46)
+        XCTAssertEqual(frame, CGRect(x: 86, y: 40, width: 294, height: 16))
+        // Centred on the text, short of the camera's corner, above the first line.
+        XCTAssertEqual(frame.midX, 233)
+        XCTAssertLessThan(frame.maxX, corner!.minX)
+        XCTAssertLessThan(frame.maxY, 80)
+    }
+
+    func testNoTitleWhereThereIsNoBandBesideTheCamera() {
+        let corner = DuoFrontCamera.corner(window: folded, fold: .folded, orientation: .portrait)
+        // Text level with the camera (margins wide enough to miss it): no band above it.
+        XCTAssertNil(DuoFrontCamera.titleInset(top: 44, margin: 79, bounds: folded, camera: corner))
+        // Other devices and the unfolded Duo.
+        XCTAssertNil(DuoFrontCamera.titleInset(top: 44, margin: 40, bounds: unfoldedWide, camera: nil))
+        XCTAssertNil(DuoFrontCamera.titleInset(top: 68, margin: 34, bounds: CGSize(width: 402, height: 874), camera: nil))
+        // The camera at the foot of a sideways screen.
+        let bottomRight = DuoFrontCamera.corner(window: foldedSideways, fold: .folded, orientation: .landscapeLeft)
+        XCTAssertNil(DuoFrontCamera.titleInset(top: 44, margin: 29, bounds: foldedSideways, camera: bottomRight))
+    }
+
+    func testATitleStaysClearOfACameraAtTheTopLeft() {
+        let topLeft = DuoFrontCamera.corner(window: foldedSideways, fold: .folded, orientation: .landscapeRight)
+        XCTAssertEqual(DuoFrontCamera.titleInset(top: 80, margin: 29, bounds: foldedSideways, camera: topLeft), 57)
+    }
+
+    func testNoTitleWithoutRoomForOne() {
+        let corner = DuoFrontCamera.corner(window: folded, fold: .folded, orientation: .portrait)
+        // Very wide margins leave under 120pt of text to centre a title on.
+        XCTAssertNil(DuoFrontCamera.titleInset(top: 80, margin: 180, bounds: folded, camera: corner))
+    }
+
+    func testTheTitleIsTheChapterExceptWhereAChapterOpens() {
+        XCTAssertEqual(RunningTitle.text(book: "The Lamp", chapter: "Chapter 3", opensChapter: false), "Chapter 3")
+        // The chapter's own heading is right below on the page it opens on.
+        XCTAssertEqual(RunningTitle.text(book: "The Lamp", chapter: "Chapter 3", opensChapter: true), "The Lamp")
+        // A book that doesn't name its chapters.
+        XCTAssertEqual(RunningTitle.text(book: "The Lamp", chapter: nil, opensChapter: false), "The Lamp")
+        XCTAssertEqual(RunningTitle.text(book: " The Lamp ", chapter: "  ", opensChapter: false), "The Lamp")
+    }
 }

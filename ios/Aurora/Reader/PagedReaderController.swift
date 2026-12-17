@@ -31,6 +31,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     var onSelectionAction: ((SelectionAction) -> Void)?
     /// A chapter's saved highlights, for its pages to draw.
     var highlightsProvider: ((Int) -> [HighlightSpan])?
+    /// The line over a page that starts at the first place; the second is where the page
+    /// before it starts (nil for a chapter's first page). See `RunningTitle`.
+    var runningTitleProvider: ((Position, Position?) -> String)?
     /// The book's title and author, for sharing a passage as a quote.
     var quoteSource: (() -> (title: String, author: String?))?
     /// Whether a selection can be shared as a picture (needs the website, so a signed-in reader).
@@ -64,6 +67,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     private var current: (chapter: Int, page: Int)?
     private var pageSize: CGSize = .zero
     private var insets: UIEdgeInsets = .zero
+    /// Where a running title fits above the text (see `DuoFrontCamera.titleInset`); nil on
+    /// most screens, where there isn't one.
+    private var titleInset: CGFloat?
     /// The smallest safe area seen at the current screen size. Showing the reader's menu also
     /// shows the status bar, which grows the safe area on some devices (beside the pages in
     /// landscape); laying out against the live value would reflow the text, with wider margins,
@@ -251,11 +257,22 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // Pages on screen laid out for another size (a rotation or fold the pager swallowed)
         // are stale even when the stored size is current.
         let stale = !isShowing && visiblePages().map { $0.first.layout.pageSize != size } == true
-        guard force || stale || newMode != mode || size != pageSize || newInsets != insets else { return }
+        // A running title only over a single page with a band beside the camera above it.
+        let newTitleInset = spread ? nil : DuoFrontCamera.titleInset(
+            top: newInsets.top,
+            margin: newInsets.right,
+            bounds: view.bounds.size,
+            camera: frontCameraCorner()
+        )
+        guard force || stale || newMode != mode || size != pageSize || newInsets != insets
+            || newTitleInset != titleInset else { return }
         // Only a change of page size moves the text: not the first layout, and not new insets.
         if pageSize != .zero, size != pageSize { marksPlaceAfterRelayout = true }
         pageSize = size
         insets = newInsets
+        // The pictures kept for the curl were taken with or without the title.
+        if newTitleInset != titleInset { curlTextures.removeAll() }
+        titleInset = newTitleInset
         if newMode != mode { buildPager(newMode) }
         if let position = target ?? currentPosition { show(position, animated: false, isJump: false) }
     }
@@ -791,15 +808,36 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let key = PageKey(layout: ObjectIdentifier(layout), page: page)
         if let cached = pages[key], cached.layout === layout {
             cached.insets = pageInsets
+            cached.titleInset = titleInset
             cached.accessibilityHost = self
             return cached
         }
         let footer = page < layout.pageCount && layout.pageCount > 1 ? "\(page + 1) of \(layout.pageCount)" : ""
-        let controller = PageViewController(layout: layout, ref: PageRef(chapter: chapter, page: page), theme: theme, footer: footer, insets: pageInsets)
+        let controller = PageViewController(
+            layout: layout,
+            ref: PageRef(chapter: chapter, page: page),
+            theme: theme,
+            footer: footer,
+            header: runningTitle(chapter: chapter, page: page, layout: layout),
+            insets: pageInsets,
+            titleInset: titleInset
+        )
         controller.setHighlights(highlightsProvider?(chapter) ?? [])
         controller.accessibilityHost = self
         pages[key] = controller
         return controller
+    }
+
+    /// The line over this page, where the screen has room for one: the chapter, or the book's
+    /// title on the page a chapter opens on.
+    private func runningTitle(chapter: Int, page: Int, layout: ChapterLayout) -> String {
+        guard let runningTitleProvider, page < layout.pageCount else { return "" }
+        let href = session.document.readingOrder[chapter].href
+        let start = Position(index: chapter, offset: layout.canonicalStart(ofPage: page), href: href)
+        let before = page > 0
+            ? Position(index: chapter, offset: layout.canonicalStart(ofPage: page - 1), href: href)
+            : nil
+        return runningTitleProvider(start, before)
     }
 
     // MARK: - Highlights and selection

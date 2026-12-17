@@ -697,6 +697,9 @@ struct PagedReaderHost: UIViewControllerRepresentable {
         controller.onSelectionAction = { [weak model] action in model?.perform(action) }
         controller.highlightsProvider = { [weak model] chapter in model?.highlightSpans(inChapter: chapter) ?? [] }
         controller.quoteSource = { [weak model] in (model?.title ?? "", model?.author) }
+        controller.runningTitleProvider = { [weak model] start, before in
+            model?.runningTitle(at: start, before: before) ?? ""
+        }
         controller.canShareCard = { [weak model] in model?.quoteAPI != nil }
         model.controller = controller
         controller.open(at: model.initialPosition ?? Position(index: 0, offset: 0))

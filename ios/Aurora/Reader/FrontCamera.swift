@@ -1,3 +1,4 @@
+import Foundation
 import UIKit
 
 /// The camera in the iPhone Duo's outer (folded) screen, and how the reader keeps out from
@@ -63,6 +64,28 @@ enum DuoFrontCamera {
         return max(natural, bounds.width - camera.minX + gap)
     }
 
+    /// A running title's narrowest useful width; with less room beside the camera there is none.
+    static let minimumTitleWidth: CGFloat = 120
+
+    /// How far in from each side of the text a running title stays, so that, centred over the
+    /// text, it stops short of the camera. nil when the page has no band beside the camera
+    /// to put one in: only a page whose text starts below a camera at the top of the screen
+    /// has the room (the folded Duo held upright).
+    static func titleInset(
+        top: CGFloat,
+        margin: CGFloat,
+        bounds: CGSize,
+        camera: CGRect?
+    ) -> CGFloat? {
+        guard let camera, camera.minY <= 0, top >= camera.maxY else { return nil }
+        let clear = 2 * gap
+        let onRight = camera.midX > bounds.width / 2
+        let past = onRight ? (bounds.width - margin) - (camera.minX - clear) : (camera.maxX + clear) - margin
+        let inset = max(0, past.rounded(.up))
+        guard bounds.width - 2 * margin - 2 * inset >= minimumTitleWidth else { return nil }
+        return inset
+    }
+
     /// The camera's corner right now, in the coordinates of the app's key window.
     @MainActor
     static func current() -> (corner: CGRect, window: CGSize)? {
@@ -94,4 +117,30 @@ enum DuoFrontCamera {
     /// `-showFrontCamera`: tint the corner the reader keeps clear.
     static let showsCorner = ProcessInfo.processInfo.arguments.contains("-showFrontCamera")
     #endif
+}
+
+/// The line over a page of text, where the screen has room for one (see
+/// `DuoFrontCamera.titleInset`), like the running head of a printed book.
+enum RunningTitle {
+    /// From the top of the text up to the bottom of the title.
+    static let gapToText: CGFloat = 24
+    static let height: CGFloat = 16
+
+    /// The chapter's name; the book's title on the page a chapter opens on (its heading is
+    /// right below) and where the book doesn't name the chapter.
+    static func text(book: String, chapter: String?, opensChapter: Bool) -> String {
+        let book = book.trimmingCharacters(in: .whitespacesAndNewlines)
+        let chapter = chapter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return opensChapter || chapter.isEmpty ? book : chapter
+    }
+
+    /// Where the title goes over text in `text` (the page's text area, in the page's view).
+    static func frame(text: CGRect, inset: CGFloat) -> CGRect {
+        CGRect(
+            x: text.minX + inset,
+            y: text.minY - gapToText - height,
+            width: max(0, text.width - 2 * inset),
+            height: height
+        )
+    }
 }
