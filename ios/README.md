@@ -27,7 +27,10 @@ the website and syncs your reading position to your Aurora shelf.
   middle to show or hide controls, table of contents, in-book links, and a settings sheet:
   **Publisher** layout (the book's own typography) or **Aurora** layout (your typeface: New
   York, Iowan, Helvetica or OpenDyslexic; line spacing; justify), Paper / Sepia / Night /
-  Auto, size, margins, keep the screen awake. Pages re-lay when you rotate, fold or unfold
+  Auto, size, margins, keep the screen awake. The page's look (color, layout, typeface,
+  size, spacing, margins) can be saved by name as a **setup** ("Bedtime", "Daylight"), up
+  to 8 on the phone, and switched with one tap from the top of that sheet
+  (`Reader/ReaderPresets.swift`). Pages re-lay when you rotate, fold or unfold
   and keep your place. It reopens exactly where you left off (books read with the old
   Readium reader are migrated, and a book new to this phone opens at your synced percent).
   Select a word for the system dictionary ("Look Up").
