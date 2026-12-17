@@ -34,7 +34,7 @@ export default async function StatsPage() {
             <CardTitle>{year.year} reading goal</CardTitle>
           </CardHeader>
           <CardBody>
-            <ReadingGoal year={year.year} pace={stats.goal} />
+            <ReadingGoal year={year.year} pace={stats.yearGoal} />
           </CardBody>
         </Card>
         <EmptyState
@@ -73,7 +73,7 @@ export default async function StatsPage() {
           </CardHeader>
           <CardBody className="flex flex-col gap-4">
             <DailyRings rings={stats.rings} />
-            <DailyGoalForm current={stats.dailyGoal} />
+            <DailyGoalForm current={stats.dailyGoal} weekDays={stats.weekDaysGoal} />
           </CardBody>
         </Card>
 
@@ -144,7 +144,7 @@ export default async function StatsPage() {
             <CardTitle>{year.year} reading goal</CardTitle>
           </CardHeader>
           <CardBody>
-            <ReadingGoal year={year.year} pace={stats.goal} />
+            <ReadingGoal year={year.year} pace={stats.yearGoal} />
           </CardBody>
         </Card>
 

@@ -14,6 +14,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
+import { goalCount } from "@/domain/stats";
 import { PROFILE_COLLAPSED_COOKIE, countLabel, filterKind, offersKindFilter, parseCollapsed, parseKind, parseSort, parseView, profileFoldPrefix, profileFolds } from "@/domain/bookcase";
 import { QuoteItem } from "@/components/quotes";
 import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
@@ -79,11 +80,16 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 {page.goal && (
                   <div className="flex items-center gap-3 sm:min-w-64">
-                    <GoalRing percent={Math.min(100, Math.round((page.goal.finished / page.goal.books) * 100))} size={56}>
-                      <span className="text-sm font-semibold text-ink tabular-nums">{page.goal.finished}</span>
+                    <GoalRing percent={Math.min(100, Math.floor((page.goal.finished / page.goal.target) * 100))} size={56}>
+                      <span className="text-sm font-semibold text-ink tabular-nums">
+                        {/* A count of books fits the ring; pages and hours can run to thousands. */}
+                        {page.goal.unit === "books"
+                          ? page.goal.finished
+                          : `${Math.min(100, Math.floor((page.goal.finished / page.goal.target) * 100))}%`}
+                      </span>
                     </GoalRing>
                     <p className="text-sm text-ink">
-                      {page.goal.finished} of {page.goal.books} books toward {isMe ? "your" : "their"} {page.goal.year} goal
+                      {goalCount(page.goal)} toward {isMe ? "your" : "their"} {page.goal.year} goal
                     </p>
                   </div>
                 )}

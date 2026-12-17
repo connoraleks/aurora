@@ -4,10 +4,10 @@ import { useActionState, useState } from "react";
 import { setGoalAction, type GoalState } from "@/app/(app)/stats/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { describeGoalPace, type GoalPace } from "@/domain/stats";
+import { GOAL_LIMITS, GOAL_UNITS, describeGoalPace, goalCount, type GoalUnit, type YearGoal } from "@/domain/stats";
 import { cn } from "@/lib/cn";
 
-/** A ring that fills as books are finished. */
+/** A ring that fills toward the year's goal. */
 export function GoalRing({
   percent,
   size = 88,
@@ -48,33 +48,78 @@ export function GoalRing({
   );
 }
 
-export function GoalForm({ year, current, onDone }: { year: number; current: number | null; onDone?: () => void }) {
+const selectClass =
+  "h-10 rounded-xl border border-field-edge bg-surface-sunken px-3 text-[15px] text-ink transition-colors focus:border-focus";
+
+const UNIT_HINT: Record<GoalUnit, string | null> = {
+  books: null,
+  pages: "Pages you read, plus listening counted as the pages you heard.",
+  hours: "Hours you listen to audiobooks.",
+};
+
+/** "[12] [books v] in 2027 [Set goal]": the year's goal in books, pages or hours. */
+export function GoalForm({
+  year,
+  current,
+  onDone,
+}: {
+  year: number;
+  current: { unit: GoalUnit; target: number } | null;
+  onDone?: () => void;
+}) {
   const [state, action, pending] = useActionState<GoalState, FormData>(async (prev, form) => {
     const next = await setGoalAction(prev, form);
     if (next.ok) onDone?.();
     return next;
   }, {});
+  const [unit, setUnit] = useState<GoalUnit>(current?.unit ?? "books");
+  const [target, setTarget] = useState(String(current?.target ?? GOAL_LIMITS.books.suggest));
+  // Until the number is typed in, switching the unit suggests a number that suits it.
+  const [typed, setTyped] = useState(false);
+  const hint = UNIT_HINT[unit];
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="year" value={year} />
-      <div className="flex items-center gap-2">
-        <label className="flex items-center gap-2 text-sm whitespace-nowrap text-ink-muted">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 text-sm whitespace-nowrap text-ink-muted">
           <Input
-            name="books"
+            name="target"
             type="number"
             inputMode="numeric"
             min={1}
-            max={1000}
-            defaultValue={current ?? 12}
-            style={{ width: "5.5rem" }}
-            aria-label={`Books to read in ${year}`}
+            max={GOAL_LIMITS[unit].max}
+            value={target}
+            onChange={(e) => {
+              setTarget(e.target.value);
+              setTyped(true);
+            }}
+            style={{ width: "6.5rem" }}
+            aria-label={`Goal for ${year}`}
           />
-          books in {year}
-        </label>
+          <select
+            name="unit"
+            value={unit}
+            onChange={(e) => {
+              const next = e.target.value as GoalUnit;
+              setUnit(next);
+              if (!typed) setTarget(String(current?.unit === next ? current.target : GOAL_LIMITS[next].suggest));
+            }}
+            aria-label="Count the goal in"
+            className={selectClass}
+          >
+            {GOAL_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </select>
+          in {year}
+        </div>
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Saving…" : current ? "Update" : "Set goal"}
         </Button>
       </div>
+      {hint && <p className="text-sm text-ink-faint">{hint}</p>}
       {state.error && <p className="text-sm text-danger">{state.error}</p>}
     </form>
   );
@@ -87,7 +132,7 @@ export function ReadingGoal({
   compact = false,
 }: {
   year: number;
-  pace: GoalPace | null;
+  pace: YearGoal | null;
   compact?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
@@ -97,10 +142,10 @@ export function ReadingGoal({
       <div className="flex flex-col gap-3">
         {!pace && (
           <p className="text-sm text-ink-muted">
-            How many books do you want to read in {year}? Friends and clubmates can cheer you on.
+            Set a goal for {year} in books, pages or hours. Friends and clubmates can cheer you on.
           </p>
         )}
-        <GoalForm year={year} current={pace?.target ?? null} onDone={() => setEditing(false)} />
+        <GoalForm year={year} current={pace ? { unit: pace.unit, target: pace.target } : null} onDone={() => setEditing(false)} />
         {editing && (
           <button
             type="button"
@@ -117,12 +162,19 @@ export function ReadingGoal({
   return (
     <div className={cn("flex items-center gap-5", compact && "gap-4")}>
       <GoalRing percent={pace.percent} size={compact ? 72 : 96}>
-        <span className="font-display text-xl leading-none font-semibold text-ink tabular-nums">{pace.finished}</span>
-        <span className="text-[11px] text-ink-faint">of {pace.target}</span>
+        {pace.unit === "books" ? (
+          <>
+            <span className="font-display text-xl leading-none font-semibold text-ink tabular-nums">{pace.finished}</span>
+            <span className="text-[11px] text-ink-faint">of {pace.target}</span>
+          </>
+        ) : (
+          // Pages and hours run to thousands: the ring says how far along, the line beside it says how many.
+          <span className="font-display text-xl leading-none font-semibold text-ink tabular-nums">{pace.percent}%</span>
+        )}
       </GoalRing>
       <div className="flex min-w-0 flex-col gap-1">
         <p className="font-medium text-ink">
-          {pace.finished} of {pace.target} books in {year}
+          {goalCount(pace)} in {year}
         </p>
         <p
           className={cn(

@@ -309,59 +309,101 @@ export function formatHours(seconds: number): string {
   return h >= 10 || rest === 0 ? `${h}h` : `${h}h ${rest}m`;
 }
 
+/** What a yearly goal counts: books finished, pages read (listening counts as the pages heard) or hours listened. */
+export type GoalUnit = "books" | "pages" | "hours";
+export const GOAL_UNITS: readonly GoalUnit[] = ["books", "pages", "hours"];
+/** The most a goal can ask for (the database checks the same), and what the form suggests first. */
+export const GOAL_LIMITS: Record<GoalUnit, { max: number; suggest: number }> = {
+  books: { max: 1000, suggest: 12 },
+  pages: { max: 500_000, suggest: 5000 },
+  hours: { max: 5000, suggest: 100 },
+};
+
+export function isGoalUnit(value: unknown): value is GoalUnit {
+  return value === "books" || value === "pages" || value === "hours";
+}
+
+/** "book" or "books", "page" or "pages", "hour" or "hours". */
+export function goalUnitName(unit: GoalUnit, count: number): string {
+  return count === 1 ? unit.slice(0, -1) : unit;
+}
+
 export interface GoalPace {
   target: number;
   finished: number;
   /** 0–100, for the progress ring. */
   percent: number;
-  /** Books ahead (+) or behind (-) of an even pace, rounded toward zero. */
+  /** Books (or pages, or hours) ahead (+) or behind (-) of an even pace, rounded toward zero. */
   delta: number;
   status: "done" | "ahead" | "on_track" | "behind";
-  /** Books a month needed from here to hit the target (0 once done). */
+  /** How many a month are needed from here to hit the target (0 once done). */
   perMonthNeeded: number;
   /** Days left in the year after today. */
   daysLeft: number;
+}
+
+/** A yearly goal in its own unit, with how it is going. */
+export interface YearGoal extends GoalPace {
+  unit: GoalUnit;
 }
 
 function isLeap(year: number) {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
 
-/** How a yearly goal is going on `today` (YYYY-MM-DD, in the goal's year). */
-export function goalPace(target: number, finished: number, today: string): GoalPace {
+/**
+ * How a yearly goal is going on `today` (YYYY-MM-DD, in the goal's year). A books goal is
+ * ahead or behind from one book off an even pace; pages and hours allow 2% of the target,
+ * so a page short doesn't read as behind.
+ */
+export function goalPace(target: number, finished: number, today: string, unit: GoalUnit = "books"): GoalPace {
   const year = Number(today.slice(0, 4));
   const dayOfYear = daysBetween(`${year}-01-01`, today) + 1;
   const daysInYear = isLeap(year) ? 366 : 365;
   const expected = (target * dayOfYear) / daysInYear;
   const raw = finished - expected;
   const delta = raw >= 0 ? Math.floor(raw) : Math.ceil(raw);
+  const slack = unit === "books" ? 1 : Math.max(1, Math.round(target * 0.02));
   const monthsLeft = 12 - Number(today.slice(5, 7)) + 1 - (Number(today.slice(8, 10)) - 1) / 31;
   const remaining = Math.max(0, target - finished);
+  const perMonth = remaining / Math.max(monthsLeft, 0.25);
   return {
     target,
     finished,
-    percent: Math.min(100, Math.round((finished / target) * 100)),
+    // Rounded down, like reading progress: 999 of 1,000 pages is 99%, not 100%.
+    percent: Math.min(100, Math.floor((finished / target) * 100)),
     delta,
-    status: finished >= target ? "done" : delta >= 1 ? "ahead" : delta <= -1 ? "behind" : "on_track",
-    perMonthNeeded: remaining === 0 ? 0 : Math.round((remaining / Math.max(monthsLeft, 0.25)) * 10) / 10,
+    status: finished >= target ? "done" : delta >= slack ? "ahead" : delta <= -slack ? "behind" : "on_track",
+    perMonthNeeded: remaining === 0 ? 0 : unit === "pages" ? Math.round(perMonth) : Math.round(perMonth * 10) / 10,
     daysLeft: daysInYear - dayOfYear,
   };
 }
 
-export function describeGoalPace(p: GoalPace): string {
+/** A goal of `target` in `unit` with `done` so far, on `today`. */
+export function yearGoal(unit: GoalUnit, target: number, done: number, today: string): YearGoal {
+  return { unit, ...goalPace(target, done, today, unit) };
+}
+
+/** "3 of 24 books", "1,200 of 5,000 pages", "1 of 100 hours". */
+export function goalCount(goal: { unit?: GoalUnit; target: number; finished: number }): string {
+  return `${formatCount(goal.finished)} of ${formatCount(goal.target)} ${goalUnitName(goal.unit ?? "books", goal.target)}`;
+}
+
+export function describeGoalPace(p: GoalPace & { unit?: GoalUnit }): string {
+  const unit = p.unit ?? "books";
   switch (p.status) {
     case "done":
-      return p.finished > p.target ? `Goal smashed, ${p.finished - p.target} over.` : "Goal reached!";
+      return p.finished > p.target ? `Goal smashed, ${formatCount(p.finished - p.target)} over.` : "Goal reached!";
     case "ahead":
-      return `${p.delta} ${p.delta === 1 ? "book" : "books"} ahead of schedule`;
+      return `${formatCount(p.delta)} ${goalUnitName(unit, p.delta)} ahead of schedule`;
     case "behind": {
       const left = p.target - p.finished;
       // In the last month "22 behind" and "13.5 a month" read oddly; say what's left instead.
       if (p.perMonthNeeded >= left) {
         const days = p.daysLeft === 0 ? "last day of the year" : `${p.daysLeft} ${p.daysLeft === 1 ? "day" : "days"} left`;
-        return `${left} to go, ${days}.`;
+        return `${formatCount(left)} to go, ${days}.`;
       }
-      return `${-p.delta} ${p.delta === -1 ? "book" : "books"} behind pace. About ${p.perMonthNeeded} a month gets you there.`;
+      return `${formatCount(-p.delta)} ${goalUnitName(unit, -p.delta)} behind pace. About ${p.perMonthNeeded.toLocaleString("en-US")} a month gets you there.`;
     }
     default:
       return "Right on track";

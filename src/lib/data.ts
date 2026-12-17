@@ -22,6 +22,8 @@ import { collectsProgress } from "@/lib/comics";
 import { friendStatuses } from "@/domain/friend-status";
 import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggestions";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { loadYearGoal } from "@/lib/stats";
+import type { GoalUnit } from "@/domain/stats";
 import { getViewerTimeZone } from "@/lib/time-zone";
 
 // Hand-written row shapes for what the UI reads today. Once a Supabase project exists,
@@ -1294,8 +1296,8 @@ export interface PersonPage {
   /** Their whole shelf, newest activity first (empty when it isn't shared with the viewer). */
   shelf: (ShelfEntry & { book: BookRow })[];
   collections: ShelfCollection[];
-  /** This calendar year's goal and finishes, when the viewer can see their shelf and they set one. */
-  goal: { year: number; books: number; finished: number } | null;
+  /** This calendar year's goal (in books, pages or hours) and how far along it is, when the viewer can see their shelf and they set one. */
+  goal: { year: number; unit: GoalUnit; target: number; finished: number } | null;
   /** Books this year and all time, current streak, days read this week (null when hidden from the viewer). */
   summary: ReaderSummary | null;
   /** The reader portrait's numbers from reader_portrait() (null when hidden from the viewer, or not deployed yet). */
@@ -1331,7 +1333,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
   const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:books!inner(${SHELF_BOOK_COLUMNS})`;
-  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections, summary, achievements, bookcase, stacks, portrait] = await Promise.all([
+  const [friendship, block, theirClubs, myClubs, shelf, goal, access, collections, summary, achievements, bookcase, stacks, portrait] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -1362,15 +1364,18 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
         .limit(2000);
       return { data: direct.data as unknown[] | null };
     })(),
-    // RLS returns these only to people who can see the shelf.
-    supabase.from("reading_goals").select("books").eq("user_id", person.id).eq("year", year).maybeSingle(),
-    supabase
-      .from("user_books")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", person.id)
-      .eq("status", "finished")
-      .gte("finished_on", `${year}-01-01`)
-      .lte("finished_on", `${year}-12-31`),
+    // Nothing for someone whose reading the viewer can't see. Before the own-goals migration
+    // is live it reads the books goal and counts the year's finishes, as it used to.
+    loadYearGoal(supabase, person.id, year, timeZone, async () => {
+      const finished = await supabase
+        .from("user_books")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", person.id)
+        .eq("status", "finished")
+        .gte("finished_on", `${year}-01-01`)
+        .lte("finished_on", `${year}-12-31`);
+      return finished.count ?? 0;
+    }),
     supabase.rpc("profile_access", { p_user: person.id }).maybeSingle<{ can_see_shelf: boolean; accepts_friend_requests: boolean }>(),
     loadCollections(supabase, person.id),
     // Returns no row when their privacy settings hide their reading from the viewer.
@@ -1408,7 +1413,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
         withOwnPlacement(withOwnCover({ ...e, progress_percent: Number(e.progress_percent) })),
       ),
     ),
-    goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
+    goal: goal ? { year, unit: goal.unit, target: goal.target, finished: goal.done } : null,
     summary: summary.data ?? null,
     portrait: parsePortrait(portrait.data),
     achievements: ((achievements.data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) })),
