@@ -107,39 +107,60 @@ struct PersonRowView<Actions: View>: View {
     let person: Person
     /// Shows the green "reading now" ring.
     var reading: Bool = false
+    /// Shown in place of the @username: why they're here ("Friend request", "In Night Owls").
+    var note: String? = nil
     @ViewBuilder var actions: () -> Actions
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // At accessibility sizes the actions (badges, buttons) go under the name, which then
-        // gets the full width instead of being cut to "John…".
-        let ax = typeSize.isAccessibilitySize
-        AnyLayout(ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
-            NavigationLink(value: PersonRoute(username: person.username)) {
+        // At accessibility sizes, or when the name and the actions don't fit on one line (a
+        // folded Duo, a long name), the actions go under the name, which then gets the full
+        // width instead of being cut to "John…".
+        if typeSize.isAccessibilitySize {
+            stacked(ax: true)
+        } else {
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(ax ? 3 : 1)
-                        Text("@\(person.username)").font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(ax ? 2 : 1)
-                    }
-                    Spacer(minLength: 0)
+                    identity(fixed: true)
+                    actions()
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if ax {
-                HStack(spacing: 8) { actions() }
-            } else {
-                actions()
+                .padding(.vertical, 8)
+                stacked(ax: false)
             }
         }
+    }
+
+    private func stacked(ax: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            identity(fixed: false, ax: ax)
+            HStack(spacing: 8) { actions() }
+        }
         .padding(.vertical, 8)
+    }
+
+    private func identity(fixed: Bool, ax: Bool = false) -> some View {
+        NavigationLink(value: PersonRoute(username: person.username)) {
+            HStack(spacing: 12) {
+                PresenceAvatar(person: person, reading: reading, size: reading ? 32 : 38)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(person.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(ax ? 3 : 1)
+                        .fixedSize(horizontal: fixed, vertical: false)
+                    Text(note ?? "@\(person.username)").font(.caption).foregroundStyle(note != nil ? Theme.inkMuted : Theme.inkFaint)
+                        .lineLimit(ax ? 3 : note != nil ? 2 : 1)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: fixed, vertical: false)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
 extension PersonRowView where Actions == EmptyView {
-    init(person: Person, reading: Bool = false) {
-        self.init(person: person, reading: reading, actions: { EmptyView() })
+    init(person: Person, reading: Bool = false, note: String? = nil) {
+        self.init(person: person, reading: reading, note: note, actions: { EmptyView() })
     }
 }
 

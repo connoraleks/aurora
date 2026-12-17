@@ -94,7 +94,7 @@ struct ReaderView: View {
                             .font(.system(size: 20))
                             .foregroundStyle(Theme.accent)
                             .padding(.top, 10)
-                            .padding(.trailing, 28)
+                            .padding(.trailing, bookmarkRibbonTrailing)
                             .accessibilityLabel("Bookmarked page")
                     }
                     .ignoresSafeArea()
@@ -155,6 +155,14 @@ struct ReaderView: View {
             bookCover = .opened
             model.isBookClosed = true
         }
+    }
+
+    /// How far the bookmark ribbon sits from the trailing edge: 28pt, or beside the camera on
+    /// the folded Duo, whose camera is in that corner (see DuoFrontCamera). Read again
+    /// whenever `fold` changes.
+    private var bookmarkRibbonTrailing: CGFloat {
+        guard fold == .folded, let camera = DuoFrontCamera.current() else { return 28 }
+        return DuoFrontCamera.topTrailingInset(28, bounds: camera.window, camera: camera.corner)
     }
 
     // MARK: - Book mode (foldables)

@@ -4,36 +4,36 @@ import { CheerButtons } from "@/components/cheer-buttons";
 import { CheerFeedRow } from "@/components/cheer-feed-row";
 import { PersonRow } from "@/components/person-row";
 import { CoverBackdrop } from "@/components/cover-backdrop";
-import { PresenceAvatar } from "@/components/reading-now";
-import { distinctBooks, SocialHero } from "@/components/social-hero";
+import { FriendsBar } from "@/components/friends-bar";
+import { distinctBooks } from "@/components/social-hero";
 import { ProgressBar } from "@/components/ui/progress";
 import { SectionCard } from "@/components/ui/section-card";
-import { groupCheers, readingFor } from "@/domain/social";
+import { groupCheers } from "@/domain/social";
 import { BookCover } from "@/components/ui/book-cover";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/field";
 import { SocialTabs } from "@/components/social-tabs";
 import { AchievementFeedRow } from "@/components/achievement-feed-item";
-import { ordinal } from "@/domain/competition";
+import { leagueRowText } from "@/domain/competition";
 import { gainLabel, quoteFeedVerb } from "@/domain/friend-feed";
+import { orderFriends } from "@/domain/friend-status";
 import { getLeague, getMyDuels } from "@/lib/competition";
-import { FriendInboxCards } from "@/components/friend-notes-sections";
+import { FriendInboxLists } from "@/components/friend-notes-sections";
 import {
+  buildFriendStatuses,
   getAchievementFeed,
   getCheerHistory,
   getFriendActivity,
   getFriendsOverview,
   getMyProfile,
   getReadingNow,
-  searchPeople,
 } from "@/lib/data";
 import { getFriendInbox } from "@/lib/friend-notes";
 import { markSeen } from "@/lib/notifications";
 import { getQuoteFeed } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
-import { blockAction, respondFriendAction, sendFriendRequestAction } from "./actions";
-import { NoResultsSignal } from "@/components/usage-stats";
+import { redirect } from "next/navigation";
+import { respondFriendAction } from "./actions";
 
 export const metadata: Metadata = { title: "Friends" };
 
@@ -55,12 +55,12 @@ function FriendshipButton({ id, op, label, variant = "ghost" }: { id: string; op
 }
 
 export default async function FriendsPage({ searchParams }: PageProps<"/friends">) {
+  // Search moved to the full friends list; old links keep working.
   const { q } = await searchParams;
-  const query = typeof q === "string" ? q : "";
+  if (typeof q === "string" && q) redirect(`/friends/people?q=${encodeURIComponent(q)}`);
   const seen = markSeen({ friends: true });
-  const [overview, results, viewer, inbox, me, cheers] = await Promise.all([
+  const [overview, viewer, inbox, me, cheers] = await Promise.all([
     getFriendsOverview(),
-    searchPeople(query),
     getViewer(),
     getFriendInbox(),
     getMyProfile(),
@@ -86,23 +86,18 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     ...quotes.map((q) => ({ kind: "quotes" as const, at: q.created_at, q })),
     ...groupCheers(cheers).map((g) => ({ kind: "cheers" as const, at: g.latest.created_at, g })),
   ].sort((x, y) => y.at.localeCompare(x.at));
-  const readingIds = new Set(readingNow.map((r) => r.user.id));
-  const known = new Set([...overview.friends, ...overview.incoming, ...overview.outgoing].map((p) => p.id));
+  const statuses = buildFriendStatuses(readingNow, activity);
+  const friends = orderFriends(overview.friends, statuses);
+  const forYou = overview.incoming.length + inbox.buddyReads.length + inbox.recommendations.length + inbox.reached.length + inbox.waiting.length;
+  const leagueRow = leagueRowText({ joined: league.joined, mine: myLeague ?? null, players: league.rows.length, duelInvites, duelsRunning });
 
   await seen;
-  // The covers up top and the color behind the page: what friends are reading right now,
-  // then what they read last.
+  // The color behind the page: what friends are reading right now, then what they read last.
   const heroBooks = distinctBooks([
     ...readingNow.map((r) => r.book),
     ...activity.map((a) => a.book),
     ...quotes.map((q) => q.book),
   ]);
-  const meta = [
-    overview.friends.length > 0 && `${overview.friends.length} ${overview.friends.length === 1 ? "friend" : "friends"}`,
-    readingNow.length > 0 && `${readingNow.length} reading now`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
   const shown = feed.slice(0, FEED_SHOWN);
   const more = feed.slice(FEED_SHOWN);
 
@@ -177,101 +172,47 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
       {heroBooks[0] && <CoverBackdrop book={heroBooks[0]} shelf={heroBooks.slice(1)} />}
       <SocialTabs active="friends" />
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
-        {/* Who you read with, what they're on now and what to answer: the book page's left column. */}
-        <div className="flex flex-col gap-4 lg:sticky lg:top-28 lg:w-[23.5rem] lg:shrink-0">
-          <SocialHero
-            title="Your friends"
-            meta={meta}
-            description="Friends see your library and progress, even outside a club."
-            books={heroBooks}
-            people={overview.friends}
-          />
+        {/* Who you read with and what to answer. The full list, search and suggestions are one tap away (/friends/people). */}
+        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-28 lg:w-[23.5rem] lg:shrink-0">
+          <FriendsBar friends={friends} statuses={statuses} />
 
-          {readingNow.length > 0 && (
-            <SectionCard
-              title="Reading now"
-              aside={
-                <span className="flex items-center gap-1.5 text-xs text-ink-faint">
-                  <span className="size-2 animate-pulse rounded-full bg-success motion-reduce:animate-none" aria-hidden />
-                  Book open
-                </span>
-              }
-            >
-              <ul className="flex flex-col divide-y divide-line">
-                {readingNow.map((r) => (
-                  <li key={r.user.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                    <Link href={`/people/${r.user.username}`} className="flex min-w-0 flex-1 items-center gap-3 hover:text-accent">
-                      <PresenceAvatar name={r.user.display_name} src={r.user.avatar_url} reading />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-semibold text-ink">{r.user.display_name}</span>
-                        <span className="truncate text-xs text-ink-muted">
-                          {r.book.title} · {readingFor(r.started_at)}
-                        </span>
-                      </span>
-                    </Link>
-                    <Link href={`/books/${r.book.id}`} className="shrink-0" aria-label={r.book.title}>
-                      <BookCover title={r.book.title} authors={r.book.authors} src={r.book.cover_url} className="w-8" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+          {/* Everything that waits on you, in one card: requests, buddy reads, recommendations, notes. */}
+          {forYou > 0 && viewer && (
+            <SectionCard title="For you" aside={<span className="text-sm text-ink-faint tabular-nums">{forYou}</span>}>
+              <div className="-my-3 flex flex-col divide-y divide-line">
+                {overview.incoming.length > 0 && (
+                  <ul id="requests" className="flex scroll-mt-24 flex-col divide-y divide-line">
+                    {overview.incoming.map((p) => (
+                      <PersonRow key={p.id} person={p} note="Friend request">
+                        <FriendshipButton id={p.friendshipId} op="accept" label="Accept" variant="primary" />
+                        <FriendshipButton id={p.friendshipId} op="remove" label="Decline" />
+                      </PersonRow>
+                    ))}
+                  </ul>
+                )}
+                <FriendInboxLists inbox={inbox} viewerId={viewer.id} filterProfanity={me?.filter_profanity ?? true} />
+              </div>
             </SectionCard>
           )}
 
-          {viewer && <FriendInboxCards inbox={inbox} viewerId={viewer.id} filterProfanity={me?.filter_profanity ?? true} />}
-
-          {overview.incoming.length > 0 && (
-            <SectionCard title={overview.incoming.length === 1 ? "A friend request" : `${overview.incoming.length} friend requests`}>
-              <ul className="flex flex-col divide-y divide-line">
-                {overview.incoming.map((p) => (
-                  <PersonRow key={p.id} person={p}>
-                    <FriendshipButton id={p.friendshipId} op="accept" label="Accept" variant="primary" />
-                    <FriendshipButton id={p.friendshipId} op="remove" label="Decline" />
-                  </PersonRow>
-                ))}
-              </ul>
-            </SectionCard>
-          )}
-
-          <SectionCard
-            title="League and duels"
-            aside={
-              <ButtonLink href="/friends/league" size="sm" variant={duelInvites > 0 || !league.joined ? "primary" : "secondary"}>
-                {duelInvites > 0 ? "Answer" : league.joined ? "Open" : "Join"}
-              </ButtonLink>
-            }
-          >
-            {league.joined && myLeague ? (
-              <p className="flex items-baseline gap-2">
-                <span className="font-display text-4xl leading-none font-semibold tracking-tight text-ink">
-                  {league.rows.length > 1 ? ordinal(myLeague.rank) : myLeague.points.toLocaleString("en-US")}
-                </span>
-                <span className="text-sm text-ink-muted">
-                  {league.rows.length > 1
-                    ? `of ${league.rows.length} this week · ${myLeague.points.toLocaleString("en-US")} points`
-                    : "points this week. No friends in the league yet."}
-                </span>
-              </p>
-            ) : (
-              <p className="text-sm text-ink-muted">A weekly league with friends, scored in pages read, so every format counts the same.</p>
-            )}
-            <p className="text-sm text-ink-muted">
-              {duelInvites > 0
-                ? `${duelInvites === 1 ? "A friend has" : `${duelInvites} friends have`} challenged you to a duel.`
-                : duelsRunning > 0
-                  ? `${duelsRunning} ${duelsRunning === 1 ? "duel" : "duels"} running.`
-                  : "Challenge a friend to a duel."}
-            </p>
-          </SectionCard>
+          <Link href="/friends/league" className="glass flex items-center gap-3 rounded-2xl px-5 py-3.5 hover:border-line-strong">
+            <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 3.5h8v4a4 4 0 0 1-8 0v-4ZM6 5H3.5v1A2.5 2.5 0 0 0 6 8.5M14 5h2.5v1A2.5 2.5 0 0 1 14 8.5M10 11.5v3M7 16.5h6" />
+              </svg>
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-sm font-semibold text-ink">{leagueRow.title}</span>
+              <span className={leagueRow.answer ? "truncate text-xs font-medium text-accent" : "truncate text-xs text-ink-muted"}>{leagueRow.detail}</span>
+            </span>
+            <svg viewBox="0 0 20 20" className="size-4 shrink-0 text-ink-faint" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="m7.5 4.5 5.5 5.5-5.5 5.5" />
+            </svg>
+          </Link>
         </div>
 
-        {/* Columns, not a grid, as on a book's page: cards keep this order on a phone and pack tightly when there's room for two. */}
-        <div className="min-w-0 flex-1 gap-5 *:mb-5 *:break-inside-avoid min-[640px]:columns-2 lg:columns-1 xl:columns-2">
-          <SectionCard
-            id="activity"
-            title="Friend activity"
-            aside={feed.length > 0 ? <span className="text-xs text-ink-faint">Newest first</span> : null}
-          >
+        <div className="min-w-0 flex-1">
+          <SectionCard id="activity" title="Activity" aside={feed.length > 0 ? <span className="text-xs text-ink-faint">Newest first</span> : null}>
             {feed.length === 0 ? (
               <EmptyState title="Quiet for now">When friends log progress, save a quote or cheer you on, it shows up here.</EmptyState>
             ) : (
@@ -289,87 +230,6 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
               </>
             )}
           </SectionCard>
-
-          {/* "All friends": the page's own title is already "Your friends". */}
-          <SectionCard
-            title="All friends"
-            aside={overview.friends.length > 0 ? <span className="text-sm text-ink-faint tabular-nums">{overview.friends.length}</span> : null}
-          >
-            {overview.friends.length === 0 ? (
-              <p className="text-sm text-ink-muted">Search for someone below, or add people from your clubs.</p>
-            ) : (
-              <ul className="-my-3 flex flex-col divide-y divide-line">
-                {overview.friends.map((p) => (
-                  <PersonRow key={p.id} person={p} reading={readingIds.has(p.id)} />
-                ))}
-              </ul>
-            )}
-            {overview.outgoing.length > 0 && (
-              <>
-                <h3 className="mt-2 text-xs font-medium tracking-wide text-ink-faint uppercase">Sent</h3>
-                <ul className="-mt-2 flex flex-col divide-y divide-line">
-                  {overview.outgoing.map((p) => (
-                    <PersonRow key={p.id} person={p}>
-                      <FriendshipButton id={p.friendshipId} op="remove" label="Cancel" />
-                    </PersonRow>
-                  ))}
-                </ul>
-              </>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Find people">
-            <form className="flex gap-2" role="search">
-              <Input name="q" defaultValue={query} placeholder="Name or @username" aria-label="Search people" minLength={2} />
-              <Button type="submit" variant="secondary">
-                Search
-              </Button>
-            </form>
-            {query && results.length === 0 && (
-              <>
-                <NoResultsSignal kind="people" />
-                <p className="text-sm text-ink-muted">Nobody found.</p>
-              </>
-            )}
-            {results.length > 0 && (
-              <ul className="flex flex-col divide-y divide-line">
-                {results.map((p) => (
-                  <PersonRow key={p.id} person={p}>
-                    {!known.has(p.id) && (
-                      <form action={sendFriendRequestAction}>
-                        <input type="hidden" name="userId" value={p.id} />
-                        <Button type="submit" size="sm" variant="secondary">
-                          Add
-                        </Button>
-                      </form>
-                    )}
-                  </PersonRow>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-
-          {overview.blocked.length > 0 && (
-            <SectionCard title="Blocked">
-              <p className="text-xs text-ink-faint">They can&apos;t see you and you can&apos;t see them. They aren&apos;t told.</p>
-              <ul className="flex flex-col divide-y divide-line">
-                {overview.blocked.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span>
-                      {p.display_name} <span className="text-ink-faint">@{p.username}</span>
-                    </span>
-                    <form action={blockAction}>
-                      <input type="hidden" name="userId" value={p.id} />
-                      <input type="hidden" name="op" value="unblock" />
-                      <Button type="submit" size="sm" variant="ghost">
-                        Unblock
-                      </Button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            </SectionCard>
-          )}
         </div>
       </div>
     </>

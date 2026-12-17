@@ -11,9 +11,12 @@ enum ShowcaseFixtures {
     // People
     static let me = id(1)
     static let priya = id(2), leo = id(3), ana = id(4)
+    /// Has asked to be Sam's friend: the request in Friends' "For you" card.
+    static let dana = id(5)
     static let people: [(UUID, String, String)] = [
         (me, "samlee", "Sam Lee"), (priya, "priyashah", "Priya Shah"),
         (leo, "leomartins", "Leo Martins"), (ana, "anareyes", "Ana Reyes"),
+        (dana, "danawhit", "Dana Whitfield"),
     ]
 
     // Books
@@ -178,6 +181,17 @@ enum ShowcaseFixtures {
                 "created_at": ago(minutes: 60 * 24 * Double(100 + i)), "requester": person(me), "addressee": person(u),
             ]
         }
+        t["friendships"]! += [[
+            "id": s(id(811)), "requester_id": s(dana), "addressee_id": s(me), "status": "pending",
+            "created_at": ago(minutes: 90), "requester": person(dana), "addressee": person(me),
+        ]]
+        // Leo thinks Sam would like a book: the recommendation in "For you".
+        t["friend_notes"] = [[
+            "id": s(id(821)), "kind": "recommend", "percent": NSNull(), "body": "Quiet, salty and odd. Very you.",
+            "created_at": ago(minutes: 60 * 5), "reached_at": NSNull(), "outcome": NSNull(),
+            "author_id": s(leo), "recipient_id": s(me), "book_id": s(tide),
+            "author": person(leo), "recipient": person(me), "book": book(tide),
+        ]]
         t["collections"] = [
             ["id": s(id(901)), "user_id": s(me), "name": "Cozy winter", "description": NSNull(), "position": 0, "created_at": ago(minutes: 60 * 24 * 60),
              "books": [["user_book_id": s(eLantern), "added_at": ago(minutes: 9000), "position": 0],
@@ -281,7 +295,18 @@ enum ShowcaseFixtures {
                 "position_seconds": NSNull(), "chapter_label": chapter ?? NSNull(), "note": note ?? NSNull(), "created_at": ago(minutes: minutes),
             ]
         }
+        // What friends logged lately: Friends' timeline, and "2h ago" under Ana in the bar.
+        func friendLogged(_ n: Int, _ u: UUID, _ e: UUID, _ b: UUID, format: String, percent: Double, minutes: Double) -> [String: Any] {
+            [
+                "id": n, "user_id": s(u), "user_book_id": s(e), "format": format, "percent": percent, "page": NSNull(),
+                "position_seconds": NSNull(), "chapter_label": NSNull(), "note": NSNull(), "created_at": ago(minutes: minutes),
+                "user": person(u), "book": book(b), "cheers": [Any](),
+            ]
+        }
         t["progress_events"] = [
+            friendLogged(9201, ana, id(213), lantern, format: "audiobook", percent: 71, minutes: 130),
+            friendLogged(9202, priya, id(211), lantern, format: "ebook", percent: 55, minutes: 60 * 7),
+            friendLogged(9203, leo, id(215), pines, format: "physical", percent: 100, minutes: 60 * 24 * 11),
             logged(9101, eLantern, format: "ebook", percent: 42, page: 161, chapter: "Chapter 12", note: "The harbor master again.", minutes: 40),
             logged(9102, eLantern, format: "ebook", percent: 36, page: 139, chapter: "Chapter 10", minutes: 60 * 26),
             logged(9103, eLantern, format: "ebook", percent: 27, page: 104, chapter: "Chapter 8", minutes: 60 * 50),
@@ -300,6 +325,19 @@ enum ShowcaseFixtures {
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
+        case "friend_suggestions":
+            // People Sam likely knows: who invited him, a clubmate, a friend of friends.
+            func suggestion(_ n: Int, _ username: String, _ name: String, _ reason: String, club: String? = nil, mutual: Int = 0) -> [String: Any] {
+                [
+                    "id": s(id(n)), "username": username, "display_name": name, "avatar_url": NSNull(),
+                    "reason": reason, "club_name": club ?? NSNull(), "mutual_friends": mutual,
+                ]
+            }
+            return [
+                suggestion(11, "inesvarga", "Ines Varga", "invited_you"),
+                suggestion(12, "caseybrandt", "Casey Brandt", "club", club: "Thursday Night Readers"),
+                suggestion(13, "felixauer", "Felix Auer", "mutual", mutual: 2),
+            ]
         case "club_cards":
             // The same current read and meeting the club screen shows.
             return [[

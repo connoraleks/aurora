@@ -30,7 +30,18 @@ struct SocialView: View {
             // The bell and the gear, placed as on every tab.
             .toolbar {
                 TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
-                               settings: { showsSettings = true })
+                               settings: { showsSettings = true }) {
+                    // Friends' one button of its own: the full list, where search and suggestions are.
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        if section == .friends {
+                            Button { friends.showsPeople = true } label: {
+                                Image(systemName: "person.badge.plus").foregroundStyle(Theme.ink).toolbarGlyph()
+                            }
+                            .accessibilityLabel("Add a friend")
+                            .columnToolbarMeasured("add")
+                        }
+                    }
+                }
             }
             .socialDestinations(api: api)
             .notificationsDestination(path: $path)

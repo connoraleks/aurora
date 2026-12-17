@@ -330,7 +330,9 @@ export function screenName(pathname: string): ScreenName {
       if (third === "wishlists") return "Club wishlists";
       return "Club";
     case "friends":
-      return second === "league" ? "League" : "Friends";
+      if (second === "league") return "League";
+      // The full friends list, with search and suggestions (a sheet in the iPhone app).
+      return second === "people" ? "People" : "Friends";
     case "buddy-reads":
       return second ? "Buddy read" : "Friends";
     case "people":

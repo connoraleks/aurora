@@ -9,6 +9,7 @@ import { trackUsage } from "@/lib/usage-stats";
 
 function refresh(username?: string) {
   revalidatePath("/friends");
+  revalidatePath("/friends/people");
   revalidatePath("/home");
   if (username) revalidatePath(`/people/${username}`);
 }

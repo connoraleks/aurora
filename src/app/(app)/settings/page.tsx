@@ -118,7 +118,7 @@ export default async function SettingsPage() {
       <Card id="privacy" className="scroll-mt-24">
         <CardHeader>
           <CardTitle>Privacy</CardTitle>
-          <Link href="/friends" className="tap-target text-sm text-ink-muted hover:text-ink">
+          <Link href="/friends/people" className="tap-target text-sm text-ink-muted hover:text-ink">
             Blocked people
           </Link>
         </CardHeader>

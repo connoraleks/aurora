@@ -10,6 +10,8 @@ struct BuddyReadRowView: View {
     let read: BuddyRead
     let me: UUID?
     var showBook = true
+    /// Among other things in "For you", says what this row is.
+    var labelled = false
     let answer: (_ join: Bool) -> Void
 
     var body: some View {
@@ -26,7 +28,7 @@ struct BuddyReadRowView: View {
                         Text(showBook ? read.book.title : "Buddy read")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                             .lineLimit(2)
-                        Text(FriendNoteCopy.buddySummary(read, viewerId: me) + place)
+                        Text((labelled ? "Buddy read · " : "") + FriendNoteCopy.buddySummary(read, viewerId: me) + place)
                             .font(.caption).foregroundStyle(Theme.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -511,60 +513,57 @@ struct BookFriendsRow: View {
 
 // MARK: - On the Friends tab
 
-/// Buddy reads, books friends recommended, and notes waiting or just reached. Nothing shows
-/// while there's nothing to answer.
-struct FriendInboxCards: View {
+/// Everything that waits on you, in one card on Friends: friend requests, buddy reads, books
+/// friends recommended, and notes waiting or just reached. Nothing shows while there's
+/// nothing to answer. The website's "For you" card.
+struct ForYouCard: View {
     let api: AuroraAPI
+    let requests: [FriendLink]
     let inbox: FriendInbox
     let me: UUID?
     var filterProfanity = true
+    /// Accept or decline a friend request.
+    let answerRequest: (FriendLink, _ accept: Bool) -> Void
     let reload: () async -> Void
     @Environment(ShelfModel.self) private var shelf
     @State private var reporting: FriendNote?
     @State private var error: String?
 
+    private enum Row: Identifiable {
+        case request(FriendLink)
+        case buddyRead(BuddyRead)
+        case recommendation(FriendNote)
+        case reached(FriendNote)
+        case waiting(WaitingNote)
+
+        var id: String {
+            switch self {
+            case .request(let link): "f\(link.id)"
+            case .buddyRead(let read): "b\(read.id)"
+            case .recommendation(let note): "r\(note.id)"
+            case .reached(let note): "n\(note.id)"
+            case .waiting(let note): "w\(note.id)"
+            }
+        }
+    }
+
+    private var rows: [Row] {
+        requests.map(Row.request) + inbox.buddyReads.map(Row.buddyRead) + inbox.recommendations.map(Row.recommendation)
+            + inbox.reached.map(Row.reached) + inbox.waiting.map(Row.waiting)
+    }
+
     var body: some View {
+        let rows = rows
         Group {
-            if !inbox.buddyReads.isEmpty {
-                BookPageCard(title: "Buddy reads") {
+            if !rows.isEmpty {
+                BookPageCard(title: "For you") {
+                    Text("\(rows.count)").font(.subheadline).monospacedDigit().foregroundStyle(Theme.inkFaint)
+                        .accessibilityLabel("\(rows.count) waiting")
+                } content: {
                     VStack(spacing: 0) {
-                        ForEach(inbox.buddyReads) { read in
-                            BuddyReadRowView(read: read, me: me) { join in
-                                change { try await api.answerBuddyRead(id: read.id, join: join) }
-                            }
-                            if read.id != inbox.buddyReads.last?.id { RowDivider() }
-                        }
-                    }
-                }
-            }
-            if !inbox.recommendations.isEmpty {
-                BookPageCard(title: "Recommended to you") {
-                    VStack(spacing: 0) {
-                        ForEach(inbox.recommendations) { note in
-                            RecommendationRowView(
-                                note: note, filterProfanity: filterProfanity,
-                                want: { want(note) },
-                                dismiss: { change { try await api.dismissRecommendation(note.id) } },
-                                report: { reporting = note }
-                            )
-                            if note.id != inbox.recommendations.last?.id { RowDivider() }
-                        }
-                    }
-                }
-            }
-            if !inbox.reached.isEmpty || !inbox.waiting.isEmpty {
-                BookPageCard(title: "Notes from friends") {
-                    VStack(spacing: 0) {
-                        ForEach(inbox.reached) { note in
-                            FriendNoteRowView(note: note, me: me, filterProfanity: filterProfanity, showBook: true,
-                                              remove: { change { try await api.deleteFriendNote(note.id) } },
-                                              report: { reporting = note })
-                        }
-                        ForEach(inbox.waiting) { note in
-                            NavigationLink(value: BookRoute(bookId: note.book.id)) {
-                                WaitingNoteRowView(note: note, showBook: true)
-                            }
-                            .buttonStyle(.plain)
+                        ForEach(rows) { row in
+                            view(row)
+                            if row.id != rows.last?.id { RowDivider() }
                         }
                     }
                 }
@@ -574,6 +573,36 @@ struct FriendInboxCards: View {
             ReportSheet(api: api, subject: .friendNote, subjectId: note.id, title: "Report note")
         }
         .errorAlert($error)
+    }
+
+    @ViewBuilder private func view(_ row: Row) -> some View {
+        switch row {
+        case .request(let link):
+            PersonRowView(person: link.person, note: "Friend request") {
+                Button("Accept") { answerRequest(link, true) }.buttonStyle(.smallPill(selected: true))
+                Button("Decline") { answerRequest(link, false) }.buttonStyle(.smallPill)
+            }
+        case .buddyRead(let read):
+            BuddyReadRowView(read: read, me: me, labelled: true) { join in
+                change { try await api.answerBuddyRead(id: read.id, join: join) }
+            }
+        case .recommendation(let note):
+            RecommendationRowView(
+                note: note, filterProfanity: filterProfanity,
+                want: { want(note) },
+                dismiss: { change { try await api.dismissRecommendation(note.id) } },
+                report: { reporting = note }
+            )
+        case .reached(let note):
+            FriendNoteRowView(note: note, me: me, filterProfanity: filterProfanity, showBook: true,
+                              remove: { change { try await api.deleteFriendNote(note.id) } },
+                              report: { reporting = note })
+        case .waiting(let note):
+            NavigationLink(value: BookRoute(bookId: note.book.id)) {
+                WaitingNoteRowView(note: note, showBook: true)
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     /// Adds the book to Want to read; the database then marks the recommendation answered
