@@ -32,6 +32,8 @@ enum WidgetTheme {
 struct WidgetPalette {
     var accent: Color
     var auroraColors: [Color]
+    /// True for your theme's accent: the Cover widget's see-through buttons take it too.
+    var isThemed = false
     var aurora: LinearGradient { LinearGradient(colors: auroraColors, startPoint: .leading, endPoint: .trailing) }
 
     static let standard = WidgetPalette(accent: WidgetTheme.accent, auroraColors: WidgetTheme.auroraColors)
@@ -39,16 +41,21 @@ struct WidgetPalette {
     /// Your theme's accent, as the app draws progress with it (accent, accent, lighter tone).
     init(theme: WidgetAppTheme?) {
         if let accent = Color(hex: theme?.accent) {
-            self.init(accent: accent, auroraColors: [accent, accent, Color(hex: theme?.accentHover) ?? accent])
+            self.init(accent: accent, auroraColors: [accent, accent, Color(hex: theme?.accentHover) ?? accent], isThemed: true)
         } else {
             self = .standard
         }
     }
 
-    init(accent: Color, auroraColors: [Color]) {
+    init(accent: Color, auroraColors: [Color], isThemed: Bool = false) {
         self.accent = accent
         self.auroraColors = auroraColors
+        self.isThemed = isThemed
     }
+
+    /// A see-through button's fill and edge: frosted white, or your accent on My theme.
+    var quietFill: Color { isThemed ? accent.opacity(0.24) : Color.white.opacity(0.18) }
+    var quietEdge: Color { isThemed ? accent.opacity(0.7) : Color.white.opacity(0.25) }
 }
 
 private struct WidgetPaletteKey: EnvironmentKey {
@@ -346,8 +353,8 @@ struct LogButton: View {
             .foregroundStyle(primary ? Color(red: 26 / 255, green: 21 / 255, blue: 18 / 255) : WidgetTheme.ink)
             .padding(.horizontal, compact ? 0 : 12)
             .frame(width: compact ? 34 : nil, height: compact ? 34 : 28)
-            .background(Capsule().fill(primary ? WidgetTheme.ink : Color.white.opacity(quiet ? 0.18 : 0.14)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(quiet && !primary ? 0.25 : 0), lineWidth: 1))
+            .background(Capsule().fill(primary ? WidgetTheme.ink : quiet ? palette.quietFill : Color.white.opacity(0.14)))
+            .overlay(Capsule().strokeBorder(quiet && !primary ? palette.quietEdge : .clear, lineWidth: 1))
             .widgetAccentable()
     }
 }
