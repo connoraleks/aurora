@@ -173,8 +173,8 @@ export function FavoritesSection({
 }) {
   return (
     <Section id="favorites" title="Favorites" hint="The authors, series and genres you love. Anyone who can see your profile sees these, like your bio.">
-      <NameChips title="Authors" names={authors} onChange={onAuthors} from={page.authorNames} placeholder="Ursula K. Le Guin" />
-      <NameChips title="Series" names={series} onChange={onSeries} from={page.seriesNames} placeholder="The Stormlight Archive" />
+      <NameChips title="Authors" names={authors} onChange={onAuthors} from={page.authorNames} placeholder="Add an author" />
+      <NameChips title="Series" names={series} onChange={onSeries} from={page.seriesNames} placeholder="Add a series" />
       <GenreChips genres={genres} onChange={onGenres} />
     </Section>
   );

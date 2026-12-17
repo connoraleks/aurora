@@ -353,7 +353,7 @@ struct CustomizePageSheet: View {
                 .task(id: loaded) {
                     guard loaded, let target = preview?.scrollTo else { return }
                     try? await Task.sleep(for: .milliseconds(600))
-                    proxy.scrollTo(target, anchor: .top)
+                    proxy.scrollTo(target, anchor: UnitPoint(x: 0.5, y: 0.12))
                 }
             }
             .scrollContentBackground(.hidden)
@@ -643,7 +643,7 @@ struct CustomizePageSheet: View {
     private var favoritesSection: some View {
         Group {
             Section {
-                FavoriteNamesEditor(title: "Authors", placeholder: "Ursula K. Le Guin", names: $settings.favoriteAuthors, library: authorNames)
+                FavoriteNamesEditor(title: "Authors", placeholder: "Add an author", names: $settings.favoriteAuthors, library: authorNames)
             } header: {
                 Text("Favorite authors")
             } footer: {
@@ -652,7 +652,7 @@ struct CustomizePageSheet: View {
                      : "Up to 5. Anyone who can see your profile sees your favorites, like your bio.")
             }
             Section {
-                FavoriteNamesEditor(title: "Series", placeholder: "The Stormlight Archive", names: $settings.favoriteSeries, library: seriesNames)
+                FavoriteNamesEditor(title: "Series", placeholder: "Add a series", names: $settings.favoriteSeries, library: seriesNames)
             } header: {
                 Text("Favorite series")
             } footer: {

@@ -268,7 +268,7 @@ struct PersonView: View {
         case .review:
             if let review = space.featuredReview {
                 FeaturedReviewView(review: review, isMe: editable, theme: space.theme, filterProfanity: filterProfanity,
-                                   onEdit: { customizing = true }, onReport: { reporting = true })
+                                   showsReport: !page.isMe, onEdit: { customizing = true }, onReport: { reporting = true })
             }
         case .shelf:
             if let shelf = space.featuredShelf {

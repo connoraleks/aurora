@@ -103,11 +103,12 @@ export function FeaturedReviewPanel({
   const excerpt = reviewExcerpt(review.review);
   const words = <p className="whitespace-pre-line text-ink">{displayText(excerpt.text, filterProfanity)}</p>;
   return (
-    <section aria-labelledby="featured-review-title" className="glass flex gap-5 rounded-[28px] p-5">
-      <Link href={`/books/${review.id}`} className="shrink-0 self-start rounded-[6px]">
-        <BookCover title={review.title} authors={review.authors} src={review.cover_url} className="w-20 sm:w-24" />
+    <section aria-labelledby="featured-review-title" className="glass grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 rounded-[28px] p-5">
+      {/* On a phone the cover and title lead and the words run the card's full width; wider, the words sit beside the cover. */}
+      <Link href={`/books/${review.id}`} className="shrink-0 self-start rounded-[6px] sm:row-span-2">
+        <BookCover title={review.title} authors={review.authors} src={review.cover_url} className="w-16 sm:w-24" />
       </Link>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5 self-center sm:self-start">
         <p id="featured-review-title" className={eyebrow}>
           Featured review
         </p>
@@ -116,16 +117,16 @@ export function FeaturedReviewPanel({
         </Link>
         {review.authors.length > 0 && <p className="text-sm text-ink-muted">{review.authors.join(", ")}</p>}
         {review.rating != null && <Stars rating={review.rating} />}
-        <div className="pt-1">
-          {review.has_spoilers ? (
-            <details>
-              <summary className="cursor-pointer text-sm text-ink-muted hover:text-ink">Contains spoilers. Show review</summary>
-              <div className="mt-2">{words}</div>
-            </details>
-          ) : (
-            words
-          )}
-        </div>
+      </div>
+      <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1 sm:col-start-2">
+        {review.has_spoilers ? (
+          <details>
+            <summary className="cursor-pointer text-sm text-ink-muted hover:text-ink">Contains spoilers. Show review</summary>
+            <div className="mt-2">{words}</div>
+          </details>
+        ) : (
+          words
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
           {excerpt.cut && (
             <Link href={`/books/${review.id}`} className={change}>
