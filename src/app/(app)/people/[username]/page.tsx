@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Fragment, Suspense, type ReactNode } from "react";
 import { ReportButton } from "@/components/report-button";
 import { Bookcase } from "@/components/bookcase";
 import { ShareLinkButton } from "@/components/share-link-button";
@@ -19,7 +19,9 @@ import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
 import { profileArrangement, withoutDates } from "@/domain/profile-bookcase";
 import { GuestbookNoteItem, SignGuestbook } from "@/components/guestbook";
 import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEight, themeClasses, themeStyle } from "@/components/profile-space";
+import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
 import { guestbookTitle } from "@/domain/profile-space";
+import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
 import { getMyProfile, getPerson } from "@/lib/data";
 import { getGuestbook, getProfileSpace } from "@/lib/profile-space";
 import { getReaderQuotes } from "@/lib/quotes";
@@ -50,6 +52,143 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   // Sections of this profile folded shut on this device (SectionFold keeps the cookie).
   const collapsed = profileFolds(parseCollapsed(cookieStore.get(PROFILE_COLLAPSED_COOKIE)?.value), person.id);
 
+  const panels = visiblePanels(space.panels);
+  // Every panel this page can show; the owner's order and hidden list decide what's drawn.
+  const panel: Record<PanelKey, ReactNode> = {
+    theme_book: space.theme_book && <ThemeBook book={space.theme_book} isMe={isMe} filterProfanity={filterProfanity} />,
+    top_books: (space.shows_books || isMe) && <TopEight books={space.top_books} isMe={isMe} firstName={firstName} />,
+    favorites: <FavoritesPanel favorites={space.favorites} genres={person.favorite_genres} isMe={isMe} filterProfanity={filterProfanity} />,
+    prompts: <PromptsPanel prompts={space.prompts} filterProfanity={filterProfanity} />,
+    reading: (page.summary || page.goal) && (
+        <section aria-labelledby="reading-title">
+          <Card>
+            <CardBody className="flex flex-col gap-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="reading-title" className="font-page text-xl font-semibold tracking-tight">
+                  Reading
+                </h2>
+                {isMe && (
+                  <Link href="/stats" className="tap-target text-sm font-medium text-ink underline-offset-2 hover:underline">
+                    See all stats
+                  </Link>
+                )}
+              </div>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                {page.goal && (
+                  <div className="flex items-center gap-3 sm:min-w-64">
+                    <GoalRing percent={Math.min(100, Math.round((page.goal.finished / page.goal.books) * 100))} size={56}>
+                      <span className="text-sm font-semibold text-ink tabular-nums">{page.goal.finished}</span>
+                    </GoalRing>
+                    <p className="text-sm text-ink">
+                      {page.goal.finished} of {page.goal.books} books toward {isMe ? "your" : "their"} {page.goal.year} goal
+                    </p>
+                  </div>
+                )}
+                {page.summary && (
+                  <dl className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+                    <StatFact label={`Read in ${new Date().getFullYear()}`} value={page.summary.books_this_year} />
+                    <StatFact label="Day streak" value={page.summary.streak} />
+                    <StatFact label="Days this week" value={page.summary.days_this_week} />
+                    <StatFact label="All time" value={page.summary.books_all_time} />
+                  </dl>
+                )}
+              </div>
+            </CardBody>
+          </Card>
+        </section>
+      ),
+    achievements: achievements.length > 0 && (
+        <TrophyCase
+          views={achievements}
+          front={showcase(achievements)}
+          isMe={isMe}
+          firstName={person.display_name.split(" ")[0]}
+        />
+      ),
+    review: space.featured_review && (
+      <FeaturedReviewPanel review={space.featured_review} ownerId={person.id} isMe={isMe} filterProfanity={filterProfanity} />
+    ),
+    shelf: space.featured_shelf && (
+      <FeaturedShelfPanel
+        shelf={space.featured_shelf}
+        isMe={isMe}
+        seeAllHref={panels.includes("bookcase") && canSeeShelf ? `/people/${person.username}?shelf=${space.featured_shelf.id}#bookcase-title` : null}
+        filterProfanity={filterProfanity}
+      />
+    ),
+    bookcase: (
+      <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="bookcase-title" className="font-page text-3xl font-semibold tracking-tight">
+            {isMe ? "Your bookcase" : `${person.display_name.split(" ")[0]}'s bookcase`}
+          </h2>
+          {canSeeShelf && shelf.length > 0 && (
+            <span className="text-sm text-ink-faint">
+              {countLabel(shelf.length)}, {read} read
+            </span>
+          )}
+        </div>
+        {isMe && (
+          <p className="text-sm text-ink-muted">
+            This is what people who can see your library see{bookcase.showDates ? "" : ", without when you read each book"}.{" "}
+            <Link href="/settings#privacy" className="font-medium text-ink underline-offset-2 hover:underline">
+              Change who can see it
+            </Link>
+          </p>
+        )}
+        {!canSeeShelf ? (
+          <Card>
+            <CardBody>
+              <p className="text-sm text-ink-muted">{person.display_name}&apos;s shelf isn&apos;t shared with you.</p>
+            </CardBody>
+          </Card>
+        ) : shelf.length === 0 ? (
+          <Card>
+            <CardBody>
+              <p className="text-sm text-ink-muted">Nothing in the library yet.</p>
+            </CardBody>
+          </Card>
+        ) : (
+          <Bookcase
+            entries={filterKind(shelf, kind)}
+            kind={kind}
+            offerKinds={offersKindFilter(shelf, kind)}
+            collections={collections}
+            base={`/people/${person.username}`}
+            view={view}
+            sort={sort}
+            shelfId={shelfId}
+            arrangement={profileArrangement(bookcase)}
+            pinned={bookcase.pinned}
+            profileSettings={isMe ? bookcase : undefined}
+            stacks={page.stacks}
+            stackId={stackId}
+            seriesKey={seriesKey}
+            collapsed={collapsed}
+            foldStore={{ cookie: PROFILE_COLLAPSED_COOKIE, prefix: profileFoldPrefix(person.id) }}
+          />
+        )}
+      </section>
+    ),
+    quotes: (
+      <Suspense fallback={null}>
+        <ProfileQuotes userId={person.id} firstName={person.display_name.split(" ")[0]} isMe={isMe} />
+      </Suspense>
+    ),
+    guestbook: (isMe || canSeeShelf || friendship?.status === "accepted") && viewer && (
+        <Suspense fallback={null}>
+          <Guestbook
+            ownerId={person.id}
+            viewerId={viewer.id}
+            firstName={firstName}
+            isMe={isMe}
+            canSign={!isMe && friendship?.status === "accepted"}
+            filterProfanity={filterProfanity}
+          />
+        </Suspense>
+      ),
+  };
+
   return (
     <div className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`} style={themeStyle(space.theme)}>
       <PageBackdrop space={space} />
@@ -61,9 +200,6 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           <p className="text-sm text-ink-faint">@{person.username}</p>
           {space.status && <StatusLine status={space.status} filterProfanity={filterProfanity} />}
           {person.bio && <p className="text-ink-muted">{person.bio}</p>}
-          {person.favorite_genres.length > 0 && (
-            <p className="text-sm text-ink-faint">Loves {person.favorite_genres.join(" · ")}</p>
-          )}
           {sharedClubs.length > 0 && (
             <div className="flex flex-wrap gap-2 pt-1">
               {sharedClubs.map((c) => (
@@ -119,126 +255,9 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       </div>
       </ThemedHeader>
 
-      {space.theme_book && <ThemeBook book={space.theme_book} isMe={isMe} filterProfanity={filterProfanity} />}
-      {(space.shows_books || isMe) && <TopEight books={space.top_books} isMe={isMe} firstName={firstName} />}
-
-      {(page.summary || page.goal) && (
-        <section aria-labelledby="reading-title">
-          <Card>
-            <CardBody className="flex flex-col gap-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 id="reading-title" className="font-page text-xl font-semibold tracking-tight">
-                  Reading
-                </h2>
-                {isMe && (
-                  <Link href="/stats" className="tap-target text-sm font-medium text-ink underline-offset-2 hover:underline">
-                    See all stats
-                  </Link>
-                )}
-              </div>
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                {page.goal && (
-                  <div className="flex items-center gap-3 sm:min-w-64">
-                    <GoalRing percent={Math.min(100, Math.round((page.goal.finished / page.goal.books) * 100))} size={56}>
-                      <span className="text-sm font-semibold text-ink tabular-nums">{page.goal.finished}</span>
-                    </GoalRing>
-                    <p className="text-sm text-ink">
-                      {page.goal.finished} of {page.goal.books} books toward {isMe ? "your" : "their"} {page.goal.year} goal
-                    </p>
-                  </div>
-                )}
-                {page.summary && (
-                  <dl className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatFact label={`Read in ${new Date().getFullYear()}`} value={page.summary.books_this_year} />
-                    <StatFact label="Day streak" value={page.summary.streak} />
-                    <StatFact label="Days this week" value={page.summary.days_this_week} />
-                    <StatFact label="All time" value={page.summary.books_all_time} />
-                  </dl>
-                )}
-              </div>
-            </CardBody>
-          </Card>
-        </section>
-      )}
-
-      {achievements.length > 0 && (
-        <TrophyCase
-          views={achievements}
-          front={showcase(achievements)}
-          isMe={isMe}
-          firstName={person.display_name.split(" ")[0]}
-        />
-      )}
-
-      <section aria-labelledby="bookcase-title" className="flex flex-col gap-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="bookcase-title" className="font-page text-3xl font-semibold tracking-tight">
-            {isMe ? "Your bookcase" : `${person.display_name.split(" ")[0]}'s bookcase`}
-          </h2>
-          {canSeeShelf && shelf.length > 0 && (
-            <span className="text-sm text-ink-faint">
-              {countLabel(shelf.length)}, {read} read
-            </span>
-          )}
-        </div>
-        {isMe && (
-          <p className="text-sm text-ink-muted">
-            This is what people who can see your library see{bookcase.showDates ? "" : ", without when you read each book"}.{" "}
-            <Link href="/settings#privacy" className="font-medium text-ink underline-offset-2 hover:underline">
-              Change who can see it
-            </Link>
-          </p>
-        )}
-        {!canSeeShelf ? (
-          <Card>
-            <CardBody>
-              <p className="text-sm text-ink-muted">{person.display_name}&apos;s shelf isn&apos;t shared with you.</p>
-            </CardBody>
-          </Card>
-        ) : shelf.length === 0 ? (
-          <Card>
-            <CardBody>
-              <p className="text-sm text-ink-muted">Nothing in the library yet.</p>
-            </CardBody>
-          </Card>
-        ) : (
-          <Bookcase
-            entries={filterKind(shelf, kind)}
-            kind={kind}
-            offerKinds={offersKindFilter(shelf, kind)}
-            collections={collections}
-            base={`/people/${person.username}`}
-            view={view}
-            sort={sort}
-            shelfId={shelfId}
-            arrangement={profileArrangement(bookcase)}
-            pinned={bookcase.pinned}
-            profileSettings={isMe ? bookcase : undefined}
-            stacks={page.stacks}
-            stackId={stackId}
-            seriesKey={seriesKey}
-            collapsed={collapsed}
-            foldStore={{ cookie: PROFILE_COLLAPSED_COOKIE, prefix: profileFoldPrefix(person.id) }}
-          />
-        )}
-      </section>
-
-      <Suspense fallback={null}>
-        <ProfileQuotes userId={person.id} firstName={person.display_name.split(" ")[0]} isMe={isMe} />
-      </Suspense>
-
-      {(isMe || canSeeShelf || friendship?.status === "accepted") && viewer && (
-        <Suspense fallback={null}>
-          <Guestbook
-            ownerId={person.id}
-            viewerId={viewer.id}
-            firstName={firstName}
-            isMe={isMe}
-            canSign={!isMe && friendship?.status === "accepted"}
-            filterProfanity={filterProfanity}
-          />
-        </Suspense>
-      )}
+      {panels.map((key) => (
+        <Fragment key={key}>{panel[key]}</Fragment>
+      ))}
 
       {!isMe && (
         <div className="flex flex-wrap items-start gap-1 border-t border-line pt-4">

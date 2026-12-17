@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/button";
@@ -31,23 +30,12 @@ import {
   type PageTheme,
   type SpaceBook,
 } from "@/domain/profile-space";
+import type { PagePanels, PromptAnswer } from "@/domain/profile-showcase";
 import { cn } from "@/lib/cn";
 import type { MyPage } from "@/lib/profile-space";
 import { savePageAction } from "./actions";
-
-function Section({ id, title, hint, children }: { id: string; title: string; hint: string; children: React.ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="glass flex scroll-mt-24 flex-col gap-4 rounded-[28px] p-5 sm:p-6">
-      <div className="flex flex-col gap-1">
-        <h2 id={`${id}-title`} className="font-display text-xl font-semibold tracking-tight text-ink">
-          {title}
-        </h2>
-        <p className="text-sm text-ink-muted">{hint}</p>
-      </div>
-      {children}
-    </section>
-  );
-}
+import { LibraryPicker, Section } from "./editor-parts";
+import { ArrangeSection, FavoritesSection, FeaturedReviewSection, FeaturedShelfSection, PromptsSection } from "./showcase-editor";
 
 function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -98,46 +86,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
-/** Books from your library, filtered as you type, to add to the Top 8 or pick as theme book. */
-function LibraryPicker({ library, exclude, onPick, label }: { library: SpaceBook[]; exclude: Set<string>; onPick: (b: SpaceBook) => void; label: string }) {
-  const [q, setQ] = useState("");
-  const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return library
-      .filter((b) => !exclude.has(b.id))
-      .filter((b) => !needle || b.title.toLowerCase().includes(needle) || b.authors.some((a) => a.toLowerCase().includes(needle)))
-      .slice(0, 12);
-  }, [library, exclude, q]);
-  if (library.length === 0) {
-    return (
-      <p className="text-sm text-ink-muted">
-        Books you add to your <Link href="/shelf" className="font-medium text-ink underline-offset-2 hover:underline">Library</Link> show up here to pick from.
-      </p>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your library" aria-label={label} />
-      <ul className="flex flex-col gap-1">
-        {shown.map((b) => (
-          <li key={b.id}>
-            <button type="button" onClick={() => onPick(b)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-surface-sunken">
-              <BookCover title={b.title} authors={b.authors} src={b.cover_url} className="w-8" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-ink">{b.title}</span>
-                {b.authors.length > 0 && <span className="block truncate text-xs text-ink-muted">{b.authors.join(", ")}</span>}
-              </span>
-              <span className="text-sm font-medium text-ink">Add</span>
-            </button>
-          </li>
-        ))}
-        {shown.length === 0 && <li className="px-2 text-sm text-ink-muted">No matches in your library.</li>}
-      </ul>
-    </div>
-  );
-}
-
-export function PageEditor({ page, username }: { page: MyPage; username: string }) {
+export function PageEditor({ page, username, genres: savedGenres }: { page: MyPage; username: string; genres: string[] }) {
   const [status, setStatus] = useState(page.status.text);
   const [pinned, setPinned] = useState(page.status.pinned);
   const [theme, setTheme] = useState<PageTheme>(page.theme);
@@ -150,6 +99,13 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
     page.themeBookId ? (page.library.find((b) => b.id === page.themeBookId) ?? null) : null,
   );
   const [note, setNote] = useState(page.themeNote);
+  const [panels, setPanels] = useState<PagePanels>(page.panels);
+  const [authors, setAuthors] = useState(page.favoriteAuthors);
+  const [series, setSeries] = useState(page.favoriteSeries);
+  const [genres, setGenres] = useState(savedGenres);
+  const [prompts, setPrompts] = useState<PromptAnswer[]>(page.prompts);
+  const [reviewId, setReviewId] = useState(page.featuredReviewId ?? "");
+  const [shelfId, setShelfId] = useState(page.featuredShelfId ?? "");
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ error?: string; saved?: number }>({});
   // What a "Book cover" backdrop glows with: the theme book, else the first Top 8 book.
@@ -181,6 +137,18 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
           themeBookId: themeBook?.id ?? "",
           themeNote: note,
           topBooks: top.map((b) => b.id),
+          showcase: page.showcaseReady
+            ? {
+                panelOrder: panels.order,
+                panelsHidden: panels.hidden,
+                favoriteAuthors: authors,
+                favoriteSeries: series,
+                favoriteGenres: genres,
+                prompts,
+                featuredReviewId: reviewId,
+                featuredShelfId: shelfId,
+              }
+            : undefined,
         }),
       );
     });
@@ -382,6 +350,16 @@ export function PageEditor({ page, username }: { page: MyPage; username: string 
           <p className="text-sm text-ink-muted">That&apos;s all eight. Remove one to swap it out.</p>
         )}
       </Section>
+
+      {page.showcaseReady && (
+        <>
+          <FavoritesSection page={page} authors={authors} series={series} genres={genres} onAuthors={setAuthors} onSeries={setSeries} onGenres={setGenres} />
+          <PromptsSection prompts={prompts} onChange={setPrompts} />
+          <FeaturedReviewSection page={page} reviewId={reviewId} onChange={setReviewId} />
+          <FeaturedShelfSection page={page} shelfId={shelfId} onChange={setShelfId} />
+          <ArrangeSection panels={panels} onChange={setPanels} />
+        </>
+      )}
 
       {result.error && <Alert tone="danger">{result.error}</Alert>}
       {result.saved && !result.error && <Alert tone="success">Saved. Your page is updated.</Alert>}

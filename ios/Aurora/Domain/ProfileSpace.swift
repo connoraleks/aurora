@@ -272,22 +272,40 @@ struct ProfileSpace: Decodable, Equatable {
     var showsBooks = false
     var topBooks: [SpaceBook] = []
     var themeBook: ThemeBook?
+    /// How the owner arranged the page (ProfileShowcase.swift).
+    var panels = PagePanels()
+    var favorites = Favorites()
+    var prompts: [PromptAnswer] = []
+    /// Nil when there's none, or the viewer can't see this reader's library.
+    var featuredReview: FeaturedReview?
+    var featuredShelf: FeaturedShelf?
 
     static let empty = ProfileSpace()
 
-    init(status: Status? = nil, theme: PageTheme = PageTheme(), showsBooks: Bool = false, topBooks: [SpaceBook] = [], themeBook: ThemeBook? = nil) {
+    init(
+        status: Status? = nil, theme: PageTheme = PageTheme(), showsBooks: Bool = false, topBooks: [SpaceBook] = [], themeBook: ThemeBook? = nil,
+        panels: PagePanels = PagePanels(), favorites: Favorites = Favorites(), prompts: [PromptAnswer] = [],
+        featuredReview: FeaturedReview? = nil, featuredShelf: FeaturedShelf? = nil
+    ) {
         self.status = status
         self.theme = theme
         self.showsBooks = showsBooks
         self.topBooks = topBooks
         self.themeBook = themeBook
+        self.panels = panels
+        self.favorites = favorites
+        self.prompts = prompts
+        self.featuredReview = featuredReview
+        self.featuredShelf = featuredShelf
     }
 
     enum CodingKeys: String, CodingKey {
-        case status, theme
+        case status, theme, panels, favorites, prompts
         case showsBooks = "shows_books"
         case topBooks = "top_books"
         case themeBook = "theme_book"
+        case featuredReview = "featured_review"
+        case featuredShelf = "featured_shelf"
     }
 
     init(from decoder: Decoder) throws {
@@ -299,6 +317,13 @@ struct ProfileSpace: Decodable, Equatable {
         let rows = (try? c.decodeIfPresent([Lossy<SpaceBook>].self, forKey: .topBooks)) ?? []
         topBooks = rows.compactMap(\.value)
         themeBook = try? c.decodeIfPresent(ThemeBook.self, forKey: .themeBook)
+        // A page from before the showcase migration has none of these: the usual order, nothing extra.
+        panels = (try? c.decodeIfPresent(PagePanels.self, forKey: .panels)) ?? PagePanels()
+        favorites = (try? c.decodeIfPresent(Favorites.self, forKey: .favorites)) ?? Favorites()
+        let answers = (try? c.decodeIfPresent([Lossy<PromptAnswer>].self, forKey: .prompts)) ?? []
+        prompts = ProfileShowcaseRules.cleanPrompts(answers.compactMap(\.value))
+        featuredReview = try? c.decodeIfPresent(FeaturedReview.self, forKey: .featuredReview)
+        featuredShelf = try? c.decodeIfPresent(FeaturedShelf.self, forKey: .featuredShelf)
     }
 }
 
@@ -331,6 +356,17 @@ struct MyPageSettings: Equatable {
     var themeBook: SpaceBook?
     var themeNote = ""
     var topBooks: [SpaceBook] = []
+    /// False until the showcase migration is live: the editor leaves those sections out.
+    var showcaseReady = false
+    var panels = PagePanels()
+    var favoriteAuthors: [String] = []
+    var favoriteSeries: [String] = []
+    /// Lives on your profile (Settings edits the same list); saved with the page.
+    var favoriteGenres: [String] = []
+    var prompts: [PromptAnswer] = []
+    /// The shelf entry (your copy of the book) whose review is featured.
+    var featuredReviewId: UUID?
+    var featuredShelfId: UUID?
 }
 
 extension Array {

@@ -291,14 +291,22 @@ struct GuestbookSection: View {
 
 // MARK: - Customize your page
 
-/// Status line, theme, theme book and Top 8, saved together.
+/// Status line, theme, theme book, Top 8, favorites, questions, a featured review and shelf,
+/// and the order of the page's panels, saved together.
 struct CustomizePageSheet: View {
     let api: AuroraAPI
     var onSaved: () -> Void = {}
+    /// Debug layout harness only: show these settings and choices instead of loading yours.
+    var preview: Preview? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var settings = MyPageSettings()
     @State private var original = MyPageSettings()
     @State private var library: [SpaceBook] = []
+    /// Your reviews and shelves to feature, and the authors and series across your library.
+    @State private var reviews: [ReviewChoice] = []
+    @State private var shelves: [ShelfChoice] = []
+    @State private var authorNames: [String] = []
+    @State private var seriesNames: [String] = []
     @State private var loaded = false
     @State private var saving = false
     @State private var error: String?
@@ -308,20 +316,44 @@ struct CustomizePageSheet: View {
     @State private var customBackdrop = AppTheme.defaultCustomBackdrop
 
     private enum Picking: String, Identifiable {
-        case themeBook, topBook
+        case themeBook, topBook, review
         var id: String { rawValue }
+    }
+
+    struct Preview {
+        var settings: MyPageSettings
+        var reviews: [ReviewChoice] = []
+        var shelves: [ShelfChoice] = []
+        var authorNames: [String] = []
+        var seriesNames: [String] = []
+        /// The section to scroll to once shown ("favorites", "questions", "arrange").
+        var scrollTo: String?
     }
 
     var body: some View {
         NavigationStack {
-            Form {
-                if loaded {
-                    statusSection
-                    themeSection
-                    themeBookSection
-                    topEightSection
-                } else {
-                    ProgressView().frame(maxWidth: .infinity)
+            ScrollViewReader { proxy in
+                Form {
+                    if loaded {
+                        statusSection
+                        themeSection
+                        themeBookSection
+                        topEightSection
+                        if settings.showcaseReady {
+                            favoritesSection.id("favorites")
+                            promptsSection.id("questions")
+                            featuredReviewSection
+                            featuredShelfSection
+                            arrangeSection.id("arrange")
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                }
+                .task(id: loaded) {
+                    guard loaded, let target = preview?.scrollTo else { return }
+                    try? await Task.sleep(for: .milliseconds(600))
+                    proxy.scrollTo(target, anchor: UnitPoint(x: 0.5, y: 0.12))
                 }
             }
             .scrollContentBackground(.hidden)
@@ -338,14 +370,17 @@ struct CustomizePageSheet: View {
             .task { await load() }
             .sheet(item: $picking) { kind in
                 LibraryBookPicker(
-                    books: library,
+                    books: kind == .review ? reviews.map(\.book) : library,
                     exclude: kind == .topBook ? Set(settings.topBooks.map(\.id)) : [],
-                    title: kind == .topBook ? "Add to your Top 8" : "Pick a theme book"
+                    title: kind == .topBook ? "Add to your Top 8" : kind == .review ? "Feature a review" : "Pick a theme book"
                 ) { book in
-                    if kind == .topBook {
+                    switch kind {
+                    case .topBook:
                         if settings.topBooks.count < ProfileSpaceRules.topBooksMax { settings.topBooks.append(book) }
-                    } else {
+                    case .themeBook:
                         settings.themeBook = book
+                    case .review:
+                        settings.featuredReviewId = reviews.first { $0.book.id == book.id }?.id
                     }
                 }
             }
@@ -605,9 +640,144 @@ struct CustomizePageSheet: View {
         }
     }
 
+    private var favoritesSection: some View {
+        Group {
+            Section {
+                FavoriteNamesEditor(title: "Authors", placeholder: "Add an author", names: $settings.favoriteAuthors, library: authorNames)
+            } header: {
+                Text("Favorite authors")
+            } footer: {
+                Text(settings.favoriteAuthors.count >= ProfileShowcaseRules.favoritesMax
+                     ? "That's all five. Remove one to add another."
+                     : "Up to 5. Anyone who can see your profile sees your favorites, like your bio.")
+            }
+            Section {
+                FavoriteNamesEditor(title: "Series", placeholder: "Add a series", names: $settings.favoriteSeries, library: seriesNames)
+            } header: {
+                Text("Favorite series")
+            } footer: {
+                Text(settings.favoriteSeries.count >= ProfileShowcaseRules.favoritesMax ? "That's all five. Remove one to add another." : "Up to 5.")
+            }
+            Section {
+                NavigationLink {
+                    GenrePicker(genres: $settings.favoriteGenres)
+                } label: {
+                    LabeledContent("Favorite genres") {
+                        Text(settings.favoriteGenres.isEmpty ? "None" : settings.favoriteGenres.joined(separator: ", ")).lineLimit(1)
+                    }
+                }
+            }
+        }
+    }
+
+    private var promptsSection: some View {
+        Section {
+            ForEach($settings.prompts) { $prompt in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(prompt.key.label).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                        Spacer()
+                        Button {
+                            settings.prompts.removeAll { $0.key == prompt.key }
+                        } label: {
+                            Image(systemName: "minus.circle").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Remove: \(prompt.key.label)")
+                    }
+                    TextField("Your answer", text: $prompt.answer, axis: .vertical)
+                        .lineLimit(1 ... 3)
+                        .onChange(of: prompt.answer) { _, new in
+                            if new.count > ProfileShowcaseRules.promptAnswerMax { prompt.answer = String(new.prefix(ProfileShowcaseRules.promptAnswerMax)) }
+                        }
+                        .accessibilityLabel(prompt.key.label)
+                }
+            }
+            if settings.prompts.count < ProfileShowcaseRules.promptsMax {
+                Menu(settings.prompts.isEmpty ? "Pick a question" : "Add another question") {
+                    ForEach(ProfilePrompt.allCases.filter { key in !settings.prompts.contains { $0.key == key } }) { key in
+                        Button(key.label) { settings.prompts.append(PromptAnswer(key: key, answer: "")) }
+                    }
+                }
+            }
+        } header: {
+            Text("Questions")
+        } footer: {
+            Text(settings.prompts.count >= ProfileShowcaseRules.promptsMax
+                 ? "That's all three. Remove one to swap it out."
+                 : "Pick up to 3 and answer each in a line. Anyone who can see your profile sees your answers.")
+        }
+    }
+
+    private var featuredReviewSection: some View {
+        Section {
+            if let picked = reviews.first(where: { $0.id == settings.featuredReviewId }) {
+                HStack(alignment: .top, spacing: 12) {
+                    BookCoverView(title: picked.book.title, author: picked.book.authors.first, url: picked.book.coverUrl.flatMap(URL.init(string:)), width: 48)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(picked.book.title).foregroundStyle(Theme.ink)
+                        if let rating = picked.rating { Stars(rating: rating) }
+                        Text(ProfileShowcaseRules.reviewExcerpt(picked.review, max: 160).text)
+                            .font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(3)
+                    }
+                    Spacer(minLength: 0)
+                }
+                Button("Remove", role: .destructive) { settings.featuredReviewId = nil }
+            } else if reviews.isEmpty {
+                Text("Write a review on any book's page and you can feature it here.").foregroundStyle(Theme.inkMuted)
+            } else {
+                Button("Pick one of your reviews") { picking = .review }
+            }
+        } header: {
+            Text("Featured review")
+        } footer: {
+            Text("One review you're proud of, shown on your page. People who can see your library see it.")
+        }
+    }
+
+    private var featuredShelfSection: some View {
+        Section {
+            if shelves.isEmpty {
+                Text("Make a shelf in your Library and you can feature it here.").foregroundStyle(Theme.inkMuted)
+            } else {
+                Picker("Shelf", selection: $settings.featuredShelfId) {
+                    Text("None").tag(UUID?.none)
+                    ForEach(shelves) { shelf in
+                        Text("\(shelf.name) · \(ProfileShowcaseRules.shelfCount(shelf.count))").tag(UUID?.some(shelf.id))
+                    }
+                }
+            }
+        } header: {
+            Text("Featured shelf")
+        } footer: {
+            Text("One of your shelves, covers out, on your page. People who can see your library see it.")
+        }
+    }
+
+    private var arrangeSection: some View {
+        Section {
+            ArrangePanelsEditor(panels: $settings.panels)
+        } header: {
+            Text("Arrange your page")
+        } footer: {
+            Text("Move the panels into your order and switch off the ones you don't want. Hiding only tidies your page: who can see your library is still in Settings, Privacy.")
+        }
+    }
+
     private func load() async {
+        if let preview {
+            settings = preview.settings
+            original = preview.settings
+            reviews = preview.reviews
+            shelves = preview.shelves
+            authorNames = preview.authorNames
+            seriesNames = preview.seriesNames
+            loaded = true
+            return
+        }
         async let page = api.myPageSettings()
         async let shelf = api.shelf()
+        async let collections = api.myCollections()
         do {
             let fresh = try await page
             settings = fresh
@@ -622,6 +792,30 @@ struct CustomizePageSheet: View {
         library = entries
             .sorted { $0.updatedAt > $1.updatedAt }
             .map { SpaceBook(id: $0.book.id, title: $0.book.title, authors: $0.book.authors, coverUrl: $0.ownCoverUrl ?? $0.book.coverUrl) }
+        reviews = entries
+            .filter { $0.review?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
+            .sorted { $0.updatedAt > $1.updatedAt }
+            .map { entry in
+                ReviewChoice(
+                    id: entry.id,
+                    book: SpaceBook(id: entry.book.id, title: entry.book.title, authors: entry.book.authors, coverUrl: entry.ownCoverUrl ?? entry.book.coverUrl),
+                    rating: entry.rating,
+                    review: entry.review ?? ""
+                )
+            }
+        authorNames = entries.flatMap(\.book.authors)
+        // The reader's own series fix wins ("" means "not in a series").
+        seriesNames = entries.compactMap { $0.seriesName ?? $0.book.seriesName }.filter { !$0.isEmpty }
+        shelves = ((try? await collections) ?? []).map { ShelfChoice(id: $0.id, name: $0.name, count: $0.entryIds.count) }
+        // A featured shelf or review that's gone since (deleted, review cleared) reads as none.
+        if let id = settings.featuredShelfId, !shelves.contains(where: { $0.id == id }) {
+            settings.featuredShelfId = nil
+            original.featuredShelfId = nil
+        }
+        if let id = settings.featuredReviewId, !reviews.contains(where: { $0.id == id }) {
+            settings.featuredReviewId = nil
+            original.featuredReviewId = nil
+        }
         loaded = true
     }
 
