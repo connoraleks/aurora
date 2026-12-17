@@ -9,6 +9,8 @@ import { CoverBackdrop } from "@/components/cover-backdrop";
 import type { RacePerson } from "@/components/race-line";
 import { MoreLikeBook } from "@/components/more-like-book";
 import { ShareLinkButton } from "@/components/share-link-button";
+import { SharePictureButton } from "@/components/share-picture";
+import { shareCardFileName } from "@/domain/share-card";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -519,6 +521,18 @@ function StateCard({
           </div>
           {statusMenu}
         </div>
+      )}
+
+      {status === "finished" && (
+        <SharePictureButton
+          request={{
+            endpoint: "/api/v1/share-card",
+            payload: { kind: "finished", bookId: book.id },
+            fileName: shareCardFileName("finished", book.title),
+            alt: `${book.title}, finished, on a picture to share`,
+          }}
+          note="The picture shows the book, your rating and how long it took. It doesn't name you."
+        />
       )}
 
       {showReview && (

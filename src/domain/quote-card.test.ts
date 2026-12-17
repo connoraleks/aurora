@@ -62,6 +62,14 @@ describe("covers and file names", () => {
     expect(quoteCardCoverAllowed(null)).toBe(false);
   });
 
+  it("allows a reader's own uploaded cover art from the project's storage only", () => {
+    const storage = "https://abc.supabase.co";
+    expect(quoteCardCoverAllowed("https://abc.supabase.co/storage/v1/object/public/covers/u1/x.jpg", storage)).toBe(true);
+    expect(quoteCardCoverAllowed("https://abc.supabase.co/storage/v1/object/public/avatars/u1/x.jpg", storage)).toBe(false);
+    expect(quoteCardCoverAllowed("https://evil.supabase.co/storage/v1/object/public/covers/u1/x.jpg", storage)).toBe(false);
+    expect(quoteCardCoverAllowed("https://abc.supabase.co/storage/v1/object/public/covers/u1/x.jpg")).toBe(false);
+  });
+
   it("names the file after the book", () => {
     expect(quoteCardFileName("Frankenstein; or, The Modern Prometheus")).toBe("frankenstein-or-the-modern-prometheus-quote.png");
     expect(quoteCardFileName("")).toBe("book-quote.png");

@@ -108,6 +108,25 @@ async function loadDays(supabase: SupabaseClient, timeZone: string): Promise<Map
 }
 
 /**
+ * What the reader read each day (in their time zone), for pictures and checks that need only
+ * the days: the database's daily totals, or the events added up here when those aren't there.
+ */
+export async function loadDayMap(supabase: SupabaseClient, userId: string, timeZone: string): Promise<Map<string, DayActivity>> {
+  const days = await loadDays(supabase, timeZone);
+  if (days) return days;
+  const [shelfRes, rows] = await Promise.all([
+    supabase.from("user_books").select("id, total_pages, total_seconds, book:books!inner(page_count)").eq("user_id", userId),
+    loadEvents(supabase, userId),
+  ]);
+  if (shelfRes.error) throw shelfRes.error;
+  type Row = { id: string; total_pages: number | null; total_seconds: number | null; book: { page_count: number | null } };
+  const copies = new Map<string, StatCopy>(
+    ((shelfRes.data ?? []) as unknown as Row[]).map((r) => [r.id, { pages: r.total_pages ?? r.book?.page_count ?? null, seconds: r.total_seconds }]),
+  );
+  return dailyActivity(toStatEvents(rows), copies, timeZone);
+}
+
+/**
  * Everything the stats page shows, for one reader. Takes the Supabase client so the web
  * app (cookie session) and /api/v1 (bearer token) share it; RLS limits rows to the reader.
  */

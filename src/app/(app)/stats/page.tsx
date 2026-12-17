@@ -7,6 +7,8 @@ import { ActivityHeatmap, MonthBars, StatTile, WeekBars, describeAmount, streakT
 import { ReadingGoal } from "@/components/reading-goal";
 import { DailyRings } from "@/components/daily-rings";
 import { DailyGoalForm } from "@/components/daily-goal-form";
+import { SharePictureButton } from "@/components/share-picture";
+import { shareCardFileName } from "@/domain/share-card";
 import { formatCount, formatHours } from "@/domain/stats";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -48,6 +50,12 @@ export default async function StatsPage() {
       </>
     );
   }
+
+  // The year so far, and in January last year too: that's when a year in books gets shared.
+  const shareYears = [
+    ...(stats.today.slice(5, 7) === "01" ? [year.year - 1] : []),
+    ...(year.booksFinished > 0 ? [year.year] : []),
+  ];
 
   const formats = Object.entries(year.finishedByFormat).filter(([, n]) => n > 0) as [
     keyof typeof FORMAT_LABELS,
@@ -94,6 +102,40 @@ export default async function StatsPage() {
           />
           <StatTile label={`Listened in ${year.year}`} value={formatHours(year.seconds)} />
         </section>
+
+        {shareYears.length + (streaks.current > 0 ? 1 : 0) > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Share as a picture</CardTitle>
+              <span className="text-sm text-ink-muted">For your story or a group chat. It doesn&apos;t name you.</span>
+            </CardHeader>
+            <CardBody className="flex flex-col gap-3">
+              {streaks.current > 0 && (
+                <SharePictureButton
+                  label={`My ${streaks.current}-day streak`}
+                  request={{
+                    endpoint: "/api/v1/share-card",
+                    payload: { kind: "streak", tz: timeZone },
+                    fileName: shareCardFileName("streak"),
+                    alt: `A ${streaks.current}-day reading streak on a picture to share`,
+                  }}
+                />
+              )}
+              {shareYears.map((y) => (
+                <SharePictureButton
+                  key={y}
+                  label={`My ${y} in books`}
+                  request={{
+                    endpoint: "/api/v1/share-card",
+                    payload: { kind: "year", year: y },
+                    fileName: shareCardFileName("year", y),
+                    alt: `The books you finished in ${y} on a picture to share`,
+                  }}
+                />
+              ))}
+            </CardBody>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>

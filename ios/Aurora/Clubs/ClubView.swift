@@ -41,6 +41,8 @@ struct ClubView: View {
     @State private var backdrop: UIImage?
     /// The current book's log sheet, opened straight from this page.
     @State private var logging: ShelfEntry?
+    /// A club book as a picture to share (drawn by the website).
+    @State private var picture: ShareCard.Request?
 
     var body: some View {
         screenBody
@@ -133,6 +135,7 @@ struct ClubView: View {
                 await load()
             }
         }
+        .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .errorAlert($error)
     }
 
@@ -202,6 +205,12 @@ struct ClubView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let current = club.current {
                     currentBook(current, club: club)
+                    Button {
+                        picture = ShareCard.Request(.clubPick(clubBookId: current.id, clubName: club.name, title: current.book.title))
+                    } label: {
+                        Label("Share as picture", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.smallPill)
                     whereEveryoneIs(club)
                 } else {
                     EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
@@ -344,21 +353,24 @@ struct ClubView: View {
                         Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    if club.myRole.isAdmin {
-                        Menu {
+                    Menu {
+                        Button("Share as picture", systemImage: "square.and.arrow.up") {
+                            picture = ShareCard.Request(.clubPick(clubBookId: cb.id, clubName: club.name, title: cb.book.title))
+                        }
+                        if club.myRole.isAdmin {
                             Button("Start reading it now", systemImage: "play") {
                                 act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "current") }
                             }
                             Button("Remove", systemImage: "trash", role: .destructive) {
                                 act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "remove") }
                             }
-                        } label: {
-                            Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
-                        .accessibilityLabel("Options for \(cb.book.title)")
-                        // A 44 pt tap area that takes up the room of the 32 pt mark it is drawn as.
-                        .padding(-6)
+                    } label: {
+                        Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
+                    .accessibilityLabel("Options for \(cb.book.title)")
+                    // A 44 pt tap area that takes up the room of the 32 pt mark it is drawn as.
+                    .padding(-6)
                 }
             }
         }

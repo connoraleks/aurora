@@ -5,6 +5,7 @@ struct StatsView: View {
     @Environment(ShelfModel.self) private var shelf
     @Environment(SessionLog.self) private var sessions
     @State private var showsGoalEditor = false
+    @State private var picture: ShareCard.Request?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A card's title with its link at the far end, or the link under the title at the largest text sizes,
@@ -37,6 +38,7 @@ struct StatsView: View {
         .floatingNavigationBar()
         .refreshable { await shelf.refreshEverything() }
         .task { await shelf.load() }
+        .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsGoalEditor) {
             if let stats = shelf.stats {
                 GoalEditor(api: api, year: stats.year.year, current: stats.goal?.target) {
@@ -89,6 +91,8 @@ struct StatsView: View {
         // Equal-height tiles: each fills the row's tallest.
         .fixedSize(horizontal: false, vertical: true)
 
+        sharePanel(stats)
+
         VStack(alignment: .leading, spacing: 14) {
             Text("Last 7 days").font(Theme.display(20)).foregroundStyle(Theme.ink)
             WeekBars(days: stats.lastSevenDays, today: stats.today)
@@ -111,6 +115,34 @@ struct StatsView: View {
             }
         }
         .glassPanel()
+    }
+
+    /// The streak and the year as pictures to share (drawn by the website).
+    @ViewBuilder private func sharePanel(_ stats: ReadingStats) -> some View {
+        let years = ShareCard.shareableYears(booksThisYear: stats.year.booksFinished)
+        if stats.streaks.current > 0 || !years.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Share as a picture").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                FlowLayout(spacing: 8) {
+                    if stats.streaks.current > 0 {
+                        Button { picture = ShareCard.Request(.streak(days: stats.streaks.current)) } label: {
+                            Label("My \(stats.streaks.current)-day streak", systemImage: "flame")
+                        }
+                        .buttonStyle(.smallPill)
+                    }
+                    ForEach(years, id: \.self) { year in
+                        Button { picture = ShareCard.Request(.year(year)) } label: {
+                            Label("My \(String(year)) in books", systemImage: "books.vertical")
+                        }
+                        .buttonStyle(.smallPill)
+                    }
+                }
+                Text("For your story or a group chat. It doesn't name you.")
+                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel()
+        }
     }
 
     @ViewBuilder private func longer(_ stats: ReadingStats) -> some View {
