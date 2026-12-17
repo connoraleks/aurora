@@ -13,6 +13,7 @@ import { ARRANGE_COOKIE, arrangementFromSort, parseArrangement } from "@/domain/
 import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
 import { getMyCollections, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
+import { getMyBookcaseLook } from "@/lib/profile-space";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -51,7 +52,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     typeof params.sort === "string" && !shelfId ? arrangementFromSort(sort) : parseArrangement(cookieStore.get(ARRANGE_COOKIE)?.value);
   // One round of requests for the whole page; only the series gaps need the shelf first.
   const shelfLoad = getMyShelf();
-  const [shelf, collections, settings, stacks, stats, toCheck, gaps] = await Promise.all([
+  const [shelf, collections, settings, stacks, stats, toCheck, gaps, shelfLook] = await Promise.all([
     shelfLoad,
     getMyCollections(),
     getMySettings(),
@@ -67,6 +68,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
       : 0,
     // "+ Add" slots for books of your series you don't have yet.
     !shelfId && (arrangement.by === "series" || seriesParam) ? shelfLoad.then(getMySeriesGaps) : undefined,
+    // The boards and keepsakes your bookcase stands on, here as on your profile.
+    getMyBookcaseLook(),
   ]);
   const openStack = stackParam && stacks[stackParam] != null ? { id: stackParam, name: stacks[stackParam] } : null;
   // "2024–26" when the open stack's books were read over more than one year.
@@ -147,6 +150,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             arrangement={arrangement}
             seriesKey={seriesParam}
             collapsed={collapsed}
+            shelfLook={shelfLook}
           />
           {seriesParam && !openStack && !selected && (
             <p className="text-sm text-ink-muted">

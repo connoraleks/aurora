@@ -663,3 +663,104 @@
 @utility border-page-accent {
   border-color: var(--page-accent);
 }
+
+/*
+ * Shelf look: a cover grid standing on boards (src/components/shelf-look.tsx). Every tile
+ * carries a .shelf-plank the size of its cover; only the first tile of a row shows it, and
+ * its board hangs under the cover and stretches across the whole row. The column counts
+ * here follow the grid's own (3, then 4, 5 and 6 from sm, md and lg). The board's colors
+ * arrive as --shelf-* from the grid's style.
+ */
+.shelved {
+  --shelf-cols: 3;
+  --shelf-gap: 1rem;
+  --shelf-pad: 0.5rem;
+  row-gap: 2.25rem;
+}
+.shelved > li { position: relative; }
+/* The space the board takes under a cover, before the progress bar or stars. */
+.shelved .shelf-stand { margin-bottom: 0.875rem; }
+/* A board casts its own shadow, so the soft one under each cover goes. */
+.shelved .shelf-shadow { display: none; }
+.shelf-plank {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  aspect-ratio: var(--stand-shape, 2 / 3);
+  pointer-events: none;
+}
+/*
+ * Keepsakes stand after a section's books, the size of a cover. When one starts a row, that
+ * row and any after it hold keepsakes alone, so they stand in a shorter space (--stand-shape)
+ * instead of leaving a cover's height empty above them.
+ */
+.cover-shelf > .keepsake-li > .shelf-stand { aspect-ratio: var(--stand-shape, 2 / 3); }
+.shelved > li:nth-child(3n + 1) > .shelf-plank { display: block; }
+.cover-shelf > .keepsake-li:nth-child(3n + 1),
+.cover-shelf > .keepsake-li:nth-child(3n + 1) ~ li { --stand-shape: 1 / 1; }
+@media (min-width: 40rem) {
+  .shelved { --shelf-cols: 4; }
+  .shelved > li:nth-child(n) > .shelf-plank { display: none; }
+  .shelved > li:nth-child(4n + 1) > .shelf-plank { display: block; }
+  .cover-shelf > .keepsake-li:nth-child(n),
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; }
+  .cover-shelf > .keepsake-li:nth-child(4n + 1),
+  .cover-shelf > .keepsake-li:nth-child(4n + 1) ~ li { --stand-shape: 1 / 1; }
+}
+@media (min-width: 48rem) {
+  .shelved { --shelf-cols: 5; }
+  .shelved > li:nth-child(n) > .shelf-plank { display: none; }
+  .shelved > li:nth-child(5n + 1) > .shelf-plank { display: block; }
+  .cover-shelf > .keepsake-li:nth-child(n),
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; }
+  .cover-shelf > .keepsake-li:nth-child(5n + 1),
+  .cover-shelf > .keepsake-li:nth-child(5n + 1) ~ li { --stand-shape: 1 / 1; }
+}
+@media (min-width: 64rem) {
+  .shelved { --shelf-cols: 6; }
+  .shelved > li:nth-child(n) > .shelf-plank { display: none; }
+  .shelved > li:nth-child(6n + 1) > .shelf-plank { display: block; }
+  .cover-shelf > .keepsake-li:nth-child(n),
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; }
+  .cover-shelf > .keepsake-li:nth-child(6n + 1),
+  .cover-shelf > .keepsake-li:nth-child(6n + 1) ~ li { --stand-shape: 1 / 1; }
+}
+.shelf-plank > span,
+.shelf-sample-board {
+  position: absolute;
+  height: 11px;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--shelf-top) 0 2px, transparent 2px),
+    linear-gradient(var(--shelf-from), var(--shelf-to));
+  box-shadow:
+    0 1px 0 var(--shelf-edge),
+    0 8px 12px -4px rgb(0 0 0 / 0.45);
+}
+.shelf-plank > span {
+  top: 100%;
+  left: calc(-1 * var(--shelf-pad));
+  width: calc(var(--shelf-cols) * 100% + (var(--shelf-cols) - 1) * var(--shelf-gap) + 2 * var(--shelf-pad));
+}
+/* The editor's short run of shelf: the board under whatever stands in the sample. */
+.shelf-sample { padding-bottom: 11px; }
+.shelf-sample-board { inset-inline: 0; bottom: 0; }
+[data-shelf="glass"] .shelf-plank > span,
+[data-shelf="glass"] > .shelf-sample-board {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* Paper: a lighter shadow under the board. */
+[data-theme="paper"] :is(.shelf-plank > span, .shelf-sample-board) {
+  box-shadow:
+    0 1px 0 var(--shelf-edge),
+    0 8px 12px -4px rgb(33 29 24 / 0.28);
+}
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] :is(.shelf-plank > span, .shelf-sample-board) {
+    box-shadow:
+      0 1px 0 var(--shelf-edge),
+      0 8px 12px -4px rgb(33 29 24 / 0.28);
+  }
+}

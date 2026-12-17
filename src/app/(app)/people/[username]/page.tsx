@@ -165,6 +165,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             arrangement={profileArrangement(bookcase)}
             pinned={bookcase.pinned}
             profileSettings={isMe ? bookcase : undefined}
+            shelfLook={page.shelfLook}
             stacks={page.stacks}
             stackId={stackId}
             seriesKey={seriesKey}

@@ -6,6 +6,7 @@ import { ACCENTS, BACKDROPS, HEADING_FONTS, STATUS_MAX, THEME_NOTE_MAX, TOP_BOOK
 import { FAVORITES_MAX, PANELS, PROMPTS, PROMPTS_MAX, cleanNames, panelsToStore, parsePrompts, resolvePanels } from "@/domain/profile-showcase";
 import { BOOKPLATE_FRAMES, BOOKPLATE_INKS, BOOKPLATE_MOTIFS, bookplateProblem, bookplateToStore, type Bookplate } from "@/domain/bookplate";
 import { MAX_GENRES, parseGenres } from "@/domain/settings";
+import { KEEPSAKES, SHELF_STYLES, shelfLookToStore } from "@/domain/shelf-look";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface PageFormState {
@@ -41,6 +42,8 @@ const pageSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** Shelf style and keepsakes; left out before that migration is live. */
+  shelfLook: z.object({ shelf: z.enum(SHELF_STYLES), keepsakes: z.array(z.enum(KEEPSAKES)).max(KEEPSAKES.length) }).optional(),
   /** Showcases and favorites; left out before that migration is live. */
   showcase: z
     .object({
@@ -73,6 +76,17 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
   if (problem) return { error: problem };
   const status = cleanLine(p.status, STATUS_MAX);
   const supabase = await createClient();
+  // Keepsakes come with stamps: only ones you've earned can be set out.
+  let look: { bookcase_shelf: string; bookcase_keepsakes: string[] } | null = null;
+  if (p.shelfLook) {
+    const stamps = p.shelfLook.keepsakes.length
+      ? await supabase.from("user_achievements").select("key").eq("user_id", viewer.id)
+      : { data: [], error: null };
+    if (stamps.error) return { error: "Couldn't save your page. Try again." };
+    const parsedLook = shelfLookToStore(p.shelfLook, ((stamps.data ?? []) as { key: string }[]).map((r) => r.key));
+    if ("error" in parsedLook) return { error: parsedLook.error };
+    look = parsedLook;
+  }
   const panels = p.showcase ? panelsToStore(resolvePanels(p.showcase.panelOrder, p.showcase.panelsHidden)) : null;
   const showcase = p.showcase && panels
     ? {
@@ -90,7 +104,7 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
     ...(p.showcase ? { favorite_genres: parseGenres(p.showcase.favoriteGenres) } : {}),
     ...(bookplate !== undefined ? { bookplate: bookplateToStore(bookplate) } : {}),
   };
-  const [page, top, mine] = await Promise.all([
+  const [page, top, mine, shelf] = await Promise.all([
     supabase.from("profile_pages").upsert(
       {
         user_id: viewer.id,
@@ -110,8 +124,9 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
     ),
     supabase.rpc("set_top_books", { p_books: p.topBooks }),
     Object.keys(profile).length ? supabase.from("profiles").update(profile).eq("id", viewer.id) : null,
+    look ? supabase.from("user_settings").upsert({ user_id: viewer.id, ...look }, { onConflict: "user_id" }) : null,
   ]);
-  if (page.error || top.error || mine?.error) return { error: "Couldn't save your page. Try again." };
+  if (page.error || top.error || mine?.error || shelf?.error) return { error: "Couldn't save your page. Try again." };
   // Your theme can color every screen of your app, so refresh them all.
   revalidatePath("/", "layout");
   return { saved: Date.now() };

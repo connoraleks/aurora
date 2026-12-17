@@ -3,6 +3,7 @@ import { cache } from "react";
 import { isCustomized } from "@/domain/app-theme";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import { DEFAULT_THEME, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
+import { DEFAULT_SHELF_LOOK, earnedKeepsakes, parseShelfLook, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { DEFAULT_PANELS, cleanNames, parsePrompts, resolvePanels, type PagePanels, type PromptAnswer } from "@/domain/profile-showcase";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -14,6 +15,37 @@ export const getProfileSpace = cache(async (userId: string): Promise<ProfileSpac
   if (error) return parseSpace(null);
   return parseSpace(data);
 });
+
+/**
+ * Your own shelf style and keepsakes, with the keepsakes your stamps have earned, for the
+ * editor. `ready` is false until that migration is live.
+ */
+export async function getMyShelfLook(): Promise<{ look: ShelfLook; earned: Keepsake[]; ready: boolean }> {
+  const viewer = await getViewer();
+  if (!viewer) return { look: DEFAULT_SHELF_LOOK, earned: [], ready: false };
+  const supabase = await createClient();
+  const [settings, stamps] = await Promise.all([
+    supabase.from("user_settings").select("bookcase_shelf, bookcase_keepsakes").eq("user_id", viewer.id).maybeSingle(),
+    supabase.from("user_achievements").select("key").eq("user_id", viewer.id),
+  ]);
+  if (settings.error) return { look: DEFAULT_SHELF_LOOK, earned: [], ready: false };
+  const earned = earnedKeepsakes(((stamps.data ?? []) as { key: string }[]).map((r) => r.key));
+  const look = parseShelfLook(settings.data as Record<string, unknown> | null);
+  // A keepsake only stands while its stamp is held.
+  return { look: { ...look, keepsakes: look.keepsakes.filter((k) => earned.includes(k)) }, earned, ready: true };
+}
+
+/**
+ * The shelf style and keepsakes your own Library stands on: what other people see on your
+ * profile. The plain look before that migration is live.
+ */
+export async function getMyBookcaseLook(): Promise<ShelfLook> {
+  const viewer = await getViewer();
+  if (!viewer) return DEFAULT_SHELF_LOOK;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("profile_bookcase", { p_user: viewer.id }).maybeSingle();
+  return error ? DEFAULT_SHELF_LOOK : parseShelfLook(data as Record<string, unknown> | null);
+}
 
 export interface GuestbookNote {
   id: string;
@@ -90,6 +122,12 @@ export interface MyPage {
   bookplate: Bookplate | null;
   /** False until the bookplate migration is live: the editor leaves that section out. */
   bookplateReady: boolean;
+  /** Your shelf style and the keepsakes set out. */
+  shelfLook: ShelfLook;
+  /** The keepsakes your stamps have earned. */
+  keepsakesEarned: Keepsake[];
+  /** False until the shelf look migration is live: the editor leaves that section out. */
+  shelfLookReady: boolean;
   /** False until the showcase migration is live: the editor leaves those sections out. */
   showcaseReady: boolean;
   panels: PagePanels;
@@ -113,7 +151,7 @@ export async function getMyPage(): Promise<MyPage | null> {
   if (!viewer) return null;
   const supabase = await createClient();
   const readPage = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
-  const [withShowcase, top, library, shelves, plate] = await Promise.all([
+  const [withShowcase, top, library, shelves, plate, shelfLook] = await Promise.all([
     readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}`),
     supabase.from("top_books").select("position, book:books(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
     supabase
@@ -124,6 +162,7 @@ export async function getMyPage(): Promise<MyPage | null> {
       .limit(1000),
     supabase.from("collections").select("id, name, books:collection_books(count)").eq("user_id", viewer.id).order("position").order("created_at"),
     getMyBookplate(),
+    getMyShelfLook(),
   ]);
   // Before the showcase migration is live those columns don't exist: read the page as before.
   const showcaseReady = !withShowcase.error;
@@ -180,6 +219,9 @@ export async function getMyPage(): Promise<MyPage | null> {
     library: books,
     bookplate: plate.bookplate,
     bookplateReady: plate.ready,
+    shelfLook: shelfLook.look,
+    keepsakesEarned: shelfLook.earned,
+    shelfLookReady: shelfLook.ready,
     showcaseReady,
     panels: p ? resolvePanels(p.panel_order, p.panels_hidden) : DEFAULT_PANELS,
     favoriteAuthors: cleanNames(p?.favorite_authors ?? []),

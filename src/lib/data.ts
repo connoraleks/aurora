@@ -13,6 +13,7 @@ import { seriesKey } from "@/domain/discovery";
 import { withTitleSeries, type MissingBook, type TitleSeries } from "@/domain/series-shelf";
 import { nameStacks } from "@/lib/stack-names";
 import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-bookcase";
+import { parseShelfLook, type ShelfLook } from "@/domain/shelf-look";
 import { parsePortrait, type ReaderPortrait } from "@/domain/reader-portrait";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
@@ -1303,6 +1304,8 @@ export interface PersonPage {
   achievements: BoardEntry[];
   /** How the owner arranged the bookcase on their profile (defaults until they choose). */
   bookcase: ProfileBookcase;
+  /** The shelf style their bookcase stands on and the keepsakes set out (only ones they've earned). */
+  shelfLook: ShelfLook;
   /** Their stacks' names by id (empty when their shelf isn't shared with the viewer). */
   stacks: Record<string, string>;
 }
@@ -1410,6 +1413,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     portrait: parsePortrait(portrait.data),
     achievements: ((achievements.data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) })),
     bookcase: parseProfileBookcase(bookcase.data as Record<string, unknown> | null),
+    shelfLook: parseShelfLook(bookcase.data as Record<string, unknown> | null),
     stacks: Object.fromEntries(((stacks.data ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name])),
   };
 }
