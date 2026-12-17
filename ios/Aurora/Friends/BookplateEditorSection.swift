@@ -42,12 +42,11 @@ struct BookplateEditorSection: View {
                 BookplateView(plate: Bookplate(frame: .plate, ink: .navy, motif: .moon, initials: sample.initials), decorative: true)
             }
             .frame(width: 48, height: 48)
-            .opacity(0.7)
             Spacer(minLength: 8)
             Button("Make a bookplate") { plate = sample }
-                .buttonStyle(.borderless)
-                .frame(minHeight: 44)
+                .buttonStyle(.pillSecondary)
         }
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder
@@ -65,6 +64,8 @@ struct BookplateEditorSection: View {
             }
         }
         .padding(.vertical, 4)
+        // The row's divider would start under the small previews; run it the whole way.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         if let problem = BookplateRules.problem(value) {
             Text(problem).font(.footnote).foregroundStyle(Theme.danger)
         }
@@ -85,14 +86,15 @@ struct BookplateEditorSection: View {
         }
 
         choices("Ink") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 8)], spacing: 8) {
+            // Four across, so the eight inks sit in two even rows on a phone.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                 ForEach(Bookplate.Ink.allCases) { ink in
                     pick(ink.label, selected: value.ink == ink) { plate?.ink = ink } label: {
                         // A dab of ink on the plate's paper, so the dark inks show on a dark page.
                         Circle()
-                            .fill(Color(UIColor(hex: ink.hex)))
-                            .frame(width: 26, height: 26)
-                            .overlay(Circle().stroke(Color(UIColor(hex: Bookplate.paperHex)), lineWidth: 3))
+                            .fill(Color(UIColor(hex: Bookplate.paperHex)))
+                            .frame(width: 30, height: 30)
+                            .overlay(Circle().fill(Color(UIColor(hex: ink.hex))).frame(width: 18, height: 18))
                     }
                 }
             }
@@ -114,11 +116,18 @@ struct BookplateEditorSection: View {
 
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent("Initials") {
+                // Boxed like the app's other fields, so it reads as something to type in.
                 TextField(suggested.isEmpty ? "AB" : suggested, text: initials)
                     .font(Theme.displayFixed(17))
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(.center)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
+                    .padding(.horizontal, 12)
+                    .frame(width: 96)
+                    .frame(minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surface))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.fieldEdge))
+                    .accessibilityLabel("Initials")
                     .onChange(of: value.initials) { _, typed in
                         // Capitals and digits only, three at most: anything else typed is dropped.
                         let clean = BookplateRules.cleanInitials(typed)

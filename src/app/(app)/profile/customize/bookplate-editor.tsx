@@ -49,7 +49,7 @@ export function BookplateSection({ value, name, onChange }: { value: Bookplate |
     return (
       <Section id="bookplate" title="Bookplate" hint={HINT}>
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2 opacity-70" aria-hidden>
+          <div className="flex items-center gap-2" aria-hidden>
             <BookplateMark plate={sample} size={56} decorative />
             <BookplateMark plate={{ ...sample, frame: "seal", ink: "forest", motif: "worm" }} size={56} decorative />
             <BookplateMark plate={{ ...sample, frame: "plate", ink: "navy", motif: "moon" }} size={56} decorative />
