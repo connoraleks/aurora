@@ -37,6 +37,7 @@ enum WidgetPreviews {
             for (suffix, style) in [("glass", ShelfStyle.glass), ("glass-clear", .glassClear), ("glass-night", .glassNight), ("glass-soft", .glassSoft)] {
                 try png(ShelfSheet(sizes: sizes, style: style), scale: 3).write(to: out.appendingPathComponent("year-shelf-\(suffix)-\(name).png"))
             }
+            try png(ShelfThemeSheet(sizes: sizes), scale: 3).write(to: out.appendingPathComponent("year-shelf-my-theme-\(name).png"))
         }
         // The four backgrounds of Book and stats and Continue reading, side by side.
         try png(BackdropSheet(sizes: Sizes.large, reader: reader), scale: 3).write(to: out.appendingPathComponent("backgrounds.png"))
@@ -108,8 +109,36 @@ struct ShelfWidget: View {
         YearShelfView(entry: entry, size: family, style: style)
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(YearShelfBackground(style: style, book: entry.snapshot?.reading.first))
+            .background(YearShelfBackground(style: style, book: entry.snapshot?.reading.first, theme: entry.theme))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// Glass, my theme: medium and large in a few app themes.
+struct ShelfThemeSheet: View {
+    let sizes: Sizes
+
+    var body: some View {
+        let themes: [(String, WidgetAppTheme?)] = [("No theme", nil), ("Night sky", .previewNightSky), ("Sunset", .previewSunset),
+                                                   ("Meadow", .previewMeadow), ("Custom", .previewCustom)]
+        HStack(alignment: .top, spacing: 24) {
+            ForEach(themes, id: \.0) { name, theme in
+                let entry = SnapshotEntry(date: Date(), snapshot: Samples.reader).with(backdrop: .theme, theme: theme)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(name.uppercased())
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(1.2)
+                        .foregroundStyle(.white.opacity(0.6))
+                    ShelfWidget(entry: entry, family: .systemMedium, size: sizes.medium, style: .glassTheme)
+                    ShelfWidget(entry: entry, family: .systemLarge, size: sizes.large, style: .glassTheme)
+                }
+            }
+        }
+        .padding(32)
+        .background(
+            LinearGradient(colors: [Color(red: 0.16, green: 0.13, blue: 0.22), Color(red: 0.05, green: 0.06, blue: 0.1)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
     }
 }
 
