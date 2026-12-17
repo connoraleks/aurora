@@ -55,6 +55,9 @@ struct ShelfView: View {
     @State private var kindFilter: BookcaseKind?
     /// Only the books that carry one of your tags (nil = any).
     @State private var tagFilter: String?
+    /// Goes up by one each time a tag link asks for the top of the Library.
+    @State private var topJump = 0
+    private static let topID = "library-top"
     @State private var showsSearch = false
     @State private var discoverID = UUID()
     /// Books of your series that you don't have yet, for "+ Add" slots when arranging by series.
@@ -137,76 +140,81 @@ struct ShelfView: View {
 
     @ViewBuilder private var screenBody: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Picker("Library", selection: $mode) {
-                        ForEach(LibraryMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 480)
-                    .beforeCrease()
-                    if mode == .discover {
-                        DiscoverSection(api: api).id(discoverID).usageScreen("Discover")
-                    } else if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {
-                        emptyState
-                    } else {
-                        header
-                        if checkCount > 0 { checkBanner }
-                        let ofKind = Bookcase.filter(shelf.entries, kind: kindFilter)
-                        ShelfChips(
-                            total: ofKind.count,
-                            collections: shelf.collections,
-                            present: Set(ofKind.map(\.id)),
-                            selected: $selected,
-                            onNew: { newShelf = true },
-                            acceptsDrops: true,
-                            allLabel: kindFilter == .comics ? "All comics" : "All books",
-                            bleed: 20
-                        )
-                        // The row bleeds 20pt past its frame, so it then ends at the crease.
-                        .beforeCrease(margin: 20)
-                        if isFiltering { filterNote }
-                        if isSearching {
-                            if sections.isEmpty {
-                                EmptyNote("Nothing in your library matches.", detail: activeTag == nil ? "Try fewer words, or another status." : "Try fewer words, another status or another tag.")
-                            }
-                        } else if kindFilter != nil && selectedShelf == nil {
-                            if sections.isEmpty { EmptyNote("No \(kindFilter == .comics ? "comics" : "books") here yet.") }
-                        } else if let c = selectedShelf {
-                            if let d = c.description, !d.isEmpty {
-                                Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
-                            }
-                            if sections.isEmpty {
-                                EmptyNote("No books on this shelf yet.", detail: "Hold a book and choose Add to shelf, or drag it onto this shelf’s pill.")
-                            }
-                        } else if !untracked.isEmpty {
-                            notTracked
+            // Named so a tag link can bring the Library back to its top.
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Picker("Library", selection: $mode) {
+                            ForEach(LibraryMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
-                        if selectedShelf == nil, arrangement.by == .genre, !isFiltering { genreNote }
-                        // Laid out up front (exact height) unless the library is very large.
-                        BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
-                                             eager: shelf.entries.count <= 200, ownEntry: { $0 },
-                                             // A search shows only part of a section, so its order can't be saved from there.
-                                             // A search shows only part of a section, so nothing is arranged or stacked there.
-                                             dropOnBook: isFiltering ? nil : bookDrop(onto:in:_:intent:),
-                                             takesBookDrops: { selectedShelf == nil && Bookcase.sectionTakesDrops($0.id) || rearranges($0) },
-                                             canStack: { selectedShelf == nil && Bookcase.sectionTakesDrops($0.id) },
-                                             stackLayout: stackLayout,
-                                             dropOnStack: stacking ? addToStack(_:_:) : nil,
-                                             selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
-                                             sectionDrops: true,
-                                             folded: foldedSections,
-                                             shelfLook: ShelfLook(stored: shelfLookStored),
-                                             // Keepsakes stand in the whole Library, not in a search or one shelf.
-                                             keepsakes: selectedShelf == nil && !isFiltering)
+                        .pickerStyle(.segmented)
+                        .frame(maxWidth: 480)
+                        .beforeCrease()
+                        .id(Self.topID)
+                        if mode == .discover {
+                            DiscoverSection(api: api).id(discoverID).usageScreen("Discover")
+                        } else if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {
+                            emptyState
+                        } else {
+                            header
+                            if checkCount > 0 { checkBanner }
+                            let ofKind = Bookcase.filter(shelf.entries, kind: kindFilter)
+                            ShelfChips(
+                                total: ofKind.count,
+                                collections: shelf.collections,
+                                present: Set(ofKind.map(\.id)),
+                                selected: $selected,
+                                onNew: { newShelf = true },
+                                acceptsDrops: true,
+                                allLabel: kindFilter == .comics ? "All comics" : "All books",
+                                bleed: 20
+                            )
+                            // The row bleeds 20pt past its frame, so it then ends at the crease.
+                            .beforeCrease(margin: 20)
+                            if isFiltering { filterNote }
+                            if isSearching {
+                                if sections.isEmpty {
+                                    EmptyNote("Nothing in your library matches.", detail: activeTag == nil ? "Try fewer words, or another status." : "Try fewer words, another status or another tag.")
+                                }
+                            } else if kindFilter != nil && selectedShelf == nil {
+                                if sections.isEmpty { EmptyNote("No \(kindFilter == .comics ? "comics" : "books") here yet.") }
+                            } else if let c = selectedShelf {
+                                if let d = c.description, !d.isEmpty {
+                                    Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                                }
+                                if sections.isEmpty {
+                                    EmptyNote("No books on this shelf yet.", detail: "Hold a book and choose Add to shelf, or drag it onto this shelf’s pill.")
+                                }
+                            } else if !untracked.isEmpty {
+                                notTracked
+                            }
+                            if selectedShelf == nil, arrangement.by == .genre, !isFiltering { genreNote }
+                            // Laid out up front (exact height) unless the library is very large.
+                            BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: isInApp,
+                                                 eager: shelf.entries.count <= 200, ownEntry: { $0 },
+                                                 // A search shows only part of a section, so its order can't be saved from there.
+                                                 // A search shows only part of a section, so nothing is arranged or stacked there.
+                                                 dropOnBook: isFiltering ? nil : bookDrop(onto:in:_:intent:),
+                                                 takesBookDrops: { selectedShelf == nil && Bookcase.sectionTakesDrops($0.id) || rearranges($0) },
+                                                 canStack: { selectedShelf == nil && Bookcase.sectionTakesDrops($0.id) },
+                                                 stackLayout: stackLayout,
+                                                 dropOnStack: stacking ? addToStack(_:_:) : nil,
+                                                 selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
+                                                 sectionDrops: true,
+                                                 folded: foldedSections,
+                                                 shelfLook: ShelfLook(stored: shelfLookStored),
+                                                 // Keepsakes stand in the whole Library, not in a search or one shelf.
+                                                 keepsakes: selectedShelf == nil && !isFiltering)
+                        }
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: 900)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 900)
-                .frame(maxWidth: .infinity)
+                .scrollContentBackground(.hidden)
+                .onChange(of: topJump) { reader.scrollTo(Self.topID, anchor: .top) }
             }
-            .scrollContentBackground(.hidden)
             .watchesBookDrags(bookActions)
             .overlay(alignment: .bottom) {
                 if let picked = selecting {
@@ -267,6 +275,7 @@ struct ShelfView: View {
                     mode = .books
                     selected = nil
                     tagFilter = tag
+                    topJump += 1
                 default:
                     break
                 }
@@ -505,7 +514,10 @@ struct ShelfView: View {
     private var filterNote: some View {
         HStack(spacing: 10) {
             let count = sections.reduce(0) { $0 + $1.entries.count }
-            let total = Bookcase.filter(shelf.entries, kind: kindFilter).count
+            let ofKind = Bookcase.filter(shelf.entries, kind: kindFilter)
+            // Inside one shelf, "3 of 6" counts against that shelf, not the whole Library.
+            let onShelf = selectedShelf.map { Set($0.entryIds) }
+            let total = onShelf.map { ids in ofKind.filter { ids.contains($0.id) }.count } ?? ofKind.count
             let counted = Bookcase.countLabel(count, kind: kindFilter) + (isSearching ? " of \(total)" : "")
             Text([statusFilter.flatMap { Bookcase.statusTitles[$0] }, activeTag.map { "Tagged \($0)" }, counted]
                 .compactMap { $0 }.joined(separator: " · "))

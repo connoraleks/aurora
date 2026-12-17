@@ -29,7 +29,9 @@ struct BookTagsRow: View {
                     ForEach(tags, id: \.self) { tag in chip(tag) }
                 }
             }
-            let suggestions = full ? [] : BookTags.suggestions(mine, onBook: tags, typed: draft)
+            // Narrowed by what's typed; when nothing of yours starts that way, all of them stay.
+            let narrowed = full ? [] : BookTags.suggestions(mine, onBook: tags, typed: draft)
+            let suggestions = narrowed.isEmpty && !full ? BookTags.suggestions(mine, onBook: tags) : narrowed
             if !suggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Tags you use").font(.caption).foregroundStyle(Theme.inkFaint)
@@ -57,17 +59,19 @@ struct BookTagsRow: View {
                         .submitLabel(.done)
                         .focused($typing)
                         .onSubmit { submit(draft) }
-                        .onChange(of: draft) { _, new in
-                            let kept = BookTags.typed(new)
-                            if kept != new { draft = kept }
-                            problem = nil
-                        }
+                        // The text is left as typed (rewriting it here mid-keystroke drops
+                        // letters when typing fast) and tidied when it's added.
+                        .onChange(of: draft) { problem = nil }
                         .glassField()
                     Button("Add tag") { submit(draft) }
                         .buttonStyle(.smallPill)
-                        .disabled(BookTags.clean(draft).isEmpty)
+                        .disabled(BookTags.clean(draft).isEmpty || BookTags.tooLong(draft))
                 }
                 .frame(maxWidth: 420)
+                if BookTags.tooLong(draft) {
+                    Text(BookTags.tooLongNote).font(.footnote).foregroundStyle(Theme.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             if let problem {
                 Text(problem).font(.footnote).foregroundStyle(Theme.danger)
@@ -110,6 +114,8 @@ struct BookTagsRow: View {
     }
 
     private func submit(_ text: String) {
+        // Return on the keyboard gets here too; the note under the box already says why.
+        if BookTags.tooLong(text) { return }
         if let why = BookTags.problem(text, onBook: tags) {
             problem = why
             return

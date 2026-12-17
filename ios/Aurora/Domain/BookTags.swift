@@ -21,13 +21,14 @@ enum BookTags {
         return cut
     }
 
-    /// A tag while it's being typed: one line without commas, cut at the limit, its spaces left alone.
-    static func typed(_ text: String) -> String {
-        let line = text.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: ",", with: "")
-        var kept = String.UnicodeScalarView()
-        kept.append(contentsOf: line.unicodeScalars.prefix(tagMax))
-        return String(kept)
+    /// Whether what's typed, once tidied, is longer than a tag can be. The box shows a note
+    /// instead of cutting the text under the reader's fingers.
+    static func tooLong(_ text: String) -> Bool {
+        text.replacingOccurrences(of: ",", with: " ")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            .unicodeScalars.count > tagMax
     }
+    static let tooLongNote = "A tag can be up to \(tagMax) characters."
 
     /// The key two spellings of one tag share ("Beach" and "beach").
     static func key(_ tag: String) -> String { clean(tag).lowercased() }

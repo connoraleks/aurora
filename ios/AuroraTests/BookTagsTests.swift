@@ -24,10 +24,12 @@ final class BookTagsTests: XCTestCase {
         XCTAssertEqual(BookTags.clean(String(repeating: "x", count: 23) + " tail"), String(repeating: "x", count: 23))
     }
 
-    func testTypingKeepsSpacesDropsCommasAndStopsAtTheLimit() {
-        XCTAssertEqual(BookTags.typed("comfort "), "comfort ")
-        XCTAssertEqual(BookTags.typed("one,\ntwo"), "one two")
-        XCTAssertEqual(BookTags.typed(String(repeating: "x", count: 40)).count, 24)
+    func testSaysWhenWhatIsTypedIsLongerThanATagCanBe() {
+        XCTAssertFalse(BookTags.tooLong(String(repeating: "x", count: 24)))
+        XCTAssertTrue(BookTags.tooLong(String(repeating: "x", count: 25)))
+        // Counted once tidied: stray spaces and commas don't make a tag too long.
+        XCTAssertFalse(BookTags.tooLong("  " + String(repeating: "x", count: 22) + " , "))
+        XCTAssertEqual(BookTags.tooLongNote, "A tag can be up to 24 characters.")
     }
 
     func testItIsTheSameTagWhateverItsCapitals() {
