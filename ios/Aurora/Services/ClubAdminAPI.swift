@@ -25,6 +25,57 @@ extension AuroraAPI {
         if rows.isEmpty { throw SocialError.message("Only the owner and admins can change the club.") }
     }
 
+    /// A club's emblem and motto, read as a member. Asked apart from the club's own row so a
+    /// screen never fails over its look: before the club look columns are live, or on any
+    /// error, the club simply has none.
+    func clubLook(_ clubId: UUID) async -> ClubLook {
+        let rows: [ClubLook] = (try? await client.from("clubs").select("emblem, motto").eq("id", value: clubId.uuidString).limit(1).execute().value) ?? []
+        return rows.first ?? .empty
+    }
+
+    /// The looks of every club you're in, keyed by club (clubs without one are left out).
+    func clubLooks() async -> [UUID: ClubLook] {
+        struct Row: Decodable {
+            let id: UUID
+            let look: ClubLook
+            enum CodingKeys: String, CodingKey { case id }
+            init(from decoder: Decoder) throws {
+                id = try decoder.container(keyedBy: CodingKeys.self).decode(UUID.self, forKey: .id)
+                look = try ClubLook(from: decoder)
+            }
+        }
+        // The database returns only your own clubs.
+        let rows: [Row] = (try? await client.from("clubs").select("id, emblem, motto").execute().value) ?? []
+        return Dictionary(rows.filter { !$0.look.isEmpty }.map { ($0.id, $0.look) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Saves the club's emblem and motto; a part the look doesn't have is removed. Throws the
+    /// words to show when the emblem can't be printed or you may not change the club.
+    func saveClubLook(_ clubId: UUID, _ look: ClubLook) async throws {
+        if let problem = BookplateRules.problem(look.emblem) { throw SocialError.message(problem) }
+        struct Update: Encodable {
+            let emblem: Bookplate?
+            let motto: String?
+            enum CodingKeys: String, CodingKey { case emblem, motto }
+            // Written by hand so a removed emblem or motto is sent as null.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(emblem, forKey: .emblem)
+                try c.encode(motto, forKey: .motto)
+            }
+        }
+        struct Row: Decodable { let id: UUID }
+        let stored = look.stored
+        let rows: [Row] = try await client
+            .from("clubs")
+            .update(Update(emblem: stored.emblem, motto: stored.motto.isEmpty ? nil : stored.motto))
+            .eq("id", value: clubId.uuidString)
+            .select("id")
+            .execute()
+            .value
+        if rows.isEmpty { throw SocialError.message("Only the owner and admins can change the club.") }
+    }
+
     func setMemberRole(clubId: UUID, userId: UUID, role: ClubRole) async throws {
         struct Params: Encodable {
             let p_club: UUID

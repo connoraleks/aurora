@@ -16,6 +16,8 @@ import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-boo
 import { parseShelfLook, type ShelfLook } from "@/domain/shelf-look";
 import { parsePortrait, type ReaderPortrait } from "@/domain/reader-portrait";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
+import type { ClubLook } from "@/domain/club-look";
+import { loadClubLook } from "@/lib/club-look";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
 import { collectsProgress } from "@/lib/comics";
@@ -158,6 +160,8 @@ export interface ClubDetail {
   id: string;
   name: string;
   description: string | null;
+  /** The club's emblem and motto, when it has them. */
+  look: ClubLook;
   myRole: ClubRole;
   members: { user_id: string; role: ClubRole; joined_at: string; profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null }[];
   invites: { id: string; code: string; role: ClubRole; expires_at: string; max_uses: number | null; use_count: number }[];
@@ -184,8 +188,9 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
   const supabase = await createClient();
 
   // All at once: RLS returns nothing to non-members, so there is no need to check first.
-  const [{ data: club }, members, invites, meetings, books] = await Promise.all([
+  const [{ data: club }, look, members, invites, meetings, books] = await Promise.all([
     supabase.from("clubs").select("id, name, description").eq("id", clubId).maybeSingle(),
+    loadClubLook(supabase, clubId),
     supabase
       .from("club_memberships")
       .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
@@ -220,6 +225,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
 
   return {
     ...club,
+    look,
     myRole,
     members: memberRows,
     // RLS returns invites only to admins; members get an empty list.

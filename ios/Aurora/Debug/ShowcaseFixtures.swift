@@ -225,6 +225,8 @@ enum ShowcaseFixtures {
         let clubRow: [String: Any] = [
             "id": s(club), "name": "Thursday Night Readers", "description": "One book a month, Thursdays at 7.",
             "club_memberships": [["count": 4]], "created_at": ago(minutes: 60 * 24 * 400),
+            // The club's look: a forest seal with the bookworm, and a motto in the same ink.
+            "emblem": ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "TR"], "motto": "One more chapter",
         ]
         t["club_memberships"] = [(priya, "owner"), (me, "member"), (leo, "member"), (ana, "member")].map { u, role in
             [

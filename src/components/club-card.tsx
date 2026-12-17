@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { ClubEmblem } from "@/components/club-look";
 import { Badge } from "@/components/ui/badge";
 import { BookCover } from "@/components/ui/book-cover";
 import { ButtonLink } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
+import type { ClubLook } from "@/domain/club-look";
 import { type ClubCard, clubProgressLabel, myProgressLabel, newCommentsLabel, roundAction, roundLine } from "@/domain/club-cards";
 import { formatMeetingTime } from "@/domain/meetings";
 
@@ -16,17 +18,21 @@ interface Club {
 const members = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
 
 /** One club, with what it is reading, where you and the club are, and what's new. */
-export function ClubCardView({ club, card, timeZone }: { club: Club; card: ClubCard | undefined; timeZone?: string }) {
+export function ClubCardView({ club, card, look, timeZone }: { club: Club; card: ClubCard | undefined; look?: ClubLook; timeZone?: string }) {
   const meeting = card?.meeting ? `Next meeting ${formatMeetingTime(card.meeting.startsAt, timeZone ?? card.meeting.timeZone)}` : "No meeting scheduled";
   // The whole card opens the club; the buttons sit above that link.
   const name = (
     <span className="flex items-start justify-between gap-2">
-      <Link
-        href={`/clubs/${club.id}`}
-        className="font-display text-lg leading-snug font-semibold after:absolute after:inset-0 after:rounded-2xl hover:text-accent"
-      >
-        {club.name}
-      </Link>
+      <span className="flex min-w-0 items-center gap-2">
+        {/* The club's emblem, small: the name beside it says whose it is. */}
+        {look?.emblem && <ClubEmblem look={look} size={28} decorative />}
+        <Link
+          href={`/clubs/${club.id}`}
+          className="font-display text-lg leading-snug font-semibold after:absolute after:inset-0 after:rounded-2xl hover:text-accent"
+        >
+          {club.name}
+        </Link>
+      </span>
       {club.role !== "member" && <Badge tone="accent">{club.role}</Badge>}
     </span>
   );

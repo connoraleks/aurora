@@ -16,6 +16,7 @@ import {
   type YearShelfRow,
 } from "@/domain/share-card";
 import { dayKey, streaks } from "@/domain/stats";
+import { loadClubLook } from "@/lib/club-look";
 import { loadDayMap } from "@/lib/stats";
 
 /**
@@ -106,8 +107,9 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
   const row = data as unknown as Row | null;
   if (!row) return null;
 
-  const [membersRes, meetingsRes] = await Promise.all([
+  const [membersRes, look, meetingsRes] = await Promise.all([
     supabase.from("club_memberships").select("user_id", { count: "exact", head: true }).eq("club_id", row.club_id),
+    loadClubLook(supabase, row.club_id),
     row.status === "finished"
       ? Promise.resolve({ data: [], error: null })
       : supabase
@@ -132,6 +134,7 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
     finishBy: row.finish_by,
     members: membersRes.count ?? 0,
     meeting: meeting ? { startsAt: meeting.starts_at, timeZone: meeting.timezone } : null,
+    look,
   };
 }
 

@@ -301,6 +301,8 @@ struct ClubSummary: Identifiable, Hashable {
     let description: String?
     let role: ClubRole
     let memberCount: Int
+    /// The club's emblem and motto, when it has them.
+    var look: ClubLook = .empty
 }
 
 /// One club on the Clubs list: the current read, your place and the club's, the next meeting,
@@ -1464,6 +1466,8 @@ extension AuroraAPI {
             }
             struct Count: Decodable { let count: Int }
         }
+        // Asked apart, so the list never fails over a club's look.
+        async let looks = clubLooks()
         let rows: [Row] = try await client
             .from("club_memberships")
             .select("role, clubs!inner(id, name, description, club_memberships(count))")
@@ -1471,8 +1475,9 @@ extension AuroraAPI {
             .order("joined_at", ascending: true)
             .execute()
             .value
+        let found = await looks
         return rows.map {
-            ClubSummary(id: $0.clubs.id, name: $0.clubs.name, description: $0.clubs.description, role: $0.role, memberCount: $0.clubs.clubMemberships.first?.count ?? 0)
+            ClubSummary(id: $0.clubs.id, name: $0.clubs.name, description: $0.clubs.description, role: $0.role, memberCount: $0.clubs.clubMemberships.first?.count ?? 0, look: found[$0.clubs.id] ?? .empty)
         }
     }
 
@@ -1501,11 +1506,31 @@ extension AuroraAPI {
         let clubName: String
         let memberCount: Int
         let role: ClubRole
+        /// The club's emblem and motto, so the invite looks like the club.
+        let look: ClubLook
         enum CodingKeys: String, CodingKey {
             case clubId = "club_id"
             case clubName = "club_name"
             case memberCount = "member_count"
             case role
+        }
+
+        init(clubId: UUID, clubName: String, memberCount: Int, role: ClubRole, look: ClubLook = .empty) {
+            self.clubId = clubId
+            self.clubName = clubName
+            self.memberCount = memberCount
+            self.role = role
+            self.look = look
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            clubId = try c.decode(UUID.self, forKey: .clubId)
+            clubName = try c.decode(String.self, forKey: .clubName)
+            memberCount = try c.decode(Int.self, forKey: .memberCount)
+            role = try c.decode(ClubRole.self, forKey: .role)
+            // The emblem and motto ride on the same row; none before they're live.
+            look = (try? ClubLook(from: decoder)) ?? .empty
         }
     }
 
@@ -1531,6 +1556,8 @@ extension AuroraAPI {
         let invites: [ClubInvite]
         let meetings: [Meeting]
         let books: [ClubBook]
+        /// The club's emblem and motto, when it has them.
+        var look: ClubLook = .empty
 
         var current: ClubBook? { books.first { $0.status == "current" } }
         var upNext: [ClubBook] { books.filter { $0.status == "upcoming" } }
@@ -1552,6 +1579,7 @@ extension AuroraAPI {
         guard let club = found.first else { return nil }
         let recent = Timestamp.string(Date().addingTimeInterval(-6 * 3600))
 
+        async let look = clubLook(clubId)
         async let members: [ClubMember] = client
             .from("club_memberships")
             .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
@@ -1597,7 +1625,8 @@ extension AuroraAPI {
             members: memberRows,
             invites: (try? await invites) ?? [],
             meetings: (try? await meetings) ?? [],
-            books: try await books
+            books: try await books,
+            look: await look
         )
     }
 

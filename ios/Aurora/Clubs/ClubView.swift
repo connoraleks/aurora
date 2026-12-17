@@ -165,7 +165,11 @@ struct ClubView: View {
     private func clubHeader(_ club: AuroraAPI.ClubDetail) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Overline("Club · \(club.members.count) \(club.members.count == 1 ? "member" : "members")")
-            Text(club.name).font(Theme.display(34)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
+            HStack(alignment: .center, spacing: 14) {
+                ClubEmblemView(look: club.look, clubName: club.name, size: 64)
+                Text(club.name).font(Theme.display(34)).foregroundStyle(Theme.ink).lineLimit(3).minimumScaleFactor(0.7)
+            }
+            ClubMottoView(look: club.look)
             if let d = club.description, !d.isEmpty {
                 Text(d).foregroundStyle(Theme.inkMuted)
             }

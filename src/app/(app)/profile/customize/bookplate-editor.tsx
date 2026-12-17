@@ -44,10 +44,35 @@ function Pick({ selected, label, onClick, children }: { selected: boolean; label
 
 /** Make, change or remove your bookplate. `value` is null while you have none. */
 export function BookplateSection({ value, name, onChange }: { value: Bookplate | null; name: string; onChange: (next: Bookplate | null) => void }) {
+  return (
+    <Section id="bookplate" title="Bookplate" hint={HINT}>
+      <BookplatePicker value={value} name={name} onChange={onChange} />
+    </Section>
+  );
+}
+
+/**
+ * The bookplate's choices on their own: shape, ink, drawing and initials. Also makes a club's
+ * emblem (club settings), with its own words on the two buttons.
+ */
+export function BookplatePicker({
+  value,
+  name,
+  onChange,
+  make = "Make a bookplate",
+  remove = "Remove bookplate",
+}: {
+  value: Bookplate | null;
+  /** The name the suggested initials come from: yours, or the club's. */
+  name: string;
+  onChange: (next: Bookplate | null) => void;
+  make?: string;
+  remove?: string;
+}) {
   if (!value) {
     const sample: Bookplate = { ...DEFAULT_BOOKPLATE, initials: initialsFromName(name) };
     return (
-      <Section id="bookplate" title="Bookplate" hint={HINT}>
+      <>
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2" aria-hidden>
             <BookplateMark plate={sample} size={56} decorative />
@@ -55,16 +80,16 @@ export function BookplateSection({ value, name, onChange }: { value: Bookplate |
             <BookplateMark plate={{ ...sample, frame: "plate", ink: "navy", motif: "moon" }} size={56} decorative />
           </div>
           <Button type="button" variant="secondary" onClick={() => onChange(sample)}>
-            Make a bookplate
+            {make}
           </Button>
         </div>
-      </Section>
+      </>
     );
   }
   const set = (patch: Partial<Bookplate>) => onChange({ ...value, ...patch });
   const problem = bookplateProblem(value);
   return (
-    <Section id="bookplate" title="Bookplate" hint={HINT}>
+    <>
       <div className="flex flex-wrap items-center gap-4">
         <BookplateMark plate={value} size={112} />
         <div className="flex flex-col gap-2">
@@ -134,9 +159,9 @@ export function BookplateSection({ value, name, onChange }: { value: Bookplate |
           <span className="text-sm font-normal text-ink-muted">Up to {INITIALS_MAX} letters or numbers. Leave it empty for the drawing alone.</span>
         </label>
         <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
-          Remove bookplate
+          {remove}
         </Button>
       </div>
-    </Section>
+    </>
   );
 }

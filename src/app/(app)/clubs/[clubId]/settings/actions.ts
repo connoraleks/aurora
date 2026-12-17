@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { bookplateProblem, parseBookplate } from "@/domain/bookplate";
+import { clubLookToStore } from "@/domain/club-look";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface ClubSettingsState {
@@ -36,6 +38,25 @@ export async function saveClubDetailsAction(_prev: ClubSettingsState, formData: 
     .select("id");
   if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can change the club." };
   revalidatePath(`/clubs/${clubId}`, "layout");
+  return { ok: "Saved." };
+}
+
+/**
+ * Save the club's emblem and motto (owner and admins; RLS checks, and the database checks the
+ * emblem's parts and the motto's length again).
+ */
+export async function saveClubLookAction(clubId: string, emblem: unknown, motto: string): Promise<ClubSettingsState> {
+  if (!z.uuid().safeParse(clubId).success || typeof motto !== "string") return { error: "Couldn't save the club's look." };
+  const plate = emblem == null ? null : parseBookplate(emblem);
+  if (emblem != null && !plate) return { error: "Pick a drawing or type the club's initials." };
+  const problem = bookplateProblem(plate);
+  if (problem) return { error: problem };
+  const look = clubLookToStore({ emblem: plate, motto });
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clubs").update(look).eq("id", clubId).select("id");
+  if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can change the club's look." };
+  revalidatePath(`/clubs/${clubId}`, "layout");
+  revalidatePath("/clubs");
   return { ok: "Saved." };
 }
 

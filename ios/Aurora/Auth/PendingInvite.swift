@@ -12,10 +12,14 @@ struct PendingInviteCard: View {
     var detail: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("You're invited to join").font(.footnote).foregroundStyle(Theme.inkMuted)
-            Text(preview.clubName).font(Theme.display(26)).foregroundStyle(Theme.ink)
-            Text(detail).font(.footnote).foregroundStyle(Theme.inkMuted)
+        HStack(alignment: .center, spacing: 14) {
+            ClubEmblemView(look: preview.look, size: 56, decorative: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("You're invited to join").font(.footnote).foregroundStyle(Theme.inkMuted)
+                Text(preview.clubName).font(Theme.display(26)).foregroundStyle(Theme.ink)
+                ClubMottoView(look: preview.look)
+                Text(detail).font(.footnote).foregroundStyle(Theme.inkMuted)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel(padding: 16)

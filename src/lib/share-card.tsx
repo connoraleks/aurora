@@ -21,7 +21,8 @@ import {
   type StreakCardData,
   type YearCardData,
 } from "@/domain/share-card";
-import type { Bookplate } from "@/domain/bookplate";
+import { BOOKPLATE_PAPER, INK_COLORS, type Bookplate } from "@/domain/bookplate";
+import { clubInk } from "@/domain/club-look";
 import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
 import { formatCount } from "@/domain/stats";
 import { CARD_LOOKS, CardBrand, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
@@ -244,6 +245,24 @@ function ClubPick({ frame, data, cover }: { frame: Frame; data: ClubPickCardData
         <div style={{ display: "flex", marginTop: 12, fontSize: frame.tall ? 48 : 40, fontWeight: 600, color: frame.look.soft, textAlign: frame.tall ? "center" : "left" }}>
           {clip(data.clubName.trim(), 40)}
         </div>
+        {data.look?.motto ? (
+          // The motto, printed like a label: the plate's paper with the club's ink on it.
+          <div
+            style={{
+              display: "flex",
+              marginTop: 16,
+              padding: frame.tall ? "10px 28px" : "8px 24px",
+              borderRadius: 999,
+              fontSize: frame.tall ? 34 : 28,
+              fontWeight: 600,
+              backgroundColor: BOOKPLATE_PAPER,
+              color: INK_COLORS[clubInk(data.look)],
+              textAlign: frame.tall ? "center" : "left",
+            }}
+          >
+            {data.look.motto}
+          </div>
+        ) : null}
       </div>
       <BookBlock frame={frame} title={data.title} author={data.author} cover={cover} facts={clubPickFacts(data)} />
     </Body>

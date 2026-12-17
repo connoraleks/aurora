@@ -57,7 +57,8 @@ export async function POST(request: Request) {
 
   let card: ShareCardInput | null = null;
   let fileName = "";
-  // Your bookplate stamps your own moments. A club's pick is the club's picture, so it goes without.
+  // Your bookplate stamps your own moments. A club's pick is the club's picture, so it carries
+  // the club's emblem instead, when the club has one.
   const plate = input.kind === "club_pick" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
   try {
     if (input.kind === "finished") {
@@ -91,7 +92,8 @@ export async function POST(request: Request) {
   if (!card) return NextResponse.json({ error: "empty", message: SHARE_CARD_EMPTY[input.kind] }, { status: 422 });
 
   try {
-    const image = await renderShareCard(card, input.shape, input.theme, await plate);
+    const stamp = card.kind === "club_pick" ? (card.data.look?.emblem ?? null) : await plate;
+    const image = await renderShareCard(card, input.shape, input.theme, stamp);
     // Read it through, so a drawing failure is answered here instead of as a broken picture.
     const png = await image.arrayBuffer();
     return new Response(png, {

@@ -10,7 +10,7 @@ import { canChangeRole, canEditClub, canLeave, canRemove, isOwner } from "@/doma
 import { getClub } from "@/lib/data";
 import { getViewer } from "@/lib/supabase/server";
 import { removeMemberAction, setMemberRoleAction } from "./actions";
-import { ClubDetailsForm, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
+import { ClubDetailsForm, ClubLookForm, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
 
 export const metadata: Metadata = { title: "Club settings" };
 
@@ -33,6 +33,17 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
           </CardHeader>
           <CardBody>
             <ClubDetailsForm clubId={club.id} name={club.name} description={club.description} />
+          </CardBody>
+        </Card>
+      )}
+
+      {canEditClub(me) && (
+        <Card id="look" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>Club look</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ClubLookForm clubId={club.id} clubName={club.name} saved={club.look} />
           </CardBody>
         </Card>
       )}

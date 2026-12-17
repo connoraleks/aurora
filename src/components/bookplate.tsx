@@ -20,12 +20,15 @@ export function BookplateMark({
   size = 56,
   owner,
   decorative = false,
+  label,
   className,
 }: {
   plate: Bookplate;
   size?: number;
   /** Whose it is, for the accessible name ("Sam's bookplate: cat, initials S R"). */
   owner?: string;
+  /** The whole accessible name, when this isn't a reader's bookplate (a club's emblem). */
+  label?: string;
   /** True when the name beside it already says who this is. */
   decorative?: boolean;
   className?: string;
@@ -39,7 +42,7 @@ export function BookplateMark({
       height={size}
       viewBox="0 0 100 100"
       role={decorative ? undefined : "img"}
-      aria-label={decorative ? undefined : bookplateLabel(plate, owner)}
+      aria-label={decorative ? undefined : (label ?? bookplateLabel(plate, owner))}
       aria-hidden={decorative ? true : undefined}
       className={cn("shrink-0", className)}
     >

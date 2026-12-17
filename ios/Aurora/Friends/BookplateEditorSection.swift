@@ -2,13 +2,18 @@ import SwiftUI
 
 /// "Bookplate" in Customize your page: make, change or remove your bookplate. `plate` is nil
 /// while you have none. The website's section has the same choices in the same order
-/// (src/app/(app)/profile/customize/bookplate-editor.tsx).
+/// (src/app/(app)/profile/customize/bookplate-editor.tsx). Club settings use it for the
+/// club's emblem, with their own words.
 struct BookplateEditorSection: View {
     @Binding var plate: Bookplate?
-    /// Your name, for the initials a new bookplate starts with.
+    /// Your name (or the club's), for the initials a new bookplate starts with.
     let name: String
+    var title = "Bookplate"
+    var hint = BookplateEditorSection.bookplateHint
+    var make = "Make a bookplate"
+    var remove = "Remove bookplate"
 
-    private static let hint = "A little emblem of your own. It takes your photo's place when you have none, sits beside it when you do, signs your guestbook notes and stamps the pictures you share."
+    static let bookplateHint = "A little emblem of your own. It takes your photo's place when you have none, sits beside it when you do, signs your guestbook notes and stamps the pictures you share."
 
     var body: some View {
         Section {
@@ -18,9 +23,9 @@ struct BookplateEditorSection: View {
                 start
             }
         } header: {
-            Text("Bookplate")
+            Text(title)
         } footer: {
-            Text(Self.hint)
+            Text(hint)
         }
     }
 
@@ -45,7 +50,7 @@ struct BookplateEditorSection: View {
                 }
                 .frame(width: 48, height: 48)
             }
-            Button("Make a bookplate") { plate = sample }
+            Button(make) { plate = sample }
                 .buttonStyle(.pillSecondary)
                 .fixedSize(horizontal: true, vertical: false)
         }
@@ -142,7 +147,7 @@ struct BookplateEditorSection: View {
                 .font(.footnote).foregroundStyle(Theme.inkMuted)
         }
 
-        Button("Remove bookplate", role: .destructive) { plate = nil }
+        Button(remove, role: .destructive) { plate = nil }
     }
 
     private var initials: Binding<String> {

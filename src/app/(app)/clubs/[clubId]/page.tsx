@@ -8,6 +8,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { ClubEmblem, ClubMotto } from "@/components/club-look";
 import Link from "next/link";
 import { ButtonLink, Button, buttonClasses } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
@@ -102,7 +103,21 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   await seen;
   return (
     <>
-      <PageHeader eyebrow={`Club · ${club.members.length} ${club.members.length === 1 ? "member" : "members"}`} title={club.name} description={club.description} />
+      <PageHeader
+        eyebrow={`Club · ${club.members.length} ${club.members.length === 1 ? "member" : "members"}`}
+        lead={club.look.emblem ? <ClubEmblem look={club.look} clubName={club.name} size={72} /> : undefined}
+        title={club.name}
+        description={
+          club.look.motto ? (
+            <>
+              <ClubMotto look={club.look} className="mb-2" />
+              {club.description}
+            </>
+          ) : (
+            club.description
+          )
+        }
+      />
       {quests.some((q) => q.completed_at) && (
         <div className="pb-8">
           <ClubSeals quests={quests} />

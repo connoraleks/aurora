@@ -1,16 +1,78 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
+import { ClubEmblem, ClubMotto } from "@/components/club-look";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import { bookplateProblem } from "@/domain/bookplate";
+import { CLUB_MOTTO_MAX, cleanMotto, clubLookToStore, type ClubLook } from "@/domain/club-look";
+import { BookplatePicker } from "../../../profile/customize/bookplate-editor";
 import {
   deleteClubAction,
   leaveClubAction,
   saveClubDetailsAction,
+  saveClubLookAction,
   transferOwnershipAction,
   type ClubSettingsState,
 } from "./actions";
+
+/**
+ * The club's emblem and motto. The emblem is made from the same shapes, inks and drawings as
+ * a reader's bookplate; the motto prints in the emblem's ink.
+ */
+export function ClubLookForm({ clubId, clubName, saved }: { clubId: string; clubName: string; saved: ClubLook }) {
+  const [look, setLook] = useState<ClubLook>(saved);
+  const [state, setState] = useState<ClubSettingsState>({});
+  const [pending, start] = useTransition();
+  const problem = bookplateProblem(look.emblem);
+  const shown: ClubLook = { emblem: look.emblem, motto: cleanMotto(look.motto) };
+  const change = (next: ClubLook) => {
+    setLook(next);
+    setState({});
+  };
+
+  function save() {
+    start(async () => {
+      const stored = clubLookToStore(look);
+      setState(await saveClubLookAction(clubId, stored.emblem, stored.motto ?? ""));
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-sm text-ink-muted">
+        An emblem and a motto for the club. Members see them on the club&apos;s page and its card, and they show on the page an invite link opens and on the
+        club&apos;s share pictures.
+      </p>
+      {(shown.emblem || shown.motto) && (
+        <div role="group" aria-label="How it looks on the club's page" className="flex flex-wrap items-center gap-3 rounded-2xl border border-line p-4">
+          <ClubEmblem look={shown} clubName={clubName} size={56} />
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="font-display text-2xl font-semibold tracking-tight text-ink">{clubName}</span>
+            <ClubMotto look={shown} />
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-4">
+        <h3 className="text-sm font-semibold text-ink">Emblem</h3>
+        <BookplatePicker value={look.emblem} name={clubName} onChange={(emblem) => change({ ...look, emblem })} make="Make an emblem" remove="Remove emblem" />
+      </div>
+      <Field label="Motto" hint={`Optional. One short line, up to ${CLUB_MOTTO_MAX} characters. It prints in the emblem's ink.`}>
+        {(props) => (
+          <Input {...props} value={look.motto} onChange={(e) => change({ ...look, motto: e.target.value })} maxLength={CLUB_MOTTO_MAX} placeholder="One more chapter" autoComplete="off" />
+        )}
+      </Field>
+      {state.error && <Alert tone="danger">{state.error}</Alert>}
+      {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
+      <div>
+        <Button type="button" onClick={save} disabled={pending || problem != null}>
+          {pending ? "Saving…" : "Save look"}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export function ClubDetailsForm({ clubId, name, description }: { clubId: string; name: string; description: string | null }) {
   const [state, action, pending] = useActionState<ClubSettingsState, FormData>(saveClubDetailsAction, {});

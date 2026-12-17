@@ -9,6 +9,8 @@ struct BookplateView: View {
     var owner: String? = nil
     /// True when the name beside it already says who this is.
     var decorative = false
+    /// Other words for VoiceOver, when the plate isn't a reader's (a club's emblem).
+    var label: String? = nil
 
     var body: some View {
         Canvas { context, size in
@@ -16,7 +18,7 @@ struct BookplateView: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement()
-        .accessibilityLabel(BookplateRules.label(plate, owner: owner))
+        .accessibilityLabel(label ?? BookplateRules.label(plate, owner: owner))
         .accessibilityAddTraits(.isImage)
         .accessibilityHidden(decorative)
     }

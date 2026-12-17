@@ -17,6 +17,20 @@ const cards: ShareCardInput[] = [
     kind: "club_pick",
     data: { clubName: "The Night Owls", status: "current", title: "The Left Hand of Darkness", author: null, coverUrl: null, finishBy: "2027-01-30", members: 6, meeting: null },
   },
+  {
+    kind: "club_pick",
+    data: {
+      clubName: "The Night Owls",
+      status: "upcoming",
+      title: "Piranesi",
+      author: "Susanna Clarke",
+      coverUrl: null,
+      finishBy: null,
+      members: 6,
+      meeting: null,
+      look: { emblem: { frame: "seal", ink: "forest", motif: "moon", initials: "NO" }, motto: "We read slowly, argue kindly and always bring snacks to share" },
+    },
+  },
   { kind: "year", data: { year: 2026, books: 23, issues: 2, pages: 7181, seconds: 198_000, covers: [], topRated: { title: "Piranesi", rating: 9 }, busiestMonth: { month: 2, books: 4 } } },
   {
     kind: "month",

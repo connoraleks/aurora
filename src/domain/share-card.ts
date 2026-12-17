@@ -11,6 +11,7 @@
  * name: whoever posts it is already the one sharing.
  */
 
+import type { ClubLook } from "./club-look";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
@@ -130,6 +131,8 @@ export interface ClubPickCardData {
   members: number;
   /** The club's next meeting, when it has one planned. Only its time: never the place. */
   meeting: { startsAt: string; timeZone: string } | null;
+  /** The club's emblem and motto (src/domain/club-look.ts), when it has them. */
+  look?: ClubLook;
 }
 
 export function clubPickEyebrow(status: ClubPickCardData["status"]): string {

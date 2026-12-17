@@ -11,8 +11,9 @@ enum ClubPermissions {
     static func canEditClub(_ me: ClubRole) -> Bool { me != .member }
 }
 
-/// Club settings, matching the website's /clubs/[id]/settings: name and description,
-/// members and roles, handing the club over, leaving or deleting it.
+/// Club settings, matching the website's /clubs/[id]/settings: name and description, the
+/// club's look (emblem and motto), members and roles, handing the club over, leaving or
+/// deleting it.
 struct ClubSettingsView: View {
     let api: AuroraAPI
     let club: AuroraAPI.ClubDetail
@@ -23,6 +24,10 @@ struct ClubSettingsView: View {
     @State private var name: String
     @State private var details: String
     @State private var savedNote: String?
+    /// The emblem and motto as edited; saved together by "Save look".
+    @State private var look: ClubLook
+    /// The look as last saved here, for the "Saved." note.
+    @State private var savedLook: ClubLook?
     @State private var working = false
     @State private var error: String?
     @State private var confirmRemove: ClubMember?
@@ -41,6 +46,7 @@ struct ClubSettingsView: View {
         self.onGone = onGone
         _name = State(initialValue: club.name)
         _details = State(initialValue: club.description ?? "")
+        _look = State(initialValue: club.look)
         _members = State(initialValue: club.members)
     }
 
@@ -60,6 +66,8 @@ struct ClubSettingsView: View {
                     } footer: {
                         if let savedNote { Text(savedNote) }
                     }
+
+                    lookSections
                 }
 
                 Section {
@@ -178,6 +186,60 @@ struct ClubSettingsView: View {
                 }
                 .accessibilityLabel("Manage \(m.profile?.displayName ?? "member")")
             }
+        }
+    }
+
+    /// The club's look: its emblem, then its motto with "Save look" for both.
+    @ViewBuilder
+    private var lookSections: some View {
+        BookplateEditorSection(
+            plate: $look.emblem,
+            name: club.name,
+            title: "Club emblem",
+            hint: "Members see it on the club's page and its card. It also shows on invites and on the club's share pictures.",
+            make: "Make an emblem",
+            remove: "Remove emblem"
+        )
+        Section {
+            TextField("One more chapter", text: $look.motto)
+                .accessibilityLabel("Motto")
+                .onChange(of: look.motto) { _, typed in
+                    let kept = ClubLook.typedMotto(typed)
+                    if kept != typed { look.motto = kept }
+                }
+            if !look.stored.isEmpty {
+                lookPreview
+            }
+            Button(working ? "Saving…" : "Save look") { saveLook() }
+                .disabled(working || BookplateRules.problem(look.emblem) != nil)
+        } header: {
+            Text("Club motto")
+        } footer: {
+            Text("Optional. One short line, up to \(ClubLook.mottoMax) characters. It prints in the emblem's ink." + (savedLook == look.stored ? " Saved." : ""))
+        }
+    }
+
+    /// How the look reads on the club's page: the emblem, the name and the motto.
+    private var lookPreview: some View {
+        let shown = look.stored
+        return HStack(alignment: .center, spacing: 12) {
+            ClubEmblemView(look: shown, clubName: club.name, size: 48)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(2)
+                ClubMottoView(look: shown)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("How it looks on the club's page")
+    }
+
+    private func saveLook() {
+        savedLook = nil
+        let saving = look.stored
+        run { try await api.saveClubLook(club.id, saving) } after: {
+            look = saving
+            savedLook = saving
         }
     }
 

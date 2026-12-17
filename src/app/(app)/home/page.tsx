@@ -30,6 +30,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { ACHIEVEMENTS, describe, nearest } from "@/domain/achievements";
 import { podium } from "@/domain/competition";
 import { Podium } from "@/components/league";
+import { loadClubLooks } from "@/lib/club-look";
 import { getLeague } from "@/lib/competition";
 import {
   getCheersForMe,
@@ -87,6 +88,7 @@ export default async function HomePage() {
     lastWeek,
     invitePrompt,
     arranged,
+    clubLooks,
   ] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
@@ -116,6 +118,8 @@ export default async function HomePage() {
           .eq("user_id", viewer.id)
           .maybeSingle<{ home_order: string[]; home_hidden: string[] }>()
       : null,
+    // Each club's emblem, for its card (none while the columns aren't deployed yet).
+    loadClubLooks(supabase),
   ]);
   // The achievement closest to its next level, for the This week card.
   const almost = nearest(achievements.map(describe), 0.5);
@@ -273,7 +277,7 @@ export default async function HomePage() {
           <ul className="flex flex-col gap-4">
             {clubs.slice(0, HOME_CLUB_CARDS).map((club) => (
               <li key={club.id}>
-                <ClubCardView club={club} card={clubCards.get(club.id)} timeZone={timeZone} />
+                <ClubCardView club={club} card={clubCards.get(club.id)} look={clubLooks.get(club.id)} timeZone={timeZone} />
               </li>
             ))}
           </ul>
