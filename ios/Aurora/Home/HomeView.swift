@@ -28,6 +28,9 @@ struct HomeView: View {
     @State private var clubs: [ClubSummary]?
     @State private var clubCards: [UUID: ClubCard] = [:]
     @State private var friendCount: Int?
+    /// For "Invite a friend or your club": logged anything yet, and put the card away?
+    @State private var invitePrompt: (hasLogged: Bool, done: Bool)?
+    @State private var startingClub = false
     @State private var importingBooks = false
     /// Another app is playing audio (Audible?), for the "Listening to …?" card.
     @State private var otherAudioPlaying = false
@@ -115,6 +118,12 @@ struct HomeView: View {
             .onChange(of: notifications.unreadItems.contains { $0.kind == "cheer" }) { had, has in
                 if had && !has { withAnimation(.snappy) { cheers = [] } }
             }
+            .sheet(isPresented: $startingClub) {
+                NewClubSheet(api: api) { id in
+                    await loadSocial()
+                    path.append(ClubRoute.invite(id))
+                }
+            }
             .sheet(isPresented: $importingBooks) {
                 ImportBooksView(api: api) { await shelf.refresh() }
             }
@@ -137,6 +146,7 @@ struct HomeView: View {
         async let f = api.friendsOverview()
         async let cards = api.clubCards()
         async let board = myAchievements()
+        async let invite = api.invitePromptState()
         // Monday's last-week league rides with the rest instead of waiting for it (as on the web).
         async let lastWeek = lastWeekLeagueIfMonday()
         readingNow = (try? await r) ?? []
@@ -144,6 +154,7 @@ struct HomeView: View {
         // Left nil on failure, so the getting-started card doesn't nag about steps already done.
         if let list = try? await cl { clubs = list }
         if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
+        if let state = try? await invite { invitePrompt = state }
         clubCards = await cards
         // A failed load gets one more try, then keeps what was showing (as clubs do). It used
         // to clear the row, so "Almost there" went missing until the next refresh.
@@ -298,7 +309,23 @@ struct HomeView: View {
             ReadingNowStrip(rows: readingNow)
             listeningNudge
             if let clubs, let friendCount, !shelf.isLoading {
-                GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
+                // One first-day card at a time: after the first log the invite card stands in
+                // for Getting started, which comes back once it's closed (as on the website).
+                if let invitePrompt, let username = shelf.username,
+                   InvitePromptCard.shows(hasLogged: invitePrompt.hasLogged, done: invitePrompt.done,
+                                          hasFriend: friendCount > 0, hasClub: !clubs.isEmpty) {
+                    InvitePromptCard(username: username, club: InvitePromptCard.clubTarget(clubs)) { target in
+                        switch target {
+                        case .invite(let id): path.append(ClubRoute.invite(id))
+                        case .start: startingClub = true
+                        }
+                    } onClose: {
+                        withAnimation(.snappy) { self.invitePrompt = (invitePrompt.hasLogged, true) }
+                        Task { try? await api.dismissInvitePrompt() }
+                    }
+                } else {
+                    GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
+                }
             }
             if twoColumns {
                 // Side by side, like the website from 600px, in rows whose cards line
@@ -662,6 +689,67 @@ struct GettingStartedCard: View {
             if !done {
                 Button(action, action: go).buttonStyle(.smallPill)
             }
+        }
+    }
+}
+
+/// "Invite a friend or your club", after a reader's first log; same rules and words as the
+/// website's InvitePrompt (src/domain/signup-answers.ts). It stays until closed (which puts it
+/// away on the website too) or the reader has a friend and a club.
+struct InvitePromptCard: View {
+    enum ClubTarget: Equatable { case invite(UUID), start }
+
+    let username: String
+    let club: ClubTarget?
+    let openClub: (ClubTarget) -> Void
+    let onClose: () -> Void
+
+    static func shows(hasLogged: Bool, done: Bool, hasFriend: Bool, hasClub: Bool) -> Bool {
+        hasLogged && !done && !(hasFriend && hasClub)
+    }
+
+    /// Invite people to the smallest club you run, start one if you're in none, or nothing
+    /// if you're only a member somewhere.
+    static func clubTarget(_ clubs: [ClubSummary]) -> ClubTarget? {
+        if clubs.isEmpty { return .start }
+        let run = clubs.filter { $0.role.isAdmin }.min { $0.memberCount < $1.memberCount }
+        return run.map { .invite($0.id) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Reading's better together").font(Theme.display(22)).foregroundStyle(Theme.ink)
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, -12)
+                .padding(.trailing, -12)
+                .accessibilityLabel("Hide invite card")
+            }
+            Text("Bring a friend or your whole club along. They can log however they read: paper, e-reader or audiobook.")
+                .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { buttons }
+                VStack(alignment: .leading, spacing: 10) { buttons }
+            }
+        }
+        .glassPanel()
+    }
+
+    @ViewBuilder private var buttons: some View {
+        ShareLink(item: AppConfig.webURL.appending(path: "people/\(username)"), message: Text("Add me on Book Worms")) {
+            Label("Invite a friend", systemImage: "square.and.arrow.up")
+        }
+        .buttonStyle(.smallPill(selected: true))
+        if let club {
+            Button(club == .start ? "Start a club" : "Invite your club") { openClub(club) }
+                .buttonStyle(.smallPill)
         }
     }
 }

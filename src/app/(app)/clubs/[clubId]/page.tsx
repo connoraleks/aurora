@@ -442,6 +442,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         </Card>
         </div>
         {isAdmin && (
+          // id="invite": Home's "Invite your club" button lands here.
+          <div id="invite" className="scroll-mt-24">
           <InvitePanel
             clubId={club.id}
             invites={club.invites}
@@ -449,6 +451,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             friends={inviteFriends}
             pending={pendingInvites}
           />
+          </div>
         )}
         {isAdmin && (
         <ButtonLink href={`/clubs/${club.id}/reports`} variant="ghost" size="sm" className="self-start">

@@ -172,6 +172,8 @@ struct PersonRoute: Hashable {
 /// Navigation values for club screens.
 enum ClubRoute: Hashable {
     case club(UUID)
+    /// The club's page with Invite people open.
+    case invite(UUID)
     case discussion(clubId: UUID, clubBookId: UUID)
     case meetings(UUID)
     case meeting(clubId: UUID, meetingId: UUID)

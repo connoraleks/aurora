@@ -19,6 +19,8 @@ import { ClubCardView } from "@/components/club-card";
 import { HOME_CLUB_CARDS } from "@/domain/club-cards";
 import { byRecentActivity } from "@/domain/bookcase";
 import { GettingStarted } from "@/components/getting-started";
+import { InvitePrompt } from "@/components/invite-prompt";
+import { inviteClubTarget, showsInvitePrompt } from "@/domain/signup-answers";
 import { ReadingNowStrip } from "@/components/reading-now";
 import { CHEER_EMOJI } from "@/domain/social";
 import { CHEERS_PATH } from "@/domain/notifications";
@@ -63,7 +65,7 @@ export default async function HomePage() {
   void getMyNotifications(20).catch(() => undefined);
   // Stats are the slowest part, so they load alongside everything else, not after it.
   const when = partOfDay(timeZone);
-  const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships, achievements, lastWeek] = await Promise.all([
+  const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships, achievements, lastWeek, invitePrompt] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
     getClubCards(),
@@ -81,6 +83,8 @@ export default async function HomePage() {
     getMyAchievements(),
     // On Mondays, how last week's friend league ended (nothing unless you're in it).
     when.weekday === "Monday" ? getLeague(1) : null,
+    // "Invite a friend or your club": has this reader logged anything, and put the card away?
+    viewer ? supabase.rpc("invite_prompt_state").maybeSingle<{ has_logged: boolean; done: boolean }>() : null,
   ]);
   // The achievement closest to its next level, for the This week card.
   const almost = nearest(achievements.map(describe), 0.5);
@@ -90,6 +94,13 @@ export default async function HomePage() {
   const upNext = shelf.filter((e) => e.status === "want_to_read").slice(0, 6);
   const [current, ...otherReading] = reading;
   const firstName = profile?.display_name.split(" ")[0] ?? "reader";
+  const hasFriend = (friendships?.count ?? 0) > 0;
+  // One first-day card at a time: after the first log the invite card stands in for Getting
+  // started (its club and friend steps are the same people), which comes back once it's closed.
+  const showsInvite =
+    !!profile &&
+    !!invitePrompt?.data &&
+    showsInvitePrompt({ hasLogged: invitePrompt.data.has_logged, done: invitePrompt.data.done, hasFriend, hasClub: clubs.length > 0 });
 
   return (
     <div className="flex flex-col gap-10">
@@ -167,7 +178,14 @@ export default async function HomePage() {
 
       <ReadingNowStrip rows={readingNow} />
 
-      <GettingStarted hasBook={shelf.length > 0} hasClub={clubs.length > 0} hasFriend={(friendships?.count ?? 0) > 0} />
+      {showsInvite && profile ? (
+        <InvitePrompt
+          username={profile.username}
+          club={inviteClubTarget(clubs.map((c) => ({ id: c.id, role: c.role, memberCount: c.member_count })))}
+        />
+      ) : (
+        <GettingStarted hasBook={shelf.length > 0} hasClub={clubs.length > 0} hasFriend={hasFriend} />
+      )}
 
       {/* Two columns from 600px: the unfolded iPhone Duo is about 626px wide in a browser. */}
       <div className="grid grid-cols-1 gap-6 min-[600px]:grid-cols-2 lg:grid-cols-[1.5fr_1fr]">
