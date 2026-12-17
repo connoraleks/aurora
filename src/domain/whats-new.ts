@@ -42,8 +42,8 @@ export type WhatsNewRelease = {
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-17",
-    // Version 1.2. When its last feature merged to main (set once the personalization batch is in).
-    liveAt: "2026-12-18T12:00:00Z",
+    // Version 1.2. When its last feature (the personalization batch) merged to main.
+    liveAt: "2026-12-17T15:50:42Z",
     items: [
       {
         title: "A 2027 goal for your whole club",
