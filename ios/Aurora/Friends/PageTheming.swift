@@ -103,6 +103,8 @@ extension View {
 struct ThemeWashView: View {
     let gradient: LinearGradient
     var cover: UIImage?
+    /// "Cover glow": the shelf glowing along the bottom, over the rising color (AmbientBackground).
+    var shelf: [UIImage] = []
     /// Settings → Appearance: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
@@ -128,6 +130,10 @@ struct ThemeWashView: View {
                     .opacity(strength * (shared ? 1 : 0.45))
                     .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
                     .offset(y: geo.size.height * (1 - rise))
+                // Only on screens with a cover: a profile's own backdrop has no books to glow.
+                if style == "cover", cover != nil {
+                    ShelfGlow(covers: ShelfGlow.covers(cover: cover, shelf: shelf), size: geo.size, scale: setting)
+                }
             }
         }
         .ignoresSafeArea()
@@ -151,9 +157,15 @@ private struct PageThemed: ViewModifier {
         let themed = content
             .environment(\.pageTheme, space.theme)
             .tint(space.theme.tint)
-        if let cover = ProfileSpaceRules.backdropBooks(space).first {
-            // "Book cover": the app's cover glow, from the theme book (or the first Top 8 book).
-            themed.coverBackdrop(cover.coverUrl.flatMap(URL.init(string:)), ignoresAppTheme: true)
+        let books = ProfileSpaceRules.backdropBooks(space)
+        if let cover = books.first {
+            // "Book cover": the app's cover glow, from the theme book (or the first Top 8 book),
+            // with the rest of the Top 8 as the shelf glow.
+            themed.coverBackdrop(
+                cover.coverUrl.flatMap(URL.init(string:)),
+                shelf: books.dropFirst().compactMap { $0.coverUrl.flatMap(URL.init(string:)) },
+                ignoresAppTheme: true
+            )
         } else {
             themed
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
