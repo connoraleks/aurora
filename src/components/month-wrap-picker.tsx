@@ -118,7 +118,9 @@ export function MonthWrapPicker({
           <p className="px-2 text-xs text-ink-faint" aria-live="polite">
             {full
               ? "That's a full picture. Untick one to swap in another."
-              : "Imported books count as finished. Pages, time and days come from what you logged."}
+              : summary.stats.some((s) => s.stat === "books")
+                ? "Imported books count as finished. Pages, time and days come from what you logged."
+                : "Pages, time and days come from what you logged."}
           </p>
         </fieldset>
       </div>

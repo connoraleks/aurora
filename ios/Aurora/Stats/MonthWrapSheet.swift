@@ -58,10 +58,14 @@ struct MonthWrapSheet: View {
             }
             Section {
                 ForEach(current.stats) { line in
-                    Toggle(line.text, isOn: Binding(
+                    // A number a full picture has no room for reads dimmer, like its switch.
+                    let waits = !picked.contains(line.stat) && !MonthWrap.canToggle(picked, line.stat)
+                    Toggle(isOn: Binding(
                         get: { picked.contains(line.stat) },
                         set: { _ in picks[current.month] = MonthWrap.toggle(picked, line.stat) }
-                    ))
+                    )) {
+                        Text(line.text).foregroundStyle(waits ? Theme.inkMuted : Theme.ink)
+                    }
                     .disabled(!MonthWrap.canToggle(picked, line.stat))
                 }
                 if current.hasCovers {
@@ -72,7 +76,9 @@ struct MonthWrapSheet: View {
             } footer: {
                 Text(picked.count >= MonthWrap.max
                     ? "That's a full picture. Switch one off to swap in another."
-                    : "Imported books count as finished. Pages, time and days come from what you logged.")
+                    : current.available.contains(.books)
+                        ? "Imported books count as finished. Pages, time and days come from what you logged."
+                        : "Pages, time and days come from what you logged.")
             }
             Section {
                 Button {
