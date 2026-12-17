@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
+import { FinishWatcher } from "@/components/finish-moment";
 import type { RacePerson } from "@/components/race-line";
 import { MoreLikeBook } from "@/components/more-like-book";
 import { ShareLinkButton } from "@/components/share-link-button";
@@ -21,6 +22,7 @@ import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
 import { readingSpan } from "@/domain/book-page";
+import { tagsLine } from "@/domain/book-tags";
 import { coverIdFromUrl } from "@/domain/covers";
 import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine, comicLabel, type CollectsProgress } from "@/domain/comics";
 import { gcdIssueUrl } from "@/domain/gcd";
@@ -48,6 +50,9 @@ import {
   type ShelfEntry,
   type ShelfStatus,
 } from "@/lib/data";
+import { loadMyTags } from "@/lib/book-tags";
+import { loadMyFinishMoment } from "@/lib/finish-moment";
+import { createClient } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { toggleShelfBookAction } from "../../shelf/actions";
 import { removeFromShelfAction, setComicKindAction, setGenreAction, setSeriesAction, updateShelfAction } from "../actions";
@@ -60,6 +65,7 @@ import { ProgressLogger } from "./progress-logger";
 import { MORE_ICON, MoreControlRow, MoreList, MoreRow, MoreRowLoading } from "./more-list";
 import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, QuotesRow, ReadingLogRow, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
+import { TagsEditor } from "./tags-row";
 
 export const metadata: Metadata = { title: "Book" };
 
@@ -97,13 +103,17 @@ async function FriendsCard({ bookId, viewerId, filterProfanity }: { bookId: stri
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
   const { was, rate } = await searchParams;
-  const [page, timeZone, me, settings, chapterData, collections] = await Promise.all([
+  const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
     getMyProfile(),
     getMySettings(),
     getBookChapters(bookId),
     getMyCollections(),
+    // Your own tags, for the Tags row (none while the table isn't deployed yet).
+    createClient().then(loadMyTags),
+    // What plays when you finish a book (the stamp while the setting isn't deployed yet).
+    loadMyFinishMoment(),
   ]);
   if (!page) notFound();
   const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic, collects } = page;
@@ -146,11 +156,16 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   // Where to get the book: a short card right under what it's about until the reader has
   // started it, then a row in "More". Not for comics.
   const copyFirst = !shelf || shelf.status === "want_to_read";
+  const tagsHere = shelf ? (myTags.byEntry[shelf.id] ?? []) : [];
   const onShelves = shelf ? collections.filter((c) => c.entryIds.includes(shelf.id)).map((c) => c.name) : [];
 
   return (
     <>
       <CoverBackdrop book={book} />
+      {shelf && (
+        // Plays the reader's finish moment when this copy is finished while the page is open.
+        <FinishWatcher status={shelf.status} finishedOn={shelf.finished_on} today={today} issue={comic?.kind === "issue"} style={finishMoment} title={book.title} />
+      )}
       <div className="mb-3 flex items-center justify-end gap-2">
         <ShareLinkButton path={`/books/${book.id}`} title={book.title} />
         {shelf && <MoreMenu shelf={shelf} book={book} comic={comic} canSetKind={canSetKind} />}
@@ -175,6 +190,21 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               {book.subtitle && <p className="text-sm text-ink-muted">{book.subtitle}</p>}
               {book.authors.length > 0 && <p className="text-[15px] text-ink-muted">{book.authors.join(", ")}</p>}
               {meta.length > 0 && <p className="text-sm text-ink-faint">{meta.join(" · ")}</p>}
+              {tagsHere.length > 0 && (
+                // Your own tags as small ribbons (only you see them); one opens the Library on its books.
+                <ul aria-label="Your tags" className="flex flex-wrap gap-1.5 pt-0.5">
+                  {tagsHere.map((tag) => (
+                    <li key={tag}>
+                      <Link
+                        href={`/shelf?tag=${encodeURIComponent(tag)}`}
+                        className="inline-flex h-7 items-center rounded-l-[3px] rounded-r-full border border-l-[3px] border-line border-l-accent bg-surface pr-2.5 pl-2 text-xs font-medium text-ink hover:text-accent"
+                      >
+                        {tag}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
                 <Suspense fallback={null}>
                   <HeroRating bookId={book.id} />
@@ -333,6 +363,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                   </ul>
                 )}
                 <NewShelfForm entryId={shelf.id} bookId={book.id} compact />
+              </MoreRow>
+            )}
+
+            {shelf && (
+              <MoreRow id="tags" icon={MORE_ICON.tags} label="Tags" value={tagsLine(tagsHere)}>
+                <TagsEditor entryId={shelf.id} bookId={book.id} tags={tagsHere} mine={myTags.all} />
               </MoreRow>
             )}
 

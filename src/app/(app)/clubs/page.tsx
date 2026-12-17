@@ -15,7 +15,9 @@ import { PendingButton } from "@/components/ui/pending-button";
 import { SocialTabs } from "@/components/social-tabs";
 import { inviteSummary, type MyClubInvite } from "@/domain/club-invites";
 import { getMyClubInvites } from "@/lib/club-invites";
+import { loadClubLooks } from "@/lib/club-look";
 import { getClubCards, getMyClubs } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { joinWithCodeAction, respondToClubInviteAction } from "./actions";
 
@@ -77,12 +79,13 @@ function InvitesForYou({ invites }: { invites: MyClubInvite[] }) {
 }
 
 export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
-  const [clubs, cards, params, timeZone, invites] = await Promise.all([
+  const [clubs, cards, params, timeZone, invites, looks] = await Promise.all([
     getMyClubs(),
     getClubCards(),
     searchParams,
     getViewerTimeZone(),
     getMyClubInvites(),
+    createClient().then(loadClubLooks),
   ]);
   const badCode = params.code === "invalid";
   // What your clubs are reading, for the covers up top and the color behind the page.
@@ -134,7 +137,7 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
             <ul className={clubs.length === 1 ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 min-[640px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"}>
               {clubs.map((club) => (
                 <li key={club.id}>
-                  <ClubCardView club={club} card={cards.get(club.id)} timeZone={timeZone} />
+                  <ClubCardView club={club} card={cards.get(club.id)} look={looks.get(club.id)} timeZone={timeZone} />
                 </li>
               ))}
             </ul>

@@ -5,7 +5,9 @@ import { Wordmark } from "@/components/brand";
 import { AppStoreInviteLink } from "@/components/app-store-invite-link";
 import { InstallAppButton } from "@/components/install-app";
 import { UsageStatsMount } from "@/components/usage-stats-mount";
+import { ClubEmblem, ClubMotto } from "@/components/club-look";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { parseClubLook } from "@/domain/club-look";
 import { Card, CardBody } from "@/components/ui/card";
 import {
   inviteDevice,
@@ -80,6 +82,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   const device = inviteDevice(headerList.get("user-agent"));
   const member = viewer && invite ? await isClubMember(invite.club_id, viewer.id) : false;
   const usable = Boolean(invite) && !failed;
+  const look = parseClubLook(invite);
   const members = Number(invite?.member_count ?? 0);
   // Asked to join while signed out and now signed in: join without a second tap.
   const autoJoin = usable && viewer && !member && cookieStore.get(JOIN_INTENT_COOKIE)?.value === code;
@@ -103,6 +106,7 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
               </>
             ) : member ? (
               <>
+                <ClubEmblem look={look} clubName={invite.club_name} size={72} />
                 <p className="text-sm text-ink-muted">You&rsquo;re already in</p>
                 <h1 className="font-display text-3xl font-semibold tracking-tight">{invite.club_name}</h1>
                 <ButtonLink href={`/clubs/${invite.club_id}`} size="lg">
@@ -111,8 +115,10 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
               </>
             ) : (
               <>
+                <ClubEmblem look={look} clubName={invite.club_name} size={72} />
                 <p className="text-sm text-ink-muted">You&rsquo;re invited to join</p>
                 <h1 className="font-display text-3xl font-semibold tracking-tight">{invite.club_name}</h1>
+                <ClubMotto look={look} />
                 <p className="text-sm text-ink-muted">
                   {members} {members === 1 ? "member" : "members"}
                   {invite.role === "admin" ? " · you'll join as an admin" : ""}

@@ -17,14 +17,18 @@ struct OpenBookView: View {
     }
 
     var body: some View {
-        if book.isComic {
-            ComicReaderView(book: book, library: library, sessions: sessions, api: api) { next in
-                book = library.book(id: next.id) ?? next
+        Group {
+            if book.isComic {
+                ComicReaderView(book: book, library: library, sessions: sessions, api: api) { next in
+                    book = library.book(id: next.id) ?? next
+                }
+                // A new reader, with its own state, for each comic.
+                .id(book.id)
+            } else {
+                ReaderView(book: book, library: library, sessions: sessions, api: api)
             }
-            // A new reader, with its own state, for each comic.
-            .id(book.id)
-        } else {
-            ReaderView(book: book, library: library, sessions: sessions, api: api)
         }
+        // A book finished on its last page: the finish moment lands once the reader is closed.
+        .onDisappear { FinishMoment.shared.readerClosed() }
     }
 }

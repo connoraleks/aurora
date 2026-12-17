@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Fragment, Suspense, type ReactNode } from "react";
 import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
 import { NewForYou } from "@/components/new-for-you";
@@ -17,6 +17,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ClubCardView } from "@/components/club-card";
 import { HOME_CLUB_CARDS } from "@/domain/club-cards";
+import { homeRows, homeStripCount, resolveHome, shownHomeCards, type HomeCard } from "@/domain/home-arrangement";
 import { byRecentActivity } from "@/domain/bookcase";
 import { GettingStarted } from "@/components/getting-started";
 import { InvitePrompt } from "@/components/invite-prompt";
@@ -29,8 +30,17 @@ import { ProgressBar } from "@/components/ui/progress";
 import { ACHIEVEMENTS, describe, nearest } from "@/domain/achievements";
 import { podium } from "@/domain/competition";
 import { Podium } from "@/components/league";
+import { loadClubLooks } from "@/lib/club-look";
 import { getLeague } from "@/lib/competition";
-import { getCheersForMe, getClubCards, getMyAchievements, getMyClubs, getMyProfile, getMyShelf, getReadingNow } from "@/lib/data";
+import {
+  getCheersForMe,
+  getClubCards,
+  getMyAchievements,
+  getMyClubs,
+  getMyProfile,
+  getMyShelf,
+  getReadingNow,
+} from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -65,7 +75,21 @@ export default async function HomePage() {
   void getMyNotifications(20).catch(() => undefined);
   // Stats are the slowest part, so they load alongside everything else, not after it.
   const when = partOfDay(timeZone);
-  const [profile, clubs, clubCards, shelf, readingNow, cheers, stats, friendships, achievements, lastWeek, invitePrompt] = await Promise.all([
+  const [
+    profile,
+    clubs,
+    clubCards,
+    shelf,
+    readingNow,
+    cheers,
+    stats,
+    friendships,
+    achievements,
+    lastWeek,
+    invitePrompt,
+    arranged,
+    clubLooks,
+  ] = await Promise.all([
     getMyProfile(),
     getMyClubs(),
     getClubCards(),
@@ -85,6 +109,17 @@ export default async function HomePage() {
     when.weekday === "Monday" ? getLeague(1) : null,
     // "Invite a friend or your club": has this reader logged anything, and put the card away?
     viewer ? supabase.rpc("invite_prompt_state").maybeSingle<{ has_logged: boolean; done: boolean }>() : null,
+    // Arrange Home: the reader's order and the cards they switched off. The usual Home until
+    // they arrange it (and while the columns aren't deployed yet, when this comes back empty).
+    viewer
+      ? supabase
+          .from("user_settings")
+          .select("home_order, home_hidden")
+          .eq("user_id", viewer.id)
+          .maybeSingle<{ home_order: string[]; home_hidden: string[] }>()
+      : null,
+    // Each club's emblem, for its card (none while the columns aren't deployed yet).
+    loadClubLooks(supabase),
   ]);
   // The achievement closest to its next level, for the This week card.
   const almost = nearest(achievements.map(describe), 0.5);
@@ -100,7 +135,186 @@ export default async function HomePage() {
   const showsInvite =
     !!profile &&
     !!invitePrompt?.data &&
-    showsInvitePrompt({ hasLogged: invitePrompt.data.has_logged, done: invitePrompt.data.done, hasFriend, hasClub: clubs.length > 0 });
+    showsInvitePrompt({
+      hasLogged: invitePrompt.data.has_logged,
+      done: invitePrompt.data.done,
+      hasFriend,
+      hasClub: clubs.length > 0,
+    });
+
+  // Arrange Home: each card a reader can move or switch off, or null when it has nothing to
+  // show today. The greeting, New for you and the first-day card stay where they are.
+  const home = resolveHome(arranged?.data?.home_order, arranged?.data?.home_hidden);
+  // With Continue reading switched off, the other card lists every book on the go.
+  const currentHidden = home.hidden.includes("current");
+  const alsoReading = currentHidden ? reading : otherReading;
+  const cards: Record<HomeCard, ReactNode> = {
+    league:
+      lastWeek && podium(lastWeek.rows).length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Last week&apos;s league</CardTitle>
+            <Link href="/friends/league?week=last" className="tap-target text-sm text-ink-muted hover:text-ink">
+              Full board →
+            </Link>
+          </CardHeader>
+          <CardBody className="pt-4">
+            <Podium league={lastWeek} viewerId={viewer?.id ?? null} />
+          </CardBody>
+        </Card>
+      ) : null,
+    friends: readingNow.length > 0 ? <ReadingNowStrip rows={readingNow} /> : null,
+    current: current ? (
+      <ContinueReading
+        entry={current}
+        othersReading={otherReading.length}
+        estimate={stats?.estimates[current.id]}
+        today={stats?.today}
+      />
+    ) : (
+      <Suspense fallback={<Card className="min-h-48 animate-pulse" aria-busy="true" />}>
+        <NextReadCard />
+      </Suspense>
+    ),
+    week: stats ? (
+      <Card>
+        <CardHeader>
+          <CardTitle>This week</CardTitle>
+          <Link href="/stats" className="tap-target text-sm text-ink-muted hover:text-ink">
+            Stats →
+          </Link>
+        </CardHeader>
+        <CardBody className="flex flex-col gap-5 pt-4">
+          <p className="text-sm text-ink-muted">
+            {streakText(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays)}
+          </p>
+          <WeekBars days={stats.lastSevenDays} today={stats.today} />
+          <div className="border-t border-line pt-5">
+            <ReadingGoal year={stats.year.year} pace={stats.yearGoal} compact />
+          </div>
+          {almost?.next && profile && (
+            <Link
+              href={`/people/${profile.username}`}
+              className="-mx-2 flex items-center gap-3 rounded-xl border-t border-line px-2 pt-5 hover:bg-surface-sunken"
+            >
+              <AchievementStamp glyph={almost.glyph} tone="locked" size={40} />
+              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span className="text-sm text-ink">
+                  <span className="font-semibold">Almost there:</span> {almost.name}
+                  {almost.levelCount > 1 && almost.level > 0 && `, Level ${almost.level + 1}`}
+                </span>
+                <span className="truncate text-xs text-ink-muted">
+                  {almost.next.goal} · {Math.floor(almost.next.value).toLocaleString()} of{" "}
+                  {almost.next.target.toLocaleString()}
+                </span>
+                <ProgressBar value={almost.next.fraction * 100} label={`${almost.name} progress`} className="h-1" />
+              </span>
+            </Link>
+          )}
+        </CardBody>
+      </Card>
+    ) : null,
+    also: (
+      <Card>
+        <CardHeader>
+          <CardTitle>{currentHidden ? "Reading" : "Also reading"}</CardTitle>
+          <ButtonLink href="/books/add" variant="ghost" size="sm">
+            Add
+          </ButtonLink>
+        </CardHeader>
+        <CardBody className="pt-2">
+          {alsoReading.length === 0 ? (
+            <p className="py-3 text-sm text-ink-muted">
+              {currentHidden
+                ? "Nothing on the go. Add what you're reading now."
+                : "Just the one for now. Add another if you read more than one book at a time."}
+            </p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line">
+              {alsoReading.map((entry) => (
+                <li key={entry.id}>
+                  <ShelfItem entry={entry} estimate={stats?.estimates[entry.id]} today={stats?.today} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    ),
+    clubs:
+      clubs.length === 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Your clubs</CardTitle>
+            <ButtonLink href="/clubs/new" variant="secondary" size="sm">
+              New club
+            </ButtonLink>
+          </CardHeader>
+          <CardBody className="pt-3">
+            <EmptyState
+              title="No clubs yet"
+              action={
+                <ButtonLink href="/clubs/new" size="sm">
+                  Start a club
+                </ButtonLink>
+              }
+            >
+              Start one for your friends, or open an invite link someone sent you.
+            </EmptyState>
+          </CardBody>
+        </Card>
+      ) : (
+        // The same cards as the Clubs page: the current read, your place and the club's, what's new.
+        <section aria-labelledby="your-clubs" className="flex flex-col gap-4">
+          <div className="flex items-baseline justify-between">
+            <h2 id="your-clubs" className="font-display text-xl font-semibold">
+              Your clubs
+            </h2>
+            <Link href="/clubs" className="tap-target text-sm text-ink-muted hover:text-ink">
+              {clubs.length > HOME_CLUB_CARDS ? `See all ${clubs.length} →` : "Clubs →"}
+            </Link>
+          </div>
+          <ul className="flex flex-col gap-4">
+            {clubs.slice(0, HOME_CLUB_CARDS).map((club) => (
+              <li key={club.id}>
+                <ClubCardView club={club} card={clubCards.get(club.id)} look={clubLooks.get(club.id)} timeZone={timeZone} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ),
+    next:
+      upNext.length > 0 ? (
+        <section aria-labelledby="up-next" className="flex flex-col gap-4">
+          <div className="flex items-baseline justify-between">
+            <h2 id="up-next" className="font-display text-xl font-semibold">
+              Up next
+            </h2>
+            <Link href="/shelf" className="tap-target text-sm text-ink-muted hover:text-ink">
+              Library →
+            </Link>
+          </div>
+          <ul className="grid grid-cols-3 gap-4 sm:grid-cols-6">
+            {upNext.map((e) => (
+              <li key={e.id}>
+                <Link href={`/books/${e.book.id}`} className="group flex flex-col gap-2">
+                  <BookCover
+                    title={e.book.title}
+                    authors={e.book.authors}
+                    src={e.book.cover_url}
+                    className="w-full transition-transform group-hover:-translate-y-1"
+                  />
+                  <span className="truncate text-sm text-ink-muted group-hover:text-ink">{e.book.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null,
+  };
+  const shown = shownHomeCards(home).filter((k) => cards[k] != null);
+  // The first-day card comes after the short strips that open Home, as it always has.
+  const strips = homeStripCount(shown);
 
   return (
     <div className="flex flex-col gap-10">
@@ -162,21 +376,9 @@ export default async function HomePage() {
 
       <NewForYou skipCheers={cheers.length > 0} />
 
-      {lastWeek && podium(lastWeek.rows).length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Last week&apos;s league</CardTitle>
-            <Link href="/friends/league?week=last" className="tap-target text-sm text-ink-muted hover:text-ink">
-              Full board →
-            </Link>
-          </CardHeader>
-          <CardBody className="pt-4">
-            <Podium league={lastWeek} viewerId={viewer?.id ?? null} />
-          </CardBody>
-        </Card>
-      )}
-
-      <ReadingNowStrip rows={readingNow} />
+      {shown.slice(0, strips).map((k) => (
+        <Fragment key={k}>{cards[k]}</Fragment>
+      ))}
 
       {showsInvite && profile ? (
         <InvitePrompt
@@ -187,153 +389,30 @@ export default async function HomePage() {
         <GettingStarted hasBook={shelf.length > 0} hasClub={clubs.length > 0} hasFriend={hasFriend} />
       )}
 
-      {/* Two columns from 600px: the unfolded iPhone Duo is about 626px wide in a browser. */}
-      <div className="grid grid-cols-1 gap-6 min-[600px]:grid-cols-2 lg:grid-cols-[1.5fr_1fr]">
-        {current ? (
-          <ContinueReading
-            entry={current}
-            othersReading={otherReading.length}
-            estimate={stats?.estimates[current.id]}
-            today={stats?.today}
-          />
+      {/* Two cards to a row from 600px: the unfolded iPhone Duo is about 626px wide in a browser. */}
+      {homeRows(shown.slice(strips)).map((row) =>
+        row.length === 1 ? (
+          <Fragment key={row[0]}>{cards[row[0]]}</Fragment>
         ) : (
-          <Suspense fallback={<Card className="min-h-48 animate-pulse" aria-busy="true" />}>
-            <NextReadCard />
-          </Suspense>
-        )}
-
-        {stats && (
-          <Card>
-            <CardHeader>
-              <CardTitle>This week</CardTitle>
-              <Link href="/stats" className="tap-target text-sm text-ink-muted hover:text-ink">
-                Stats →
-              </Link>
-            </CardHeader>
-            <CardBody className="flex flex-col gap-5 pt-4">
-              <p className="text-sm text-ink-muted">{streakText(stats.streaks.current, stats.streaks.atRisk, stats.lastSevenDays)}</p>
-              <WeekBars days={stats.lastSevenDays} today={stats.today} />
-              <div className="border-t border-line pt-5">
-                <ReadingGoal year={stats.year.year} pace={stats.goal} compact />
-              </div>
-              {almost?.next && profile && (
-                <Link
-                  href={`/people/${profile.username}`}
-                  className="-mx-2 flex items-center gap-3 rounded-xl border-t border-line px-2 pt-5 hover:bg-surface-sunken"
-                >
-                  <AchievementStamp glyph={almost.glyph} tone="locked" size={40} />
-                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <span className="text-sm text-ink">
-                      <span className="font-semibold">Almost there:</span> {almost.name}
-                      {almost.levelCount > 1 && almost.level > 0 && `, Level ${almost.level + 1}`}
-                    </span>
-                    <span className="truncate text-xs text-ink-muted">
-                      {almost.next.goal} · {Math.floor(almost.next.value).toLocaleString()} of {almost.next.target.toLocaleString()}
-                    </span>
-                    <ProgressBar value={almost.next.fraction * 100} label={`${almost.name} progress`} className="h-1" />
-                  </span>
-                </Link>
-              )}
-            </CardBody>
-          </Card>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 min-[600px]:grid-cols-2">
-        {clubs.length === 0 ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Your clubs</CardTitle>
-              <ButtonLink href="/clubs/new" variant="secondary" size="sm">
-                New club
-              </ButtonLink>
-            </CardHeader>
-            <CardBody className="pt-3">
-              <EmptyState
-                title="No clubs yet"
-                action={
-                  <ButtonLink href="/clubs/new" size="sm">
-                    Start a club
-                  </ButtonLink>
-                }
-              >
-                Start one for your friends, or open an invite link someone sent you.
-              </EmptyState>
-            </CardBody>
-          </Card>
-        ) : (
-          // The same cards as the Clubs page: the current read, your place and the club's, what's new.
-          <section aria-labelledby="your-clubs" className="flex flex-col gap-4">
-            <div className="flex items-baseline justify-between">
-              <h2 id="your-clubs" className="font-display text-xl font-semibold">
-                Your clubs
-              </h2>
-              <Link href="/clubs" className="tap-target text-sm text-ink-muted hover:text-ink">
-                {clubs.length > HOME_CLUB_CARDS ? `See all ${clubs.length} →` : "Clubs →"}
-              </Link>
-            </div>
-            <ul className="flex flex-col gap-4">
-              {clubs.slice(0, HOME_CLUB_CARDS).map((club) => (
-                <li key={club.id}>
-                  <ClubCardView club={club} card={clubCards.get(club.id)} timeZone={timeZone} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Also reading</CardTitle>
-            <ButtonLink href="/books/add" variant="ghost" size="sm">
-              Add
-            </ButtonLink>
-          </CardHeader>
-          <CardBody className="pt-2">
-            {otherReading.length === 0 ? (
-              <p className="py-3 text-sm text-ink-muted">
-                Just the one for now. Add another if you read more than one book at a time.
-              </p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-line">
-                {otherReading.map((entry) => (
-                  <li key={entry.id}>
-                    <ShelfItem entry={entry} estimate={stats?.estimates[entry.id]} today={stats?.today} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardBody>
-        </Card>
-      </div>
-
-      {upNext.length > 0 && (
-        <section aria-labelledby="up-next" className="flex flex-col gap-4">
-          <div className="flex items-baseline justify-between">
-            <h2 id="up-next" className="font-display text-xl font-semibold">
-              Up next
-            </h2>
-            <Link href="/shelf" className="tap-target text-sm text-ink-muted hover:text-ink">
-              Library →
-            </Link>
-          </div>
-          <ul className="grid grid-cols-3 gap-4 sm:grid-cols-6">
-            {upNext.map((e) => (
-              <li key={e.id}>
-                <Link href={`/books/${e.book.id}`} className="group flex flex-col gap-2">
-                  <BookCover
-                    title={e.book.title}
-                    authors={e.book.authors}
-                    src={e.book.cover_url}
-                    className="w-full transition-transform group-hover:-translate-y-1"
-                  />
-                  <span className="truncate text-sm text-ink-muted group-hover:text-ink">{e.book.title}</span>
-                </Link>
-              </li>
+          <div
+            key={row.join("-")}
+            className={`grid grid-cols-1 gap-6 min-[600px]:grid-cols-2 ${
+              // The book you're in gets the wider half on a big screen.
+              row[0] === "current" ? "lg:grid-cols-[1.5fr_1fr]" : row[1] === "current" ? "lg:grid-cols-[1fr_1.5fr]" : ""
+            }`}
+          >
+            {row.map((k) => (
+              <Fragment key={k}>{cards[k]}</Fragment>
             ))}
-          </ul>
-        </section>
+          </div>
+        ),
       )}
+
+      <p className="text-center">
+        <Link href="/home/arrange" className="tap-target text-sm text-ink-muted hover:text-ink">
+          Arrange Home
+        </Link>
+      </p>
     </div>
   );
 }

@@ -346,20 +346,6 @@ extension AuroraAPI {
         }
     }
 
-    func yearlyGoal(year: Int) async throws -> Int? {
-        let userId = try await currentUserId()
-        struct Goal: Decodable { let books: Int }
-        let rows: [Goal] = try await client
-            .from("reading_goals")
-            .select("books")
-            .eq("user_id", value: userId.uuidString)
-            .eq("year", value: year)
-            .limit(1)
-            .execute()
-            .value
-        return rows.first?.books
-    }
-
     /// Everything the server stores about the reader, as the website's JSON export.
     func exportData() async throws -> URL {
         try await download("api/v1/me/export", name: "book-worms", ext: "json")

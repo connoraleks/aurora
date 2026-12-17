@@ -16,9 +16,10 @@ final class ProfileShowcaseTests: XCTestCase {
         XCTAssertTrue(stored.hidden.isEmpty)
     }
 
-    func testPutsTheOwnersOrderFirstAndTheRestAfterIt() {
+    func testKeepsTheOwnersOrderAndDropsWhatItDoesntKnow() {
         let panels = ProfileShowcaseRules.resolvePanels(order: ["quotes", "top_books", "quotes", "playlist"], hidden: ["guestbook", "nope"])
-        XCTAssertEqual(Array(panels.order.prefix(2)), [.quotes, .topBooks])
+        XCTAssertEqual(panels.order.first, .quotes)
+        XCTAssertLessThan(panels.order.firstIndex(of: .quotes)!, panels.order.firstIndex(of: .topBooks)!)
         XCTAssertEqual(panels.order.count, ProfilePanel.allCases.count)
         XCTAssertEqual(Set(panels.order).count, ProfilePanel.allCases.count)
         XCTAssertEqual(panels.hidden, [.guestbook])
@@ -26,9 +27,19 @@ final class ProfileShowcaseTests: XCTestCase {
         XCTAssertEqual(ProfileShowcaseRules.panelsToStore(panels).order, panels.order.map(\.rawValue))
     }
 
+    func testAPanelAddedSinceThePageWasArrangedFollowsItsUsualNeighbor() {
+        // A page arranged before the reader portrait existed: every panel of the time, reading moved up.
+        let before = ["reading", "theme_book", "top_books", "favorites", "prompts", "achievements", "review", "shelf", "bookcase", "quotes", "guestbook"]
+        XCTAssertEqual(ProfileShowcaseRules.resolvePanels(order: before, hidden: []).order.map(\.rawValue), ["reading", "portrait"] + before.dropFirst())
+        // The usual first panel has nothing to follow: it goes last, and the owner's first stays first.
+        let headless = ProfileShowcaseRules.resolvePanels(order: before.filter { $0 != "theme_book" }, hidden: []).order
+        XCTAssertEqual(Array(headless.prefix(2)), [.reading, .portrait])
+        XCTAssertEqual(headless.last, .themeBook)
+    }
+
     func testSameKeysAsTheWebsiteAndTheDatabase() {
         XCTAssertEqual(ProfilePanel.allCases.map(\.rawValue),
-                       ["theme_book", "top_books", "favorites", "prompts", "reading", "achievements", "review", "shelf", "bookcase", "quotes", "guestbook"])
+                       ["theme_book", "top_books", "favorites", "prompts", "reading", "portrait", "achievements", "review", "shelf", "bookcase", "quotes", "guestbook"])
         XCTAssertEqual(ProfilePrompt.allCases.map(\.rawValue),
                        ["comfort_read", "gift", "changed_me", "hot_take", "underrated", "reread", "cried", "up_late", "character", "where", "snack", "next"])
         XCTAssertEqual(ProfilePrompt.gift.label, "The book I give everyone")

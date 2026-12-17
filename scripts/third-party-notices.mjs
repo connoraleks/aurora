@@ -132,7 +132,7 @@ async function iphoneLibraries() {
 }
 
 // ---------------------------------------------------------------------------
-// Fonts.
+// Fonts and drawings.
 
 const FONTS = [
   { name: "Fraunces", where: "web", url: "https://github.com/undercasetype/Fraunces", file: "src/assets/fonts/OFL.txt" },
@@ -143,7 +143,15 @@ const FONTS = [
     url: "https://opendyslexic.org",
     file: "ios/Aurora/Resources/Fonts/LICENSE-OpenDyslexic.txt",
   },
-].map((font) => ({ ...font, license: "SIL Open Font License 1.1", text: tidy(read(font.file)) }));
+  // Not a font: the line drawings a bookplate can carry (src/domain/bookplate-motifs.ts), in both apps.
+  {
+    name: "Lucide (bookplate drawings)",
+    where: "both",
+    url: "https://lucide.dev",
+    file: "src/assets/licenses/LICENSE-Lucide.txt",
+    license: "ISC, and MIT for the drawings that come from Feather",
+  },
+].map((font) => ({ license: "SIL Open Font License 1.1", ...font, text: tidy(read(font.file)) }));
 
 // ---------------------------------------------------------------------------
 
@@ -161,7 +169,7 @@ writeFileSync(
   JSON.stringify(
     {
       libraries: iphone,
-      fonts: FONTS.filter((f) => f.where === "iphone").map(({ name, license, url, text }) => ({ name, license, url, text })),
+      fonts: FONTS.filter((f) => f.where !== "web").map(({ name, license, url, text }) => ({ name, license, url, text })),
     },
     null,
     2,
@@ -178,16 +186,16 @@ writeFileSync(
   [
     "Book Worms: open-source notices",
     "",
-    "Book Worms is built with open-source software and fonts. This file holds the license",
+    "Book Worms is built with open-source software, fonts and drawings. This file holds the license",
     "notice of each one. The short list is at https://bookworms.live/acknowledgements.",
     "",
     section("iPhone app", iphone),
     "",
     section("Website", web),
     "",
-    section("Fonts", FONTS),
+    section("Fonts and drawings", FONTS),
     "",
   ].join("\n"),
 );
 
-console.log(`Notices written: ${iphone.length} iPhone libraries, ${web.length} website libraries, ${FONTS.length} fonts.`);
+console.log(`Notices written: ${iphone.length} iPhone libraries, ${web.length} website libraries, ${FONTS.length} fonts and drawings.`);

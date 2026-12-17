@@ -25,7 +25,7 @@ import SwiftUI
 ///            review and shelf), in an order its owner chose; add `-profileOrder usual` for
 ///            the order a page starts with
 ///   customize: Customize your page with fictional settings; add `-customizeScrollTo favorites`
-///            (or questions, arrange) to open at that section
+///            (or bookplate, shelf-look, questions, arrange) to open at that section
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -41,9 +41,28 @@ enum LayoutHarness {
                       bio: "Reading my way through Dungeon Crawler Carl.", favoriteGenres: ["Fantasy", "Sci-fi"]),
         isMe: true, canSeeShelf: true, acceptsFriendRequests: true, friendship: nil,
         sharedClubs: [], shelf: [], collections: [],
-        goal: (year: 2026, books: 30, finished: 12),
-        summary: ReaderSummary(booksThisYear: 12, booksAllTime: 140, streak: 5, daysThisWeek: 4)
+        goal: YearGoalProgress(year: 2026, unit: .books, target: 30, done: 12),
+        summary: ReaderSummary(booksThisYear: 12, booksAllTime: 140, streak: 5, daysThisWeek: 4),
+        portrait: portrait,
+        bookplate: bookplate
     )
+
+    /// The harness reader's bookplate: the bookworm on a forest seal.
+    static let bookplate = Bookplate(frame: .seal, ink: .forest, motif: .worm, initials: "CA")
+
+    /// A well-read night owl, the same numbers the tests read.
+    static var portrait: ReaderPortrait {
+        var p = ReaderPortrait()
+        p.books = 133
+        p.genres = [.init(slug: "fantasy", books: 48), .init(slug: "mystery", books: 21), .init(slug: "romance", books: 12)]
+        p.genreBooks = 120
+        p.formats = [.physical: 71, .ebook: 19, .audiobook: 39]
+        p.length = .init(medianPages: 352, books: 118)
+        p.series = .init(started: 14, continued: 9, completed: 4, books: 61)
+        p.pace = .init(medianDays: 9, datedBooks: 80, lastYear: 27)
+        p.hours = .init(morning: 12, afternoon: 20, evening: 60, night: 140, days: 190, weekendDays: 70)
+        return p
+    }
 
     private static func book(_ title: String, _ author: String) -> SpaceBook {
         SpaceBook(id: UUID(), title: title, authors: [author], coverUrl: nil)
@@ -92,6 +111,14 @@ enum LayoutHarness {
         settings.favoriteAuthors = showcaseSpace.favorites.authors
         settings.favoriteSeries = showcaseSpace.favorites.series
         settings.favoriteGenres = ["Fantasy", "Science fiction"]
+        settings.bookplateReady = true
+        // "-noBookplate" shows the section before you've made one.
+        settings.bookplate = args.contains("-noBookplate") ? nil : bookplate
+        settings.displayName = page.person.displayName
+        // Oak boards with three keepsakes out, and two more earned but put away.
+        settings.shelfLookReady = true
+        settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant, .bookends, .cat])
+        settings.keepsakesEarned = [.bookends, .plant, .mug, .cat, .tome]
         settings.prompts = Array(showcaseSpace.prompts.prefix(2))
         let review = ReviewChoice(id: UUID(), book: book("Piranesi", "Susanna Clarke"), rating: 10, review: showcaseSpace.featuredReview?.review ?? "")
         let shelf = ShelfChoice(id: UUID(), name: "Cozy winter", count: 14)
@@ -232,7 +259,7 @@ private struct WeekHarness: View {
          "heatmap":[],"allTime":{"pages":9000,"seconds":0,"activeDays":300,"booksFinished":40},
          "hasActivity":true,
          "goal":{"target":30,"finished":6,"percent":20,"delta":-22,"status":"behind","perMonthNeeded":39.2,"daysLeft":19},
-         "estimates":{},"dailyGoal":20}
+         "estimates":{},"dailyGoal":20,"weekDaysGoal":5}
         """
         return try? JSONDecoder().decode(ReadingStats.self, from: Data(json.utf8))
     }()

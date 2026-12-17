@@ -38,7 +38,8 @@ export interface SharePictureRequest {
   linkPath?: string;
 }
 
-export function SharePicturePanel({ request, note, onDone }: { request: SharePictureRequest; note?: ReactNode; onDone: () => void }) {
+/** `options`: choices of the picture's own (a switch for what it shows), under the shape and look. */
+export function SharePicturePanel({ request, note, options, onDone }: { request: SharePictureRequest; note?: ReactNode; options?: ReactNode; onDone: () => void }) {
   const [shape, setShape] = useState<QuoteCardShape>("square");
   const [theme, setTheme] = useState<QuoteCardTheme>("night");
   const [card, setCard] = useState<{ key: string; url: string; file: File } | null>(null);
@@ -111,6 +112,7 @@ export function SharePicturePanel({ request, note, onDone }: { request: SharePic
           </button>
         ))}
       </div>
+      {options}
       {error ? (
         <Alert tone="danger">{error}</Alert>
       ) : (

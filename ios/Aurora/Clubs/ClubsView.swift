@@ -320,12 +320,16 @@ struct JoinClubSheet: View {
                         .accessibilityLabel("Paste invite")
                     }
                     if let preview {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(alreadyMember ? "You're already in" : "You're invited to join").font(.footnote).foregroundStyle(Theme.inkMuted)
-                            Text(preview.clubName).font(Theme.display(26)).foregroundStyle(Theme.ink)
-                            if !alreadyMember {
-                                Text("\(preview.memberCount) \(preview.memberCount == 1 ? "member" : "members")\(preview.role == .admin ? " · you'll join as an admin" : "")")
-                                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                        HStack(alignment: .center, spacing: 14) {
+                            ClubEmblemView(look: preview.look, clubName: preview.clubName, size: 56)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(alreadyMember ? "You're already in" : "You're invited to join").font(.footnote).foregroundStyle(Theme.inkMuted)
+                                Text(preview.clubName).font(Theme.display(26)).foregroundStyle(Theme.ink)
+                                if !alreadyMember {
+                                    ClubMottoView(look: preview.look)
+                                    Text("\(preview.memberCount) \(preview.memberCount == 1 ? "member" : "members")\(preview.role == .admin ? " · you'll join as an admin" : "")")
+                                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

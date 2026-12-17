@@ -551,6 +551,34 @@
   .animate-stamp-in { animation: none; }
 }
 
+/* The finish moment (src/components/finish-moment.tsx): a stamp pressed onto the page, and
+   confetti falling behind it. Each lasts as long as FINISH_MOMENT_MS says. */
+@keyframes finish-stamp {
+  0% { transform: scale(1.7) rotate(-24deg); opacity: 0; }
+  11% { transform: scale(0.95) rotate(-8deg); opacity: 1; }
+  17% { transform: scale(1) rotate(-10deg); opacity: 1; }
+  80% { transform: scale(1) rotate(-10deg); opacity: 1; }
+  100% { transform: scale(1.03) rotate(-10deg); opacity: 0; }
+}
+@keyframes finish-stamp-still {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes finish-confetti {
+  0% { transform: translate3d(0, -6vh, 0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(var(--drift, 0px), 106vh, 0) rotate(var(--turn, 360deg)); opacity: 0; }
+}
+.finish-stamp { animation: finish-stamp 2200ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+[data-finish-moment="confetti"] .finish-stamp { animation-duration: 3000ms; }
+.finish-confetti { animation: finish-confetti 2000ms cubic-bezier(0.3, 0.5, 0.6, 1) both; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .finish-stamp { animation-name: finish-stamp-still; transform: rotate(-10deg); }
+  .finish-confetti { display: none; }
+}
+
 /*
  * Profile themes (Customize your page) reach the whole profile, not only its header:
  *   - the backdrop fills the window behind the page (PageBackdrop in profile-space.tsx);
@@ -662,4 +690,107 @@
 }
 @utility border-page-accent {
   border-color: var(--page-accent);
+}
+
+/*
+ * Shelf look: a cover grid standing on boards (src/components/shelf-look.tsx). Every tile
+ * carries a .shelf-plank the size of its cover; only the first tile of a row shows it, and
+ * its board hangs under the cover and stretches across the whole row. The column counts
+ * here follow the grid's own (3, then 4, 5 and 6 from sm, md and lg). The board's colors
+ * arrive as --shelf-* from the grid's style.
+ */
+.shelved {
+  --shelf-cols: 3;
+  --shelf-gap: 1rem;
+  --shelf-pad: 0.5rem;
+  row-gap: 2.25rem;
+}
+.shelved > li { position: relative; }
+/* The space the board takes under a cover, before the progress bar or stars. */
+.shelved .shelf-stand { margin-bottom: 0.875rem; }
+/* A board casts its own shadow, so the soft one under each cover goes. */
+.shelved .shelf-shadow { display: none; }
+.shelf-plank {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  aspect-ratio: var(--stand-shape, 2 / 3);
+  pointer-events: none;
+}
+/*
+ * Keepsakes stand after a section's books, the size of a cover. When one starts a row, that
+ * row and any after it hold keepsakes alone, so they stand in a shorter space (--stand-shape)
+ * instead of leaving a cover's height empty above them: as tall as the row's tallest keepsake
+ * (--keepsake-shape, set on each keepsake from itself and the ones after it, so the row's
+ * first is the tallest). The shorter ones stand on the row's bottom edge with it.
+ */
+.cover-shelf > .keepsake-li > .shelf-stand { aspect-ratio: var(--stand-shape, 2 / 3); }
+.shelved > li:nth-child(3n + 1) > .shelf-plank { display: block; }
+.cover-shelf > .keepsake-li:nth-child(3n + 1),
+.cover-shelf > .keepsake-li:nth-child(3n + 1) ~ li { --stand-shape: var(--keepsake-shape, 1 / 1); align-self: end; }
+@media (min-width: 40rem) {
+  .shelved { --shelf-cols: 4; }
+  .shelved > li:nth-child(n) > .shelf-plank { display: none; }
+  .shelved > li:nth-child(4n + 1) > .shelf-plank { display: block; }
+  .cover-shelf > .keepsake-li:nth-child(n),
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; align-self: auto; }
+  .cover-shelf > .keepsake-li:nth-child(4n + 1),
+  .cover-shelf > .keepsake-li:nth-child(4n + 1) ~ li { --stand-shape: var(--keepsake-shape, 1 / 1); align-self: end; }
+}
+@media (min-width: 48rem) {
+  .shelved { --shelf-cols: 5; }
+  .shelved > li:nth-child(n) > .shelf-plank { display: none; }
+  .shelved > li:nth-child(5n + 1) > .shelf-plank { display: block; }
+  .cover-shelf > .keepsake-li:nth-child(n),
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; align-self: auto; }
+  .cover-shelf > .keepsake-li:nth-child(5n + 1),
+  .cover-shelf > .keepsake-li:nth-child(5n + 1) ~ li { --stand-shape: var(--keepsake-shape, 1 / 1); align-self: end; }
+}
+@media (min-width: 64rem) {
+  .shelved { --shelf-cols: 6; }
+  .shelved > li:nth-child(n) > .shelf-plank { display: none; }
+  .shelved > li:nth-child(6n + 1) > .shelf-plank { display: block; }
+  .cover-shelf > .keepsake-li:nth-child(n),
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; align-self: auto; }
+  .cover-shelf > .keepsake-li:nth-child(6n + 1),
+  .cover-shelf > .keepsake-li:nth-child(6n + 1) ~ li { --stand-shape: var(--keepsake-shape, 1 / 1); align-self: end; }
+}
+.shelf-plank > span,
+.shelf-sample-board {
+  position: absolute;
+  height: 11px;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--shelf-top) 0 2px, transparent 2px),
+    linear-gradient(var(--shelf-from), var(--shelf-to));
+  box-shadow:
+    0 1px 0 var(--shelf-edge),
+    0 8px 12px -4px rgb(0 0 0 / 0.45);
+}
+.shelf-plank > span {
+  top: 100%;
+  left: calc(-1 * var(--shelf-pad));
+  width: calc(var(--shelf-cols) * 100% + (var(--shelf-cols) - 1) * var(--shelf-gap) + 2 * var(--shelf-pad));
+}
+/* The editor's short run of shelf: the board under whatever stands in the sample. */
+.shelf-sample { padding-bottom: 11px; }
+.shelf-sample-board { inset-inline: 0; bottom: 0; }
+[data-shelf="glass"] .shelf-plank > span,
+[data-shelf="glass"] > .shelf-sample-board {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* Paper: a lighter shadow under the board. */
+[data-theme="paper"] :is(.shelf-plank > span, .shelf-sample-board) {
+  box-shadow:
+    0 1px 0 var(--shelf-edge),
+    0 8px 12px -4px rgb(33 29 24 / 0.28);
+}
+@media (prefers-color-scheme: light) {
+  [data-theme="system"] :is(.shelf-plank > span, .shelf-sample-board) {
+    box-shadow:
+      0 1px 0 var(--shelf-edge),
+      0 8px 12px -4px rgb(33 29 24 / 0.28);
+  }
 }

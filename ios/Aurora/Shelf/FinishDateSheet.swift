@@ -57,6 +57,9 @@ struct FinishDateSheet: View {
         Task {
             do {
                 try await api.finishEarlier(shelfEntryId: entry.id, day: day)
+                // Moved to Read with today's date: finished today, so the finish moment plays
+                // (the website plays it for the same save).
+                if day == Self.localDay.string(from: Date()) { FinishMoment.shared.bookFinished(entry) }
                 dismiss()
                 await onSaved()
             } catch {

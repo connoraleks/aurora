@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
-export type InvitePreview = { club_id: string; club_name: string; member_count: number; role: string };
+/** `emblem` and `motto` are the club's look (absent before those columns are live). */
+export type InvitePreview = { club_id: string; club_name: string; member_count: number; role: string; emblem?: unknown; motto?: unknown };
 
 /**
  * The club behind an invite code, or undefined when the code is wrong, expired, revoked or

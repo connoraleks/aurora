@@ -8,11 +8,13 @@ import { Bookcase } from "@/components/bookcase";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { TrophyCase } from "@/components/trophy-case";
 import { Avatar } from "@/components/ui/avatar";
+import { BookplateMark } from "@/components/bookplate";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
 import { Card, CardBody } from "@/components/ui/card";
 import { describe, showcase } from "@/domain/achievements";
+import { goalCount } from "@/domain/stats";
 import { PROFILE_COLLAPSED_COOKIE, countLabel, filterKind, offersKindFilter, parseCollapsed, parseKind, parseSort, parseView, profileFoldPrefix, profileFolds } from "@/domain/bookcase";
 import { QuoteItem } from "@/components/quotes";
 import { COVERED_ON_PROFILE, lockedProfileMessage } from "@/domain/quotes";
@@ -22,6 +24,9 @@ import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEigh
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
+import { LibraryCardShare, LibraryCardSlot } from "@/components/library-card";
+import { ReaderPortraitPanel } from "@/components/reader-portrait";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { getMyProfile, getPerson } from "@/lib/data";
 import { getGuestbook, getProfileSpace } from "@/lib/profile-space";
 import { getReaderQuotes } from "@/lib/quotes";
@@ -38,7 +43,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const kind = parseKind(query.type);
   const stackId = typeof query.stack === "string" ? query.stack : null;
   const seriesKey = typeof query.series === "string" ? query.series : null;
-  const [page, viewer, me, cookieStore] = await Promise.all([getPerson(username), getViewer(), getMyProfile(), cookies()]);
+  const [page, viewer, me, cookieStore, timeZone] = await Promise.all([getPerson(username), getViewer(), getMyProfile(), cookies(), getViewerTimeZone()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
   const space = await getProfileSpace(page.person.id);
@@ -76,11 +81,16 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 {page.goal && (
                   <div className="flex items-center gap-3 sm:min-w-64">
-                    <GoalRing percent={Math.min(100, Math.round((page.goal.finished / page.goal.books) * 100))} size={56}>
-                      <span className="text-sm font-semibold text-ink tabular-nums">{page.goal.finished}</span>
+                    <GoalRing percent={Math.min(100, Math.floor((page.goal.finished / page.goal.target) * 100))} size={56}>
+                      <span className="text-sm font-semibold text-ink tabular-nums">
+                        {/* A count of books fits the ring; pages and hours can run to thousands. */}
+                        {page.goal.unit === "books"
+                          ? page.goal.finished
+                          : `${Math.min(100, Math.floor((page.goal.finished / page.goal.target) * 100))}%`}
+                      </span>
                     </GoalRing>
                     <p className="text-sm text-ink">
-                      {page.goal.finished} of {page.goal.books} books toward {isMe ? "your" : "their"} {page.goal.year} goal
+                      {goalCount(page.goal)} toward {isMe ? "your" : "their"} {page.goal.year} goal
                     </p>
                   </div>
                 )}
@@ -97,6 +107,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </Card>
         </section>
       ),
+    portrait: <ReaderPortraitPanel portrait={page.portrait} isMe={isMe} timeZone={timeZone} />,
     achievements: achievements.length > 0 && (
         <TrophyCase
           views={achievements}
@@ -161,6 +172,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             arrangement={profileArrangement(bookcase)}
             pinned={bookcase.pinned}
             profileSettings={isMe ? bookcase : undefined}
+            shelfLook={page.shelfLook}
             stacks={page.stacks}
             stackId={stackId}
             seriesKey={seriesKey}
@@ -194,7 +206,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       <PageBackdrop space={space} />
       <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <Avatar name={person.display_name} src={person.avatar_url} size="lg" />
+        {/* A bookplate stands in for a missing photo, and sits beside one. */}
+        <div className="flex shrink-0 items-center gap-3">
+          {(person.avatar_url || !page.bookplate) && <Avatar name={person.display_name} src={person.avatar_url} size="lg" />}
+          {page.bookplate && <BookplateMark plate={page.bookplate} size={56} owner={person.display_name} />}
+        </div>
         <div className="flex flex-1 flex-col gap-1">
           <h1 className="font-page text-3xl font-semibold tracking-tight">{person.display_name}</h1>
           <p className="text-sm text-ink-faint">@{person.username}</p>
@@ -216,6 +232,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               Customize your page
             </ButtonLink>
             <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my profile" />
+            <LibraryCardShare username={person.username} timeZone={timeZone} />
           </div>
         )}
         {!isMe && (
@@ -253,6 +270,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </div>
         )}
       </div>
+      {isMe && <LibraryCardSlot />}
       </ThemedHeader>
 
       {panels.map((key) => (

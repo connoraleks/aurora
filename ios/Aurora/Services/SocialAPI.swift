@@ -256,9 +256,14 @@ struct PersonPage {
     let shelf: [FriendShelfEntry]
     /// Their custom shelves, visible to the same people as the shelf.
     let collections: [ShelfCollection]
-    let goal: (year: Int, books: Int, finished: Int)?
+    /// This year's goal (in books, pages or hours) and how far along it is.
+    let goal: YearGoalProgress?
     /// Books this year and all time, streak and days read this week; nil when their privacy hides it.
     let summary: ReaderSummary?
+    /// The reader portrait's numbers (reader_portrait()); nil when their privacy hides it, or before the migration.
+    var portrait: ReaderPortrait?
+    /// Their bookplate, when they made one.
+    var bookplate: Bookplate?
     /// How the owner arranged the bookcase on their profile (the defaults until they choose).
     var bookcase = ProfileBookcase()
     /// Their stacks' names by id (empty when their library isn't shared with the reader).
@@ -296,6 +301,8 @@ struct ClubSummary: Identifiable, Hashable {
     let description: String?
     let role: ClubRole
     let memberCount: Int
+    /// The club's emblem and motto, when it has them.
+    var look: ClubLook = .empty
 }
 
 /// One club on the Clubs list: the current read, your place and the club's, the next meeting,
@@ -1377,7 +1384,6 @@ extension AuroraAPI {
         }
         struct ClubRow: Decodable { let club: ClubRef? }
         struct MyClub: Decodable { let clubId: UUID; enum CodingKeys: String, CodingKey { case clubId = "club_id" } }
-        struct Goal: Decodable { let books: Int }
         struct Access: Decodable {
             let canSeeShelf: Bool
             let acceptsFriendRequests: Bool
@@ -1402,16 +1408,8 @@ extension AuroraAPI {
         async let collections = Perf.time("profile.collections") { try await self.collections(userId: person.id) }
         async let bookcase = Perf.time("profile.bookcase") { try await profileBookcase(userId: person.id) }
         async let stacks = Perf.time("profile.stacks") { try await stackNames(userId: person.id) }
-        async let goal: [Goal] = Perf.time("profile.goal") { try await client.from("reading_goals").select("books").eq("user_id", value: pid).eq("year", value: year).limit(1).execute().value }
-        async let finished = Perf.time("profile.finished") { try await client
-            .from("user_books")
-            .select("id", head: true, count: .exact)
-            .eq("user_id", value: pid)
-            .eq("status", value: "finished")
-            .gte("finished_on", value: "\(year)-01-01")
-            .lte("finished_on", value: "\(year)-12-31")
-            .execute()
-            .count }
+        // Nil when they set no goal, or their reading is hidden from this viewer.
+        async let goal = Perf.time("profile.goal") { try await readerGoal(userId: person.id, year: year) }
         async let access: [Access] = Perf.time("profile.access") { try await client.rpc("profile_access", params: Params(p_user: person.id)).execute().value }
         struct SummaryParams: Encodable { let p_user: UUID; let p_tz: String }
         // No row when their privacy settings hide their reading from this viewer.
@@ -1419,13 +1417,18 @@ extension AuroraAPI {
             .rpc("reader_summary", params: SummaryParams(p_user: person.id, p_tz: TimeZone.current.identifier))
             .execute()
             .value }
+        // Null under the same rule.
+        async let portrait: ReaderPortrait? = Perf.time("profile.portrait") { try await client
+            .rpc("reader_portrait", params: SummaryParams(p_user: person.id, p_tz: TimeZone.current.identifier))
+            .execute()
+            .value }
+        async let bookplate = Perf.time("profile.bookplate") { try await self.bookplate(userId: person.id) }
 
         let mine = Set(((try? await myClubs) ?? []).map(\.clubId))
         let f = (try? await friendship)?.first
-        let goalRow = (try? await goal)?.first
+        let goalRow = try? await goal
         let isMe = person.id == me
         let acc = (try? await access)?.first
-        let finishedCount: Int = (try? await finished) ?? 0
         return PersonPage(
             person: person,
             isMe: isMe,
@@ -1435,8 +1438,10 @@ extension AuroraAPI {
             sharedClubs: ((try? await theirClubs) ?? []).compactMap(\.club).filter { mine.contains($0.id) },
             shelf: (try? await shelf) ?? [],
             collections: (try? await collections) ?? [],
-            goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) },
+            goal: goalRow,
             summary: (try? await summary)?.first,
+            portrait: try? await portrait,
+            bookplate: try? await bookplate,
             bookcase: (try? await bookcase) ?? ProfileBookcase(),
             stacks: (try? await stacks) ?? [:]
         )
@@ -1461,6 +1466,8 @@ extension AuroraAPI {
             }
             struct Count: Decodable { let count: Int }
         }
+        // Asked apart, so the list never fails over a club's look.
+        async let looks = clubLooks()
         let rows: [Row] = try await client
             .from("club_memberships")
             .select("role, clubs!inner(id, name, description, club_memberships(count))")
@@ -1468,8 +1475,9 @@ extension AuroraAPI {
             .order("joined_at", ascending: true)
             .execute()
             .value
+        let found = await looks
         return rows.map {
-            ClubSummary(id: $0.clubs.id, name: $0.clubs.name, description: $0.clubs.description, role: $0.role, memberCount: $0.clubs.clubMemberships.first?.count ?? 0)
+            ClubSummary(id: $0.clubs.id, name: $0.clubs.name, description: $0.clubs.description, role: $0.role, memberCount: $0.clubs.clubMemberships.first?.count ?? 0, look: found[$0.clubs.id] ?? .empty)
         }
     }
 
@@ -1498,11 +1506,31 @@ extension AuroraAPI {
         let clubName: String
         let memberCount: Int
         let role: ClubRole
+        /// The club's emblem and motto, so the invite looks like the club.
+        let look: ClubLook
         enum CodingKeys: String, CodingKey {
             case clubId = "club_id"
             case clubName = "club_name"
             case memberCount = "member_count"
             case role
+        }
+
+        init(clubId: UUID, clubName: String, memberCount: Int, role: ClubRole, look: ClubLook = .empty) {
+            self.clubId = clubId
+            self.clubName = clubName
+            self.memberCount = memberCount
+            self.role = role
+            self.look = look
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            clubId = try c.decode(UUID.self, forKey: .clubId)
+            clubName = try c.decode(String.self, forKey: .clubName)
+            memberCount = try c.decode(Int.self, forKey: .memberCount)
+            role = try c.decode(ClubRole.self, forKey: .role)
+            // The emblem and motto ride on the same row; none before they're live.
+            look = (try? ClubLook(from: decoder)) ?? .empty
         }
     }
 
@@ -1528,6 +1556,8 @@ extension AuroraAPI {
         let invites: [ClubInvite]
         let meetings: [Meeting]
         let books: [ClubBook]
+        /// The club's emblem and motto, when it has them.
+        var look: ClubLook = .empty
 
         var current: ClubBook? { books.first { $0.status == "current" } }
         var upNext: [ClubBook] { books.filter { $0.status == "upcoming" } }
@@ -1549,6 +1579,7 @@ extension AuroraAPI {
         guard let club = found.first else { return nil }
         let recent = Timestamp.string(Date().addingTimeInterval(-6 * 3600))
 
+        async let look = clubLook(clubId)
         async let members: [ClubMember] = client
             .from("club_memberships")
             .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
@@ -1594,7 +1625,8 @@ extension AuroraAPI {
             members: memberRows,
             invites: (try? await invites) ?? [],
             meetings: (try? await meetings) ?? [],
-            books: try await books
+            books: try await books,
+            look: await look
         )
     }
 

@@ -1,7 +1,7 @@
 import ReaderKit
 import SwiftUI
 
-/// Layout, appearance, typeface, size and spacing for the reader.
+/// Layout, appearance, typeface, size and spacing for the reader, and the setups saved by name.
 struct ReaderSettingsSheet: View {
     @Bindable var model: ReaderModel
     @Environment(\.dismiss) private var dismiss
@@ -12,6 +12,7 @@ struct ReaderSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                ReaderPresetsSection(preferences: $model.preferences)
                 Section("Page color") {
                     AppearanceSwatches(selection: $model.preferences.appearance, systemIsDark: model.systemIsDark)
                 }

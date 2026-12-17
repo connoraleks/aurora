@@ -39,6 +39,18 @@ describe("dailyRings", () => {
     expect(rings[2]).toMatchObject({ value: 3, target: 7, caption: "3 of 7 days" });
   });
 
+  it("closes the week ring at the reader's own number of days", () => {
+    const streak = { current: 3, longest: 5, atRisk: false };
+    // Five of the last seven days have reading.
+    expect(dailyRings(week, today, streak, 20, 7)[1]).toMatchObject({ value: 5, target: 7, closed: false, caption: "5 of 7 days" });
+    expect(dailyRings(week, today, streak, 20, 3)[1]).toMatchObject({ value: 5, target: 3, closed: true, caption: "5 days", fraction: 1 });
+    expect(dailyRings([], today, streak, 20, 1)[1]).toMatchObject({ value: 0, target: 1, caption: "0 of 1 day" });
+    // Out of range falls back into 1 to 7.
+    expect(dailyRings(week, today, streak, 20, 0)[1].target).toBe(5);
+    expect(dailyRings(week, today, streak, 20, 12)[1].target).toBe(7);
+    expect(dailyRings(week, today, streak, 20, -2)[1].target).toBe(1);
+  });
+
   it("clamps silly goals", () => {
     expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, 0)[0].target).toBe(20);
     expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, -5)[0].target).toBe(1);

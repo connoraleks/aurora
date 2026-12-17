@@ -13,6 +13,7 @@ enum ProfilePanel: String, CaseIterable, Identifiable, Codable {
     case favorites
     case prompts
     case reading
+    case portrait
     case achievements
     case review
     case shelf
@@ -29,6 +30,7 @@ enum ProfilePanel: String, CaseIterable, Identifiable, Codable {
         case .favorites: "Favorites"
         case .prompts: "Questions"
         case .reading: "Reading stats"
+        case .portrait: "Reader portrait"
         case .achievements: "Achievements"
         case .review: "Featured review"
         case .shelf: "Featured shelf"
@@ -46,6 +48,7 @@ enum ProfilePanel: String, CaseIterable, Identifiable, Codable {
         case .favorites: "Authors, series and genres you love"
         case .prompts: "Your answers to up to three questions"
         case .reading: "This year, your streak and your goal"
+        case .portrait: "What your reading says about you, written by the app"
         case .achievements: "Stamps you've earned, pinned ones first"
         case .review: "One review you're proud of"
         case .shelf: "One of your shelves, covers out"
@@ -149,8 +152,11 @@ enum ProfileShowcaseRules {
         text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
-    /// The page's arrangement from what's stored: the owner's order first, then any panel they
-    /// never placed (a page that was never arranged, or a panel added since) in the usual order.
+    /// The page's arrangement from what's stored: the owner's order, with any panel they never
+    /// placed (a page that was never arranged, or a panel added since) right after the panel it
+    /// usually follows. So a new panel lands beside its neighbor, wherever the owner moved that,
+    /// instead of at the bottom of every arranged page. The usual first panel has no neighbor to
+    /// follow and goes last, which keeps the owner's own first panel first.
     static func resolvePanels(order: [String], hidden: [String]) -> PagePanels {
         func keys(_ raw: [String]) -> [ProfilePanel] {
             var out: [ProfilePanel] = []
@@ -159,8 +165,17 @@ enum ProfileShowcaseRules {
             }
             return out
         }
-        let placed = keys(order)
-        return PagePanels(order: placed + ProfilePanel.allCases.filter { !placed.contains($0) }, hidden: keys(hidden))
+        var placed = keys(order)
+        let usual = ProfilePanel.allCases
+        for (i, panel) in usual.enumerated() where !placed.contains(panel) {
+            // By now every panel before this one in the usual order is on the page.
+            if i > 0, let before = placed.firstIndex(of: usual[i - 1]) {
+                placed.insert(panel, at: before + 1)
+            } else {
+                placed.append(panel)
+            }
+        }
+        return PagePanels(order: placed, hidden: keys(hidden))
     }
 
     /// What to store: nothing when the page is in the usual order with nothing hidden.

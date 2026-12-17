@@ -225,8 +225,13 @@ enum ShowcaseFixtures {
         let clubRow: [String: Any] = [
             "id": s(club), "name": "Thursday Night Readers", "description": "One book a month, Thursdays at 7.",
             "club_memberships": [["count": 4]], "created_at": ago(minutes: 60 * 24 * 400),
+            // The club's look: a forest seal with the bookworm, and a motto in the same ink.
+            "emblem": ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "TR"], "motto": "One more chapter",
+            // Superlatives are on (the switch in club settings turns them off).
+            "superlatives": true,
         ]
-        t["club_memberships"] = [(priya, "owner"), (me, "member"), (leo, "member"), (ana, "member")].map { u, role in
+        // `-showcaseHome clubadmin`: Sam is an admin, to reach what only admins see in club settings.
+        t["club_memberships"] = [(priya, "owner"), (me, clubAdmin ? "admin" : "member"), (leo, "member"), (ana, "member")].map { u, role in
             [
                 "user_id": s(u), "club_id": s(club), "role": role, "joined_at": ago(minutes: 60 * 24 * 300),
                 "clubs": clubRow, "club": clubRow, "profile": person(u),
@@ -250,6 +255,13 @@ enum ShowcaseFixtures {
             "author_id": s(leo), "recipient_id": s(me), "book_id": s(tide),
             "author": person(leo), "recipient": person(me), "book": book(tide),
         ]]
+        // Sam's own tags: two on the book he's reading, one shared with a finished book.
+        t["book_tags"] = [
+            ["user_book_id": s(eLantern), "tag": "comfort read"],
+            ["user_book_id": s(eLantern), "tag": "book club pick"],
+            ["user_book_id": s(ePines), "tag": "comfort read"],
+            ["user_book_id": s(eSalt), "tag": "beach"],
+        ]
         t["collections"] = [
             ["id": s(id(901)), "user_id": s(me), "name": "Cozy winter", "description": NSNull(), "position": 0, "created_at": ago(minutes: 60 * 24 * 60),
              "books": [["user_book_id": s(eLantern), "added_at": ago(minutes: 9000), "position": 0],
@@ -380,9 +392,31 @@ enum ShowcaseFixtures {
 
     // MARK: RPCs
 
+    static var clubAdmin: Bool { Showcase.homeState.contains("clubadmin") }
+
+    /// What club_superlatives answers: four titles (one shared, one Sam's) while they're on.
+    static func superlatives(on: Bool) -> [String: Any] {
+        func title(_ key: String, _ amount: Int, _ holders: [UUID]) -> [String: Any] { ["key": key, "amount": amount, "holders": holders.map(s)] }
+        return [
+            "enabled": on, "can_edit": clubAdmin, "members": 4, "since": "2026-09-18",
+            "titles": on ? [title("talker", 14, [priya]), title("regular", 3, [leo, ana]), title("page_turner", 1240, [me]), title("tastemaker", 2, [ana])] : [[String: Any]](),
+        ]
+    }
+
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
+        case "reader_goal":
+            // The year's goal with its progress, in the unit `-showcaseGoal` picks.
+            let g = yearGoal
+            return [["unit": g["unit"] ?? "books", "target": g["target"] ?? 0, "done": g["finished"] ?? 0]]
+        case "profile_bookcase":
+            // `-showcaseShelf`: the boards and keepsakes every bookcase shows.
+            guard let look = Showcase.shelfLook else { return nil }
+            return [[
+                "arrange": "status", "stack_series": false, "show_dates": true, "pinned": [String](),
+                "shelf": look.shelf.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
+            ] as [String: Any]]
         case "invite_prompt_state":
             // `-showcaseHome invite`: Home's "Reading's better together" card (logged, not
             // closed); add noclubs for its "Start a club". Otherwise the card stays hidden.
@@ -434,6 +468,18 @@ enum ShowcaseFixtures {
             }
         case "profile_access": return [["can_see_shelf": true, "accepts_friend_requests": true]]
         case "reader_summary": return [["books_this_year": 27, "books_all_time": 133, "streak": 12, "days_this_week": 6]]
+        case "reader_portrait":
+            return [
+                "books": 133,
+                "genres": [["slug": "fantasy", "books": 48], ["slug": "mystery", "books": 21], ["slug": "romance", "books": 12]],
+                "genre_books": 120,
+                "formats": ["physical": 71, "ebook": 19, "audiobook": 39],
+                "length": ["median_pages": 352, "books": 118],
+                "series": ["started": 14, "continued": 9, "completed": 4, "books": 61],
+                "pace": ["median_days": 9, "dated_books": 80, "last_year": 27],
+                "hours": ["morning": 12, "afternoon": 20, "evening": 60, "night": 140, "days": 190, "weekend_days": 70],
+                "dates_hidden": false,
+            ] as [String: Any]
         case "achievement_board": return achievementBoard()
         case "book_people": return bookPeople(params["p_book"] as? String)
         default: return nil
@@ -600,6 +646,7 @@ enum ShowcaseFixtures {
         case "/api/v1/stats": return stats()
         case "/api/v1/whats-new": return ["items": [Any]()]
         case "/api/v1/stacks": return ["names": [String: String]()]
+        case "/api/v1/month-wrap": return monthWraps()
         default:
             // /api/v1/books/<id>/details, /ratings and /copies, for the book page.
             let parts = path.split(separator: "/").map(String.init)
@@ -609,6 +656,27 @@ enum ShowcaseFixtures {
             if parts[4] == "copies" { return ["card": (getACopy() as Any?) ?? NSNull()] }
             return nil
         }
+    }
+
+    /// Two months for the monthly wrap's picker: a full one and a quiet one.
+    static func monthWraps() -> [String: Any] {
+        func line(_ stat: String, _ name: String, _ text: String) -> [String: Any] { ["stat": stat, "name": name, "text": text] }
+        return ["months": [
+            ["month": "2026-12", "title": "December 2026", "hasCovers": true, "stats": [
+                line("books", "Books finished", "4 books finished"),
+                line("pages", "Pages read", "1,240 pages read"),
+                line("hours", "Time listened", "6h 15m listened"),
+                line("days", "Days read", "21 days read"),
+                line("streak", "Longest streak", "9 days in a row"),
+                line("best_day", "Biggest day", "148 pages on Dec 12"),
+                line("top_rated", "Top rated book", "Top rated: The Lantern Keeper"),
+            ]] as [String: Any],
+            ["month": "2026-10", "title": "October 2026", "hasCovers": false, "stats": [
+                line("pages", "Pages read", "212 pages read"),
+                line("days", "Days read", "5 days read"),
+                line("best_day", "Biggest day", "64 pages on Oct 3"),
+            ]] as [String: Any],
+        ]]
     }
 
     static func stats() -> [String: Any] {
@@ -636,7 +704,10 @@ enum ShowcaseFixtures {
             "heatmap": heatmap,
             "allTime": ["pages": 41_200, "seconds": 520_000, "activeDays": 812, "booksFinished": 133, "issuesFinished": 0],
             "hasActivity": true,
-            "goal": ["target": 30, "finished": 27, "percent": 90, "delta": 1, "status": "ahead", "perMonthNeeded": 3, "daysLeft": 19],
+            // `goal` is the books goal alone, as servers from before goals had units send it.
+            "goal": Showcase.goalUnit == .books ? yearGoal as Any : NSNull(),
+            "yearGoal": yearGoal,
+            "weekDaysGoal": 5,
             "estimates": [
                 s(eLantern): ["remaining": "4 h 10 min", "percentPerDay": 4.2, "daysLeft": 14, "finishDate": day(14)],
                 s(eOrchard): ["remaining": "4 h 12 min", "percentPerDay": 5.0, "daysLeft": 8, "finishDate": day(8)],
@@ -648,6 +719,18 @@ enum ShowcaseFixtures {
             ],
             "dailyGoal": 30,
         ]
+    }
+
+    /// The year's goal as /api/v1/stats sends it, in the unit `-showcaseGoal` picks.
+    static var yearGoal: [String: Any] {
+        switch Showcase.goalUnit {
+        case .books:
+            return ["unit": "books", "target": 30, "finished": 27, "percent": 90, "delta": 1, "status": "ahead", "perMonthNeeded": 3, "daysLeft": 19]
+        case .pages:
+            return ["unit": "pages", "target": 10000, "finished": 9120, "percent": 91, "delta": -400, "status": "behind", "perMonthNeeded": 880, "daysLeft": 19]
+        case .hours:
+            return ["unit": "hours", "target": 40, "finished": 45, "percent": 100, "delta": 7, "status": "done", "perMonthNeeded": 0, "daysLeft": 19]
+        }
     }
 
     static func shelfEntry(_ entryId: UUID) -> ShelfEntry? {
@@ -694,12 +777,28 @@ enum ShowcaseFixtures {
             saved["created_at"] = ago(minutes: 0)
             return [saved]
         }
+        if table == "book_tags" {
+            // A tag added or taken off on the book's page shows when the tags reload.
+            func filter(_ name: String) -> String {
+                (filters.first { $0.name == name }?.value ?? "").replacingOccurrences(of: "eq.", with: "")
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\"")).lowercased()
+            }
+            if method == "POST", let row = body as? [String: Any] { store["book_tags", default: []].append(row) }
+            if method == "DELETE" {
+                store["book_tags"]?.removeAll {
+                    ($0["user_book_id"] as? String ?? "").lowercased() == filter("user_book_id") && ($0["tag"] as? String ?? "").lowercased() == filter("tag")
+                }
+            }
+            return []
+        }
         if method == "PATCH" {
             let changes = body as? [String: Any] ?? [:]
             let ids = filters.filter { $0.name == "id" }.compactMap { $0.value?.replacingOccurrences(of: "eq.", with: "").lowercased() }
             for i in (store[table] ?? []).indices where ids.contains((store[table]![i]["id"] as? String ?? "").lowercased()) {
                 store[table]![i].merge(changes) { _, new in new }
             }
+            // A club's settings ask for the changed row back; no row means "you may not".
+            if table == "clubs" { return (store[table] ?? []).filter { ids.contains(($0["id"] as? String ?? "").lowercased()) } }
         }
         return []
     }

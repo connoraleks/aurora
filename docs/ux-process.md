@@ -78,7 +78,7 @@ ID** (TelemetryDeck's guide asks for it even though the id is hashed), each used
 
 ## 3. Every UI change
 
-- Web and iPhone ship together (Connor's parity rule; the EPUB reader is iPhone-only).
+- Web and iPhone ship together (Connor's parity rule; the EPUB reader is iPhone-only, and so are things only a phone has: widgets and the choice of app icon).
 - Apple Human Interface Guidelines basics: 44 pt tap targets, Dynamic Type / text zoom, contrast
   on Night and Paper, standard navigation and back behaviour, no surprise gestures.
 - Screenshots in the PR: iPhone Duo folded (~466 pt) and unfolded (~626 pt), and the web at

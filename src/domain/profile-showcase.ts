@@ -15,6 +15,7 @@ export const PANELS = [
   "favorites",
   "prompts",
   "reading",
+  "portrait",
   "achievements",
   "review",
   "shelf",
@@ -30,6 +31,7 @@ export const PANEL_LABELS: Record<PanelKey, string> = {
   favorites: "Favorites",
   prompts: "Questions",
   reading: "Reading stats",
+  portrait: "Reader portrait",
   achievements: "Achievements",
   review: "Featured review",
   shelf: "Featured shelf",
@@ -45,6 +47,7 @@ export const PANEL_HINTS: Record<PanelKey, string> = {
   favorites: "Authors, series and genres you love",
   prompts: "Your answers to up to three questions",
   reading: "This year, your streak and your goal",
+  portrait: "What your reading says about you, written by the app",
   achievements: "Stamps you've earned, pinned ones first",
   review: "One review you're proud of",
   shelf: "One of your shelves, covers out",
@@ -107,12 +110,21 @@ const keys = (raw: unknown): PanelKey[] => {
 };
 
 /**
- * The page's arrangement from what's stored: the owner's order first, then any panel they
- * never placed (a page that was never arranged, or a panel added since) in the usual order.
+ * The page's arrangement from what's stored: the owner's order, with any panel they never
+ * placed (a page that was never arranged, or a panel added since) right after the panel it
+ * usually follows. So a new panel lands beside its neighbor, wherever the owner moved that,
+ * instead of at the bottom of every arranged page. The usual first panel has no neighbor to
+ * follow and goes last, which keeps the owner's own first panel first.
  */
 export function resolvePanels(order: unknown, hidden: unknown): PagePanels {
   const placed = keys(order);
-  return { order: [...placed, ...PANELS.filter((k) => !placed.includes(k))], hidden: keys(hidden) };
+  for (const [i, k] of PANELS.entries()) {
+    if (placed.includes(k)) continue;
+    // By now every panel before this one in the usual order is on the page.
+    if (i === 0) placed.push(k);
+    else placed.splice(placed.indexOf(PANELS[i - 1]) + 1, 0, k);
+  }
+  return { order: placed, hidden: keys(hidden) };
 }
 
 /** The panels a page shows, top to bottom. */

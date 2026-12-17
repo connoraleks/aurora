@@ -22,14 +22,25 @@ describe("profile showcase", () => {
     expect(panelsToStore(panels)).toEqual({ order: [], hidden: [] });
   });
 
-  it("puts the owner's order first and panels they never placed after it", () => {
+  it("keeps the owner's order and drops what it doesn't know", () => {
     const panels = resolvePanels(["quotes", "top_books", "quotes", "playlist", 7], ["guestbook", "nope"]);
-    expect(panels.order.slice(0, 2)).toEqual(["quotes", "top_books"]);
+    expect(panels.order[0]).toBe("quotes");
+    expect(panels.order.indexOf("quotes")).toBeLessThan(panels.order.indexOf("top_books"));
     expect(panels.order).toHaveLength(PANELS.length);
     expect(new Set(panels.order).size).toBe(PANELS.length);
     expect(panels.hidden).toEqual(["guestbook"]);
     expect(visiblePanels(panels)).not.toContain("guestbook");
     expect(panelsToStore(panels).order).toEqual(panels.order);
+  });
+
+  it("puts a panel added since the page was arranged right after the one it usually follows", () => {
+    // A page arranged before the reader portrait existed: every panel of the time, reading moved up.
+    const before = ["reading", "theme_book", "top_books", "favorites", "prompts", "achievements", "review", "shelf", "bookcase", "quotes", "guestbook"];
+    expect(resolvePanels(before, []).order).toEqual(["reading", "portrait", ...before.slice(1)]);
+    // The usual first panel has nothing to follow: it goes last, and the owner's first stays first.
+    const headless = resolvePanels(before.filter((k) => k !== "theme_book"), []).order;
+    expect(headless.slice(0, 2)).toEqual(["reading", "portrait"]);
+    expect(headless.at(-1)).toBe("theme_book");
   });
 
   it("tidies favorite names: one of each, five at most", () => {

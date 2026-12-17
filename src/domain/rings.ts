@@ -4,8 +4,10 @@ import { addDays, dayEffort, type DayActivity, type Streaks } from "./stats";
 export const DEFAULT_DAILY_GOAL = 20;
 export const DAILY_GOAL_MIN = 1;
 export const DAILY_GOAL_MAX = 500;
-/** Reading days a week that close the week ring. */
-export const WEEK_DAYS_GOAL = 5;
+/** Reading days a week that close the week ring, unless the reader chose their own (1 to 7). */
+export const DEFAULT_WEEK_DAYS_GOAL = 5;
+export const WEEK_DAYS_MIN = 1;
+export const WEEK_DAYS_MAX = 7;
 /** Streak milestones the streak ring fills toward. */
 export const STREAK_MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365, 500, 1000] as const;
 
@@ -37,14 +39,17 @@ function ring(key: RingKey, label: string, value: number, target: number, captio
 
 /**
  * Three daily rings, like activity rings for reading: today's pages against a daily goal,
- * reading days in the last week, and the streak against its next milestone.
+ * reading days in the last week against the reader's own number of days, and the streak
+ * against its next milestone.
  */
 export function dailyRings(
   lastSevenDays: readonly DayActivity[],
   today: string,
   streak: Streaks,
   dailyGoal: number = DEFAULT_DAILY_GOAL,
+  weekDaysGoal: number = DEFAULT_WEEK_DAYS_GOAL,
 ): Ring[] {
+  const weekDays = Math.min(WEEK_DAYS_MAX, Math.max(WEEK_DAYS_MIN, Math.round(weekDaysGoal) || DEFAULT_WEEK_DAYS_GOAL));
   const goal = Math.min(DAILY_GOAL_MAX, Math.max(DAILY_GOAL_MIN, Math.round(dailyGoal) || DEFAULT_DAILY_GOAL));
   const byDate = new Map(lastSevenDays.map((d) => [d.date, d]));
   const todayEffort = Math.round(dayEffort(byDate.get(today)));
@@ -58,8 +63,8 @@ export function dailyRings(
       "week",
       "This week",
       readDays,
-      WEEK_DAYS_GOAL,
-      readDays > WEEK_DAYS_GOAL ? `${readDays} days` : `${readDays} of ${WEEK_DAYS_GOAL} days`,
+      weekDays,
+      readDays > weekDays ? `${readDays} days` : `${readDays} of ${weekDays} ${weekDays === 1 ? "day" : "days"}`,
     ),
     ring("streak", "Streak", streak.current, milestone, `${streak.current} of ${milestone} days`),
   ];

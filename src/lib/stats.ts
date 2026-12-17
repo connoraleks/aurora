@@ -8,9 +8,11 @@ import {
   estimateFinish,
   goalPace,
   heatmap,
+  isGoalUnit,
   streaks,
   totalsBetween,
   weekday,
+  yearGoal,
   yearSummary,
   type DayActivity,
   type FinishEstimate,
@@ -21,9 +23,10 @@ import {
   type StatCopy,
   type StatEvent,
   type Streaks,
+  type YearGoal,
   type YearSummary,
 } from "@/domain/stats";
-import { DEFAULT_DAILY_GOAL, dailyRings, type Ring } from "@/domain/rings";
+import { DEFAULT_DAILY_GOAL, DEFAULT_WEEK_DAYS_GOAL, dailyRings, type Ring } from "@/domain/rings";
 
 export interface ReadingStats {
   timeZone: string;
@@ -37,14 +40,44 @@ export interface ReadingStats {
   /** Totals since the first logged entry. */
   allTime: PeriodTotals & { booksFinished: number; issuesFinished: number };
   hasActivity: boolean;
-  /** This year's goal, if the reader set one. */
+  /** This year's goal in books, pages or hours, if the reader set one. */
+  yearGoal: YearGoal | null;
+  /**
+   * The same goal when it counts books, else null: iPhone apps from before goals had units
+   * read this field and call everything in it books.
+   */
   goal: GoalPace | null;
   /** Time left and finish estimate for each book being read, by shelf entry id. */
   estimates: Record<string, FinishEstimate>;
   /** Daily target in pages (listening counts as the pages heard). */
   dailyGoal: number;
+  /** Reading days a week that close the week ring (1 to 7). */
+  weekDaysGoal: number;
   /** Today, this week and streak rings. */
   rings: Ring[];
+}
+
+/**
+ * The reader's goal for a year with how far along it is, in its own unit. Before the
+ * own-goals migration is deployed the function doesn't exist: a books goal is read as before.
+ */
+export async function loadYearGoal(
+  supabase: SupabaseClient,
+  userId: string,
+  year: number,
+  timeZone: string,
+  booksFinished: () => number | PromiseLike<number>,
+): Promise<{ unit: YearGoal["unit"]; target: number; done: number } | null> {
+  const res = await supabase
+    .rpc("reader_goal", { p_user: userId, p_year: year, p_tz: timeZone })
+    .maybeSingle<{ unit: string; target: number; done: number }>();
+  if (!res.error) {
+    const row = res.data;
+    return row && isGoalUnit(row.unit) ? { unit: row.unit, target: Number(row.target), done: Number(row.done) } : null;
+  }
+  const old = await supabase.from("reading_goals").select("books").eq("user_id", userId).eq("year", year).maybeSingle();
+  const books = (old.data as { books: number } | null)?.books;
+  return books ? { unit: "books", target: books, done: await booksFinished() } : null;
 }
 
 // Plenty for years of daily logging; the query is the reader's own rows only.
@@ -127,6 +160,23 @@ export async function loadDayMap(supabase: SupabaseClient, userId: string, timeZ
 }
 
 /**
+ * The reader's daily page target and reading days a week. Before the own-goals migration is
+ * deployed the week column doesn't exist: the daily target is read alone.
+ */
+async function loadRingGoals(supabase: SupabaseClient, userId: string): Promise<{ dailyGoal: number; weekDaysGoal: number }> {
+  const res = await supabase.from("user_settings").select("daily_goal_pages, week_days_goal").eq("user_id", userId).maybeSingle();
+  if (!res.error) {
+    const row = res.data as { daily_goal_pages: number; week_days_goal: number } | null;
+    return { dailyGoal: row?.daily_goal_pages ?? DEFAULT_DAILY_GOAL, weekDaysGoal: row?.week_days_goal ?? DEFAULT_WEEK_DAYS_GOAL };
+  }
+  const old = await supabase.from("user_settings").select("daily_goal_pages").eq("user_id", userId).maybeSingle();
+  return {
+    dailyGoal: (old.data as { daily_goal_pages: number } | null)?.daily_goal_pages ?? DEFAULT_DAILY_GOAL,
+    weekDaysGoal: DEFAULT_WEEK_DAYS_GOAL,
+  };
+}
+
+/**
  * Everything the stats page shows, for one reader. Takes the Supabase client so the web
  * app (cookie session) and /api/v1 (bearer token) share it; RLS limits rows to the reader.
  */
@@ -138,20 +188,21 @@ export async function loadReadingStats(
 ): Promise<ReadingStats> {
   const year = Number(dayKey(now, timeZone).slice(0, 4));
   // One round trip: nothing here needs another query's answer first.
-  const [shelfRes, goalRes, settingsRes, daysRes, readingEvents] = await Promise.all([
+  const [shelfRes, goalRow, ringGoals, daysRes, readingEvents] = await Promise.all([
     supabase
       .from("user_books")
       .select(
         "id, book_id, status, format, total_pages, total_seconds, progress_percent, started_on, finished_on, book:books!inner(page_count, comic_kind)",
       )
       .eq("user_id", userId),
-    supabase.from("reading_goals").select("books").eq("user_id", userId).eq("year", year).maybeSingle(),
-    supabase.from("user_settings").select("daily_goal_pages").eq("user_id", userId).maybeSingle(),
+    // A books goal's count comes from the shelf below, so the fallback's own count isn't needed.
+    loadYearGoal(supabase, userId, year, timeZone, () => 0),
+    loadRingGoals(supabase, userId),
     // Daily totals, and the events of the books being read (for their finish estimates).
     loadDays(supabase, timeZone),
     loadEvents(supabase, userId, true).then(toStatEvents),
   ]);
-  const dailyGoal = (settingsRes.data as { daily_goal_pages: number } | null)?.daily_goal_pages ?? DEFAULT_DAILY_GOAL;
+  const { dailyGoal, weekDaysGoal } = ringGoals;
   if (shelfRes.error) throw shelfRes.error;
 
   type ShelfRow = {
@@ -187,7 +238,9 @@ export async function loadReadingStats(
   const today = dayKey(now, timeZone);
   const monday = addDays(today, -weekday(today));
   const yearStats = yearSummary(shelfStats, days, year);
-  const target = (goalRes.data as { books: number } | null)?.books;
+  const goal = goalRow
+    ? yearGoal(goalRow.unit, goalRow.target, goalRow.unit === "books" ? yearStats.booksFinished : goalRow.done, today)
+    : null;
 
   const streakInfo = streaks(days.keys(), today);
   const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
@@ -202,7 +255,8 @@ export async function loadReadingStats(
     thisWeek: totalsBetween(days, monday, today),
     lastSevenDays,
     dailyGoal,
-    rings: dailyRings(lastSevenDays, today, streakInfo, dailyGoal),
+    weekDaysGoal,
+    rings: dailyRings(lastSevenDays, today, streakInfo, dailyGoal, weekDaysGoal),
     year: yearStats,
     heatmap: heatmap(days, today),
     allTime: {
@@ -211,7 +265,8 @@ export async function loadReadingStats(
       issuesFinished: shelfStats.filter((s) => s.status === "finished" && s.isIssue).length,
     },
     hasActivity: days.size > 0,
-    goal: target ? goalPace(target, yearStats.booksFinished, today) : null,
+    yearGoal: goal,
+    goal: goal?.unit === "books" ? goalPace(goal.target, goal.finished, today) : null,
     estimates: Object.fromEntries(
       shelf
         .filter((row) => row.status === "reading")

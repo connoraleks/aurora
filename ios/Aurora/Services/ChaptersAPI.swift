@@ -186,5 +186,7 @@ extension AuroraAPI {
             ))
             .execute()
         UsageStats.progressLogged(format: format, mode: mode, via: via, finished: percent >= 100)
+        // Logged to the end: the same finish moment as "I finished it".
+        if percent >= 100 { await FinishMoment.shared.bookFinished(entry) }
     }
 }

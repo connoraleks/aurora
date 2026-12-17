@@ -13,12 +13,19 @@ import { seriesKey } from "@/domain/discovery";
 import { withTitleSeries, type MissingBook, type TitleSeries } from "@/domain/series-shelf";
 import { nameStacks } from "@/lib/stack-names";
 import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-bookcase";
+import { parseShelfLook, type ShelfLook } from "@/domain/shelf-look";
+import { parsePortrait, type ReaderPortrait } from "@/domain/reader-portrait";
+import { parseBookplate, type Bookplate } from "@/domain/bookplate";
+import type { ClubLook } from "@/domain/club-look";
+import { loadClubLook } from "@/lib/club-look";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
 import { collectsProgress } from "@/lib/comics";
 import { friendStatuses } from "@/domain/friend-status";
 import { isSuggestionReason, type SuggestionWhy } from "@/domain/friend-suggestions";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { loadYearGoal } from "@/lib/stats";
+import type { GoalUnit } from "@/domain/stats";
 import { getViewerTimeZone } from "@/lib/time-zone";
 
 // Hand-written row shapes for what the UI reads today. Once a Supabase project exists,
@@ -153,6 +160,8 @@ export interface ClubDetail {
   id: string;
   name: string;
   description: string | null;
+  /** The club's emblem and motto, when it has them. */
+  look: ClubLook;
   myRole: ClubRole;
   members: { user_id: string; role: ClubRole; joined_at: string; profile: Pick<Profile, "username" | "display_name" | "avatar_url"> | null }[];
   invites: { id: string; code: string; role: ClubRole; expires_at: string; max_uses: number | null; use_count: number }[];
@@ -179,8 +188,9 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
   const supabase = await createClient();
 
   // All at once: RLS returns nothing to non-members, so there is no need to check first.
-  const [{ data: club }, members, invites, meetings, books] = await Promise.all([
+  const [{ data: club }, look, members, invites, meetings, books] = await Promise.all([
     supabase.from("clubs").select("id, name, description").eq("id", clubId).maybeSingle(),
+    loadClubLook(supabase, clubId),
     supabase
       .from("club_memberships")
       .select("user_id, role, joined_at, profile:profiles(username, display_name, avatar_url)")
@@ -215,6 +225,7 @@ export async function getClub(clubId: string): Promise<ClubDetail | null> {
 
   return {
     ...club,
+    look,
     myRole,
     members: memberRows,
     // RLS returns invites only to admins; members get an empty list.
@@ -1279,6 +1290,8 @@ export async function clearMyCheers(): Promise<boolean> {
 
 export interface PersonPage {
   person: PersonSummary & { bio: string | null; favorite_genres: string[] };
+  /** Their bookplate, when they made one. */
+  bookplate: Bookplate | null;
   isMe: boolean;
   /** From profile_access(): whether their privacy settings let the viewer see the shelf or send a request. */
   canSeeShelf: boolean;
@@ -1289,14 +1302,18 @@ export interface PersonPage {
   /** Their whole shelf, newest activity first (empty when it isn't shared with the viewer). */
   shelf: (ShelfEntry & { book: BookRow })[];
   collections: ShelfCollection[];
-  /** This calendar year's goal and finishes, when the viewer can see their shelf and they set one. */
-  goal: { year: number; books: number; finished: number } | null;
+  /** This calendar year's goal (in books, pages or hours) and how far along it is, when the viewer can see their shelf and they set one. */
+  goal: { year: number; unit: GoalUnit; target: number; finished: number } | null;
   /** Books this year and all time, current streak, days read this week (null when hidden from the viewer). */
   summary: ReaderSummary | null;
+  /** The reader portrait's numbers from reader_portrait() (null when hidden from the viewer, or not deployed yet). */
+  portrait: ReaderPortrait | null;
   /** Trophy case from achievement_board(): empty when their reading is hidden from the viewer. */
   achievements: BoardEntry[];
   /** How the owner arranged the bookcase on their profile (defaults until they choose). */
   bookcase: ProfileBookcase;
+  /** The shelf style their bookcase stands on and the keepsakes set out (only ones they've earned). */
+  shelfLook: ShelfLook;
   /** Their stacks' names by id (empty when their shelf isn't shared with the viewer). */
   stacks: Record<string, string>;
 }
@@ -1312,17 +1329,17 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const { data: person } = await supabase
-    .from("profiles")
-    .select(`${PERSON}, bio, favorite_genres`)
-    .eq("username", username.toLowerCase())
-    .maybeSingle();
+  const find = (columns: string) => supabase.from("profiles").select(columns).eq("username", username.toLowerCase()).maybeSingle();
+  let found = await find(`${PERSON}, bio, favorite_genres, bookplate`);
+  // Before the bookplate migration is live: the profile as it was.
+  if (found.error?.code === NO_SUCH_COLUMN) found = await find(`${PERSON}, bio, favorite_genres`);
+  const person = found.data as unknown as (PersonSummary & { bio: string | null; favorite_genres: string[]; bookplate?: unknown }) | null;
   if (!person) return null;
 
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
   const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:books!inner(${SHELF_BOOK_COLUMNS})`;
-  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections, summary, achievements, bookcase, stacks] = await Promise.all([
+  const [friendship, block, theirClubs, myClubs, shelf, goal, access, collections, summary, achievements, bookcase, stacks, portrait] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -1353,15 +1370,18 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
         .limit(2000);
       return { data: direct.data as unknown[] | null };
     })(),
-    // RLS returns these only to people who can see the shelf.
-    supabase.from("reading_goals").select("books").eq("user_id", person.id).eq("year", year).maybeSingle(),
-    supabase
-      .from("user_books")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", person.id)
-      .eq("status", "finished")
-      .gte("finished_on", `${year}-01-01`)
-      .lte("finished_on", `${year}-12-31`),
+    // Nothing for someone whose reading the viewer can't see. Before the own-goals migration
+    // is live it reads the books goal and counts the year's finishes, as it used to.
+    loadYearGoal(supabase, person.id, year, timeZone, async () => {
+      const finished = await supabase
+        .from("user_books")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", person.id)
+        .eq("status", "finished")
+        .gte("finished_on", `${year}-01-01`)
+        .lte("finished_on", `${year}-12-31`);
+      return finished.count ?? 0;
+    }),
     supabase.rpc("profile_access", { p_user: person.id }).maybeSingle<{ can_see_shelf: boolean; accepts_friend_requests: boolean }>(),
     loadCollections(supabase, person.id),
     // Returns no row when their privacy settings hide their reading from the viewer.
@@ -1372,10 +1392,13 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     supabase.rpc("profile_bookcase", { p_user: person.id }).maybeSingle(),
     // Their stacks (RLS: people who can see their reading).
     supabase.from("book_stacks").select("id, name").eq("user_id", person.id),
+    // Null when their reading is hidden from the viewer.
+    supabase.rpc("reader_portrait", { p_user: person.id, p_tz: timeZone }),
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
-    person: person as PersonPage["person"],
+    person: { id: person.id, username: person.username, display_name: person.display_name, avatar_url: person.avatar_url, bio: person.bio, favorite_genres: person.favorite_genres },
+    bookplate: parseBookplate(person.bookplate),
     isMe: person.id === viewer.id,
     // Falls back to the old rule (friends or clubmates) if the RPC isn't deployed yet.
     canSeeShelf:
@@ -1396,10 +1419,12 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
         withOwnPlacement(withOwnCover({ ...e, progress_percent: Number(e.progress_percent) })),
       ),
     ),
-    goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
+    goal: goal ? { year, unit: goal.unit, target: goal.target, finished: goal.done } : null,
     summary: summary.data ?? null,
+    portrait: parsePortrait(portrait.data),
     achievements: ((achievements.data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) })),
     bookcase: parseProfileBookcase(bookcase.data as Record<string, unknown> | null),
+    shelfLook: parseShelfLook(bookcase.data as Record<string, unknown> | null),
     stacks: Object.fromEntries(((stacks.data ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name])),
   };
 }

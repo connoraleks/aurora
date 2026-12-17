@@ -53,6 +53,13 @@ enum Showcase {
     /// backdrop has covers to glow with ("Cover glow" vs "Calm" in Settings → Appearance).
     static let covers = ProcessInfo.processInfo.arguments.contains("-showcaseCovers")
 
+    /// `-showcaseShelf "oak|plant,bookends,cat"`: every bookcase (your Library and each profile)
+    /// stands on those boards with those keepsakes out (ShelfLook.stored). Plain without it.
+    static let shelfLook = argument("-showcaseShelf").map(ShelfLook.init(stored:))
+    /// `-showcaseGoal pages` (or `hours`): the year's goal counts that instead of books, on
+    /// Home, Stats, Settings and your profile.
+    static let goalUnit = argument("-showcaseGoal").flatMap(GoalUnit.init(rawValue:)) ?? .books
+
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
     static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0
 
@@ -266,6 +273,21 @@ enum ShowcaseRouter {
                 let rows = query(table: "user_books", items: items + [URLQueryItem(name: "user_id", value: "eq.\(user)")])
                 log("RPC \(name) -> \(rows.count)")
                 return (200, json(rows), [:])
+            }
+            // Your tags by copy, from the book_tags rows (so a tag added on a book's page stays).
+            if name == "my_book_tags" {
+                var byEntry: [String: [String]] = [:]
+                for row in lock.withLock({ store["book_tags"] ?? [] }) {
+                    if let entry = row["user_book_id"] as? String, let tag = row["tag"] as? String { byEntry[entry.lowercased(), default: []].append(tag) }
+                }
+                log("RPC \(name) -> \(byEntry.count)")
+                return (200, json(byEntry), [:])
+            }
+            // The club's titles, following the switch on the club's row.
+            if name == "club_superlatives" {
+                let on = lock.withLock { (store["clubs"]?.first?["superlatives"] as? Bool) ?? false }
+                log("RPC \(name) -> \(on ? "on" : "off")")
+                return (200, json(ShowcaseFixtures.superlatives(on: on)), [:])
             }
             if let value = ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")

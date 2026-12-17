@@ -1,7 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import { isCustomized } from "@/domain/app-theme";
+import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import { DEFAULT_THEME, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
+import { DEFAULT_SHELF_LOOK, earnedKeepsakes, parseShelfLook, type Keepsake, type ShelfLook } from "@/domain/shelf-look";
 import { DEFAULT_PANELS, cleanNames, parsePrompts, resolvePanels, type PagePanels, type PromptAnswer } from "@/domain/profile-showcase";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
@@ -14,24 +16,76 @@ export const getProfileSpace = cache(async (userId: string): Promise<ProfileSpac
   return parseSpace(data);
 });
 
+/**
+ * Your own shelf style and keepsakes, with the keepsakes your stamps have earned, for the
+ * editor. `ready` is false until that migration is live.
+ */
+export async function getMyShelfLook(): Promise<{ look: ShelfLook; earned: Keepsake[]; ready: boolean }> {
+  const viewer = await getViewer();
+  if (!viewer) return { look: DEFAULT_SHELF_LOOK, earned: [], ready: false };
+  const supabase = await createClient();
+  const [settings, stamps] = await Promise.all([
+    supabase.from("user_settings").select("bookcase_shelf, bookcase_keepsakes").eq("user_id", viewer.id).maybeSingle(),
+    supabase.from("user_achievements").select("key").eq("user_id", viewer.id),
+  ]);
+  if (settings.error) return { look: DEFAULT_SHELF_LOOK, earned: [], ready: false };
+  const earned = earnedKeepsakes(((stamps.data ?? []) as { key: string }[]).map((r) => r.key));
+  const look = parseShelfLook(settings.data as Record<string, unknown> | null);
+  // A keepsake only stands while its stamp is held.
+  return { look: { ...look, keepsakes: look.keepsakes.filter((k) => earned.includes(k)) }, earned, ready: true };
+}
+
+/**
+ * The shelf style and keepsakes your own Library stands on: what other people see on your
+ * profile. The plain look before that migration is live.
+ */
+export async function getMyBookcaseLook(): Promise<ShelfLook> {
+  const viewer = await getViewer();
+  if (!viewer) return DEFAULT_SHELF_LOOK;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("profile_bookcase", { p_user: viewer.id }).maybeSingle();
+  return error ? DEFAULT_SHELF_LOOK : parseShelfLook(data as Record<string, unknown> | null);
+}
+
 export interface GuestbookNote {
   id: string;
   body: string;
   created_at: string;
-  author: { id: string; username: string; display_name: string; avatar_url: string | null } | null;
+  author: { id: string; username: string; display_name: string; avatar_url: string | null; bookplate: Bookplate | null } | null;
 }
+
+/** Postgres's "no such column": what a read of profiles.bookplate gets before that migration is live. */
+const NO_SUCH_COLUMN = "42703";
 
 /** The newest notes on someone's page; RLS leaves out what the viewer may not see. */
 export async function getGuestbook(profileId: string, limit = 30): Promise<GuestbookNote[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("guestbook_entries")
-    .select("id, body, created_at, author:profiles!guestbook_entries_author_id_fkey(id, username, display_name, avatar_url)")
-    .eq("profile_id", profileId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) return [];
-  return (data ?? []) as unknown as GuestbookNote[];
+  const read = (author: string) =>
+    supabase
+      .from("guestbook_entries")
+      .select(`id, body, created_at, author:profiles!guestbook_entries_author_id_fkey(${author})`)
+      .eq("profile_id", profileId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+  let found = await read("id, username, display_name, avatar_url, bookplate");
+  // Before the bookplate migration is live: the notes as they were.
+  if (found.error?.code === NO_SUCH_COLUMN) found = await read("id, username, display_name, avatar_url");
+  if (found.error) return [];
+  type Row = Omit<GuestbookNote, "author"> & { author: (Omit<NonNullable<GuestbookNote["author"]>, "bookplate"> & { bookplate?: unknown }) | null };
+  return ((found.data ?? []) as unknown as Row[]).map((n) => ({ ...n, author: n.author && { ...n.author, bookplate: parseBookplate(n.author.bookplate) } }));
+}
+
+/**
+ * Your own bookplate, for the editor and your share pictures. `ready` is false until the
+ * migration is live, so the editor can leave the section out.
+ */
+export async function getMyBookplate(): Promise<{ bookplate: Bookplate | null; ready: boolean }> {
+  const viewer = await getViewer();
+  if (!viewer) return { bookplate: null, ready: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("profiles").select("bookplate").eq("id", viewer.id).maybeSingle();
+  if (error) return { bookplate: null, ready: false };
+  return { bookplate: parseBookplate((data as { bookplate?: unknown } | null)?.bookplate), ready: true };
 }
 
 const THEME_COLUMNS = "backdrop, accent, heading_font, accent_color, backdrop_color, app_wide";
@@ -64,6 +118,16 @@ export interface MyPage {
   topBooks: SpaceBook[];
   /** Books in your library to pick from, most recently touched first. */
   library: SpaceBook[];
+  /** Your bookplate, or null when you haven't made one. */
+  bookplate: Bookplate | null;
+  /** False until the bookplate migration is live: the editor leaves that section out. */
+  bookplateReady: boolean;
+  /** Your shelf style and the keepsakes set out. */
+  shelfLook: ShelfLook;
+  /** The keepsakes your stamps have earned. */
+  keepsakesEarned: Keepsake[];
+  /** False until the shelf look migration is live: the editor leaves that section out. */
+  shelfLookReady: boolean;
   /** False until the showcase migration is live: the editor leaves those sections out. */
   showcaseReady: boolean;
   panels: PagePanels;
@@ -87,7 +151,7 @@ export async function getMyPage(): Promise<MyPage | null> {
   if (!viewer) return null;
   const supabase = await createClient();
   const readPage = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
-  const [withShowcase, top, library, shelves] = await Promise.all([
+  const [withShowcase, top, library, shelves, plate, shelfLook] = await Promise.all([
     readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}`),
     supabase.from("top_books").select("position, book:books(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
     supabase
@@ -97,6 +161,8 @@ export async function getMyPage(): Promise<MyPage | null> {
       .order("updated_at", { ascending: false })
       .limit(1000),
     supabase.from("collections").select("id, name, books:collection_books(count)").eq("user_id", viewer.id).order("position").order("created_at"),
+    getMyBookplate(),
+    getMyShelfLook(),
   ]);
   // Before the showcase migration is live those columns don't exist: read the page as before.
   const showcaseReady = !withShowcase.error;
@@ -151,6 +217,11 @@ export async function getMyPage(): Promise<MyPage | null> {
       .filter((b): b is SpaceBook => !!b)
       .map((b) => ({ ...b, cover_url: own.get(b.id) ?? b.cover_url })),
     library: books,
+    bookplate: plate.bookplate,
+    bookplateReady: plate.ready,
+    shelfLook: shelfLook.look,
+    keepsakesEarned: shelfLook.earned,
+    shelfLookReady: shelfLook.ready,
     showcaseReady,
     panels: p ? resolvePanels(p.panel_order, p.panels_hidden) : DEFAULT_PANELS,
     favoriteAuthors: cleanNames(p?.favorite_authors ?? []),

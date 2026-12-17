@@ -11,8 +11,9 @@ enum ClubPermissions {
     static func canEditClub(_ me: ClubRole) -> Bool { me != .member }
 }
 
-/// Club settings, matching the website's /clubs/[id]/settings: name and description,
-/// members and roles, handing the club over, leaving or deleting it.
+/// Club settings, matching the website's /clubs/[id]/settings: name and description, the
+/// club's look (emblem and motto), its superlatives switch, members and roles, handing the
+/// club over, leaving or deleting it.
 struct ClubSettingsView: View {
     let api: AuroraAPI
     let club: AuroraAPI.ClubDetail
@@ -23,6 +24,12 @@ struct ClubSettingsView: View {
     @State private var name: String
     @State private var details: String
     @State private var savedNote: String?
+    /// The emblem and motto as edited; saved together by "Save look".
+    @State private var look: ClubLook
+    /// The look as last saved here, for the "Saved." note.
+    @State private var savedLook: ClubLook?
+    /// Whether the club hands out superlatives; saved as the switch is flipped.
+    @State private var superlativesOn: Bool
     @State private var working = false
     @State private var error: String?
     @State private var confirmRemove: ClubMember?
@@ -33,7 +40,10 @@ struct ClubSettingsView: View {
     @State private var members: [ClubMember]
     @Environment(\.dismiss) private var dismiss
 
-    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
+    /// Opened from "Turn on superlatives": the form starts at that switch.
+    private let startsAtSuperlatives: Bool
+
+    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, superlatives: Bool = false, startsAtSuperlatives: Bool = false, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
         self.api = api
         self.club = club
         self.me = me
@@ -41,6 +51,9 @@ struct ClubSettingsView: View {
         self.onGone = onGone
         _name = State(initialValue: club.name)
         _details = State(initialValue: club.description ?? "")
+        _look = State(initialValue: club.look)
+        _superlativesOn = State(initialValue: superlatives)
+        self.startsAtSuperlatives = startsAtSuperlatives
         _members = State(initialValue: club.members)
     }
 
@@ -49,53 +62,64 @@ struct ClubSettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if ClubPermissions.canEditClub(myRole) {
-                    Section {
-                        TextField("Club name", text: $name)
-                        TextField("Description (optional)", text: $details, axis: .vertical).lineLimit(2 ... 6)
-                        Button(working ? "Saving…" : "Save") { saveDetails() }.disabled(working)
-                    } header: {
-                        Text("Name and description")
-                    } footer: {
-                        if let savedNote { Text(savedNote) }
-                    }
-                }
-
-                Section {
-                    ForEach(members) { m in memberRow(m) }
-                } header: {
-                    Text("Members · \(members.count)")
-                } footer: {
-                    Text("Admins invite people, schedule meetings, choose books and look after discussion. \(myRole == .owner ? "Only you can make admins." : "The owner makes admins.")")
-                }
-
-                if myRole == .owner, !others.isEmpty {
-                    Section {
-                        Menu {
-                            ForEach(others) { m in
-                                Button(m.profile?.displayName ?? "Member") { newOwner = m }
-                            }
-                        } label: {
-                            Label("Make someone else the owner", systemImage: "crown")
+            ScrollViewReader { proxy in
+                Form {
+                    if ClubPermissions.canEditClub(myRole) {
+                        Section {
+                            TextField("Club name", text: $name)
+                            TextField("Description (optional)", text: $details, axis: .vertical).lineLimit(2 ... 6)
+                            Button(working ? "Saving…" : "Save") { saveDetails() }.disabled(working)
+                        } header: {
+                            Text("Name and description")
+                        } footer: {
+                            if let savedNote { Text(savedNote) }
                         }
+
+                        lookSections
+                        superlativesSection
+                    }
+
+                    Section {
+                        ForEach(members) { m in memberRow(m) }
                     } header: {
-                        Text("Hand over the club")
+                        Text("Members · \(members.count)")
                     } footer: {
-                        Text("The new owner can do everything you can. You stay on as an admin.")
+                        Text("Admins invite people, schedule meetings, choose books and look after discussion. \(myRole == .owner ? "Only you can make admins." : "The owner makes admins.")")
+                    }
+
+                    if myRole == .owner, !others.isEmpty {
+                        Section {
+                            Menu {
+                                ForEach(others) { m in
+                                    Button(m.profile?.displayName ?? "Member") { newOwner = m }
+                                }
+                            } label: {
+                                Label("Make someone else the owner", systemImage: "crown")
+                            }
+                        } header: {
+                            Text("Hand over the club")
+                        } footer: {
+                            Text("The new owner can do everything you can. You stay on as an admin.")
+                        }
+                    }
+
+                    Section {
+                        if ClubPermissions.canLeave(myRole) {
+                            Button("Leave \(club.name)…", role: .destructive) { confirmLeave = true }
+                        } else {
+                            Button("Delete \(club.name)…", role: .destructive) { showsDelete = true }
+                        }
+                    } footer: {
+                        Text(ClubPermissions.canLeave(myRole)
+                            ? "You can join again with a new invite. Your comments stay in the discussion."
+                            : "As the owner you can't leave; hand the club to someone else first. Or delete it for everyone.")
                     }
                 }
-
-                Section {
-                    if ClubPermissions.canLeave(myRole) {
-                        Button("Leave \(club.name)…", role: .destructive) { confirmLeave = true }
-                    } else {
-                        Button("Delete \(club.name)…", role: .destructive) { showsDelete = true }
-                    }
-                } footer: {
-                    Text(ClubPermissions.canLeave(myRole)
-                        ? "You can join again with a new invite. Your comments stay in the discussion."
-                        : "As the owner you can't leave; hand the club to someone else first. Or delete it for everyone.")
+                .task {
+                    guard startsAtSuperlatives else { return }
+                    // Once the form has laid out, or the jump lands short.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    withAnimation { proxy.scrollTo(Self.superlativesAnchor, anchor: .center) }
                 }
             }
             .navigationTitle("Club settings")
@@ -178,6 +202,93 @@ struct ClubSettingsView: View {
                 }
                 .accessibilityLabel("Manage \(m.profile?.displayName ?? "member")")
             }
+        }
+    }
+
+    /// The club's look: its emblem, then its motto with "Save look" for both.
+    @ViewBuilder
+    private var lookSections: some View {
+        BookplateEditorSection(
+            plate: $look.emblem,
+            name: club.name,
+            title: "Club emblem",
+            hint: "Members see it on the club's page and its card. It also shows on invites and on the club's share pictures.",
+            make: "Make an emblem",
+            remove: "Remove emblem"
+        )
+        Section {
+            TextField("One more chapter", text: $look.motto)
+                .accessibilityLabel("Motto")
+                .onChange(of: look.motto) { _, typed in
+                    let kept = ClubLook.typedMotto(typed)
+                    if kept != typed { look.motto = kept }
+                }
+            if !look.stored.isEmpty {
+                lookPreview
+            }
+            Button(working ? "Saving…" : "Save look") { saveLook() }
+                .disabled(working || BookplateRules.problem(look.emblem) != nil)
+        } header: {
+            Text("Club motto")
+        } footer: {
+            Text("Optional. One short line, up to \(ClubLook.mottoMax) characters. It prints in the emblem's ink." + (savedLook == look.stored ? " Saved." : ""))
+        }
+    }
+
+    /// How the look reads on the club's page: the emblem, the name and the motto.
+    private var lookPreview: some View {
+        let shown = look.stored
+        return HStack(alignment: .center, spacing: 12) {
+            ClubEmblemView(look: shown, clubName: club.name, size: 48)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(2)
+                ClubMottoView(look: shown)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("How it looks on the club's page")
+    }
+
+    private static let superlativesAnchor = "superlatives"
+
+    /// The switch for the club's superlatives. It saves as it's flipped and goes back if the
+    /// save fails.
+    private var superlativesSection: some View {
+        Section {
+            Toggle("Hand out superlatives", isOn: Binding(get: { superlativesOn }, set: { saveSuperlatives($0) }))
+                .disabled(working)
+                .id(Self.superlativesAnchor)
+        } header: {
+            Text("Superlatives")
+        } footer: {
+            Text("A few friendly titles for the club's last \(ClubSuperlatives.days) days, on the club's page for members: \(ClubSuperlatives.Key.allCases.map(\.title).joined(separator: ", ")). Only firsts are named, two members can share a title, and there is never one for reading or talking least. Reading titles only count members who share their reading with the club."
+                + (members.count < ClubSuperlatives.membersNeeded ? " Titles start once the club has \(ClubSuperlatives.membersNeeded) members." : ""))
+        }
+    }
+
+    private func saveSuperlatives(_ on: Bool) {
+        guard on != superlativesOn, !working else { return }
+        superlativesOn = on
+        working = true
+        Task {
+            do {
+                try await api.saveClubSuperlatives(club.id, on: on)
+                await onChanged()
+            } catch {
+                superlativesOn = !on
+                self.error = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."
+            }
+            working = false
+        }
+    }
+
+    private func saveLook() {
+        savedLook = nil
+        let saving = look.stored
+        run { try await api.saveClubLook(club.id, saving) } after: {
+            look = saving
+            savedLook = saving
         }
     }
 
