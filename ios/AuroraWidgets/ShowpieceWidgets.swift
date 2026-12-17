@@ -134,7 +134,7 @@ struct YearShelfWidget: Widget {
         AppIntentConfiguration(kind: "YearShelf", intent: ShelfStyleIntent.self, provider: ShelfProvider()) { shelf in
             YearShelfView(entry: shelf.entry, style: shelf.style)
                 .containerBackground(for: .widget) {
-                    YearShelfBackground(style: shelf.style, book: shelf.entry.snapshot?.reading.first)
+                    YearShelfBackground(style: shelf.style, book: shelf.entry.snapshot?.reading.first, theme: shelf.entry.theme)
                 }
         }
         .configurationDisplayName("Year bookshelf")
@@ -148,7 +148,7 @@ struct YearShelfWidget: Widget {
 /// in what's behind them (see `WidgetBackdrop`); `glass` (cover color) keeps its old raw value so
 /// a shelf already set to Glass stays as it was.
 enum ShelfStyle: String, AppEnum {
-    case cozy, glassClear, glassNight, glassSoft, glass
+    case cozy, glassClear, glassNight, glassSoft, glass, glassTheme
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Style"
     static var caseDisplayRepresentations: [ShelfStyle: DisplayRepresentation] = [
@@ -157,6 +157,7 @@ enum ShelfStyle: String, AppEnum {
         .glassNight: "Glass, night: dark with an aurora glow",
         .glassSoft: "Glass, soft cover: your book's art, muted",
         .glass: "Glass, cover color: your book's art",
+        .glassTheme: "Glass, my theme: your app's colors",
     ]
 
     /// Every style but the wooden shelf: glass spines on a frosted ledge.
@@ -165,7 +166,7 @@ enum ShelfStyle: String, AppEnum {
 
 struct ShelfStyleIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Bookshelf style"
-    static var description = IntentDescription("A wooden shelf, or a glass one: clear, night, or over the cover of the book you're reading.")
+    static var description = IntentDescription("A wooden shelf, or a glass one: clear, night, over the cover of the book you're reading, or in your app theme's colors.")
 
     @Parameter(title: "Style", default: .cozy)
     var style: ShelfStyle
@@ -186,11 +187,15 @@ struct ShelfProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: ShelfStyleIntent, in context: Context) async -> ShelfEntry {
         let snapshot = WidgetStore.read()
         let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
-        return ShelfEntry(entry: SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot), style: configuration.style)
+        let themed = configuration.style == .glassTheme
+        return ShelfEntry(entry: SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, backdrop: themed ? .theme : .cover,
+                                               theme: themed ? WidgetStore.readTheme() : nil),
+                          style: configuration.style)
     }
 
     func timeline(for configuration: ShelfStyleIntent, in context: Context) async -> Timeline<ShelfEntry> {
-        let timeline = WidgetTimes.timeline()
+        // "My theme" reads your app theme with the snapshot (the shelf draws no other background).
+        let timeline = WidgetTimes.timeline(backdrop: configuration.style == .glassTheme ? .theme : .cover)
         return Timeline(entries: timeline.entries.map { ShelfEntry(entry: $0, style: configuration.style) }, policy: timeline.policy)
     }
 }
@@ -199,9 +204,19 @@ struct YearShelfBackground: View {
     var style: ShelfStyle = .cozy
     /// The book you're reading: its cover goes behind the glass shelf.
     var book: WidgetSnapshot.Book?
+    /// Your app theme, for Glass, my theme.
+    var theme: WidgetAppTheme?
 
     var body: some View {
         switch style {
+        case .glassTheme:
+            // Your theme's colors; theme "Book cover" gets the cover glass, and no theme (or one
+            // without a backdrop) the app's own night glow, as the other widgets' My theme.
+            switch theme?.backdrop {
+            case .wash: ThemeWashBackground(colors: theme?.wash ?? [])
+            case .cover: YearShelfBackground(style: .glass, book: book)
+            case .glow, nil: AuroraNightBackground()
+            }
         case .cozy:
             LinearGradient(colors: [Color(red: 0.11, green: 0.08, blue: 0.07), Color(red: 0.07, green: 0.05, blue: 0.04)], startPoint: .top, endPoint: .bottom)
         case .glassClear:
@@ -266,6 +281,7 @@ struct YearShelfView: View {
             }
         }
         .foregroundStyle(WidgetTheme.ink)
+        .environment(\.widgetPalette, entry.palette)
         // Your books live in Library, so the shelf opens it.
         .widgetURL(AuroraLink.library)
     }
