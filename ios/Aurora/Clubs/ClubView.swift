@@ -41,6 +41,8 @@ struct ClubView: View {
     @State private var reporting = false
     @State private var scheduling = false
     @State private var showsSettings = false
+    /// Settings opened from "Turn on superlatives" start at that switch.
+    @State private var settingsAtSuperlatives = false
     /// Set when you leave or delete the club from settings: the page closes once the sheet has.
     @State private var leftClub = false
     @Environment(\.dismiss) private var dismiss
@@ -127,9 +129,9 @@ struct ClubView: View {
         .sheet(isPresented: $scheduling) {
             if let club { MeetingFormSheet(api: api, clubId: club.id, books: club.books, meeting: nil) { _ in await load() } }
         }
-        .sheet(isPresented: $showsSettings, onDismiss: { if leftClub { dismiss() } }) {
+        .sheet(isPresented: $showsSettings, onDismiss: { settingsAtSuperlatives = false; if leftClub { dismiss() } }) {
             if let club {
-                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled) { await load() } onGone: { leftClub = true }
+                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled, startsAtSuperlatives: settingsAtSuperlatives) { await load() } onGone: { leftClub = true }
             }
         }
         .sheet(isPresented: $reporting) {
@@ -533,7 +535,10 @@ struct ClubView: View {
                 members(club)
                 if !superlatives.enabled, superlatives.canEdit {
                     RowDivider()
-                    ClubSuperlativesOffer { showsSettings = true }
+                    ClubSuperlativesOffer {
+                        settingsAtSuperlatives = true
+                        showsSettings = true
+                    }
                 }
                 if club.myRole.isAdmin {
                     NavigationLink(value: ClubRoute.reports(club.id)) {

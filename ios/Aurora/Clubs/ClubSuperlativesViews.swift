@@ -6,6 +6,7 @@ struct ClubSuperlativesView: View {
     let state: ClubSuperlatives
     let club: AuroraAPI.ClubDetail
     let me: UUID?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A title with its holders' profiles; a holder whose profile is gone is left out with
     /// their title.
@@ -34,25 +35,43 @@ struct ClubSuperlativesView: View {
 
     private func titleRow(_ title: ClubSuperlatives.Title, _ holders: [ClubMember]) -> some View {
         let names = ClubSuperlatives.names(holders.map { $0.userId == me ? "You" : $0.name })
-        return HStack(alignment: .center, spacing: 12) {
-            HStack(spacing: -10) {
-                ForEach(holders) { m in
-                    AvatarImage(url: m.profile?.avatarUrl, name: m.name)
-                        .frame(width: 36, height: 36)
-                        .overlay(Circle().stroke(Theme.bg, lineWidth: 2))
+        let photos = HStack(spacing: -10) {
+            ForEach(holders) { m in
+                AvatarImage(url: m.profile?.avatarUrl, name: m.name)
+                    .frame(width: 36, height: 36)
+                    // A ring only where two photos overlap, so one doesn't run into the other.
+                    .overlay(Circle().stroke(Theme.bg, lineWidth: holders.count > 1 ? 2 : 0))
+            }
+        }
+        .accessibilityHidden(true)
+        let words = VStack(alignment: .leading, spacing: 1) {
+            Text(title.key.title).font(Theme.display(17)).foregroundStyle(Theme.ink)
+            Text(names).font(.subheadline).foregroundStyle(Theme.ink)
+            Text(title.reason).font(.caption).foregroundStyle(Theme.inkMuted)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        return Group {
+            if typeSize.isAccessibilitySize {
+                // Very large text needs the whole width, or a title breaks in the middle of a word.
+                VStack(alignment: .leading, spacing: 6) {
+                    photos
+                    words
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    // Room for two photos in every row, so the words line up down the card.
+                    photos.frame(width: ClubSuperlativesView.photosWidth, alignment: .leading)
+                    words
+                    Spacer(minLength: 0)
                 }
             }
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title.key.title).font(Theme.display(17)).foregroundStyle(Theme.ink)
-                Text(names).font(.subheadline).foregroundStyle(Theme.ink)
-                Text(title.reason).font(.caption).foregroundStyle(Theme.inkMuted)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
     }
+
+    /// Two 36 pt photos overlapping by 10.
+    static let photosWidth: CGFloat = 62
 }
 
 /// What the owner and admins see while superlatives are off: what they are, and the way to

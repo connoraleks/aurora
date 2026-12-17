@@ -40,7 +40,10 @@ struct ClubSettingsView: View {
     @State private var members: [ClubMember]
     @Environment(\.dismiss) private var dismiss
 
-    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, superlatives: Bool = false, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
+    /// Opened from "Turn on superlatives": the form starts at that switch.
+    private let startsAtSuperlatives: Bool
+
+    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, superlatives: Bool = false, startsAtSuperlatives: Bool = false, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
         self.api = api
         self.club = club
         self.me = me
@@ -50,6 +53,7 @@ struct ClubSettingsView: View {
         _details = State(initialValue: club.description ?? "")
         _look = State(initialValue: club.look)
         _superlativesOn = State(initialValue: superlatives)
+        self.startsAtSuperlatives = startsAtSuperlatives
         _members = State(initialValue: club.members)
     }
 
@@ -58,56 +62,64 @@ struct ClubSettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if ClubPermissions.canEditClub(myRole) {
-                    Section {
-                        TextField("Club name", text: $name)
-                        TextField("Description (optional)", text: $details, axis: .vertical).lineLimit(2 ... 6)
-                        Button(working ? "Saving…" : "Save") { saveDetails() }.disabled(working)
-                    } header: {
-                        Text("Name and description")
-                    } footer: {
-                        if let savedNote { Text(savedNote) }
-                    }
-
-                    lookSections
-                    superlativesSection
-                }
-
-                Section {
-                    ForEach(members) { m in memberRow(m) }
-                } header: {
-                    Text("Members · \(members.count)")
-                } footer: {
-                    Text("Admins invite people, schedule meetings, choose books and look after discussion. \(myRole == .owner ? "Only you can make admins." : "The owner makes admins.")")
-                }
-
-                if myRole == .owner, !others.isEmpty {
-                    Section {
-                        Menu {
-                            ForEach(others) { m in
-                                Button(m.profile?.displayName ?? "Member") { newOwner = m }
-                            }
-                        } label: {
-                            Label("Make someone else the owner", systemImage: "crown")
+            ScrollViewReader { proxy in
+                Form {
+                    if ClubPermissions.canEditClub(myRole) {
+                        Section {
+                            TextField("Club name", text: $name)
+                            TextField("Description (optional)", text: $details, axis: .vertical).lineLimit(2 ... 6)
+                            Button(working ? "Saving…" : "Save") { saveDetails() }.disabled(working)
+                        } header: {
+                            Text("Name and description")
+                        } footer: {
+                            if let savedNote { Text(savedNote) }
                         }
+
+                        lookSections
+                        superlativesSection
+                    }
+
+                    Section {
+                        ForEach(members) { m in memberRow(m) }
                     } header: {
-                        Text("Hand over the club")
+                        Text("Members · \(members.count)")
                     } footer: {
-                        Text("The new owner can do everything you can. You stay on as an admin.")
+                        Text("Admins invite people, schedule meetings, choose books and look after discussion. \(myRole == .owner ? "Only you can make admins." : "The owner makes admins.")")
+                    }
+
+                    if myRole == .owner, !others.isEmpty {
+                        Section {
+                            Menu {
+                                ForEach(others) { m in
+                                    Button(m.profile?.displayName ?? "Member") { newOwner = m }
+                                }
+                            } label: {
+                                Label("Make someone else the owner", systemImage: "crown")
+                            }
+                        } header: {
+                            Text("Hand over the club")
+                        } footer: {
+                            Text("The new owner can do everything you can. You stay on as an admin.")
+                        }
+                    }
+
+                    Section {
+                        if ClubPermissions.canLeave(myRole) {
+                            Button("Leave \(club.name)…", role: .destructive) { confirmLeave = true }
+                        } else {
+                            Button("Delete \(club.name)…", role: .destructive) { showsDelete = true }
+                        }
+                    } footer: {
+                        Text(ClubPermissions.canLeave(myRole)
+                            ? "You can join again with a new invite. Your comments stay in the discussion."
+                            : "As the owner you can't leave; hand the club to someone else first. Or delete it for everyone.")
                     }
                 }
-
-                Section {
-                    if ClubPermissions.canLeave(myRole) {
-                        Button("Leave \(club.name)…", role: .destructive) { confirmLeave = true }
-                    } else {
-                        Button("Delete \(club.name)…", role: .destructive) { showsDelete = true }
-                    }
-                } footer: {
-                    Text(ClubPermissions.canLeave(myRole)
-                        ? "You can join again with a new invite. Your comments stay in the discussion."
-                        : "As the owner you can't leave; hand the club to someone else first. Or delete it for everyone.")
+                .task {
+                    guard startsAtSuperlatives else { return }
+                    // Once the form has laid out, or the jump lands short.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    withAnimation { proxy.scrollTo(Self.superlativesAnchor, anchor: .center) }
                 }
             }
             .navigationTitle("Club settings")
@@ -238,12 +250,15 @@ struct ClubSettingsView: View {
         .accessibilityLabel("How it looks on the club's page")
     }
 
+    private static let superlativesAnchor = "superlatives"
+
     /// The switch for the club's superlatives. It saves as it's flipped and goes back if the
     /// save fails.
     private var superlativesSection: some View {
         Section {
             Toggle("Hand out superlatives", isOn: Binding(get: { superlativesOn }, set: { saveSuperlatives($0) }))
                 .disabled(working)
+                .id(Self.superlativesAnchor)
         } header: {
             Text("Superlatives")
         } footer: {
