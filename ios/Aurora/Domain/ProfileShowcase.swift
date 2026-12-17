@@ -220,7 +220,7 @@ enum ProfileShowcaseRules {
         return counts.values
             .sorted { $0.n != $1.n ? $0.n > $1.n : $0.first < $1.first }
             .prefix(limit)
-            .map(\.name)
+            .map { $0.name }
     }
 
     /// A long review cut at a word for the page; `cut` says there's more on the book's page.
