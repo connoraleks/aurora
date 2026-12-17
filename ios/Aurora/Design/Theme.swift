@@ -175,9 +175,10 @@ struct AmbientBackground: View {
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
 
     var body: some View {
-        // Your theme across the app: its wash behind every screen, in place of the glow.
+        // Your theme across the app: its color behind every screen in place of the app's own
+        // glow. A screen's cover still glows from the top, and the color rises to meet it.
         if !ignoresAppTheme, let wash = AppThemeStore.shared.washGradient {
-            ThemeWashView(gradient: wash)
+            ThemeWashView(gradient: wash, cover: cover)
         } else {
             glow
         }
@@ -197,20 +198,31 @@ struct AmbientBackground: View {
                 .blur(radius: 90)
                 .opacity(style == "cover" ? min(1, 0.45 * scale) : 0)
 
-                if let cover {
-                    Image(uiImage: cover)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: w, height: geo.size.height * 0.6)
-                        .clipped()
-                        .blur(radius: 60)
-                        .opacity(min(1, 0.5 * scale))
-                        .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
-                        .transition(.opacity)
-                }
+                if let cover { CoverGlow(cover: cover, size: geo.size, scale: scale) }
             }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// A cover blurred to color, fading down the top of the screen (AmbientBackground, ThemeWashView).
+struct CoverGlow: View {
+    let cover: UIImage
+    /// The screen's size.
+    let size: CGSize
+    /// Settings → Appearance strength, 0–1.5.
+    let scale: Double
+
+    var body: some View {
+        Image(uiImage: cover)
+            .resizable()
+            .scaledToFill()
+            .frame(width: size.width, height: size.height * 0.6)
+            .clipped()
+            .blur(radius: 60)
+            .opacity(min(1, 0.5 * scale))
+            .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
+            .transition(.opacity)
     }
 }
 

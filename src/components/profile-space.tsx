@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { displayText } from "@/domain/moderation";
-import { CoverBackdrop } from "@/components/cover-backdrop";
+import { CoverBackdrop, WashLayers } from "@/components/cover-backdrop";
 import { backdropBooks, statusAge, type PageTheme, type ProfileSpace } from "@/domain/profile-space";
 import { cn } from "@/lib/cn";
 import { customBackdropCss, resolveAccent } from "@/domain/app-theme";
@@ -36,34 +36,20 @@ export function themeStyle(theme: PageTheme): CSSProperties {
  */
 export function PageBackdrop({ space }: { space: ProfileSpace }) {
   const books = backdropBooks(space);
-  if (books.length > 0) return <CoverBackdrop book={books[0]} shelf={books.slice(1)} className="-z-[9]" />;
+  if (books.length > 0) return <CoverBackdrop book={books[0]} shelf={books.slice(1)} className="-z-[9]" appWash={false} />;
   return <ThemeWash className="-z-[9]" />;
 }
 
 /**
- * A theme's backdrop as a wash of color down from the top and faintly up from the bottom,
- * at --theme-wash strength (scaled by Settings > Appearance). Reads --page-backdrop from the
- * nearest theme. Also behind your whole app when your theme reaches it (src/app/(app)/layout.tsx).
+ * A theme's backdrop as a wash of color over the plain page (WashLayers), for screens with
+ * no cover glow of their own. Also behind your whole app when your theme reaches it
+ * (src/app/(app)/layout.tsx), underneath a page's cover glow, which carries the same wash
+ * under its cover.
  */
-export function ThemeWash({ className }: { className?: string }) {
+export function ThemeWash({ className = "-z-10" }: { className?: string }) {
   return (
-    <div aria-hidden className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
-      <div
-        className="bg-page-backdrop absolute inset-x-0 top-0 h-[max(46rem,85vh)]"
-        style={{
-          opacity: "calc(var(--theme-wash) * min(var(--backdrop-scale, 1), 1))",
-          maskImage: "linear-gradient(to bottom, #000 30%, transparent)",
-          WebkitMaskImage: "linear-gradient(to bottom, #000 30%, transparent)",
-        }}
-      />
-      <div
-        className="bg-page-backdrop absolute inset-x-0 bottom-0 h-[55vh]"
-        style={{
-          opacity: "calc(var(--theme-wash) * min(var(--backdrop-scale, 1), 1) * 0.45)",
-          maskImage: "linear-gradient(to top, #000, transparent)",
-          WebkitMaskImage: "linear-gradient(to top, #000, transparent)",
-        }}
-      />
+    <div aria-hidden className={cn("pointer-events-none fixed inset-0 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
+      <WashLayers />
       <div className="absolute inset-0 bg-grain" />
     </div>
   );
