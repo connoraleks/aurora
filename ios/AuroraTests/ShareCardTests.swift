@@ -11,6 +11,9 @@ final class ShareCardTests: XCTestCase {
         XCTAssertEqual(ShareCard.Request(.streak(days: 12)).fileName, "reading-streak.png")
         XCTAssertEqual(ShareCard.Request(.clubPick(clubBookId: bookId, bookId: bookId, clubName: "The Night Owls!", title: "X")).fileName, "the-night-owls-pick.png")
         XCTAssertEqual(ShareCard.Request(.year(2026)).fileName, "2026-in-books.png")
+        XCTAssertEqual(ShareCard.Request(.portrait).fileName, "reader-portrait.png")
+        XCTAssertEqual(ShareCard.Request(.portrait).payload["kind"], "portrait")
+        XCTAssertEqual(ShareCard.Request(.portrait).link, AppConfig.webURL)
         XCTAssertEqual(ShareCard.Request(.finished(bookId: bookId, title: "!!!")).fileName, "book-finished.png")
     }
 

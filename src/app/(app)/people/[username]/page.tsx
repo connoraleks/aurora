@@ -22,6 +22,8 @@ import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEigh
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
+import { ReaderPortraitPanel } from "@/components/reader-portrait";
+import { getViewerTimeZone } from "@/lib/time-zone";
 import { getMyProfile, getPerson } from "@/lib/data";
 import { getGuestbook, getProfileSpace } from "@/lib/profile-space";
 import { getReaderQuotes } from "@/lib/quotes";
@@ -38,7 +40,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const kind = parseKind(query.type);
   const stackId = typeof query.stack === "string" ? query.stack : null;
   const seriesKey = typeof query.series === "string" ? query.series : null;
-  const [page, viewer, me, cookieStore] = await Promise.all([getPerson(username), getViewer(), getMyProfile(), cookies()]);
+  const [page, viewer, me, cookieStore, timeZone] = await Promise.all([getPerson(username), getViewer(), getMyProfile(), cookies(), getViewerTimeZone()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
   const space = await getProfileSpace(page.person.id);
@@ -97,6 +99,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </Card>
         </section>
       ),
+    portrait: <ReaderPortraitPanel portrait={page.portrait} isMe={isMe} timeZone={timeZone} />,
     achievements: achievements.length > 0 && (
         <TrophyCase
           views={achievements}

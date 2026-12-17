@@ -42,8 +42,23 @@ enum LayoutHarness {
         isMe: true, canSeeShelf: true, acceptsFriendRequests: true, friendship: nil,
         sharedClubs: [], shelf: [], collections: [],
         goal: (year: 2026, books: 30, finished: 12),
-        summary: ReaderSummary(booksThisYear: 12, booksAllTime: 140, streak: 5, daysThisWeek: 4)
+        summary: ReaderSummary(booksThisYear: 12, booksAllTime: 140, streak: 5, daysThisWeek: 4),
+        portrait: portrait
     )
+
+    /// A well-read night owl, the same numbers the tests read.
+    static var portrait: ReaderPortrait {
+        var p = ReaderPortrait()
+        p.books = 133
+        p.genres = [.init(slug: "fantasy", books: 48), .init(slug: "mystery", books: 21), .init(slug: "romance", books: 12)]
+        p.genreBooks = 120
+        p.formats = [.physical: 71, .ebook: 19, .audiobook: 39]
+        p.length = .init(medianPages: 352, books: 118)
+        p.series = .init(started: 14, continued: 9, completed: 4, books: 61)
+        p.pace = .init(medianDays: 9, datedBooks: 80, lastYear: 27)
+        p.hours = .init(morning: 12, afternoon: 20, evening: 60, night: 140, days: 190, weekendDays: 70)
+        return p
+    }
 
     private static func book(_ title: String, _ author: String) -> SpaceBook {
         SpaceBook(id: UUID(), title: title, authors: [author], coverUrl: nil)

@@ -259,6 +259,8 @@ struct PersonPage {
     let goal: (year: Int, books: Int, finished: Int)?
     /// Books this year and all time, streak and days read this week; nil when their privacy hides it.
     let summary: ReaderSummary?
+    /// The reader portrait's numbers (reader_portrait()); nil when their privacy hides it, or before the migration.
+    var portrait: ReaderPortrait?
     /// How the owner arranged the bookcase on their profile (the defaults until they choose).
     var bookcase = ProfileBookcase()
     /// Their stacks' names by id (empty when their library isn't shared with the reader).
@@ -1419,6 +1421,11 @@ extension AuroraAPI {
             .rpc("reader_summary", params: SummaryParams(p_user: person.id, p_tz: TimeZone.current.identifier))
             .execute()
             .value }
+        // Null under the same rule.
+        async let portrait: ReaderPortrait? = Perf.time("profile.portrait") { try await client
+            .rpc("reader_portrait", params: SummaryParams(p_user: person.id, p_tz: TimeZone.current.identifier))
+            .execute()
+            .value }
 
         let mine = Set(((try? await myClubs) ?? []).map(\.clubId))
         let f = (try? await friendship)?.first
@@ -1437,6 +1444,7 @@ extension AuroraAPI {
             collections: (try? await collections) ?? [],
             goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) },
             summary: (try? await summary)?.first,
+            portrait: try? await portrait,
             bookcase: (try? await bookcase) ?? ProfileBookcase(),
             stacks: (try? await stacks) ?? [:]
         )

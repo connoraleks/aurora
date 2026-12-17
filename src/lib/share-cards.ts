@@ -1,11 +1,14 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parsePortrait } from "@/domain/reader-portrait";
 import {
+  portraitCardData,
   streakCardData,
   yearCardData,
   type ClubPickCardData,
   type FinishedCardData,
+  type PortraitCardData,
   type StreakCardData,
   type YearCardData,
   type YearShelfRow,
@@ -16,7 +19,8 @@ import { loadDayMap } from "@/lib/stats";
 /**
  * What each reading-moment picture shows, read as the signed-in reader (RLS decides what they
  * may see: their own shelf, clubs they belong to). Null when there's nothing to draw: a book
- * not finished, no streak, a club book they can't see, a year with nothing finished.
+ * not finished, no streak, a club book they can't see, a year with nothing finished, a reader
+ * with fewer than three books behind a portrait.
  */
 
 type Format = FinishedCardData["format"];
@@ -162,4 +166,11 @@ export async function loadYearCard(supabase: SupabaseClient, userId: string, yea
     isIssue: r.book.comic_kind === "issue",
   }));
   return yearCardData(rows, year);
+}
+
+/** The reader's own portrait: the same numbers and words as the panel on their profile. */
+export async function loadPortraitCard(supabase: SupabaseClient, userId: string, timeZone: string): Promise<PortraitCardData | null> {
+  const { data, error } = await supabase.rpc("reader_portrait", { p_user: userId, p_tz: timeZone });
+  if (error) throw error;
+  return portraitCardData(parsePortrait(data));
 }

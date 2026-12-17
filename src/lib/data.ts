@@ -13,6 +13,7 @@ import { seriesKey } from "@/domain/discovery";
 import { withTitleSeries, type MissingBook, type TitleSeries } from "@/domain/series-shelf";
 import { nameStacks } from "@/lib/stack-names";
 import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-bookcase";
+import { parsePortrait, type ReaderPortrait } from "@/domain/reader-portrait";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
 import { collectsProgress } from "@/lib/comics";
@@ -1293,6 +1294,8 @@ export interface PersonPage {
   goal: { year: number; books: number; finished: number } | null;
   /** Books this year and all time, current streak, days read this week (null when hidden from the viewer). */
   summary: ReaderSummary | null;
+  /** The reader portrait's numbers from reader_portrait() (null when hidden from the viewer, or not deployed yet). */
+  portrait: ReaderPortrait | null;
   /** Trophy case from achievement_board(): empty when their reading is hidden from the viewer. */
   achievements: BoardEntry[];
   /** How the owner arranged the bookcase on their profile (defaults until they choose). */
@@ -1322,7 +1325,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   const year = new Date().getUTCFullYear();
   const timeZone = await getViewerTimeZone();
   const shelfColumns = `${SHELF_COLUMNS}, stack_id, stack_position, own_series_name, own_series_position, own_genre, book:books!inner(${SHELF_BOOK_COLUMNS})`;
-  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections, summary, achievements, bookcase, stacks] = await Promise.all([
+  const [friendship, block, theirClubs, myClubs, shelf, goal, finished, access, collections, summary, achievements, bookcase, stacks, portrait] = await Promise.all([
     supabase
       .from("friendships")
       .select("id, status, requester_id")
@@ -1372,6 +1375,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     supabase.rpc("profile_bookcase", { p_user: person.id }).maybeSingle(),
     // Their stacks (RLS: people who can see their reading).
     supabase.from("book_stacks").select("id, name").eq("user_id", person.id),
+    // Null when their reading is hidden from the viewer.
+    supabase.rpc("reader_portrait", { p_user: person.id, p_tz: timeZone }),
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
@@ -1398,6 +1403,7 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
     ),
     goal: goal.data ? { year, books: goal.data.books as number, finished: finished.count ?? 0 } : null,
     summary: summary.data ?? null,
+    portrait: parsePortrait(portrait.data),
     achievements: ((achievements.data ?? []) as BoardEntry[]).map((a) => ({ ...a, value: Number(a.value) })),
     bookcase: parseProfileBookcase(bookcase.data as Record<string, unknown> | null),
     stacks: Object.fromEntries(((stacks.data ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name])),

@@ -42,6 +42,8 @@ struct PersonView: View {
     @State private var space = ProfileSpace.empty
     @State private var filterProfanity = true
     @State private var customizing = false
+    /// The reader portrait as a picture to share.
+    @State private var picture: ShareCard.Request?
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
@@ -123,6 +125,7 @@ struct PersonView: View {
         .sheet(isPresented: $customizing) {
             CustomizePageSheet(api: api) { Task { await load() } }
         }
+        .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
@@ -259,6 +262,10 @@ struct PersonView: View {
             PromptsPanelView(prompts: space.prompts, theme: space.theme, filterProfanity: filterProfanity)
         case .reading:
             if page.summary != nil || page.goal != nil { readingPanel(page) }
+        case .portrait:
+            if let portrait = page.portrait {
+                ReaderPortraitView(portrait: portrait, isMe: page.isMe, theme: space.theme) { picture = ShareCard.Request(.portrait) }
+            }
         case .achievements:
             if !achievements.isEmpty {
                 TrophyCaseView(api: api, entries: achievements, isMe: page.isMe, firstName: firstName) {

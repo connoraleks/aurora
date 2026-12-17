@@ -10,12 +10,14 @@ import {
   clubPickFacts,
   finishedEyebrow,
   finishedFacts,
+  portraitCardLine,
   ratingStars,
   streakFacts,
   yearFacts,
   yearLabel,
   type ClubPickCardData,
   type FinishedCardData,
+  type PortraitCardData,
   type StreakCardData,
   type YearCardData,
 } from "@/domain/share-card";
@@ -24,15 +26,16 @@ import { CARD_LOOKS, CardBrand, cardFonts, clip, loadCover, type CardLook } from
 
 /**
  * Draws the reading-moment pictures (src/domain/share-card.ts holds their wording): a finished
- * book, a streak, a club's pick and a year in books, square or tall, Night or Paper. Each
- * carries bookworms.live and never the reader's name.
+ * book, a streak, a club's pick, a year in books and a reader portrait, square or tall, Night
+ * or Paper. Each carries bookworms.live and never the reader's name.
  */
 
 export type ShareCardInput =
   | { kind: "finished"; data: FinishedCardData }
   | { kind: "streak"; data: StreakCardData }
   | { kind: "club_pick"; data: ClubPickCardData }
-  | { kind: "year"; data: YearCardData };
+  | { kind: "year"; data: YearCardData }
+  | { kind: "portrait"; data: PortraitCardData };
 
 interface Frame {
   look: CardLook;
@@ -360,6 +363,59 @@ function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; cover
   );
 }
 
+/** The headline, then what's behind it: two columns of lines on a square, one down a story. */
+function Portrait({ frame, data }: { frame: Frame; data: PortraitCardData }) {
+  const long = data.headline.length > 24;
+  const inner = frame.width - 96 * 2;
+  const gap = 40;
+  const column = frame.tall ? inner : Math.floor((inner - gap) / 2);
+  const fact = (f: PortraitCardData["facts"][number], first: boolean) => (
+    <div
+      key={f.label}
+      style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", width: column, marginTop: first ? 0 : frame.tall ? 34 : 26 }}
+    >
+      <div style={{ display: "flex", fontSize: frame.tall ? 30 : 24, fontWeight: 600, letterSpacing: "0.08em", color: frame.look.mark }}>{f.label.toUpperCase()}</div>
+      <div style={{ display: "flex", marginTop: 4, fontSize: frame.tall ? 42 : 32, lineHeight: 1.25, color: frame.look.ink, textAlign: frame.tall ? "center" : "left" }}>
+        {clip(f.value, 64)}
+      </div>
+    </div>
+  );
+  const half = Math.ceil(data.facts.length / 2);
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", width: inner }}>
+        <Eyebrow frame={frame}>My reader portrait</Eyebrow>
+        <div
+          style={{
+            display: "flex",
+            marginTop: frame.tall ? 28 : 18,
+            fontSize: frame.tall ? (long ? 112 : 132) : long ? 88 : 104,
+            fontWeight: 600,
+            lineHeight: 1.04,
+            letterSpacing: "-0.02em",
+            backgroundImage: GRADIENT,
+            backgroundClip: "text",
+            color: "transparent",
+            textAlign: frame.tall ? "center" : "left",
+          }}
+        >
+          {clip(data.headline, 48)}
+        </div>
+        <div style={{ display: "flex", marginTop: frame.tall ? 28 : 18, fontSize: frame.tall ? 40 : 32, color: frame.look.soft }}>{portraitCardLine(data)}</div>
+      </div>
+      {frame.tall ? (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>{data.facts.map((f, i) => fact(f, i === 0))}</div>
+      ) : (
+        <div style={{ display: "flex", width: inner }}>
+          <div style={{ display: "flex", flexDirection: "column", width: column }}>{data.facts.slice(0, half).map((f, i) => fact(f, i === 0))}</div>
+          <div style={{ display: "flex", width: gap }} />
+          <div style={{ display: "flex", flexDirection: "column", width: column }}>{data.facts.slice(half).map((f, i) => fact(f, i === 0))}</div>
+        </div>
+      )}
+    </Body>
+  );
+}
+
 /** The covers that loaded, in order, up to a count. A few extra are tried for the ones that won't. */
 async function loadCovers(urls: string[], count: number): Promise<string[]> {
   const tried = await Promise.all(urls.slice(0, count + 4).map((u) => loadCover(u)));
@@ -386,6 +442,8 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       <ClubPick frame={frame} data={input.data} cover={cover} />
     ) : input.kind === "streak" ? (
       <Streak frame={frame} data={input.data} />
+    ) : input.kind === "portrait" ? (
+      <Portrait frame={frame} data={input.data} />
     ) : (
       <Year frame={frame} data={input.data} covers={Array.isArray(loaded) ? loaded : []} />
     );

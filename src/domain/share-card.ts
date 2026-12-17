@@ -1,6 +1,6 @@
 /**
- * Reading moments as pictures to share: a finished book, a reading streak, a club's pick and a
- * year in books. Square for feeds or tall for stories, Night or Paper, the same sizes and looks
+ * Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
+ * year in books and a reader portrait. Square for feeds or tall for stories, Night or Paper, the same sizes and looks
  * as the quote card (src/domain/quote-card.ts). The website draws them (src/lib/share-card.tsx,
  * POST /api/v1/share-card) from the reader's own data, so the numbers on a picture are the
  * ones the app shows; this module holds the wording, so the web and iPhone ask for the same
@@ -10,9 +10,10 @@
  * name: whoever posts it is already the one sharing.
  */
 
+import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "portrait"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -242,6 +243,34 @@ export function yearFacts(d: YearCardData): string[] {
 }
 
 // ---------------------------------------------------------------------------
+// Reader portrait
+// ---------------------------------------------------------------------------
+
+export interface PortraitCardData {
+  /** "Night-owl fantasy reader" */
+  headline: string;
+  /** Finished books behind the portrait. */
+  books: number;
+  /** "Top genres" / "Fantasy, Mystery, Romance", in the order the profile shows them. */
+  facts: { label: string; value: string }[];
+}
+
+/** The portrait picture's words: the same as on the reader's profile. Null before three books. */
+export function portraitCardData(portrait: ReaderPortrait | null): PortraitCardData | null {
+  if (!hasPortrait(portrait)) return null;
+  return {
+    headline: portraitHeadline(portrait),
+    books: portrait.books,
+    facts: portraitFacts(portrait).map(({ label, value }) => ({ label, value })),
+  };
+}
+
+/** Under the headline. */
+export function portraitCardLine(d: PortraitCardData): string {
+  return `From ${plural(d.books, "book")} read`;
+}
+
+// ---------------------------------------------------------------------------
 // Files
 // ---------------------------------------------------------------------------
 
@@ -256,7 +285,7 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png" */
+/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png", "reader-portrait.png" */
 export function shareCardFileName(kind: ShareCardKind, name: string | number = ""): string {
   switch (kind) {
     case "finished":
@@ -267,6 +296,8 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return `${slug(String(name)) || "club"}-pick.png`;
     case "year":
       return `${name || "year"}-in-books.png`;
+    case "portrait":
+      return "reader-portrait.png";
   }
 }
 
@@ -276,4 +307,5 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   streak: "Read today to start a streak you can share.",
   club_pick: "That book isn't on the club's list anymore.",
   year: "Nothing finished that year yet.",
+  portrait: "Finish three books to get your reader portrait.",
 };

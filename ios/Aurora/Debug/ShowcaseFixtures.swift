@@ -434,6 +434,18 @@ enum ShowcaseFixtures {
             }
         case "profile_access": return [["can_see_shelf": true, "accepts_friend_requests": true]]
         case "reader_summary": return [["books_this_year": 27, "books_all_time": 133, "streak": 12, "days_this_week": 6]]
+        case "reader_portrait":
+            return [
+                "books": 133,
+                "genres": [["slug": "fantasy", "books": 48], ["slug": "mystery", "books": 21], ["slug": "romance", "books": 12]],
+                "genre_books": 120,
+                "formats": ["physical": 71, "ebook": 19, "audiobook": 39],
+                "length": ["median_pages": 352, "books": 118],
+                "series": ["started": 14, "continued": 9, "completed": 4, "books": 61],
+                "pace": ["median_days": 9, "dated_books": 80, "last_year": 27],
+                "hours": ["morning": 12, "afternoon": 20, "evening": 60, "night": 140, "days": 190, "weekend_days": 70],
+                "dates_hidden": false,
+            ] as [String: Any]
         case "achievement_board": return achievementBoard()
         case "book_people": return bookPeople(params["p_book"] as? String)
         default: return nil
