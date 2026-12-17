@@ -52,6 +52,12 @@ enum ShowcaseDriver {
                     .tap("Add 10 pages"), .wait(0.7), .tap("Add 10 pages"), .wait(1), .tap("Save"), .wait(3)]
         case "reader":
             return [.wait(2.5), .turnPage, .wait(1.5), .turnPage, .wait(1.5), .turnPage, .wait(2)]
+        // Home's invite card (`-showcaseHome invite,noclubs`), scrolled into view.
+        case "home-invite":
+            return [.wait(1.5), .scroll(300, 0.5)]
+        // Make it yours (`-layoutHarness welcome`) with "A friend" picked.
+        case "welcome-friend":
+            return [.wait(0.8), .tap("A friend")]
         case "club-more":
             return [.wait(2), .scroll(620, 0.6)]
         case "discussion-more":
