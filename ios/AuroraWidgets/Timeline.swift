@@ -12,6 +12,11 @@ struct SnapshotEntry: TimelineEntry {
     var minutesPerTap = 15
     /// The background picked in Edit Widget (Continue reading, Book and stats).
     var backdrop: WidgetBackdrop = .cover
+    /// Your app theme, read only when the background is "My theme".
+    var theme: WidgetAppTheme?
+
+    /// The accent colors to draw with: your theme's on "My theme", else the app's own.
+    var palette: WidgetPalette { backdrop == .theme ? WidgetPalette(theme: theme) : .standard }
 
     /// The last widget log, while its Undo is still offered.
     var undo: WidgetSnapshot.LastLog? {
@@ -44,9 +49,10 @@ enum WidgetTimes {
             let end = last.at.addingTimeInterval(WidgetActions.undoWindow)
             if end > times[0] { times.append(end) }
         }
+        let theme = backdrop == .theme ? WidgetStore.readTheme() : nil
         let entries = times.sorted().map {
             SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId, pagesPerTap: pagesPerTap, minutesPerTap: minutesPerTap,
-                          backdrop: backdrop)
+                          backdrop: backdrop, theme: theme)
         }
         return Timeline(entries: entries, policy: .atEnd)
     }
@@ -97,12 +103,33 @@ struct ContinueReadingProvider: AppIntentTimelineProvider {
         let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
         return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id,
                              pagesPerTap: configuration.pages.rawValue, minutesPerTap: configuration.minutes.rawValue,
-                             backdrop: configuration.background)
+                             backdrop: configuration.background, theme: configuration.background == .theme ? WidgetStore.readTheme() : nil)
     }
 
     func timeline(for configuration: ContinueReadingIntent, in context: Context) async -> Timeline<SnapshotEntry> {
         WidgetTimes.timeline(selectedBookId: configuration.book?.id, pagesPerTap: configuration.pages.rawValue,
                              minutesPerTap: configuration.minutes.rawValue, backdrop: configuration.background)
+    }
+}
+
+/// For the Cover widget: a book, step sizes, and whether the panel takes your theme's colors.
+struct CoverProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry {
+        SnapshotEntry(date: Date(), snapshot: .sample)
+    }
+
+    func snapshot(for configuration: CoverIntent, in context: Context) async -> SnapshotEntry {
+        let snapshot = WidgetStore.read()
+        let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
+        let backdrop = configuration.colors.backdrop
+        return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id,
+                             pagesPerTap: configuration.pages.rawValue, minutesPerTap: configuration.minutes.rawValue,
+                             backdrop: backdrop, theme: backdrop == .theme ? WidgetStore.readTheme() : nil)
+    }
+
+    func timeline(for configuration: CoverIntent, in context: Context) async -> Timeline<SnapshotEntry> {
+        WidgetTimes.timeline(selectedBookId: configuration.book?.id, pagesPerTap: configuration.pages.rawValue,
+                             minutesPerTap: configuration.minutes.rawValue, backdrop: configuration.colors.backdrop)
     }
 }
 
@@ -122,8 +149,8 @@ struct SelectBookIntent: WidgetConfigurationIntent {
     var minutes: MinutesPerTap
 }
 
-/// Continue reading's settings: Choose a book's, plus the background. (The Cover widget keeps
-/// Choose a book: its background is the cover's art.)
+/// Continue reading's settings: Choose a book's, plus the background. (The Cover widget has its
+/// own CoverIntent: its background is always the cover's art.)
 struct ContinueReadingIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Continue reading"
     static var description = IntentDescription("Show one book, or whatever you're reading now.")
@@ -139,6 +166,41 @@ struct ContinueReadingIntent: WidgetConfigurationIntent {
 
     @Parameter(title: "Background", default: .cover)
     var background: WidgetBackdrop
+}
+
+/// The Cover widget's settings: Choose a book's, plus Colors. The art always fills the tile;
+/// Colors picks what the glass panel under the words is tinted with. My theme is the default, so
+/// a Cover widget follows your app theme as soon as you have one (without one it looks exactly
+/// like Cover).
+struct CoverIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Cover"
+    static var description = IntentDescription("Show one book, or whatever you're reading now.")
+
+    @Parameter(title: "Book")
+    var book: BookEntity?
+
+    @Parameter(title: "Pages per tap", default: .ten)
+    var pages: PagesPerTap
+
+    @Parameter(title: "Minutes per tap (audiobooks)", default: .fifteen)
+    var minutes: MinutesPerTap
+
+    @Parameter(title: "Colors", default: .theme)
+    var colors: CoverColors
+}
+
+enum CoverColors: String, AppEnum {
+    case theme, cover
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Colors"
+    static var caseDisplayRepresentations: [CoverColors: DisplayRepresentation] = [
+        .theme: "My theme: your app's colors",
+        .cover: "Cover: your book's own colors",
+    ]
+
+    /// The entry's background setting: the Cover widget always draws the art, so `.theme` only
+    /// tints the panel and the accent (see CoverWidgetView).
+    var backdrop: WidgetBackdrop { self == .theme ? .theme : .cover }
 }
 
 enum PagesPerTap: Int, AppEnum {

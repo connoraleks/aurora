@@ -9,7 +9,8 @@ struct BookStatsWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "BookStats", intent: ShowBookIntent.self, provider: BookStatsProvider()) { entry in
             BookStatsView(entry: entry)
-                .containerBackground(for: .widget) { BackdropView(backdrop: entry.backdrop, book: entry.book) }
+                .environment(\.widgetPalette, entry.palette)
+                .containerBackground(for: .widget) { BackdropView(backdrop: entry.backdrop, book: entry.book, theme: entry.theme) }
         }
         .configurationDisplayName("Book and stats")
         .description("Your current book with your streak, this week's reading and your yearly goal.")
@@ -38,7 +39,7 @@ struct BookStatsProvider: AppIntentTimelineProvider {
         let snapshot = WidgetStore.read()
         let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
         return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id,
-                             backdrop: configuration.background)
+                             backdrop: configuration.background, theme: configuration.background == .theme ? WidgetStore.readTheme() : nil)
     }
 
     func timeline(for configuration: ShowBookIntent, in context: Context) async -> Timeline<SnapshotEntry> {
@@ -85,7 +86,7 @@ extension SnapshotEntry {
             let lit = current > 0 && !streak.atRisk
             let days = current == 1 ? "day" : "days"
             stats.append(.init(
-                id: "streak", symbol: lit ? "flame.fill" : "flame", tint: lit ? WidgetTheme.accent : WidgetTheme.inkMuted,
+                id: "streak", symbol: lit ? "flame.fill" : "flame", tint: lit ? palette.accent : WidgetTheme.inkMuted,
                 value: "\(current)", caption: "day streak", compact: "\(current) \(days)", short: "\(current)", shortCaption: days,
                 spoken: streak.atRisk && current > 0 ? "\(current)-day streak, read today to keep it" : "\(current)-day streak"
             ))
@@ -107,7 +108,7 @@ extension SnapshotEntry {
         }
         if let goal {
             stats.append(.init(
-                id: "goal", symbol: "target", tint: WidgetTheme.auroraColors[1],
+                id: "goal", symbol: "target", tint: palette.auroraColors[1],
                 value: "\(goal.finished)", caption: "of \(goal.target) books", compact: "\(goal.finished) of \(goal.target)",
                 short: "\(goal.finished)/\(goal.target)", shortCaption: "of \(goal.target)",
                 spoken: "\(goal.finished) of \(goal.target) books this year"
@@ -532,6 +533,7 @@ struct LockBar: View {
 /// A bar for each of the last seven days, today's in the aurora colours (the app's WeekBars, small).
 struct WidgetWeekBars: View {
     let week: WidgetSnapshot.Week
+    @Environment(\.widgetPalette) private var palette
 
     var body: some View {
         let top = max(1, week.days.map(\.effort).max() ?? 1)
@@ -545,7 +547,7 @@ struct WidgetWeekBars: View {
                             Spacer(minLength: 0)
                             if day.effort > 0 {
                                 UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 2, bottomTrailingRadius: 2, topTrailingRadius: 5)
-                                    .fill(isToday ? AnyShapeStyle(LinearGradient(colors: WidgetTheme.auroraColors.reversed(), startPoint: .bottom, endPoint: .top))
+                                    .fill(isToday ? AnyShapeStyle(LinearGradient(colors: palette.auroraColors.reversed(), startPoint: .bottom, endPoint: .top))
                                         : AnyShapeStyle(WidgetTheme.ink.opacity(0.42)))
                                     .frame(height: max(5, geo.size.height * day.effort / top))
                                     .widgetAccentable(isToday)
@@ -558,7 +560,7 @@ struct WidgetWeekBars: View {
                     }
                     Text(Self.letter(day.date))
                         .font(.system(size: 10, weight: isToday ? .bold : .regular))
-                        .foregroundStyle(isToday ? WidgetTheme.accent : WidgetTheme.inkMuted)
+                        .foregroundStyle(isToday ? palette.accent : WidgetTheme.inkMuted)
                 }
                 .frame(maxWidth: .infinity)
             }

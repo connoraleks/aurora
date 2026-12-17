@@ -10,6 +10,8 @@ struct HomeView: View {
     /// The Duo's side column: the bell and gear go there, as on the other tabs.
     @Environment(\.usesSideColumn) private var usesSideColumn
     @State private var backdrop: UIImage?
+    /// Your other books, glowing along the bottom in "Cover glow" (as on the website's Home).
+    @State private var shelfGlow: [UIImage] = []
     /// The height of the brand bar's title, centred in its 42pt row (the bell's tap target), so
     /// the right pane in book posture can start level with the title rather than the row's box.
     @State private var brandContentHeight: CGFloat = 42
@@ -63,7 +65,7 @@ struct HomeView: View {
             // page runs up under it so the brand row stays where it was.
             .ignoresSafeArea(.container, edges: usesSideColumn ? .top : [])
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-            .ambientBackground(cover: backdrop)
+            .ambientBackground(cover: backdrop, shelf: shelfGlow)
             .scrollContentBackground(.hidden)
             // The brand row lives in the content, not the toolbar: on iOS 26 a custom view in a
             // toolbar item is clipped into a small glass circle, which showed only "B".
@@ -93,6 +95,7 @@ struct HomeView: View {
             .task { await shelf.load() }
             .task { await loadSocial() }
             .task(id: shelf.reading.first?.id) { await loadBackdrop() }
+            .task(id: shelfGlowIds) { await loadShelfGlow() }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { otherAudioPlaying = ListeningNudge.otherAudioPlaying }
             }
@@ -338,28 +341,48 @@ struct HomeView: View {
                 // With only one of Also reading and Your clubs, Up next takes the other
                 // half of that row instead of leaving it empty.
                 let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
-                HStack(alignment: .top, spacing: 20) {
-                    homeColumn { currentRead(fillsHeight: hasStats) }
-                    homeColumn {
-                        thisWeek(fillsHeight: hasStats)
-                        // No stats: just the short Almost there card, so the clubs move
-                        // up under it rather than leaving the column half empty.
-                        if !hasStats, let clubList { yourClubs(clubList) }
-                    }
-                }
-                // Both cards take the taller one's height.
-                .fixedSize(horizontal: false, vertical: true)
-                if hasAlso || hasClubsCell {
+                if HomeLayout.stackedColumns(width: width) {
+                    // Wide (the Duo open sideways, iPad): two independent columns. Continue
+                    // reading keeps its own height, with your other books under it, instead
+                    // of stretching to This week's height (Connor, 2026-12-17: "too tall",
+                    // a lot of empty space). Your clubs go under This week.
                     HStack(alignment: .top, spacing: 20) {
                         homeColumn {
-                            if hasAlso { alsoReading } else if upNextInRow { upNext }
+                            currentRead()
+                            if hasAlso { alsoReading }
+                            // Up next stays in this column too: full width under both it left
+                            // a tall gap beside Your clubs, then an empty half beside itself.
+                            if !shelf.upNext.isEmpty { upNext }
                         }
                         homeColumn {
-                            if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                            thisWeek()
+                            if let clubList { yourClubs(clubList) }
                         }
                     }
+                } else {
+                    HStack(alignment: .top, spacing: 20) {
+                        homeColumn { currentRead(fillsHeight: hasStats) }
+                        homeColumn {
+                            thisWeek(fillsHeight: hasStats)
+                            // No stats: just the short Almost there card, so the clubs move
+                            // up under it rather than leaving the column half empty.
+                            if !hasStats, let clubList { yourClubs(clubList) }
+                        }
+                    }
+                    // Both cards take the taller one's height.
+                    .fixedSize(horizontal: false, vertical: true)
+                    if hasAlso || hasClubsCell {
+                        HStack(alignment: .top, spacing: 20) {
+                            homeColumn {
+                                if hasAlso { alsoReading } else if upNextInRow { upNext }
+                            }
+                            homeColumn {
+                                if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                            }
+                        }
+                    }
+                    if !shelf.upNext.isEmpty && !upNextInRow { upNext }
                 }
-                if !shelf.upNext.isEmpty && !upNextInRow { upNext }
             } else {
                 currentRead()
                 thisWeek()
@@ -621,6 +644,30 @@ struct HomeView: View {
         library.books.first { $0.shelfEntryId == entry.id }
     }
 
+    /// The books after the one you're reading, as the website's Home passes them: the rest of
+    /// what you're reading, then up next.
+    private var shelfGlowEntries: [ShelfEntry] {
+        Array((Array(shelf.reading.dropFirst()) + shelf.upNext).prefix(6))
+    }
+
+    private var shelfGlowIds: [UUID] { shelfGlowEntries.map(\.id) }
+
+    private func coverArt(for entry: ShelfEntry) async -> UIImage? {
+        if entry.ownCoverUrl == nil, let local = localBook(for: entry), let image = library.coverImage(for: local) {
+            return image
+        }
+        guard let url = entry.coverUrl.flatMap(URL.init) else { return nil }
+        return await CoverLoader.image(for: url)
+    }
+
+    private func loadShelfGlow() async {
+        var loaded: [UIImage] = []
+        for entry in shelfGlowEntries {
+            if let art = await coverArt(for: entry) { loaded.append(art) }
+        }
+        withAnimation { shelfGlow = loaded }
+    }
+
     private func loadBackdrop() async {
         guard let current = shelf.reading.first else {
             backdrop = nil
@@ -811,7 +858,10 @@ struct ContinueReadingCard: View {
                     cover(width: 96)
                     titleBlock
                 }
-                progress
+                // Its natural height: the percent row's Spacer sits in an AnyLayout and would
+                // stretch down too when the column is taller than the card (the Duo open
+                // sideways, beside This week), leaving a gap above the percent.
+                progress.fixedSize(horizontal: false, vertical: true)
             }
             if typeSize.isAccessibilitySize {
                 // One full-width button per line, so neither is cut down to "Log".
@@ -1033,6 +1083,12 @@ enum HomeLayout {
     static func twoColumns(width: CGFloat, largeText: Bool = false) -> Bool {
         width >= (largeText ? largeTextTwoColumnWidth : twoColumnWidth)
     }
+    /// From here the two columns stack their cards independently (the Duo open sideways at
+    /// 951pt, iPads) rather than in rows of equal height: a column is wide enough that a
+    /// stretched Continue reading card was mostly empty. The unfolded upright Duo (669pt)
+    /// keeps the rows, where the narrow card's cover fills the height.
+    static let stackedColumnsWidth: CGFloat = 800
+    static func stackedColumns(width: CGFloat) -> Bool { width >= stackedColumnsWidth }
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }

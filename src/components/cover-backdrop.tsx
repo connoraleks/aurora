@@ -65,10 +65,12 @@ export function WashLayers() {
  * the rest of your shelf glowing in along the bottom, a few drifting dust specks and fine grain.
  * Sized to the viewport so a phone, a tablet and a big monitor all get the same wash of colour.
  * The reader's backdrop setting (Settings → Appearance) scales it through --backdrop-scale and
- * hides the shelf glow and dust in "calm" (see [data-backdrop] in globals.css).
+ * in "calm" softens the cover and hides the shelf glow and dust (see [data-backdrop] in globals.css).
  * When your theme has a backdrop color (`appWash`), the two share the page: the cover glows
- * from the top and your color rises from the bottom in place of the shelf glow, with a faint
- * wash of it under the cover. A friend's "Book cover" page turns that off so your color stays out.
+ * from the top and your color rises from the bottom, with a faint wash of it under the cover.
+ * In "Cover glow" the shelf still glows along the bottom, over your color, so it never looks
+ * the same as "Calm". With no other books, the shelf glow is the cover itself.
+ * A friend's "Book cover" page turns the app wash off so your color stays out.
  */
 export function CoverBackdrop({
   book,
@@ -81,7 +83,8 @@ export function CoverBackdrop({
   className?: string;
   appWash?: boolean;
 }) {
-  const glow = shelf.slice(0, 6);
+  // No other books: the cover glows along the bottom too, so "Cover glow" still differs from "Calm".
+  const glow = (shelf.length > 0 ? shelf : [book]).slice(0, 6);
   return (
     <div aria-hidden className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
       <div className="relative h-full">
@@ -94,7 +97,8 @@ export function CoverBackdrop({
         <div
           className="absolute -top-[max(12rem,12vw)] left-1/2 h-[max(52rem,62vw)] w-[max(84rem,100vw)] -translate-x-[58%]"
           style={{
-            opacity: "calc(var(--backdrop-opacity) * var(--backdrop-scale, 1))",
+            // --calm-cover: "Calm" keeps the cover softer than "Cover glow" (globals.css).
+            opacity: "calc(var(--backdrop-opacity) * var(--backdrop-scale, 1) * var(--calm-cover, 1))",
             maskImage: "radial-gradient(closest-side, #000 35%, transparent)",
             WebkitMaskImage: "radial-gradient(closest-side, #000 35%, transparent)",
           }}
@@ -111,6 +115,14 @@ export function CoverBackdrop({
           }}
         />
 
+        {/* Your color rising from the bottom, under the shelf glow. */}
+        {appWash && (
+          <div
+            className="bg-page-backdrop absolute inset-x-0 bottom-0 h-[70vh]"
+            style={{ opacity: `calc(${APP_WASH} * ${WASH})`, maskImage: fadeUp, WebkitMaskImage: fadeUp }}
+          />
+        )}
+
         {/* Phones show the first three (see .backdrop-shelf in globals.css), spread across the width. */}
         <div className="backdrop-extra backdrop-shelves absolute inset-0" style={{ "--glow-count": glow.length, "--glow-count-sm": Math.min(glow.length, 3) } as CSSProperties}>
           {glow.map((b, i) => (
@@ -119,20 +131,13 @@ export function CoverBackdrop({
               className="backdrop-shelf absolute -bottom-[18vh] size-[max(28rem,30vw)] overflow-hidden rounded-full blur-[max(100px,6vw)] saturate-150"
               style={{
                 left: `calc(-6% + ${i} * 100% / var(--glow-n))`,
-                opacity: `calc(var(--shelf-glow-opacity) * var(--backdrop-scale, 1)${appWash ? ` * (1 - ${APP_WASH})` : ""})`,
+                opacity: "calc(var(--shelf-glow-opacity) * var(--backdrop-scale, 1))",
               }}
             >
               <CoverWash book={b} className="size-full" />
             </div>
           ))}
         </div>
-
-        {appWash && (
-          <div
-            className="bg-page-backdrop absolute inset-x-0 bottom-0 h-[70vh]"
-            style={{ opacity: `calc(${APP_WASH} * ${WASH})`, maskImage: fadeUp, WebkitMaskImage: fadeUp }}
-          />
-        )}
 
         {DUST.map(([x, y, size, delay]) => (
           <span

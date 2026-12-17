@@ -49,6 +49,10 @@ enum Showcase {
     /// `-showcaseAvatar`: Sam has a profile photo (a made-up picture), for the You tab's photo.
     static let avatar = ProcessInfo.processInfo.arguments.contains("-showcaseAvatar")
 
+    /// `-showcaseCovers`: every book has made-up cover art (ShowcaseFixtures.coverArt), so the
+    /// backdrop has covers to glow with ("Cover glow" vs "Calm" in Settings → Appearance).
+    static let covers = ProcessInfo.processInfo.arguments.contains("-showcaseCovers")
+
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
     static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0
 
@@ -238,6 +242,11 @@ enum ShowcaseRouter {
         let body = request.httpBody ?? request.httpBodyStream.map(readStream)
         let wantsObject = request.value(forHTTPHeaderField: "Accept")?.contains("vnd.pgrst.object") == true
 
+        if path.hasPrefix("/showcase-covers/") {
+            let id = url.deletingPathExtension().lastPathComponent
+            guard let art = ShowcaseFixtures.coverArt[id] else { return (404, Data(), [:]) }
+            return (200, art, ["Content-Type": "image/jpeg"])
+        }
         if path.hasPrefix("/auth/v1/user") {
             return (200, json(ShowcaseFixtures.authUser()), [:])
         }

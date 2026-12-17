@@ -4,8 +4,10 @@
  * limits in ios/Aurora/Settings/FeedbackView.swift.
  */
 import { z } from "zod";
+import { FEEDBACK_MAX } from "./limits";
 
-export const FEEDBACK_MAX = 2000;
+// Client components import it from ./limits, which has no zod.
+export { FEEDBACK_MAX };
 
 export const feedbackSchema = z.object({
   body: z

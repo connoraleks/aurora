@@ -3,6 +3,8 @@ import { createTestDb, type TestDb } from "./harness";
 
 // Performance audit 2026-12-16 (20270131000500_speed.sql): time zone names are looked up in a
 // copy instead of pg_timezone_names, and policies call auth.uid() once per query.
+// Performance audit 2026-12-17 (20270214000100_own_rows_first.sql): policies that work out
+// who else may read a row check "is it mine?" first.
 
 let db: TestDb;
 let reader: string;
@@ -62,5 +64,52 @@ describe("row level security", () => {
        where n.nspname in ('public', 'app') and p.prosrc ilike '%pg_timezone_names%' and p.proname <> 'is_time_zone'`,
     );
     expect(rows.map((r) => r.fn)).toEqual([]);
+  });
+
+  it("checks own rows before working out who else can read them", async () => {
+    // visible_readers() / can_see_reader() cost a few ms per query (more with more friends and
+    // club mates); your own rows never need them. Start the policy with
+    // user_id = (select auth.uid()) or ...
+    const rows = await db.admin<{ policy: string }>(
+      `select tablename || '.' || policyname as policy from pg_policies
+       where schemaname = 'public' and cmd = 'SELECT'
+         and tablename in ('user_books', 'progress_events', 'reading_goals', 'collections', 'user_achievements', 'book_stacks')
+         and qual ~ '(visible_readers|can_see_reader)'
+         and qual !~ '^\\(\\(user_id = \\( SELECT auth\\.uid\\(\\) AS uid\\)\\) OR '`,
+    );
+    expect(rows.map((r) => r.policy)).toEqual([]);
+  });
+
+  it("has one SELECT policy per table for signed-in readers on the busiest tables", async () => {
+    // Two permissive policies both run for every row (Supabase's multiple_permissive_policies).
+    const rows = await db.admin<{ tablename: string }>(
+      `select tablename from pg_policies
+       where schemaname = 'public' and cmd in ('SELECT', 'ALL') and permissive = 'PERMISSIVE' and 'authenticated' = any(roles)
+         and tablename in ('user_books', 'progress_events', 'reading_goals', 'collections', 'user_achievements', 'book_stacks')
+       group by tablename having count(*) > 1`,
+    );
+    expect(rows.map((r) => r.tablename)).toEqual([]);
+  });
+
+  it("still lets a reader see their own rows and a friend's, and not a stranger's", async () => {
+    const friend = await db.createUser("speed-friend@example.com");
+    const stranger = await db.createUser("speed-stranger@example.com");
+    await db.admin("update public.user_settings set shelf_visibility = 'friends' where user_id = $1", [stranger]);
+    await db.admin(
+      "insert into public.friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')",
+      [reader, friend],
+    );
+    const goals = [reader, friend, stranger].map((id) => `('${id}', 2026, 12)`).join(", ");
+    await db.admin(`insert into public.reading_goals (user_id, year, books) values ${goals}`);
+    await db.admin(
+      "insert into public.book_stacks (user_id, name) select unnest($1::uuid[]), 'Stack'",
+      [[reader, friend, stranger]],
+    );
+    const seen = await db.as(reader, async (q) => ({
+      goals: (await q<{ user_id: string }>("select user_id from public.reading_goals")).map((r) => r.user_id).sort(),
+      stacks: (await q<{ user_id: string }>("select user_id from public.book_stacks")).map((r) => r.user_id).sort(),
+    }));
+    expect(seen.goals).toEqual([reader, friend].sort());
+    expect(seen.stacks).toEqual([reader, friend].sort());
   });
 });

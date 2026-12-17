@@ -60,6 +60,8 @@ final class AppThemeStore {
 
     private func apply(_ next: PageTheme?) {
         let shown = next.flatMap { AppTheme.isCustomized($0) ? $0 : nil }
+        // The widgets' "My theme" background follows what the app shows (a no-op when unchanged).
+        WidgetThemeSync.store(shown)
         guard shown != theme else { return }
         theme = shown
         let resolved = shown.flatMap(AppTheme.resolveAccent)
@@ -76,6 +78,45 @@ final class AppThemeStore {
     /// A backdrop's stops as a gradient, corner to corner like the website's.
     static func gradient(_ stops: [String]) -> LinearGradient {
         LinearGradient(colors: stops.map { Color(UIColor(hex: $0)) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// Your app's accent, pill and pill text as they are now, carried down the environment so
+/// pieces that SwiftUI draws outside a view's body (the shape styles in PageTheming.swift)
+/// redraw the moment your theme changes. Nil outside the app's root (previews, widgets).
+struct AppThemeColors: Equatable {
+    var accent: Color
+    var primary: Color
+    var primaryInk: Color
+}
+
+private struct AppThemeColorsKey: EnvironmentKey {
+    static let defaultValue: AppThemeColors? = nil
+}
+
+extension EnvironmentValues {
+    var appThemeColors: AppThemeColors? {
+        get { self[AppThemeColorsKey.self] }
+        set { self[AppThemeColorsKey.self] = newValue }
+    }
+}
+
+/// Puts your theme's colors at the top of the app. Its body reads AppThemeStore, so a save
+/// re-runs it and the new colors flow to every screen and open sheet straight away.
+private struct CarriesAppThemeColors: ViewModifier {
+    func body(content: Content) -> some View {
+        // Theme.accent, .primary and .primaryInk read AppThemeStore; read here, in a view's
+        // body, Observation re-runs this when they change.
+        content
+            .environment(\.appThemeColors, AppThemeColors(accent: Theme.accent, primary: Theme.primary, primaryInk: Theme.primaryInk))
+            .tint(Theme.accent)
+    }
+}
+
+extension View {
+    /// Your theme across the app, live: the accent as the tint and in the environment.
+    func carriesAppThemeColors() -> some View {
+        modifier(CarriesAppThemeColors())
     }
 }
 

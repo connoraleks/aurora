@@ -184,6 +184,10 @@ struct SettingsView: View {
                 Text("Calm").tag("calm")
                 Text("Plain").tag("plain")
             }
+            // Same words as the website (LABELS.backdrop_style_hint in src/domain/settings.ts).
+            Text(Self.backdropHint(settings.backdropStyle))
+                .font(.footnote)
+                .foregroundStyle(Theme.inkMuted)
             if settings.backdropStyle != "plain" {
                 VStack(alignment: .leading) {
                     LabeledContent("Glow strength", value: "\(settings.backdropIntensity)%")
@@ -206,6 +210,14 @@ struct SettingsView: View {
             Text("Appearance")
         } footer: {
             Text("Saved to your account, so the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo.")
+        }
+    }
+
+    static func backdropHint(_ style: String) -> String {
+        switch style {
+        case "calm": "Only the soft wash of your current book's cover at the top. Nothing along the bottom, nothing moving."
+        case "plain": "A flat background."
+        default: "Your current book's cover glows behind the page, with your other books glowing along the bottom."
         }
     }
 

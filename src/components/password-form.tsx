@@ -5,7 +5,7 @@ import { setPasswordAction } from "@/app/sign-in/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { MIN_PASSWORD_LENGTH } from "@/domain/auth";
+import { MIN_PASSWORD_LENGTH } from "@/domain/limits";
 
 /** Set or change the password, so a new device needs no email code. */
 export function PasswordForm({ email, hasPassword }: { email: string | null; hasPassword: boolean }) {

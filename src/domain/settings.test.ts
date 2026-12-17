@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { backdropScale, DEFAULT_SETTINGS, parseGenres, preferredProgressMode } from "./settings";
+import { BACKDROP_STYLES, backdropScale, DEFAULT_SETTINGS, LABELS, parseGenres, preferredProgressMode } from "./settings";
 import { normalizeSettings } from "./settings-schema";
 
 describe("parseGenres", () => {
@@ -37,5 +39,14 @@ describe("preferredProgressMode", () => {
     expect(preferredProgressMode("audiobook", "page")).toBe("left");
     expect(preferredProgressMode("ebook", "page")).toBe("page");
     expect(preferredProgressMode(null, "percent")).toBe("percent");
+  });
+});
+
+describe("background style hints", () => {
+  it("say the same thing on the iPhone (SettingsView.backdropHint)", () => {
+    const swift = readFileSync(join(__dirname, "../../ios/Aurora/Settings/SettingsView.swift"), "utf8");
+    for (const style of BACKDROP_STYLES) {
+      expect(swift).toContain(JSON.stringify(LABELS.backdrop_style_hint[style]));
+    }
   });
 });

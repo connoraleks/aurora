@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { fitWithin, uploadedCoverPath } from "@/domain/uploaded-covers";
-import { createClient } from "@/lib/supabase/client";
+import { browserClient } from "@/lib/supabase/lazy-client";
 import { saveUploadedCoverAction } from "../../cover-actions";
 
 /** Shrinks a photo to at most 1800px on its longer side, as a JPEG, in the browser. */
@@ -32,7 +32,7 @@ export function UploadCover({ bookId, userId, disabled }: { bookId: string; user
     startTransition(async () => {
       try {
         const photo = await shrinkCover(file);
-        const supabase = createClient();
+        const supabase = await browserClient();
         const path = uploadedCoverPath(userId, bookId);
         const { error: uploadError } = await supabase.storage.from("covers").upload(path, photo, { contentType: "image/jpeg" });
         if (uploadError) throw uploadError;
