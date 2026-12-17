@@ -9,7 +9,7 @@ enum ShareCard {
     enum Moment: Equatable {
         case finished(bookId: UUID, title: String)
         case streak(days: Int)
-        case clubPick(clubBookId: UUID, clubName: String, title: String)
+        case clubPick(clubBookId: UUID, bookId: UUID, clubName: String, title: String)
         case year(Int)
     }
 
@@ -25,7 +25,7 @@ enum ShareCard {
             switch moment {
             case .finished(let bookId, _): ["kind": "finished", "bookId": bookId.uuidString.lowercased()]
             case .streak: ["kind": "streak", "tz": TimeZone.current.identifier]
-            case .clubPick(let clubBookId, _, _): ["kind": "club_pick", "clubBookId": clubBookId.uuidString.lowercased()]
+            case .clubPick(let clubBookId, _, _, _): ["kind": "club_pick", "clubBookId": clubBookId.uuidString.lowercased()]
             case .year(let year): ["kind": "year", "year": String(year)]
             }
         }
@@ -35,8 +35,19 @@ enum ShareCard {
             switch moment {
             case .finished(_, let title): "\(ShareCard.slug(title, or: "book"))-finished.png"
             case .streak: "reading-streak.png"
-            case .clubPick(_, let clubName, _): "\(ShareCard.slug(clubName, or: "club"))-pick.png"
+            case .clubPick(_, _, let clubName, _): "\(ShareCard.slug(clubName, or: "club"))-pick.png"
             case .year(let year): "\(year)-in-books.png"
+            }
+        }
+
+        /// A page sent along with the picture, so chats show a link people can tap (text inside
+        /// a picture can't be tapped anywhere): the book's page, or the website for the rest.
+        var link: URL {
+            switch moment {
+            case .finished(let bookId, _), .clubPick(_, let bookId, _, _):
+                AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
+            case .streak, .year:
+                AppConfig.webURL
             }
         }
 
@@ -45,7 +56,7 @@ enum ShareCard {
             switch moment {
             case .finished(_, let title): "\(title), finished, on a picture"
             case .streak(let days): "A \(days)-day reading streak on a picture"
-            case .clubPick(_, let clubName, let title): "\(clubName) reading \(title), on a picture"
+            case .clubPick(_, _, let clubName, let title): "\(clubName) reading \(title), on a picture"
             case .year(let year): "The books you finished in \(year) on a picture"
             }
         }

@@ -9,7 +9,7 @@ final class ShareCardTests: XCTestCase {
     func testFileNamesFollowWhatThePictureShows() {
         XCTAssertEqual(ShareCard.Request(.finished(bookId: bookId, title: "Piranesi")).fileName, "piranesi-finished.png")
         XCTAssertEqual(ShareCard.Request(.streak(days: 12)).fileName, "reading-streak.png")
-        XCTAssertEqual(ShareCard.Request(.clubPick(clubBookId: bookId, clubName: "The Night Owls!", title: "X")).fileName, "the-night-owls-pick.png")
+        XCTAssertEqual(ShareCard.Request(.clubPick(clubBookId: bookId, bookId: bookId, clubName: "The Night Owls!", title: "X")).fileName, "the-night-owls-pick.png")
         XCTAssertEqual(ShareCard.Request(.year(2026)).fileName, "2026-in-books.png")
         XCTAssertEqual(ShareCard.Request(.finished(bookId: bookId, title: "!!!")).fileName, "book-finished.png")
     }
@@ -19,7 +19,12 @@ final class ShareCardTests: XCTestCase {
         XCTAssertEqual(finished["kind"], "finished")
         XCTAssertEqual(finished["bookId"], "6f9619ff-8b86-d011-b42d-00c04fc964ff")
         XCTAssertEqual(ShareCard.Request(.streak(days: 3)).payload["tz"], TimeZone.current.identifier)
-        XCTAssertEqual(ShareCard.Request(.clubPick(clubBookId: bookId, clubName: "C", title: "T")).payload["kind"], "club_pick")
+        XCTAssertEqual(ShareCard.Request(.clubPick(clubBookId: bookId, bookId: bookId, clubName: "C", title: "T")).payload["kind"], "club_pick")
+    }
+
+    func testTheLinkGoesToTheBookOrTheWebsite() {
+        XCTAssertEqual(ShareCard.Request(.finished(bookId: bookId, title: "P")).link.absoluteString, "https://bookworms.live/books/6f9619ff-8b86-d011-b42d-00c04fc964ff")
+        XCTAssertEqual(ShareCard.Request(.year(2026)).link, AppConfig.webURL)
     }
 
     func testJanuaryOffersLastYearToo() {

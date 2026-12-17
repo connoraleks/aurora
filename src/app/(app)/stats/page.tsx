@@ -116,6 +116,7 @@ export default async function StatsPage() {
                   request={{
                     endpoint: "/api/v1/share-card",
                     payload: { kind: "streak", tz: timeZone },
+                    linkPath: "/",
                     fileName: shareCardFileName("streak"),
                     alt: `A ${streaks.current}-day reading streak on a picture to share`,
                   }}
@@ -128,6 +129,7 @@ export default async function StatsPage() {
                   request={{
                     endpoint: "/api/v1/share-card",
                     payload: { kind: "year", year: y },
+                    linkPath: "/",
                     fileName: shareCardFileName("year", y),
                     alt: `The books you finished in ${y} on a picture to share`,
                   }}

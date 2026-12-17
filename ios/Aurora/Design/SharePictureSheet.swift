@@ -10,6 +10,8 @@ struct SharePictureSheet: View {
     let accessibilityLabel: String
     /// Why a shape can't be drawn, known before asking (a quote too long for a square).
     var problem: (QuoteCard.Shape) -> String? = { _ in nil }
+    /// A page sent along with the picture, so chats show a link people can tap.
+    var link: URL? = nil
     let draw: (QuoteCard.Shape, QuoteCard.Look) async throws -> Data
     @Environment(\.dismiss) private var dismiss
     @AppStorage("quoteCard.shape") private var shapeName = QuoteCard.Shape.square.rawValue
@@ -41,7 +43,7 @@ struct SharePictureSheet: View {
                     }
                     .pickerStyle(.segmented)
                     if let file {
-                        ShareLink(item: file) {
+                        ShareLink(item: file, message: link.map { Text($0.absoluteString) }) {
                             Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.pillWide)
@@ -131,7 +133,8 @@ struct ShareCardSheet: View {
             title: "Share as picture",
             footnote: request.footnote,
             fileName: request.fileName,
-            accessibilityLabel: request.accessibilityLabel
+            accessibilityLabel: request.accessibilityLabel,
+            link: request.link
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }

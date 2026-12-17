@@ -206,7 +206,7 @@ struct ClubView: View {
                 if let current = club.current {
                     currentBook(current, club: club)
                     Button {
-                        picture = ShareCard.Request(.clubPick(clubBookId: current.id, clubName: club.name, title: current.book.title))
+                        picture = ShareCard.Request(.clubPick(clubBookId: current.id, bookId: current.bookId, clubName: club.name, title: current.book.title))
                     } label: {
                         Label("Share as picture", systemImage: "square.and.arrow.up")
                     }
@@ -355,7 +355,7 @@ struct ClubView: View {
                     Spacer(minLength: 0)
                     Menu {
                         Button("Share as picture", systemImage: "square.and.arrow.up") {
-                            picture = ShareCard.Request(.clubPick(clubBookId: cb.id, clubName: club.name, title: cb.book.title))
+                            picture = ShareCard.Request(.clubPick(clubBookId: cb.id, bookId: cb.bookId, clubName: club.name, title: cb.book.title))
                         }
                         if club.myRole.isAdmin {
                             Button("Start reading it now", systemImage: "play") {

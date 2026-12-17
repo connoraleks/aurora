@@ -31,6 +31,11 @@ export interface SharePictureRequest {
   alt: string;
   /** Why a shape can't be drawn, known before asking (a quote too long for a square). */
   problem?: (shape: QuoteCardShape) => string | null;
+  /**
+   * A page on this site sent along with the picture ("/books/…", or "/" for the home page), so
+   * chats show a link people can tap: text inside a picture can't be tapped anywhere.
+   */
+  linkPath?: string;
 }
 
 export function SharePicturePanel({ request, note, onDone }: { request: SharePictureRequest; note?: ReactNode; onDone: () => void }) {
@@ -79,8 +84,11 @@ export function SharePicturePanel({ request, note, onDone }: { request: SharePic
 
   async function share() {
     if (!ready) return;
+    const url = request.linkPath ? new URL(request.linkPath, window.location.origin).toString() : undefined;
+    // Where an app can't take a picture and a link together, the picture alone.
+    const withLink = url && navigator.canShare?.({ files: [ready.file], url }) ? { files: [ready.file], url } : { files: [ready.file] };
     try {
-      await navigator.share({ files: [ready.file] });
+      await navigator.share(withLink);
     } catch {
       // Cancelled: nothing to do.
     }

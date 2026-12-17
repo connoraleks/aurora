@@ -192,6 +192,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   request={{
                     endpoint: "/api/v1/share-card",
                     payload: { kind: "club_pick", clubBookId: current.id },
+                    linkPath: `/books/${current.book.id}`,
                     fileName: shareCardFileName("club_pick", club.name),
                     alt: `${club.name} is reading ${current.book.title}, on a picture to share`,
                   }}
@@ -407,6 +408,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   request={{
                     endpoint: "/api/v1/share-card",
                     payload: { kind: "club_pick", clubBookId: upNext[0].id },
+                    linkPath: `/books/${upNext[0].book.id}`,
                     fileName: shareCardFileName("club_pick", club.name),
                     alt: `${club.name}'s next pick, ${upNext[0].book.title}, on a picture to share`,
                   }}

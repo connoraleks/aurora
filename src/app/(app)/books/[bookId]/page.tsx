@@ -528,6 +528,7 @@ function StateCard({
           request={{
             endpoint: "/api/v1/share-card",
             payload: { kind: "finished", bookId: book.id },
+            linkPath: `/books/${book.id}`,
             fileName: shareCardFileName("finished", book.title),
             alt: `${book.title}, finished, on a picture to share`,
           }}
