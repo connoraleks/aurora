@@ -160,6 +160,10 @@ final class ClubCardsDiscussionTests: XCTestCase {
         XCTAssertFalse(HomeLayout.twoColumns(width: 466)) // Duo folded
         XCTAssertTrue(HomeLayout.twoColumns(width: 669)) // Duo unfolded, upright
         XCTAssertTrue(HomeLayout.twoColumns(width: 951)) // Duo unfolded, sideways
+        // Sideways the columns stack on their own, so Continue reading isn't stretched to
+        // This week's height; upright keeps the rows of equal height.
+        XCTAssertFalse(HomeLayout.stackedColumns(width: 669))
+        XCTAssertTrue(HomeLayout.stackedColumns(width: 951))
         // Accessibility text sizes: one column unless the window is very wide.
         XCTAssertFalse(HomeLayout.twoColumns(width: 704, largeText: true))  // iPad mini, upright
         XCTAssertFalse(HomeLayout.twoColumns(width: 912, largeText: true))  // iPad Pro 13-inch, upright

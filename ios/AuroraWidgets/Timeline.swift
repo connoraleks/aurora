@@ -12,6 +12,11 @@ struct SnapshotEntry: TimelineEntry {
     var minutesPerTap = 15
     /// The background picked in Edit Widget (Continue reading, Book and stats).
     var backdrop: WidgetBackdrop = .cover
+    /// Your app theme, read only when the background is "My theme".
+    var theme: WidgetAppTheme?
+
+    /// The accent colors to draw with: your theme's on "My theme", else the app's own.
+    var palette: WidgetPalette { backdrop == .theme ? WidgetPalette(theme: theme) : .standard }
 
     /// The last widget log, while its Undo is still offered.
     var undo: WidgetSnapshot.LastLog? {
@@ -44,9 +49,10 @@ enum WidgetTimes {
             let end = last.at.addingTimeInterval(WidgetActions.undoWindow)
             if end > times[0] { times.append(end) }
         }
+        let theme = backdrop == .theme ? WidgetStore.readTheme() : nil
         let entries = times.sorted().map {
             SnapshotEntry(date: $0, snapshot: snapshot, selectedBookId: selectedBookId, pagesPerTap: pagesPerTap, minutesPerTap: minutesPerTap,
-                          backdrop: backdrop)
+                          backdrop: backdrop, theme: theme)
         }
         return Timeline(entries: entries, policy: .atEnd)
     }
@@ -97,7 +103,7 @@ struct ContinueReadingProvider: AppIntentTimelineProvider {
         let useSample = context.isPreview && (snapshot?.reading.isEmpty ?? true)
         return SnapshotEntry(date: Date(), snapshot: useSample ? .sample : snapshot, selectedBookId: configuration.book?.id,
                              pagesPerTap: configuration.pages.rawValue, minutesPerTap: configuration.minutes.rawValue,
-                             backdrop: configuration.background)
+                             backdrop: configuration.background, theme: configuration.background == .theme ? WidgetStore.readTheme() : nil)
     }
 
     func timeline(for configuration: ContinueReadingIntent, in context: Context) async -> Timeline<SnapshotEntry> {

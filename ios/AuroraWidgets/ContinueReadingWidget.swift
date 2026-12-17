@@ -6,7 +6,8 @@ struct ContinueReadingWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "ContinueReading", intent: ContinueReadingIntent.self, provider: ContinueReadingProvider()) { entry in
             ContinueReadingView(entry: entry)
-                .containerBackground(for: .widget) { BackdropView(backdrop: entry.backdrop, book: entry.book) }
+                .environment(\.widgetPalette, entry.palette)
+                .containerBackground(for: .widget) { BackdropView(backdrop: entry.backdrop, book: entry.book, theme: entry.theme) }
         }
         .configurationDisplayName("Continue reading")
         .description("Your current book, how far along you are, and how long is left.")
