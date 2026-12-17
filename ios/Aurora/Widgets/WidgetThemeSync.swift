@@ -31,7 +31,7 @@ enum WidgetThemeSync {
     static func make(_ theme: PageTheme?) -> WidgetAppTheme? {
         guard let theme, AppTheme.isCustomized(theme) else { return nil }
         let stops = AppTheme.washStops(theme)
-        let wash = stops.map { stops in
+        let wash: [String] = stops.map { stops in
             let strength = washStrength(stops)
             return stops.map { AppTheme.mix(widgetBg, $0, strength) }
         } ?? []
