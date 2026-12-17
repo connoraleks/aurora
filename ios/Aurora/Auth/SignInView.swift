@@ -7,7 +7,17 @@ struct SignInView: View {
     /// Names the club when an invite link opened the app (PendingInviteCard).
     let api: AuroraAPI
     @Environment(AuthModel.self) private var auth
+    @Environment(DeepLinks.self) private var links
     @Environment(\.colorScheme) private var colorScheme
+    /// The club an invite link (opened or pasted) is joining.
+    @State private var invite: AuroraAPI.InvitePreview?
+    /// The clipboard probably holds a link: offer to paste it as an invite.
+    @State private var clipboardHasLink = false
+
+    private var inviteWaiting: Bool {
+        if case .join = links.pending { return true }
+        return false
+    }
 
     private enum Step: Equatable {
         case email
@@ -33,7 +43,13 @@ struct SignInView: View {
                 .padding(.top, 72)
 
                 // An invite link opened the app (or was pasted): which club you're joining.
-                PendingInviteCard(api: api, detail: "Sign in or create an account. Then you'll join.")
+                // Otherwise, installed from an invite page (which copied the link): paste it.
+                // Up here, above the email field, so the keyboard doesn't cover it.
+                if let invite, inviteWaiting {
+                    PendingInviteCard(preview: invite, detail: "Sign in or create an account. Then you'll join.")
+                } else if clipboardHasLink && !inviteWaiting && step == .email {
+                    PasteInviteRow()
+                }
 
                 header
 
@@ -65,6 +81,8 @@ struct SignInView: View {
         .scrollDismissesKeyboard(.interactively)
         .onAppear { focused = true }
         .task { await auth.loadProviders() }
+        .pendingInvitePreview(api: api, preview: $invite)
+        .watchesClipboardForLink($clipboardHasLink)
     }
 
     // MARK: Header
@@ -133,9 +151,6 @@ struct SignInView: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
                 .tint(Theme.ink)
-            // Installed the app from an invite page: that page copied the invite link.
-            PasteInviteRow()
-                .padding(.top, 8)
         }
     }
 
