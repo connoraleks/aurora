@@ -372,10 +372,10 @@ function Portrait({ frame, data }: { frame: Frame; data: PortraitCardData }) {
   const fact = (f: PortraitCardData["facts"][number], first: boolean) => (
     <div
       key={f.label}
-      style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", width: column, marginTop: first ? 0 : frame.tall ? 34 : 26 }}
+      style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", width: column, marginTop: first ? 0 : frame.tall ? 30 : 26 }}
     >
-      <div style={{ display: "flex", fontSize: frame.tall ? 30 : 24, fontWeight: 600, letterSpacing: "0.08em", color: frame.look.mark }}>{f.label.toUpperCase()}</div>
-      <div style={{ display: "flex", marginTop: 4, fontSize: frame.tall ? 42 : 32, lineHeight: 1.25, color: frame.look.ink, textAlign: frame.tall ? "center" : "left" }}>
+      <div style={{ display: "flex", fontSize: frame.tall ? 28 : 24, fontWeight: 600, letterSpacing: "0.08em", color: frame.look.mark }}>{f.label.toUpperCase()}</div>
+      <div style={{ display: "flex", marginTop: 4, fontSize: frame.tall ? 38 : 32, lineHeight: 1.25, color: frame.look.ink, textAlign: frame.tall ? "center" : "left" }}>
         {clip(f.value, 64)}
       </div>
     </div>
@@ -389,7 +389,7 @@ function Portrait({ frame, data }: { frame: Frame; data: PortraitCardData }) {
           style={{
             display: "flex",
             marginTop: frame.tall ? 28 : 18,
-            fontSize: frame.tall ? (long ? 112 : 132) : long ? 88 : 104,
+            fontSize: frame.tall ? (long ? 96 : 124) : long ? 88 : 104,
             fontWeight: 600,
             lineHeight: 1.04,
             letterSpacing: "-0.02em",
@@ -404,9 +404,9 @@ function Portrait({ frame, data }: { frame: Frame; data: PortraitCardData }) {
         <div style={{ display: "flex", marginTop: frame.tall ? 28 : 18, fontSize: frame.tall ? 40 : 32, color: frame.look.soft }}>{portraitCardLine(data)}</div>
       </div>
       {frame.tall ? (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>{data.facts.map((f, i) => fact(f, i === 0))}</div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 48 }}>{data.facts.map((f, i) => fact(f, i === 0))}</div>
       ) : (
-        <div style={{ display: "flex", width: inner }}>
+        <div style={{ display: "flex", width: inner, marginTop: 40 }}>
           <div style={{ display: "flex", flexDirection: "column", width: column }}>{data.facts.slice(0, half).map((f, i) => fact(f, i === 0))}</div>
           <div style={{ display: "flex", width: gap }} />
           <div style={{ display: "flex", flexDirection: "column", width: column }}>{data.facts.slice(half).map((f, i) => fact(f, i === 0))}</div>

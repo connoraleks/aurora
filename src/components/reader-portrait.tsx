@@ -13,7 +13,7 @@ import { shareCardFileName } from "@/domain/share-card";
 
 const eyebrow = "text-page-accent text-xs font-semibold uppercase tracking-wider";
 // Paper, ebook, audiobook shares of one bar: the page's accent, lighter for each smaller share.
-const SHADES = ["opacity-100", "opacity-60", "opacity-30"];
+const SHADES = ["opacity-100", "opacity-65", "opacity-40"];
 
 /**
  * The reader portrait on a profile: a headline and a few lines the app writes from the reading
@@ -45,7 +45,7 @@ export function ReaderPortraitPanel({ portrait, isMe, timeZone }: { portrait: Re
               <dd className="text-sm text-ink">
                 {fact.value}
                 {fact.key === "formats" && shares.length > 1 && (
-                  <span aria-hidden className="mt-1.5 flex h-1.5 w-full max-w-64 gap-0.5 overflow-hidden rounded-full">
+                  <span aria-hidden className="mt-1.5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
                     {shares.map((share, i) => (
                       <span key={share.format} className={`bg-page-accent ${SHADES[i]}`} style={{ flexGrow: Math.max(share.percent, 2), flexBasis: 0 }} />
                     ))}
