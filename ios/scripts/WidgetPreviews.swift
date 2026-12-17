@@ -40,6 +40,10 @@ enum WidgetPreviews {
         }
         // The four backgrounds of Book and stats and Continue reading, side by side.
         try png(BackdropSheet(sizes: Sizes.large, reader: reader), scale: 3).write(to: out.appendingPathComponent("backgrounds.png"))
+        // "My theme" in a few app themes, beside the app's own look.
+        for (name, sizes) in [("large-phone", Sizes.large), ("small-phone", Sizes.small)] {
+            try png(ThemeSheet(sizes: sizes, reader: reader), scale: 3).write(to: out.appendingPathComponent("my-theme-\(name).png"))
+        }
         print("Wrote previews to \(out.path)")
     }
 
@@ -71,9 +75,10 @@ struct HomeWidget: View {
 
     var body: some View {
         BookStatsView(entry: entry, size: family)
+            .environment(\.widgetPalette, entry.palette)
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(BackdropView(backdrop: entry.backdrop, book: entry.book))
+            .background(BackdropView(backdrop: entry.backdrop, book: entry.book, theme: entry.theme))
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
@@ -176,10 +181,42 @@ struct BackdropSheet: View {
 }
 
 extension SnapshotEntry {
-    func with(backdrop: WidgetBackdrop) -> SnapshotEntry {
+    func with(backdrop: WidgetBackdrop, theme: WidgetAppTheme? = nil) -> SnapshotEntry {
         var entry = self
         entry.backdrop = backdrop
+        entry.theme = theme
         return entry
+    }
+}
+
+/// Book and stats on "My theme" with a few app themes: the app's own look (no theme), Night sky,
+/// Sunset, Meadow and a custom pick. Small, medium and large of each.
+struct ThemeSheet: View {
+    let sizes: Sizes
+    let reader: SnapshotEntry
+
+    var body: some View {
+        let themes: [(String, WidgetAppTheme?)] = [("No theme", nil), ("Night sky", .previewNightSky), ("Sunset", .previewSunset),
+                                                   ("Meadow", .previewMeadow), ("Custom", .previewCustom)]
+        HStack(alignment: .top, spacing: 24) {
+            ForEach(themes, id: \.0) { name, theme in
+                let entry = reader.with(backdrop: .theme, theme: theme)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(name.uppercased())
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(1.2)
+                        .foregroundStyle(.white.opacity(0.6))
+                    HomeWidget(entry: entry, family: .systemSmall, size: sizes.small)
+                    HomeWidget(entry: entry, family: .systemMedium, size: sizes.medium)
+                    HomeWidget(entry: entry, family: .systemLarge, size: sizes.large)
+                }
+            }
+        }
+        .padding(32)
+        .background(
+            LinearGradient(colors: [Color(red: 0.2, green: 0.31, blue: 0.42), Color(red: 0.04, green: 0.07, blue: 0.13)],
+                           startPoint: .top, endPoint: .bottom)
+        )
     }
 }
 

@@ -60,6 +60,8 @@ final class AppThemeStore {
 
     private func apply(_ next: PageTheme?) {
         let shown = next.flatMap { AppTheme.isCustomized($0) ? $0 : nil }
+        // The widgets' "My theme" background follows what the app shows (a no-op when unchanged).
+        WidgetThemeSync.store(shown)
         guard shown != theme else { return }
         theme = shown
         let resolved = shown.flatMap(AppTheme.resolveAccent)
