@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import { parsePortrait } from "@/domain/reader-portrait";
 import {
   portraitCardData,
@@ -173,4 +174,18 @@ export async function loadPortraitCard(supabase: SupabaseClient, userId: string,
   const { data, error } = await supabase.rpc("reader_portrait", { p_user: userId, p_tz: timeZone });
   if (error) throw error;
   return portraitCardData(parsePortrait(data));
+}
+
+/**
+ * The reader's own bookplate, to stamp on their picture; null when they haven't made one
+ * (or before that migration is live). Never holds a picture up.
+ */
+export async function loadCardBookplate(supabase: SupabaseClient, userId: string): Promise<Bookplate | null> {
+  try {
+    const { data, error } = await supabase.from("profiles").select("bookplate").eq("id", userId).maybeSingle();
+    if (error) return null;
+    return parseBookplate((data as { bookplate?: unknown } | null)?.bookplate);
+  } catch {
+    return null;
+  }
 }

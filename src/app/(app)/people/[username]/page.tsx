@@ -8,6 +8,7 @@ import { Bookcase } from "@/components/bookcase";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { TrophyCase } from "@/components/trophy-case";
 import { Avatar } from "@/components/ui/avatar";
+import { BookplateMark } from "@/components/bookplate";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { GoalRing } from "@/components/reading-goal";
@@ -197,7 +198,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
       <PageBackdrop space={space} />
       <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <Avatar name={person.display_name} src={person.avatar_url} size="lg" />
+        {/* A bookplate stands in for a missing photo, and sits beside one. */}
+        <div className="flex shrink-0 items-center gap-3">
+          {(person.avatar_url || !page.bookplate) && <Avatar name={person.display_name} src={person.avatar_url} size="lg" />}
+          {page.bookplate && <BookplateMark plate={page.bookplate} size={56} owner={person.display_name} />}
+        </div>
         <div className="flex flex-1 flex-col gap-1">
           <h1 className="font-page text-3xl font-semibold tracking-tight">{person.display_name}</h1>
           <p className="text-sm text-ink-faint">@{person.username}</p>

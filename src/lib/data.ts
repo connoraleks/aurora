@@ -14,6 +14,7 @@ import { withTitleSeries, type MissingBook, type TitleSeries } from "@/domain/se
 import { nameStacks } from "@/lib/stack-names";
 import { parseProfileBookcase, type ProfileBookcase } from "@/domain/profile-bookcase";
 import { parsePortrait, type ReaderPortrait } from "@/domain/reader-portrait";
+import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
 import { collectsProgress } from "@/lib/comics";
@@ -1280,6 +1281,8 @@ export async function clearMyCheers(): Promise<boolean> {
 
 export interface PersonPage {
   person: PersonSummary & { bio: string | null; favorite_genres: string[] };
+  /** Their bookplate, when they made one. */
+  bookplate: Bookplate | null;
   isMe: boolean;
   /** From profile_access(): whether their privacy settings let the viewer see the shelf or send a request. */
   canSeeShelf: boolean;
@@ -1315,11 +1318,11 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const { data: person } = await supabase
-    .from("profiles")
-    .select(`${PERSON}, bio, favorite_genres`)
-    .eq("username", username.toLowerCase())
-    .maybeSingle();
+  const find = (columns: string) => supabase.from("profiles").select(columns).eq("username", username.toLowerCase()).maybeSingle();
+  let found = await find(`${PERSON}, bio, favorite_genres, bookplate`);
+  // Before the bookplate migration is live: the profile as it was.
+  if (found.error?.code === NO_SUCH_COLUMN) found = await find(`${PERSON}, bio, favorite_genres`);
+  const person = found.data as unknown as (PersonSummary & { bio: string | null; favorite_genres: string[]; bookplate?: unknown }) | null;
   if (!person) return null;
 
   const year = new Date().getUTCFullYear();
@@ -1380,7 +1383,8 @@ export async function getPerson(username: string): Promise<PersonPage | null> {
   ]);
   const mine = new Set((myClubs.data ?? []).map((m) => m.club_id));
   return {
-    person: person as PersonPage["person"],
+    person: { id: person.id, username: person.username, display_name: person.display_name, avatar_url: person.avatar_url, bio: person.bio, favorite_genres: person.favorite_genres },
+    bookplate: parseBookplate(person.bookplate),
     isMe: person.id === viewer.id,
     // Falls back to the old rule (friends or clubmates) if the RPC isn't deployed yet.
     canSeeShelf:

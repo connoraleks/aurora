@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isValidTimeZone } from "@/domain/meetings";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
 import { SHARE_CARD_EMPTY, shareCardFileName } from "@/domain/share-card";
-import { loadClubPickCard, loadFinishedCard, loadPortraitCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
+import { loadCardBookplate, loadClubPickCard, loadFinishedCard, loadPortraitCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
 import { renderShareCard, type ShareCardInput } from "@/lib/share-card";
 import { authenticateRequest } from "@/lib/supabase/request";
 
@@ -29,7 +29,8 @@ const Body = z.discriminatedUnion("kind", [
  * plus shape ("square" | "tall") and theme ("night" | "paper").
  *
  * A reading moment drawn as a picture to share, for the website and the iPhone app. The
- * numbers come from the reader's own data, read under RLS; nothing is stored. 422 with a
+ * numbers come from the reader's own data, read under RLS; nothing is stored. The reader's
+ * bookplate, when they made one, is stamped beside the address on their own moments. 422 with a
  * message when there's nothing to draw (a book not finished, no streak, an empty year, a
  * portrait before three books).
  */
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
 
   let card: ShareCardInput | null = null;
   let fileName = "";
+  // Your bookplate stamps your own moments. A club's pick is the club's picture, so it goes without.
+  const plate = input.kind === "club_pick" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
   try {
     if (input.kind === "finished") {
       const data = await loadFinishedCard(auth.supabase, auth.userId, input.bookId);
@@ -71,7 +74,7 @@ export async function POST(request: Request) {
   if (!card) return NextResponse.json({ error: "empty", message: SHARE_CARD_EMPTY[input.kind] }, { status: 422 });
 
   try {
-    const image = await renderShareCard(card, input.shape, input.theme);
+    const image = await renderShareCard(card, input.shape, input.theme, await plate);
     // Read it through, so a drawing failure is answered here instead of as a broken picture.
     const png = await image.arrayBuffer();
     return new Response(png, {

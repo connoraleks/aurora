@@ -21,13 +21,15 @@ import {
   type StreakCardData,
   type YearCardData,
 } from "@/domain/share-card";
+import type { Bookplate } from "@/domain/bookplate";
 import { formatCount } from "@/domain/stats";
 import { CARD_LOOKS, CardBrand, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
 
 /**
  * Draws the reading-moment pictures (src/domain/share-card.ts holds their wording): a finished
  * book, a streak, a club's pick, a year in books and a reader portrait, square or tall, Night
- * or Paper. Each carries bookworms.live and never the reader's name.
+ * or Paper. Each carries bookworms.live and never the reader's name; a reader with a bookplate
+ * has it stamped beside the address.
  */
 
 export type ShareCardInput =
@@ -423,7 +425,7 @@ async function loadCovers(urls: string[], count: number): Promise<string[]> {
 }
 
 /** The picture as a PNG response. */
-export async function renderShareCard(input: ShareCardInput, shape: QuoteCardShape, theme: QuoteCardTheme): Promise<ImageResponse> {
+export async function renderShareCard(input: ShareCardInput, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null = null): Promise<ImageResponse> {
   const size = QUOTE_CARD_SIZES[shape];
   const frame: Frame = { look: CARD_LOOKS[theme], tall: shape === "tall", width: size.width };
   const art =
@@ -470,7 +472,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       >
         {body}
         <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-end" }}>
-          <CardBrand look={frame.look} size={frame.tall ? 34 : 28} />
+          <CardBrand look={frame.look} size={frame.tall ? 34 : 28} plate={plate} />
         </div>
       </div>
     ),

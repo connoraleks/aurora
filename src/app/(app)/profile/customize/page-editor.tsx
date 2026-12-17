@@ -33,7 +33,9 @@ import {
 import type { PagePanels, PromptAnswer } from "@/domain/profile-showcase";
 import { cn } from "@/lib/cn";
 import type { MyPage } from "@/lib/profile-space";
+import type { Bookplate } from "@/domain/bookplate";
 import { savePageAction } from "./actions";
+import { BookplateSection } from "./bookplate-editor";
 import { LibraryPicker, Section } from "./editor-parts";
 import { ArrangeSection, FavoritesSection, FeaturedReviewSection, FeaturedShelfSection, PromptsSection } from "./showcase-editor";
 
@@ -86,7 +88,8 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
-export function PageEditor({ page, username, genres: savedGenres }: { page: MyPage; username: string; genres: string[] }) {
+export function PageEditor({ page, username, name, genres: savedGenres }: { page: MyPage; username: string; name: string; genres: string[] }) {
+  const [bookplate, setBookplate] = useState<Bookplate | null>(page.bookplate);
   const [status, setStatus] = useState(page.status.text);
   const [pinned, setPinned] = useState(page.status.pinned);
   const [theme, setTheme] = useState<PageTheme>(page.theme);
@@ -137,6 +140,7 @@ export function PageEditor({ page, username, genres: savedGenres }: { page: MyPa
           themeBookId: themeBook?.id ?? "",
           themeNote: note,
           topBooks: top.map((b) => b.id),
+          bookplate: page.bookplateReady ? bookplate : undefined,
           showcase: page.showcaseReady
             ? {
                 panelOrder: panels.order,
@@ -177,6 +181,8 @@ export function PageEditor({ page, username, genres: savedGenres }: { page: MyPa
           </span>
         </div>
       </Section>
+
+      {page.bookplateReady && <BookplateSection value={bookplate} name={name} onChange={setBookplate} />}
 
       <Section
         id="theme"

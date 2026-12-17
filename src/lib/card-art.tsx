@@ -2,6 +2,7 @@ import "server-only";
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { bookplateFrame, bookplateLayout, contentTone, motifPath, toneColor, type Bookplate } from "@/domain/bookplate";
 import { quoteCardCoverAllowed, type QuoteCardTheme } from "@/domain/quote-card";
 
 /**
@@ -60,10 +61,76 @@ export const CARD_LOOKS: Record<QuoteCardTheme, CardLook> = {
   },
 };
 
-/** The app's mark and address, on every picture, so whoever sees one knows where it came from. */
-export function CardBrand({ look, size = 28 }: { look: CardLook; size?: number }) {
+/**
+ * A reader's bookplate, as the pages draw it (src/components/bookplate.tsx). The frame and
+ * drawing are one small SVG; the initials are lettered over it in the card's own font.
+ */
+export function CardBookplate({ plate, size }: { plate: Bookplate; size: number }) {
+  const layout = bookplateLayout(plate, size);
+  const content = toneColor(contentTone(plate.frame), plate.ink);
+  const unit = size / 100;
+  const paint = (tone: "paper" | "ink" | undefined) => (tone ? toneColor(tone, plate.ink) : "none");
+  return (
+    <div style={{ display: "flex", position: "relative", width: size, height: size }}>
+      <svg width={size} height={size} viewBox="0 0 100 100" style={{ position: "absolute", left: 0, top: 0 }}>
+        {bookplateFrame(plate.frame, false).map((shape, i) =>
+          shape.kind === "circle" ? (
+            <circle key={i} cx={shape.cx} cy={shape.cy} r={shape.r} fill={paint(shape.fill)} stroke={paint(shape.stroke)} strokeWidth={shape.width ?? 0} />
+          ) : (
+            <rect key={i} x={shape.x} y={shape.y} width={shape.w} height={shape.h} rx={shape.rx} fill={paint(shape.fill)} stroke={paint(shape.stroke)} strokeWidth={shape.width ?? 0} />
+          ),
+        )}
+        {layout.motif && plate.motif && (
+          <path
+            d={motifPath(plate.motif)}
+            transform={`translate(${layout.motif.x} ${layout.motif.y}) scale(${layout.motif.size / 24})`}
+            fill="none"
+            stroke={content}
+            strokeWidth={layout.motif.stroke}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+      </svg>
+      {layout.initials && (
+        <div
+          style={{
+            display: "flex",
+            position: "absolute",
+            left: 0,
+            top: Math.round((layout.initials.y - layout.initials.size) * unit),
+            width: size,
+            height: Math.round(layout.initials.size * 2 * unit),
+            alignItems: "center",
+            justifyContent: "center",
+            // Letter spacing also trails the last letter; the same again in front keeps the word centered.
+            paddingLeft: layout.initials.spacing * unit,
+            fontSize: layout.initials.size * unit,
+            letterSpacing: layout.initials.spacing * unit,
+            lineHeight: 1,
+            fontWeight: 600,
+            color: content,
+          }}
+        >
+          {plate.initials}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The app's mark and address, on every picture, so whoever sees one knows where it came
+ * from. A reader who made a bookplate has it stamped in front: their mark, never their name.
+ */
+export function CardBrand({ look, size = 28, plate }: { look: CardLook; size?: number; plate?: Bookplate | null }) {
   return (
     <div style={{ display: "flex", alignItems: "center", fontSize: size, fontWeight: 600, color: look.soft }}>
+      {plate && (
+        <div style={{ display: "flex", marginRight: Math.round(size * 0.8) }}>
+          <CardBookplate plate={plate} size={Math.round(size * 3)} />
+        </div>
+      )}
       <div
         style={{
           width: size + 2,

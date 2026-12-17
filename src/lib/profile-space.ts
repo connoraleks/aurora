@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { isCustomized } from "@/domain/app-theme";
+import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import { DEFAULT_THEME, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
 import { DEFAULT_PANELS, cleanNames, parsePrompts, resolvePanels, type PagePanels, type PromptAnswer } from "@/domain/profile-showcase";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -18,20 +19,41 @@ export interface GuestbookNote {
   id: string;
   body: string;
   created_at: string;
-  author: { id: string; username: string; display_name: string; avatar_url: string | null } | null;
+  author: { id: string; username: string; display_name: string; avatar_url: string | null; bookplate: Bookplate | null } | null;
 }
+
+/** Postgres's "no such column": what a read of profiles.bookplate gets before that migration is live. */
+const NO_SUCH_COLUMN = "42703";
 
 /** The newest notes on someone's page; RLS leaves out what the viewer may not see. */
 export async function getGuestbook(profileId: string, limit = 30): Promise<GuestbookNote[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("guestbook_entries")
-    .select("id, body, created_at, author:profiles!guestbook_entries_author_id_fkey(id, username, display_name, avatar_url)")
-    .eq("profile_id", profileId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) return [];
-  return (data ?? []) as unknown as GuestbookNote[];
+  const read = (author: string) =>
+    supabase
+      .from("guestbook_entries")
+      .select(`id, body, created_at, author:profiles!guestbook_entries_author_id_fkey(${author})`)
+      .eq("profile_id", profileId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+  let found = await read("id, username, display_name, avatar_url, bookplate");
+  // Before the bookplate migration is live: the notes as they were.
+  if (found.error?.code === NO_SUCH_COLUMN) found = await read("id, username, display_name, avatar_url");
+  if (found.error) return [];
+  type Row = Omit<GuestbookNote, "author"> & { author: (Omit<NonNullable<GuestbookNote["author"]>, "bookplate"> & { bookplate?: unknown }) | null };
+  return ((found.data ?? []) as unknown as Row[]).map((n) => ({ ...n, author: n.author && { ...n.author, bookplate: parseBookplate(n.author.bookplate) } }));
+}
+
+/**
+ * Your own bookplate, for the editor and your share pictures. `ready` is false until the
+ * migration is live, so the editor can leave the section out.
+ */
+export async function getMyBookplate(): Promise<{ bookplate: Bookplate | null; ready: boolean }> {
+  const viewer = await getViewer();
+  if (!viewer) return { bookplate: null, ready: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("profiles").select("bookplate").eq("id", viewer.id).maybeSingle();
+  if (error) return { bookplate: null, ready: false };
+  return { bookplate: parseBookplate((data as { bookplate?: unknown } | null)?.bookplate), ready: true };
 }
 
 const THEME_COLUMNS = "backdrop, accent, heading_font, accent_color, backdrop_color, app_wide";
@@ -64,6 +86,10 @@ export interface MyPage {
   topBooks: SpaceBook[];
   /** Books in your library to pick from, most recently touched first. */
   library: SpaceBook[];
+  /** Your bookplate, or null when you haven't made one. */
+  bookplate: Bookplate | null;
+  /** False until the bookplate migration is live: the editor leaves that section out. */
+  bookplateReady: boolean;
   /** False until the showcase migration is live: the editor leaves those sections out. */
   showcaseReady: boolean;
   panels: PagePanels;
@@ -87,7 +113,7 @@ export async function getMyPage(): Promise<MyPage | null> {
   if (!viewer) return null;
   const supabase = await createClient();
   const readPage = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
-  const [withShowcase, top, library, shelves] = await Promise.all([
+  const [withShowcase, top, library, shelves, plate] = await Promise.all([
     readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}`),
     supabase.from("top_books").select("position, book:books(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
     supabase
@@ -97,6 +123,7 @@ export async function getMyPage(): Promise<MyPage | null> {
       .order("updated_at", { ascending: false })
       .limit(1000),
     supabase.from("collections").select("id, name, books:collection_books(count)").eq("user_id", viewer.id).order("position").order("created_at"),
+    getMyBookplate(),
   ]);
   // Before the showcase migration is live those columns don't exist: read the page as before.
   const showcaseReady = !withShowcase.error;
@@ -151,6 +178,8 @@ export async function getMyPage(): Promise<MyPage | null> {
       .filter((b): b is SpaceBook => !!b)
       .map((b) => ({ ...b, cover_url: own.get(b.id) ?? b.cover_url })),
     library: books,
+    bookplate: plate.bookplate,
+    bookplateReady: plate.ready,
     showcaseReady,
     panels: p ? resolvePanels(p.panel_order, p.panels_hidden) : DEFAULT_PANELS,
     favoriteAuthors: cleanNames(p?.favorite_authors ?? []),
