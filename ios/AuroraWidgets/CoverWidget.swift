@@ -121,16 +121,21 @@ struct CoverWidgetView: View {
     /// rather than on a panel. Widgets can't blur what's behind them, so the wash draws the same
     /// art, blurred ahead of time (a SwiftUI blur in a widget comes out blocky), lined up exactly
     /// with the art behind.
+    ///
+    /// On My theme the frost loses nearly all its colour and your theme's colours cover it more
+    /// thickly, so a bright cover (neon green, say) can't drown the theme out; the art above the
+    /// panel stays as it is.
     private func panel(_ book: WidgetSnapshot.Book, tile: CGSize, @ViewBuilder _ content: () -> some View) -> some View {
-        content()
+        let themed = Self.themeWash(entry) != nil
+        return content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
                     if showsBackground {
                         Color.clear
-                            .overlay(alignment: .bottom) { frosted(book, tile: tile) }
+                            .overlay(alignment: .bottom) { frosted(book, tile: tile).saturation(themed ? 0.08 : 1) }
                             .clipped()
-                        washLayer(book).opacity(0.72)
+                        washLayer(book).opacity(themed ? 0.86 : 0.72)
                     }
                     LinearGradient(colors: [.clear, .black.opacity(showsBackground ? 0.32 : 0.2)], startPoint: .top, endPoint: .bottom)
                 }
@@ -307,8 +312,8 @@ struct CoverWidgetView: View {
                 .fixedSize()
                 .padding(.horizontal, compact ? 11 : 14)
                 .frame(height: compact ? 30 : 32)
-                .background(Capsule().fill(Color.white.opacity(0.12)))
-                .overlay(Capsule().strokeBorder(WidgetTheme.ink.opacity(0.55), lineWidth: 1))
+                .background(Capsule().fill(palette.isThemed ? palette.accent.opacity(0.2) : Color.white.opacity(0.12)))
+                .overlay(Capsule().strokeBorder(palette.isThemed ? palette.accent.opacity(0.8) : WidgetTheme.ink.opacity(0.55), lineWidth: 1))
                 .widgetAccentable()
         }
         .accessibilityLabel("Continue \(book.title), \(book.percentText) read")

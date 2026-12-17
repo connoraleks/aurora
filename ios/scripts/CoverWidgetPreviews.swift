@@ -90,16 +90,19 @@ private struct CoverStatesSheet: View {
 private struct CoverThemeSheet: View {
     var body: some View {
         let ember = SnapshotEntry(date: Date(), snapshot: CoverSamples.ember)
+        let neon = SnapshotEntry(date: Date(), snapshot: CoverSamples.neon)
         let themes: [(String, WidgetAppTheme?)] = [("Cover colors", nil), ("Night sky", .previewNightSky), ("Sunset", .previewSunset),
                                                    ("Meadow", .previewMeadow), ("Custom", .previewCustom)]
         HStack(alignment: .top, spacing: 30) {
             ForEach(themes, id: \.0) { name, theme in
                 let entry = ember.with(backdrop: theme == nil ? .cover : .theme, theme: theme)
+                let loud = neon.with(backdrop: theme == nil ? .cover : .theme, theme: theme)
                 labelled(name) {
                     VStack(alignment: .leading, spacing: 24) {
                         CoverTile(entry: entry, family: .systemLarge, size: CoverPreviews.tall)
-                        CoverTile(entry: entry, family: .systemMedium, size: Sizes.large.medium)
-                        CoverTile(entry: entry, family: .systemSmall, size: Sizes.large.small)
+                        CoverTile(entry: loud, family: .systemLarge, size: CoverPreviews.tall)
+                        CoverTile(entry: loud, family: .systemMedium, size: Sizes.large.medium)
+                        CoverTile(entry: loud, family: .systemSmall, size: Sizes.large.small)
                     }
                 }
             }
@@ -138,6 +141,10 @@ struct PaintedCover: View {
         PaintedCover(file: "lighthouse.png", title: "THE LONG QUIET",
                      sky: [Color(red: 0.08, green: 0.06, blue: 0.18), Color(red: 0.29, green: 0.23, blue: 0.54), Color(red: 0.6, green: 0.49, blue: 0.79)],
                      ground: Color(red: 0.1, green: 0.07, blue: 0.22)),
+        // A loud neon cover, the hardest case for My theme's panel.
+        PaintedCover(file: "neon.png", title: "NEON PARADE",
+                     sky: [Color(red: 0.02, green: 0.05, blue: 0.02), Color(red: 0.25, green: 0.95, blue: 0.2), Color(red: 0.85, green: 1, blue: 0.3)],
+                     ground: Color(red: 0.03, green: 0.2, blue: 0.05)),
         PaintedCover(file: "sea.png", title: "SALTWATER HYMNS",
                      sky: [Color(red: 0.07, green: 0.23, blue: 0.27), Color(red: 0.18, green: 0.49, blue: 0.52), Color(red: 0.91, green: 0.6, blue: 0.36)],
                      ground: Color(red: 0.04, green: 0.17, blue: 0.2)),
@@ -219,6 +226,13 @@ enum CoverSamples {
         spineTint: "#C2401C", series: "Book 2 · The Ashfall Cycle",
         chapters: chapters(["Prologue", "The Salt Gate", "Cinders", "A Crown of Hours", "Night Market", "The Long Stair", "The Glass Road",
                             "Ashfall", "Kindling", "The Keep", "Embers", "Smoke", "The Crown", "Epilogue", "Afterword", "Notes", "Glossary", "Map", "Thanks", "About"])
+    ))
+
+    /// A neon green cover (like The Butcher's Masquerade's).
+    static let neon = snapshot(.init(
+        id: UUID(), bookId: UUID(), title: "Neon Parade", authors: ["J. Kade"], percent: 74,
+        remaining: "3h 20m left", finishText: nil, coverFile: "neon.png", format: "physical", totalPages: 700, pageCount: 700,
+        spineTint: "#3FE23A", series: "Book 5 · The Crawl"
     ))
 
     /// No series, no chapter list: the author above, the page below.

@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { MIN_PASSWORD_LENGTH } from "./limits";
 
-/** Matches `auth.minimum_password_length` in supabase/config.jsonc. bcrypt ignores bytes past 72. */
-export const MIN_PASSWORD_LENGTH = 8;
+// Client components import it from ./limits, which has no zod.
+export { MIN_PASSWORD_LENGTH };
 
 export const emailSchema = z.email("Enter a valid email address.");
 
