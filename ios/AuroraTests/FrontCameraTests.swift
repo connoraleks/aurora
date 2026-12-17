@@ -1,3 +1,4 @@
+import ReaderKit
 import UIKit
 import XCTest
 @testable import Aurora
@@ -134,5 +135,22 @@ final class FrontCameraTests: XCTestCase {
         // A book that doesn't name its chapters.
         XCTAssertEqual(RunningTitle.text(book: "The Lamp", chapter: nil, opensChapter: false), "The Lamp")
         XCTAssertEqual(RunningTitle.text(book: " The Lamp ", chapter: "  ", opensChapter: false), "The Lamp")
+    }
+
+    /// The page number and the running title are small text, so their faded ink still has to
+    /// read at 4.5:1 on every page colour, and stays quieter than the text itself.
+    func testMarginInkIsReadableOnEveryTheme() {
+        for theme in [ReaderTheme.paper, .sepia, .night] {
+            let ink = theme.marginInk
+            XCTAssertGreaterThanOrEqual(ReaderTheme.contrast(ink, theme.background), 4.5)
+            XCTAssertLessThan(
+                ReaderTheme.contrast(ink, theme.background),
+                ReaderTheme.contrast(theme.text, theme.background)
+            )
+        }
+        XCTAssertEqual(ReaderTheme.contrast(RGBA(hex: 0x000000), RGBA(hex: 0xFFFFFF)), 21, accuracy: 0.01)
+        // Text that is itself too faint to fade is left alone.
+        let faint = ReaderTheme(text: RGBA(hex: 0x888888), background: RGBA(hex: 0xFFFFFF), link: RGBA(hex: 0x1F5FBF), isDark: false)
+        XCTAssertEqual(faint.marginInk, faint.text)
     }
 }

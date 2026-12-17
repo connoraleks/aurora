@@ -86,7 +86,7 @@ final class PageViewController: UIViewController {
         // "3 of 12" alone doesn't say of what.
         footerLabel.accessibilityLabel = footer.isEmpty ? nil : "Page \(footer) in this chapter"
         footerLabel.font = .preferredFont(forTextStyle: .caption2)
-        footerLabel.textColor = theme.text.mixed(with: theme.background, amount: 0.5).platformColor
+        footerLabel.textColor = theme.marginInk.platformColor
         footerLabel.textAlignment = .center
         root.addSubview(footerLabel)
 
@@ -641,5 +641,30 @@ struct PickedWord: Equatable {
         sentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
         if sentence.count > 400 { sentence = String(sentence.prefix(400)) + "…" }
         return (word, range, sentence)
+    }
+}
+
+extension ReaderTheme {
+    /// The quiet ink of the page number and the running title: the text colour faded towards
+    /// the page, half way at most, and less wherever half way would read below 4.5:1 (it did
+    /// on every theme: 4.4 on Night, 3.3 on Paper, 2.4 on Sepia).
+    var marginInk: RGBA {
+        for step in stride(from: 10, through: 1, by: -1) {
+            let ink = text.mixed(with: background, amount: Double(step) / 20)
+            if Self.contrast(ink, background) >= 4.5 { return ink }
+        }
+        return text
+    }
+
+    /// WCAG contrast ratio of two opaque colours, 1 (the same) to 21 (black on white).
+    static func contrast(_ a: RGBA, _ b: RGBA) -> Double {
+        func channel(_ value: Double) -> Double {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        func luminance(_ colour: RGBA) -> Double {
+            0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b)
+        }
+        let (first, second) = (luminance(a), luminance(b))
+        return (max(first, second) + 0.05) / (min(first, second) + 0.05)
     }
 }
