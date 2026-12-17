@@ -13,6 +13,8 @@ struct WelcomeView: View {
     @State private var loaded = false
     @State private var isSaving = false
     @State private var error: String?
+    /// The club a waiting invite link is joining (the join sheet opens after this screen).
+    @State private var invite: AuroraAPI.InvitePreview?
     @FocusState private var focus: Field?
 
     private enum Field { case name, username }
@@ -30,6 +32,10 @@ struct WelcomeView: View {
                 Text("Make it yours").font(Theme.display(34)).foregroundStyle(Theme.ink)
                 Text("This is how your friends and clubs will see you, and how they find you.")
                     .foregroundStyle(Theme.inkMuted)
+                // Came from an invite link: the club's join screen opens right after this.
+                if let invite {
+                    PendingInviteCard(preview: invite, detail: "Next you'll see the club and join.")
+                }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Your name").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
@@ -79,6 +85,7 @@ struct WelcomeView: View {
         }
         .ambientBackground()
         .usageScreen("Welcome")
+        .pendingInvitePreview(api: api, preview: $invite)
         .scrollDismissesKeyboard(.interactively)
         .task { await load() }
     }
