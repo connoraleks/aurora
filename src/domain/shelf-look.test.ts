@@ -12,10 +12,13 @@ import {
   SHELF_LABELS,
   SHELF_MATERIALS,
   SHELF_STYLES,
+  KEEPSAKE_WIDTH,
   cleanKeepsakes,
   earnedKeepsakes,
   keepsakeGoal,
+  keepsakeHeight,
   keepsakeSpots,
+  keepsakeStand,
   keepsakeStampName,
   parseShelfLook,
   shelfLookToStore,
@@ -82,6 +85,23 @@ describe("keepsakes", () => {
     expect(keepsakeSpots(2, [])).toEqual([[], []]);
   });
 
+  it("make a row of their own as tall as its tallest", () => {
+    expect(keepsakeHeight("tome")).toBe(0.5);
+    expect(keepsakeHeight("plant")).toBeCloseTo(56 / 48, 5);
+    for (const k of KEEPSAKES) {
+      expect(keepsakeHeight(k), k).toBeGreaterThanOrEqual(0.5);
+      expect(keepsakeHeight(k), k).toBeLessThanOrEqual(1.5);
+    }
+    expect(KEEPSAKE_WIDTH).toBe(0.82);
+    // The same numbers as ShelfLookTests on iPhone.
+    expect(keepsakeStand(["tome"])).toBe(0.5);
+    expect(keepsakeStand(["cat"])).toBe(0.5);
+    expect(keepsakeStand(["mug"])).toBe(0.67);
+    expect(keepsakeStand(["plant"])).toBe(1.02);
+    expect(keepsakeStand(["cat", "plant", "mug"])).toBe(1.02);
+    expect(keepsakeStand([])).toBe(0.5);
+  });
+
   it("are saved only when earned", () => {
     expect(shelfLookToStore({ shelf: "oak", keepsakes: ["plant", "cat"] }, ["on_a_roll", "regular"])).toEqual({
       bookcase_shelf: "oak",
@@ -142,7 +162,7 @@ describe("keepsakes", () => {
       return `Tint("#${hex}", ${rgba[4]})`;
     };
     for (const style of SHELF_STYLES) {
-      expect(block("label"), style).toContain(`: "${SHELF_LABELS[style]}"`);
+      expect(swift, style).toContain(`case .${style === "none" ? "plain" : style}: "${SHELF_LABELS[style]}"`);
       if (style === "none") continue;
       const m = SHELF_MATERIALS[style];
       expect(swift, style).toContain(`case .${style}: Material(top: ${tint(m.top)}, faceFrom: ${tint(m.faceFrom)}, faceTo: ${tint(m.faceTo)}, edge: ${tint(m.edge)})`);

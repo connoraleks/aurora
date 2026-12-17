@@ -47,7 +47,7 @@ import { GenreCatchUp } from "@/components/genre-catch-up";
 import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
 import { needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
-import { keepsakeSpots, type ShelfLook } from "@/domain/shelf-look";
+import { keepsakeSpots, keepsakeStand, type ShelfLook } from "@/domain/shelf-look";
 import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
@@ -511,8 +511,10 @@ export function Bookcase({
                       <MissingTile book={m} />
                     </li>
                   ))}
-                  {keepsakesOf.get(section.key)?.map((k) => (
-                    <li key={`keepsake-${k}`} className="keepsake-li">
+                  {keepsakesOf.get(section.key)?.map((k, i, all) => (
+                    // In a row of keepsakes alone, the row is as tall as its tallest: each says
+                    // how tall it and the ones after it are (the row's first decides).
+                    <li key={`keepsake-${k}`} className="keepsake-li" style={{ "--keepsake-shape": `1 / ${keepsakeStand(all.slice(i))}` } as React.CSSProperties}>
                       {plank}
                       <KeepsakeTile keepsake={k} />
                     </li>

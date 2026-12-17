@@ -693,38 +693,40 @@
 /*
  * Keepsakes stand after a section's books, the size of a cover. When one starts a row, that
  * row and any after it hold keepsakes alone, so they stand in a shorter space (--stand-shape)
- * instead of leaving a cover's height empty above them.
+ * instead of leaving a cover's height empty above them: as tall as the row's tallest keepsake
+ * (--keepsake-shape, set on each keepsake from itself and the ones after it, so the row's
+ * first is the tallest). The shorter ones stand on the row's bottom edge with it.
  */
 .cover-shelf > .keepsake-li > .shelf-stand { aspect-ratio: var(--stand-shape, 2 / 3); }
 .shelved > li:nth-child(3n + 1) > .shelf-plank { display: block; }
 .cover-shelf > .keepsake-li:nth-child(3n + 1),
-.cover-shelf > .keepsake-li:nth-child(3n + 1) ~ li { --stand-shape: 1 / 1; }
+.cover-shelf > .keepsake-li:nth-child(3n + 1) ~ li { --stand-shape: var(--keepsake-shape, 1 / 1); align-self: end; }
 @media (min-width: 40rem) {
   .shelved { --shelf-cols: 4; }
   .shelved > li:nth-child(n) > .shelf-plank { display: none; }
   .shelved > li:nth-child(4n + 1) > .shelf-plank { display: block; }
   .cover-shelf > .keepsake-li:nth-child(n),
-  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; }
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; align-self: auto; }
   .cover-shelf > .keepsake-li:nth-child(4n + 1),
-  .cover-shelf > .keepsake-li:nth-child(4n + 1) ~ li { --stand-shape: 1 / 1; }
+  .cover-shelf > .keepsake-li:nth-child(4n + 1) ~ li { --stand-shape: var(--keepsake-shape, 1 / 1); align-self: end; }
 }
 @media (min-width: 48rem) {
   .shelved { --shelf-cols: 5; }
   .shelved > li:nth-child(n) > .shelf-plank { display: none; }
   .shelved > li:nth-child(5n + 1) > .shelf-plank { display: block; }
   .cover-shelf > .keepsake-li:nth-child(n),
-  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; }
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; align-self: auto; }
   .cover-shelf > .keepsake-li:nth-child(5n + 1),
-  .cover-shelf > .keepsake-li:nth-child(5n + 1) ~ li { --stand-shape: 1 / 1; }
+  .cover-shelf > .keepsake-li:nth-child(5n + 1) ~ li { --stand-shape: var(--keepsake-shape, 1 / 1); align-self: end; }
 }
 @media (min-width: 64rem) {
   .shelved { --shelf-cols: 6; }
   .shelved > li:nth-child(n) > .shelf-plank { display: none; }
   .shelved > li:nth-child(6n + 1) > .shelf-plank { display: block; }
   .cover-shelf > .keepsake-li:nth-child(n),
-  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; }
+  .cover-shelf > .keepsake-li:nth-child(n) ~ li { --stand-shape: 2 / 3; align-self: auto; }
   .cover-shelf > .keepsake-li:nth-child(6n + 1),
-  .cover-shelf > .keepsake-li:nth-child(6n + 1) ~ li { --stand-shape: 1 / 1; }
+  .cover-shelf > .keepsake-li:nth-child(6n + 1) ~ li { --stand-shape: var(--keepsake-shape, 1 / 1); align-self: end; }
 }
 .shelf-plank > span,
 .shelf-sample-board {

@@ -10,6 +10,7 @@
  */
 
 import { ACHIEVEMENTS } from "./achievements";
+import { KEEPSAKE_ART, KEEPSAKE_BOX } from "./keepsake-art";
 
 export const SHELF_STYLES = ["none", "oak", "walnut", "white", "glass"] as const;
 export type ShelfStyle = (typeof SHELF_STYLES)[number];
@@ -124,6 +125,36 @@ export function keepsakeSpots(sections: number, keepsakes: readonly Keepsake[]):
   if (spots.length === 0) return spots;
   keepsakes.forEach((k, i) => spots[i % spots.length].push(k));
   return spots;
+}
+
+/** How wide a keepsake stands in a cover's space: a little narrower than a cover. */
+export const KEEPSAKE_WIDTH = 0.82;
+
+/**
+ * How tall a keepsake's drawing is, in widths of the drawing: from the highest point of its
+ * paths (control points and half a stroke included) down to the board. A tome is 0.5, a
+ * plant about 1.17.
+ */
+export function keepsakeHeight(keepsake: Keepsake): number {
+  let top: number = KEEPSAKE_BOX.height;
+  for (const layer of KEEPSAKE_ART[keepsake]) {
+    const reach = layer.stroke ? (layer.width ?? 0) / 2 : 0;
+    const numbers = [...layer.d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+    numbers.forEach((n, i) => {
+      if (i % 2 === 1) top = Math.min(top, n - reach);
+    });
+  }
+  return (KEEPSAKE_BOX.height - top) / KEEPSAKE_BOX.width;
+}
+
+/**
+ * How tall a row that holds only keepsakes is, in tile widths: as tall as the tallest of
+ * them with a little room above, never less than half a tile nor more than a cover (1.5).
+ * A row with covers in it keeps a cover's height.
+ */
+export function keepsakeStand(keepsakes: readonly Keepsake[]): number {
+  const tallest = Math.max(0, ...keepsakes.map(keepsakeHeight));
+  return Math.round(Math.min(1.5, Math.max(0.5, tallest * KEEPSAKE_WIDTH + 0.06)) * 100) / 100;
 }
 
 /** The editor's choice as the user_settings columns, or an error message. */

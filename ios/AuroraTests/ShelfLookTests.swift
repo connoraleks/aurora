@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Aurora
 
@@ -91,6 +92,32 @@ final class ShelfLookTests: XCTestCase {
         XCTAssertFalse(ShelfLook.standsAlone(index: 6, firstKeepsake: 6, columns: 0))
         // No books at all: every keepsake stands alone.
         XCTAssertTrue(ShelfLook.standsAlone(index: 0, firstKeepsake: 0, columns: 4))
+    }
+
+    func testARowOfKeepsakesAloneIsAsTallAsItsTallest() {
+        XCTAssertEqual(Keepsake.tome.height, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(Keepsake.plant.height, 56.0 / 48.0, accuracy: 0.0001)
+        for keepsake in Keepsake.allCases {
+            XCTAssertGreaterThanOrEqual(keepsake.height, 0.5, keepsake.rawValue)
+            XCTAssertLessThanOrEqual(keepsake.height, 1.5, keepsake.rawValue)
+        }
+        // The same numbers as src/domain/shelf-look.test.ts.
+        XCTAssertEqual(ShelfLook.rowStand([.tome]), 0.5)
+        XCTAssertEqual(ShelfLook.rowStand([.cat]), 0.5)
+        XCTAssertEqual(ShelfLook.rowStand([.mug]), 0.67)
+        XCTAssertEqual(ShelfLook.rowStand([.plant]), 1.02)
+        XCTAssertEqual(ShelfLook.rowStand([.cat, .plant, .mug]), 1.02)
+        XCTAssertEqual(ShelfLook.rowStand([]), 0.5)
+
+        // Three columns, five books, then a plant and a cat: the plant shares the covers' row
+        // (a cover's height), the cat starts a row of its own, as tall as a cat.
+        XCTAssertEqual(ShelfLook.stand(index: 5, firstKeepsake: 5, keepsakes: [.plant, .cat], columns: 3), 1.5)
+        XCTAssertEqual(ShelfLook.stand(index: 6, firstKeepsake: 5, keepsakes: [.plant, .cat], columns: 3), 0.5)
+        // Six books, then a cat and a plant in one row of their own: both as tall as the plant.
+        XCTAssertEqual(ShelfLook.stand(index: 6, firstKeepsake: 6, keepsakes: [.cat, .plant], columns: 3), 1.02)
+        XCTAssertEqual(ShelfLook.stand(index: 7, firstKeepsake: 6, keepsakes: [.cat, .plant], columns: 3), 1.02)
+        // Before the grid is measured: a cover's height.
+        XCTAssertEqual(ShelfLook.stand(index: 6, firstKeepsake: 6, keepsakes: [.cat], columns: 0), 1.5)
     }
 
     func testRemembersTheLookAsOneLine() {

@@ -61,6 +61,25 @@ enum Keepsake: String, CaseIterable, Identifiable {
 
     /// The drawing's layers, in its 48 by 72 box.
     var art: [KeepsakeArt.Layer] { KeepsakeArt.layers[rawValue] ?? [] }
+
+    /// How tall the drawing is, in widths of the drawing: from the highest point of its paths
+    /// (control points and half a stroke included) down to the board. A tome is 0.5, a plant
+    /// about 1.17. The same as keepsakeHeight in src/domain/shelf-look.ts.
+    var height: Double {
+        var top = KeepsakeArt.boxHeight
+        for layer in art {
+            let reach = layer.stroke == nil ? 0 : (layer.width ?? 0) / 2
+            for step in BookplateRules.steps(layer.d) {
+                let points: [CGPoint] = switch step {
+                case .move(let p), .line(let p): [p]
+                case .curve(let to, let c1, let c2): [to, c1, c2]
+                case .close: []
+                }
+                for p in points { top = min(top, Double(p.y) - reach) }
+            }
+        }
+        return (KeepsakeArt.boxHeight - top) / KeepsakeArt.boxWidth
+    }
 }
 
 /// Shelf look and keepsakes: the boards your bookcase stands on (oak, walnut, white or glass;
@@ -123,6 +142,8 @@ struct ShelfLook: Equatable {
     var keepsakes: [Keepsake] = []
 
     static let maxKeepsakes = 6
+    /// How wide a keepsake stands in a cover's space: a little narrower than a cover.
+    static let keepsakeWidth = 0.82
     /// How thick a board is drawn, in points, and the lit line along its top.
     static let boardHeight: CGFloat = 11
     static let boardTop: CGFloat = 2
@@ -183,6 +204,23 @@ struct ShelfLook: Equatable {
             return "\(locked.name) comes with the \(locked.stampName) stamp. Earn it first."
         }
         return nil
+    }
+
+    /// How tall a row that holds only keepsakes is, in tile widths: as tall as the tallest of
+    /// them with a little room above, never less than half a tile nor more than a cover (1.5).
+    static func rowStand(_ keepsakes: [Keepsake]) -> Double {
+        let tallest = keepsakes.map(\.height).max() ?? 0
+        return (min(1.5, max(0.5, tallest * keepsakeWidth + 0.06)) * 100).rounded() / 100
+    }
+
+    /// How tall the space of a keepsake's tile is, in tile widths. `index` counts every tile of
+    /// the section, `firstKeepsake` is the index of its first keepsake tile and `keepsakes` are
+    /// the section's. In a row with covers it is a cover's 1.5; in a row of keepsakes alone it
+    /// is that row's `rowStand`, the same for every tile of the row.
+    static func stand(index: Int, firstKeepsake: Int, keepsakes: [Keepsake], columns: Int) -> Double {
+        guard standsAlone(index: index, firstKeepsake: firstKeepsake, columns: columns) else { return 1.5 }
+        let row = index / columns
+        return rowStand(keepsakes.enumerated().filter { (firstKeepsake + $0.offset) / columns == row }.map(\.element))
     }
 
     /// In a cover grid `columns` wide, whether the tile at `index` (counting every tile of the

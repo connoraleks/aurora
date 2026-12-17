@@ -272,7 +272,7 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     .shelfTile()
             }
             ForEach(Array(standing.enumerated()), id: \.element) { offset, keepsake in
-                KeepsakeTile(keepsake: keepsake, index: firstKeepsake + offset, firstKeepsake: firstKeepsake, plain: material == nil)
+                KeepsakeTile(keepsake: keepsake, index: firstKeepsake + offset, firstKeepsake: firstKeepsake, all: standing, plain: material == nil)
             }
         }
         CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, board: material) { tiles }

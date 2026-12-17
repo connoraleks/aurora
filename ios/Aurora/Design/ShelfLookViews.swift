@@ -178,19 +178,22 @@ struct ShelfBoards: View {
 
 /// A keepsake standing among the books of a cover grid. It takes a cover's space in a row
 /// with covers, and a shorter one in a row of keepsakes alone (the section's last rows, when
-/// a keepsake starts one), so no cover's height is left empty above it.
+/// a keepsake starts one): as tall as that row's tallest keepsake, so no cover's height is
+/// left empty above it.
 struct KeepsakeTile: View {
     let keepsake: Keepsake
     /// Its place among the section's tiles, and the place of the section's first keepsake.
     let index: Int
     let firstKeepsake: Int
+    /// Every keepsake of the section, in order (this one among them).
+    let all: [Keepsake]
     /// No boards: a soft shadow under it instead, like a cover's.
     var plain = false
     @Environment(\.shelfGap) private var gap
     @Environment(\.coverGridColumns) private var columns
 
     /// How tall its space is, as a share of its width.
-    private var stand: CGFloat { ShelfLook.standsAlone(index: index, firstKeepsake: firstKeepsake, columns: columns) ? 1 : 1.5 }
+    private var stand: CGFloat { CGFloat(ShelfLook.stand(index: index, firstKeepsake: firstKeepsake, keepsakes: all, columns: columns)) }
 
     var body: some View {
         Color.clear
@@ -199,10 +202,10 @@ struct KeepsakeTile: View {
                 // The drawing is a little narrower than a cover and stands on the bottom edge.
                 // Its box is as tall as a cover's, so in a short row its empty top reaches above the tile.
                 GeometryReader { proxy in
-                    let width = proxy.size.width * 0.82
+                    let width = proxy.size.width * CGFloat(ShelfLook.keepsakeWidth)
                     ZStack(alignment: .bottom) {
                         if plain {
-                            Ellipse().fill(.black.opacity(0.3)).frame(width: width * 0.8, height: 8).blur(radius: 5).offset(y: 3)
+                            Ellipse().fill(.black.opacity(0.45)).frame(width: width * 0.8, height: 8).blur(radius: 5).offset(y: 3)
                         }
                         KeepsakeView(keepsake: keepsake, decorative: true).frame(width: width, height: width * 1.5)
                     }
