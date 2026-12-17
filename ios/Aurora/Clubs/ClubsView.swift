@@ -291,6 +291,8 @@ struct JoinClubSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
     @State private var preview: AuroraAPI.InvitePreview?
+    /// You're in the club already (an old link, or one tapped twice): open it instead.
+    @State private var alreadyMember = false
     @State private var checked = false
     @State private var joining = false
     @State private var error: String?
@@ -302,25 +304,42 @@ struct JoinClubSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Paste the invite link, or type the code.").foregroundStyle(Theme.inkMuted)
-                    TextField("XXXXX-XXXXX", text: $input)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .font(.title3.monospaced())
-                        .glassField()
+                    HStack(spacing: 10) {
+                        TextField("XXXXX-XXXXX", text: $input)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .font(.title3.monospaced())
+                            .glassField()
+                        // One tap, no "Allow Paste" prompt: the system button reads the clipboard.
+                        PasteButton(payloadType: String.self) { strings in
+                            Task { @MainActor in input = strings.first ?? "" }
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonBorderShape(.capsule)
+                        .tint(Theme.accent)
+                        .accessibilityLabel("Paste invite")
+                    }
                     if let preview {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("You're invited to join").font(.footnote).foregroundStyle(Theme.inkMuted)
+                            Text(alreadyMember ? "You're already in" : "You're invited to join").font(.footnote).foregroundStyle(Theme.inkMuted)
                             Text(preview.clubName).font(Theme.display(26)).foregroundStyle(Theme.ink)
-                            Text("\(preview.memberCount) \(preview.memberCount == 1 ? "member" : "members")\(preview.role == .admin ? " · you'll join as an admin" : "")")
-                                .font(.footnote).foregroundStyle(Theme.inkMuted)
+                            if !alreadyMember {
+                                Text("\(preview.memberCount) \(preview.memberCount == 1 ? "member" : "members")\(preview.role == .admin ? " · you'll join as an admin" : "")")
+                                    .font(.footnote).foregroundStyle(Theme.inkMuted)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .glassPanel()
-                        Button(joining ? "Joining…" : "Join club") { join() }
-                            .buttonStyle(.pillWide)
-                            .disabled(joining)
+                        if alreadyMember {
+                            Button("Open club") { open(preview.clubId) }
+                                .buttonStyle(.pillWide)
+                        } else {
+                            Button(joining ? "Joining…" : "Join club") { join() }
+                                .buttonStyle(.pillWide)
+                                .disabled(joining)
+                        }
                     } else if checked && code.count == 10 {
-                        Text("This invite doesn't work. It may have expired, been revoked or used up. Ask whoever sent it for a new one.")
+                        Text("This invite doesn't work. It may have expired, been revoked or used up. Ask whoever sent it for a new link.")
                             .font(.footnote).foregroundStyle(Theme.danger)
                     }
                     if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
@@ -338,11 +357,21 @@ struct JoinClubSheet: View {
         .sheetClose("Cancel")
     }
 
+    private func open(_ id: UUID) {
+        dismiss()
+        Task { await onJoined(id) }
+    }
+
     private func check() async {
         preview = nil
+        alreadyMember = false
         checked = false
         guard code.count == 10 else { return }
-        preview = try? await api.previewInvite(code: code)
+        let found = try? await api.previewInvite(code: code)
+        if let found, let clubs = try? await api.myClubs() {
+            alreadyMember = clubs.contains { $0.id == found.clubId }
+        }
+        preview = found
         checked = true
     }
 

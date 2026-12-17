@@ -1,0 +1,49 @@
+import { describe, expect, it, vi } from "vitest";
+import { QUOTE_CARD_SHAPES, QUOTE_CARD_SIZES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
+import type { ShareCardInput } from "./share-card";
+
+vi.mock("server-only", () => ({}));
+const { renderShareCard } = await import("./share-card");
+
+const PNG = [0x89, 0x50, 0x4e, 0x47];
+
+const cards: ShareCardInput[] = [
+  {
+    kind: "finished",
+    data: { title: "Piranesi", author: "Susanna Clarke", coverUrl: null, format: "physical", startedOn: "2026-12-02", finishedOn: "2026-12-16", rating: 7, pages: 272, seconds: null, bookOfYear: 4, isIssue: false },
+  },
+  { kind: "streak", data: { current: 23, longest: 41, strip: Array.from({ length: 28 }, (_, i) => i % 3 > 0), pagesInStreak: 1240, atRisk: true } },
+  {
+    kind: "club_pick",
+    data: { clubName: "The Night Owls", status: "current", title: "The Left Hand of Darkness", author: null, coverUrl: null, finishBy: "2027-01-30", members: 6, meeting: null },
+  },
+  { kind: "year", data: { year: 2026, books: 23, issues: 2, pages: 7181, seconds: 198_000, covers: [], topRated: { title: "Piranesi", rating: 9 }, busiestMonth: { month: 2, books: 4 } } },
+];
+
+describe("renderShareCard", () => {
+  it("draws a PNG of the right size for every picture, shape and look", async () => {
+    for (const card of cards) {
+      for (const shape of QUOTE_CARD_SHAPES) {
+        for (const theme of QUOTE_CARD_THEMES) {
+          const res = await renderShareCard(card, shape, theme);
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          expect([...bytes.slice(0, 4)], `${card.kind} ${shape} ${theme}`).toEqual(PNG);
+          const view = new DataView(bytes.buffer);
+          expect([view.getUint32(16), view.getUint32(20)]).toEqual([QUOTE_CARD_SIZES[shape].width, QUOTE_CARD_SIZES[shape].height]);
+        }
+      }
+    }
+  }, 60_000);
+
+  it("never fetches a cover from outside the catalogs", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+    const res = await renderShareCard(
+      { kind: "year", data: { year: 2026, books: 1, issues: 0, pages: 0, seconds: 0, covers: ["https://example.com/a.jpg"], topRated: null, busiestMonth: null } },
+      "square",
+      "night",
+    );
+    await res.arrayBuffer();
+    expect(fetched.mock.calls.filter(([url]) => String(url).includes("example.com"))).toEqual([]);
+    fetched.mockRestore();
+  });
+});

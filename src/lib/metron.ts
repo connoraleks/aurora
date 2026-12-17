@@ -5,6 +5,7 @@ import {
   parseMetronIssue,
   parseMetronIssueList,
   parseMetronSeriesList,
+  rankComicSeries,
   type ComicIssue,
   type ComicKind,
   type ComicSeries,
@@ -68,7 +69,8 @@ async function getJson(path: string): Promise<unknown> {
 export async function searchComics(query: string): Promise<{ series: ComicSeries[]; issues: ComicIssue[] }> {
   const { series: words, number } = parseComicQuery(query.slice(0, 200));
   if (words.length < 2) return { series: [], issues: [] };
-  const series = parseMetronSeriesList(await getJson(`/series/?${new URLSearchParams({ name: words })}`)).slice(0, 20);
+  // Metron answers alphabetically; put the run they named first, one-shots after runs.
+  const series = rankComicSeries(parseMetronSeriesList(await getJson(`/series/?${new URLSearchParams({ name: words })}`)), words).slice(0, 20);
   if (!number) return { series, issues: [] };
   const issues = (
     await Promise.all(

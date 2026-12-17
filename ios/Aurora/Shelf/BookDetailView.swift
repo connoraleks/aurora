@@ -16,6 +16,8 @@ struct BookDetailView: View {
     @State private var model = BookPageModel()
     @State private var events: [ProgressEvent] = []
     @State private var comic: BookComic?
+    /// For a trade: the single issues it collects and how many were read that way.
+    @State private var collects: CollectsProgress?
     @State private var backdrop: UIImage?
     @State private var width: CGFloat = 0
     /// The ratings line in "About this book": a tap on the header's rating opens it.
@@ -26,7 +28,7 @@ struct BookDetailView: View {
     @State private var error: String?
 
     private enum Sheet: String, Identifiable {
-        case review, log, finishDate, cover, series, genre, newShelf, comicKind
+        case review, log, finishDate, cover, series, genre, newShelf, comicKind, sharePicture
         var id: String { rawValue }
     }
 
@@ -78,6 +80,7 @@ struct BookDetailView: View {
             guard let entry else { return }
             async let page: Void = model.load(api: api, bookId: entry.bookId)
             comic = try? await api.comicDetails(bookId: entry.bookId)
+            if let comic, comic.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
             if entry.ownCoverUrl == nil, let local, let image = library.coverImage(for: local) {
                 backdrop = image
             } else if let url = entry.coverUrl.flatMap(URL.init) {
@@ -429,6 +432,12 @@ struct BookDetailView: View {
                     .foregroundStyle(Theme.inkMuted)
                     .padding(.leading, 48)
             }
+            if finished {
+                Button { sheet = .sharePicture } label: { Label("Share as picture", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(.smallPill)
+                    .padding(.leading, ax ? 0 : 48)
+                    .padding(.top, 8)
+            }
         }
     }
 
@@ -580,11 +589,14 @@ struct BookDetailView: View {
     @ViewBuilder
     private func aboutCard(_ entry: ShelfEntry) -> some View {
         if let details = model.details, details.hasAbout || model.ratings?.isEmpty == false {
-            BookAboutCard(api: api, bookId: entry.bookId, details: details, ratings: model.ratings, readersOpen: $readersOpen)
+            BookAboutCard(api: api, bookId: entry.bookId, details: details, ratings: model.ratings, collects: collects, readersOpen: $readersOpen)
         } else {
-            // No description or ratings to show: the series still gets its line.
-            SeriesLineView(api: api, bookId: entry.bookId, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // No description or ratings to show: the series (and a trade's issues) still get their line.
+            VStack(alignment: .leading, spacing: 8) {
+                SeriesLineView(api: api, bookId: entry.bookId, alignment: .leading)
+                if let collects { CollectsLine(collects: collects) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -730,6 +742,8 @@ struct BookDetailView: View {
             }
         case .finishDate:
             FinishDateSheet(api: api, entry: entry) { await shelf.refresh() }
+        case .sharePicture:
+            ShareCardSheet(api: api, request: ShareCard.Request(.finished(bookId: entry.bookId, title: entry.book.title)))
         case .series:
             SeriesFixSheet(api: api, entry: entry) { await shelf.refresh() }
         case .genre:
@@ -773,6 +787,7 @@ struct BookDetailView: View {
     private func reloadComic(_ entry: ShelfEntry) async {
         await shelf.refresh()
         comic = try? await api.comicDetails(bookId: entry.bookId)
+        if let comic, comic.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
     }
 
     private func setStatus(_ entry: ShelfEntry, _ status: String) {

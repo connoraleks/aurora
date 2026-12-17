@@ -19,20 +19,19 @@ const body = z.object({
 /**
  * POST /api/v1/comics/add — save a Metron issue (from search or a series list) in the
  * catalog with its details, and return its book id. Shelving is the client's next step,
- * the same as any book.
+ * the same as any book. For a collected edition, `collects` says how many of the issues it
+ * reprints the reader has already read ({ label, total, read }), else null.
  */
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);
   if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
-  const added = await addComicIssue(auth.supabase, {
-    ...parsed.data,
-    storeDate: null,
-    pageCount: null,
-    authors: [],
-    isbn13: null,
-  });
+  const added = await addComicIssue(
+    auth.supabase,
+    { ...parsed.data, storeDate: null, pageCount: null, authors: [], isbn13: null },
+    auth.userId,
+  );
   if (!added) return NextResponse.json({ error: "Couldn't save that comic." }, { status: 500 });
   return NextResponse.json(added);
 }

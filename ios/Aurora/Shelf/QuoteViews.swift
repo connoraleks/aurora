@@ -683,116 +683,20 @@ struct ProfileQuotesSection: View {
 // MARK: - Share card
 
 /// A quote as a picture to share: square or tall, Night or Paper. The website draws it, so
-/// it is the same card from the app and the site; this shows it and hands it to the share sheet.
+/// it is the same card from the app and the site (SharePictureSheet shows it).
 struct QuoteCardSheet: View {
     let api: AuroraAPI
     let request: QuoteCard.Request
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage("quoteCard.shape") private var shapeName = QuoteCard.Shape.square.rawValue
-    @AppStorage("quoteCard.look") private var lookName = QuoteCard.Look.night.rawValue
-    @State private var image: UIImage?
-    @State private var file: URL?
-    @State private var isDrawing = false
-    @State private var error: String?
-
-    private var shape: QuoteCard.Shape { QuoteCard.Shape(rawValue: shapeName) ?? .square }
-    private var look: QuoteCard.Look { QuoteCard.Look(rawValue: lookName) ?? .night }
-
-    private struct Choice: Hashable {
-        let shape: String
-        let look: String
-    }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    preview
-                    Picker("Shape", selection: $shapeName) {
-                        ForEach(QuoteCard.Shape.allCases) { Text($0.label).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Look", selection: $lookName) {
-                        ForEach(QuoteCard.Look.allCases) { Text($0.label).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented)
-                    if let file {
-                        ShareLink(item: file) {
-                            Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.pillWide)
-                    }
-                    Text("The card names the book and its author, not you.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.inkFaint)
-                }
-                .padding(20)
-                .readableColumn(520)
-            }
-            .ambientBackground()
-            .navigationTitle("Share as picture")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheetCloseToolbarItem(placement: .confirmationAction)
-            .task(id: Choice(shape: shapeName, look: lookName)) { await draw() }
-        }
-        .sheetClose("Done")
-        .presentationDetents([.large])
-    }
-
-    @ViewBuilder
-    private var preview: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.surfaceSunken)
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .opacity(isDrawing ? 0.5 : 1)
-                    .accessibilityLabel("The quote on a card")
-            }
-            if isDrawing { ProgressView() }
-            if let error {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.inkMuted)
-                    .multilineTextAlignment(.center)
-                    .padding(20)
-            }
-        }
-        .aspectRatio(shape.aspect, contentMode: .fit)
-        .frame(maxHeight: 440)
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.line))
-    }
-
-    private func draw() async {
-        error = nil
-        file = nil
-        if let problem = QuoteCard.problem(body: QuoteCopy.clean(request.body), shape: shape) {
-            image = nil
-            error = problem
-            return
-        }
-        isDrawing = true
-        do {
-            let data = try await api.quoteCard(request, shape: shape, look: look)
-            try Task.checkCancellation()
-            guard let drawn = UIImage(data: data) else { throw SocialError.message("The card couldn't be drawn. Try again.") }
-            // The share sheet is given a file, so apps receive a PNG with a sensible name.
-            let folder = FileManager.default.temporaryDirectory.appending(path: "quote-cards", directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let url = folder.appending(path: QuoteCard.fileName(title: request.title))
-            try data.write(to: url, options: .atomic)
-            image = drawn
-            file = url
-            isDrawing = false
-        } catch is CancellationError {
-            // The shape or look changed while this one was being drawn: the next draw owns the spinner.
-        } catch {
-            guard !Task.isCancelled else { return }
-            isDrawing = false
-            image = nil
-            self.error = (error as? SocialError)?.errorDescription ?? "The card couldn't be drawn. Check your connection and try again."
+        SharePictureSheet(
+            title: "Share as picture",
+            footnote: "The card names the book and its author, not you.",
+            fileName: QuoteCard.fileName(title: request.title),
+            accessibilityLabel: "The quote on a card",
+            problem: { QuoteCard.problem(body: QuoteCopy.clean(request.body), shape: $0) }
+        ) { shape, look in
+            try await api.quoteCard(request, shape: shape, look: look)
         }
     }
 }

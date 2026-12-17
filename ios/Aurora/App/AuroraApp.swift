@@ -93,7 +93,7 @@ struct RootView: View {
                     ProgressView()
                 }
             case .signedOut:
-                SignInView()
+                SignInView(api: api)
             case .signedIn(let userId, _):
                 SignedInRoot(api: api, userId: userId, incomingFile: $incomingFile)
                     .id(userId)

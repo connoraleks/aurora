@@ -9,6 +9,8 @@ import { CoverBackdrop } from "@/components/cover-backdrop";
 import type { RacePerson } from "@/components/race-line";
 import { MoreLikeBook } from "@/components/more-like-book";
 import { ShareLinkButton } from "@/components/share-link-button";
+import { SharePictureButton } from "@/components/share-picture";
+import { shareCardFileName } from "@/domain/share-card";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +22,7 @@ import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
 import { readingSpan } from "@/domain/book-page";
 import { coverIdFromUrl } from "@/domain/covers";
-import { COMIC_KIND_LABEL, COMIC_KINDS, comicLabel } from "@/domain/comics";
+import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine, comicLabel, type CollectsProgress } from "@/domain/comics";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { describeProgress, formatDuration } from "@/domain/progress";
 import { genre, GENRES } from "@/domain/genres";
@@ -221,7 +223,17 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
         <div className="min-w-0 flex-1 gap-5 *:mb-5 *:break-inside-avoid min-[640px]:columns-2 lg:columns-1 xl:columns-2">
           {/* What the book is about comes first, so nobody scrolls past other cards to find it. */}
           <Suspense fallback={<Card className="min-h-48 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
-            <AboutCard bookId={book.id} series={series ? <SeriesLine series={series} comic={comic} /> : undefined} />
+            <AboutCard
+              bookId={book.id}
+              series={
+                series || comic?.collects ? (
+                  <>
+                    {series && <SeriesLine series={series} comic={comic} />}
+                    {comic?.collects && <CollectsLine collects={comic.collects} />}
+                  </>
+                ) : undefined
+              }
+            />
           </Suspense>
 
           {copyFirst && !comic && (
@@ -519,6 +531,19 @@ function StateCard({
           </div>
           {statusMenu}
         </div>
+      )}
+
+      {status === "finished" && (
+        <SharePictureButton
+          request={{
+            endpoint: "/api/v1/share-card",
+            payload: { kind: "finished", bookId: book.id },
+            linkPath: `/books/${book.id}`,
+            fileName: shareCardFileName("finished", book.title),
+            alt: `${book.title}, finished, on a picture to share`,
+          }}
+          note="The picture shows the book, your rating and how long it took. It doesn't name you."
+        />
       )}
 
       {showReview && (
@@ -891,6 +916,25 @@ function todayIso() {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A trade's single issues: "Collects World War Hulk #1–5", and when the reader already read
+ * some of them as issues, how many, so the same story isn't logged twice by accident.
+ */
+function CollectsLine({ collects }: { collects: CollectsProgress }) {
+  const read = collectsReadLine(collects.read, collects.total);
+  return (
+    <p className="text-sm text-ink-muted">
+      Collects {collects.label}
+      {read && (
+        <>
+          <br />
+          <span className="text-ink">{read}</span>
+        </>
+      )}
+    </p>
+  );
 }
 
 function SeriesLine({ series, comic }: { series: BookSeries; comic: BookComic | null }) {

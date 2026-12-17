@@ -1,0 +1,80 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { isValidTimeZone } from "@/domain/meetings";
+import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
+import { SHARE_CARD_EMPTY, shareCardFileName } from "@/domain/share-card";
+import { loadClubPickCard, loadFinishedCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
+import { renderShareCard, type ShareCardInput } from "@/lib/share-card";
+import { authenticateRequest } from "@/lib/supabase/request";
+
+const Look = {
+  shape: z.enum(QUOTE_CARD_SHAPES).default("square"),
+  theme: z.enum(QUOTE_CARD_THEMES).default("night"),
+};
+const Body = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("finished"), bookId: z.uuid(), ...Look }),
+  z.object({ kind: z.literal("streak"), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("club_pick"), clubBookId: z.uuid(), ...Look }),
+  z.object({ kind: z.literal("year"), year: z.number().int().min(1900).max(2200), ...Look }),
+]);
+
+/**
+ * POST /api/v1/share-card → image/png
+ *   { kind: "finished", bookId }      a book you've finished
+ *   { kind: "streak", tz }            your current reading streak (days start in `tz`)
+ *   { kind: "club_pick", clubBookId } a club's current or next book (members only, by RLS)
+ *   { kind: "year", year }            the books you finished that year, imports included
+ * plus shape ("square" | "tall") and theme ("night" | "paper").
+ *
+ * A reading moment drawn as a picture to share, for the website and the iPhone app. The
+ * numbers come from the reader's own data, read under RLS; nothing is stored. 422 with a
+ * message when there's nothing to draw (a book not finished, no streak, an empty year).
+ */
+export async function POST(request: Request) {
+  const auth = await authenticateRequest(request);
+  if (!auth) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const parsed = Body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
+  const input = parsed.data;
+  if (input.kind === "streak" && !isValidTimeZone(input.tz)) return NextResponse.json({ error: "invalid_time_zone" }, { status: 400 });
+
+  let card: ShareCardInput | null = null;
+  let fileName = "";
+  try {
+    if (input.kind === "finished") {
+      const data = await loadFinishedCard(auth.supabase, auth.userId, input.bookId);
+      card = data && { kind: "finished", data };
+      fileName = shareCardFileName("finished", data?.title);
+    } else if (input.kind === "streak") {
+      const data = await loadStreakCard(auth.supabase, auth.userId, input.tz);
+      card = data && { kind: "streak", data };
+      fileName = shareCardFileName("streak");
+    } else if (input.kind === "club_pick") {
+      const data = await loadClubPickCard(auth.supabase, input.clubBookId);
+      card = data && { kind: "club_pick", data };
+      fileName = shareCardFileName("club_pick", data?.clubName);
+    } else {
+      const data = await loadYearCard(auth.supabase, auth.userId, input.year);
+      card = data && { kind: "year", data };
+      fileName = shareCardFileName("year", input.year);
+    }
+  } catch {
+    return NextResponse.json({ error: "failed", message: "The picture couldn't be made. Try again." }, { status: 500 });
+  }
+  if (!card) return NextResponse.json({ error: "empty", message: SHARE_CARD_EMPTY[input.kind] }, { status: 422 });
+
+  try {
+    const image = await renderShareCard(card, input.shape, input.theme);
+    // Read it through, so a drawing failure is answered here instead of as a broken picture.
+    const png = await image.arrayBuffer();
+    return new Response(png, {
+      headers: {
+        "Content-Type": "image/png",
+        "Content-Disposition": `inline; filename="${fileName}"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: "failed", message: "The picture couldn't be drawn. Try again." }, { status: 500 });
+  }
+}

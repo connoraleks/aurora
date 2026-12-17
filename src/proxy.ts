@@ -14,6 +14,8 @@ const PUBLIC_PREFIXES = [
   "/support",
   "/acknowledgements",
   "/third-party-notices.txt",
+  // Installing the site on an Android home screen (src/app/manifest.ts).
+  "/manifest.webmanifest",
 ];
 
 function isPublic(pathname: string) {

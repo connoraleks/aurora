@@ -6,11 +6,11 @@ import { z } from "zod";
 import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, sameAudioEdition } from "@/domain/chapters";
 import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode } from "@/domain/progress";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
-import { COMIC_KINDS } from "@/domain/comics";
+import { COMIC_KINDS, SERIES_ADD_STATUSES, seriesAddedMessage } from "@/domain/comics";
 import { genre } from "@/domain/genres";
 import { parseSeriesFix } from "@/domain/series-shelf";
 import { getBookChapters } from "@/lib/data";
-import { addComicIssue, catchUpSeries } from "@/lib/comics";
+import { addComicIssue, addSeries, catchUpSeries } from "@/lib/comics";
 import { MetronError } from "@/lib/metron";
 import { RATE_LIMITED_MESSAGE, withinRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
@@ -104,7 +104,11 @@ export async function addBookAction(_prev: FormState, formData: FormData): Promi
     const parsed = comicSchema.safeParse(json);
     if (!parsed.success) return { error: "That comic is missing details. Try another issue." };
     const supabase = await createClient();
-    const added = await addComicIssue(supabase, { ...parsed.data, storeDate: null, pageCount: null, authors: [], isbn13: null });
+    const { data: claims } = await supabase.auth.getClaims();
+    const userId = claims?.claims?.sub;
+    if (!userId) return { error: "Sign in again to add books." };
+    // A trade's page then says how many of its issues were already read.
+    const added = await addComicIssue(supabase, { ...parsed.data, storeDate: null, pageCount: null, authors: [], isbn13: null }, userId);
     if (!added) return { error: "Couldn't save that comic. Try again." };
     comicBookId = added.bookId;
     candidate = {
@@ -653,6 +657,46 @@ export async function catchUpSeriesAction(_prev: FormState, formData: FormData):
     return { ok: marked === 0 ? "You'd already read all of those." : `Marked ${marked} ${marked === 1 ? "issue" : "issues"} read.` };
   } catch (error) {
     return { error: error instanceof MetronError ? error.message : "Couldn't mark those issues read. Try again." };
+  }
+}
+
+const addSeriesSchema = z.object({
+  metronSeriesId: z.string().regex(/^\d{1,12}$/),
+  seriesName: z.string().trim().min(1).max(300),
+  kind: z.enum(COMIC_KINDS).default("issue"),
+  status: z.enum(SERIES_ADD_STATUSES),
+  finishedOn: z.union([z.literal(""), z.iso.date()]).default(""),
+});
+
+/**
+ * Add a whole series from comic search in one step: every issue as read (a run they've
+ * finished) or on Want to read. Issues already in the library stay as they are.
+ */
+export async function addComicSeriesAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = addSeriesSchema.safeParse({
+    metronSeriesId: formData.get("metronSeriesId"),
+    seriesName: formData.get("seriesName"),
+    kind: formData.get("kind") || undefined,
+    status: formData.get("status"),
+    finishedOn: (formData.get("finishedWhen") === "date" && formData.get("finishedOn")) || undefined,
+  });
+  if (!parsed.success) return { error: "That series didn't come through. Try again." };
+  const { metronSeriesId, seriesName, kind, status, finishedOn } = parsed.data;
+  const supabase = await createClient();
+  if (!(await withinRateLimit(supabase, "comics"))) return { error: RATE_LIMITED_MESSAGE };
+  try {
+    const { added } = await addSeries(
+      supabase,
+      { metronSeriesId, name: seriesName, kind },
+      { through: null, status, finishedOn: status === "finished" && finishedOn ? finishedOn : null },
+    );
+    revalidatePath("/shelf");
+    revalidatePath("/home");
+    // One signal for the series, however many issues it added.
+    if (added > 0) await trackUsage("Book.added", { "Book.status": status, "Book.via": "series", "Book.kind": "comic" });
+    return { ok: seriesAddedMessage(added, status, kind) };
+  } catch (error) {
+    return { error: error instanceof MetronError ? error.message : "Couldn't add that series. Try again." };
   }
 }
 

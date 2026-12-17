@@ -58,9 +58,65 @@ struct ComicSeries: Codable, Hashable, Identifiable {
         var parts: [String] = []
         if let publisher { parts.append(publisher) }
         if let yearBegan { parts.append(yearEnd.map { "\(yearBegan)–\($0)" } ?? "\(yearBegan)–") }
-        if let issueCount { parts.append("\(issueCount) \(kind == .issue ? "issues" : "volumes")") }
+        if let issueCount { parts.append("\(issueCount) \(kind == .issue ? "issue" : "volume")\(issueCount == 1 ? "" : "s")") }
         if let seriesType { parts.append(seriesType) }
         return parts.joined(separator: " · ")
+    }
+
+    /// "issues" or "volumes", for the whole-series card.
+    var unitPlural: String { kind == .issue ? "issues" : "volumes" }
+}
+
+/// A trade's single issues, and how many of them the reader has read (CollectsProgress on
+/// the website).
+struct CollectsProgress: Codable, Hashable {
+    let label: String
+    let total: Int
+    let read: Int
+
+    /// "You've read all 5 of these as single issues." Nil when none are read. Mirrors
+    /// collectsReadLine in src/domain/comics.ts.
+    var readLine: String? {
+        guard read > 0, total > 0 else { return nil }
+        if read >= total { return total == 1 ? "You've read this one as a single issue." : "You've read all \(total) of these as single issues." }
+        return "You've read \(read) of these \(total) as single issues."
+    }
+
+    /// Said right after adding a trade whose issues were already read, so it isn't logged
+    /// twice without noticing. Nil when none were.
+    var addedNotice: String? {
+        guard read > 0, total > 0 else { return nil }
+        if read >= total { return "Added. You'd already read all \(total) issues it collects." }
+        return "Added. You'd already read \(read) of the \(total) issues it collects."
+    }
+}
+
+enum ComicTrades {
+    /// "Your World War Hulk HC already has 5 of these." from a series page's issues and the
+    /// trades on the shelf that collect them (Metron id → trade title). Mirrors tradeNote on
+    /// the website.
+    static func note(issues: [ComicIssue], inTrades: [String: String]) -> String? {
+        let covered = issues.filter { inTrades[$0.metronId] != nil }
+        guard !covered.isEmpty else { return nil }
+        let titles = Set(covered.compactMap { inTrades[$0.metronId] })
+        if titles.count > 1 { return "Trades in your library already have \(covered.count) of these." }
+        return "Your \(titles.first ?? "trade") already has \(covered.count) of these."
+    }
+}
+
+/// What adding a whole series does: mark its issues read, or put them on Want to read.
+/// Mirrors SERIES_ADD_STATUSES in src/domain/comics.ts.
+enum SeriesAddStatus: String {
+    case finished
+    case wantToRead = "want_to_read"
+
+    /// The sentence a reader sees after adding a series (seriesAddedMessage on the website).
+    func message(added: Int, kind: ComicKind) -> String {
+        let noun = kind == .issue ? (added == 1 ? "issue" : "issues") : (added == 1 ? "volume" : "volumes")
+        if added == 0 {
+            return self == .finished ? "You'd already read all of these." : "These are all in your library already."
+        }
+        return self == .finished ? "Marked \(added) \(noun) read." : "Added \(added) \(noun) to Want to read."
     }
 }
 

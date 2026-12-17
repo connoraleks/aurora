@@ -34,11 +34,14 @@ const OFFLINE = "Couldn't reach Book Worms. Check your connection and try again.
 export function SignInForm({
   next,
   initialError,
+  joiningClub,
   appleEnabled,
   googleEnabled,
 }: {
   next: string;
   initialError: string | null;
+  /** The club an invite link is joining, once they're signed in. */
+  joiningClub?: string | null;
   appleEnabled: boolean;
   googleEnabled: boolean;
 }) {
@@ -135,7 +138,12 @@ export function SignInForm({
 
   return (
     <div className="flex flex-col gap-6">
-      {step.kind === "email" && <Heading title="Welcome in">Sign in or create an account.</Heading>}
+      {step.kind === "email" &&
+        (joiningClub ? (
+          <Heading title={`Join ${joiningClub}`}>Sign in or create an account. You&rsquo;ll be in the club right after.</Heading>
+        ) : (
+          <Heading title="Welcome in">Sign in or create an account.</Heading>
+        ))}
       {step.kind === "password" && (
         <Heading title="Welcome back">
           {step.email} · {changeEmail}
