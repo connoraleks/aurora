@@ -1,0 +1,229 @@
+import Foundation
+
+/// A small object set out among the books of a bookcase. Each comes with a stamp, and can
+/// only be set out once that stamp is earned. Mirrors KEEPSAKES in src/domain/shelf-look.ts
+/// and the list in the shelf look migration; tests on both sides compare them.
+enum Keepsake: String, CaseIterable, Identifiable {
+    case bookends, plant, candle, mug, hourglass, globe, inkwell, trophy, cat, tome
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .bookends: "Bookends"
+        case .plant: "Plant"
+        case .candle: "Candle"
+        case .mug: "Mug"
+        case .hourglass: "Hourglass"
+        case .globe: "Globe"
+        case .inkwell: "Inkwell"
+        case .trophy: "Trophy"
+        case .cat: "Cat"
+        case .tome: "Tome"
+        }
+    }
+
+    /// The stamp (public.achievements.key) it comes with.
+    var stamp: String {
+        switch self {
+        case .bookends: "bookworm"
+        case .plant: "on_a_roll"
+        case .candle: "page_turner"
+        case .mug: "ready_for_book_club"
+        case .hourglass: "time_traveller"
+        case .globe: "explorer"
+        case .inkwell: "critic"
+        case .trophy: "goal_getter"
+        case .cat: "regular"
+        case .tome: "doorstopper"
+        }
+    }
+
+    /// That stamp's first goal (its first threshold).
+    var first: Int {
+        switch self {
+        case .plant: 7
+        case .candle: 1000
+        case .globe: 5
+        case .cat: 4
+        default: 1
+        }
+    }
+
+    /// What earning it takes, e.g. "Read 7 days in a row".
+    var goal: String { Achievements.copy(for: stamp).goal(first) }
+
+    /// The stamp it comes with, by name: "On a roll".
+    var stampName: String { Achievements.copy(for: stamp).name }
+
+    /// For VoiceOver, where it stands in a bookcase.
+    var label: String { "\(name), a keepsake from the \(stampName) stamp" }
+
+    /// The drawing's layers, in its 48 by 72 box.
+    var art: [KeepsakeArt.Layer] { KeepsakeArt.layers[rawValue] ?? [] }
+}
+
+/// Shelf look and keepsakes: the boards your bookcase stands on (oak, walnut, white or glass;
+/// plain keeps today's look) and up to six keepsakes set out among your books. Stored in
+/// user_settings.bookcase_shelf and bookcase_keepsakes; other people get them from
+/// profile_bookcase(), which leaves out any keepsake whose stamp isn't held.
+/// Mirrors src/domain/shelf-look.ts.
+struct ShelfLook: Equatable {
+    enum Style: String, CaseIterable, Identifiable {
+        /// No boards: stored as "none".
+        case plain = "none"
+        case oak, walnut, white, glass
+
+        var id: String { rawValue }
+
+        var label: String {
+            switch self {
+            case .plain: "None"
+            case .oak: "Oak"
+            case .walnut: "Walnut"
+            case .white: "White"
+            case .glass: "Glass"
+            }
+        }
+
+        /// The board's colors, or nil for the plain look.
+        var material: Material? {
+            switch self {
+            case .plain: nil
+            case .oak: Material(top: Tint("#d9b077"), faceFrom: Tint("#c79a5b"), faceTo: Tint("#a97c43"), edge: Tint("#8a6232"))
+            case .walnut: Material(top: Tint("#8a5d3c"), faceFrom: Tint("#6f4729"), faceTo: Tint("#52331c"), edge: Tint("#3b2412"))
+            case .white: Material(top: Tint("#ffffff"), faceFrom: Tint("#f2efe8"), faceTo: Tint("#d8d3c6"), edge: Tint("#b9b3a4"))
+            case .glass: Material(top: Tint("#ffffff", 0.55), faceFrom: Tint("#bed7e6", 0.30), faceTo: Tint("#96b4c8", 0.16), edge: Tint("#ffffff", 0.18))
+            }
+        }
+    }
+
+    /// A color with how see-through it is.
+    struct Tint: Equatable {
+        let hex: String
+        let opacity: Double
+
+        init(_ hex: String, _ opacity: Double = 1) {
+            self.hex = hex
+            self.opacity = opacity
+        }
+    }
+
+    /// A board seen slightly from above: the lit top edge, the front face (top to bottom) and
+    /// the dark underside. The same on Night and Paper: a shelf is an object, like a bookplate.
+    struct Material: Equatable {
+        let top: Tint
+        let faceFrom: Tint
+        let faceTo: Tint
+        let edge: Tint
+    }
+
+    var shelf: Style = .plain
+    /// The keepsakes set out, in order.
+    var keepsakes: [Keepsake] = []
+
+    static let maxKeepsakes = 6
+    /// How thick a board is drawn, in points, and the lit line along its top.
+    static let boardHeight: CGFloat = 11
+    static let boardTop: CGFloat = 2
+
+    /// Keepsakes as they are stored: known ones, none twice, at most six.
+    static func clean(_ raw: [String]) -> [Keepsake] {
+        var seen = Set<Keepsake>()
+        return Array(raw.compactMap(Keepsake.init(rawValue:)).filter { seen.insert($0).inserted }.prefix(maxKeepsakes))
+    }
+
+    /// The keepsakes that come with the stamps a reader holds, in the list's order.
+    static func earned(stamps: some Sequence<String>) -> [Keepsake] {
+        let held = Set(stamps)
+        return Keepsake.allCases.filter { held.contains($0.stamp) }
+    }
+
+    enum ToggleError: Error, Equatable {
+        case notEarned(Keepsake)
+        case full
+
+        var message: String {
+            switch self {
+            case .notEarned(let k):
+                return "\(k.name) comes with the \(k.stampName) stamp: \(k.goal.lowercased())."
+            case .full:
+                return "You can set out \(ShelfLook.maxKeepsakes) keepsakes. Put one away first."
+            }
+        }
+    }
+
+    /// Set a keepsake out, or put it away. Only earned ones can be set out, six at most.
+    func toggling(_ keepsake: Keepsake, on: Bool, earned: [Keepsake]) -> Result<ShelfLook, ToggleError> {
+        var rest = keepsakes.filter { $0 != keepsake }
+        if on {
+            guard earned.contains(keepsake) else { return .failure(.notEarned(keepsake)) }
+            guard rest.count < Self.maxKeepsakes else { return .failure(.full) }
+            rest.append(keepsake)
+        }
+        var copy = self
+        copy.keepsakes = rest
+        return .success(copy)
+    }
+
+    /// Where the keepsakes stand: one at the end of each section's books, the first keepsake
+    /// in the first section and so on, coming back around when there are more keepsakes than
+    /// sections. One list per section.
+    static func spots(sections: Int, keepsakes: [Keepsake]) -> [[Keepsake]] {
+        guard sections > 0 else { return [] }
+        var spots = Array(repeating: [Keepsake](), count: sections)
+        for (i, keepsake) in keepsakes.enumerated() { spots[i % sections].append(keepsake) }
+        return spots
+    }
+
+    /// Why this look can't be saved, or nil. Keepsakes must be earned.
+    func problem(earned: [Keepsake]) -> String? {
+        if Set(keepsakes).count > Self.maxKeepsakes { return "You can set out \(Self.maxKeepsakes) keepsakes." }
+        if let locked = keepsakes.first(where: { !earned.contains($0) }) {
+            return "\(locked.name) comes with the \(locked.stampName) stamp. Earn it first."
+        }
+        return nil
+    }
+
+    /// In a cover grid `columns` wide, whether the tile at `index` (counting every tile of the
+    /// section) stands in a row of keepsakes alone, which is drawn shorter than a row with
+    /// covers. `firstKeepsake` is the index of the section's first keepsake tile.
+    static func standsAlone(index: Int, firstKeepsake: Int, columns: Int) -> Bool {
+        guard columns > 0, index >= firstKeepsake else { return false }
+        // The first row that starts at or after the first keepsake.
+        let rowStart = ((firstKeepsake + columns - 1) / columns) * columns
+        return index >= rowStart
+    }
+}
+
+/// The profile_bookcase() row (shelf, keepsakes), or the user_settings columns
+/// (bookcase_shelf, bookcase_keepsakes). Anything unreadable is the plain look.
+extension ShelfLook: Decodable {
+    private enum CodingKeys: String, CodingKey {
+        case shelf, keepsakes
+        case bookcaseShelf = "bookcase_shelf"
+        case bookcaseKeepsakes = "bookcase_keepsakes"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let style = (try? c.decode(String.self, forKey: .shelf)) ?? (try? c.decode(String.self, forKey: .bookcaseShelf))
+        let list = (try? c.decode([String].self, forKey: .keepsakes)) ?? (try? c.decode([String].self, forKey: .bookcaseKeepsakes))
+        self.init(shelf: style.flatMap(Style.init(rawValue:)) ?? .plain, keepsakes: Self.clean(list ?? []))
+    }
+}
+
+extension ShelfLook {
+    /// Where the Library keeps your own look on this phone (UserDefaults).
+    static let storageKey = "shelf.look"
+
+    /// "oak|plant,cat": the look as one line, for remembering it on this phone between launches.
+    var stored: String { "\(shelf.rawValue)|\(keepsakes.map(\.rawValue).joined(separator: ","))" }
+
+    init(stored: String) {
+        let parts = stored.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+        let style = parts.first.flatMap { Style(rawValue: String($0)) } ?? .plain
+        let list = parts.count > 1 ? parts[1].split(separator: ",").map(String.init) : []
+        self.init(shelf: style, keepsakes: Self.clean(list))
+    }
+}

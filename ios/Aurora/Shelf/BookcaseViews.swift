@@ -44,6 +44,11 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
     /// on a section's title folds it to just its title and count. A folded status or year section still
     /// takes dropped books. Matches the website (SectionFold).
     var folded: Binding<[String]>?
+    /// The owner's shelf style and keepsakes: with a style, every row of covers stands on a board.
+    var shelfLook = ShelfLook()
+    /// The whole bookcase (not a search, or one shelf, stack or series): the keepsakes stand
+    /// among the books, one at the end of each section that has any.
+    var keepsakes = false
     /// iPad (and other regular-width windows): bigger covers, so a wide shelf isn't a row of
     /// thumbnails in one corner.
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -74,10 +79,10 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                     EmptyView()
                 } else if layout == .covers {
                     coverGrid(section, numbered: section.summary != nil)
-                        // The shelf the covers stand on.
+                        // The shelf the covers stand on: a line, unless each row has its board.
                         .padding(.bottom, 6)
                         .overlay(alignment: .bottom) {
-                            Capsule().fill(Theme.line).frame(height: 1)
+                            if shelfLook.shelf.material == nil { Capsule().fill(Theme.line).frame(height: 1) }
                         }
                 } else {
                     VStack(spacing: 0) {
@@ -204,6 +209,14 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
         stackLayout?[section.id]?.items ?? section.entries.map { .book($0) }
     }
 
+    /// The keepsakes standing at the end of a section's books (see `ShelfLook.spots`).
+    private func standingKeepsakes(in section: Bookcase.Section<Item>) -> [Keepsake] {
+        guard keepsakes, !shelfLook.keepsakes.isEmpty else { return [] }
+        let standing = sections.filter { !items($0).isEmpty || !$0.missing.isEmpty }
+        guard let at = standing.firstIndex(where: { $0.id == section.id }) else { return [] }
+        return ShelfLook.spots(sections: standing.count, keepsakes: shelfLook.keepsakes)[at]
+    }
+
     /// A stack tile: opens the stack. One of your own stacks takes a book with the same
     /// status dropped on it; a series stack fills itself.
     @ViewBuilder
@@ -235,6 +248,9 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
 
     @ViewBuilder
     private func coverGrid(_ section: Bookcase.Section<Item>, numbered: Bool = false) -> some View {
+        let material = shelfLook.shelf.material
+        let standing = standingKeepsakes(in: section)
+        let firstKeepsake = items(section).count + section.missing.count
         let tiles = Group {
             ForEach(items(section)) { tile in
                 switch tile {
@@ -244,16 +260,24 @@ struct BookcaseSectionsView<Item: BookcaseItem, Route: Hashable>: View {
                                   number: numbered ? SeriesShelf.placement(item.bookcaseSeries)?.position : nil,
                                   caption: caption(item))
                     }
+                    .shelfTile()
                 case .stack(let ref, let name, let entries):
                     stackLink(ref) { StackTile(name: name, entries: entries, image: localCover) }
+                        .shelfTile()
                 }
             }
             ForEach(section.missing) { book in
                 NavigationLink(value: BookRoute(bookId: book.id)) { MissingSeriesTile(book: book) }
                     .buttonStyle(.plain)
+                    .shelfTile()
+            }
+            ForEach(Array(standing.enumerated()), id: \.element) { offset, keepsake in
+                KeepsakeTile(keepsake: keepsake, index: firstKeepsake + offset, firstKeepsake: firstKeepsake, plain: material == nil)
             }
         }
-        CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager) { tiles }
+        CoverGrid(minimum: coverMin, maximum: coverMax, eager: eager, board: material) { tiles }
+            // Room under each cover for the board, before its progress bar or stars.
+            .environment(\.shelfGap, material == nil ? 0 : ShelfLook.boardHeight + 2)
     }
 }
 
@@ -264,12 +288,16 @@ struct CoverGrid<Tiles: View>: View {
     let minimum: CGFloat
     let maximum: CGFloat
     var eager = false
+    /// Shelf look: a board under every row (the tiles say where they stand with `shelfTile`).
+    var board: ShelfLook.Material? = nil
     @ViewBuilder var tiles: Tiles
     @Environment(\.foldPosture) private var posture
     @State private var frame: CGRect = .zero
 
     var body: some View {
         let crease = CreaseGridColumns(posture, in: frame, minimum: minimum, maximum: maximum, spacing: 14)
+        // How many columns there are, for tiles that need to know their row (0 before the first measure).
+        let columns = crease?.xs.count ?? (frame.width > 0 ? Self.columns(width: frame.width, minimum: minimum, spacing: 14) : 0)
         Group {
             if eager {
                 CoverGridLayout(minimum: minimum, maximum: maximum, spacing: 14, rowSpacing: 22, crease: crease) { tiles }
@@ -280,8 +308,17 @@ struct CoverGrid<Tiles: View>: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum, maximum: maximum), spacing: 14, alignment: .top)], alignment: .leading, spacing: 22) { tiles }
             }
         }
+        .environment(\.coverGridColumns, columns)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .backgroundPreferenceValue(ShelfTileKey.self) { standing in
+            if let board { ShelfBoards(material: board, tiles: standing) }
+        }
         .onGeometryChange(for: CGRect.self, of: { CreaseGutter.across($0.frame(in: .global)) }) { frame = $0 }
+    }
+
+    /// As many columns of at least `minimum` as fit in `width` (what `GridItem(.adaptive)` and `CoverGridLayout` do).
+    static func columns(width: CGFloat, minimum: CGFloat, spacing: CGFloat) -> Int {
+        max(1, Int((width + spacing) / (minimum + spacing)))
     }
 }
 
@@ -472,6 +509,7 @@ private struct StackTile<Item: BookcaseItem>: View {
     let name: String
     let entries: [Item]
     let image: (Item) -> UIImage?
+    @Environment(\.shelfGap) private var shelfGap
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -488,6 +526,7 @@ private struct StackTile<Item: BookcaseItem>: View {
                         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                 }
             }
+            .padding(.bottom, shelfGap)
             HStack(alignment: .firstTextBaseline) {
                 Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 4)
@@ -592,11 +631,13 @@ private struct CoverTile<Item: BookcaseItem>: View {
     var number: Double? = nil
     /// A small line under the cover ("#2 · 2025" inside a stack).
     var caption: String? = nil
+    @Environment(\.shelfGap) private var shelfGap
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image, url: item.bookcaseCoverURL)
                 .overlay(alignment: .topTrailing) { if inApp { InAppBadge().padding(5) } }
+                .padding(.bottom, shelfGap)
             if let number {
                 Text("#\(seriesNumber(number))").font(.caption2).foregroundStyle(Theme.inkFaint).padding(.bottom, -4)
             } else if let caption {

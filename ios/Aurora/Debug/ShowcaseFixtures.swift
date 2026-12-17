@@ -383,6 +383,13 @@ enum ShowcaseFixtures {
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
+        case "profile_bookcase":
+            // `-showcaseShelf`: the boards and keepsakes every bookcase shows.
+            guard let look = Showcase.shelfLook else { return nil }
+            return [[
+                "arrange": "status", "stack_series": false, "show_dates": true, "pinned": [String](),
+                "shelf": look.shelf.rawValue, "keepsakes": look.keepsakes.map(\.rawValue),
+            ] as [String: Any]]
         case "invite_prompt_state":
             // `-showcaseHome invite`: Home's "Reading's better together" card (logged, not
             // closed); add noclubs for its "Start a club". Otherwise the card stays hidden.

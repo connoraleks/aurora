@@ -458,9 +458,13 @@ struct PersonView: View {
                                      stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
                                      stackDestination: { ref in
                                          let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
-                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption))
+                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
+                                                                         shelfLook: page.bookcase.look))
                                      },
-                                     folded: foldedSections(page, shelf: chosen))
+                                     folded: foldedSections(page, shelf: chosen),
+                                     shelfLook: page.bookcase.look,
+                                     // Keepsakes stand in the whole bookcase, not in one shelf or one kind.
+                                     keepsakes: chosen == nil && kind == nil)
             }
         }
     }

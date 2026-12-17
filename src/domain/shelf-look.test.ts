@@ -8,6 +8,7 @@ import {
   KEEPSAKES,
   KEEPSAKE_INFO,
   MAX_KEEPSAKES,
+  SHELF_BOARD,
   SHELF_LABELS,
   SHELF_MATERIALS,
   SHELF_STYLES,
@@ -117,6 +118,35 @@ describe("keepsakes", () => {
     const styles = [...sql.slice(sql.indexOf("bookcase_shelf in (")).split(")")[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
     expect(styles).toEqual([...SHELF_STYLES]);
     expect(sql).toContain(`cardinality(p) <= ${MAX_KEEPSAKES}`);
+
+    // The iPhone app's own copy of the rules (ios/Aurora/Domain/ShelfLook.swift).
+    const swift = read("ios/Aurora/Domain/ShelfLook.swift");
+    expect(swift).toContain(`case ${KEEPSAKES.join(", ")}\n`);
+    const block = (name: string) => swift.slice(swift.indexOf(`var ${name}:`)).split("\n    }\n")[0];
+    for (const k of KEEPSAKES) {
+      expect(block("name"), k).toContain(`case .${k}: "${KEEPSAKE_INFO[k].name}"`);
+      expect(block("stamp"), k).toContain(`case .${k}: "${KEEPSAKE_INFO[k].stamp}"`);
+      if (KEEPSAKE_INFO[k].first !== 1) expect(block("first"), k).toContain(`case .${k}: ${KEEPSAKE_INFO[k].first}\n`);
+      else expect(block("first"), k).not.toContain(`case .${k}:`);
+    }
+    expect(block("first")).toContain("default: 1");
+    expect(swift).toContain(`case plain = "none"\n        case ${SHELF_STYLES.filter((x) => x !== "none").join(", ")}\n`);
+    expect(swift).toContain(`static let maxKeepsakes = ${MAX_KEEPSAKES}`);
+    expect(swift).toContain(`static let boardHeight: CGFloat = ${SHELF_BOARD.height}`);
+    expect(swift).toContain(`static let boardTop: CGFloat = ${SHELF_BOARD.top}`);
+    // "#d9b077" is Tint("#d9b077"); "rgba(190, 215, 230, 0.30)" is Tint("#bed7e6", 0.30).
+    const tint = (color: string) => {
+      const rgba = color.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
+      if (!rgba) return `Tint("${color}")`;
+      const hex = rgba.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+      return `Tint("#${hex}", ${rgba[4]})`;
+    };
+    for (const style of SHELF_STYLES) {
+      expect(block("label"), style).toContain(`: "${SHELF_LABELS[style]}"`);
+      if (style === "none") continue;
+      const m = SHELF_MATERIALS[style];
+      expect(swift, style).toContain(`case .${style}: Material(top: ${tint(m.top)}, faceFrom: ${tint(m.faceFrom)}, faceTo: ${tint(m.faceTo)}, edge: ${tint(m.edge)})`);
+    }
 
     const art = read("ios/Aurora/Domain/KeepsakeArt.swift");
     for (const k of KEEPSAKES) {

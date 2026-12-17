@@ -337,7 +337,7 @@ struct CustomizePageSheet: View {
         var shelves: [ShelfChoice] = []
         var authorNames: [String] = []
         var seriesNames: [String] = []
-        /// The section to scroll to once shown ("bookplate", "favorites", "questions", "arrange").
+        /// The section to scroll to once shown ("bookplate", "shelf-look", "favorites", "questions", "arrange").
         var scrollTo: String?
     }
 
@@ -351,6 +351,9 @@ struct CustomizePageSheet: View {
                             BookplateEditorSection(plate: $settings.bookplate, name: settings.displayName).id("bookplate")
                         }
                         themeSection
+                        if settings.shelfLookReady {
+                            ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned).id("shelf-look")
+                        }
                         themeBookSection
                         topEightSection
                         if settings.showcaseReady {
@@ -839,6 +842,8 @@ struct CustomizePageSheet: View {
             do {
                 try await api.saveMyPage(settings)
                 AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide)
+                // Your Library stands on the same boards: show them there right away.
+                if settings.shelfLookReady { UserDefaults.standard.set(settings.shelfLook.stored, forKey: ShelfLook.storageKey) }
                 NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
                 onSaved(settings)
                 dismiss()

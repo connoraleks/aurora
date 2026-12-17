@@ -125,6 +125,8 @@ extension AuroraAPI {
         async let profile = editableProfile()
         // Throws before the bookplate migration is live: the editor then leaves the section out.
         async let plate = bookplate(userId: me)
+        // Throws before the shelf look migration is live: the editor then leaves that section out.
+        async let shelfLook = myShelfLookSettings(userId: me)
         // Before the showcase migration is live those columns don't exist: read the page as before.
         var showcaseReady = true
         let page: PageRow?
@@ -167,8 +169,45 @@ extension AuroraAPI {
         } catch {
             settings.bookplateReady = false
         }
+        if let found = try? await shelfLook {
+            settings.shelfLook = found.look
+            settings.keepsakesEarned = found.earned
+            settings.shelfLookReady = true
+        }
         settings.topBooks = top.compactMap(\.book)
         return settings
+    }
+
+    /// Your shelf style and the keepsakes set out, with the keepsakes your stamps have earned.
+    /// Throws before the shelf look migration is live.
+    func myShelfLookSettings(userId: UUID) async throws -> (look: ShelfLook, earned: [Keepsake]) {
+        struct Stamp: Decodable { let key: String }
+        async let rows: [ShelfLook] = client
+            .from("user_settings")
+            .select("bookcase_shelf, bookcase_keepsakes")
+            .eq("user_id", value: userId.uuidString)
+            .limit(1)
+            .execute()
+            .value
+        async let stamps: [Stamp] = client.from("user_achievements").select("key").eq("user_id", value: userId.uuidString).execute().value
+        let earned = ShelfLook.earned(stamps: ((try? await stamps) ?? []).map(\.key))
+        var look = try await rows.first ?? ShelfLook()
+        // A keepsake only stands while its stamp is held.
+        look.keepsakes = look.keepsakes.filter { earned.contains($0) }
+        return (look, earned)
+    }
+
+    /// Saves your shelf style and keepsakes. Keepsakes must be earned (the profile leaves out
+    /// any that aren't, whatever is stored).
+    func saveShelfLook(_ look: ShelfLook, earned: [Keepsake]) async throws {
+        if let problem = look.problem(earned: earned) { throw SocialError.message(problem) }
+        struct Row: Encodable {
+            let user_id: UUID
+            let bookcase_shelf: String
+            let bookcase_keepsakes: [String]
+        }
+        let row = Row(user_id: try await currentUserId(), bookcase_shelf: look.shelf.rawValue, bookcase_keepsakes: look.keepsakes.map(\.rawValue))
+        try await client.from("user_settings").upsert(row, onConflict: "user_id", returning: .minimal).execute()
     }
 
     /// Your theme and whether it reaches the whole app, for AppThemeStore. Nil before you
@@ -255,6 +294,7 @@ extension AuroraAPI {
         struct Params: Encodable { let p_books: [UUID] }
         // Checked first, so nothing is saved when the bookplate can't be.
         if s.bookplateReady, let problem = BookplateRules.problem(s.bookplate) { throw SocialError.message(problem) }
+        if s.shelfLookReady, let problem = s.shelfLook.problem(earned: s.keepsakesEarned) { throw SocialError.message(problem) }
         let status = ProfileSpaceRules.cleanLine(s.statusText, max: ProfileSpaceRules.statusMax)
         let note = ProfileSpaceRules.cleanLine(s.themeNote, max: ProfileSpaceRules.themeNoteMax)
         let panels = ProfileShowcaseRules.panelsToStore(s.panels)
@@ -289,5 +329,7 @@ extension AuroraAPI {
         if s.showcaseReady { try await setFavoriteGenres(Array(s.favoriteGenres.prefix(ProfileShowcaseRules.genresMax))) }
         // So does your bookplate.
         if s.bookplateReady { try await setBookplate(s.bookplate) }
+        // Your shelf style and keepsakes live with your other bookcase settings.
+        if s.shelfLookReady { try await saveShelfLook(s.shelfLook, earned: s.keepsakesEarned) }
     }
 }

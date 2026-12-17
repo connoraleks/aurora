@@ -20,6 +20,9 @@ struct ShelfView: View {
     @AppStorage("shelf.collectionSort") private var shelfSort: BookcaseSort = .custom
     /// Library sections folded shut on this phone (a JSON list of section ids).
     @AppStorage("library.collapsed") private var collapsedSections = "[]"
+    /// Your shelf style and keepsakes as last loaded ("oak|plant,cat"), so the boards are
+    /// there from the first frame. Chosen in Customize your page.
+    @AppStorage(ShelfLook.storageKey) private var shelfLookStored = ""
     /// The Library's pushed screens, so a second tap on its rail tab can go back to the top.
     @State private var path = NavigationPath()
     @State private var arrangingShelves = false
@@ -181,7 +184,10 @@ struct ShelfView: View {
                                              dropOnStack: stacking ? addToStack(_:_:) : nil,
                                              selection: selecting == nil ? nil : Binding(get: { selecting ?? [] }, set: { selecting = $0 }),
                                              sectionDrops: true,
-                                             folded: foldedSections)
+                                             folded: foldedSections,
+                                             shelfLook: ShelfLook(stored: shelfLookStored),
+                                             // Keepsakes stand in the whole Library, not in a search or one shelf.
+                                             keepsakes: selectedShelf == nil && !isFiltering)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -213,6 +219,11 @@ struct ShelfView: View {
             .task {
                 await shelf.load()
                 await loadCheckCount()
+            }
+            // Your shelf style and keepsakes: again each time the Library comes back, so a
+            // change made in Customize your page shows without a relaunch.
+            .task {
+                if let look = try? await api.myShelfLook() { shelfLookStored = look.stored }
             }
             .onChange(of: mode) { selecting = nil }
             .task(id: arrangement.by == .series ? shelf.version : -1) {

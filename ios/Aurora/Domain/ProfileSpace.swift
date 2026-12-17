@@ -398,6 +398,12 @@ struct MyPageSettings: Equatable {
     var bookplate: Bookplate?
     /// Your name, for the initials a new bookplate starts with.
     var displayName = ""
+    /// False until the shelf look migration is live: the editor leaves that section out.
+    var shelfLookReady = false
+    /// Your shelf style and the keepsakes set out; saved with the page.
+    var shelfLook = ShelfLook()
+    /// The keepsakes your stamps have earned.
+    var keepsakesEarned: [Keepsake] = []
 }
 
 extension Array {

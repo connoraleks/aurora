@@ -53,6 +53,10 @@ enum Showcase {
     /// backdrop has covers to glow with ("Cover glow" vs "Calm" in Settings → Appearance).
     static let covers = ProcessInfo.processInfo.arguments.contains("-showcaseCovers")
 
+    /// `-showcaseShelf "oak|plant,bookends,cat"`: every bookcase (your Library and each profile)
+    /// stands on those boards with those keepsakes out (ShelfLook.stored). Plain without it.
+    static let shelfLook = argument("-showcaseShelf").map(ShelfLook.init(stored:))
+
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
     static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0
 

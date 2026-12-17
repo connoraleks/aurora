@@ -12,6 +12,8 @@ struct StackView: View {
     @Environment(ShelfModel.self) private var shelf
     @Environment(BookActions.self) private var actions
     @Environment(\.dismiss) private var dismiss
+    /// Your shelf style, as the Library last loaded it: the stack stands on the same boards.
+    @AppStorage(ShelfLook.storageKey) private var shelfLookStored = ""
     @State private var renaming = false
     @State private var newName = ""
     @State private var confirmUnstack = false
@@ -62,7 +64,8 @@ struct StackView: View {
                     EmptyNote("This stack is empty.", detail: "Its books are back in your library.")
                 }
                 BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: inApp,
-                                     eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:intent:), caption: caption)
+                                     eager: true, ownEntry: { $0 }, dropOnBook: rearrange(onto:in:_:intent:), caption: caption,
+                                     shelfLook: ShelfLook(stored: shelfLookStored))
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)

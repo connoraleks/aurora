@@ -25,7 +25,7 @@ import SwiftUI
 ///            review and shelf), in an order its owner chose; add `-profileOrder usual` for
 ///            the order a page starts with
 ///   customize: Customize your page with fictional settings; add `-customizeScrollTo favorites`
-///            (or questions, arrange) to open at that section
+///            (or bookplate, shelf-look, questions, arrange) to open at that section
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -115,6 +115,10 @@ enum LayoutHarness {
         // "-noBookplate" shows the section before you've made one.
         settings.bookplate = args.contains("-noBookplate") ? nil : bookplate
         settings.displayName = page.person.displayName
+        // Oak boards with three keepsakes out, and two more earned but put away.
+        settings.shelfLookReady = true
+        settings.shelfLook = ShelfLook(shelf: .oak, keepsakes: [.plant, .bookends, .cat])
+        settings.keepsakesEarned = [.bookends, .plant, .mug, .cat, .tome]
         settings.prompts = Array(showcaseSpace.prompts.prefix(2))
         let review = ReviewChoice(id: UUID(), book: book("Piranesi", "Susanna Clarke"), rating: 10, review: showcaseSpace.featuredReview?.review ?? "")
         let shelf = ShelfChoice(id: UUID(), name: "Cozy winter", count: 14)

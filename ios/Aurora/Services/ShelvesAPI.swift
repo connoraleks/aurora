@@ -404,6 +404,11 @@ extension AuroraAPI {
         return rows.first ?? ProfileBookcase()
     }
 
+    /// The boards and keepsakes your own bookcase stands on: what other people see on your profile.
+    func myShelfLook() async throws -> ShelfLook {
+        try await profileBookcase(userId: try await currentUserId()).look
+    }
+
     /// Someone's stacks' names by id. RLS returns none when their library is hidden from the reader.
     func stackNames(userId: UUID) async throws -> [UUID: String] {
         struct Row: Decodable { let id: UUID; let name: String }
