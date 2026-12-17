@@ -35,17 +35,21 @@ struct BookplateEditorSection: View {
     }
 
     private var start: some View {
-        HStack(spacing: 8) {
-            Group {
-                BookplateView(plate: sample, decorative: true)
-                BookplateView(plate: Bookplate(frame: .seal, ink: .forest, motif: .worm, initials: sample.initials), decorative: true)
-                BookplateView(plate: Bookplate(frame: .plate, ink: .navy, motif: .moon, initials: sample.initials), decorative: true)
+        // The button sits under the samples: beside them its words were cut short on a phone.
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Group {
+                    BookplateView(plate: sample, decorative: true)
+                    BookplateView(plate: Bookplate(frame: .seal, ink: .forest, motif: .worm, initials: sample.initials), decorative: true)
+                    BookplateView(plate: Bookplate(frame: .plate, ink: .navy, motif: .moon, initials: sample.initials), decorative: true)
+                }
+                .frame(width: 48, height: 48)
             }
-            .frame(width: 48, height: 48)
-            Spacer(minLength: 8)
             Button("Make a bookplate") { plate = sample }
                 .buttonStyle(.pillSecondary)
+                .fixedSize(horizontal: true, vertical: false)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 4)
     }
 
