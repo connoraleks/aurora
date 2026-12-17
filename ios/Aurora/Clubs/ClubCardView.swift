@@ -35,6 +35,8 @@ struct ClubCardView: View {
     }
 
     @Environment(\.dynamicTypeSize) private var nameTypeSize
+    /// The emblem grows with the text beside it, up to 40pt.
+    @ScaledMetric(relativeTo: .title3) private var emblemSize: CGFloat = 28
 
     /// At accessibility sizes the role badge goes under the name, so neither is cut ("App Revie…", "Own-er").
     private var name: some View {
@@ -45,7 +47,7 @@ struct ClubCardView: View {
         return layout {
             // The club's emblem, small: the name beside it says whose it is.
             HStack(alignment: .center, spacing: 8) {
-                ClubEmblemView(look: club.look, size: 28, decorative: true)
+                ClubEmblemView(look: club.look, size: min(emblemSize, 40), decorative: true)
                 Text(club.name).font(Theme.display(20)).foregroundStyle(Theme.ink)
                     .lineLimit(stacked ? 4 : 2).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
