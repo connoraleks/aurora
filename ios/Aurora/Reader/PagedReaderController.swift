@@ -233,6 +233,9 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         relayoutIfNeeded(force: false)
+        #if DEBUG
+        showFrontCameraCorner()
+        #endif
     }
 
     /// Picks one page or a spread for the current size, and lays out again when the page size
@@ -689,14 +692,22 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         // Side margins like Apple Books: about 8.5% of the page's width (≈40 pt on the folded
         // Duo, ≈53 pt unfolded upright), scaled by the Margins setting. Side safe-area insets
         // only matter in landscape (the camera housing, or the Duo's side status bar); upright
-        // they're never hardware, so they don't widen the margins.
+        // they don't widen the margins.
         let landscape = bounds.width > bounds.height
         let pageWidth = spread ? bounds.width / 2 : bounds.width
         let base = min(56, max(16, pageWidth * 0.085)) * CGFloat(style.margins)
         let hardware = landscape ? max(safe.left, safe.right) + 8 : 0
         let side = max(base, hardware).rounded()
-        let top = max(44, safe.top + 6).rounded()
-        let bottom = max(36, safe.bottom + 14).rounded()
+        // The folded Duo's camera is in a corner the safe area doesn't cover once the status
+        // bar is hidden: text that would run level with it starts below it instead (or stops
+        // above it, with the phone turned so the camera is at the foot of the screen).
+        let (top, bottom) = DuoFrontCamera.margins(
+            top: max(44, safe.top + 6).rounded(),
+            bottom: max(36, safe.bottom + 14).rounded(),
+            side: side,
+            bounds: bounds,
+            camera: frontCameraCorner()
+        )
         let height = max(0, bounds.height - top - bottom).rounded(.down)
         let measure = Self.maxLineWidth(for: style)
         if spread {
@@ -718,6 +729,44 @@ final class PagedReaderController: UIViewController, UIPageViewControllerDataSou
         let margin = side + ((full - width) / 2).rounded(.down)
         return (CGSize(width: width, height: height), UIEdgeInsets(top: top, left: margin, bottom: bottom, right: margin))
     }
+
+    /// The corner the folded Duo's front camera takes, in this view's coordinates (nil on
+    /// every other device, and unfolded).
+    private func frontCameraCorner() -> CGRect? {
+        if let window = view.window {
+            return DuoFrontCamera.current(in: window).map { view.convert($0.corner, from: window) }
+        }
+        // Not on screen yet: the reader fills the window it's about to join.
+        return DuoFrontCamera.current()?.corner
+    }
+
+    #if DEBUG
+    /// `-showFrontCamera`: tints the corner kept clear for the camera, to hold against the
+    /// real one on the phone (or to see it at all in a simulator's screenshots).
+    private func showFrontCameraCorner() {
+        guard DuoFrontCamera.showsCorner else { return }
+        let tag = 0xCA3E7A
+        let marker = view.viewWithTag(tag)
+        guard let corner = frontCameraCorner() else {
+            marker?.removeFromSuperview()
+            return
+        }
+        // Only touched when something changed: this runs in every layout pass.
+        if let marker {
+            if marker.frame != corner { marker.frame = corner }
+            return
+        }
+        let added = UIView(frame: corner)
+        added.tag = tag
+        added.isUserInteractionEnabled = false
+        added.backgroundColor = UIColor.systemRed.withAlphaComponent(0.35)
+        added.layer.borderColor = UIColor.systemRed.cgColor
+        added.layer.borderWidth = 1
+        // Above the pages and the curl, whatever is added after it.
+        added.layer.zPosition = 1000
+        view.addSubview(added)
+    }
+    #endif
 
     /// The longest comfortable line: about 70 characters of body text (≈36 ems), so it grows
     /// with the type size. Wider margins in Settings narrow it, narrower ones widen it.
