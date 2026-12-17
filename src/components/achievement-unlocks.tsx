@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { markAchievementsSeenAction } from "@/app/(app)/achievement-actions";
 import { ACHIEVEMENTS, toUnlocks, tone, unlockTitle, type Unlock } from "@/domain/achievements";
-import { createClient } from "@/lib/supabase/client";
+import { browserClient } from "@/lib/supabase/lazy-client";
 import { AchievementStamp } from "./achievement-stamp";
 import { Button } from "./ui/button";
 import { useDialogFocus } from "./ui/use-dialog-focus";
@@ -19,7 +19,7 @@ const MIN_GAP_MS = 20_000;
  * reader's next save (logging progress, a rating) wait for it.
  */
 async function syncAchievements(): Promise<Unlock[]> {
-  const supabase = createClient();
+  const supabase = await browserClient();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const [unseen, catalog] = await Promise.all([
     supabase.rpc("sync_achievements", { p_tz: timeZone }),

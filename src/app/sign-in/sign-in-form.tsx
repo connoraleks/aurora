@@ -6,8 +6,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { AppleLogo, GoogleLogo } from "@/components/provider-logos";
-import { MIN_PASSWORD_LENGTH } from "@/domain/auth";
-import { createClient } from "@/lib/supabase/client";
+import { MIN_PASSWORD_LENGTH } from "@/domain/limits";
+import { browserClient } from "@/lib/supabase/lazy-client";
 import {
   continueWithEmailAction,
   passwordSignInAction,
@@ -117,8 +117,8 @@ export function SignInForm({
     setPending(true);
     setError(null);
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-    const { error } = await createClient()
-      .auth.signInWithOAuth({ provider, options: { redirectTo } })
+    const { error } = await browserClient()
+      .then((supabase) => supabase.auth.signInWithOAuth({ provider, options: { redirectTo } }))
       .catch(() => ({ error: { message: OFFLINE } }));
     if (error) {
       setPending(false);

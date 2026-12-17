@@ -8,7 +8,7 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { parseGenres, SUGGESTED_GENRES } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { Profile } from "@/lib/data";
-import { createClient } from "@/lib/supabase/client";
+import { browserClient } from "@/lib/supabase/lazy-client";
 import { saveAvatarAction, saveProfileAction, type FormState } from "./actions";
 
 /** Square-crops and shrinks a photo to 512px JPEG in the browser before upload. */
@@ -42,7 +42,7 @@ function AvatarPicker({ profile, userId }: { profile: Profile; userId: string })
     setError(null);
     try {
       const photo = await shrinkPhoto(file);
-      const supabase = createClient();
+      const supabase = await browserClient();
       const path = `${userId}/${Date.now()}.jpg`;
       const { error: uploadError } = await supabase.storage.from("avatars").upload(path, photo, { contentType: "image/jpeg" });
       if (uploadError) throw uploadError;
