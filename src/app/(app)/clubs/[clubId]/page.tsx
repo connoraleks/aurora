@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { SharePictureButton } from "@/components/share-picture";
+import { shareCardFileName } from "@/domain/share-card";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -183,6 +185,19 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                     </div>
                   </div>
                 </div>
+
+                <SharePictureButton
+                  label="Share as picture"
+                  variant="ghost"
+                  request={{
+                    endpoint: "/api/v1/share-card",
+                    payload: { kind: "club_pick", clubBookId: current.id },
+                    linkPath: `/books/${current.book.id}`,
+                    fileName: shareCardFileName("club_pick", club.name),
+                    alt: `${club.name} is reading ${current.book.title}, on a picture to share`,
+                  }}
+                  note="Shows the club's name, the book, the finish-by date and the next meeting's time, never its place."
+                />
 
                 <div className="flex flex-col gap-3">
                   <h3 className="text-sm font-semibold text-ink-muted">Where everyone is</h3>
@@ -387,6 +402,17 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                     </li>
                   ))}
                 </ul>
+                <SharePictureButton
+                  label={upNext.length > 1 ? `Share ${upNext[0].book.title} as our next pick` : "Share our next pick"}
+                  variant="ghost"
+                  request={{
+                    endpoint: "/api/v1/share-card",
+                    payload: { kind: "club_pick", clubBookId: upNext[0].id },
+                    linkPath: `/books/${upNext[0].book.id}`,
+                    fileName: shareCardFileName("club_pick", club.name),
+                    alt: `${club.name}'s next pick, ${upNext[0].book.title}, on a picture to share`,
+                  }}
+                />
             </CardBody>
           </Card>
         )}

@@ -28,7 +28,7 @@ struct BookDetailView: View {
     @State private var error: String?
 
     private enum Sheet: String, Identifiable {
-        case review, log, finishDate, cover, series, genre, newShelf, comicKind
+        case review, log, finishDate, cover, series, genre, newShelf, comicKind, sharePicture
         var id: String { rawValue }
     }
 
@@ -432,6 +432,12 @@ struct BookDetailView: View {
                     .foregroundStyle(Theme.inkMuted)
                     .padding(.leading, 48)
             }
+            if finished {
+                Button { sheet = .sharePicture } label: { Label("Share as picture", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(.smallPill)
+                    .padding(.leading, ax ? 0 : 48)
+                    .padding(.top, 8)
+            }
         }
     }
 
@@ -736,6 +742,8 @@ struct BookDetailView: View {
             }
         case .finishDate:
             FinishDateSheet(api: api, entry: entry) { await shelf.refresh() }
+        case .sharePicture:
+            ShareCardSheet(api: api, request: ShareCard.Request(.finished(bookId: entry.bookId, title: entry.book.title)))
         case .series:
             SeriesFixSheet(api: api, entry: entry) { await shelf.refresh() }
         case .genre:
