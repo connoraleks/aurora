@@ -96,29 +96,38 @@ extension View {
 /// up from the bottom, fading into the page so text stays readable all the way down. Used
 /// behind a themed profile and, with your theme across the app, behind every screen
 /// (AmbientBackground). Strength is AppTheme's wash (the website's --theme-wash).
+///
+/// With a `cover` (a screen that glows with a book's art), the two share the screen: the cover
+/// glows from the top over a fainter wash, and the color rises from the bottom at full
+/// strength. Same split as the website's CoverBackdrop.
 struct ThemeWashView: View {
     let gradient: LinearGradient
+    var cover: UIImage?
     /// Settings → Appearance: "cover", "calm" or "plain", and a 0–150 strength (as AmbientBackground).
     @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
     @AppStorage(AppearancePrefs.backdropIntensityKey) private var intensity = 100
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let setting = style == "plain" ? 0 : Double(intensity) / 100
         // Never stronger than the default: the accent is fitted to read over this much wash.
-        let scale = style == "plain" ? 0 : min(1, Double(intensity) / 100)
-        let strength = AppTheme.washOpacity(scheme == .dark ? .night : .paper) * scale
+        let strength = AppTheme.washOpacity(scheme == .dark ? .night : .paper) * min(1, setting)
+        let shared = cover != nil
+        // How far up the color rises from the bottom, and how strong it is there.
+        let rise = shared ? 0.7 : 0.5
         ZStack {
             Theme.bg
             GeometryReader { geo in
                 gradient
                     .frame(height: geo.size.height * 0.85)
-                    .opacity(strength)
+                    .opacity(strength * (shared ? 0.5 : 1))
                     .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
+                if let cover { CoverGlow(cover: cover, size: geo.size, scale: setting) }
                 gradient
-                    .frame(height: geo.size.height * 0.5)
-                    .opacity(strength * 0.45)
+                    .frame(height: geo.size.height * rise)
+                    .opacity(strength * (shared ? 1 : 0.45))
                     .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
-                    .offset(y: geo.size.height * 0.5)
+                    .offset(y: geo.size.height * (1 - rise))
             }
         }
         .ignoresSafeArea()

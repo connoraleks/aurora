@@ -33,6 +33,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!profile) redirect("/sign-in");
   if (!profile.onboarded_at) redirect("/welcome");
 
+  const washes = !!appTheme && !!washStops(appTheme);
+
   return (
     <NotificationBadgesProvider initial={badges}>
     <div
@@ -41,7 +43,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       className={cn("flex min-h-dvh flex-col", appTheme && themeClasses(appTheme, "app"))}
       data-backdrop={settings.backdrop_style}
       data-icon-size={settings.icon_size}
-      style={{ "--backdrop-scale": backdropScale(settings), ...(appTheme ? themeStyle(appTheme) : {}) } as CSSProperties}
+      style={{
+        "--backdrop-scale": backdropScale(settings),
+        ...(appTheme ? themeStyle(appTheme) : {}),
+        // Your backdrop color is washing the app: a page's cover glow lays it under its cover.
+        ...(washes ? { "--app-wash": 1 } : {}),
+      } as CSSProperties}
     >
       <TimeZoneSync saved={notify.time_zone} />
       <UsageStatsMount />
@@ -49,6 +56,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <WhatsNewPopup releases={releasesFor("web")} joinedAt={profile.onboarded_at} />
       <UpdateReady />
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
+      {/* Before <main>, so it covers the app's plain glow but a page's own cover glow paints over
+          it (and lays the same wash under its cover); a profile's backdrop sits above both. */}
+      {washes && <ThemeWash />}
       <StickyHeader>
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
           <Wordmark href="/home" />
@@ -73,8 +83,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <nav aria-label="Main" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 sm:hidden">
         <NavLinks mobile me={profile.username} photo={profile.avatar_url} />
       </nav>
-      {/* After <main>, so it paints over a page's own cover glow; a profile's backdrop sits above it. */}
-      {appTheme && washStops(appTheme) && <ThemeWash />}
     </div>
     </NotificationBadgesProvider>
   );
