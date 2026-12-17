@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
+import { FinishWatcher } from "@/components/finish-moment";
 import type { RacePerson } from "@/components/race-line";
 import { MoreLikeBook } from "@/components/more-like-book";
 import { ShareLinkButton } from "@/components/share-link-button";
@@ -50,6 +51,7 @@ import {
   type ShelfStatus,
 } from "@/lib/data";
 import { loadMyTags } from "@/lib/book-tags";
+import { loadMyFinishMoment } from "@/lib/finish-moment";
 import { createClient } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { toggleShelfBookAction } from "../../shelf/actions";
@@ -101,7 +103,7 @@ async function FriendsCard({ bookId, viewerId, filterProfanity }: { bookId: stri
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
   const { was, rate } = await searchParams;
-  const [page, timeZone, me, settings, chapterData, collections, myTags] = await Promise.all([
+  const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
     getMyProfile(),
@@ -110,6 +112,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     getMyCollections(),
     // Your own tags, for the Tags row (none while the table isn't deployed yet).
     createClient().then(loadMyTags),
+    // What plays when you finish a book (the stamp while the setting isn't deployed yet).
+    loadMyFinishMoment(),
   ]);
   if (!page) notFound();
   const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic, collects } = page;
@@ -158,6 +162,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   return (
     <>
       <CoverBackdrop book={book} />
+      {shelf && (
+        // Plays the reader's finish moment when this copy is finished while the page is open.
+        <FinishWatcher status={shelf.status} finishedOn={shelf.finished_on} today={today} issue={comic?.kind === "issue"} style={finishMoment} title={book.title} />
+      )}
       <div className="mb-3 flex items-center justify-end gap-2">
         <ShareLinkButton path={`/books/${book.id}`} title={book.title} />
         {shelf && <MoreMenu shelf={shelf} book={book} comic={comic} canSetKind={canSetKind} />}

@@ -80,9 +80,11 @@ final class BookActions {
     }
 
     func finishToday(_ entry: ShelfEntry) {
+        // The finish moment says it with a stamp and its own buzz; without one, a note does.
+        let stamps = FinishMoment.shared.willPlay(for: entry)
         Task {
             await perform(binding(\.error)) { try await self.api.finishToday(entry, via: .other) }
-            if error == nil {
+            if error == nil, !stamps {
                 Haptics.success()
                 show("Finished. Nice one!")
             }

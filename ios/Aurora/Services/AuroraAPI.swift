@@ -260,6 +260,8 @@ struct AuroraAPI {
         let format = entry.format ?? "physical"
         try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: format, source: "manual")
         UsageStats.progressLogged(format: format, mode: .finished, via: via, finished: true)
+        // The reader's finish moment: a stamp, confetti or nothing (`entry` is the copy as it was).
+        await FinishMoment.shared.bookFinished(entry)
         // A happy moment: the one place the app may ask for an App Store rating.
         await ReviewPrompt.shared.bookFinished()
     }

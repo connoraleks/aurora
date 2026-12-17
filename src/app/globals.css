@@ -551,6 +551,34 @@
   .animate-stamp-in { animation: none; }
 }
 
+/* The finish moment (src/components/finish-moment.tsx): a stamp pressed onto the page, and
+   confetti falling behind it. Each lasts as long as FINISH_MOMENT_MS says. */
+@keyframes finish-stamp {
+  0% { transform: scale(1.7) rotate(-24deg); opacity: 0; }
+  11% { transform: scale(0.95) rotate(-8deg); opacity: 1; }
+  17% { transform: scale(1) rotate(-10deg); opacity: 1; }
+  80% { transform: scale(1) rotate(-10deg); opacity: 1; }
+  100% { transform: scale(1.03) rotate(-10deg); opacity: 0; }
+}
+@keyframes finish-stamp-still {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes finish-confetti {
+  0% { transform: translate3d(0, -6vh, 0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(var(--drift, 0px), 106vh, 0) rotate(var(--turn, 360deg)); opacity: 0; }
+}
+.finish-stamp { animation: finish-stamp 2200ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+[data-finish-moment="confetti"] .finish-stamp { animation-duration: 3000ms; }
+.finish-confetti { animation: finish-confetti 2000ms cubic-bezier(0.3, 0.5, 0.6, 1) both; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .finish-stamp { animation-name: finish-stamp-still; transform: rotate(-10deg); }
+  .finish-confetti { display: none; }
+}
+
 /*
  * Profile themes (Customize your page) reach the whole profile, not only its header:
  *   - the backdrop fills the window behind the page (PageBackdrop in profile-space.tsx);

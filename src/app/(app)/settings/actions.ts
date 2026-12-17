@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { describeBrowser, feedbackSchema } from "@/domain/feedback";
+import { FINISH_MOMENTS, type FinishMoment } from "@/domain/finish-moment";
 import { parseGenres, type UserSettings } from "@/domain/settings";
 import { settingsSchema } from "@/domain/settings-schema";
 import { displayNameSchema, usernameSchema } from "@/domain/usernames";
@@ -102,6 +103,18 @@ export async function saveSettingsAction(changes: Partial<UserSettings>): Promis
   const { error } = await supabase.from("user_settings").upsert({ user_id: viewer.id, ...parsed.data }, { onConflict: "user_id" });
   if (error) return { error: "Couldn't save that. Try again." };
 
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** What happens when you finish a book (Settings → Appearance). Saved on its own, so the other settings never wait on it. */
+export async function saveFinishMomentAction(value: string): Promise<FormState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again." };
+  if (!FINISH_MOMENTS.includes(value as FinishMoment)) return { error: "That setting isn't valid." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("user_settings").upsert({ user_id: viewer.id, finish_moment: value }, { onConflict: "user_id" });
+  if (error) return { error: "Couldn't save that. Try again." };
   revalidatePath("/", "layout");
   return { ok: true };
 }

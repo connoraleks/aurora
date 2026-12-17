@@ -70,6 +70,7 @@ struct SettingsView: View {
                 }
                 if profile != nil { profileSection }
                 appearanceSection
+                FinishMomentSection(api: api)
                 readingSection
                 NotificationSettingsSection(api: api)
                 privacySection.id(Self.privacyAnchor)
@@ -120,6 +121,8 @@ struct SettingsView: View {
             if profile != nil, profile != savedProfile { saveProfile(thenDismiss: true) } else { dismiss() }
         }
         .followsAppTheme()
+        // "See it again" plays the finish moment over this sheet.
+        .showsFinishMoment(inSheet: true)
     }
 
     private static let privacyAnchor = "privacy"

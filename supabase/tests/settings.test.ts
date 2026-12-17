@@ -110,6 +110,21 @@ describe("user_settings", () => {
     ]);
     await setSettings(reader, { icon_size: "standard" });
   });
+
+  it("stamps a finished book until the reader picks confetti or nothing", async () => {
+    // Settings → Appearance → When you finish a book, for the website and the iPhone app alike.
+    await setSettings(reader, { theme: "paper" });
+    expect(await db.as(reader, (q) => q("select finish_moment from public.user_settings"))).toEqual([{ finish_moment: "stamp" }]);
+    await setSettings(reader, { finish_moment: "confetti" });
+    // An app that hasn't heard of the setting saves the rest without it.
+    await setSettings(reader, { theme: "night" });
+    expect(await db.as(reader, (q) => q("select finish_moment, theme from public.user_settings"))).toEqual([
+      { finish_moment: "confetti", theme: "night" },
+    ]);
+    await setSettings(reader, { finish_moment: "none" });
+    await expect(setSettings(reader, { finish_moment: "fireworks" })).rejects.toThrow();
+    await setSettings(reader, { finish_moment: "stamp" });
+  });
 });
 
 describe("shelf visibility", () => {

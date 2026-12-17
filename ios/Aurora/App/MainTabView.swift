@@ -84,12 +84,19 @@ struct MainTabView: View {
         .task { await notifications.loadProfanitySetting() }
         .task { await push.attach(api: api) }
         .onChange(of: push.received) { _, _ in Task { await notifications.refresh() } }
-        // Just finished a book: let the sheet close, then let iOS decide whether to ask for a rating.
+        // Just finished a book: let the sheet close and the finish moment play, then let iOS
+        // decide whether to ask for a rating.
         .onChange(of: reviewPrompt.askCount) { _, _ in
             Task {
-                try? await Task.sleep(for: .seconds(1.5))
+                try? await Task.sleep(for: .seconds(1.5 + FinishMoment.shared.style.seconds))
                 requestReview()
             }
+        }
+        // The stamp or confetti for a book finished today, over every tab.
+        .showsFinishMoment()
+        // The choice may have been changed on the website.
+        .task {
+            if let saved = try? await api.finishMoment() { FinishMoment.shared.store(saved) }
         }
         .onChange(of: push.openedPath, initial: true) { _, path in
             guard let path else { return }
