@@ -195,8 +195,18 @@ struct PersonView: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                         : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
                     header {
-                        AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                            .frame(width: 76, height: 76)
+                        // A bookplate stands in for a missing photo, and sits beside one.
+                        HStack(spacing: 10) {
+                            if page.person.avatarUrl != nil || page.bookplate == nil {
+                                AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
+                                    .frame(width: 76, height: 76)
+                            }
+                            if let plate = page.bookplate {
+                                let side: CGFloat = page.person.avatarUrl == nil ? 76 : 56
+                                BookplateView(plate: plate, owner: page.person.displayName)
+                                    .frame(width: side, height: side)
+                            }
+                        }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
                             Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)

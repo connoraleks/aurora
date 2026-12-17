@@ -12,7 +12,7 @@ final class AcknowledgementsTests: XCTestCase {
             XCTAssertGreaterThan(entry.text.count, 500, entry.name)
             XCTAssertEqual(URL(string: entry.url)?.scheme, "https", entry.name)
         }
-        XCTAssertEqual(notices.fonts.map(\.name), ["OpenDyslexic"])
+        XCTAssertEqual(notices.fonts.map(\.name), ["OpenDyslexic", "Lucide (bookplate drawings)"])
     }
 
     func testUnrarKeepsTheParagraphItsLicenseAsksFor() throws {

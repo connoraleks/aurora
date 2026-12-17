@@ -261,6 +261,8 @@ struct PersonPage {
     let summary: ReaderSummary?
     /// The reader portrait's numbers (reader_portrait()); nil when their privacy hides it, or before the migration.
     var portrait: ReaderPortrait?
+    /// Their bookplate, when they made one.
+    var bookplate: Bookplate?
     /// How the owner arranged the bookcase on their profile (the defaults until they choose).
     var bookcase = ProfileBookcase()
     /// Their stacks' names by id (empty when their library isn't shared with the reader).
@@ -1426,6 +1428,7 @@ extension AuroraAPI {
             .rpc("reader_portrait", params: SummaryParams(p_user: person.id, p_tz: TimeZone.current.identifier))
             .execute()
             .value }
+        async let bookplate = Perf.time("profile.bookplate") { try await self.bookplate(userId: person.id) }
 
         let mine = Set(((try? await myClubs) ?? []).map(\.clubId))
         let f = (try? await friendship)?.first
@@ -1445,6 +1448,7 @@ extension AuroraAPI {
             goal: goalRow.map { (year: year, books: $0.books, finished: finishedCount) },
             summary: (try? await summary)?.first,
             portrait: try? await portrait,
+            bookplate: try? await bookplate,
             bookcase: (try? await bookcase) ?? ProfileBookcase(),
             stacks: (try? await stacks) ?? [:]
         )

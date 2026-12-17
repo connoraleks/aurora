@@ -43,8 +43,12 @@ enum LayoutHarness {
         sharedClubs: [], shelf: [], collections: [],
         goal: (year: 2026, books: 30, finished: 12),
         summary: ReaderSummary(booksThisYear: 12, booksAllTime: 140, streak: 5, daysThisWeek: 4),
-        portrait: portrait
+        portrait: portrait,
+        bookplate: bookplate
     )
+
+    /// The harness reader's bookplate: the bookworm on a forest seal.
+    static let bookplate = Bookplate(frame: .seal, ink: .forest, motif: .worm, initials: "CA")
 
     /// A well-read night owl, the same numbers the tests read.
     static var portrait: ReaderPortrait {
@@ -107,6 +111,10 @@ enum LayoutHarness {
         settings.favoriteAuthors = showcaseSpace.favorites.authors
         settings.favoriteSeries = showcaseSpace.favorites.series
         settings.favoriteGenres = ["Fantasy", "Science fiction"]
+        settings.bookplateReady = true
+        // "-noBookplate" shows the section before you've made one.
+        settings.bookplate = args.contains("-noBookplate") ? nil : bookplate
+        settings.displayName = page.person.displayName
         settings.prompts = Array(showcaseSpace.prompts.prefix(2))
         let review = ReviewChoice(id: UUID(), book: book("Piranesi", "Susanna Clarke"), rating: 10, review: showcaseSpace.featuredReview?.review ?? "")
         let shelf = ShelfChoice(id: UUID(), name: "Cozy winter", count: 14)

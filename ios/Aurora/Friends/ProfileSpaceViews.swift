@@ -226,10 +226,17 @@ struct GuestbookSection: View {
     private func row(_ note: GuestbookNote) -> some View {
         let name = note.author?.displayName ?? "Someone"
         let mine = note.author?.id == me
+        // Their bookplate signs the note: in place of a missing photo, or as a small mark by the name.
+        let plate = note.authorBookplate
+        let hasPhoto = note.author?.avatarUrl != nil
         return HStack(alignment: .top, spacing: 12) {
             if let author = note.author {
                 NavigationLink(value: PersonRoute(username: author.username)) {
-                    AvatarImage(url: author.avatarUrl, name: name).frame(width: 36, height: 36)
+                    if let plate, !hasPhoto {
+                        BookplateView(plate: plate, decorative: true).frame(width: 36, height: 36)
+                    } else {
+                        AvatarImage(url: author.avatarUrl, name: name).frame(width: 36, height: 36)
+                    }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(name)
@@ -237,8 +244,11 @@ struct GuestbookSection: View {
                 AvatarImage(url: nil, name: name).frame(width: 36, height: 36)
             }
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .center, spacing: 6) {
                     Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    if let plate, hasPhoto {
+                        BookplateView(plate: plate, owner: name).frame(width: 22, height: 22)
+                    }
                     Text(ProfileSpaceRules.noteTime(note.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)
                 }
                 Text(DiscussionCopy.display(note.body, filter: filterProfanity)).foregroundStyle(Theme.ink)
@@ -326,7 +336,7 @@ struct CustomizePageSheet: View {
         var shelves: [ShelfChoice] = []
         var authorNames: [String] = []
         var seriesNames: [String] = []
-        /// The section to scroll to once shown ("favorites", "questions", "arrange").
+        /// The section to scroll to once shown ("bookplate", "favorites", "questions", "arrange").
         var scrollTo: String?
     }
 
@@ -336,6 +346,9 @@ struct CustomizePageSheet: View {
                 Form {
                     if loaded {
                         statusSection
+                        if settings.bookplateReady {
+                            BookplateEditorSection(plate: $settings.bookplate, name: settings.displayName).id("bookplate")
+                        }
                         themeSection
                         themeBookSection
                         topEightSection
@@ -828,6 +841,9 @@ struct CustomizePageSheet: View {
                 NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
                 onSaved()
                 dismiss()
+            } catch SocialError.message(let text) {
+                // Words meant for the reader, like "Pick different initials."
+                self.error = text
             } catch {
                 self.error = "Couldn't save your page. Try again."
             }
