@@ -141,7 +141,7 @@ describe("the lists", () => {
   });
 
   it("matches the database's lists and the iPhone app's", () => {
-    const sql = read("supabase/migrations/20270214000100_bookplate.sql");
+    const sql = read("supabase/migrations/20270215000100_bookplate.sql");
     const list = (after: string) => [...sql.slice(sql.indexOf(after) + after.length).split(")")[0].matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]);
     expect(list("'frame' in (")).toEqual([...BOOKPLATE_FRAMES]);
     expect(list("'ink' in (")).toEqual([...BOOKPLATE_INKS]);
