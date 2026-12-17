@@ -28,6 +28,8 @@ enum WidgetStore {
     static var pendingUndosURL: URL? { container?.appendingPathComponent("widget-pending-undos.json") }
     /// The signed-in reader's access token for widget saves (see `WidgetAuth`).
     static var authURL: URL? { container?.appendingPathComponent("widget-auth.json") }
+    /// Your app theme for the "My theme" background (see `WidgetAppTheme`).
+    static var themeURL: URL? { container?.appendingPathComponent("widget-theme.json") }
     /// Covers from a plain folder instead of the App Group: set only by the preview renderer
     /// (scripts/render-widgets.sh), which runs outside the app and has no group.
     static var coversOverride: URL?
@@ -104,6 +106,23 @@ enum WidgetStore {
         } else if let data = try? encoder.encode(undos) {
             try? data.write(to: url, options: .atomic)
         }
+    }
+
+    static func readTheme() -> WidgetAppTheme? {
+        guard let url = themeURL, let data = try? Data(contentsOf: url) else { return nil }
+        return try? decoder.decode(WidgetAppTheme.self, from: data)
+    }
+
+    /// Nil removes it (the app's own look). Returns false when nothing changed.
+    @discardableResult
+    static func writeTheme(_ theme: WidgetAppTheme?) -> Bool {
+        guard let url = themeURL, theme != readTheme() else { return false }
+        if let theme, let data = try? encoder.encode(theme) {
+            try? data.write(to: url, options: .atomic)
+        } else {
+            try? FileManager.default.removeItem(at: url)
+        }
+        return true
     }
 
     static func readAuth() -> WidgetAuth? {
