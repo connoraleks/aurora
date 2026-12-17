@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { browserClient } from "@/lib/supabase/lazy-client";
 import { cn } from "@/lib/cn";
 
 export interface Badges {
@@ -32,7 +32,9 @@ export function NotificationBadgesProvider({ initial, children }: { initial: Bad
   }
 
   const refresh = useCallback(async () => {
-    const { data, error } = await createClient().rpc("notification_badges");
+    const supabase = await browserClient().catch(() => null);
+    if (!supabase) return;
+    const { data, error } = await supabase.rpc("notification_badges");
     if (!error && data) setBadges({ unread: 0, friends: 0, clubs: {}, ...(data as Partial<Badges>) });
   }, []);
 

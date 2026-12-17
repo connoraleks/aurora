@@ -4,7 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
-import { FEEDBACK_MAX } from "@/domain/feedback";
+import { FEEDBACK_MAX } from "@/domain/limits";
 import { storeUsageOptOut } from "@/lib/usage-client";
 import { saveSettingsAction, sendFeedbackAction, type FormState } from "./actions";
 

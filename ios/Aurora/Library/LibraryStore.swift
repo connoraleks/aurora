@@ -23,6 +23,13 @@ final class LibraryStore {
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
         load()
+        // A change still waiting to be written (a page turn) is written before the app can be
+        // stopped: leaving the app always passes through the background first.
+        for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.flush() }
+            }
+        }
     }
 
     var sortedBooks: [LocalBook] {
@@ -69,10 +76,13 @@ final class LibraryStore {
         save()
     }
 
+    /// Changes a book. The index file is written a moment later, once for a run of changes:
+    /// the reader calls this on every page turn, and writing the whole library each time
+    /// (encode + atomic file write, on the main thread) cost a little on every turn.
     func update(_ id: UUID, _ change: (inout LocalBook) -> Void) {
         guard let index = books.firstIndex(where: { $0.id == id }) else { return }
         change(&books[index])
-        save()
+        scheduleSave()
     }
 
     /// Progress logged another way (an audiobook, a paper copy, another phone) that is ahead
@@ -191,10 +201,40 @@ final class LibraryStore {
         if changed { save() }
     }
 
+    // MARK: - Writing the index
+
+    /// Writes happen here, one at a time and in order, off the main thread.
+    private static let writer = DispatchQueue(label: "aurora.library.index", qos: .utility)
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+    /// Writes soon, once for a run of changes (page turns).
+    private func scheduleSave() {
+        guard pendingSave == nil else { return }
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.save()
+        }
+    }
+
+    /// Writes any waiting change now and waits for it (the app is going to the background).
+    func flush() {
+        guard pendingSave != nil else { return }
+        save()
+        Self.writer.sync {}
+    }
+
+    /// Writes the index now (adding, removing and tidying books, which are rare).
     private func save() {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(books) else { return }
-        try? data.write(to: Self.indexURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        pendingSave?.cancel()
+        pendingSave = nil
+        let books = books
+        let url = Self.indexURL
+        Self.writer.async {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            guard let data = try? encoder.encode(books) else { return }
+            try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
     }
 }
