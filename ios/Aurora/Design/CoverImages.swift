@@ -44,6 +44,10 @@ enum CoverImages {
         // Cover URLs never change content (a new cover gets a new URL), so a cached copy is
         // always good.
         config.requestCachePolicy = .returnCacheDataElseLoad
+        #if DEBUG
+        // The showcase harness's made-up covers (`-showcaseCovers`) are served in-process.
+        if Showcase.covers { config.protocolClasses = [ShowcaseURLProtocol.self] }
+        #endif
         return URLSession(configuration: config)
     }()
 

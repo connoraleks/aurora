@@ -4,7 +4,7 @@ import UIKit
 
 /// The fictional reader, friends, books and club behind the showcase harness. All names,
 /// titles and numbers are made up; covers are left empty so the app draws its typographic
-/// placeholders.
+/// placeholders (`-showcaseCovers` paints made-up ones, for the backdrop's cover glows).
 enum ShowcaseFixtures {
     private static func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", n))! }
     private static func s(_ u: UUID) -> String { u.uuidString.lowercased() }
@@ -96,10 +96,45 @@ enum ShowcaseFixtures {
         return "data:image/jpeg;base64," + (image.jpegData(compressionQuality: 0.85)?.base64EncodedString() ?? "")
     }()
 
+    /// `-showcaseCovers`: a made-up cover for each book (a two-colour gradient, a sun and the
+    /// title), served by ShowcaseRouter at /showcase-covers/<book id>.jpg. Each book has its own
+    /// colours, so the backdrop's cover glow and shelf glow show which books they come from.
+    static let coverArt: [String: Data] = {
+        let palettes: [UUID: (UIColor, UIColor)] = [
+            lantern: (UIColor(red: 0.96, green: 0.62, blue: 0.20, alpha: 1), UIColor(red: 0.45, green: 0.12, blue: 0.10, alpha: 1)),
+            orchard: (UIColor(red: 0.30, green: 0.80, blue: 0.62, alpha: 1), UIColor(red: 0.05, green: 0.28, blue: 0.30, alpha: 1)),
+            rivers: (UIColor(red: 0.40, green: 0.62, blue: 0.98, alpha: 1), UIColor(red: 0.10, green: 0.14, blue: 0.42, alpha: 1)),
+            pines: (UIColor(red: 0.55, green: 0.75, blue: 0.35, alpha: 1), UIColor(red: 0.10, green: 0.22, blue: 0.12, alpha: 1)),
+            salt: (UIColor(red: 0.85, green: 0.50, blue: 0.95, alpha: 1), UIColor(red: 0.25, green: 0.10, blue: 0.40, alpha: 1)),
+            ember: (UIColor(red: 0.98, green: 0.35, blue: 0.30, alpha: 1), UIColor(red: 0.35, green: 0.05, blue: 0.12, alpha: 1)),
+            tide: (UIColor(red: 0.35, green: 0.85, blue: 0.90, alpha: 1), UIColor(red: 0.05, green: 0.25, blue: 0.40, alpha: 1)),
+        ]
+        var art: [String: Data] = [:]
+        for (u, title, _) in books {
+            let (top, bottom) = palettes[u] ?? (.gray, .darkGray)
+            let size = CGSize(width: 300, height: 450)
+            let image = UIGraphicsImageRenderer(size: size).image { ctx in
+                let cg = ctx.cgContext
+                let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [top.cgColor, bottom.cgColor] as CFArray, locations: [0, 1])!
+                cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+                UIColor(white: 1, alpha: 0.55).setFill()
+                cg.fillEllipse(in: CGRect(x: 90, y: 230, width: 120, height: 120))
+                let style = NSMutableParagraphStyle()
+                style.alignment = .center
+                (title as NSString).draw(
+                    in: CGRect(x: 24, y: 40, width: size.width - 48, height: 160),
+                    withAttributes: [.font: UIFont.systemFont(ofSize: 30, weight: .bold), .foregroundColor: UIColor.white, .paragraphStyle: style]
+                )
+            }
+            art[s(u)] = image.jpegData(compressionQuality: 0.8)
+        }
+        return art
+    }()
+
     static func book(_ u: UUID) -> [String: Any] {
         let b = books.first { $0.0 == u }!
         return [
-            "id": s(b.0), "title": b.1, "authors": [b.2], "cover_url": NSNull(), "isbn13": NSNull(),
+            "id": s(b.0), "title": b.1, "authors": [b.2], "cover_url": Showcase.covers ? "https://showcase.invalid/showcase-covers/\(s(u)).jpg" as Any : NSNull(), "isbn13": NSNull(),
             "subtitle": NSNull(), "series_name": NSNull(), "series_position": NSNull(), "series_count": NSNull(),
             "hardcover_series_id": NSNull(),
         ]
