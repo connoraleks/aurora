@@ -213,6 +213,11 @@
       "url": "https://www.npmjs.com/package/is-url"
     },
     {
+      "name": "isbn3",
+      "license": "MIT",
+      "url": "https://www.npmjs.com/package/isbn3"
+    },
+    {
       "name": "json-schema-to-ts",
       "license": "MIT",
       "url": "https://www.npmjs.com/package/json-schema-to-ts"

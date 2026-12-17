@@ -10,6 +10,7 @@ export const DATA_CREDITS = [
   { name: "Google Books", url: "https://books.google.com", what: "book details, covers and reader ratings" },
   { name: "Hardcover", url: "https://hardcover.app", what: "book details, covers, series and imports" },
   { name: "Metron", url: "https://metron.cloud", what: "comic series and issues" },
+  { name: "Grand Comics Database", url: "https://www.comics.org", what: "which issues a collected edition reprints" },
   { name: "Audnexus", url: "https://audnex.us", what: "audiobook chapter times" },
 ] as const;
 

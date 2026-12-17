@@ -1,13 +1,15 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { cache } from "react";
 import { cleanDescription, descriptionSourceUrl, sortPeople, type BookPerson, type DescriptionSource } from "@/domain/book-page";
-import { genre, genresFromSubjects } from "@/domain/genres";
+import { COMICS_GENRE, genre, genresFromSubjects } from "@/domain/genres";
 import { loadBookRatings, type BookRatings } from "@/lib/discovery";
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
+import { linkTradeIfDue } from "@/lib/trade-links";
 
 const TIMEOUT_MS = 5000;
 
@@ -144,6 +146,10 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
       }
     }
   }
+
+  // A comic (a trade from the Books tab, say): once the page is sent, link it to the single
+  // issues it collects if nobody has yet. The next visit shows "Collects …".
+  if (migrated && subjects.includes(COMICS_GENRE)) after(() => linkTradeIfDue(book.id));
 
   return {
     description,

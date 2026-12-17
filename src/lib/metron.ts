@@ -10,6 +10,7 @@ import {
   type ComicKind,
   type ComicSeries,
 } from "@/domain/comics";
+import { sameIssueNumber } from "@/domain/gcd";
 import { catalogUserAgent } from "@/lib/open-library";
 
 /**
@@ -121,4 +122,53 @@ export async function comicSeries(metronSeriesId: string): Promise<ComicSeries |
     results: [{ ...json, series: json.name && json.year_began ? `${json.name} (${json.year_began})` : json.name }],
   });
   return series ?? null;
+}
+
+/**
+ * Metron's ids for issues the Grand Comics Database lists (a trade's reprinted issues).
+ * Metron records each issue's GCD id, so per series: find one issue by its GCD id, read its
+ * series, then match the rest by number in that series' issue list (3 or 4 requests for a
+ * whole run instead of one per issue). Issues Metron doesn't know are left out. Throws when
+ * Metron can't be reached, so the caller can try again later; null when it isn't set up.
+ */
+export async function metronIdsForGcdIssues(
+  origins: readonly { gcdId: string; seriesName: string; number: string | null }[],
+): Promise<string[] | null> {
+  if (!metronConfigured()) return null;
+  const byGcd = async (gcdId: string): Promise<string | null> => {
+    const [first] = (((await getJson(`/issue/?${new URLSearchParams({ gcd_id: gcdId })}`)) as { results?: { id?: unknown }[] })?.results ?? []);
+    const found = typeof first?.id === "number" || typeof first?.id === "string" ? String(first.id) : null;
+    return found && /^\d{1,12}$/.test(found) ? found : null;
+  };
+
+  const groups = new Map<string, typeof origins[number][]>();
+  for (const o of origins) groups.set(o.seriesName, [...(groups.get(o.seriesName) ?? []), o]);
+
+  const found = new Map<string, string>();
+  for (const group of [...groups.values()].slice(0, 6)) {
+    // One issue of the run, found by its GCD id (a second try if Metron lacks the first).
+    let anchor: string | null = null;
+    for (const o of group.slice(0, 2)) {
+      anchor = await byGcd(o.gcdId);
+      if (anchor) {
+        found.set(o.gcdId, anchor);
+        break;
+      }
+    }
+    if (!anchor) continue;
+    const issue = parseMetronIssue(await getJson(`/issue/${anchor}/`));
+    if (!issue) continue;
+    const run = await allSeriesIssues({ metronSeriesId: issue.metronSeriesId, name: issue.seriesName, kind: issue.kind }, 3);
+    let lookups = 0;
+    for (const o of group) {
+      if (found.has(o.gcdId)) continue;
+      const match = o.number ? run.find((i) => sameIssueNumber(i.number, o.number!)) : undefined;
+      if (match) found.set(o.gcdId, match.metronId);
+      else if (lookups++ < 4) {
+        const id = await byGcd(o.gcdId);
+        if (id) found.set(o.gcdId, id);
+      }
+    }
+  }
+  return [...new Set(origins.flatMap((o) => (found.has(o.gcdId) ? [found.get(o.gcdId)!] : [])))];
 }

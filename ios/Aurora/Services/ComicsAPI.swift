@@ -66,23 +66,32 @@ extension AuroraAPI {
         return (body.bookId, body.pageCount, body.collects)
     }
 
-    /// A trade's single issues and how many the reader has read, for its book page. Nil for
-    /// anything else (or before that migration is live).
+    /// A trade's single issues and how many the reader has read, for its book page, whether the
+    /// trade came from comic search (Metron) or the Books tab (the website links those through
+    /// the Grand Comics Database). Nil for anything else (or before those migrations are live).
+    /// When Metron didn't know the issues there's only the label, and nothing to count.
     func comicCollects(bookId: UUID) async -> CollectsProgress? {
         struct Row: Decodable {
             let collects_metron_ids: [String]?
             let collects_label: String?
+            var gcd_id: String? = nil
         }
-        guard let row: Row = try? await client.from("books")
-            .select("collects_metron_ids, collects_label")
-            .eq("id", value: bookId.uuidString)
-            .single()
-            .execute()
-            .value,
-            let ids = row.collects_metron_ids, !ids.isEmpty, let label = row.collects_label
-        else { return nil }
+        let query = { (columns: String) async throws -> Row in
+            try await self.client.from("books")
+                .select(columns)
+                .eq("id", value: bookId.uuidString)
+                .single()
+                .execute()
+                .value
+        }
+        var found = try? await query("collects_metron_ids, collects_label, gcd_id")
+        if found == nil { found = try? await query("collects_metron_ids, collects_label") }
+        guard let row = found, let label = row.collects_label, !label.isEmpty else { return nil }
+        let ids = row.collects_metron_ids ?? []
+        guard !ids.isEmpty, let me = try? await currentUserId() else {
+            return CollectsProgress(label: label, total: ids.count, read: 0, gcdId: row.gcd_id)
+        }
         struct Read: Decodable { let book_id: UUID }
-        guard let me = try? await currentUserId() else { return CollectsProgress(label: label, total: ids.count, read: 0) }
         let read: [Read] = (try? await client.from("user_books")
             .select("book_id, books!inner(metron_id)")
             .eq("user_id", value: me.uuidString)
@@ -90,7 +99,7 @@ extension AuroraAPI {
             .in("books.metron_id", values: Array(ids.prefix(300)))
             .execute()
             .value) ?? []
-        return CollectsProgress(label: label, total: ids.count, read: read.count)
+        return CollectsProgress(label: label, total: ids.count, read: read.count, gcdId: row.gcd_id)
     }
 
     /// Marks every issue of the book's series up to `through` read (as past reads).

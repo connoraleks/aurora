@@ -407,7 +407,7 @@ struct SettingsView: View {
                             Link(credit.name, destination: credit.url)
                         }
                     } footer: {
-                        Text("Book Worms doesn't have its own catalog. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors.")
+                        Text("Book Worms doesn't have its own catalog. Book details, covers, comic issues and audiobook chapter times come from these services. Covers and descriptions belong to their publishers and authors. Lists of the issues a collected edition reprints come from the Grand Comics Database under CC BY-SA 4.0.")
                     }
                 }
                 .scrollContentBackground(.hidden)

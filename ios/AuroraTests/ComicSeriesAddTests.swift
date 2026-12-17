@@ -31,6 +31,16 @@ final class ComicCollectsTests: XCTestCase {
         XCTAssertEqual(CollectsProgress(label: "x", total: 5, read: 5).addedNotice, "Added. You'd already read all 5 issues it collects.")
     }
 
+    func testGrandComicsDatabaseCredit() throws {
+        // From the website's add API (no gcdId) and from a Books-tab trade linked through the GCD.
+        let metron = try JSONDecoder().decode(CollectsProgress.self, from: Data(#"{"label":"Saga #1–6","total":6,"read":2}"#.utf8))
+        XCTAssertNil(metron.gcdURL)
+        let gcd = CollectsProgress(label: "World War Hulk #1–5", total: 0, read: 0, gcdId: "355012")
+        XCTAssertEqual(gcd.gcdURL?.absoluteString, "https://www.comics.org/issue/355012/")
+        XCTAssertNil(gcd.readLine)
+        XCTAssertNil(CollectsProgress(label: "x", total: 0, read: 0, gcdId: "12a").gcdURL)
+    }
+
     func testTradeNote() throws {
         let json = #"[{"metronId":"1","metronSeriesId":"9","seriesName":"World War Hulk (2007)","number":"1","position":1,"title":"World War Hulk #1","coverUrl":null,"publishedYear":2007,"storeDate":null,"kind":"issue","pageCount":null,"authors":[],"isbn13":null},{"metronId":"2","metronSeriesId":"9","seriesName":"World War Hulk (2007)","number":"2","position":2,"title":"World War Hulk #2","coverUrl":null,"publishedYear":2007,"storeDate":null,"kind":"issue","pageCount":null,"authors":[],"isbn13":null}]"#
         let issues = try JSONDecoder().decode([ComicIssue].self, from: Data(json.utf8))

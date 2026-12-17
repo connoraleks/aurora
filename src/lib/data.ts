@@ -522,6 +522,8 @@ export interface BookPage {
   series: BookSeries | null;
   /** For a comic: its kind and issue number, and the Metron series it came from. */
   comic: BookComic | null;
+  /** For a trade (from comic search or the Books tab): the issues it reprints and how many the viewer read singly. */
+  collects: CollectsProgress | null;
 }
 
 export interface BookComic {
@@ -530,8 +532,6 @@ export interface BookComic {
   metron_series_id: string | null;
   /** Whoever added the book (only they can change its kind once set). */
   added_by_me: boolean;
-  /** For a collected edition: the issues it reprints and how many the viewer read singly. */
-  collects: CollectsProgress | null;
 }
 
 export interface BookSeries {
@@ -606,7 +606,10 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     supabase.rpc("book_added_by_me", { p_book: bookId }),
     // A trade's single issues, in a query of its own so the page still loads before that
     // migration is live.
-    supabase.from("books").select("collects_metron_ids, collects_label").eq("id", bookId).maybeSingle(),
+    (async () => {
+      const found = await supabase.from("books").select("collects_metron_ids, collects_label, gcd_id").eq("id", bookId).maybeSingle();
+      return found.error ? supabase.from("books").select("collects_metron_ids, collects_label").eq("id", bookId).maybeSingle() : found;
+    })(),
   ]);
   if (!bookRow.data) return null;
   type BookExtras = {
@@ -617,13 +620,20 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
   };
   const { series_slug, comic_kind, issue_number, metron_series_id, ...book } = bookRow.data as unknown as BookRow & BookExtras;
 
-  const trade = collectsRow.error ? null : (collectsRow.data as { collects_metron_ids: string[] | null; collects_label: string | null } | null);
-  const collects =
-    comic_kind && trade?.collects_metron_ids?.length && trade.collects_label
-      ? await collectsProgress(supabase, viewer.id, trade.collects_metron_ids, trade.collects_label)
-      : null;
+  const trade = collectsRow.error
+    ? null
+    : (collectsRow.data as { collects_metron_ids: string[] | null; collects_label: string | null; gcd_id?: string | null } | null);
+  // The label alone when Metron didn't know the issues (nothing to count as read then).
+  const collects: CollectsProgress | null = trade?.collects_label
+    ? {
+        ...(trade.collects_metron_ids?.length
+          ? await collectsProgress(supabase, viewer.id, trade.collects_metron_ids, trade.collects_label)
+          : { label: trade.collects_label, total: 0, read: 0 }),
+        gcdId: trade.gcd_id ?? null,
+      }
+    : null;
   const comic: BookComic | null = comic_kind
-    ? { kind: comic_kind, issue_number, metron_series_id, added_by_me: addedByMe.data === true, collects }
+    ? { kind: comic_kind, issue_number, metron_series_id, added_by_me: addedByMe.data === true }
     : null;
 
   let series: BookSeries | null = null;
@@ -684,6 +694,7 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
     nextMeeting,
     reviews: (reviewRows.data ?? []) as unknown as BookReview[],
     comic,
+    collects,
     series,
   };
 }

@@ -73,6 +73,15 @@ struct CollectsProgress: Codable, Hashable {
     let label: String
     let total: Int
     let read: Int
+    /// The trade's issue at the Grand Comics Database when the list came from there (for the
+    /// credit link). Nil for lists from Metron.
+    var gcdId: String? = nil
+
+    /// The Grand Comics Database's page for the trade. Mirrors gcdIssueUrl in src/domain/gcd.ts.
+    var gcdURL: URL? {
+        guard let gcdId, !gcdId.isEmpty, gcdId.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return URL(string: "https://www.comics.org/issue/\(gcdId)/")
+    }
 
     /// "You've read all 5 of these as single issues." Nil when none are read. Mirrors
     /// collectsReadLine in src/domain/comics.ts.
