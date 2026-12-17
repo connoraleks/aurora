@@ -309,6 +309,15 @@ enum ShowcaseRouter {
                 return matches(field, value)
             }
         }
+        // `or=(username.ilike."an%",display_name.ilike."%an%")`, the people search.
+        if let or = items.first(where: { $0.name == "or" })?.value, or.contains(".ilike.") {
+            let clauses = or.trimmingCharacters(in: CharacterSet(charactersIn: "()")).split(separator: ",").compactMap { clause -> (String, String)? in
+                let parts = clause.components(separatedBy: ".ilike.")
+                guard parts.count == 2 else { return nil }
+                return (parts[0], parts[1].trimmingCharacters(in: CharacterSet(charactersIn: "\"")))
+            }
+            rows = rows.filter { row in clauses.contains { key, pattern in ilike(string(row[key]), pattern) } }
+        }
         if let order = items.first(where: { $0.name == "order" })?.value {
             let parts = order.split(separator: ",").first.map { $0.split(separator: ".").map(String.init) } ?? []
             if let key = parts.first, !key.contains("(") {
@@ -321,6 +330,14 @@ enum ShowcaseRouter {
         }
         if let limit = items.first(where: { $0.name == "limit" })?.value.flatMap(Int.init) { rows = Array(rows.prefix(limit)) }
         return rows
+    }
+
+    /// PostgREST `ilike`: `%` is any run of characters, `_` any one character, case ignored.
+    private static func ilike(_ value: String, _ pattern: String) -> Bool {
+        let regex = "^" + NSRegularExpression.escapedPattern(for: pattern)
+            .replacingOccurrences(of: "%", with: ".*")
+            .replacingOccurrences(of: "_", with: ".") + "$"
+        return value.range(of: regex, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     private static func matches(_ field: Any, _ filter: String) -> Bool {

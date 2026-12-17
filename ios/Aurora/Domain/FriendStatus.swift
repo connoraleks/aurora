@@ -1,0 +1,121 @@
+import Foundation
+
+/// What a friend is up to, for the Friends bar and the friends list: reading right now, or
+/// the last progress they logged. Same rules as src/domain/friend-status.ts.
+struct FriendStatus: Equatable {
+    struct Reading: Equatable {
+        let book: BookSummary
+        let startedAt: String
+    }
+
+    struct Latest: Equatable {
+        let book: BookSummary
+        let percent: Double
+        let at: String
+    }
+
+    /// A book open in the app right now.
+    var reading: Reading?
+    /// Their newest progress, when you can see any.
+    var latest: Latest?
+
+    /// The book to show beside their name.
+    var book: BookSummary? { reading?.book ?? latest?.book }
+
+    /// One status per friend from who is reading now and the recent activity (any order).
+    /// Friends with neither are left out; `FriendStatus()` answers for them.
+    static func statuses(
+        reading: [(user: UUID, book: BookSummary, startedAt: String)],
+        activity: [(user: UUID, book: BookSummary, percent: Double, at: String)]
+    ) -> [UUID: FriendStatus] {
+        var map: [UUID: FriendStatus] = [:]
+        for row in reading {
+            // ISO 8601 timestamps from Postgres sort as text.
+            if let current = map[row.user]?.reading, current.startedAt >= row.startedAt { continue }
+            map[row.user, default: FriendStatus()].reading = Reading(book: row.book, startedAt: row.startedAt)
+        }
+        for row in activity {
+            if let current = map[row.user]?.latest, current.at >= row.at { continue }
+            map[row.user, default: FriendStatus()].latest = Latest(book: row.book, percent: row.percent, at: row.at)
+        }
+        return map
+    }
+
+    static func statuses(reading: [ReadingNow], activity: [FriendActivity]) -> [UUID: FriendStatus] {
+        statuses(
+            reading: reading.map { (user: $0.user.id, book: $0.book, startedAt: $0.startedAt) },
+            activity: activity.compactMap { row in
+                guard let user = row.user, let book = row.book else { return nil }
+                return (user: user.id, book: book, percent: row.percent, at: row.createdAt)
+            }
+        )
+    }
+
+    /// How long ago, short enough for a chip: "now", "12m", "2h", "3d", "5w", "1y".
+    static func shortAgo(_ at: String, now: Date = Date()) -> String {
+        guard let date = Timestamp.date(at) else { return "" }
+        let minutes = max(0, Int((now.timeIntervalSince(date) / 60).rounded(.down)))
+        if minutes < 1 { return "now" }
+        if minutes < 60 { return "\(minutes)m" }
+        let hours = minutes / 60
+        if hours < 24 { return "\(hours)h" }
+        let days = hours / 24
+        if days < 7 { return "\(days)d" }
+        if days < 365 { return "\(days / 7)w" }
+        return "\(days / 365)y"
+    }
+
+    /// "18 min", "1 h 5 min", "just started": how long a book has been open.
+    static func readingTime(_ startedAt: String, now: Date = Date()) -> String {
+        guard let date = Timestamp.date(startedAt) else { return "" }
+        let minutes = max(0, Int((now.timeIntervalSince(date) / 60).rounded()))
+        if minutes < 1 { return "just started" }
+        if minutes < 60 { return "\(minutes) min" }
+        let h = minutes / 60, m = minutes % 60
+        return m == 0 ? "\(h) h" : "\(h) h \(m) min"
+    }
+
+    /// Under a friend's photo in the Friends bar: "18 min" while reading, else "2h ago".
+    func chipCaption(now: Date = Date()) -> String? {
+        if let reading { return Self.readingTime(reading.startedAt, now: now) }
+        guard let latest else { return nil }
+        let ago = Self.shortAgo(latest.at, now: now)
+        if ago.isEmpty { return nil }
+        return ago == "now" ? "just now" : "\(ago) ago"
+    }
+
+    /// A friend's row in the list: "The Salt Road · 18 min" while reading, else
+    /// "62% through The Salt Road · 2h" or "Finished The Salt Road · 1d". Nil when there is
+    /// nothing to say (the row shows their @username instead). Percents round down.
+    func line(now: Date = Date()) -> String? {
+        if let reading { return "\(reading.book.title) · \(Self.readingTime(reading.startedAt, now: now))" }
+        guard let latest else { return nil }
+        let ago = Self.shortAgo(latest.at, now: now)
+        return latest.percent >= 100
+            ? "Finished \(latest.book.title) · \(ago)"
+            : "\(Int(latest.percent.rounded(.down)))% through \(latest.book.title) · \(ago)"
+    }
+
+    private var rank: Int { reading != nil ? 0 : latest != nil ? 1 : 2 }
+
+    /// Friends in the order the bar and the list show them: reading now first (whoever opened
+    /// a book last leads), then by newest progress, then everyone else by name.
+    static func order(_ friends: [FriendLink], by statuses: [UUID: FriendStatus]) -> [FriendLink] {
+        friends.sorted { a, b in
+            let sa = statuses[a.id] ?? FriendStatus(), sb = statuses[b.id] ?? FriendStatus()
+            if sa.rank != sb.rank { return sa.rank < sb.rank }
+            if let ra = sa.reading, let rb = sb.reading, ra.startedAt != rb.startedAt { return ra.startedAt > rb.startedAt }
+            if sa.reading == nil, let la = sa.latest, let lb = sb.latest, la.at != lb.at { return la.at > lb.at }
+            return a.person.displayName.localizedCompare(b.person.displayName) == .orderedAscending
+        }
+    }
+
+    /// Friends whose name or @username matches what was typed (two letters or more).
+    static func match(_ friends: [FriendLink], query: String) -> [FriendLink] {
+        var q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        if q.hasPrefix("@") { q.removeFirst() }
+        guard q.count >= 2 else { return [] }
+        let handle = q.replacingOccurrences(of: " ", with: "_")
+        return friends.filter { $0.person.displayName.lowercased().contains(q) || $0.person.username.lowercased().hasPrefix(handle) }
+    }
+}

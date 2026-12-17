@@ -3,7 +3,6 @@ import { answerBuddyReadAction } from "@/app/(app)/books/friend-note-actions";
 import { FriendNoteItem, RecommendationCard, WaitingNoteRow } from "@/components/friend-notes";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { SectionCard } from "@/components/ui/section-card";
 import { MORE_ICON, MoreRow } from "@/app/(app)/books/[bookId]/more-list";
 import { buddySummary, friendsRowValue, type BuddyRead } from "@/domain/friend-notes";
 import type { BookFriendNotes, FriendInbox } from "@/lib/friend-notes";
@@ -19,8 +18,10 @@ export function BuddyReadRow({ read, viewerId, showBook = true }: { read: BuddyR
         </Link>
       )}
       <Link href={`/buddy-reads/${read.id}`} className="flex min-w-0 flex-1 flex-col hover:text-accent">
-        <span className="truncate text-sm font-semibold text-ink">{showBook ? read.book.title : "Buddy read"}</span>
-        <span className="truncate text-xs text-ink-muted">
+        <span className={showBook ? "line-clamp-2 text-sm font-semibold text-ink" : "truncate text-sm font-semibold text-ink"}>{showBook ? read.book.title : "Buddy read"}</span>
+        <span className={showBook ? "line-clamp-2 text-xs text-ink-muted" : "truncate text-xs text-ink-muted"}>
+          {/* Among other things in "For you", say what this row is. */}
+          {showBook && "Buddy read · "}
           {buddySummary(read, viewerId)}
           {read.my_status === "joined" && me?.percent != null ? ` · you're at ${Math.round(me.percent)}%` : ""}
         </span>
@@ -86,40 +87,38 @@ export function BookFriendsRow({ bookId, notes, viewerId, filterProfanity }: { b
   );
 }
 
-/** The Friends tab: buddy reads, books friends recommended, and notes waiting or just reached. */
-export function FriendInboxCards({ inbox, viewerId, filterProfanity }: { inbox: FriendInbox; viewerId: string; filterProfanity: boolean }) {
+/**
+ * What waits for you on Friends, as the groups of one "For you" card: buddy reads, books
+ * friends recommended, and notes waiting or just reached. Each keeps its own id, so links
+ * from notifications still land on the right rows.
+ */
+export function FriendInboxLists({ inbox, viewerId, filterProfanity }: { inbox: FriendInbox; viewerId: string; filterProfanity: boolean }) {
   const notes = inbox.waiting.length + inbox.reached.length;
   return (
     <>
       {inbox.buddyReads.length > 0 && (
-        <SectionCard id="buddy-reads" title="Buddy reads">
-          <ul className="flex flex-col divide-y divide-line">
-            {inbox.buddyReads.map((r) => (
-              <BuddyReadRow key={r.id} read={r} viewerId={viewerId} />
-            ))}
-          </ul>
-        </SectionCard>
+        <ul id="buddy-reads" className="flex scroll-mt-24 flex-col divide-y divide-line">
+          {inbox.buddyReads.map((r) => (
+            <BuddyReadRow key={r.id} read={r} viewerId={viewerId} />
+          ))}
+        </ul>
       )}
       {inbox.recommendations.length > 0 && (
-        <SectionCard id="recommended" title="Recommended to you">
-          <ul className="flex flex-col divide-y divide-line">
-            {inbox.recommendations.map((n) => (
-              <RecommendationCard key={n.id} note={n} filterProfanity={filterProfanity} />
-            ))}
-          </ul>
-        </SectionCard>
+        <ul id="recommended" className="flex scroll-mt-24 flex-col divide-y divide-line">
+          {inbox.recommendations.map((n) => (
+            <RecommendationCard key={n.id} note={n} filterProfanity={filterProfanity} />
+          ))}
+        </ul>
       )}
       {notes > 0 && (
-        <SectionCard id="notes" title="Notes from friends">
-          <ul className="flex flex-col divide-y divide-line">
-            {inbox.reached.map((n) => (
-              <FriendNoteItem key={n.id} note={n} viewerId={viewerId} filterProfanity={filterProfanity} showBook />
-            ))}
-            {inbox.waiting.map((w) => (
-              <WaitingNoteRow key={w.id} note={w} showBook />
-            ))}
-          </ul>
-        </SectionCard>
+        <ul id="notes" className="flex scroll-mt-24 flex-col divide-y divide-line">
+          {inbox.reached.map((n) => (
+            <FriendNoteItem key={n.id} note={n} viewerId={viewerId} filterProfanity={filterProfanity} showBook />
+          ))}
+          {inbox.waiting.map((w) => (
+            <WaitingNoteRow key={w.id} note={w} showBook />
+          ))}
+        </ul>
       )}
     </>
   );

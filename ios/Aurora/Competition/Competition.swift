@@ -366,6 +366,24 @@ enum Competition {
         return formatted(date, withYear ? "MMMM yyyy" : "MMMM")
     }
 
+    /// The slim League row on Friends: your place this week and any duels, in two short
+    /// lines. `answer` says a friend is waiting on you. Mirrors leagueRowText on the website.
+    static func leagueRowText(joined: Bool, rank: Int?, points: Int, players: Int, duelInvites: Int, duelsRunning: Int)
+        -> (title: String, detail: String, answer: Bool) {
+        let duels: String? = duelInvites > 0
+            ? (duelInvites == 1 ? "A friend challenged you to a duel" : "\(duelInvites) friends challenged you to a duel")
+            : duelsRunning > 0 ? "\(duelsRunning) \(duelsRunning == 1 ? "duel" : "duels") running" : nil
+        let answer = duelInvites > 0
+        let pointsText = "\(n(points)) \(points == 1 ? "point" : "points")"
+        guard joined else {
+            return ("League and duels", duels ?? "Join the weekly league, scored in pages read", answer)
+        }
+        if let rank, players > 1 {
+            return ("League · \(ordinal(rank)) of \(players) this week", "\(pointsText) · \(duels ?? "Challenge a friend to a duel")", answer)
+        }
+        return ("League · \(pointsText) this week", duels ?? "No friends in the league yet", answer)
+    }
+
     static func ordinal(_ rank: Int) -> String {
         let tens = rank % 100
         if (11 ... 13).contains(tens) { return "\(rank)th" }

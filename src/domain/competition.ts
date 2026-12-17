@@ -97,6 +97,43 @@ export function ordinal(rank: number): string {
   return `${rank}${["th", "st", "nd", "rd"][rank % 10] ?? "th"}`;
 }
 
+/**
+ * The slim League row on Friends: your place this week and any duels, in two short lines.
+ * `mine` is your league row when you have joined. `answer` says a friend is waiting on you.
+ */
+export function leagueRowText(input: {
+  joined: boolean;
+  mine: Pick<LeagueRow, "rank" | "points"> | null;
+  players: number;
+  duelInvites: number;
+  duelsRunning: number;
+}): { title: string; detail: string; answer: boolean } {
+  const { joined, mine, players, duelInvites, duelsRunning } = input;
+  const points = (mine?.points ?? 0).toLocaleString("en-US");
+  const duels =
+    duelInvites > 0
+      ? duelInvites === 1
+        ? "A friend challenged you to a duel"
+        : `${duelInvites} friends challenged you to a duel`
+      : duelsRunning > 0
+        ? `${duelsRunning} ${duelsRunning === 1 ? "duel" : "duels"} running`
+        : null;
+  const answer = duelInvites > 0;
+  if (!joined) return { title: "League and duels", detail: duels ?? "Join the weekly league, scored in pages read", answer };
+  if (mine && players > 1) {
+    return {
+      title: `League · ${ordinal(mine.rank)} of ${players} this week`,
+      detail: [`${points} ${mine.points === 1 ? "point" : "points"}`, duels ?? "Challenge a friend to a duel"].join(" · "),
+      answer,
+    };
+  }
+  return {
+    title: `League · ${points} ${mine?.points === 1 ? "point" : "points"} this week`,
+    detail: duels ?? "No friends in the league yet",
+    answer,
+  };
+}
+
 /** "Most pages in a week", "Most days read in two weeks", "First to finish Dune". */
 export function duelTitle(duel: Pick<DuelRow, "metric" | "length_days">, bookTitle?: string | null): string {
   if (duel.metric === "finish") return `First to finish ${bookTitle ?? "the book"}`;
