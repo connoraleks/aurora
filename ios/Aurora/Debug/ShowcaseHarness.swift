@@ -46,6 +46,9 @@ enum Showcase {
     /// the invite card.
     static let homeState = Set((argument("-showcaseHome") ?? "").split(separator: ",").map(String.init))
 
+    /// `-showcaseAvatar`: Sam has a profile photo (a made-up picture), for the You tab's photo.
+    static let avatar = ProcessInfo.processInfo.arguments.contains("-showcaseAvatar")
+
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
     static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0
 

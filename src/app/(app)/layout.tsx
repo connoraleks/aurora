@@ -53,7 +53,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
           <Wordmark href="/home" />
           <nav aria-label="Main" className="hidden sm:block">
-            <NavLinks me={profile.username} />
+            <NavLinks me={profile.username} photo={profile.avatar_url} />
           </nav>
           {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
           <div className="col-start-3 flex items-center justify-end gap-1">
@@ -71,7 +71,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </main>
 
       <nav aria-label="Main" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 sm:hidden">
-        <NavLinks mobile me={profile.username} />
+        <NavLinks mobile me={profile.username} photo={profile.avatar_url} />
       </nav>
       {/* After <main>, so it paints over a page's own cover glow; a profile's backdrop sits above it. */}
       {appTheme && washStops(appTheme) && <ThemeWash />}

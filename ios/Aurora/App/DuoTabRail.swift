@@ -96,6 +96,8 @@ struct DuoTabRail: View {
         let title: String
         let systemImage: String
         var badge: Int = 0
+        /// Drawn in place of the symbol (your profile photo on You).
+        var image: UIImage? = nil
         var id: MainTabView.Tab { tab }
     }
 
@@ -144,9 +146,7 @@ struct DuoTabRail: View {
         } label: {
             let m = metrics
             VStack(spacing: slim ? m.railIconLabelSpacing : 4) {
-                Image(systemName: item.systemImage)
-                    .font(.system(size: slim ? m.railIcon : 21, weight: .medium))
-                    .symbolVariant(selected ? .fill : .none)
+                icon(item, selected: selected)
                     .frame(height: slim ? m.railIconFrame : 26)
                     .overlay(alignment: .topTrailing) {
                         if item.badge > 0 {
@@ -186,6 +186,24 @@ struct DuoTabRail: View {
         // as the system tab bar does.
         .accessibilityShowsLargeContentViewer {
             Label(item.title, systemImage: item.systemImage)
+        }
+    }
+}
+
+extension DuoTabRail {
+    /// The tab's symbol, or its picture (your photo) at the size the symbol would take.
+    @ViewBuilder fileprivate func icon(_ item: Item, selected: Bool) -> some View {
+        if let image = item.image {
+            let side = min(slim ? metrics.railIconFrame : 26, (slim ? metrics.railIcon : 21) + 6)
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: side, height: side)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: item.systemImage)
+                .font(.system(size: slim ? metrics.railIcon : 21, weight: .medium))
+                .symbolVariant(selected ? .fill : .none)
         }
     }
 }

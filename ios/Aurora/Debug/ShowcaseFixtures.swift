@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import UIKit
 
 /// The fictional reader, friends, books and club behind the showcase harness. All names,
 /// titles and numbers are made up; covers are left empty so the app draws its typographic
@@ -70,8 +71,30 @@ enum ShowcaseFixtures {
 
     static func person(_ u: UUID) -> [String: Any] {
         let p = people.first { $0.0 == u }!
-        return ["id": s(p.0), "username": p.1, "display_name": p.2, "avatar_url": NSNull()]
+        let photo: Any = u == me && Showcase.avatar ? samPhoto : NSNull()
+        return ["id": s(p.0), "username": p.1, "display_name": p.2, "avatar_url": photo]
     }
+
+    /// `-showcaseAvatar`: a made-up "photo" for Sam (a sunset over hills), as a data: URL so
+    /// it loads with no network.
+    static let samPhoto: String = {
+        let side: CGFloat = 256
+        let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { ctx in
+            let cg = ctx.cgContext
+            let colors = [UIColor(red: 0.98, green: 0.72, blue: 0.45, alpha: 1).cgColor,
+                          UIColor(red: 0.85, green: 0.38, blue: 0.42, alpha: 1).cgColor,
+                          UIColor(red: 0.35, green: 0.25, blue: 0.50, alpha: 1).cgColor] as CFArray
+            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.55, 1])!
+            cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: side), options: [])
+            UIColor(red: 1, green: 0.93, blue: 0.70, alpha: 1).setFill()
+            cg.fillEllipse(in: CGRect(x: side * 0.32, y: side * 0.30, width: side * 0.36, height: side * 0.36))
+            UIColor(red: 0.20, green: 0.17, blue: 0.30, alpha: 1).setFill()
+            cg.fillEllipse(in: CGRect(x: -side * 0.3, y: side * 0.58, width: side * 1.1, height: side * 0.8))
+            UIColor(red: 0.28, green: 0.22, blue: 0.38, alpha: 1).setFill()
+            cg.fillEllipse(in: CGRect(x: side * 0.35, y: side * 0.66, width: side * 1.0, height: side * 0.7))
+        }
+        return "data:image/jpeg;base64," + (image.jpegData(compressionQuality: 0.85)?.base64EncodedString() ?? "")
+    }()
 
     static func book(_ u: UUID) -> [String: Any] {
         let b = books.first { $0.0 == u }!
