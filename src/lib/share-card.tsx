@@ -22,12 +22,13 @@ import {
   type YearCardData,
 } from "@/domain/share-card";
 import type { Bookplate } from "@/domain/bookplate";
+import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
 import { formatCount } from "@/domain/stats";
 import { CARD_LOOKS, CardBrand, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
 
 /**
  * Draws the reading-moment pictures (src/domain/share-card.ts holds their wording): a finished
- * book, a streak, a club's pick, a year in books and a reader portrait, square or tall, Night
+ * book, a streak, a club's pick, a year in books, a month in books and a reader portrait, square or tall, Night
  * or Paper. Each carries bookworms.live and never the reader's name; a reader with a bookplate
  * has it stamped beside the address.
  */
@@ -37,6 +38,8 @@ export type ShareCardInput =
   | { kind: "streak"; data: StreakCardData }
   | { kind: "club_pick"; data: ClubPickCardData }
   | { kind: "year"; data: YearCardData }
+  /** The monthly wrap: `show` is the numbers the reader picked, `covers` whether the month's covers go along the bottom. */
+  | { kind: "month"; data: MonthWrapData; show: WrapStat[]; covers: boolean }
   | { kind: "portrait"; data: PortraitCardData };
 
 interface Frame {
@@ -365,6 +368,108 @@ function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; cover
   );
 }
 
+/**
+ * The monthly wrap: the month's name, the numbers the reader picked (one on its own is drawn
+ * big, more sit two to a row), the top rated book when picked, and the month's covers.
+ */
+function Month({ frame, data, show, covers }: { frame: Frame; data: MonthWrapData; show: WrapStat[]; covers: string[] }) {
+  const tiles = show.filter((s) => s !== "top_rated").flatMap((s) => wrapTile(data, s) ?? []);
+  const top = show.includes("top_rated") ? data.topRated : null;
+  const inner = frame.width - 96 * 2;
+  const gap = frame.tall ? 36 : 28;
+  const column = Math.floor((inner - gap) / 2);
+  const solo = tiles.length === 1;
+  // Two numbers with nothing under them have room to be bigger; so does the top book alone.
+  const roomy = tiles.length === 2 && !top;
+  const size = roomy ? (frame.tall ? 150 : 132) : frame.tall ? 120 : 92;
+  const topAlone = tiles.length === 0;
+  const align = frame.tall ? "center" : "flex-start";
+  const number = (tile: WrapTile, size: number) => (
+    <div
+      style={{
+        display: "flex",
+        fontSize: size,
+        fontWeight: 600,
+        lineHeight: 1,
+        letterSpacing: "-0.03em",
+        backgroundImage: GRADIENT,
+        backgroundClip: "text",
+        color: "transparent",
+      }}
+    >
+      {tile.value}
+    </div>
+  );
+  const rows = solo ? [] : Array.from({ length: Math.ceil(tiles.length / 2) }, (_, r) => tiles.slice(r * 2, r * 2 + 2));
+  const perRow = WRAP_COVERS[frame.tall ? "tall" : "square"];
+  const coverGap = frame.tall ? 18 : 14;
+  const coverWidth = Math.floor((inner - coverGap * (perRow - 1)) / perRow);
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: align, width: inner }}>
+        <Eyebrow frame={frame}>{WRAP_EYEBROW}</Eyebrow>
+        <div style={{ display: "flex", marginTop: 8, fontSize: frame.tall ? 112 : 100, fontWeight: 600, lineHeight: 1.05, letterSpacing: "-0.02em", color: frame.look.ink }}>
+          {wrapMonthTitle(data.month)}
+        </div>
+      </div>
+      {solo && (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: align, width: inner }}>
+          {number(tiles[0], frame.tall ? 280 : 210)}
+          <div style={{ display: "flex", marginTop: 8, fontSize: frame.tall ? 56 : 44, fontWeight: 600, color: frame.look.ink }}>{tiles[0].label}</div>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", width: inner }}>
+          {rows.map((row, r) => (
+            <div key={r} style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-start", marginTop: r ? (frame.tall ? 44 : 28) : 0 }}>
+              {row.map((tile, i) => (
+                <div key={tile.stat} style={{ display: "flex", flexDirection: "column", alignItems: align, width: column, marginLeft: i ? gap : 0 }}>
+                  {number(tile, size)}
+                  <div style={{ display: "flex", marginTop: 6, fontSize: roomy ? (frame.tall ? 44 : 36) : frame.tall ? 38 : 30, color: frame.look.soft, textAlign: frame.tall ? "center" : "left" }}>{tile.label}</div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {top && (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: align, width: inner }}>
+          <div style={{ display: "flex", fontSize: frame.tall ? 28 : 24, fontWeight: 600, letterSpacing: "0.08em", color: frame.look.mark }}>TOP RATED</div>
+          <div
+            style={{
+              display: "flex",
+              marginTop: topAlone ? 10 : 4,
+              fontSize: topAlone ? (frame.tall ? 76 : 68) : frame.tall ? 44 : 36,
+              fontWeight: 600,
+              lineHeight: 1.2,
+              color: frame.look.ink,
+              textAlign: frame.tall ? "center" : "left",
+            }}
+          >
+            {clip(top.title, 44)}
+          </div>
+          <Stars rating={top.rating} size={topAlone ? (frame.tall ? 52 : 46) : frame.tall ? 36 : 30} look={frame.look} center={frame.tall} />
+        </div>
+      )}
+      {covers.length > 0 && (
+        <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-start", width: inner }}>
+          {covers.map((src, i) => (
+            // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+            <img
+              key={i}
+              src={src}
+              alt=""
+              width={coverWidth}
+              height={Math.round(coverWidth * 1.5)}
+              style={{ objectFit: "cover", marginLeft: i ? coverGap : 0, borderRadius: Math.round(coverWidth / 16), border: `1px solid ${frame.look.edge}` }}
+            />
+          ))}
+        </div>
+      )}
+    </Body>
+  );
+}
+
 /** The headline, then what's behind it: two columns of lines on a square, one down a story. */
 function Portrait({ frame, data }: { frame: Frame; data: PortraitCardData }) {
   const long = data.headline.length > 24;
@@ -431,7 +536,11 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
   const art =
     input.kind === "year"
       ? loadCovers(input.data.covers, YEAR_COVERS[shape])
-      : input.kind === "finished" || input.kind === "club_pick"
+      : input.kind === "month"
+        ? input.covers
+          ? loadCovers(input.data.covers, WRAP_COVERS[shape])
+          : Promise.resolve([] as string[])
+        : input.kind === "finished" || input.kind === "club_pick"
         ? loadCover(input.data.coverUrl)
         : Promise.resolve(null);
   const [fonts, loaded] = await Promise.all([cardFonts(), art]);
@@ -446,6 +555,8 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       <Streak frame={frame} data={input.data} />
     ) : input.kind === "portrait" ? (
       <Portrait frame={frame} data={input.data} />
+    ) : input.kind === "month" ? (
+      <Month frame={frame} data={input.data} show={input.show} covers={Array.isArray(loaded) ? loaded : []} />
     ) : (
       <Year frame={frame} data={input.data} covers={Array.isArray(loaded) ? loaded : []} />
     );

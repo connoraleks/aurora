@@ -6,6 +6,7 @@ struct StatsView: View {
     @Environment(SessionLog.self) private var sessions
     @State private var showsGoalEditor = false
     @State private var picture: ShareCard.Request?
+    @State private var showsMonthWrap = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A card's title with its link at the far end, or the link under the title at the largest text sizes,
@@ -39,6 +40,7 @@ struct StatsView: View {
         .refreshable { await shelf.refreshEverything() }
         .task { await shelf.load() }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
+        .sheet(isPresented: $showsMonthWrap) { MonthWrapSheet(api: api) }
         .sheet(isPresented: $showsGoalEditor) {
             if let stats = shelf.stats {
                 GoalEditor(api: api, year: stats.year.year, current: stats.currentGoal.map { YearGoalChoice(unit: $0.goalUnit, target: $0.target) }) {
@@ -117,10 +119,12 @@ struct StatsView: View {
         .glassPanel()
     }
 
-    /// The streak and the year as pictures to share (drawn by the website).
+    /// The streak, the year and a month as pictures to share (drawn by the website).
     @ViewBuilder private func sharePanel(_ stats: ReadingStats) -> some View {
         let years = ShareCard.shareableYears(booksThisYear: stats.year.booksFinished)
-        if stats.streaks.current > 0 || !years.isEmpty {
+        // A month to wrap needs something logged or finished; which months have any is the sheet's to find out.
+        let hasMonths = stats.hasActivity || stats.allTime.booksFinished > 0
+        if stats.streaks.current > 0 || !years.isEmpty || hasMonths {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Share as a picture").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 FlowLayout(spacing: 8) {
@@ -133,6 +137,12 @@ struct StatsView: View {
                     ForEach(years, id: \.self) { year in
                         Button { picture = ShareCard.Request(.year(year)) } label: {
                             Label("My \(String(year)) in books", systemImage: "books.vertical")
+                        }
+                        .buttonStyle(.smallPill)
+                    }
+                    if hasMonths {
+                        Button { showsMonthWrap = true } label: {
+                            Label("My month in books", systemImage: "calendar")
                         }
                         .buttonStyle(.smallPill)
                     }

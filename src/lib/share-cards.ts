@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
+import { monthWrapData, monthWrapSummary, wrapMonthEnd, wrapMonths, type MonthWrapData, type MonthWrapSummary } from "@/domain/month-wrap";
 import { parsePortrait } from "@/domain/reader-portrait";
 import {
   portraitCardData,
@@ -20,7 +21,7 @@ import { loadDayMap } from "@/lib/stats";
 /**
  * What each reading-moment picture shows, read as the signed-in reader (RLS decides what they
  * may see: their own shelf, clubs they belong to). Null when there's nothing to draw: a book
- * not finished, no streak, a club book they can't see, a year with nothing finished, a reader
+ * not finished, no streak, a club book they can't see, a year or month with nothing in it, a reader
  * with fewer than three books behind a portrait.
  */
 
@@ -134,14 +135,15 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
   };
 }
 
-export async function loadYearCard(supabase: SupabaseClient, userId: string, year: number): Promise<YearCardData | null> {
+/** Finished copies with a finish date in a range, newest first: what the year and month pictures count. */
+async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: string, to: string): Promise<YearShelfRow[]> {
   const { data, error } = await supabase
     .from("user_books")
     .select("status, format, total_pages, total_seconds, finished_on, rating, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)")
     .eq("user_id", userId)
     .eq("status", "finished")
-    .gte("finished_on", `${year}-01-01`)
-    .lte("finished_on", `${year}-12-31`)
+    .gte("finished_on", from)
+    .lte("finished_on", to)
     .order("finished_on", { ascending: false })
     .limit(1000);
   if (error) throw error;
@@ -155,7 +157,7 @@ export async function loadYearCard(supabase: SupabaseClient, userId: string, yea
     cover_url: string | null;
     book: BookRef;
   };
-  const rows: YearShelfRow[] = ((data ?? []) as unknown as Row[]).map((r) => ({
+  return ((data ?? []) as unknown as Row[]).map((r) => ({
     title: r.book.title,
     coverUrl: r.cover_url ?? r.book.cover_url,
     status: r.status,
@@ -166,7 +168,35 @@ export async function loadYearCard(supabase: SupabaseClient, userId: string, yea
     seconds: r.total_seconds,
     isIssue: r.book.comic_kind === "issue",
   }));
-  return yearCardData(rows, year);
+}
+
+export async function loadYearCard(supabase: SupabaseClient, userId: string, year: number): Promise<YearCardData | null> {
+  return yearCardData(await loadFinishedRows(supabase, userId, `${year}-01-01`, `${year}-12-31`), year);
+}
+
+/** One month for the monthly wrap: the books finished in it and what was logged on its days (in `timeZone`). */
+export async function loadMonthCard(supabase: SupabaseClient, userId: string, month: string, timeZone: string): Promise<MonthWrapData | null> {
+  const [rows, days] = await Promise.all([
+    loadFinishedRows(supabase, userId, `${month}-01`, wrapMonthEnd(month)),
+    loadDayMap(supabase, userId, timeZone),
+  ]);
+  return monthWrapData(rows, days, month);
+}
+
+/**
+ * The months a wrap can be made for (this month and the eleven before it, newest first), each
+ * with what its numbers would say. Months with nothing in them are left out.
+ */
+export async function loadMonthWraps(supabase: SupabaseClient, userId: string, timeZone: string, now = new Date()): Promise<MonthWrapSummary[]> {
+  const months = wrapMonths(dayKey(now, timeZone));
+  const [rows, days] = await Promise.all([
+    loadFinishedRows(supabase, userId, `${months[months.length - 1]}-01`, wrapMonthEnd(months[0])),
+    loadDayMap(supabase, userId, timeZone),
+  ]);
+  return months.flatMap((month) => {
+    const data = monthWrapData(rows, days, month);
+    return data ? [monthWrapSummary(data)] : [];
+  });
 }
 
 /** The reader's own portrait: the same numbers and words as the panel on their profile. */

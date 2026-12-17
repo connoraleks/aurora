@@ -623,6 +623,7 @@ enum ShowcaseFixtures {
         case "/api/v1/stats": return stats()
         case "/api/v1/whats-new": return ["items": [Any]()]
         case "/api/v1/stacks": return ["names": [String: String]()]
+        case "/api/v1/month-wrap": return monthWraps()
         default:
             // /api/v1/books/<id>/details, /ratings and /copies, for the book page.
             let parts = path.split(separator: "/").map(String.init)
@@ -632,6 +633,27 @@ enum ShowcaseFixtures {
             if parts[4] == "copies" { return ["card": (getACopy() as Any?) ?? NSNull()] }
             return nil
         }
+    }
+
+    /// Two months for the monthly wrap's picker: a full one and a quiet one.
+    static func monthWraps() -> [String: Any] {
+        func line(_ stat: String, _ name: String, _ text: String) -> [String: Any] { ["stat": stat, "name": name, "text": text] }
+        return ["months": [
+            ["month": "2026-12", "title": "December 2026", "hasCovers": true, "stats": [
+                line("books", "Books finished", "4 books finished"),
+                line("pages", "Pages read", "1,240 pages read"),
+                line("hours", "Time listened", "6h 15m listened"),
+                line("days", "Days read", "21 days read"),
+                line("streak", "Longest streak", "9 days in a row"),
+                line("best_day", "Biggest day", "148 pages on Dec 12"),
+                line("top_rated", "Top rated book", "Top rated: The Lantern Keeper"),
+            ]] as [String: Any],
+            ["month": "2026-10", "title": "October 2026", "hasCovers": false, "stats": [
+                line("pages", "Pages read", "212 pages read"),
+                line("days", "Days read", "5 days read"),
+                line("best_day", "Biggest day", "64 pages on Oct 3"),
+            ]] as [String: Any],
+        ]]
     }
 
     static func stats() -> [String: Any] {

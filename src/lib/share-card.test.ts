@@ -19,6 +19,23 @@ const cards: ShareCardInput[] = [
   },
   { kind: "year", data: { year: 2026, books: 23, issues: 2, pages: 7181, seconds: 198_000, covers: [], topRated: { title: "Piranesi", rating: 9 }, busiestMonth: { month: 2, books: 4 } } },
   {
+    kind: "month",
+    data: {
+      month: "2026-11",
+      books: 4,
+      issues: 0,
+      pages: 1240,
+      seconds: 22_500,
+      days: 21,
+      streak: 9,
+      bestDay: { date: "2026-11-12", pages: 148 },
+      topRated: { title: "Piranesi", rating: 9 },
+      covers: [],
+    },
+    show: ["books", "pages", "streak", "top_rated"],
+    covers: true,
+  },
+  {
     kind: "portrait",
     data: {
       headline: "Night-owl science fiction reader",
