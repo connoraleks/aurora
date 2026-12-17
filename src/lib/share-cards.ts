@@ -5,11 +5,13 @@ import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import { monthWrapData, monthWrapSummary, wrapMonthEnd, wrapMonths, type MonthWrapData, type MonthWrapSummary } from "@/domain/month-wrap";
 import { parsePortrait } from "@/domain/reader-portrait";
 import {
+  LIBRARY_CARD_COVERS,
   portraitCardData,
   streakCardData,
   yearCardData,
   type ClubPickCardData,
   type FinishedCardData,
+  type LibraryCardData,
   type PortraitCardData,
   type StreakCardData,
   type YearCardData,
@@ -207,6 +209,35 @@ export async function loadPortraitCard(supabase: SupabaseClient, userId: string,
   const { data, error } = await supabase.rpc("reader_portrait", { p_user: userId, p_tz: timeZone });
   if (error) throw error;
   return portraitCardData(parsePortrait(data));
+}
+
+/**
+ * The reader's own library card: their name and handle, the year they joined, how many books
+ * they've finished, their portrait's headline and their Top 8's covers. The portrait and the
+ * Top 8 are extras: either can be missing (or fail to load) and the card is still made.
+ */
+export async function loadLibraryCard(supabase: SupabaseClient, userId: string, timeZone: string): Promise<LibraryCardData | null> {
+  const [profile, finished, top, portrait] = await Promise.all([
+    supabase.from("profiles").select("username, display_name, created_at").eq("id", userId).maybeSingle(),
+    // The same count the Reading panel on their page shows.
+    supabase.rpc("reader_summary", { p_user: userId, p_tz: timeZone }).maybeSingle<{ books_all_time: number | null }>(),
+    supabase.from("top_books").select("position, book:books(cover_url)").eq("user_id", userId).order("position"),
+    loadPortraitCard(supabase, userId, timeZone).catch(() => null),
+  ]);
+  if (profile.error) throw profile.error;
+  const me = profile.data as { username: string; display_name: string; created_at: string } | null;
+  if (!me) return null;
+  const covers = ((top.data ?? []) as unknown as { book: { cover_url: string | null } | null }[])
+    .flatMap((row) => (row.book?.cover_url ? [row.book.cover_url] : []))
+    .slice(0, LIBRARY_CARD_COVERS);
+  return {
+    name: me.display_name,
+    username: me.username,
+    since: new Date(me.created_at).getUTCFullYear(),
+    headline: portrait?.headline ?? null,
+    books: Number(finished.data?.books_all_time ?? 0) || 0,
+    covers,
+  };
 }
 
 /**

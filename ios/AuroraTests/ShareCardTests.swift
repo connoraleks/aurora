@@ -30,6 +30,30 @@ final class ShareCardTests: XCTestCase {
         XCTAssertEqual(ShareCard.Request(.year(2026)).link, AppConfig.webURL)
     }
 
+    func testALibraryCardNamesYouOnlyWhileTheSwitchIsOn() {
+        let named = ShareCard.Request(.libraryCard(username: "sam_reader", named: true))
+        let nameless = ShareCard.Request(.libraryCard(username: "sam_reader", named: false))
+        XCTAssertEqual(named.payload["kind"], "library_card")
+        XCTAssertEqual(named.payload["tz"], TimeZone.current.identifier)
+        XCTAssertEqual(named.fileName, "library-card.png")
+        XCTAssertEqual(named.link.absoluteString, "https://bookworms.live/people/sam_reader")
+        XCTAssertTrue(named.footnote.contains("your name"))
+        // Without the name: no handle in what's asked for or sent along, and the note says so.
+        XCTAssertEqual(nameless.link, AppConfig.webURL)
+        XCTAssertFalse(nameless.payload.values.contains { $0.contains("sam_reader") })
+        XCTAssertTrue(nameless.footnote.contains("doesn't name you"))
+        XCTAssertNotEqual(named.accessibilityLabel, nameless.accessibilityLabel)
+    }
+
+    func testALinkToSomeonesPageOpensIt() {
+        XCTAssertEqual(DeepLinks.route(for: URL(string: "https://bookworms.live/people/sam_reader")!), .notification("/people/sam_reader"))
+        XCTAssertEqual(AppNotification.destination(forPath: "/people/sam_reader"), .person("sam_reader"))
+        // Not a username the website would make: left to the browser.
+        XCTAssertNil(DeepLinks.route(for: URL(string: "https://bookworms.live/people/Sam%20Reader")!))
+        XCTAssertNil(DeepLinks.route(for: URL(string: "https://bookworms.live/people/ab")!))
+        XCTAssertNil(DeepLinks.route(for: URL(string: "https://bookworms.live/people/sam_reader/shelf")!))
+    }
+
     func testJanuaryOffersLastYearToo() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

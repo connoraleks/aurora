@@ -44,6 +44,8 @@ struct PersonView: View {
     @State private var customizing = false
     /// The reader portrait as a picture to share.
     @State private var picture: ShareCard.Request?
+    /// Your library card (your own profile).
+    @State private var showsLibraryCard = false
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
@@ -128,6 +130,9 @@ struct PersonView: View {
             CustomizePageSheet(api: api) { saved in space.theme = saved.theme }
         }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
+        .sheet(isPresented: $showsLibraryCard) {
+            if let page { LibraryCardSheet(api: api, username: page.person.username) }
+        }
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
@@ -235,13 +240,12 @@ struct PersonView: View {
                     }
                 }
                 if !page.isMe { friendActions(page) }
-                if page.isMe && !showsShareButton {
-                    // The You tab keeps its toolbar to the bell, the gear and the page's own two
-                    // buttons, so sharing sits on the page, as on the website's profile.
-                    ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                        Label("Share my profile", systemImage: "square.and.arrow.up")
+                if page.isMe {
+                    // Side by side where they fit, one under the other at large text sizes.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { ownerShareButtons(page) }
+                        VStack(alignment: .leading, spacing: 10) { ownerShareButtons(page) }
                     }
-                    .buttonStyle(.pillSecondary)
                 }
 
                 ForEach(columns.leading) { panelView($0, page, firstName: firstName) }
@@ -250,6 +254,24 @@ struct PersonView: View {
             VStack(alignment: .leading, spacing: 20) {
                 ForEach(columns.trailing) { panelView($0, page, firstName: firstName) }
             }
+        }
+    }
+
+    /// Sharing your own page: its link and its library card.
+    @ViewBuilder private func ownerShareButtons(_ page: PersonPage) -> some View {
+        if !showsShareButton {
+            // The You tab keeps its toolbar to the bell, the gear and the page's own two
+            // buttons, so sharing sits on the page, as on the website's profile.
+            ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
+                Label("Share my profile", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.pillSecondary)
+        }
+        if preview == nil {
+            Button { showsLibraryCard = true } label: {
+                Label("Library card", systemImage: "person.text.rectangle")
+            }
+            .buttonStyle(.pillSecondary)
         }
     }
 

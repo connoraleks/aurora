@@ -1,10 +1,20 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  LIBRARY_CARD_COVERS,
+  LIBRARY_CARD_NAMELESS,
   STREAK_STRIP_DAYS,
   clubPickEyebrow,
   clubPickFacts,
   finishedEyebrow,
   finishedFacts,
+  libraryCardAddress,
+  libraryCardFacts,
+  libraryCardLinkPath,
+  libraryCardNote,
+  libraryCardShelfLabel,
+  libraryCardTitle,
   meetingWhen,
   ratingStars,
   shareCardFileName,
@@ -13,6 +23,7 @@ import {
   yearCardData,
   yearFacts,
   type FinishedCardData,
+  type LibraryCardData,
   type YearShelfRow,
 } from "./share-card";
 import type { DayActivity } from "./stats";
@@ -157,5 +168,52 @@ describe("file names", () => {
     expect(shareCardFileName("club_pick", "The Night Owls!")).toBe("the-night-owls-pick.png");
     expect(shareCardFileName("year", 2026)).toBe("2026-in-books.png");
     expect(shareCardFileName("portrait")).toBe("reader-portrait.png");
+    expect(shareCardFileName("library_card")).toBe("library-card.png");
+  });
+});
+
+describe("library card", () => {
+  const card: LibraryCardData = { name: "Sam Reader", username: "sam_reader", since: 2026, headline: "Night-owl fantasy reader", books: 133, covers: [] };
+
+  it("names the reader, their handle and their page", () => {
+    expect(libraryCardTitle(card, true)).toBe("Sam Reader");
+    expect(libraryCardFacts(card, true)).toEqual(["@sam_reader", "Night-owl fantasy reader", "Reader since 2026", "133 books read"]);
+    expect(libraryCardAddress(card, true)).toBe("bookworms.live/people/sam_reader");
+    expect(libraryCardLinkPath("sam_reader", true)).toBe("/people/sam_reader");
+  });
+
+  it("carries nothing that says who it is once the name is off", () => {
+    expect(libraryCardTitle(card, false)).toBe("Night-owl fantasy reader");
+    expect(libraryCardFacts(card, false)).toEqual(["Reader since 2026", "133 books read"]);
+    expect(libraryCardAddress(card, false)).toBe("bookworms.live");
+    expect(libraryCardLinkPath("sam_reader", false)).toBe("/");
+    const all = [libraryCardTitle(card, false), ...libraryCardFacts(card, false), libraryCardAddress(card, false), libraryCardLinkPath(card.username, false)].join(" ");
+    expect(all).not.toContain("Sam");
+    expect(all).not.toContain("sam_reader");
+  });
+
+  it("still reads well for someone new", () => {
+    const fresh = { ...card, headline: null, books: 0 };
+    expect(libraryCardTitle(fresh, false)).toBe(LIBRARY_CARD_NAMELESS);
+    expect(libraryCardFacts(fresh, true)).toEqual(["@sam_reader", "Reader since 2026"]);
+    expect(libraryCardFacts({ ...fresh, books: 1 }, false)).toEqual(["Reader since 2026", "1 book read"]);
+  });
+
+  it("calls a full row the Top 8 and fewer favorites", () => {
+    expect(libraryCardShelfLabel(LIBRARY_CARD_COVERS)).toBe("Top 8");
+    expect(libraryCardShelfLabel(3)).toBe("Favorites");
+  });
+
+  it("says under the picture whether it names you", () => {
+    expect(libraryCardNote(true)).toContain("your name");
+    expect(libraryCardNote(false)).toContain("doesn't name you");
+  });
+
+  it("says the same on the iPhone", () => {
+    const swift = readFileSync(join(process.cwd(), "ios/Aurora/Domain/ShareCard.swift"), "utf8");
+    expect(swift).toContain(`"kind": "library_card"`);
+    expect(swift).toContain(`"${shareCardFileName("library_card")}"`);
+    expect(swift).toContain(`"${libraryCardNote(true)}"`);
+    expect(swift).toContain(`"${libraryCardNote(false)}"`);
   });
 });

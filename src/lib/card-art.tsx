@@ -123,7 +123,7 @@ export function CardBookplate({ plate, size }: { plate: Bookplate; size: number 
  * The app's mark and address, on every picture, so whoever sees one knows where it came
  * from. A reader who made a bookplate has it stamped in front: their mark, never their name.
  */
-export function CardBrand({ look, size = 28, plate }: { look: CardLook; size?: number; plate?: Bookplate | null }) {
+export function CardBrand({ look, size = 28, plate, address = "bookworms.live" }: { look: CardLook; size?: number; plate?: Bookplate | null; address?: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", fontSize: size, fontWeight: 600, color: look.soft }}>
       {plate && (
@@ -140,7 +140,7 @@ export function CardBrand({ look, size = 28, plate }: { look: CardLook; size?: n
           backgroundImage: "linear-gradient(100deg, #e8a44a, #d9645a 48%, #7b5ea7)",
         }}
       />
-      bookworms.live
+      {address}
     </div>
   );
 }

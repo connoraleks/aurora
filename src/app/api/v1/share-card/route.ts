@@ -4,7 +4,7 @@ import { isValidTimeZone } from "@/domain/meetings";
 import { WRAP_STATS, isWrapMonth, pickWrapStats, wrapMonthTitle } from "@/domain/month-wrap";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
 import { SHARE_CARD_EMPTY, shareCardFileName } from "@/domain/share-card";
-import { loadCardBookplate, loadClubPickCard, loadFinishedCard, loadMonthCard, loadPortraitCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
+import { loadCardBookplate, loadClubPickCard, loadFinishedCard, loadLibraryCard, loadMonthCard, loadPortraitCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
 import { renderShareCard, type ShareCardInput } from "@/lib/share-card";
 import { authenticateRequest } from "@/lib/supabase/request";
 
@@ -26,6 +26,7 @@ const Body = z.discriminatedUnion("kind", [
     ...Look,
   }),
   z.object({ kind: z.literal("portrait"), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("library_card"), tz: z.string().max(64).default("UTC"), named: z.boolean().default(true), ...Look }),
 ]);
 
 /**
@@ -39,6 +40,9 @@ const Body = z.discriminatedUnion("kind", [
  *                                     numbers (books, pages, hours, days, streak, best_day, top_rated;
  *                                     none means the first few it has), `covers` adds the month's covers
  *   { kind: "portrait", tz }          your reader portrait, as your profile shows it
+ *   { kind: "library_card", tz, named }
+ *                                     your library card: bookplate, Top 8, your portrait's headline and,
+ *                                     unless `named` is false, your name, handle and page address
  * plus shape ("square" | "tall") and theme ("night" | "paper").
  *
  * A reading moment drawn as a picture to share, for the website and the iPhone app. The
@@ -53,7 +57,7 @@ export async function POST(request: Request) {
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const input = parsed.data;
-  if ((input.kind === "streak" || input.kind === "portrait" || input.kind === "month") && !isValidTimeZone(input.tz)) return NextResponse.json({ error: "invalid_time_zone" }, { status: 400 });
+  if ((input.kind === "streak" || input.kind === "portrait" || input.kind === "library_card" || input.kind === "month") && !isValidTimeZone(input.tz)) return NextResponse.json({ error: "invalid_time_zone" }, { status: 400 });
 
   let card: ShareCardInput | null = null;
   let fileName = "";
@@ -81,6 +85,10 @@ export async function POST(request: Request) {
       const data = await loadPortraitCard(auth.supabase, auth.userId, input.tz);
       card = data && { kind: "portrait", data };
       fileName = shareCardFileName("portrait");
+    } else if (input.kind === "library_card") {
+      const data = await loadLibraryCard(auth.supabase, auth.userId, input.tz);
+      card = data && { kind: "library_card", data, named: input.named };
+      fileName = shareCardFileName("library_card");
     } else {
       const data = await loadYearCard(auth.supabase, auth.userId, input.year);
       card = data && { kind: "year", data };

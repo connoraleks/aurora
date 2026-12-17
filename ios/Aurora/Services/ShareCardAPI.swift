@@ -11,6 +11,7 @@ extension AuroraAPI {
             body["show"] = show.map(\.rawValue)
             body["covers"] = covers
         }
+        if case .libraryCard(_, let named) = request.moment { body["named"] = named }
         body["shape"] = shape.rawValue
         body["theme"] = look.rawValue
         let token = try await client.auth.session.accessToken

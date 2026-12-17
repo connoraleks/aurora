@@ -1,21 +1,23 @@
 /**
  * Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
- * year in books, a month in books (the monthly wrap, src/domain/month-wrap.ts) and a reader
- * portrait. Square for feeds or tall for stories, Night or Paper, the same sizes and looks
+ * year in books, a month in books (the monthly wrap, src/domain/month-wrap.ts), a reader
+ * portrait and a library card. Square for feeds or tall for stories, Night or Paper, the same sizes and looks
  * as the quote card (src/domain/quote-card.ts). The website draws them (src/lib/share-card.tsx,
  * POST /api/v1/share-card) from the reader's own data, so the numbers on a picture are the
  * ones the app shows; this module holds the wording, so the web and iPhone ask for the same
  * thing and the tests can read every line. Mirrored by ShareCard in the iPhone app.
  *
  * Each picture carries bookworms.live and the book or club it is about, never the reader's
- * name: whoever posts it is already the one sharing.
+ * name: whoever posts it is already the one sharing. The one exception is the library card,
+ * which is a picture of the reader's own page: it carries their name and the address of
+ * their page unless they switch the name off.
  */
 
 import type { ClubLook } from "./club-look";
 import { hasPortrait, portraitFacts, portraitHeadline, type ReaderPortrait } from "./reader-portrait";
 import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
 
-export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "month", "portrait"] as const;
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year", "month", "portrait", "library_card"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 /** Days of the streak picture's strip: four weeks. */
@@ -275,6 +277,67 @@ export function portraitCardLine(d: PortraitCardData): string {
 }
 
 // ---------------------------------------------------------------------------
+// Library card
+// ---------------------------------------------------------------------------
+
+/** Covers on a library card: the reader's Top 8. */
+export const LIBRARY_CARD_COVERS = 8;
+export const LIBRARY_CARD_EYEBROW = "Library card";
+/** The title of a card that doesn't name its reader and has no portrait to lead with. */
+export const LIBRARY_CARD_NAMELESS = "Book Worms reader";
+
+export interface LibraryCardData {
+  /** The reader's name and handle, drawn unless they switch the name off. */
+  name: string;
+  username: string;
+  /** The year they joined. */
+  since: number;
+  /** "Night-owl fantasy reader", once there's a portrait. */
+  headline: string | null;
+  /** Books finished, all time. */
+  books: number;
+  /** Their Top 8, in order: cover addresses, with a book that has none left out. */
+  covers: string[];
+}
+
+/** The big line: the reader's name, or their portrait's headline on a card without a name. */
+export function libraryCardTitle(d: LibraryCardData, named: boolean): string {
+  return named ? d.name : (d.headline ?? LIBRARY_CARD_NAMELESS);
+}
+
+/** Under the title: the handle and the headline on a named card, then since when and how many. */
+export function libraryCardFacts(d: LibraryCardData, named: boolean): string[] {
+  const facts: string[] = [];
+  if (named) facts.push(`@${d.username}`);
+  if (named && d.headline) facts.push(d.headline);
+  facts.push(`Reader since ${d.since}`);
+  if (d.books > 0) facts.push(`${plural(d.books, "book")} read`);
+  return facts;
+}
+
+/** Above the covers: "Top 8" for a full row, "Favorites" for fewer. */
+export function libraryCardShelfLabel(covers: number): string {
+  return covers >= LIBRARY_CARD_COVERS ? "Top 8" : "Favorites";
+}
+
+/** The address at the foot of the card: the reader's page, or the site on a card without a name. */
+export function libraryCardAddress(d: Pick<LibraryCardData, "username">, named: boolean): string {
+  return named ? `bookworms.live/people/${d.username}` : "bookworms.live";
+}
+
+/** The page sent along with the picture, so chats show a link people can tap. */
+export function libraryCardLinkPath(username: string, named: boolean): string {
+  return named ? `/people/${username}` : "/";
+}
+
+/** Under the picture, where it's made. */
+export function libraryCardNote(named: boolean): string {
+  return named
+    ? "The card shows your name, your @handle, your bookplate, your Top 8 and your reader portrait's headline. Switch off your name to share it without."
+    : "The card shows your bookplate, your Top 8 and your reader portrait's headline. It doesn't name you.";
+}
+
+// ---------------------------------------------------------------------------
 // Files
 // ---------------------------------------------------------------------------
 
@@ -289,7 +352,7 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png" */
+/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png", "november-2026-in-books.png", "reader-portrait.png", "library-card.png" */
 export function shareCardFileName(kind: ShareCardKind, name: string | number = ""): string {
   switch (kind) {
     case "finished":
@@ -305,6 +368,8 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
       return `${slug(String(name)) || "month"}-in-books.png`;
     case "portrait":
       return "reader-portrait.png";
+    case "library_card":
+      return "library-card.png";
   }
 }
 
@@ -316,4 +381,5 @@ export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   year: "Nothing finished that year yet.",
   month: "Nothing was logged or finished that month.",
   portrait: "Finish three books to get your reader portrait.",
+  library_card: "Your library card couldn't be made. Try again.",
 };

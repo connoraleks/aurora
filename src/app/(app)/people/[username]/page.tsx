@@ -24,6 +24,7 @@ import { PageBackdrop, PageHeading, StatusLine, ThemeBook, ThemedHeader, TopEigh
 import { FavoritesPanel, FeaturedReviewPanel, FeaturedShelfPanel, PromptsPanel } from "@/components/profile-showcase";
 import { guestbookTitle } from "@/domain/profile-space";
 import { visiblePanels, type PanelKey } from "@/domain/profile-showcase";
+import { LibraryCardShare, LibraryCardSlot } from "@/components/library-card";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { getMyProfile, getPerson } from "@/lib/data";
@@ -231,6 +232,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               Customize your page
             </ButtonLink>
             <ShareLinkButton path={`/people/${person.username}`} title={`${person.display_name}'s books`} label="Share my profile" />
+            <LibraryCardShare username={person.username} timeZone={timeZone} />
           </div>
         )}
         {!isMe && (
@@ -268,6 +270,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </div>
         )}
       </div>
+      {isMe && <LibraryCardSlot />}
       </ThemedHeader>
 
       {panels.map((key) => (

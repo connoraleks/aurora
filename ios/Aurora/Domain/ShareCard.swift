@@ -1,10 +1,12 @@
 import Foundation
 
 /// Reading moments as pictures to share: a finished book, a reading streak, a club's pick, a
-/// year in books, a month in books (MonthWrap) and a reader portrait. The website draws them (POST /api/v1/share-card) from the reader's own data,
+/// year in books, a month in books (MonthWrap), a reader portrait and a library card. The website draws them (POST /api/v1/share-card) from the reader's own data,
 /// square or tall, Night or Paper, the same shapes and looks as the quote card (QuoteCard), so
 /// a picture looks the same from the app and the site. Mirrors src/domain/share-card.ts.
-/// Each picture carries bookworms.live and never the reader's name.
+/// Each picture carries bookworms.live and never the reader's name. The one exception is the
+/// library card, a picture of the reader's own page: it carries their name and their page's
+/// address unless they switch the name off.
 enum ShareCard {
     enum Moment: Equatable {
         case finished(bookId: UUID, title: String)
@@ -15,6 +17,9 @@ enum ShareCard {
         /// and whether the month's covers are drawn.
         case month(month: String, title: String, show: [MonthWrap.Stat], covers: Bool)
         case portrait
+        /// Your library card: bookplate, Top 8, your portrait's headline and, when `named`, your
+        /// name, handle and page address.
+        case libraryCard(username: String, named: Bool)
     }
 
     /// One picture to ask for. Identifiable so a sheet can be shown for it.
@@ -25,7 +30,8 @@ enum ShareCard {
         init(_ moment: Moment) { self.moment = moment }
 
         /// The body sent to the website, without the shape and look (and, for a month, without
-        /// the picked numbers and the covers switch, which aren't text: see `shareCard`).
+        /// the picked numbers and the covers switch, and a library card's name switch, which
+        /// aren't text: see `shareCard`).
         var payload: [String: String] {
             switch moment {
             case .finished(let bookId, _): ["kind": "finished", "bookId": bookId.uuidString.lowercased()]
@@ -34,11 +40,12 @@ enum ShareCard {
             case .year(let year): ["kind": "year", "year": String(year)]
             case .month(let month, _, _, _): ["kind": "month", "month": month, "tz": TimeZone.current.identifier]
             case .portrait: ["kind": "portrait", "tz": TimeZone.current.identifier]
+            case .libraryCard: ["kind": "library_card", "tz": TimeZone.current.identifier]
             }
         }
 
         /// "piranesi-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png",
-        /// "november-2026-in-books.png", "reader-portrait.png"
+        /// "november-2026-in-books.png", "reader-portrait.png", "library-card.png"
         var fileName: String {
             switch moment {
             case .finished(_, let title): "\(ShareCard.slug(title, or: "book"))-finished.png"
@@ -47,16 +54,20 @@ enum ShareCard {
             case .year(let year): "\(year)-in-books.png"
             case .month(_, let title, _, _): "\(ShareCard.slug(title, or: "month"))-in-books.png"
             case .portrait: "reader-portrait.png"
+            case .libraryCard: "library-card.png"
             }
         }
 
         /// A page sent along with the picture, so chats show a link people can tap (text inside
-        /// a picture can't be tapped anywhere): the book's page, or the website for the rest.
+        /// a picture can't be tapped anywhere): the book's page, your own page for a library card
+        /// that names you, or the website for the rest.
         var link: URL {
             switch moment {
             case .finished(let bookId, _), .clubPick(_, let bookId, _, _):
                 AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
-            case .streak, .year, .month, .portrait:
+            case .libraryCard(let username, true):
+                AppConfig.webURL.appending(path: "people/\(username)")
+            case .streak, .year, .month, .portrait, .libraryCard:
                 AppConfig.webURL
             }
         }
@@ -70,6 +81,7 @@ enum ShareCard {
             case .year(let year): "The books you finished in \(year) on a picture"
             case .month(_, let title, _, _): "Your reading in \(title) on a picture"
             case .portrait: "Your reader portrait on a picture"
+            case .libraryCard(_, let named): named ? "Your library card, with your name, on a picture" : "Your library card, without your name, on a picture"
             }
         }
 
@@ -82,6 +94,8 @@ enum ShareCard {
             case .year: "Every book you finished that year counts, imports included. It doesn't name you."
             case .month: "Imported books count as finished. Pages, time and days come from what you logged. It doesn't name you."
             case .portrait: "The picture shows your portrait as it reads on your page. It doesn't name you."
+            case .libraryCard(_, true): "The card shows your name, your @handle, your bookplate, your Top 8 and your reader portrait's headline. Switch off your name to share it without."
+            case .libraryCard: "The card shows your bookplate, your Top 8 and your reader portrait's headline. It doesn't name you."
             }
         }
     }
