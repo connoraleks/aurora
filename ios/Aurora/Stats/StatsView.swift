@@ -249,10 +249,12 @@ struct GoalEditor: View {
     /// What was typed, kept inside what the unit allows.
     private var clamped: Int { min(unit.max, max(1, target)) }
 
-    /// "About 2.5 a month." (whole pages for a pages goal).
+    /// "About 2.5 a month." (whole pages for a pages goal; "1", not "1.0", for a round number).
     private var perMonth: String {
         let each = Double(clamped) / 12
-        return unit == .pages ? GoalUnit.grouped(Int(each.rounded())) : String(format: "%.1f", each)
+        if unit == .pages { return GoalUnit.grouped(Int(each.rounded())) }
+        let tenths = (each * 10).rounded() / 10
+        return tenths == tenths.rounded() ? String(Int(tenths)) : String(format: "%.1f", tenths)
     }
 
     var body: some View {
