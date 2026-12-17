@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { clearMyCheers } from "@/lib/data";
-import { getViewer } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 
 /** The ✕ by Home's cheers: puts them away on every device and marks cheer notifications read. */
 export async function clearCheersAction(): Promise<boolean> {
@@ -11,4 +11,15 @@ export async function clearCheersAction(): Promise<boolean> {
   const ok = await clearMyCheers();
   if (ok) revalidatePath("/", "layout");
   return ok;
+}
+
+/** Puts Home's "Invite a friend or your club" card away for good, on the iPhone too. */
+export async function dismissInvitePromptAction(): Promise<boolean> {
+  const viewer = await getViewer();
+  if (!viewer) return false;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("signup_answers")
+    .upsert({ user_id: viewer.id, invite_prompt_done_at: new Date().toISOString() }, { onConflict: "user_id" });
+  return !error;
 }

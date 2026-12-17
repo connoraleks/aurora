@@ -6,6 +6,8 @@ import SwiftUI
 struct ClubView: View {
     let api: AuroraAPI
     let clubId: UUID
+    /// Opens Invite people as soon as the club loads (Home's "Invite your club" button).
+    var opensInvites = false
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @Environment(ShelfModel.self) private var shelf
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -32,6 +34,7 @@ struct ClubView: View {
     @State private var chooseAs = "current"
     @State private var confirmingReplace = false
     @State private var showsInvites = false
+    @State private var openedInvites = false
     @State private var reporting = false
     @State private var scheduling = false
     @State private var showsSettings = false
@@ -553,6 +556,10 @@ struct ClubView: View {
                 return
             }
             club = detail
+            if opensInvites, !openedInvites, detail.myRole.isAdmin {
+                openedInvites = true
+                showsInvites = true
+            }
             async let pollsTask: [Poll] = api.polls(clubId: clubId, limit: 5)
             async let roundsTask: [BookRound] = api.rounds(clubId: clubId)
             async let overlapTask: [WishlistOverlap] = api.wishlistOverlap(clubId: clubId)

@@ -325,6 +325,11 @@ enum ShowcaseFixtures {
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
+        case "invite_prompt_state":
+            // `-showcaseHome invite`: Home's "Reading's better together" card (logged, not
+            // closed); add noclubs for its "Start a club". Otherwise the card stays hidden.
+            guard Showcase.homeState.contains("invite") else { return nil }
+            return ["has_logged": true, "done": false]
         case "friend_suggestions":
             // People Sam likely knows: who invited him, a clubmate, a friend of friends.
             func suggestion(_ n: Int, _ username: String, _ name: String, _ reason: String, club: String? = nil, mutual: Int = 0) -> [String: Any] {

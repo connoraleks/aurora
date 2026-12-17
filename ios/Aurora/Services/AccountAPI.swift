@@ -181,6 +181,43 @@ extension AuroraAPI {
         }
     }
 
+    /// "How did you hear about Book Worms?" from Make it yours, kept private to the reader
+    /// (public.signup_answers). Optional, so callers ignore a failure.
+    func saveHeardFrom(_ answer: HeardFrom) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let heard_from: String
+            let answered_at: String
+        }
+        try await client
+            .from("signup_answers")
+            .upsert(Row(user_id: userId, heard_from: answer.rawValue, answered_at: ISO8601DateFormatter().string(from: Date())),
+                    onConflict: "user_id")
+            .execute()
+    }
+
+    /// Home's "Invite a friend or your club" card: has the reader logged any reading yet, and
+    /// have they put the card away (on any device)?
+    func invitePromptState() async throws -> (hasLogged: Bool, done: Bool) {
+        struct Row: Decodable { let has_logged: Bool; let done: Bool }
+        let row: Row = try await client.rpc("invite_prompt_state").single().execute().value
+        return (row.has_logged, row.done)
+    }
+
+    /// Puts the invite card away for good, on the website too.
+    func dismissInvitePrompt() async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable {
+            let user_id: UUID
+            let invite_prompt_done_at: String
+        }
+        try await client
+            .from("signup_answers")
+            .upsert(Row(user_id: userId, invite_prompt_done_at: ISO8601DateFormatter().string(from: Date())), onConflict: "user_id")
+            .execute()
+    }
+
     func setFavoriteGenres(_ genres: [String]) async throws {
         let userId = try await currentUserId()
         try await client

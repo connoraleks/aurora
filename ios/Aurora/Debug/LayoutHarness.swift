@@ -18,6 +18,9 @@ import SwiftUI
 ///   sheetclose: a long settings-like sheet with `sheetClose("Done")`, scrolled down after 2s,
 ///            to check where its Done sits (side column on a folded Duo, top bar elsewhere);
 ///            tapping Done closes it. bookcover shows "CLOSE tapped" / "READ HERE tapped".
+///   welcome: "Make it yours" as a new account sees it, with the "How did you hear about
+///            Book Worms?" choices, keyboard put away (nothing is saved: the client points at
+///            an .invalid host); add `-showcaseScript welcome-friend` to pick "A friend"
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -52,6 +55,18 @@ struct LayoutHarnessView: View {
             WeekHarness()
         } else if mode == "comic" {
             ComicHarnessView()
+        } else if mode == "welcome" {
+            WelcomeView(api: LayoutHarness.api) {}
+                .environment(AuthModel(client: LayoutHarness.api.client))
+                .task {
+                    // Puts the keyboard away so the choices show, then plays any script
+                    // (`-showcaseScript welcome-friend` picks "A friend").
+                    try? await Task.sleep(for: .seconds(1.2))
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    guard let name = ShowcaseDriver.scriptName else { return }
+                    ShowcaseDriver.enableAccessibility()
+                    await ShowcaseDriver.run(ShowcaseDriver.steps(named: name))
+                }
         } else if mode == "bookcover" {
             BookCoverScreen(
                 title: "The Name of the Wind", author: "Patrick Rothfuss", cover: nil,

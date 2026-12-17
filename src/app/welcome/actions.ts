@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { parseHeardFrom } from "@/domain/signup-answers";
 import { displayNameSchema, usernameSchema } from "@/domain/usernames";
 import { safeNextPath } from "@/lib/safe-next";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -32,6 +33,15 @@ export async function completeProfileAction(_prev: WelcomeState, formData: FormD
     .eq("id", viewer.id);
   if (error?.code === "23505") return { fieldErrors: { username: "That username is taken." } };
   if (error) return { error: "Couldn't save your profile. Try again." };
+
+  // "How did you hear about Book Worms?" is optional: a skipped or failed answer never holds
+  // anyone up.
+  const heardFrom = parseHeardFrom(formData.get("heard_from"));
+  if (heardFrom) {
+    await supabase
+      .from("signup_answers")
+      .upsert({ user_id: viewer.id, heard_from: heardFrom, answered_at: new Date().toISOString() }, { onConflict: "user_id" });
+  }
 
   // The browser still remembers "/home sends you to /welcome" from a moment ago. Without
   // clearing that, it bounced between the two pages until a reload.

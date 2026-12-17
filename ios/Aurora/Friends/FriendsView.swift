@@ -472,6 +472,7 @@ extension View {
         .navigationDestination(for: ClubRoute.self) { route in
             switch route {
             case .club(let id): ClubView(api: api, clubId: id)
+            case .invite(let id): ClubView(api: api, clubId: id, opensInvites: true)
             case .discussion(let clubId, let clubBookId): DiscussionView(api: api, clubId: clubId, clubBookId: clubBookId)
             case .meetings(let id): MeetingsView(api: api, clubId: id)
             case .meeting(let clubId, let meetingId): MeetingDetailView(api: api, clubId: clubId, meetingId: meetingId)

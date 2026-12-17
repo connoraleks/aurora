@@ -13,6 +13,7 @@ struct WelcomeView: View {
     @State private var loaded = false
     @State private var isSaving = false
     @State private var error: String?
+    @State private var heardFrom: HeardFrom?
     /// The club a waiting invite link is joining (the join sheet opens after this screen).
     @State private var invite: AuroraAPI.InvitePreview?
     @FocusState private var focus: Field?
@@ -62,6 +63,8 @@ struct WelcomeView: View {
                     Text(WelcomeRules.usernameHint).font(.caption).foregroundStyle(Theme.inkFaint)
                 }
 
+                heardFromPicker
+
                 if let error {
                     Text(error).font(.callout).foregroundStyle(Theme.danger)
                 }
@@ -88,6 +91,37 @@ struct WelcomeView: View {
         .pendingInvitePreview(api: api, preview: $invite)
         .scrollDismissesKeyboard(.interactively)
         .task { await load() }
+    }
+
+    /// "How did you hear about Book Worms?": one tap, fine to skip. Tapping the chosen one
+    /// again clears it.
+    private var heardFromPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("How did you hear about Book Worms?")
+                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+            Text("Optional. It helps us find more readers like you.")
+                .font(.caption).foregroundStyle(Theme.inkFaint)
+            FlowLayout(spacing: 8) {
+                ForEach(HeardFrom.allCases) { choice in
+                    let picked = heardFrom == choice
+                    Button {
+                        heardFrom = picked ? nil : choice
+                    } label: {
+                        Text(choice.label)
+                            .font(.subheadline)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .foregroundStyle(picked ? Theme.primaryInk : Theme.inkMuted)
+                            .background(Capsule().fill(picked ? Theme.primary : Color.clear))
+                            .overlay(Capsule().strokeBorder(picked ? Color.clear : Theme.fieldEdge))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(picked ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.top, 4)
     }
 
     private func load() async {
@@ -118,6 +152,8 @@ struct WelcomeView: View {
         Task {
             do {
                 try await api.completeProfile(username: handle, displayName: name)
+                // Optional: a failed save never holds anyone up.
+                if let heardFrom { try? await api.saveHeardFrom(heardFrom) }
                 onDone()
             } catch {
                 self.error = error is AccountError ? error.localizedDescription : "Couldn't save your profile. Try again."

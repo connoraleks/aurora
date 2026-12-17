@@ -40,9 +40,10 @@ enum Showcase {
         (request.url?.host == "showcase.invalid" ? latency.database : latency.website) / 1000
     }
 
-    /// `-showcaseHome nostats,noclubs,noalmost,onebook,longtitle`: Home's edge cases, for layout
+    /// `-showcaseHome nostats,noclubs,noalmost,onebook,longtitle,invite`: Home's edge cases, for layout
     /// checks. Each drops that part of the fixtures (onebook keeps one of the books you're
-    /// reading); longtitle gives the current book a long title and a chapter line.
+    /// reading); longtitle gives the current book a long title and a chapter line; invite shows
+    /// the invite card.
     static let homeState = Set((argument("-showcaseHome") ?? "").split(separator: ",").map(String.init))
 
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
