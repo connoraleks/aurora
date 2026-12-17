@@ -181,6 +181,10 @@ enum ClubRoute: Hashable {
     case polls(UUID)
     case wishlists(UUID)
     case reports(UUID)
+    /// A club's yearly reading goal.
+    case goal(UUID)
+    /// bookworms.live/goal: your club's goal, or a list of your clubs' goals.
+    case goals
 }
 
 /// A soft line of explanatory text for empty sections.

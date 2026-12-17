@@ -17,6 +17,8 @@ struct ClubView: View {
     @State private var board: [BoardRow] = []
     /// Running quests (bars under this book) and completed ones (seals under the name).
     @State private var quests: [QuestRow] = []
+    /// The club's goal for the year (this year, or next year in December), set or not.
+    @State private var goal: ClubGoalRow?
     @State private var readingIds: Set<UUID> = []
     @State private var polls: [Poll] = []
     @State private var openRound: BookRound?
@@ -148,6 +150,7 @@ struct ClubView: View {
         PageColumns(flat: .stacked(spacing: 20)) {
             VStack(alignment: .leading, spacing: 20) {
                 clubHeader(club)
+                ClubGoalCard(clubId: club.id, row: goal)
                 readingNow(club)
             }
         } trailing: {
@@ -567,6 +570,7 @@ struct ClubView: View {
             async let boardTask: [BoardRow] = api.clubLeaderboard(clubId: clubId)
             async let readingTask: [ReadingNow] = api.readingNow(userIds: detail.members.map(\.userId))
             async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
+            async let goalTask: ClubGoalRow? = api.clubGoal(clubId: clubId)
             async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId)
             async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
             if let current = detail.current {
@@ -578,6 +582,7 @@ struct ClubView: View {
             }
             board = (try? await boardTask) ?? []
             quests = (try? await questsTask) ?? []
+            goal = (try? await goalTask) ?? nil
             pastBooks = (try? await pastTask) ?? []
             unread = (try? await unreadTask) ?? [:]
             readingIds = Set(((try? await readingTask) ?? []).map(\.user.id))

@@ -19,6 +19,10 @@ import { describeInMyFormat } from "@/domain/chapters";
 import { Leaderboard, RaceLine, type RacePerson } from "@/components/race-line";
 import { ClubQuestBars, ClubSeals } from "@/components/league";
 import { getClubQuests } from "@/lib/competition";
+import { ClubGoalProgress } from "@/components/club-goal";
+import { clubGoalPath } from "@/domain/club-goals";
+import { dayKey } from "@/domain/stats";
+import { getClubGoal } from "@/lib/club-goals";
 import { countOpenReports, getBookChapters, getClub, getClubLeaderboard, getClubRace, getClubWishlists, getFinishedClubBooks, getMembersProgress, getPolls, getReadingNow, getRounds, getWishlistOverlap } from "@/lib/data";
 import { getClubInviteOptions, getClubPendingInvites } from "@/lib/club-invites";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -43,7 +47,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
   // One round of queries once the club is known (these used to run in four steps).
-  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites, quests, finished, unread] =
+  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites, quests, finished, unread, goal, timeZone] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -61,6 +65,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getClubQuests(club.id),
       getFinishedClubBooks(club.id),
       getClubDiscussionUnread(club.id),
+      getClubGoal(club.id),
+      getViewerTimeZone(),
     ]);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
   const chapters = chapterData?.chapters ?? [];
@@ -101,6 +107,28 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         <div className="pb-8">
           <ClubSeals quests={quests} />
         </div>
+      )}
+
+      {goal && (goal.target || goal.can_edit) && (
+        // The club's goal for the year: progress when one is set, an offer to set one for admins.
+        <Card id="goal" className="mb-10">
+          <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            {goal.kind && goal.target ? (
+              <ClubGoalProgress
+                goal={{ kind: goal.kind, target: goal.target, progress: goal.progress, year: goal.year, my_amount: goal.my_amount }}
+                today={dayKey(new Date(), timeZone)}
+              />
+            ) : (
+              <div className="flex flex-col gap-1">
+                <p className="font-medium text-ink">Set a {goal.year} club goal</p>
+                <p className="text-sm text-ink-muted">A number of books or pages to read together. Everyone&apos;s reading adds to it.</p>
+              </div>
+            )}
+            <ButtonLink href={clubGoalPath(club.id)} size="sm" variant={goal.target ? "ghost" : "primary"} className="self-start sm:self-center">
+              {goal.target ? "See the goal" : "Set a goal"}
+            </ButtonLink>
+          </CardBody>
+        </Card>
       )}
 
       {/* Four sections in the order a club runs: the book, the meeting, what is next, the people. */}

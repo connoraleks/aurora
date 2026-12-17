@@ -84,6 +84,17 @@ describe("describeNotification", () => {
     expect(categoryOf("club_quest")).toBe("clubs");
   });
 
+  it("tells members about the club's yearly goal", () => {
+    const set = describeNotification({ ...base, kind: "club_goal", data: { actor_name: "Ana", club_name: "Night Owls", goal_event: "set", year: 2027, goal_kind: "books", target: 60 } });
+    expect(set.title).toBe("Ana set a 2027 goal for Night Owls");
+    expect(set.body).toBe("60 books together in 2027. Everything you read counts.");
+    expect(set.href).toBe("/clubs/c1/goal");
+    const reached = describeNotification({ ...base, kind: "club_goal", data: { club_name: "Night Owls", goal_event: "reached", year: 2027, goal_kind: "pages", target: 12000 } });
+    expect(reached.title).toBe("Night Owls reached its 2027 goal");
+    expect(reached.body).toBe("12,000 pages together in 2027. Well read, everyone.");
+    expect(categoryOf("club_goal")).toBe("clubs");
+  });
+
   it("masks strong language when the reader filters it", () => {
     const n = { ...base, kind: "reply", data: { actor_name: "Ana", book_title: "Dune", snippet: "holy shit" } };
     expect(describeNotification(n, { filterProfanity: true }).body).toBe("holy s•••");

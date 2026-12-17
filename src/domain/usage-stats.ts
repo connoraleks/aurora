@@ -76,6 +76,7 @@ export const SCREENS = [
   "Club polls",
   "Club settings",
   "Club wishlists",
+  "Club goal",
   "Friends",
   "League",
   "Buddy read",
@@ -328,6 +329,7 @@ export function screenName(pathname: string): ScreenName {
       if (third === "polls") return "Club polls";
       if (third === "settings") return "Club settings";
       if (third === "wishlists") return "Club wishlists";
+      if (third === "goal") return "Club goal";
       return "Club";
     case "friends":
       if (second === "league") return "League";
@@ -351,6 +353,8 @@ export function screenName(pathname: string): ScreenName {
       return "Sign in";
     case "join":
       return "Join a club";
+    case "goal":
+      return "Club goal";
     case "whats-new":
       return "What's new";
     case "reports":

@@ -50,6 +50,10 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var questKind: String?
         var target: Int?
         var month: String?
+        /// Club goals: "set" or "reached", the year, and "books" or "pages".
+        var goalEvent: String?
+        var year: Int?
+        var goalKind: String?
         /// Guestbook: the page's owner (the person told), for the link.
         var profileUsername: String?
         /// A note at a spot: where in the book it opens.
@@ -65,6 +69,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case reason, subjectType = "subject_type", platform, source
             case metric, lengthDays = "length_days", result
             case questKind = "quest_kind", target, month
+            case goalEvent = "goal_event", year, goalKind = "goal_kind"
             case profileUsername = "profile_username"
             case percent
         }
@@ -169,6 +174,12 @@ struct AppNotification: Codable, Identifiable, Hashable {
             let title = d.result == "won" ? "You won your duel with \(actor)"
                 : d.result == "draw" ? "Your duel with \(actor) ended in a draw" : "Your duel with \(actor) is over"
             return Text(title: title, body: d.result == "lost" ? "\(actor) took this one. Rematch?" : nil)
+        case "club_goal":
+            let year = d.year ?? Calendar.current.component(.year, from: Date())
+            let goal = ClubGoal.title(.init(kind: d.goalKind ?? "books", target: d.target ?? 0, progress: 0, year: year))
+            return d.goalEvent == "reached"
+                ? Text(title: "\(club) reached its \(String(year)) goal", body: "\(goal). Well read, everyone.")
+                : Text(title: "\(actor) set a \(String(year)) goal for \(club)", body: "\(goal). Everything you read counts.")
         case "club_quest":
             return Text(
                 title: "\(club) completed a quest",
@@ -256,6 +267,8 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return .cheers
         case "duel_challenge", "duel_accepted", "duel_result":
             return .league
+        case "club_goal":
+            return clubId.map { .club(.goal($0)) } ?? .club(.goals)
         case "report":
             return .web("reports")
         case "feedback":
@@ -295,6 +308,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return fragment == "activity" ? .cheers : .friends
         case "buddy-reads": return .friends
         case "notifications": return .list
+        case "goal": return .club(.goals)
         case "reports": return .web("reports")
         case "people": return parts.count > 1 ? .person(parts[1]) : .friends
         case "books": return parts.count > 1 ? UUID(uuidString: parts[1]).map(Destination.book) : nil
@@ -309,6 +323,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
                 return .club(.meetings(clubId))
             case "vote": return .club(.vote(clubId))
             case "polls": return .club(.polls(clubId))
+            case "goal": return .club(.goal(clubId))
             default: return .club(.club(clubId))
             }
         default:
@@ -342,7 +357,7 @@ struct NotifyPrefs: Equatable {
         ("replies", "Replies to you", "When someone answers your comment."),
         ("discussion", "Club discussions", "New posts you can read without spoilers. Several posts fold into one."),
         ("meetings", "Meetings", "New, moved and canceled meetings, and a reminder the day before."),
-        ("clubs", "Club news", "Votes, polls, the next club read, finished quests, and new members (for admins)."),
+        ("clubs", "Club news", "Votes, polls, the next club read, finished quests, club goals, and new members (for admins)."),
         ("friends", "Friends and invites", "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request."),
         ("cheers", "Cheers", "When friends cheer your reading."),
     ]

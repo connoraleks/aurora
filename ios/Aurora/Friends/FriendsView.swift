@@ -480,6 +480,8 @@ extension View {
             case .polls(let id): PollsView(api: api, clubId: id)
             case .wishlists(let id): WishlistOverlapView(api: api, clubId: id)
             case .reports(let id): ClubReportsView(api: api, clubId: id)
+            case .goal(let id): ClubGoalView(api: api, clubId: id)
+            case .goals: ClubGoalsView(api: api)
             }
         }
     }
