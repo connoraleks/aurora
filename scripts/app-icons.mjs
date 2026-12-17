@@ -90,12 +90,8 @@ export const ICONS = [
     name: "Paper",
     art: svg(`
       <rect width="1024" height="1024" fill="#f5f0e8"/>
-      <g filter="url(#haze)">
-        <ellipse cx="300" cy="300" rx="260" ry="200" fill="#e8c9a0" opacity="0.75"/>
-        <ellipse cx="760" cy="330" rx="240" ry="190" fill="#d9b7a0" opacity="0.6"/>
-        <ellipse cx="520" cy="930" rx="420" ry="160" fill="#eadfca" opacity="0.9"/>
-      </g>
-      ${book({ page: INK, line: "#8b8073", glow: "#a24b26", glowOpacity: 0.16 })}`),
+      <ellipse cx="512" cy="512" rx="430" ry="400" fill="#ecdcc0" opacity="0.8" filter="url(#haze)"/>
+      ${book({ page: INK, line: "#8b8073", glow: "#a24b26", glowOpacity: 0.14, scale: 1.06, dy: -108 })}`),
   },
   {
     id: "aurora",
