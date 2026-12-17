@@ -13,7 +13,7 @@ import { shareCardFileName } from "@/domain/share-card";
 
 const eyebrow = "text-page-accent text-xs font-semibold uppercase tracking-wider";
 // Paper, ebook, audiobook shares of one bar: the page's accent, lighter for each smaller share.
-const SHADES = ["opacity-100", "opacity-65", "opacity-40"];
+const SHADES = ["opacity-100", "opacity-70", "opacity-50"];
 
 /**
  * The reader portrait on a profile: a headline and a few lines the app writes from the reading

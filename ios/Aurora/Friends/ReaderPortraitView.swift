@@ -44,7 +44,7 @@ private struct FormatBar: View {
     let shares: [ReaderPortrait.FormatShare]
     let tint: Color
 
-    private static let shades: [Double] = [1, 0.65, 0.4]
+    private static let shades: [Double] = [1, 0.7, 0.5]
 
     var body: some View {
         GeometryReader { geo in
