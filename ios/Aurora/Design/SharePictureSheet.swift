@@ -57,6 +57,7 @@ struct SharePictureSheet: View {
                     Text(footnote)
                         .font(.footnote)
                         .foregroundStyle(Theme.inkFaint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(20)
                 .readableColumn(520)

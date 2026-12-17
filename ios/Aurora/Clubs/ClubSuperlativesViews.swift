@@ -44,11 +44,16 @@ struct ClubSuperlativesView: View {
             }
         }
         .accessibilityHidden(true)
+        // The words stop growing at the third accessibility size: past it "Conversation" alone
+        // is wider than the card and breaks in the middle.
         let words = VStack(alignment: .leading, spacing: 1) {
-            Text(title.key.title).font(Theme.display(17)).foregroundStyle(Theme.ink)
+            Text(title.key.title)
+                .font(Theme.display(17, design: AppThemeStore.shared.headingDesign, upTo: .accessibilityExtraLarge))
+                .foregroundStyle(Theme.ink)
             Text(names).font(.subheadline).foregroundStyle(Theme.ink)
             Text(title.reason).font(.caption).foregroundStyle(Theme.inkMuted)
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .fixedSize(horizontal: false, vertical: true)
         return Group {
             if typeSize.isAccessibilitySize {

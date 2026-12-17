@@ -241,7 +241,7 @@ struct PersonView: View {
                 }
                 if !page.isMe { friendActions(page) }
                 if page.isMe {
-                    // Side by side where they fit, one under the other at large text sizes.
+                    // Side by side where they fit (a wide screen), one under the other on a phone.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 10) { ownerShareButtons(page) }
                         VStack(alignment: .leading, spacing: 10) { ownerShareButtons(page) }
@@ -263,13 +263,14 @@ struct PersonView: View {
             // The You tab keeps its toolbar to the bell, the gear and the page's own two
             // buttons, so sharing sits on the page, as on the website's profile.
             ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                Label("Share my profile", systemImage: "square.and.arrow.up")
+                // The same height for both, whatever their icons, so their edges line up side by side.
+                Label("Share my profile", systemImage: "square.and.arrow.up").frame(minHeight: 22)
             }
             .buttonStyle(.pillSecondary)
         }
         if preview == nil {
             Button { showsLibraryCard = true } label: {
-                Label("Library card", systemImage: "person.text.rectangle")
+                Label("Library card", systemImage: "person.text.rectangle").frame(minHeight: 22)
             }
             .buttonStyle(.pillSecondary)
         }
