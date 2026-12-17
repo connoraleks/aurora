@@ -349,14 +349,16 @@ struct HomeView: View {
                     HStack(alignment: .top, spacing: 20) {
                         homeColumn {
                             currentRead()
-                            if hasAlso { alsoReading } else if !shelf.upNext.isEmpty { upNext }
+                            if hasAlso { alsoReading }
+                            // Up next stays in this column too: full width under both it left
+                            // a tall gap beside Your clubs, then an empty half beside itself.
+                            if !shelf.upNext.isEmpty { upNext }
                         }
                         homeColumn {
                             thisWeek()
                             if let clubList { yourClubs(clubList) }
                         }
                     }
-                    if hasAlso && !shelf.upNext.isEmpty { upNext }
                 } else {
                     HStack(alignment: .top, spacing: 20) {
                         homeColumn { currentRead(fillsHeight: hasStats) }
@@ -856,7 +858,10 @@ struct ContinueReadingCard: View {
                     cover(width: 96)
                     titleBlock
                 }
-                progress
+                // Its natural height: the percent row's Spacer sits in an AnyLayout and would
+                // stretch down too when the column is taller than the card (the Duo open
+                // sideways, beside This week), leaving a gap above the percent.
+                progress.fixedSize(horizontal: false, vertical: true)
             }
             if typeSize.isAccessibilitySize {
                 // One full-width button per line, so neither is cut down to "Log".
