@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { isCustomized } from "@/domain/app-theme";
 import { DEFAULT_THEME, parseSpace, parseTheme, type PageTheme, type ProfileSpace, type SpaceBook } from "@/domain/profile-space";
+import { DEFAULT_PANELS, cleanNames, parsePrompts, resolvePanels, type PagePanels, type PromptAnswer } from "@/domain/profile-showcase";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 /** Someone's status line, theme, Top 8 and theme book, as the viewer may see them. */
@@ -34,6 +35,8 @@ export async function getGuestbook(profileId: string, limit = 30): Promise<Guest
 }
 
 const THEME_COLUMNS = "backdrop, accent, heading_font, accent_color, backdrop_color, app_wide";
+const PAGE_COLUMNS = `status_text, status_set_at, status_pinned, theme_book_id, theme_note, ${THEME_COLUMNS}`;
+const SHOWCASE_COLUMNS = "panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id";
 
 /**
  * Your theme for your own app: null when it's the app's own look or you switched "Use it
@@ -61,40 +64,81 @@ export interface MyPage {
   topBooks: SpaceBook[];
   /** Books in your library to pick from, most recently touched first. */
   library: SpaceBook[];
+  /** False until the showcase migration is live: the editor leaves those sections out. */
+  showcaseReady: boolean;
+  panels: PagePanels;
+  favoriteAuthors: string[];
+  favoriteSeries: string[];
+  prompts: PromptAnswer[];
+  /** The shelf entry (your copy of the book) whose review is featured. */
+  featuredReviewId: string | null;
+  featuredShelfId: string | null;
+  /** Books you wrote a review for, newest review first. */
+  reviewed: (SpaceBook & { entryId: string; rating: number | null; review: string })[];
+  /** Your shelves, in your order. */
+  shelves: { id: string; name: string; count: number }[];
+  /** Every author and series across your library (with repeats), for suggestions. */
+  authorNames: string[];
+  seriesNames: string[];
 }
 
 export async function getMyPage(): Promise<MyPage | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   const supabase = await createClient();
-  const [page, top, library] = await Promise.all([
-    supabase
-      .from("profile_pages")
-      .select(`status_text, status_set_at, status_pinned, theme_book_id, theme_note, ${THEME_COLUMNS}`)
-      .eq("user_id", viewer.id)
-      .maybeSingle(),
+  const readPage = (columns: string) => supabase.from("profile_pages").select(columns).eq("user_id", viewer.id).maybeSingle();
+  const [withShowcase, top, library, shelves] = await Promise.all([
+    readPage(`${PAGE_COLUMNS}, ${SHOWCASE_COLUMNS}`),
     supabase.from("top_books").select("position, book:books(id, title, authors, cover_url)").eq("user_id", viewer.id).order("position"),
     supabase
       .from("user_books")
-      .select("cover_url, book:books!inner(id, title, authors, cover_url)")
+      .select("id, cover_url, rating, review, reviewed_at, own_series_name, book:books!inner(id, title, authors, cover_url, series_name)")
       .eq("user_id", viewer.id)
       .order("updated_at", { ascending: false })
       .limit(1000),
+    supabase.from("collections").select("id, name, books:collection_books(count)").eq("user_id", viewer.id).order("position").order("created_at"),
   ]);
+  // Before the showcase migration is live those columns don't exist: read the page as before.
+  const showcaseReady = !withShowcase.error;
+  const page = showcaseReady ? withShowcase : await readPage(PAGE_COLUMNS);
   const p = page.data as {
     status_text: string | null;
     status_set_at: string | null;
     status_pinned: boolean;
     theme_book_id: string | null;
     theme_note: string | null;
+    panel_order?: string[] | null;
+    panels_hidden?: string[] | null;
+    favorite_authors?: string[] | null;
+    favorite_series?: string[] | null;
+    prompts?: unknown;
+    featured_review_id?: string | null;
+    featured_collection_id?: string | null;
   } & Record<string, unknown> | null;
-  type Row = { cover_url?: string | null; book: SpaceBook | null };
+  type Row = {
+    id?: string;
+    cover_url?: string | null;
+    rating?: number | null;
+    review?: string | null;
+    reviewed_at?: string | null;
+    own_series_name?: string | null;
+    book: (SpaceBook & { series_name?: string | null }) | null;
+  };
   const own = new Map<string, string | null>();
   const books: SpaceBook[] = [];
+  const reviewed: (MyPage["reviewed"][number] & { at: string })[] = [];
+  const authorNames: string[] = [];
+  const seriesNames: string[] = [];
   for (const row of (library.data ?? []) as unknown as Row[]) {
     if (!row.book) continue;
-    own.set(row.book.id, row.cover_url ?? null);
-    books.push({ ...row.book, cover_url: row.cover_url ?? row.book.cover_url });
+    const { series_name, ...book } = row.book;
+    const shown = { ...book, cover_url: row.cover_url ?? book.cover_url };
+    own.set(book.id, row.cover_url ?? null);
+    books.push(shown);
+    authorNames.push(...book.authors);
+    const series = row.own_series_name ?? series_name;
+    if (series) seriesNames.push(series);
+    if (row.id && row.review?.trim()) reviewed.push({ ...shown, entryId: row.id, rating: row.rating ?? null, review: row.review, at: row.reviewed_at ?? "" });
   }
   return {
     status: { text: p?.status_text ?? "", setAt: p?.status_set_at ?? null, pinned: p?.status_pinned ?? false },
@@ -107,5 +151,20 @@ export async function getMyPage(): Promise<MyPage | null> {
       .filter((b): b is SpaceBook => !!b)
       .map((b) => ({ ...b, cover_url: own.get(b.id) ?? b.cover_url })),
     library: books,
+    showcaseReady,
+    panels: p ? resolvePanels(p.panel_order, p.panels_hidden) : DEFAULT_PANELS,
+    favoriteAuthors: cleanNames(p?.favorite_authors ?? []),
+    favoriteSeries: cleanNames(p?.favorite_series ?? []),
+    prompts: parsePrompts(p?.prompts),
+    featuredReviewId: p?.featured_review_id ?? null,
+    featuredShelfId: p?.featured_collection_id ?? null,
+    reviewed: reviewed.sort((a, b) => b.at.localeCompare(a.at)).map((r) => ({ id: r.id, title: r.title, authors: r.authors, cover_url: r.cover_url, entryId: r.entryId, rating: r.rating, review: r.review })),
+    shelves: ((shelves.data ?? []) as unknown as { id: string; name: string; books: { count: number }[] | null }[]).map((c) => ({
+      id: c.id,
+      name: c.name,
+      count: c.books?.[0]?.count ?? 0,
+    })),
+    authorNames,
+    seriesNames,
   };
 }

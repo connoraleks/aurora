@@ -57,15 +57,21 @@ extension AuroraAPI {
             let app_wide: Bool?
             let theme_note: String?
             let theme_book: SpaceBook?
+            // Showcases and favorites; absent before that migration is live.
+            let panel_order: [String]?
+            let panels_hidden: [String]?
+            let favorite_authors: [String]?
+            let favorite_series: [String]?
+            let prompts: [Lossy<PromptAnswer>]?
+            let featured_review_id: UUID?
+            let featured_collection_id: UUID?
         }
         struct TopRow: Decodable { let book: SpaceBook? }
-        async let pages: [PageRow] = client
-            .from("profile_pages")
-            .select("status_text, status_set_at, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_note, theme_book:books(id, title, authors, cover_url)")
-            .eq("user_id", value: me.uuidString)
-            .limit(1)
-            .execute()
-            .value
+        let columns = "status_text, status_set_at, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_note, theme_book:books(id, title, authors, cover_url)"
+        let showcase = ", panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id"
+        func pages(_ select: String) async throws -> [PageRow] {
+            try await client.from("profile_pages").select(select).eq("user_id", value: me.uuidString).limit(1).execute().value
+        }
         async let tops: [TopRow] = client
             .from("top_books")
             .select("book:books(id, title, authors, cover_url)")
@@ -73,8 +79,19 @@ extension AuroraAPI {
             .order("position")
             .execute()
             .value
-        let (page, top) = try await (pages.first, tops)
+        async let profile = editableProfile()
+        // Before the showcase migration is live those columns don't exist: read the page as before.
+        var showcaseReady = true
+        let page: PageRow?
+        do {
+            page = try await pages(columns + showcase).first
+        } catch {
+            showcaseReady = false
+            page = try await pages(columns).first
+        }
+        let top = try await tops
         var settings = MyPageSettings()
+        settings.showcaseReady = showcaseReady
         if let page {
             settings.statusText = page.status_text ?? ""
             settings.statusSetAt = page.status_set_at
@@ -89,7 +106,14 @@ extension AuroraAPI {
             settings.appWide = page.app_wide ?? true
             settings.themeBook = page.theme_book
             settings.themeNote = page.theme_note ?? ""
+            settings.panels = ProfileShowcaseRules.resolvePanels(order: page.panel_order ?? [], hidden: page.panels_hidden ?? [])
+            settings.favoriteAuthors = ProfileShowcaseRules.cleanNames(page.favorite_authors ?? [])
+            settings.favoriteSeries = ProfileShowcaseRules.cleanNames(page.favorite_series ?? [])
+            settings.prompts = ProfileShowcaseRules.cleanPrompts((page.prompts ?? []).compactMap(\.value))
+            settings.featuredReviewId = page.featured_review_id
+            settings.featuredShelfId = page.featured_collection_id
         }
+        settings.favoriteGenres = (try? await profile)?.favoriteGenres ?? []
         settings.topBooks = top.compactMap(\.book)
         return settings
     }
@@ -133,10 +157,52 @@ extension AuroraAPI {
             let app_wide: Bool
             let theme_book_id: UUID?
             let theme_note: String?
+            /// Showcases and favorites: left out of the request before that migration is live.
+            var showcase: Showcase?
+
+            struct Showcase {
+                let panel_order: [String]
+                let panels_hidden: [String]
+                let favorite_authors: [String]
+                let favorite_series: [String]
+                let prompts: [PromptAnswer]
+                let featured_review_id: UUID?
+                let featured_collection_id: UUID?
+            }
+
+            enum CodingKeys: String, CodingKey {
+                case user_id, status_text, status_pinned, backdrop, accent, heading_font, accent_color, backdrop_color, app_wide, theme_book_id, theme_note
+                case panel_order, panels_hidden, favorite_authors, favorite_series, prompts, featured_review_id, featured_collection_id
+            }
+
+            // Written by hand so a cleared value is sent as null (an upsert must overwrite it).
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(user_id, forKey: .user_id)
+                try c.encode(status_text, forKey: .status_text)
+                try c.encode(status_pinned, forKey: .status_pinned)
+                try c.encode(backdrop, forKey: .backdrop)
+                try c.encode(accent, forKey: .accent)
+                try c.encode(heading_font, forKey: .heading_font)
+                try c.encode(accent_color, forKey: .accent_color)
+                try c.encode(backdrop_color, forKey: .backdrop_color)
+                try c.encode(app_wide, forKey: .app_wide)
+                try c.encode(theme_book_id, forKey: .theme_book_id)
+                try c.encode(theme_note, forKey: .theme_note)
+                guard let showcase else { return }
+                try c.encode(showcase.panel_order, forKey: .panel_order)
+                try c.encode(showcase.panels_hidden, forKey: .panels_hidden)
+                try c.encode(showcase.favorite_authors, forKey: .favorite_authors)
+                try c.encode(showcase.favorite_series, forKey: .favorite_series)
+                try c.encode(showcase.prompts, forKey: .prompts)
+                try c.encode(showcase.featured_review_id, forKey: .featured_review_id)
+                try c.encode(showcase.featured_collection_id, forKey: .featured_collection_id)
+            }
         }
         struct Params: Encodable { let p_books: [UUID] }
         let status = ProfileSpaceRules.cleanLine(s.statusText, max: ProfileSpaceRules.statusMax)
         let note = ProfileSpaceRules.cleanLine(s.themeNote, max: ProfileSpaceRules.themeNoteMax)
+        let panels = ProfileShowcaseRules.panelsToStore(s.panels)
         let row = Row(
             user_id: me,
             status_text: status.isEmpty ? nil : status,
@@ -148,10 +214,23 @@ extension AuroraAPI {
             backdrop_color: s.theme.backdrop == .custom ? s.theme.backdropColor : nil,
             app_wide: s.appWide,
             theme_book_id: s.themeBook?.id,
-            theme_note: s.themeBook == nil || note.isEmpty ? nil : note
+            theme_note: s.themeBook == nil || note.isEmpty ? nil : note,
+            showcase: s.showcaseReady
+                ? Row.Showcase(
+                    panel_order: panels.order,
+                    panels_hidden: panels.hidden,
+                    favorite_authors: ProfileShowcaseRules.cleanNames(s.favoriteAuthors),
+                    favorite_series: ProfileShowcaseRules.cleanNames(s.favoriteSeries),
+                    prompts: ProfileShowcaseRules.cleanPrompts(s.prompts),
+                    featured_review_id: s.featuredReviewId,
+                    featured_collection_id: s.featuredShelfId
+                )
+                : nil
         )
         async let page = client.from("profile_pages").upsert(row, onConflict: "user_id").execute()
         async let top = client.rpc("set_top_books", params: Params(p_books: Array(s.topBooks.prefix(ProfileSpaceRules.topBooksMax).map(\.id)))).execute()
         _ = try await (page, top)
+        // Favorite genres live on your profile (Settings edits the same list).
+        if s.showcaseReady { try await setFavoriteGenres(Array(s.favoriteGenres.prefix(ProfileShowcaseRules.genresMax))) }
     }
 }

@@ -5,6 +5,18 @@
  * ios/Aurora/Domain/ProfileSpace.swift.
  */
 
+import {
+  DEFAULT_PANELS,
+  parseFavorites,
+  parsePrompts,
+  resolvePanels,
+  type Favorites,
+  type FeaturedReview,
+  type FeaturedShelf,
+  type PagePanels,
+  type PromptAnswer,
+} from "./profile-showcase";
+
 export const STATUS_MAX = 80;
 export const THEME_NOTE_MAX = 140;
 export const GUESTBOOK_MAX = 280;
@@ -70,9 +82,27 @@ export interface ProfileSpace {
   shows_books: boolean;
   top_books: SpaceBook[];
   theme_book: (SpaceBook & { note: string | null }) | null;
+  /** How the owner arranged the page: every panel in their order, and the ones they hid. */
+  panels: PagePanels;
+  favorites: Favorites;
+  prompts: PromptAnswer[];
+  /** Null when there's none, or the viewer can't see this reader's library. */
+  featured_review: FeaturedReview | null;
+  featured_shelf: FeaturedShelf | null;
 }
 
-export const EMPTY_SPACE: ProfileSpace = { status: null, theme: DEFAULT_THEME, shows_books: false, top_books: [], theme_book: null };
+export const EMPTY_SPACE: ProfileSpace = {
+  status: null,
+  theme: DEFAULT_THEME,
+  shows_books: false,
+  top_books: [],
+  theme_book: null,
+  panels: DEFAULT_PANELS,
+  favorites: { authors: [], series: [] },
+  prompts: [],
+  featured_review: null,
+  featured_shelf: null,
+};
 
 /** "#A1b2C3" or "a1b2c3" as "#a1b2c3"; null for anything else. */
 export function normalizeHex(value: unknown): string | null {
@@ -131,6 +161,33 @@ export function parseSpace(raw: unknown): ProfileSpace {
     shows_books: s.shows_books === true,
     top_books: (Array.isArray(s.top_books) ? s.top_books : []).map(parseBook).filter((b): b is SpaceBook => !!b),
     theme_book: themeBook ? { ...themeBook, note: typeof note === "string" && note ? note : null } : null,
+    panels: resolvePanels((s.panels as Record<string, unknown> | null)?.order, (s.panels as Record<string, unknown> | null)?.hidden),
+    favorites: parseFavorites(s.favorites),
+    prompts: parsePrompts(s.prompts),
+    featured_review: parseFeaturedReview(s.featured_review),
+    featured_shelf: parseFeaturedShelf(s.featured_shelf),
+  };
+}
+
+function parseFeaturedReview(raw: unknown): FeaturedReview | null {
+  const book = parseBook(raw);
+  const r = raw as Record<string, unknown> | null;
+  if (!book || typeof r?.review !== "string" || !r.review.trim()) return null;
+  const rating = Number(r.rating);
+  return { ...book, rating: r.rating != null && Number.isFinite(rating) ? rating : null, review: r.review, has_spoilers: r.has_spoilers === true };
+}
+
+function parseFeaturedShelf(raw: unknown): FeaturedShelf | null {
+  if (!raw || typeof raw !== "object") return null;
+  const f = raw as Record<string, unknown>;
+  if (typeof f.id !== "string" || typeof f.name !== "string") return null;
+  const books = (Array.isArray(f.books) ? f.books : []).map(parseBook).filter((b): b is SpaceBook => !!b);
+  return {
+    id: f.id,
+    name: f.name,
+    description: typeof f.description === "string" && f.description ? f.description : null,
+    count: Math.max(books.length, Number(f.count) || 0),
+    books,
   };
 }
 

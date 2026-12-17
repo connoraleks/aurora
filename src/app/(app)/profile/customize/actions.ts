@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ACCENTS, BACKDROPS, HEADING_FONTS, STATUS_MAX, THEME_NOTE_MAX, TOP_BOOKS_MAX, cleanLine } from "@/domain/profile-space";
+import { FAVORITES_MAX, PANELS, PROMPTS, PROMPTS_MAX, cleanNames, panelsToStore, parsePrompts, resolvePanels } from "@/domain/profile-showcase";
+import { MAX_GENRES, parseGenres } from "@/domain/settings";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface PageFormState {
@@ -28,6 +30,21 @@ const pageSchema = z.object({
   themeBookId: z.union([z.literal(""), z.uuid()]),
   themeNote: z.string().max(1000),
   topBooks: z.array(z.uuid()).max(TOP_BOOKS_MAX, `Pick up to ${TOP_BOOKS_MAX} books.`),
+  /** Showcases and favorites; left out before that migration is live. */
+  showcase: z
+    .object({
+      panelOrder: z.array(z.enum(PANELS)).max(PANELS.length),
+      panelsHidden: z.array(z.enum(PANELS)).max(PANELS.length),
+      favoriteAuthors: z.array(z.string().max(200)).max(FAVORITES_MAX, `Pick up to ${FAVORITES_MAX} authors.`),
+      favoriteSeries: z.array(z.string().max(200)).max(FAVORITES_MAX, `Pick up to ${FAVORITES_MAX} series.`),
+      favoriteGenres: z.array(z.string().max(100)).max(MAX_GENRES, `Pick up to ${MAX_GENRES} genres.`),
+      prompts: z
+        .array(z.object({ key: z.enum(PROMPTS.map((p) => p.key) as [string, ...string[]]), answer: z.string().max(1000) }))
+        .max(PROMPTS_MAX, `Answer up to ${PROMPTS_MAX} questions.`),
+      featuredReviewId: z.union([z.literal(""), z.uuid()]),
+      featuredShelfId: z.union([z.literal(""), z.uuid()]),
+    })
+    .optional(),
 });
 
 export type PageInput = z.input<typeof pageSchema>;
@@ -42,10 +59,23 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
   if ((p.accent === "custom" && !p.accentColor) || (p.backdrop === "custom" && !p.backdropColor)) return { error: "Pick a color." };
   const status = cleanLine(p.status, STATUS_MAX);
   const supabase = await createClient();
-  const [page, top] = await Promise.all([
+  const panels = p.showcase ? panelsToStore(resolvePanels(p.showcase.panelOrder, p.showcase.panelsHidden)) : null;
+  const showcase = p.showcase && panels
+    ? {
+        panel_order: panels.order,
+        panels_hidden: panels.hidden,
+        favorite_authors: cleanNames(p.showcase.favoriteAuthors),
+        favorite_series: cleanNames(p.showcase.favoriteSeries),
+        prompts: parsePrompts(p.showcase.prompts),
+        featured_review_id: p.showcase.featuredReviewId || null,
+        featured_collection_id: p.showcase.featuredShelfId || null,
+      }
+    : {};
+  const [page, top, genres] = await Promise.all([
     supabase.from("profile_pages").upsert(
       {
         user_id: viewer.id,
+        ...showcase,
         status_text: status || null,
         status_pinned: !!status && p.pinned,
         backdrop: p.backdrop,
@@ -60,8 +90,10 @@ export async function savePageAction(input: PageInput): Promise<PageFormState> {
       { onConflict: "user_id" },
     ),
     supabase.rpc("set_top_books", { p_books: p.topBooks }),
+    // Favorite genres live on your profile (Settings edits the same list).
+    p.showcase ? supabase.from("profiles").update({ favorite_genres: parseGenres(p.showcase.favoriteGenres) }).eq("id", viewer.id) : null,
   ]);
-  if (page.error || top.error) return { error: "Couldn't save your page. Try again." };
+  if (page.error || top.error || genres?.error) return { error: "Couldn't save your page. Try again." };
   // Your theme can color every screen of your app, so refresh them all.
   revalidatePath("/", "layout");
   return { saved: Date.now() };

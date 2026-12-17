@@ -21,6 +21,11 @@ import SwiftUI
 ///   welcome: "Make it yours" as a new account sees it, with the "How did you hear about
 ///            Book Worms?" choices, keyboard put away (nothing is saved: the client points at
 ///            an .invalid host); add `-showcaseScript welcome-friend` to pick "A friend"
+///   profile: a profile with every showcase panel filled in (favorites, questions, featured
+///            review and shelf), in an order its owner chose; add `-profileOrder usual` for
+///            the order a page starts with
+///   customize: Customize your page with fictional settings; add `-customizeScrollTo favorites`
+///            (or questions, arrange) to open at that section
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
@@ -39,6 +44,66 @@ enum LayoutHarness {
         goal: (year: 2026, books: 30, finished: 12),
         summary: ReaderSummary(booksThisYear: 12, booksAllTime: 140, streak: 5, daysThisWeek: 4)
     )
+
+    private static func book(_ title: String, _ author: String) -> SpaceBook {
+        SpaceBook(id: UUID(), title: title, authors: [author], coverUrl: nil)
+    }
+
+    private static let shelfBooks = [
+        book("Legends & Lattes", "Travis Baldree"), book("The House in the Cerulean Sea", "TJ Klune"),
+        book("Howl's Moving Castle", "Diana Wynne Jones"), book("A Psalm for the Wild-Built", "Becky Chambers"),
+        book("The Goblin Emperor", "Katherine Addison"), book("Emily Wilde's Encyclopaedia of Faeries", "Heather Fawcett"),
+        book("The Very Secret Society of Irregular Witches", "Sangu Mandanna"), book("Bookshops & Bonedust", "Travis Baldree"),
+    ]
+
+    /// A page with every showcase panel filled in, favorites and answers leading.
+    static var showcaseSpace: ProfileSpace {
+        let usual = ProcessInfo.processInfo.arguments.contains("usual")
+        return ProfileSpace(
+            status: nil,
+            theme: PageTheme(backdrop: .night, accent: .lilac, font: .serif),
+            showsBooks: true,
+            topBooks: Array(shelfBooks.prefix(4)),
+            themeBook: nil,
+            panels: usual
+                ? PagePanels()
+                : ProfileShowcaseRules.resolvePanels(order: ["favorites", "prompts", "review", "shelf", "top_books", "reading"], hidden: ["guestbook"]),
+            favorites: Favorites(authors: ["Brandon Sanderson", "Ursula K. Le Guin", "Matt Dinniman"], series: ["The Stormlight Archive", "Dungeon Crawler Carl"]),
+            prompts: [
+                PromptAnswer(key: .comfortRead, answer: "The Hobbit, every winter, with tea."),
+                PromptAnswer(key: .hotTake, answer: "Audiobooks count. They always counted."),
+                PromptAnswer(key: .gift, answer: "Piranesi. Go in knowing nothing."),
+            ],
+            featuredReview: FeaturedReview(
+                book: book("Piranesi", "Susanna Clarke"), rating: 10,
+                review: "The Beauty of the House is immeasurable; its Kindness infinite. I read this in two sittings and then sat very still for a while. It is a puzzle box and a prayer at once, and the less you know going in, the better.",
+                hasSpoilers: false
+            ),
+            featuredShelf: FeaturedShelf(id: UUID(), name: "Cozy winter", description: "For snow days and a blanket.", count: 14, books: shelfBooks)
+        )
+    }
+
+    static var customizePreview: CustomizePageSheet.Preview {
+        let args = ProcessInfo.processInfo.arguments
+        var settings = MyPageSettings()
+        settings.showcaseReady = true
+        settings.theme = PageTheme(backdrop: .night, accent: .lilac, font: .serif)
+        settings.panels = showcaseSpace.panels
+        settings.favoriteAuthors = showcaseSpace.favorites.authors
+        settings.favoriteSeries = showcaseSpace.favorites.series
+        settings.favoriteGenres = ["Fantasy", "Science fiction"]
+        settings.prompts = Array(showcaseSpace.prompts.prefix(2))
+        let review = ReviewChoice(id: UUID(), book: book("Piranesi", "Susanna Clarke"), rating: 10, review: showcaseSpace.featuredReview?.review ?? "")
+        let shelf = ShelfChoice(id: UUID(), name: "Cozy winter", count: 14)
+        settings.featuredReviewId = review.id
+        settings.featuredShelfId = shelf.id
+        return CustomizePageSheet.Preview(
+            settings: settings, reviews: [review], shelves: [shelf, ShelfChoice(id: UUID(), name: "Book club picks", count: 9)],
+            authorNames: ["N. K. Jemisin", "N. K. Jemisin", "Becky Chambers", "Travis Baldree"],
+            seriesNames: ["The Broken Earth", "Wayfarers", "The Broken Earth"],
+            scrollTo: args.firstIndex(of: "-customizeScrollTo").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+        )
+    }
 }
 
 struct LayoutHarnessView: View {
@@ -49,6 +114,17 @@ struct LayoutHarnessView: View {
     var body: some View {
         if let screen = Showcase.screen(from: mode) {
             ShowcaseRoot(screen: screen)
+        } else if mode == "profile" {
+            NavigationStack {
+                PersonView(api: LayoutHarness.api, username: "connoraleks", preview: LayoutHarness.page, previewSpace: LayoutHarness.showcaseSpace)
+            }
+        } else if mode == "customize" {
+            Color.black.ignoresSafeArea()
+                .task {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    showsAccount = true
+                }
+                .sheet(isPresented: $showsAccount) { CustomizePageSheet(api: LayoutHarness.api, preview: LayoutHarness.customizePreview) }
         } else if mode == "theme" {
             ThemeHarness()
         } else if mode == "week" {

@@ -16,6 +16,11 @@ interface Space {
   shows_books: boolean;
   top_books: { id: string; title: string; cover_url: string | null }[];
   theme_book: { id: string; title: string; note: string | null } | null;
+  panels: { order: string[]; hidden: string[] };
+  favorites: { authors: string[]; series: string[] };
+  prompts: { key: string; answer: string }[];
+  featured_review: { id: string; title: string; rating: number | null; review: string; has_spoilers: boolean } | null;
+  featured_shelf: { id: string; name: string; description: string | null; count: number; books: { id: string; title: string }[] } | null;
 }
 
 const space = async (viewer: string) =>
@@ -60,6 +65,11 @@ describe("your page: status, theme, Top 8, theme book", () => {
       shows_books: true,
       top_books: [],
       theme_book: null,
+      panels: { order: [], hidden: [] },
+      favorites: { authors: [], series: [] },
+      prompts: [],
+      featured_review: null,
+      featured_shelf: null,
     });
   });
 
@@ -142,6 +152,102 @@ describe("your page: status, theme, Top 8, theme book", () => {
     // The tables themselves stay the owner's.
     expect(await db.as(friend, (q) => q("select * from public.profile_pages"))).toEqual([]);
     expect(await db.as(friend, (q) => q("select * from public.top_books"))).toEqual([]);
+  });
+});
+
+describe("showcases and favorites", () => {
+  const set = (sql: string, params: unknown[] = []) =>
+    db.as(owner, (q) => q(`update public.profile_pages set ${sql} where user_id = $1`, [owner, ...params]));
+
+  it("keeps your panel order and hidden panels, without repeats or made-up panels", async () => {
+    await set("panel_order = $2, panels_hidden = $3", [
+      ["quotes", "top_books", "quotes", "bookcase"],
+      ["guestbook", "guestbook"],
+    ]);
+    expect((await space(stranger))?.panels).toEqual({ order: ["quotes", "top_books", "bookcase"], hidden: ["guestbook"] });
+    await expect(set("panel_order = $2", [["top_books", "playlist"]])).rejects.toThrow();
+    await expect(set("panels_hidden = $2", [["playlist"]])).rejects.toThrow();
+  });
+
+  it("tidies favorite authors and series, one of each, five at most", async () => {
+    await set("favorite_authors = $2, favorite_series = $3", [
+      ["  Ursula K.   Le Guin ", "ursula k. le guin", "", "Susanna Clarke"],
+      ["Earthsea"],
+    ]);
+    // Words the owner typed for their page: anyone who can see the profile sees them.
+    expect((await space(stranger))?.favorites).toEqual({ authors: ["Ursula K. Le Guin", "Susanna Clarke"], series: ["Earthsea"] });
+    await expect(set("favorite_authors = $2", [["a", "b", "c", "d", "e", "f"]])).rejects.toThrow();
+    await expect(set("favorite_series = $2", [["x".repeat(61)]])).rejects.toThrow(/60 characters/);
+  });
+
+  it("keeps up to three answers to known questions, dropping blanks and repeats", async () => {
+    await set("prompts = $2::jsonb", [
+      JSON.stringify([
+        { key: "comfort_read", answer: "  The   Hobbit " },
+        { key: "hot_take", answer: "   " },
+        { key: "comfort_read", answer: "Again" },
+      ]),
+    ]);
+    expect((await space(stranger))?.prompts).toEqual([{ key: "comfort_read", answer: "The Hobbit" }]);
+    await expect(set("prompts = $2::jsonb", [JSON.stringify([{ key: "favorite_color", answer: "Blue" }])])).rejects.toThrow(/Unknown question/);
+    await expect(set("prompts = $2::jsonb", [JSON.stringify([{ key: "gift", answer: "x".repeat(141) }])])).rejects.toThrow(/140 characters/);
+    await expect(
+      set("prompts = $2::jsonb", [JSON.stringify(["gift", "reread", "cried", "next"].map((key) => ({ key, answer: "One" })))]),
+    ).rejects.toThrow();
+    await expect(set("prompts = $2::jsonb", [JSON.stringify({ key: "gift", answer: "One" })])).rejects.toThrow();
+  });
+
+  it("shows a featured review of your own to people who can see the library, while it has words", async () => {
+    const [reviewed] = await db.as(owner, (q) =>
+      q<{ id: string }>(
+        "insert into public.user_books (book_id, status, rating, review, review_has_spoilers) values ($1, 'finished', 9, 'Loved every page', true) returning id",
+        [books[0]],
+      ),
+    );
+    const [unreviewed] = await db.as(owner, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [books[1]]),
+    );
+    await set("featured_review_id = $2", [reviewed.id]);
+    expect((await space(friend))?.featured_review).toMatchObject({ id: books[0], title: "One", rating: 9, review: "Loved every page", has_spoilers: true });
+    expect((await space(clubmate))?.featured_review).toMatchObject({ id: books[0] });
+    expect((await space(stranger))?.featured_review).toBeNull();
+    // A book with no review written shows nothing.
+    await set("featured_review_id = $2", [unreviewed.id]);
+    expect((await space(friend))?.featured_review).toBeNull();
+    // Someone else's review can't be featured.
+    const [theirs] = await db.as(friend, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status, review) values ($1, 'finished', 'Mine') returning id", [books[0]]),
+    );
+    await expect(set("featured_review_id = $2", [theirs.id])).rejects.toThrow(/own reviews/);
+    await set("featured_review_id = $2", [reviewed.id]);
+  });
+
+  it("shows a featured shelf of your own, in your order, to people who can see the library", async () => {
+    const [shelf] = await db.as(owner, (q) =>
+      q<{ id: string }>("insert into public.collections (name, description) values ('Cozy winter', 'For snow days') returning id"),
+    );
+    const copies = await db.admin<{ id: string; book_id: string }>("select id, book_id from public.user_books where user_id = $1", [owner]);
+    const copy = (book: string) => copies.find((c) => c.book_id === book)!.id;
+    await db.as(owner, (q) =>
+      q("insert into public.collection_books (collection_id, user_book_id, position) values ($1, $2, 2), ($1, $3, 1)", [shelf.id, copy(books[0]), copy(books[1])]),
+    );
+    await set("featured_collection_id = $2", [shelf.id]);
+    const s = await space(friend);
+    expect(s?.featured_shelf).toMatchObject({ id: shelf.id, name: "Cozy winter", description: "For snow days", count: 2 });
+    expect(s?.featured_shelf?.books.map((b) => b.title)).toEqual(["Two", "One"]);
+    expect((await space(stranger))?.featured_shelf).toBeNull();
+    // Someone else's shelf can't be featured.
+    const [theirs] = await db.as(friend, (q) => q<{ id: string }>("insert into public.collections (name) values ('Not yours') returning id"));
+    await expect(set("featured_collection_id = $2", [theirs.id])).rejects.toThrow(/own shelves/);
+    // Deleting the shelf clears it from the page.
+    await db.as(owner, (q) => q("delete from public.collections where id = $1", [shelf.id]));
+    expect((await space(friend))?.featured_shelf).toBeNull();
+  });
+
+  it("sends nothing new across a block", async () => {
+    await db.as(owner, (q) => q("insert into public.blocks (blocked_id) values ($1)", [operator]));
+    expect(await space(operator)).toBeNull();
+    await db.as(owner, (q) => q("delete from public.blocks where blocked_id = $1", [operator]));
   });
 });
 

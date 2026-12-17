@@ -7,6 +7,8 @@ struct PersonView: View {
     let username: String
     /// Debug layout harness only: show this page instead of loading one.
     var preview: PersonPage? = nil
+    /// Debug layout harness only: the status, theme and showcase that go with `preview`.
+    var previewSpace: ProfileSpace? = nil
     /// Off in the account sheet, whose gear menu has Settings (profile included).
     var showsEditButton = true
     /// Off on the You tab, whose gear menu has "Share my profile" first.
@@ -40,6 +42,9 @@ struct PersonView: View {
     @State private var space = ProfileSpace.empty
     @State private var filterProfanity = true
     @State private var customizing = false
+    /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
+    @State private var scrollToBookcase = 0
+    private static let bookcaseAnchor = "profile-bookcase"
 
     var body: some View {
         screenBody
@@ -47,19 +52,24 @@ struct PersonView: View {
     }
 
     @ViewBuilder private var screenBody: some View {
-        ScrollView {
-            if let page {
-                content(page)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 32)
-                    .frame(maxWidth: 900)
-                    .frame(maxWidth: .infinity)
-            } else if loaded {
-                ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
-                    .padding(.top, 60)
-            } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+        ScrollViewReader { proxy in
+            ScrollView {
+                if let page {
+                    content(page)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .padding(.bottom, 32)
+                        .frame(maxWidth: 900)
+                        .frame(maxWidth: .infinity)
+                } else if loaded {
+                    ContentUnavailableView("Profile not found", systemImage: "person.slash", description: Text("They may have changed their username."))
+                        .padding(.top, 60)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                }
+            }
+            .onChange(of: scrollToBookcase) {
+                withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
             }
         }
         .pageThemed(space)
@@ -169,8 +179,10 @@ struct PersonView: View {
 
     private func content(_ page: PersonPage) -> some View {
         let firstName = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
-        // One column when flat. Half open like a book: who they are and their reading on
-        // the left of the crease, their bookcase, quotes and guestbook on the right.
+        // One column when flat, in the owner's order. Half open like a book: who they are and
+        // the panels up to the first long one (bookcase, quotes, guestbook) on the left of the
+        // crease, the rest on the right.
+        let columns = ProfileShowcaseRules.columns(space.panels.visible)
         return PageColumns(flat: .stacked(spacing: 20)) {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -192,9 +204,6 @@ struct PersonView: View {
                     }
                     if let bio = page.person.bio, !bio.isEmpty {
                         Text(bio).foregroundStyle(Theme.inkMuted)
-                    }
-                    if !page.person.favoriteGenres.isEmpty {
-                        Text("Loves \(page.person.favoriteGenres.joined(separator: " · "))").font(.footnote).foregroundStyle(Theme.inkFaint)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -220,42 +229,68 @@ struct PersonView: View {
                     .buttonStyle(.pillSecondary)
                 }
 
-                if let themeBook = space.themeBook {
-                    ThemeBookView(themeBook: themeBook, isMe: page.isMe, theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
-                }
-                if space.showsBooks || page.isMe {
-                    TopEightView(books: space.topBooks, isMe: page.isMe && preview == nil, firstName: firstName, theme: space.theme) { customizing = true }
-                }
-
-                if page.summary != nil || page.goal != nil { readingPanel(page) }
-                if !achievements.isEmpty {
-                    TrophyCaseView(
-                        api: api,
-                        entries: achievements,
-                        isMe: page.isMe,
-                        firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
-                    ) {
-                        await loadAchievements(page.person.id)
-                    }
-                }
+                ForEach(columns.leading) { panelView($0, page, firstName: firstName) }
             }
         } trailing: {
             VStack(alignment: .leading, spacing: 20) {
-                bookcase(page)
-                // Their saved quotes; the database only sends the ones this viewer may see.
-                if preview == nil {
-                    ProfileQuotesSection(
-                        api: api, userId: page.person.id,
-                        firstName: page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName,
-                        isMe: page.isMe
-                    )
-                    if page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
-                        GuestbookSection(
-                            api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
-                            canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme
-                        )
-                    }
+                ForEach(columns.trailing) { panelView($0, page, firstName: firstName) }
+            }
+        }
+    }
+
+    /// One panel of the page. The owner's order and hidden list (space.panels) decide which
+    /// are drawn and where; a panel with nothing to show draws nothing.
+    @ViewBuilder
+    private func panelView(_ panel: ProfilePanel, _ page: PersonPage, firstName: String) -> some View {
+        let editable = page.isMe && preview == nil
+        switch panel {
+        case .themeBook:
+            if let themeBook = space.themeBook {
+                ThemeBookView(themeBook: themeBook, isMe: page.isMe, theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
+            }
+        case .topBooks:
+            if space.showsBooks || page.isMe {
+                TopEightView(books: space.topBooks, isMe: editable, firstName: firstName, theme: space.theme) { customizing = true }
+            }
+        case .favorites:
+            FavoritesPanelView(favorites: space.favorites, genres: page.person.favoriteGenres, isMe: editable,
+                               theme: space.theme, filterProfanity: filterProfanity) { customizing = true }
+        case .prompts:
+            PromptsPanelView(prompts: space.prompts, theme: space.theme, filterProfanity: filterProfanity)
+        case .reading:
+            if page.summary != nil || page.goal != nil { readingPanel(page) }
+        case .achievements:
+            if !achievements.isEmpty {
+                TrophyCaseView(api: api, entries: achievements, isMe: page.isMe, firstName: firstName) {
+                    await loadAchievements(page.person.id)
                 }
+            }
+        case .review:
+            if let review = space.featuredReview {
+                FeaturedReviewView(review: review, isMe: editable, theme: space.theme, filterProfanity: filterProfanity,
+                                   onEdit: { customizing = true }, onReport: { reporting = true })
+            }
+        case .shelf:
+            if let shelf = space.featuredShelf {
+                // "See all" opens that shelf in the bookcase below, when the bookcase is on the page.
+                let opens = page.canSeeShelf && space.panels.visible.contains(.bookcase) && page.collections.contains { $0.id == shelf.id }
+                FeaturedShelfView(shelf: shelf, isMe: editable, theme: space.theme, filterProfanity: filterProfanity,
+                                  onSeeAll: opens ? { selectedShelf = shelf.id; scrollToBookcase += 1 } : nil,
+                                  onEdit: { customizing = true })
+            }
+        case .bookcase:
+            bookcase(page).id(Self.bookcaseAnchor)
+        case .quotes:
+            // Their saved quotes; the database only sends the ones this viewer may see.
+            if preview == nil {
+                ProfileQuotesSection(api: api, userId: page.person.id, firstName: firstName, isMe: page.isMe)
+            }
+        case .guestbook:
+            if preview == nil, page.isMe || page.canSeeShelf || page.friendship?.status == "accepted" {
+                GuestbookSection(
+                    api: api, ownerId: page.person.id, firstName: firstName, isMe: page.isMe,
+                    canSign: !page.isMe && page.friendship?.status == "accepted", theme: space.theme
+                )
             }
         }
     }
@@ -494,6 +529,7 @@ struct PersonView: View {
         if let preview {
             try? await Task.sleep(for: .milliseconds(400))
             page = preview
+            if let previewSpace { space = previewSpace }
             loaded = true
             return
         }
