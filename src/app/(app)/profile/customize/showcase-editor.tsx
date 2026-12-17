@@ -238,7 +238,7 @@ export function PromptsSection({ prompts, onChange }: { prompts: PromptAnswer[];
 export function FeaturedReviewSection({ page, reviewId, onChange }: { page: MyPage; reviewId: string; onChange: (reviewId: string) => void }) {
   const picked = page.reviewed.find((r) => r.entryId === reviewId);
   return (
-    <Section id="featured-review" title="Featured review" hint="One review you're proud of, shown in full on your page. People who can see your library see it.">
+    <Section id="featured-review" title="Featured review" hint="One review you're proud of, shown on your page. People who can see your library see it.">
       {picked ? (
         <div className="flex items-start gap-4">
           <BookCover title={picked.title} authors={picked.authors} src={picked.cover_url} className="w-16" />

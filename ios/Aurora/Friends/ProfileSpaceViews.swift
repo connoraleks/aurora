@@ -731,7 +731,7 @@ struct CustomizePageSheet: View {
         } header: {
             Text("Featured review")
         } footer: {
-            Text("One review you're proud of, shown in full on your page. People who can see your library see it.")
+            Text("One review you're proud of, shown on your page. People who can see your library see it.")
         }
     }
 
