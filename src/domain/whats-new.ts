@@ -42,8 +42,8 @@ export type WhatsNewRelease = {
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-17",
-    // Version 1.2. When its last feature merged to main.
-    liveAt: "2026-12-17T04:30:00Z",
+    // Version 1.2. When its last feature merged to main (set once the personalization batch is in).
+    liveAt: "2026-12-18T12:00:00Z",
     items: [
       {
         title: "A 2027 goal for your whole club",
@@ -52,31 +52,31 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         action: { label: "Open Social", to: "clubs" },
       },
       {
-        title: "Arrange your page",
-        how: "In Customize your page, put the panels in your own order, hide the ones you don't want, and add favorite authors and series, answers to a few questions, a featured review and a shelf.",
-        icon: "star",
-      },
-      {
-        title: "Your theme across the whole app",
-        how: "Pick a theme or your own colors in Customize your page and turn on Use it across the app. Only you see the app in your colors. Friends see them on your page.",
+        title: "Your reader portrait",
+        how: "Your page now has a card written from what you've logged: the genres you lean to, when you read, your pace and more. It appears once you've finished three books, and you can share it as a picture.",
         icon: "sparkles",
       },
       {
-        title: "Share a reading moment as a picture",
-        how: "A finished book, your streak, your club's pick or your year in books. Look for Share as picture on the book, on Stats and on the club page.",
+        title: "Make your page yours",
+        how: "In Customize your page, arrange the panels, add favorites and a featured review, make a bookplate, and stand your bookcase on real shelves with keepsakes you've earned.",
+        icon: "star",
+      },
+      {
+        title: "Your theme, your Home, your icon",
+        how: "Use your theme across the whole app, and put Home's cards in your own order with Arrange Home at the bottom of Home. On iPhone you can also pick a new app icon in Settings, under Appearance.",
+        icon: "bolt",
+        action: { label: "Open Settings", to: "settings" },
+      },
+      {
+        title: "Goals your way",
+        how: "Set the year's goal in books, pages or hours, and choose how many reading days a week close your week ring.",
+        icon: "check",
+        action: { label: "Open Stats", to: "stats" },
+      },
+      {
+        title: "More moments to share",
+        how: "Share a finished book, your streak, your month in books or your library card as a picture. Look for Share as picture on a book, on Stats and on your page.",
         icon: "book",
-      },
-      {
-        title: "Add a whole comic series at once",
-        how: "Search for a comic and tap Add the whole series. Collected editions now show which issues they contain.",
-        icon: "list",
-        action: { label: "Find a comic", to: "find-book" },
-      },
-      {
-        title: "A tidier Friends tab",
-        how: "Your friends sit in a bar at the top, and search suggests clubmates and friends of friends you may know.",
-        icon: "people",
-        action: { label: "Open Social", to: "friends" },
       },
     ],
   },
