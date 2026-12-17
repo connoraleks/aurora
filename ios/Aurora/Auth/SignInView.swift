@@ -4,6 +4,8 @@ import SwiftUI
 /// Email first, like most apps: Apple/Google or an email; then a password if the account has
 /// one, otherwise a 6-digit code (which also creates new accounts).
 struct SignInView: View {
+    /// Names the club when an invite link opened the app (PendingInviteCard).
+    let api: AuroraAPI
     @Environment(AuthModel.self) private var auth
     @Environment(\.colorScheme) private var colorScheme
 
@@ -29,6 +31,9 @@ struct SignInView: View {
                     Text("Book Worms").font(Theme.display(22, upTo: .extraExtraExtraLarge)).foregroundStyle(Theme.ink)
                 }
                 .padding(.top, 72)
+
+                // An invite link opened the app (or was pasted): which club you're joining.
+                PendingInviteCard(api: api, detail: "Sign in or create an account. Then you'll join.")
 
                 header
 
@@ -128,6 +133,9 @@ struct SignInView: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
                 .tint(Theme.ink)
+            // Installed the app from an invite page: that page copied the invite link.
+            PasteInviteRow()
+                .padding(.top, 8)
         }
     }
 

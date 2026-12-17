@@ -30,6 +30,8 @@ struct WelcomeView: View {
                 Text("Make it yours").font(Theme.display(34)).foregroundStyle(Theme.ink)
                 Text("This is how your friends and clubs will see you, and how they find you.")
                     .foregroundStyle(Theme.inkMuted)
+                // Came from an invite link: the club's join screen opens right after this.
+                PendingInviteCard(api: api, detail: "Next you'll see the club and join.")
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Your name").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
