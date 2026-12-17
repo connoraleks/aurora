@@ -1,0 +1,165 @@
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  streakCardData,
+  yearCardData,
+  type ClubPickCardData,
+  type FinishedCardData,
+  type StreakCardData,
+  type YearCardData,
+  type YearShelfRow,
+} from "@/domain/share-card";
+import { dayKey, streaks } from "@/domain/stats";
+import { loadDayMap } from "@/lib/stats";
+
+/**
+ * What each reading-moment picture shows, read as the signed-in reader (RLS decides what they
+ * may see: their own shelf, clubs they belong to). Null when there's nothing to draw: a book
+ * not finished, no streak, a club book they can't see, a year with nothing finished.
+ */
+
+type Format = FinishedCardData["format"];
+type BookRef = { title: string; authors: string[] | null; cover_url: string | null; page_count: number | null; comic_kind: string | null };
+
+export async function loadFinishedCard(supabase: SupabaseClient, userId: string, bookId: string): Promise<FinishedCardData | null> {
+  const { data, error } = await supabase
+    .from("user_books")
+    .select("status, format, total_pages, total_seconds, started_on, finished_on, rating, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .eq("user_id", userId)
+    .eq("book_id", bookId)
+    .maybeSingle();
+  if (error) throw error;
+  type Row = {
+    status: string;
+    format: Format;
+    total_pages: number | null;
+    total_seconds: number | null;
+    started_on: string | null;
+    finished_on: string | null;
+    rating: number | null;
+    cover_url: string | null;
+    book: BookRef;
+  };
+  const row = data as unknown as Row | null;
+  if (!row || row.status !== "finished") return null;
+  const isIssue = row.book.comic_kind === "issue";
+
+  let bookOfYear: number | null = null;
+  if (row.finished_on && !isIssue) {
+    const year = row.finished_on.slice(0, 4);
+    const { data: done, error: countError } = await supabase
+      .from("user_books")
+      .select("finished_on, book:books!inner(comic_kind)")
+      .eq("user_id", userId)
+      .eq("status", "finished")
+      .gte("finished_on", `${year}-01-01`)
+      .lte("finished_on", row.finished_on);
+    if (countError) throw countError;
+    // Books finished the same day all count as up to that day: the picture says "Book 12", not "Book 11".
+    bookOfYear = ((done ?? []) as unknown as { book: { comic_kind: string | null } }[]).filter((r) => r.book?.comic_kind !== "issue").length || null;
+  }
+
+  return {
+    title: row.book.title,
+    author: row.book.authors?.[0] ?? null,
+    coverUrl: row.cover_url ?? row.book.cover_url,
+    format: row.format,
+    startedOn: row.started_on,
+    finishedOn: row.finished_on,
+    rating: row.rating,
+    pages: row.total_pages ?? row.book.page_count,
+    seconds: row.total_seconds,
+    bookOfYear,
+    isIssue,
+  };
+}
+
+export async function loadStreakCard(supabase: SupabaseClient, userId: string, timeZone: string, now = new Date()): Promise<StreakCardData | null> {
+  const days = await loadDayMap(supabase, userId, timeZone);
+  const today = dayKey(now, timeZone);
+  return streakCardData(days, streaks(days.keys(), today), today);
+}
+
+export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: string, now = new Date()): Promise<ClubPickCardData | null> {
+  const { data, error } = await supabase
+    .from("club_books")
+    .select("id, club_id, status, finish_by, cover_url, club:clubs!inner(name), book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .eq("id", clubBookId)
+    .maybeSingle();
+  if (error) throw error;
+  type Row = {
+    id: string;
+    club_id: string;
+    status: ClubPickCardData["status"];
+    finish_by: string | null;
+    cover_url: string | null;
+    club: { name: string };
+    book: BookRef;
+  };
+  const row = data as unknown as Row | null;
+  if (!row) return null;
+
+  const [membersRes, meetingsRes] = await Promise.all([
+    supabase.from("club_memberships").select("user_id", { count: "exact", head: true }).eq("club_id", row.club_id),
+    row.status === "finished"
+      ? Promise.resolve({ data: [], error: null })
+      : supabase
+          .from("meetings")
+          .select("starts_at, timezone, club_book_id")
+          .eq("club_id", row.club_id)
+          .gte("starts_at", now.toISOString())
+          .order("starts_at", { ascending: true })
+          .limit(5),
+  ]);
+  if (meetingsRes.error) throw meetingsRes.error;
+  // The next meeting about this book, or one about no book in particular.
+  const meetings = (meetingsRes.data ?? []) as { starts_at: string; timezone: string; club_book_id: string | null }[];
+  const meeting = meetings.find((m) => m.club_book_id === row.id) ?? meetings.find((m) => m.club_book_id == null) ?? null;
+
+  return {
+    clubName: row.club.name,
+    status: row.status,
+    title: row.book.title,
+    author: row.book.authors?.[0] ?? null,
+    coverUrl: row.cover_url ?? row.book.cover_url,
+    finishBy: row.finish_by,
+    members: membersRes.count ?? 0,
+    meeting: meeting ? { startsAt: meeting.starts_at, timeZone: meeting.timezone } : null,
+  };
+}
+
+export async function loadYearCard(supabase: SupabaseClient, userId: string, year: number): Promise<YearCardData | null> {
+  const { data, error } = await supabase
+    .from("user_books")
+    .select("status, format, total_pages, total_seconds, finished_on, rating, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .eq("user_id", userId)
+    .eq("status", "finished")
+    .gte("finished_on", `${year}-01-01`)
+    .lte("finished_on", `${year}-12-31`)
+    .order("finished_on", { ascending: false })
+    .limit(1000);
+  if (error) throw error;
+  type Row = {
+    status: string;
+    format: Format;
+    total_pages: number | null;
+    total_seconds: number | null;
+    finished_on: string | null;
+    rating: number | null;
+    cover_url: string | null;
+    book: BookRef;
+  };
+  const rows: YearShelfRow[] = ((data ?? []) as unknown as Row[]).map((r) => ({
+    title: r.book.title,
+    coverUrl: r.cover_url ?? r.book.cover_url,
+    status: r.status,
+    format: r.format,
+    finishedOn: r.finished_on,
+    rating: r.rating,
+    pages: r.total_pages ?? r.book.page_count,
+    seconds: r.total_seconds,
+    isIssue: r.book.comic_kind === "issue",
+  }));
+  return yearCardData(rows, year);
+}

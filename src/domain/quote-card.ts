@@ -80,13 +80,23 @@ export function quoteCardProblem(body: string, shape: QuoteCardShape): string | 
 /** Catalogs whose cover pictures the card may fetch. Anything else is drawn without a cover. */
 const COVER_HOSTS = ["covers.openlibrary.org", "books.google.com", "assets.hardcover.app", "static.metron.cloud"];
 
-export function quoteCardCoverAllowed(url: string | null | undefined): url is string {
+/** Where readers' own uploaded cover art is served from, under the project's storage address. */
+const UPLOADED_COVERS_PATH = "/storage/v1/object/public/covers/";
+
+/**
+ * True for a cover the cards may fetch: a catalog's picture, or (given the project's storage
+ * address) art a reader uploaded for their own copy.
+ */
+export function quoteCardCoverAllowed(url: string | null | undefined, storageUrl?: string | null): url is string {
   if (!url) return false;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || parsed.port) return false;
     // Google Books serves covers from googleusercontent.com; Open Library hands its covers on to archive.org.
-    return COVER_HOSTS.includes(parsed.hostname) || parsed.hostname.endsWith(".googleusercontent.com") || parsed.hostname.endsWith(".archive.org");
+    if (COVER_HOSTS.includes(parsed.hostname) || parsed.hostname.endsWith(".googleusercontent.com") || parsed.hostname.endsWith(".archive.org")) {
+      return true;
+    }
+    return !!storageUrl && parsed.origin === new URL(storageUrl).origin && parsed.pathname.startsWith(UPLOADED_COVERS_PATH);
   } catch {
     return false;
   }

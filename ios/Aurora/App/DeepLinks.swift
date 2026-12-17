@@ -66,6 +66,17 @@ final class DeepLinks {
         }
     }
 
+    /// A pasted invite link: bookworms.live/join/CODE, with or without https://.
+    nonisolated static func webRoute(forInvite url: URL) -> Route? {
+        if url.scheme == nil, let withScheme = URL(string: "https://\(url.absoluteString)") {
+            return webRoute(forInvite: withScheme)
+        }
+        guard url.scheme == "https" || url.scheme == "http",
+              let host = url.host?.lowercased(), webHosts.contains(host),
+              case .join(let code)? = webRoute(for: url), code.count == 10 else { return nil }
+        return .join(code)
+    }
+
     /// bookworms.live/join/CODE and bookworms.live/books/<id>.
     nonisolated static func webRoute(for url: URL) -> Route? {
         let parts = url.pathComponents.filter { $0 != "/" }

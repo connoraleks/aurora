@@ -1,0 +1,93 @@
+import Foundation
+
+/// Reading moments as pictures to share: a finished book, a reading streak, a club's pick and a
+/// year in books. The website draws them (POST /api/v1/share-card) from the reader's own data,
+/// square or tall, Night or Paper, the same shapes and looks as the quote card (QuoteCard), so
+/// a picture looks the same from the app and the site. Mirrors src/domain/share-card.ts.
+/// Each picture carries bookworms.live and never the reader's name.
+enum ShareCard {
+    enum Moment: Equatable {
+        case finished(bookId: UUID, title: String)
+        case streak(days: Int)
+        case clubPick(clubBookId: UUID, bookId: UUID, clubName: String, title: String)
+        case year(Int)
+    }
+
+    /// One picture to ask for. Identifiable so a sheet can be shown for it.
+    struct Request: Identifiable, Equatable {
+        let id = UUID()
+        let moment: Moment
+
+        init(_ moment: Moment) { self.moment = moment }
+
+        /// The body sent to the website, without the shape and look.
+        var payload: [String: String] {
+            switch moment {
+            case .finished(let bookId, _): ["kind": "finished", "bookId": bookId.uuidString.lowercased()]
+            case .streak: ["kind": "streak", "tz": TimeZone.current.identifier]
+            case .clubPick(let clubBookId, _, _, _): ["kind": "club_pick", "clubBookId": clubBookId.uuidString.lowercased()]
+            case .year(let year): ["kind": "year", "year": String(year)]
+            }
+        }
+
+        /// "piranesi-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png"
+        var fileName: String {
+            switch moment {
+            case .finished(_, let title): "\(ShareCard.slug(title, or: "book"))-finished.png"
+            case .streak: "reading-streak.png"
+            case .clubPick(_, _, let clubName, _): "\(ShareCard.slug(clubName, or: "club"))-pick.png"
+            case .year(let year): "\(year)-in-books.png"
+            }
+        }
+
+        /// A page sent along with the picture, so chats show a link people can tap (text inside
+        /// a picture can't be tapped anywhere): the book's page, or the website for the rest.
+        var link: URL {
+            switch moment {
+            case .finished(let bookId, _), .clubPick(_, let bookId, _, _):
+                AppConfig.webURL.appending(path: "books/\(bookId.uuidString.lowercased())")
+            case .streak, .year:
+                AppConfig.webURL
+            }
+        }
+
+        /// Read out for the picture.
+        var accessibilityLabel: String {
+            switch moment {
+            case .finished(_, let title): "\(title), finished, on a picture"
+            case .streak(let days): "A \(days)-day reading streak on a picture"
+            case .clubPick(_, _, let clubName, let title): "\(clubName) reading \(title), on a picture"
+            case .year(let year): "The books you finished in \(year) on a picture"
+            }
+        }
+
+        /// What the picture shows, under it in the sheet.
+        var footnote: String {
+            switch moment {
+            case .finished: "The picture shows the book, your rating and how long it took. It doesn't name you."
+            case .streak: "The picture shows your streak and the last four weeks. It doesn't name you."
+            case .clubPick: "Shows the club's name, the book, the finish-by date and the next meeting's time, never its place."
+            case .year: "Every book you finished that year counts, imports included. It doesn't name you."
+            }
+        }
+    }
+
+    /// The year so far, and in January last year too: that's when a year in books gets shared.
+    static func shareableYears(today: Date = Date(), booksThisYear: Int, calendar: Calendar = .current) -> [Int] {
+        let year = calendar.component(.year, from: today)
+        var years: [Int] = []
+        if calendar.component(.month, from: today) == 1 { years.append(year - 1) }
+        if booksThisYear > 0 { years.append(year) }
+        return years
+    }
+
+    static func slug(_ text: String, or fallback: String) -> String {
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US")).lowercased()
+        let words = folded
+            .map { $0.isLetter || $0.isNumber ? $0 : " " }
+            .split(separator: " ")
+            .map { String($0) }
+        let slug = String(words.joined(separator: "-").prefix(40)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        return slug.isEmpty ? fallback : slug
+    }
+}

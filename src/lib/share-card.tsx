@@ -1,0 +1,421 @@
+import "server-only";
+
+import type { ReactNode } from "react";
+import { ImageResponse } from "next/og";
+import { QUOTE_CARD_SIZES, type QuoteCardShape, type QuoteCardTheme } from "@/domain/quote-card";
+import {
+  STREAK_LABEL,
+  YEAR_COVERS,
+  clubPickEyebrow,
+  clubPickFacts,
+  finishedEyebrow,
+  finishedFacts,
+  ratingStars,
+  streakFacts,
+  yearFacts,
+  yearLabel,
+  type ClubPickCardData,
+  type FinishedCardData,
+  type StreakCardData,
+  type YearCardData,
+} from "@/domain/share-card";
+import { formatCount } from "@/domain/stats";
+import { CARD_LOOKS, CardBrand, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
+
+/**
+ * Draws the reading-moment pictures (src/domain/share-card.ts holds their wording): a finished
+ * book, a streak, a club's pick and a year in books, square or tall, Night or Paper. Each
+ * carries bookworms.live and never the reader's name.
+ */
+
+export type ShareCardInput =
+  | { kind: "finished"; data: FinishedCardData }
+  | { kind: "streak"; data: StreakCardData }
+  | { kind: "club_pick"; data: ClubPickCardData }
+  | { kind: "year"; data: YearCardData };
+
+interface Frame {
+  look: CardLook;
+  tall: boolean;
+  width: number;
+}
+
+const GRADIENT = "linear-gradient(135deg, #e8a44a, #d9645a 52%, #7b5ea7)";
+
+function Eyebrow({ frame, children }: { frame: Frame; children: ReactNode }) {
+  return (
+    <div style={{ display: "flex", fontSize: frame.tall ? 40 : 34, fontWeight: 600, letterSpacing: "0.06em", color: frame.look.mark }}>
+      {typeof children === "string" ? children.toUpperCase() : children}
+    </div>
+  );
+}
+
+function Facts({ frame, facts, center = false }: { frame: Frame; facts: string[]; center?: boolean }) {
+  if (!facts.length) return null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: center ? "center" : "flex-start", marginTop: frame.tall ? 40 : 28 }}>
+      {facts.map((fact) => (
+        <div key={fact} style={{ display: "flex", fontSize: frame.tall ? 38 : 32, lineHeight: 1.35, color: frame.look.soft, textAlign: center ? "center" : "left" }}>
+          {fact}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A star, filled to a share (1, 0.5 or 0). Drawn, since the card's font has no star. */
+function Star({ size, fill, look }: { size: number; fill: number; look: CardLook }) {
+  const path = "M12 2.4l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.2l-6 3.3 1.3-6.6-4.9-4.6 6.7-.8z";
+  return (
+    <div style={{ display: "flex", position: "relative", width: size, height: size, marginRight: Math.round(size * 0.18) }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" style={{ position: "absolute", left: 0, top: 0 }}>
+        <path d={path} fill={look.well} stroke={look.edge} strokeWidth={1} />
+      </svg>
+      {fill > 0 && (
+        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: size * fill, height: size, overflow: "hidden" }}>
+          <svg width={size} height={size} viewBox="0 0 24 24">
+            <path d={path} fill={look.mark} />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stars({ rating, size, look, center = false }: { rating: number | null; size: number; look: CardLook; center?: boolean }) {
+  const stars = ratingStars(rating);
+  if (!stars) return null;
+  return (
+    <div style={{ display: "flex", marginTop: Math.round(size * 0.6), justifyContent: center ? "center" : "flex-start" }}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Star key={i} size={size} fill={Math.max(0, Math.min(1, stars - i))} look={look} />
+      ))}
+    </div>
+  );
+}
+
+/** The cover, or a plain book shape with the title on it when there's no picture to fetch. */
+function Cover({ src, title, width, look }: { src: string | null; title: string; width: number; look: CardLook }) {
+  const height = Math.round(width * 1.5);
+  const radius = Math.round(width / 18);
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+      <img
+        src={src}
+        alt=""
+        width={width}
+        height={height}
+        style={{ objectFit: "cover", borderRadius: radius, border: `1px solid ${look.edge}`, boxShadow: "0 24px 60px rgba(0,0,0,0.35)" }}
+      />
+    );
+  }
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width,
+        height,
+        padding: Math.round(width / 10),
+        borderRadius: radius,
+        border: `1px solid ${look.edge}`,
+        backgroundColor: look.well,
+        fontSize: Math.max(18, Math.round(width / 9)),
+        fontWeight: 600,
+        lineHeight: 1.2,
+        textAlign: "center",
+        color: look.soft,
+      }}
+    >
+      {clip(title, 60)}
+    </div>
+  );
+}
+
+/** Title size by length, so a long title wraps to a few lines instead of off the card. */
+function titleSize(title: string, tall: boolean): number {
+  const base = tall ? 72 : 60;
+  if (title.length <= 22) return base;
+  if (title.length <= 44) return base - 10;
+  return base - 18;
+}
+
+/** A book's title, author, stars and facts beside (square) or under (tall) its cover. */
+function BookBlock({
+  frame,
+  title,
+  author,
+  cover,
+  rating = null,
+  facts,
+}: {
+  frame: Frame;
+  title: string;
+  author: string | null;
+  cover: string | null;
+  rating?: number | null;
+  facts: string[];
+}) {
+  const shownTitle = clip(title.trim(), 90);
+  const text = (
+    <div style={{ display: "flex", flexDirection: "column", ...(frame.tall ? {} : { flex: 1 }), alignItems: frame.tall ? "center" : "flex-start" }}>
+      <div
+        style={{
+          display: "flex",
+          fontSize: titleSize(shownTitle, frame.tall),
+          fontWeight: 600,
+          lineHeight: 1.1,
+          letterSpacing: "-0.01em",
+          color: frame.look.ink,
+          textAlign: frame.tall ? "center" : "left",
+        }}
+      >
+        {shownTitle}
+      </div>
+      {author && <div style={{ display: "flex", marginTop: 14, fontSize: frame.tall ? 40 : 34, color: frame.look.soft }}>{clip(author.trim(), 48)}</div>}
+      <Stars rating={rating} size={frame.tall ? 56 : 46} look={frame.look} center={frame.tall} />
+      <Facts frame={frame} facts={facts} center={frame.tall} />
+    </div>
+  );
+  if (frame.tall) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <Cover src={cover} title={title} width={420} look={frame.look} />
+        <div style={{ display: "flex", height: 56 }} />
+        {text}
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "flex", alignItems: "center" }}>
+      <Cover src={cover} title={title} width={330} look={frame.look} />
+      <div style={{ display: "flex", width: 56 }} />
+      {text}
+    </div>
+  );
+}
+
+/**
+ * The picture above the brand line. Satori lays a fragment out as one row, so every card's
+ * parts sit in this column instead.
+ */
+function Body({ frame, children }: { frame: Frame; children: ReactNode }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flex: 1,
+        flexDirection: "column",
+        justifyContent: "space-between",
+        alignItems: frame.tall ? "center" : "stretch",
+        width: "100%",
+        paddingBottom: frame.tall ? 64 : 48,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Finished({ frame, data, cover }: { frame: Frame; data: FinishedCardData; cover: string | null }) {
+  return (
+    <Body frame={frame}>
+      <Eyebrow frame={frame}>{finishedEyebrow(data)}</Eyebrow>
+      <BookBlock frame={frame} title={data.title} author={data.author} cover={cover} rating={data.rating} facts={finishedFacts(data)} />
+    </Body>
+  );
+}
+
+function ClubPick({ frame, data, cover }: { frame: Frame; data: ClubPickCardData; cover: string | null }) {
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start" }}>
+        <Eyebrow frame={frame}>{clubPickEyebrow(data.status)}</Eyebrow>
+        <div style={{ display: "flex", marginTop: 12, fontSize: frame.tall ? 48 : 40, fontWeight: 600, color: frame.look.soft, textAlign: frame.tall ? "center" : "left" }}>
+          {clip(data.clubName.trim(), 40)}
+        </div>
+      </div>
+      <BookBlock frame={frame} title={data.title} author={data.author} cover={cover} facts={clubPickFacts(data)} />
+    </Body>
+  );
+}
+
+function Streak({ frame, data }: { frame: Frame; data: StreakCardData }) {
+  const cell = frame.tall ? 96 : 56;
+  const gap = frame.tall ? 18 : 12;
+  const weeks = Array.from({ length: data.strip.length / 7 }, (_, w) => data.strip.slice(w * 7, w * 7 + 7));
+  const last = data.strip.length - 1;
+  return (
+    <Body frame={frame}>
+      <Eyebrow frame={frame}>Reading streak</Eyebrow>
+      <div style={{ display: "flex", flexDirection: frame.tall ? "column" : "row", alignItems: "center" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", ...(frame.tall ? {} : { flex: 1 }) }}>
+          <div
+            style={{
+              display: "flex",
+              fontSize: frame.tall ? 360 : 280,
+              fontWeight: 600,
+              lineHeight: 0.9,
+              letterSpacing: "-0.04em",
+              backgroundImage: GRADIENT,
+              backgroundClip: "text",
+              color: "transparent",
+            }}
+          >
+            {formatCount(data.current)}
+          </div>
+          <div style={{ display: "flex", marginTop: 16, fontSize: frame.tall ? 56 : 46, fontWeight: 600, color: frame.look.ink }}>{STREAK_LABEL}</div>
+          <Facts frame={frame} facts={streakFacts(data)} center={frame.tall} />
+        </div>
+        {frame.tall && <div style={{ display: "flex", height: 80 }} />}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {weeks.map((week, w) => (
+            <div key={w} style={{ display: "flex", marginTop: w ? gap : 0 }}>
+              {week.map((read, d) => {
+                const i = w * 7 + d;
+                return (
+                  <div
+                    key={d}
+                    style={{
+                      display: "flex",
+                      width: cell,
+                      height: cell,
+                      marginLeft: d ? gap : 0,
+                      borderRadius: Math.round(cell / 4),
+                      ...(read ? { backgroundImage: GRADIENT } : { backgroundColor: frame.look.well }),
+                      // Today, still open: a ring where the next square goes.
+                      ...(i === last && !read ? { border: `3px dashed ${frame.look.mark}` } : {}),
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </Body>
+  );
+}
+
+function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; covers: string[] }) {
+  const perRow = frame.tall ? 5 : 6;
+  const gap = frame.tall ? 18 : 14;
+  const width = Math.floor((frame.width - 96 * 2 - gap * (perRow - 1)) / perRow);
+  const rows = Array.from({ length: Math.ceil(covers.length / perRow) }, (_, r) => covers.slice(r * perRow, r * perRow + perRow));
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: frame.tall ? "column" : "row", alignItems: frame.tall ? "center" : "flex-end", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start" }}>
+          <Eyebrow frame={frame}>{`My ${data.year} in books`}</Eyebrow>
+          <div
+            style={{
+              display: "flex",
+              marginTop: 8,
+              fontSize: frame.tall ? 300 : 220,
+              fontWeight: 600,
+              lineHeight: 0.95,
+              letterSpacing: "-0.04em",
+              backgroundImage: GRADIENT,
+              backgroundClip: "text",
+              color: "transparent",
+            }}
+          >
+            {formatCount(data.books)}
+          </div>
+          <div style={{ display: "flex", marginTop: 8, fontSize: frame.tall ? 56 : 44, fontWeight: 600, color: frame.look.ink }}>{yearLabel(data)}</div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-end", ...(frame.tall ? {} : { maxWidth: 470 }) }}>
+          {yearFacts(data).map((fact) => (
+            <div
+              key={fact}
+              style={{ display: "flex", fontSize: frame.tall ? 38 : 30, lineHeight: 1.4, color: frame.look.soft, textAlign: frame.tall ? "center" : "right", marginTop: frame.tall ? 0 : 4 }}
+            >
+              {fact}
+            </div>
+          ))}
+        </div>
+      </div>
+      {rows.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start" }}>
+          {rows.map((row, r) => (
+            <div key={r} style={{ display: "flex", marginTop: r ? gap : 0 }}>
+              {row.map((src, i) => (
+                // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+                <img
+                  key={i}
+                  src={src}
+                  alt=""
+                  width={width}
+                  height={Math.round(width * 1.5)}
+                  style={{ objectFit: "cover", marginLeft: i ? gap : 0, borderRadius: Math.round(width / 16), border: `1px solid ${frame.look.edge}` }}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </Body>
+  );
+}
+
+/** The covers that loaded, in order, up to a count. A few extra are tried for the ones that won't. */
+async function loadCovers(urls: string[], count: number): Promise<string[]> {
+  const tried = await Promise.all(urls.slice(0, count + 4).map((u) => loadCover(u)));
+  return tried.filter((c): c is string => !!c).slice(0, count);
+}
+
+/** The picture as a PNG response. */
+export async function renderShareCard(input: ShareCardInput, shape: QuoteCardShape, theme: QuoteCardTheme): Promise<ImageResponse> {
+  const size = QUOTE_CARD_SIZES[shape];
+  const frame: Frame = { look: CARD_LOOKS[theme], tall: shape === "tall", width: size.width };
+  const art =
+    input.kind === "year"
+      ? loadCovers(input.data.covers, YEAR_COVERS[shape])
+      : input.kind === "finished" || input.kind === "club_pick"
+        ? loadCover(input.data.coverUrl)
+        : Promise.resolve(null);
+  const [fonts, loaded] = await Promise.all([cardFonts(), art]);
+  const cover = typeof loaded === "string" ? loaded : null;
+
+  const body =
+    input.kind === "finished" ? (
+      <Finished frame={frame} data={input.data} cover={cover} />
+    ) : input.kind === "club_pick" ? (
+      <ClubPick frame={frame} data={input.data} cover={cover} />
+    ) : input.kind === "streak" ? (
+      <Streak frame={frame} data={input.data} />
+    ) : (
+      <Year frame={frame} data={input.data} covers={Array.isArray(loaded) ? loaded : []} />
+    );
+
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          alignItems: frame.tall ? "center" : "stretch",
+          padding: size.padding,
+          // Stories lay their own controls over the top and bottom of a tall picture.
+          paddingTop: frame.tall ? size.padding + 180 : size.padding,
+          paddingBottom: frame.tall ? size.padding + 130 : size.padding - 16,
+          backgroundColor: frame.look.base,
+          backgroundImage: frame.look.glow,
+          color: frame.look.ink,
+          fontFamily: "Fraunces",
+        }}
+      >
+        {body}
+        <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-end" }}>
+          <CardBrand look={frame.look} size={frame.tall ? 34 : 28} />
+        </div>
+      </div>
+    ),
+    { width: size.width, height: size.height, fonts, headers: { "Cache-Control": "private, no-store" } },
+  );
+}

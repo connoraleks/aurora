@@ -14,6 +14,7 @@ import { SettingsLink } from "@/components/settings-link";
 import { StickyHeader } from "@/components/sticky-header";
 import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { UpdateReady } from "@/components/update-ready";
+import { InstallAppHint } from "@/components/install-app";
 import { ThemeWash, themeClasses, themeStyle } from "@/components/profile-space";
 import { washStops } from "@/domain/app-theme";
 import { getMyAppTheme } from "@/lib/profile-space";
@@ -63,7 +64,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </StickyHeader>
 
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32 sm:pt-10 sm:pb-16">{children}</main>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32 sm:pt-10 sm:pb-16">
+        {/* Android phones only: there is no Android app, so offer the home screen icon. */}
+        <InstallAppHint />
+        {children}
+      </main>
 
       <nav aria-label="Main" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 sm:hidden">
         <NavLinks mobile me={profile.username} />

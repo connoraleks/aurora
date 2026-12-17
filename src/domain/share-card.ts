@@ -1,0 +1,279 @@
+/**
+ * Reading moments as pictures to share: a finished book, a reading streak, a club's pick and a
+ * year in books. Square for feeds or tall for stories, Night or Paper, the same sizes and looks
+ * as the quote card (src/domain/quote-card.ts). The website draws them (src/lib/share-card.tsx,
+ * POST /api/v1/share-card) from the reader's own data, so the numbers on a picture are the
+ * ones the app shows; this module holds the wording, so the web and iPhone ask for the same
+ * thing and the tests can read every line. Mirrored by ShareCard in the iPhone app.
+ *
+ * Each picture carries bookworms.live and the book or club it is about, never the reader's
+ * name: whoever posts it is already the one sharing.
+ */
+
+import { addDays, daysBetween, formatCount, formatHours, type DayActivity, type Streaks } from "./stats";
+
+export const SHARE_CARD_KINDS = ["finished", "streak", "club_pick", "year"] as const;
+export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
+
+/** Days of the streak picture's strip: four weeks. */
+export const STREAK_STRIP_DAYS = 28;
+/** Covers on a year picture, most recently finished first. */
+export const YEAR_COVERS = { square: 12, tall: 10 } as const;
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const plural = (n: number, one: string, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
+
+/** "Jan 30" for a date-only value (finish by, finished on), read as a calendar day. */
+export function shortDay(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+// ---------------------------------------------------------------------------
+// Finished book
+// ---------------------------------------------------------------------------
+
+export interface FinishedCardData {
+  title: string;
+  author: string | null;
+  coverUrl: string | null;
+  format: "physical" | "ebook" | "audiobook" | null;
+  startedOn: string | null;
+  finishedOn: string | null;
+  /** 1 to 10 (half stars), or null when not rated. */
+  rating: number | null;
+  pages: number | null;
+  seconds: number | null;
+  /** Which finished book of its year this was (by finish date), or null without a date. */
+  bookOfYear: number | null;
+  /** A single comic issue: no "book of the year" line, "Read" instead of "Finished". */
+  isIssue: boolean;
+}
+
+/** Whole and half stars for a 1-10 rating: 7 → 3.5. */
+export function ratingStars(rating: number | null): number {
+  if (rating == null || rating < 1) return 0;
+  return Math.round(Math.min(10, rating)) / 2;
+}
+
+/** The small lines under a finished book, most telling first. */
+export function finishedFacts(d: FinishedCardData): string[] {
+  const facts: string[] = [];
+  if (d.startedOn && d.finishedOn && d.finishedOn >= d.startedOn) {
+    const days = daysBetween(d.startedOn, d.finishedOn) + 1;
+    facts.push(days === 1 ? "Read in a day" : `Read in ${formatCount(days)} days`);
+  }
+  if (d.format === "audiobook" && d.seconds) facts.push(`${formatHours(d.seconds)} listened`);
+  else if (d.pages) facts.push(plural(d.pages, "page"));
+  if (d.bookOfYear && d.finishedOn && !d.isIssue) facts.push(`Book ${formatCount(d.bookOfYear)} of ${d.finishedOn.slice(0, 4)}`);
+  return facts;
+}
+
+/** "Finished Dec 16" above the title. */
+export function finishedEyebrow(d: Pick<FinishedCardData, "finishedOn" | "isIssue">): string {
+  const verb = d.isIssue ? "Read" : "Finished";
+  return d.finishedOn ? `${verb} ${shortDay(d.finishedOn)}` : verb;
+}
+
+// ---------------------------------------------------------------------------
+// Streak
+// ---------------------------------------------------------------------------
+
+export interface StreakCardData {
+  current: number;
+  longest: number;
+  /** Read (true) or not on each of the last STREAK_STRIP_DAYS days, oldest first, ending today. */
+  strip: boolean[];
+  /** Pages read and heard (listening counted as pages) across the current streak. */
+  pagesInStreak: number;
+  /** True while today still needs reading for the streak to go on. */
+  atRisk: boolean;
+}
+
+/** The streak picture's numbers from the reader's days. Null when there's no streak to share. */
+export function streakCardData(days: ReadonlyMap<string, DayActivity>, streak: Streaks, today: string): StreakCardData | null {
+  if (streak.current < 1) return null;
+  const end = streak.atRisk ? addDays(today, -1) : today;
+  let pages = 0;
+  for (let i = 0; i < streak.current; i++) {
+    const day = days.get(addDays(end, -i));
+    if (day) pages += day.pages + day.listenedPages;
+  }
+  const strip = Array.from({ length: STREAK_STRIP_DAYS }, (_, i) => days.has(addDays(today, i - STREAK_STRIP_DAYS + 1)));
+  return { current: streak.current, longest: Math.max(streak.longest, streak.current), strip, pagesInStreak: Math.round(pages), atRisk: streak.atRisk };
+}
+
+/** Under the big number, which reads as "23-day reading streak" either way. */
+export const STREAK_LABEL = "day reading streak";
+
+export function streakFacts(d: StreakCardData): string[] {
+  const facts: string[] = [];
+  if (d.longest > d.current) facts.push(`Longest: ${plural(d.longest, "day")}`);
+  else if (d.current > 1) facts.push("My longest yet");
+  if (d.pagesInStreak > 0) facts.push(`${plural(d.pagesInStreak, "page")} along the way`);
+  return facts;
+}
+
+// ---------------------------------------------------------------------------
+// Club pick
+// ---------------------------------------------------------------------------
+
+export interface ClubPickCardData {
+  clubName: string;
+  status: "current" | "upcoming" | "finished";
+  title: string;
+  author: string | null;
+  coverUrl: string | null;
+  finishBy: string | null;
+  members: number;
+  /** The club's next meeting, when it has one planned. Only its time: never the place. */
+  meeting: { startsAt: string; timeZone: string } | null;
+}
+
+export function clubPickEyebrow(status: ClubPickCardData["status"]): string {
+  return status === "upcoming" ? "Our next pick" : status === "finished" ? "We read" : "Now reading";
+}
+
+/** "Thu, Jan 8 · 7:00 PM EST" in the organizer's zone. */
+export function meetingWhen(startsAt: string, timeZone: string): string {
+  const at = new Date(startsAt);
+  try {
+    const day = at.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone });
+    const time = at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone, timeZoneName: "short" });
+    return `${day} · ${time}`;
+  } catch {
+    return at.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  }
+}
+
+export function clubPickFacts(d: ClubPickCardData): string[] {
+  const facts: string[] = [];
+  if (d.status !== "finished" && d.finishBy) facts.push(`Finish by ${shortDay(d.finishBy)}`);
+  if (d.meeting) facts.push(`Meeting ${meetingWhen(d.meeting.startsAt, d.meeting.timeZone)}`);
+  if (d.members > 1) facts.push(`${plural(d.members, "reader")} in the club`);
+  return facts;
+}
+
+// ---------------------------------------------------------------------------
+// Year in books
+// ---------------------------------------------------------------------------
+
+export interface YearCardData {
+  year: number;
+  /** Books finished in the year, imported history included. Single comic issues are apart. */
+  books: number;
+  issues: number;
+  /** Pages in finished paper and ebook copies (and issues), hours in finished audiobooks. */
+  pages: number;
+  seconds: number;
+  /** Covers of the year's books, most recently finished first (the drawing fetches what it can). */
+  covers: string[];
+  /** The year's best-rated book (latest wins a tie), when any was rated. */
+  topRated: { title: string; rating: number } | null;
+  /** The month with the most books finished, when one stands out. */
+  busiestMonth: { month: number; books: number } | null;
+}
+
+export interface YearShelfRow {
+  title: string;
+  coverUrl: string | null;
+  status: string;
+  format: "physical" | "ebook" | "audiobook" | null;
+  finishedOn: string | null;
+  rating: number | null;
+  pages: number | null;
+  seconds: number | null;
+  isIssue: boolean;
+}
+
+/**
+ * The year picture's numbers from the shelf: every book marked finished with a finish date in
+ * the year, wherever the date came from (logged here or brought in by an import). Null when
+ * nothing was finished that year.
+ */
+export function yearCardData(rows: readonly YearShelfRow[], year: number): YearCardData | null {
+  const from = `${year}-01-01`;
+  const to = `${year}-12-31`;
+  const done = rows
+    .filter((r) => r.status === "finished" && r.finishedOn && r.finishedOn >= from && r.finishedOn <= to)
+    .sort((a, b) => (a.finishedOn! < b.finishedOn! ? 1 : a.finishedOn! > b.finishedOn! ? -1 : 0));
+  const books = done.filter((r) => !r.isIssue);
+  if (!books.length && !done.length) return null;
+
+  let pages = 0;
+  let seconds = 0;
+  const byMonth = Array.from({ length: 12 }, () => 0);
+  for (const r of done) {
+    if (r.format === "audiobook" && !r.isIssue) seconds += r.seconds ?? 0;
+    else pages += r.pages ?? 0;
+    if (!r.isIssue) byMonth[Number(r.finishedOn!.slice(5, 7)) - 1]++;
+  }
+  // Newest first, so the latest of equal ratings wins.
+  const rated = books.filter((r) => r.rating != null);
+  const best = rated.reduce<YearShelfRow | null>((top, r) => (!top || r.rating! > top.rating! ? r : top), null);
+  const most = Math.max(...byMonth);
+  const month = byMonth.indexOf(most);
+  return {
+    year,
+    books: books.length,
+    issues: done.length - books.length,
+    pages,
+    seconds,
+    covers: books.map((r) => r.coverUrl).filter((u): u is string => !!u),
+    topRated: best ? { title: best.title, rating: best.rating! } : null,
+    // Only worth a line when a month had a few and stood above the rest.
+    busiestMonth: most >= 2 && byMonth.filter((n) => n === most).length === 1 ? { month, books: most } : null,
+  };
+}
+
+/** "books" under the big number. */
+export function yearLabel(d: YearCardData): string {
+  return d.books === 1 ? "book finished" : "books finished";
+}
+
+export function yearFacts(d: YearCardData): string[] {
+  const facts: string[] = [];
+  const amounts = [d.pages > 0 && plural(d.pages, "page"), d.seconds > 0 && `${formatHours(d.seconds)} listened`].filter(Boolean);
+  if (amounts.length) facts.push(amounts.join(" · "));
+  if (d.issues > 0) facts.push(`and ${plural(d.issues, "comic issue")}`);
+  if (d.busiestMonth) facts.push(`Most in ${MONTHS[d.busiestMonth.month]}: ${plural(d.busiestMonth.books, "book")}`);
+  if (d.topRated) facts.push(`Top rated: ${d.topRated.title.length > 44 ? `${d.topRated.title.slice(0, 43).trimEnd()}…` : d.topRated.title}`);
+  return facts;
+}
+
+// ---------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------
+
+function slug(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "-")
+    .slice(0, 40)
+    .replace(/^-+|-+$/g, "");
+}
+
+/** "frankenstein-finished.png", "reading-streak.png", "the-night-owls-pick.png", "2026-in-books.png" */
+export function shareCardFileName(kind: ShareCardKind, name: string | number = ""): string {
+  switch (kind) {
+    case "finished":
+      return `${slug(String(name)) || "book"}-finished.png`;
+    case "streak":
+      return "reading-streak.png";
+    case "club_pick":
+      return `${slug(String(name)) || "club"}-pick.png`;
+    case "year":
+      return `${name || "year"}-in-books.png`;
+  }
+}
+
+/** What a reader is told when there's nothing to draw yet. */
+export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
+  finished: "Finish the book to share it as a picture.",
+  streak: "Read today to start a streak you can share.",
+  club_pick: "That book isn't on the club's list anymore.",
+  year: "Nothing finished that year yet.",
+};
