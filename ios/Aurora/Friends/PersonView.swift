@@ -46,6 +46,8 @@ struct PersonView: View {
     @State private var picture: ShareCard.Request?
     /// Your library card (your own profile).
     @State private var showsLibraryCard = false
+    /// The box each share pill's icon sits in; taller than either symbol, and grows with the text.
+    @ScaledMetric(relativeTo: .body) private var shareIconBox: CGFloat = 24
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
@@ -263,16 +265,25 @@ struct PersonView: View {
             // The You tab keeps its toolbar to the bell, the gear and the page's own two
             // buttons, so sharing sits on the page, as on the website's profile.
             ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                // The same height for both, whatever their icons, so their edges line up side by side.
-                Label("Share my profile", systemImage: "square.and.arrow.up").frame(minHeight: 22)
+                shareLabel("Share my profile", "square.and.arrow.up")
             }
             .buttonStyle(.pillSecondary)
         }
         if preview == nil {
             Button { showsLibraryCard = true } label: {
-                Label("Library card", systemImage: "person.text.rectangle").frame(minHeight: 22)
+                shareLabel("Library card", "person.text.rectangle")
             }
             .buttonStyle(.pillSecondary)
+        }
+    }
+
+    /// A share pill's label with its icon in a box of one size, so two pills with different
+    /// symbols come out the same height and their edges line up side by side.
+    private func shareLabel(_ title: String, _ symbol: String) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: symbol).frame(width: shareIconBox, height: shareIconBox)
         }
     }
 
