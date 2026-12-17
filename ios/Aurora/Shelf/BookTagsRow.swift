@@ -15,6 +15,8 @@ struct BookTagsRow: View {
     let open: (String) -> Void
     @State private var draft = ""
     @State private var problem: String?
+    /// What the box held when `problem` was set: the note goes once the text changes.
+    @State private var problemDraft = ""
     @FocusState private var typing: Bool
 
     private var full: Bool { tags.count >= BookTags.perBook }
@@ -59,9 +61,8 @@ struct BookTagsRow: View {
                         .submitLabel(.done)
                         .focused($typing)
                         .onSubmit { submit(draft) }
-                        // The text is left as typed (rewriting it here mid-keystroke drops
-                        // letters when typing fast) and tidied when it's added.
-                        .onChange(of: draft) { problem = nil }
+                        // The text is left as typed and tidied when it's added: nothing
+                        // watches each keystroke (rewriting it mid-keystroke dropped letters).
                         .glassField()
                     Button("Add tag") { submit(draft) }
                         .buttonStyle(.smallPill)
@@ -73,7 +74,7 @@ struct BookTagsRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if let problem {
+            if let problem, draft == problemDraft {
                 Text(problem).font(.footnote).foregroundStyle(Theme.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -118,6 +119,7 @@ struct BookTagsRow: View {
         if BookTags.tooLong(text) { return }
         if let why = BookTags.problem(text, onBook: tags) {
             problem = why
+            problemDraft = draft
             return
         }
         problem = nil
