@@ -206,10 +206,12 @@ struct SettingsView: View {
             Picker("Icon size", selection: setting(\.iconSize)) {
                 ForEach(IconSize.allCases) { Text($0.label).tag($0.rawValue) }
             }
+            // The Home Screen icon: this phone only, so it isn't part of the account.
+            if UIApplication.shared.supportsAlternateIcons { AppIconPickerRow() }
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Saved to your account, so the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo.")
+            Text("Saved to your account, so the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
         }
     }
 
