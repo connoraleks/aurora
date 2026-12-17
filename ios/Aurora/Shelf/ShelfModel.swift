@@ -24,6 +24,8 @@ final class ShelfModel {
     private(set) var stackOrder: [UUID: Int] = [:]
     /// The reader's custom shelves ("Favorites", "Cozy fantasy").
     private(set) var collections: [ShelfCollection] = []
+    /// Your own tags on your copies ("comfort read"), and every tag you use. Only you see them.
+    private(set) var tags = BookTags.Index.empty
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var loadedAt: Date?
@@ -74,6 +76,7 @@ final class ShelfModel {
         async let order = api.libraryOrder()
         async let read = api.readOrder()
         async let stacks = api.stacks()
+        async let tags = api.myBookTags()
 
         let loaded: (entries: [ShelfEntry], me: ProfileSummary?)?
         var failure: String?
@@ -88,6 +91,7 @@ final class ShelfModel {
         let freshOrder = try? await order
         let freshRead = try? await read
         let freshStacks = try? await stacks
+        let freshTags = try? await tags
         // A newer load, or a change shown ahead of its save, is in charge now.
         guard generation == loadGeneration else {
             lateStats.cancel()
@@ -113,6 +117,7 @@ final class ShelfModel {
             stackOf = freshStacks.stackOf
             stackOrder = freshStacks.positions
         }
+        self.tags = freshTags ?? self.tags
         isLoading = false
         version += 1
         Perf.mark("shelf.rows")
@@ -157,6 +162,7 @@ final class ShelfModel {
         var stackNames: [UUID: String]?
         var stackOf: [UUID: UUID]?
         var stackOrder: [UUID: Int]?
+        var tags: [UUID: [String]]?
     }
 
     nonisolated private static let snapshotDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -183,11 +189,12 @@ final class ShelfModel {
         stackNames = snapshot.stackNames ?? [:]
         stackOf = snapshot.stackOf ?? [:]
         stackOrder = snapshot.stackOrder ?? [:]
+        tags = BookTags.Index(byEntry: snapshot.tags ?? [:])
     }
 
     private func saveSnapshot() {
         guard let url = snapshotURL else { return }
-        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, readOrder: readOrder, stackNames: stackNames, stackOf: stackOf, stackOrder: stackOrder)
+        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, readOrder: readOrder, stackNames: stackNames, stackOf: stackOf, stackOrder: stackOrder, tags: tags.byEntry)
         Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
             try? FileManager.default.createDirectory(at: Self.snapshotDirectory, withIntermediateDirectories: true)
@@ -316,6 +323,19 @@ final class ShelfModel {
 
     func reloadCollections() async {
         if let fresh = try? await api.myCollections() { collections = fresh }
+    }
+
+    /// Shows a copy's tags at once (the caller saves the change).
+    func setTags(_ tags: [String], on entryId: UUID) {
+        self.tags = self.tags.setting(tags, on: entryId)
+        saveSnapshot()
+    }
+
+    func reloadTags() async {
+        if let fresh = try? await api.myBookTags() {
+            tags = fresh
+            saveSnapshot()
+        }
     }
 
     /// Shows a new order straight away (the caller saves it).

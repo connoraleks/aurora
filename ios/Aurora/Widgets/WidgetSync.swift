@@ -50,8 +50,11 @@ enum WidgetSync {
                 chapters: chapters
             ))
         }
-        let goal = stats?.goal.map {
-            WidgetSnapshot.Goal(year: stats?.year.year ?? Calendar.current.component(.year, from: Date()), target: $0.target, finished: $0.finished, paceText: $0.description)
+        let goal = stats?.currentGoal.map {
+            WidgetSnapshot.Goal(
+                year: stats?.year.year ?? Calendar.current.component(.year, from: Date()), target: $0.target, finished: $0.finished,
+                paceText: $0.description, unit: $0.goalUnit.rawValue
+            )
         }
         let streak = stats.map { WidgetSnapshot.Streak(current: $0.streaks.current, atRisk: $0.streaks.atRisk, day: $0.today, longest: $0.streaks.longest) }
         let rings = stats?.rings?.map {

@@ -69,9 +69,10 @@ struct DailyRingsPanel: View {
     let api: AuroraAPI
     let rings: [DailyRing]
     let dailyGoal: Int
+    /// Reading days a week that close the week ring; nil from a server that can't change it.
+    var weekDaysGoal: Int? = nil
     let onChange: () async -> Void
     @State private var editing = false
-    @State private var draft = 20
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -79,7 +80,7 @@ struct DailyRingsPanel: View {
             AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())) {
                 Text("Daily rings").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 if !typeSize.isAccessibilitySize { Spacer() }
-                Button("Daily goal") { draft = dailyGoal; editing = true }
+                Button(weekDaysGoal == nil ? "Daily goal" : "Ring goals") { editing = true }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
             }
@@ -102,30 +103,61 @@ struct DailyRingsPanel: View {
         }
         .glassPanel()
         .sheet(isPresented: $editing) {
-            NavigationStack {
-                Form {
-                    Stepper(value: $draft, in: 1...500, step: 5) {
-                        Text("\(draft) pages a day")
-                    }
-                    Text("Listening counts as the pages you heard: half of a 400-page audiobook is 200 pages.").font(.footnote).foregroundStyle(.secondary)
+            RingGoalsSheet(api: api, dailyGoal: dailyGoal, weekDaysGoal: weekDaysGoal, onChange: onChange)
+        }
+    }
+}
+
+/// The sheet behind "Ring goals": pages a day, and reading days a week. A view of its own
+/// so its steppers start from the goals as they are now each time it opens (state set by the
+/// button that opened it used to reach the sheet one redraw late, so it showed the default).
+private struct RingGoalsSheet: View {
+    let api: AuroraAPI
+    let weekDaysGoal: Int?
+    let onChange: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Int
+    @State private var weekDraft: Int
+
+    init(api: AuroraAPI, dailyGoal: Int, weekDaysGoal: Int?, onChange: @escaping () async -> Void) {
+        self.api = api
+        self.weekDaysGoal = weekDaysGoal
+        self.onChange = onChange
+        _draft = State(initialValue: dailyGoal)
+        _weekDraft = State(initialValue: weekDaysGoal ?? WeekDaysGoal.standard)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Stepper(value: $draft, in: 1...500, step: 5) {
+                    Text("\(draft) pages a day")
                 }
-                .navigationTitle("Daily goal")
-                .navigationBarTitleDisplayMode(.inline)
-                .sheetCloseToolbarItem()
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            Task {
-                                try? await api.setDailyGoal(pages: draft)
-                                editing = false
-                                await onChange()
-                            }
+                Text("Listening counts as the pages you heard: half of a 400-page audiobook is 200 pages.").font(.footnote).foregroundStyle(.secondary)
+                if weekDaysGoal != nil {
+                    Stepper(value: $weekDraft, in: WeekDaysGoal.range) {
+                        Text("\(weekDraft) reading \(weekDraft == 1 ? "day" : "days") a week")
+                    }
+                    Text("The week ring closes when you read on that many days.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(weekDaysGoal == nil ? "Daily goal" : "Ring goals")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheetCloseToolbarItem()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task {
+                            try? await api.setDailyGoal(pages: draft)
+                            if let weekDaysGoal, weekDraft != weekDaysGoal { try? await api.setWeekDaysGoal(weekDraft) }
+                            dismiss()
+                            await onChange()
                         }
                     }
                 }
             }
-            .sheetClose("Cancel") { editing = false }
-            .presentationDetents([.height(240)])
         }
+        .sheetClose("Cancel")
+        .presentationDetents([.height(weekDaysGoal == nil ? 240 : 360)])
     }
 }

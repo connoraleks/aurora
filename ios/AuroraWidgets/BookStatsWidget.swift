@@ -109,9 +109,11 @@ extension SnapshotEntry {
         if let goal {
             stats.append(.init(
                 id: "goal", symbol: "target", tint: palette.auroraColors[1],
-                value: "\(goal.finished)", caption: "of \(goal.target) books", compact: "\(goal.finished) of \(goal.target)",
-                short: "\(goal.finished)/\(goal.target)", shortCaption: "of \(goal.target)",
-                spoken: "\(goal.finished) of \(goal.target) books this year"
+                // A books goal shows its count; pages and hours run to thousands, so they show a percent.
+                value: goal.headline, caption: "of \(goal.shortTarget) \(goal.unitName(goal.target))",
+                compact: goal.countsBooks ? "\(goal.finished) of \(goal.target)" : "\(goal.percent)% of \(goal.shortTarget)",
+                short: goal.countsBooks ? "\(goal.finished)/\(goal.target)" : "\(goal.percent)%", shortCaption: "of \(goal.shortTarget)",
+                spoken: goal.spoken
             ))
         }
         return stats

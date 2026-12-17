@@ -15,6 +15,8 @@ struct SeriesStackView: View {
     @Environment(ShelfModel.self) private var shelf
     @Environment(BookActions.self) private var actions
     @Environment(\.dismiss) private var dismiss
+    /// Your shelf style, as the Library last loaded it: the series stands on the same boards.
+    @AppStorage(ShelfLook.storageKey) private var shelfLookStored = ""
     @State private var gaps: [String: [MissingSeriesBook]] = [:]
 
     private var entries: [ShelfEntry] {
@@ -35,7 +37,7 @@ struct SeriesStackView: View {
                     EmptyNote("No books of this series here.", detail: "They may have moved to another series.")
                 }
                 BookcaseSectionsView(sections: sections, layout: layout, route: { $0 }, localCover: localCover, inApp: inApp,
-                                     eager: true, ownEntry: { $0 })
+                                     eager: true, ownEntry: { $0 }, shelfLook: ShelfLook(stored: shelfLookStored))
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 32)

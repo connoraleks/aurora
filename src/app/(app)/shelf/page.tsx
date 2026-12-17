@@ -11,8 +11,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ARRANGE_COOKIE, arrangementFromSort, parseArrangement } from "@/domain/arrangement";
 import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
+import { filterByTag, parseTagParam } from "@/domain/book-tags";
+import { loadMyTags } from "@/lib/book-tags";
 import { getMyCollections, getMySeriesGaps, getMySettings, getMyShelf, getMyStacks } from "@/lib/data";
 import { scheduleCoverRefresh } from "@/lib/covers";
+import { getMyBookcaseLook } from "@/lib/profile-space";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -51,7 +54,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
     typeof params.sort === "string" && !shelfId ? arrangementFromSort(sort) : parseArrangement(cookieStore.get(ARRANGE_COOKIE)?.value);
   // One round of requests for the whole page; only the series gaps need the shelf first.
   const shelfLoad = getMyShelf();
-  const [shelf, collections, settings, stacks, stats, toCheck, gaps] = await Promise.all([
+  const [shelf, collections, settings, stacks, stats, toCheck, gaps, shelfLook, myTags] = await Promise.all([
     shelfLoad,
     getMyCollections(),
     getMySettings(),
@@ -67,7 +70,12 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
       : 0,
     // "+ Add" slots for books of your series you don't have yet.
     !shelfId && (arrangement.by === "series" || seriesParam) ? shelfLoad.then(getMySeriesGaps) : undefined,
+    // The boards and keepsakes your bookcase stands on, here as on your profile.
+    getMyBookcaseLook(),
+    // Your own tags, for the tag row (none while the table isn't deployed yet).
+    loadMyTags(supabase),
   ]);
+  const tag = parseTagParam(params.tag, myTags.all);
   const openStack = stackParam && stacks[stackParam] != null ? { id: stackParam, name: stacks[stackParam] } : null;
   // "2024–26" when the open stack's books were read over more than one year.
   const openStackYears = openStack ? stackYears(shelf.filter((e) => e.stack_id === openStack.id)) : null;
@@ -128,8 +136,8 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
       ) : (
         <div className="flex flex-col gap-8">
           <Bookcase
-            entries={filterEntries(shelf, { query, status, kind })}
-            search={{ query, status, total: filterKind(shelf, kind).length }}
+            entries={filterByTag(filterEntries(shelf, { query, status, kind }), myTags, tag)}
+            search={{ query, status, total: filterKind(shelf, kind).length, tag, tags: myTags.all }}
             kind={kind}
             offerKinds={offersKindFilter(shelf, kind)}
             collections={collections}
@@ -147,6 +155,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             arrangement={arrangement}
             seriesKey={seriesParam}
             collapsed={collapsed}
+            shelfLook={shelfLook}
           />
           {seriesParam && !openStack && !selected && (
             <p className="text-sm text-ink-muted">

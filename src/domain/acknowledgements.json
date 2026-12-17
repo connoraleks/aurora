@@ -371,6 +371,12 @@
       "license": "SIL Open Font License 1.1",
       "url": "https://opendyslexic.org",
       "where": "iphone"
+    },
+    {
+      "name": "Lucide (bookplate drawings)",
+      "license": "ISC, and MIT for the drawings that come from Feather",
+      "url": "https://lucide.dev",
+      "where": "both"
     }
   ]
 }

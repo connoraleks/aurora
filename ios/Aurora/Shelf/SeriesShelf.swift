@@ -350,6 +350,7 @@ extension AuroraAPI {
 /// A book of the series you don't have yet: a faint slot that opens the book to add it.
 struct MissingSeriesTile: View {
     let book: MissingSeriesBook
+    @Environment(\.shelfGap) private var shelfGap
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -362,6 +363,7 @@ struct MissingSeriesTile: View {
             .frame(maxWidth: .infinity)
             .aspectRatio(2 / 3, contentMode: .fit)
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+            .padding(.bottom, shelfGap)
             Text("Not in your library").font(.caption2).foregroundStyle(Theme.inkFaint)
         }
         .contentShape(Rectangle())

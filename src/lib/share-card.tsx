@@ -4,35 +4,55 @@ import type { ReactNode } from "react";
 import { ImageResponse } from "next/og";
 import { QUOTE_CARD_SIZES, type QuoteCardShape, type QuoteCardTheme } from "@/domain/quote-card";
 import {
+  LIBRARY_CARD_COVERS,
+  LIBRARY_CARD_EYEBROW,
   STREAK_LABEL,
   YEAR_COVERS,
   clubPickEyebrow,
   clubPickFacts,
   finishedEyebrow,
   finishedFacts,
+  libraryCardAddress,
+  libraryCardFacts,
+  libraryCardShelfLabel,
+  libraryCardTitle,
+  portraitCardLine,
   ratingStars,
   streakFacts,
   yearFacts,
   yearLabel,
   type ClubPickCardData,
   type FinishedCardData,
+  type LibraryCardData,
+  type PortraitCardData,
   type StreakCardData,
   type YearCardData,
 } from "@/domain/share-card";
+import { BOOKPLATE_PAPER, INK_COLORS, type Bookplate } from "@/domain/bookplate";
+import { clubInk } from "@/domain/club-look";
+import { WRAP_COVERS, WRAP_EYEBROW, wrapMonthTitle, wrapTile, type MonthWrapData, type WrapStat, type WrapTile } from "@/domain/month-wrap";
 import { formatCount } from "@/domain/stats";
-import { CARD_LOOKS, CardBrand, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
+import { CARD_LOOKS, CardBookplate, CardBrand, cardFonts, clip, loadCover, type CardLook } from "@/lib/card-art";
 
 /**
  * Draws the reading-moment pictures (src/domain/share-card.ts holds their wording): a finished
- * book, a streak, a club's pick and a year in books, square or tall, Night or Paper. Each
- * carries bookworms.live and never the reader's name.
+ * book, a streak, a club's pick, a year in books, a month in books, a reader portrait and a library card, square or tall, Night
+ * or Paper. Each carries bookworms.live and never the reader's name; a reader with a bookplate
+ * has it stamped beside the address. The library card is the exception: it is a picture of the
+ * reader's own page, so it carries their name and their page's address unless they switch the
+ * name off, and their bookplate sits large at its head.
  */
 
 export type ShareCardInput =
   | { kind: "finished"; data: FinishedCardData }
   | { kind: "streak"; data: StreakCardData }
   | { kind: "club_pick"; data: ClubPickCardData }
-  | { kind: "year"; data: YearCardData };
+  | { kind: "year"; data: YearCardData }
+  /** The monthly wrap: `show` is the numbers the reader picked, `covers` whether the month's covers go along the bottom. */
+  | { kind: "month"; data: MonthWrapData; show: WrapStat[]; covers: boolean }
+  | { kind: "portrait"; data: PortraitCardData }
+  /** `named`: the reader's name, handle and page address are drawn. */
+  | { kind: "library_card"; data: LibraryCardData; named: boolean };
 
 interface Frame {
   look: CardLook;
@@ -236,6 +256,24 @@ function ClubPick({ frame, data, cover }: { frame: Frame; data: ClubPickCardData
         <div style={{ display: "flex", marginTop: 12, fontSize: frame.tall ? 48 : 40, fontWeight: 600, color: frame.look.soft, textAlign: frame.tall ? "center" : "left" }}>
           {clip(data.clubName.trim(), 40)}
         </div>
+        {data.look?.motto ? (
+          // The motto, printed like a label: the plate's paper with the club's ink on it.
+          <div
+            style={{
+              display: "flex",
+              marginTop: 16,
+              padding: frame.tall ? "10px 28px" : "8px 24px",
+              borderRadius: 999,
+              fontSize: frame.tall ? 34 : 28,
+              fontWeight: 600,
+              backgroundColor: BOOKPLATE_PAPER,
+              color: INK_COLORS[clubInk(data.look)],
+              textAlign: frame.tall ? "center" : "left",
+            }}
+          >
+            {data.look.motto}
+          </div>
+        ) : null}
       </div>
       <BookBlock frame={frame} title={data.title} author={data.author} cover={cover} facts={clubPickFacts(data)} />
     </Body>
@@ -360,6 +398,257 @@ function Year({ frame, data, covers }: { frame: Frame; data: YearCardData; cover
   );
 }
 
+/**
+ * The monthly wrap: the month's name, the numbers the reader picked (one on its own is drawn
+ * big, more sit two to a row), the top rated book when picked, and the month's covers.
+ */
+function Month({ frame, data, show, covers }: { frame: Frame; data: MonthWrapData; show: WrapStat[]; covers: string[] }) {
+  const tiles = show.filter((s) => s !== "top_rated").flatMap((s) => wrapTile(data, s) ?? []);
+  const top = show.includes("top_rated") ? data.topRated : null;
+  const inner = frame.width - 96 * 2;
+  const gap = frame.tall ? 36 : 28;
+  const column = Math.floor((inner - gap) / 2);
+  const solo = tiles.length === 1;
+  // Two numbers with nothing under them have room to be bigger; so does the top book alone.
+  const roomy = tiles.length === 2 && !top;
+  const size = roomy ? (frame.tall ? 150 : 132) : frame.tall ? 120 : 92;
+  const topAlone = tiles.length === 0;
+  const align = frame.tall ? "center" : "flex-start";
+  const number = (tile: WrapTile, size: number) => (
+    <div
+      style={{
+        display: "flex",
+        fontSize: size,
+        fontWeight: 600,
+        lineHeight: 1,
+        letterSpacing: "-0.03em",
+        backgroundImage: GRADIENT,
+        backgroundClip: "text",
+        color: "transparent",
+      }}
+    >
+      {tile.value}
+    </div>
+  );
+  const rows = solo ? [] : Array.from({ length: Math.ceil(tiles.length / 2) }, (_, r) => tiles.slice(r * 2, r * 2 + 2));
+  const perRow = WRAP_COVERS[frame.tall ? "tall" : "square"];
+  const coverGap = frame.tall ? 18 : 14;
+  const coverWidth = Math.floor((inner - coverGap * (perRow - 1)) / perRow);
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: align, width: inner }}>
+        <Eyebrow frame={frame}>{WRAP_EYEBROW}</Eyebrow>
+        <div style={{ display: "flex", marginTop: 8, fontSize: frame.tall ? 112 : 100, fontWeight: 600, lineHeight: 1.05, letterSpacing: "-0.02em", color: frame.look.ink }}>
+          {wrapMonthTitle(data.month)}
+        </div>
+      </div>
+      {solo && (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: align, width: inner }}>
+          {number(tiles[0], frame.tall ? 280 : 210)}
+          <div style={{ display: "flex", marginTop: 8, fontSize: frame.tall ? 56 : 44, fontWeight: 600, color: frame.look.ink }}>{tiles[0].label}</div>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", width: inner }}>
+          {rows.map((row, r) => (
+            <div key={r} style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-start", marginTop: r ? (frame.tall ? 44 : 28) : 0 }}>
+              {row.map((tile, i) => (
+                <div key={tile.stat} style={{ display: "flex", flexDirection: "column", alignItems: align, width: column, marginLeft: i ? gap : 0 }}>
+                  {number(tile, size)}
+                  <div style={{ display: "flex", marginTop: 6, fontSize: roomy ? (frame.tall ? 44 : 36) : frame.tall ? 38 : 30, color: frame.look.soft, textAlign: frame.tall ? "center" : "left" }}>{tile.label}</div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {top && (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: align, width: inner }}>
+          <div style={{ display: "flex", fontSize: frame.tall ? 28 : 24, fontWeight: 600, letterSpacing: "0.08em", color: frame.look.mark }}>TOP RATED</div>
+          <div
+            style={{
+              display: "flex",
+              marginTop: topAlone ? 10 : 4,
+              fontSize: topAlone ? (frame.tall ? 76 : 68) : frame.tall ? 44 : 36,
+              fontWeight: 600,
+              lineHeight: 1.2,
+              color: frame.look.ink,
+              textAlign: frame.tall ? "center" : "left",
+            }}
+          >
+            {clip(top.title, 44)}
+          </div>
+          <Stars rating={top.rating} size={topAlone ? (frame.tall ? 52 : 46) : frame.tall ? 36 : 30} look={frame.look} center={frame.tall} />
+        </div>
+      )}
+      {covers.length > 0 && (
+        <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-start", width: inner }}>
+          {covers.map((src, i) => (
+            // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+            <img
+              key={i}
+              src={src}
+              alt=""
+              width={coverWidth}
+              height={Math.round(coverWidth * 1.5)}
+              style={{ objectFit: "cover", marginLeft: i ? coverGap : 0, borderRadius: Math.round(coverWidth / 16), border: `1px solid ${frame.look.edge}` }}
+            />
+          ))}
+        </div>
+      )}
+    </Body>
+  );
+}
+
+/** The headline, then what's behind it: two columns of lines on a square, one down a story. */
+function Portrait({ frame, data }: { frame: Frame; data: PortraitCardData }) {
+  const long = data.headline.length > 24;
+  const inner = frame.width - 96 * 2;
+  const gap = 40;
+  const column = frame.tall ? inner : Math.floor((inner - gap) / 2);
+  const fact = (f: PortraitCardData["facts"][number], first: boolean) => (
+    <div
+      key={f.label}
+      style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", width: column, marginTop: first ? 0 : frame.tall ? 30 : 26 }}
+    >
+      <div style={{ display: "flex", fontSize: frame.tall ? 28 : 24, fontWeight: 600, letterSpacing: "0.08em", color: frame.look.mark }}>{f.label.toUpperCase()}</div>
+      <div style={{ display: "flex", marginTop: 4, fontSize: frame.tall ? 38 : 32, lineHeight: 1.25, color: frame.look.ink, textAlign: frame.tall ? "center" : "left" }}>
+        {clip(f.value, 64)}
+      </div>
+    </div>
+  );
+  const half = Math.ceil(data.facts.length / 2);
+  return (
+    <Body frame={frame}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: frame.tall ? "center" : "flex-start", width: inner }}>
+        <Eyebrow frame={frame}>My reader portrait</Eyebrow>
+        <div
+          style={{
+            display: "flex",
+            marginTop: frame.tall ? 28 : 18,
+            fontSize: frame.tall ? (long ? 96 : 124) : long ? 88 : 104,
+            fontWeight: 600,
+            lineHeight: 1.04,
+            letterSpacing: "-0.02em",
+            backgroundImage: GRADIENT,
+            backgroundClip: "text",
+            color: "transparent",
+            textAlign: frame.tall ? "center" : "left",
+          }}
+        >
+          {clip(data.headline, 48)}
+        </div>
+        <div style={{ display: "flex", marginTop: frame.tall ? 28 : 18, fontSize: frame.tall ? 40 : 32, color: frame.look.soft }}>{portraitCardLine(data)}</div>
+      </div>
+      {frame.tall ? (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 48 }}>{data.facts.map((f, i) => fact(f, i === 0))}</div>
+      ) : (
+        <div style={{ display: "flex", width: inner, marginTop: 40 }}>
+          <div style={{ display: "flex", flexDirection: "column", width: column }}>{data.facts.slice(0, half).map((f, i) => fact(f, i === 0))}</div>
+          <div style={{ display: "flex", width: gap }} />
+          <div style={{ display: "flex", flexDirection: "column", width: column }}>{data.facts.slice(half).map((f, i) => fact(f, i === 0))}</div>
+        </div>
+      )}
+    </Body>
+  );
+}
+
+/**
+ * The library card: the reader's bookplate beside their name (or their portrait's headline on
+ * a card without a name), what the app knows about them in a few lines, and their Top 8 along
+ * the bottom: one row on a square, two rows of four on a tall one.
+ */
+function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data: LibraryCardData; named: boolean; covers: string[]; plate: Bookplate | null }) {
+  const inner = frame.width - 96 * 2;
+  const title = libraryCardTitle(data, named);
+  const long = title.length > 18;
+  const facts = libraryCardFacts(data, named);
+  // Tall: two rows of four. Square: one row of up to eight, a little larger when there are fewer.
+  const perRow = frame.tall ? 4 : LIBRARY_CARD_COVERS;
+  const gap = frame.tall ? 22 : 12;
+  const across = frame.tall ? perRow : Math.max(covers.length, 1);
+  const coverWidth = Math.min(frame.tall ? 170 : 150, Math.floor((inner - gap * (across - 1)) / across));
+  const rows = Array.from({ length: Math.ceil(covers.length / perRow) }, (_, r) => covers.slice(r * perRow, r * perRow + perRow));
+  const plateSize = frame.tall ? 180 : 190;
+  const align = frame.tall ? "center" : "flex-start";
+  const words = (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: align, ...(frame.tall ? { width: inner } : { flex: 1 }) }}>
+      <Eyebrow frame={frame}>{LIBRARY_CARD_EYEBROW}</Eyebrow>
+      <div
+        style={{
+          display: "flex",
+          marginTop: frame.tall ? 24 : 14,
+          fontSize: frame.tall ? (long ? 92 : 120) : long ? 76 : 96,
+          fontWeight: 600,
+          lineHeight: 1.04,
+          letterSpacing: "-0.02em",
+          backgroundImage: GRADIENT,
+          backgroundClip: "text",
+          color: "transparent",
+          textAlign: frame.tall ? "center" : "left",
+        }}
+      >
+        {clip(title, 40)}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: align, marginTop: frame.tall ? 28 : 16 }}>
+        {facts.map((fact, i) => (
+          <div
+            key={fact}
+            style={{ display: "flex", fontSize: frame.tall ? 38 : 30, lineHeight: 1.4, color: i === 0 && named ? frame.look.ink : frame.look.soft, textAlign: frame.tall ? "center" : "left" }}
+          >
+            {clip(fact, 48)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <Body frame={frame}>
+      {frame.tall ? (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: inner }}>
+          {plate && (
+            <div style={{ display: "flex", marginBottom: 36 }}>
+              <CardBookplate plate={plate} size={plateSize} />
+            </div>
+          )}
+          {words}
+        </div>
+      ) : (
+        <div style={{ display: "flex", alignItems: "flex-start", width: inner }}>
+          {words}
+          {plate && (
+            <div style={{ display: "flex", marginLeft: 32 }}>
+              <CardBookplate plate={plate} size={plateSize} />
+            </div>
+          )}
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: align, marginTop: frame.tall ? 48 : 28 }}>
+          <div style={{ display: "flex", fontSize: frame.tall ? 28 : 24, fontWeight: 600, letterSpacing: "0.08em", color: frame.look.mark, marginBottom: frame.tall ? 20 : 14 }}>
+            {libraryCardShelfLabel(covers.length).toUpperCase()}
+          </div>
+          {rows.map((row, r) => (
+            <div key={r} style={{ display: "flex", marginTop: r ? gap : 0 }}>
+              {row.map((src, i) => (
+                // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+                <img
+                  key={i}
+                  src={src}
+                  alt=""
+                  width={coverWidth}
+                  height={Math.round(coverWidth * 1.5)}
+                  style={{ objectFit: "cover", marginLeft: i ? gap : 0, borderRadius: Math.round(coverWidth / 16), border: `1px solid ${frame.look.edge}` }}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </Body>
+  );
+}
+
 /** The covers that loaded, in order, up to a count. A few extra are tried for the ones that won't. */
 async function loadCovers(urls: string[], count: number): Promise<string[]> {
   const tried = await Promise.all(urls.slice(0, count + 4).map((u) => loadCover(u)));
@@ -367,13 +656,19 @@ async function loadCovers(urls: string[], count: number): Promise<string[]> {
 }
 
 /** The picture as a PNG response. */
-export async function renderShareCard(input: ShareCardInput, shape: QuoteCardShape, theme: QuoteCardTheme): Promise<ImageResponse> {
+export async function renderShareCard(input: ShareCardInput, shape: QuoteCardShape, theme: QuoteCardTheme, plate: Bookplate | null = null): Promise<ImageResponse> {
   const size = QUOTE_CARD_SIZES[shape];
   const frame: Frame = { look: CARD_LOOKS[theme], tall: shape === "tall", width: size.width };
   const art =
     input.kind === "year"
       ? loadCovers(input.data.covers, YEAR_COVERS[shape])
-      : input.kind === "finished" || input.kind === "club_pick"
+      : input.kind === "library_card"
+        ? loadCovers(input.data.covers, LIBRARY_CARD_COVERS)
+      : input.kind === "month"
+        ? input.covers
+          ? loadCovers(input.data.covers, WRAP_COVERS[shape])
+          : Promise.resolve([] as string[])
+        : input.kind === "finished" || input.kind === "club_pick"
         ? loadCover(input.data.coverUrl)
         : Promise.resolve(null);
   const [fonts, loaded] = await Promise.all([cardFonts(), art]);
@@ -386,6 +681,12 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       <ClubPick frame={frame} data={input.data} cover={cover} />
     ) : input.kind === "streak" ? (
       <Streak frame={frame} data={input.data} />
+    ) : input.kind === "portrait" ? (
+      <Portrait frame={frame} data={input.data} />
+    ) : input.kind === "library_card" ? (
+      <LibraryCard frame={frame} data={input.data} named={input.named} covers={Array.isArray(loaded) ? loaded : []} plate={plate} />
+    ) : input.kind === "month" ? (
+      <Month frame={frame} data={input.data} show={input.show} covers={Array.isArray(loaded) ? loaded : []} />
     ) : (
       <Year frame={frame} data={input.data} covers={Array.isArray(loaded) ? loaded : []} />
     );
@@ -412,7 +713,12 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
       >
         {body}
         <div style={{ display: "flex", justifyContent: frame.tall ? "center" : "flex-end" }}>
-          <CardBrand look={frame.look} size={frame.tall ? 34 : 28} />
+          {input.kind === "library_card" ? (
+            // The bookplate sits at the card's head, so the foot carries only the address: the reader's page, or the site.
+            <CardBrand look={frame.look} size={frame.tall ? 34 : 28} address={libraryCardAddress(input.data, input.named)} />
+          ) : (
+            <CardBrand look={frame.look} size={frame.tall ? 34 : 28} plate={plate} />
+          )}
         </div>
       </div>
     ),

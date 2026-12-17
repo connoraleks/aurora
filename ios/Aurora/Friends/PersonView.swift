@@ -42,6 +42,12 @@ struct PersonView: View {
     @State private var space = ProfileSpace.empty
     @State private var filterProfanity = true
     @State private var customizing = false
+    /// The reader portrait as a picture to share.
+    @State private var picture: ShareCard.Request?
+    /// Your library card (your own profile).
+    @State private var showsLibraryCard = false
+    /// The box each share pill's icon sits in; taller than either symbol, and grows with the text.
+    @ScaledMetric(relativeTo: .body) private var shareIconBox: CGFloat = 24
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
     private static let bookcaseAnchor = "profile-bookcase"
@@ -125,6 +131,10 @@ struct PersonView: View {
             // reloads for the rest (the save's auroraProfileChanged does that).
             CustomizePageSheet(api: api) { saved in space.theme = saved.theme }
         }
+        .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
+        .sheet(isPresented: $showsLibraryCard) {
+            if let page { LibraryCardSheet(api: api, username: page.person.username) }
+        }
         .sheet(isPresented: $reporting) {
             if let page { ReportSheet(api: api, subject: .user, subjectId: page.person.id, title: "Report \(page.person.displayName)") }
         }
@@ -194,8 +204,18 @@ struct PersonView: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                         : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
                     header {
-                        AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
-                            .frame(width: 76, height: 76)
+                        // A bookplate stands in for a missing photo, and sits beside one.
+                        HStack(spacing: 10) {
+                            if page.person.avatarUrl != nil || page.bookplate == nil {
+                                AvatarImage(url: page.person.avatarUrl, name: page.person.displayName)
+                                    .frame(width: 76, height: 76)
+                            }
+                            if let plate = page.bookplate {
+                                let side: CGFloat = page.person.avatarUrl == nil ? 76 : 56
+                                BookplateView(plate: plate, owner: page.person.displayName)
+                                    .frame(width: side, height: side)
+                            }
+                        }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(page.person.displayName).font(space.theme.font.font(30)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
                             Text("@\(page.person.username)").font(.subheadline).foregroundStyle(Theme.inkFaint)
@@ -222,13 +242,12 @@ struct PersonView: View {
                     }
                 }
                 if !page.isMe { friendActions(page) }
-                if page.isMe && !showsShareButton {
-                    // The You tab keeps its toolbar to the bell, the gear and the page's own two
-                    // buttons, so sharing sits on the page, as on the website's profile.
-                    ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                        Label("Share my profile", systemImage: "square.and.arrow.up")
+                if page.isMe {
+                    // Side by side where they fit (a wide screen), one under the other on a phone.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { ownerShareButtons(page) }
+                        VStack(alignment: .leading, spacing: 10) { ownerShareButtons(page) }
                     }
-                    .buttonStyle(.pillSecondary)
                 }
 
                 ForEach(columns.leading) { panelView($0, page, firstName: firstName) }
@@ -237,6 +256,35 @@ struct PersonView: View {
             VStack(alignment: .leading, spacing: 20) {
                 ForEach(columns.trailing) { panelView($0, page, firstName: firstName) }
             }
+        }
+    }
+
+    /// Sharing your own page: its link and its library card.
+    @ViewBuilder private func ownerShareButtons(_ page: PersonPage) -> some View {
+        if !showsShareButton {
+            // The You tab keeps its toolbar to the bell, the gear and the page's own two
+            // buttons, so sharing sits on the page, as on the website's profile.
+            ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
+                shareLabel("Share my profile", "square.and.arrow.up")
+            }
+            .buttonStyle(.pillSecondary)
+        }
+        if preview == nil {
+            Button { showsLibraryCard = true } label: {
+                shareLabel("Library card", "person.text.rectangle")
+            }
+            .buttonStyle(.pillSecondary)
+        }
+    }
+
+    /// A share pill's label with its icon in a box of one size, so two pills with different
+    /// symbols come out the same height and their edges line up side by side.
+    private func shareLabel(_ title: String, _ symbol: String) -> some View {
+        // Not a Label: that lines the words up with each symbol's own baseline, which sits at a
+        // different height for each symbol, so the words ended up at two heights.
+        HStack(alignment: .center, spacing: 6) {
+            Image(systemName: symbol).frame(width: shareIconBox, height: shareIconBox).accessibilityHidden(true)
+            Text(title)
         }
     }
 
@@ -261,6 +309,10 @@ struct PersonView: View {
             PromptsPanelView(prompts: space.prompts, theme: space.theme, filterProfanity: filterProfanity)
         case .reading:
             if page.summary != nil || page.goal != nil { readingPanel(page) }
+        case .portrait:
+            if let portrait = page.portrait {
+                ReaderPortraitView(portrait: portrait, isMe: page.isMe, theme: space.theme) { picture = ShareCard.Request(.portrait) }
+            }
         case .achievements:
             if !achievements.isEmpty {
                 TrophyCaseView(api: api, entries: achievements, isMe: page.isMe, firstName: firstName) {
@@ -326,13 +378,17 @@ struct PersonView: View {
                     ZStack {
                         Circle().stroke(Theme.surfaceSunken, lineWidth: 6)
                         Circle()
-                            .trim(from: 0, to: min(1, Double(goal.finished) / Double(max(1, goal.books))))
+                            .trim(from: 0, to: goal.fraction)
                             .stroke(space.theme.recolors ? AnyShapeStyle(space.theme.tint) : AnyShapeStyle(Theme.brandAurora), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))
-                        Text("\(goal.finished)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+                        // A count of books fits the ring; pages and hours show how far along they are.
+                        Text(goal.ringText).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .padding(.horizontal, 8)
                     }
                     .frame(width: 52, height: 52)
-                    Text("\(goal.finished) of \(goal.books) books toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
+                    Text("\(goal.countText) toward \(page.isMe ? "your" : "their") \(String(goal.year)) goal")
                         .font(.subheadline)
                         .foregroundStyle(Theme.ink)
                 }
@@ -441,9 +497,13 @@ struct PersonView: View {
                                      stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
                                      stackDestination: { ref in
                                          let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
-                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption))
+                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
+                                                                         shelfLook: page.bookcase.look))
                                      },
-                                     folded: foldedSections(page, shelf: chosen))
+                                     folded: foldedSections(page, shelf: chosen),
+                                     shelfLook: page.bookcase.look,
+                                     // Keepsakes stand in the whole bookcase, not in one shelf or one kind.
+                                     keepsakes: chosen == nil && kind == nil)
             }
         }
     }

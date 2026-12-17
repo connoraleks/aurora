@@ -339,9 +339,34 @@ struct GuestbookNote: Decodable, Identifiable, Hashable {
     let body: String
     let createdAt: String
     let author: Person?
+    /// The author's bookplate, when they made one (it signs their notes).
+    var authorBookplate: Bookplate?
+
     enum CodingKeys: String, CodingKey {
         case id, body, author
         case createdAt = "created_at"
+    }
+
+    private enum AuthorKeys: String, CodingKey { case bookplate }
+
+    init(id: UUID, body: String, createdAt: String, author: Person?, authorBookplate: Bookplate? = nil) {
+        self.id = id
+        self.body = body
+        self.createdAt = createdAt
+        self.author = author
+        self.authorBookplate = authorBookplate
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        body = try c.decode(String.self, forKey: .body)
+        createdAt = try c.decode(String.self, forKey: .createdAt)
+        author = try c.decodeIfPresent(Person.self, forKey: .author)
+        // Rides on the author's row; absent before the bookplate migration, or one this app can't draw.
+        let nested = try? c.nestedContainer(keyedBy: AuthorKeys.self, forKey: .author)
+        let plate = try? nested?.decodeIfPresent(Lossy<Bookplate>.self, forKey: .bookplate)
+        authorBookplate = plate?.value
     }
 }
 
@@ -367,6 +392,18 @@ struct MyPageSettings: Equatable {
     /// The shelf entry (your copy of the book) whose review is featured.
     var featuredReviewId: UUID?
     var featuredShelfId: UUID?
+    /// False until the bookplate migration is live: the editor leaves that section out.
+    var bookplateReady = false
+    /// Lives on your profile; saved with the page. Nil while you have none.
+    var bookplate: Bookplate?
+    /// Your name, for the initials a new bookplate starts with.
+    var displayName = ""
+    /// False until the shelf look migration is live: the editor leaves that section out.
+    var shelfLookReady = false
+    /// Your shelf style and the keepsakes set out; saved with the page.
+    var shelfLook = ShelfLook()
+    /// The keepsakes your stamps have earned.
+    var keepsakesEarned: [Keepsake] = []
 }
 
 extension Array {

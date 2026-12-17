@@ -56,6 +56,9 @@ final class ProgressSyncer {
         let percent = book.percent
         let chapter = book.chapter
         let page = Self.page(book)
+        // The last page of a book that wasn't at its end before: the finish moment plays once
+        // the reader closes. Not for comics (a run of issues would stamp at every one).
+        let finishes = percent >= 100 && (book.lastSyncedPercent ?? 0) < 100 && !book.isComic
         inFlight = true
         Task {
             defer { inFlight = false }
@@ -66,6 +69,7 @@ final class ProgressSyncer {
                     $0.lastSyncedPercent = percent
                     $0.lastSyncedAt = Date()
                 }
+                if finishes { FinishMoment.shared.reachedEndInReader() }
             } catch {
                 lastError = error
             }

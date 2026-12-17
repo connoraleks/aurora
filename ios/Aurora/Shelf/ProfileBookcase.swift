@@ -15,6 +15,9 @@ struct ProfileBookcase: Equatable {
     var showDates = true
     /// Pin keys of the groups shown first, in this order ("series-dune", "author-…", "shelf-<id>").
     var pinned: [String] = []
+    /// The shelf style the bookcase stands on and the keepsakes set out (ShelfLook). It comes
+    /// in the same profile_bookcase() row, and is saved from Customize your page, not from here.
+    var look = ShelfLook()
 
     /// As many groups as fit comfortably at the top of a profile (the database allows a few more).
     static let maxPinned = 12
@@ -97,7 +100,8 @@ extension ProfileBookcase: Decodable {
             arrange: (try? c.decode(String.self, forKey: .arrange)).flatMap(ArrangeBy.init(rawValue:)) ?? .status,
             stackSeries: (try? c.decode(Bool.self, forKey: .stackSeries)) ?? false,
             showDates: (try? c.decode(Bool.self, forKey: .showDates)) ?? true,
-            pinned: Self.cleanPins((try? c.decode([String].self, forKey: .pinned)) ?? [])
+            pinned: Self.cleanPins((try? c.decode([String].self, forKey: .pinned)) ?? []),
+            look: (try? ShelfLook(from: decoder)) ?? ShelfLook()
         )
     }
 }

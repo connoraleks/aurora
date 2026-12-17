@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { DAILY_GOAL_MAX, DAILY_GOAL_MIN } from "@/domain/rings";
+import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, WEEK_DAYS_MAX, WEEK_DAYS_MIN } from "@/domain/rings";
+import { GOAL_LIMITS, type GoalUnit } from "@/domain/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 export interface GoalState {
@@ -12,32 +13,56 @@ export interface GoalState {
 
 const goalSchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100),
-  books: z.union([
-    z.literal(""),
-    z.coerce.number().int().min(1, "Aim for at least one book.").max(1000, "That's a lot of books. Try under 1,000."),
-  ]),
+  unit: z.enum(["books", "pages", "hours"]).default("books"),
+  target: z.union([z.literal(""), z.coerce.number().int("Use a whole number.")]),
 });
 
-/** Set, change or (with an empty target) clear the reader's goal for a year. */
+const AT_LEAST: Record<GoalUnit, string> = {
+  books: "Aim for at least one book.",
+  pages: "Aim for at least one page.",
+  hours: "Aim for at least one hour.",
+};
+const TOO_MANY: Record<GoalUnit, string> = {
+  books: "That's a lot of books. Try under 1,000.",
+  pages: "That's a lot of pages. Try 500,000 or fewer.",
+  hours: "That's a lot of hours. Try 5,000 or fewer.",
+};
+
+/** Set, change or (with an empty target) clear the reader's goal for a year, in books, pages or hours. */
 export async function setGoalAction(_prev: GoalState, form: FormData): Promise<GoalState> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in again to set a goal." };
-  const parsed = goalSchema.safeParse({ year: form.get("year"), books: form.get("books") ?? "" });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a number of books." };
+  const parsed = goalSchema.safeParse({
+    year: form.get("year"),
+    unit: form.get("unit") ?? undefined,
+    // Forms from before goals had units call the field "books".
+    target: form.get("target") ?? form.get("books") ?? "",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a number." };
+  const { year, unit, target } = parsed.data;
+  if (target !== "" && target < 1) return { error: AT_LEAST[unit] };
+  if (target !== "" && target > GOAL_LIMITS[unit].max) return { error: TOO_MANY[unit] };
 
   const supabase = await createClient();
-  const { year, books } = parsed.data;
-  const { error } =
-    books === ""
-      ? await supabase.from("reading_goals").delete().eq("user_id", viewer.id).eq("year", year)
-      : await supabase
-          .from("reading_goals")
-          .upsert({ user_id: viewer.id, year, books }, { onConflict: "user_id,year" });
+  let { error } = await supabase.rpc("set_reading_goal", { p_year: year, p_unit: unit, p_target: target === "" ? null : target });
+  if (error && isMissingFunction(error) && (unit === "books" || target === "")) {
+    // Before the own-goals migration is deployed: the books goal, written as it used to be.
+    ({ error } =
+      target === ""
+        ? await supabase.from("reading_goals").delete().eq("user_id", viewer.id).eq("year", year)
+        : await supabase.from("reading_goals").upsert({ user_id: viewer.id, year, books: target }, { onConflict: "user_id,year" }));
+  }
   if (error) return { error: "Couldn't save your goal. Try again." };
 
   revalidatePath("/home");
   revalidatePath("/stats");
+  revalidatePath("/settings");
   return { ok: true };
+}
+
+/** PostgREST's "no such function" (the migration that adds it isn't deployed yet). */
+function isMissingFunction(error: { code?: string }) {
+  return error.code === "PGRST202" || error.code === "42883";
 }
 
 const dailyGoalSchema = z.coerce
@@ -45,18 +70,27 @@ const dailyGoalSchema = z.coerce
   .int("Use a whole number of pages.")
   .min(DAILY_GOAL_MIN, "Aim for at least a page a day.")
   .max(DAILY_GOAL_MAX, `Keep it under ${DAILY_GOAL_MAX} pages a day.`);
+const weekDaysSchema = z.coerce
+  .number()
+  .int("Pick a number of days from 1 to 7.")
+  .min(WEEK_DAYS_MIN, "Pick a number of days from 1 to 7.")
+  .max(WEEK_DAYS_MAX, "Pick a number of days from 1 to 7.");
 
-/** Change the daily target the Today ring fills toward. */
+/** Change what the rings fill toward: pages a day, and (when sent) reading days a week. */
 export async function setDailyGoalAction(_prev: GoalState, form: FormData): Promise<GoalState> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in again to change your daily goal." };
   const parsed = dailyGoalSchema.safeParse(form.get("pages"));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a number of pages." };
+  const days = form.get("days") === null ? null : weekDaysSchema.safeParse(form.get("days"));
+  if (days && !days.success) return { error: days.error.issues[0]?.message ?? "Pick a number of days from 1 to 7." };
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("user_settings")
-    .upsert({ user_id: viewer.id, daily_goal_pages: parsed.data }, { onConflict: "user_id" });
+  const save = (values: Record<string, number>) =>
+    supabase.from("user_settings").upsert({ user_id: viewer.id, ...values }, { onConflict: "user_id" });
+  let { error } = await save({ daily_goal_pages: parsed.data, ...(days ? { week_days_goal: days.data } : {}) });
+  // Before the own-goals migration is deployed there is no week column: save the pages alone.
+  if (error && days && (error.code === "PGRST204" || error.code === "42703")) ({ error } = await save({ daily_goal_pages: parsed.data }));
   if (error) return { error: "Couldn't save your daily goal. Try again." };
 
   revalidatePath("/home");

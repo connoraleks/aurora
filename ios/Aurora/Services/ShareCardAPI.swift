@@ -7,6 +7,11 @@ extension AuroraAPI {
     func shareCard(_ request: ShareCard.Request, shape: QuoteCard.Shape, look: QuoteCard.Look) async throws -> Data {
         var body: [String: Any] = request.payload
         if case .year(let year) = request.moment { body["year"] = year }
+        if case .month(_, _, let show, let covers) = request.moment {
+            body["show"] = show.map(\.rawValue)
+            body["covers"] = covers
+        }
+        if case .libraryCard(_, let named) = request.moment { body["named"] = named }
         body["shape"] = shape.rawValue
         body["theme"] = look.rawValue
         let token = try await client.auth.session.accessToken
@@ -28,5 +33,16 @@ extension AuroraAPI {
             throw SocialError.message(message ?? "The picture couldn't be drawn. Try again.")
         }
         return data
+    }
+}
+
+extension AuroraAPI {
+    /// The months a monthly wrap can be made for (this month and the eleven before it, newest
+    /// first, empty months left out), each with what its numbers would say. Days are counted
+    /// in the device's time zone.
+    func monthWraps() async throws -> [MonthWrap.Month] {
+        struct Reply: Decodable { let months: [MonthWrap.Month] }
+        let data = try await webRequest("api/v1/month-wrap", query: [URLQueryItem(name: "tz", value: TimeZone.current.identifier)])
+        return try JSONDecoder().decode(Reply.self, from: data).months
     }
 }

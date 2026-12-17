@@ -26,6 +26,9 @@ final class DeepLinks {
         case discover
         /// Library's Import books sheet, and Library's book search ("What's new" buttons).
         case importBooks, findBook
+        /// In-app only: Library, showing the books that carry one of your tags (a tag tapped
+        /// on a book's page).
+        case libraryTag(String)
         /// A club invite (bookworms.live/join/CODE): Social's Clubs half opens the join sheet with the code.
         case join(String)
         /// A club screen: the app switches to the Social tab and ClubsView pushes it there, so the
@@ -77,8 +80,9 @@ final class DeepLinks {
         return .join(code)
     }
 
-    /// bookworms.live/join/CODE, bookworms.live/books/<id>, and a club's reading goal:
-    /// bookworms.live/goal (the App Store event's link) and bookworms.live/clubs/<id>/goal.
+    /// bookworms.live/join/CODE, bookworms.live/books/<id>, someone's page
+    /// (bookworms.live/people/<username>, the address on a library card), and a club's reading
+    /// goal: bookworms.live/goal (the App Store event's link) and bookworms.live/clubs/<id>/goal.
     nonisolated static func webRoute(for url: URL) -> Route? {
         let parts = url.pathComponents.filter { $0 != "/" }
         if parts == ["goal"] { return .club(.goals) }
@@ -93,6 +97,11 @@ final class DeepLinks {
             return code.isEmpty ? nil : .join(code)
         case "books":
             return UUID(uuidString: parts[1]).map(Route.book)
+        case "people":
+            // A username as the website makes them: 3 to 24 of a-z, 0-9 and _.
+            let name = parts[1]
+            let allowed = name.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "_") }
+            return parts.count == 2 && allowed && (3 ... 24).contains(name.count) ? .notification("/people/\(name)") : nil
         default:
             return nil
         }

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isValidTimeZone } from "@/domain/meetings";
+import { WRAP_STATS, isWrapMonth, pickWrapStats, wrapMonthTitle } from "@/domain/month-wrap";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
 import { SHARE_CARD_EMPTY, shareCardFileName } from "@/domain/share-card";
-import { loadClubPickCard, loadFinishedCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
+import { loadCardBookplate, loadClubPickCard, loadFinishedCard, loadLibraryCard, loadMonthCard, loadPortraitCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
 import { renderShareCard, type ShareCardInput } from "@/lib/share-card";
 import { authenticateRequest } from "@/lib/supabase/request";
 
@@ -16,6 +17,16 @@ const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("streak"), tz: z.string().max(64).default("UTC"), ...Look }),
   z.object({ kind: z.literal("club_pick"), clubBookId: z.uuid(), ...Look }),
   z.object({ kind: z.literal("year"), year: z.number().int().min(1900).max(2200), ...Look }),
+  z.object({
+    kind: z.literal("month"),
+    month: z.string().refine(isWrapMonth),
+    tz: z.string().max(64).default("UTC"),
+    show: z.array(z.enum(WRAP_STATS)).max(WRAP_STATS.length).default([]),
+    covers: z.boolean().default(true),
+    ...Look,
+  }),
+  z.object({ kind: z.literal("portrait"), tz: z.string().max(64).default("UTC"), ...Look }),
+  z.object({ kind: z.literal("library_card"), tz: z.string().max(64).default("UTC"), named: z.boolean().default(true), ...Look }),
 ]);
 
 /**
@@ -24,11 +35,21 @@ const Body = z.discriminatedUnion("kind", [
  *   { kind: "streak", tz }            your current reading streak (days start in `tz`)
  *   { kind: "club_pick", clubBookId } a club's current or next book (members only, by RLS)
  *   { kind: "year", year }            the books you finished that year, imports included
+ *   { kind: "month", month, tz, show, covers }
+ *                                     the monthly wrap for "YYYY-MM": `show` picks up to four of its
+ *                                     numbers (books, pages, hours, days, streak, best_day, top_rated;
+ *                                     none means the first few it has), `covers` adds the month's covers
+ *   { kind: "portrait", tz }          your reader portrait, as your profile shows it
+ *   { kind: "library_card", tz, named }
+ *                                     your library card: bookplate, Top 8, your portrait's headline and,
+ *                                     unless `named` is false, your name, handle and page address
  * plus shape ("square" | "tall") and theme ("night" | "paper").
  *
  * A reading moment drawn as a picture to share, for the website and the iPhone app. The
- * numbers come from the reader's own data, read under RLS; nothing is stored. 422 with a
- * message when there's nothing to draw (a book not finished, no streak, an empty year).
+ * numbers come from the reader's own data, read under RLS; nothing is stored. The reader's
+ * bookplate, when they made one, is stamped beside the address on their own moments. 422 with a
+ * message when there's nothing to draw (a book not finished, no streak, an empty year or month, a
+ * portrait before three books).
  */
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);
@@ -36,10 +57,13 @@ export async function POST(request: Request) {
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const input = parsed.data;
-  if (input.kind === "streak" && !isValidTimeZone(input.tz)) return NextResponse.json({ error: "invalid_time_zone" }, { status: 400 });
+  if ((input.kind === "streak" || input.kind === "portrait" || input.kind === "library_card" || input.kind === "month") && !isValidTimeZone(input.tz)) return NextResponse.json({ error: "invalid_time_zone" }, { status: 400 });
 
   let card: ShareCardInput | null = null;
   let fileName = "";
+  // Your bookplate stamps your own moments. A club's pick is the club's picture, so it carries
+  // the club's emblem instead, when the club has one.
+  const plate = input.kind === "club_pick" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
   try {
     if (input.kind === "finished") {
       const data = await loadFinishedCard(auth.supabase, auth.userId, input.bookId);
@@ -53,6 +77,18 @@ export async function POST(request: Request) {
       const data = await loadClubPickCard(auth.supabase, input.clubBookId);
       card = data && { kind: "club_pick", data };
       fileName = shareCardFileName("club_pick", data?.clubName);
+    } else if (input.kind === "month") {
+      const data = await loadMonthCard(auth.supabase, auth.userId, input.month, input.tz);
+      card = data && { kind: "month", data, show: pickWrapStats(data, input.show), covers: input.covers };
+      fileName = shareCardFileName("month", wrapMonthTitle(input.month));
+    } else if (input.kind === "portrait") {
+      const data = await loadPortraitCard(auth.supabase, auth.userId, input.tz);
+      card = data && { kind: "portrait", data };
+      fileName = shareCardFileName("portrait");
+    } else if (input.kind === "library_card") {
+      const data = await loadLibraryCard(auth.supabase, auth.userId, input.tz);
+      card = data && { kind: "library_card", data, named: input.named };
+      fileName = shareCardFileName("library_card");
     } else {
       const data = await loadYearCard(auth.supabase, auth.userId, input.year);
       card = data && { kind: "year", data };
@@ -64,7 +100,8 @@ export async function POST(request: Request) {
   if (!card) return NextResponse.json({ error: "empty", message: SHARE_CARD_EMPTY[input.kind] }, { status: 422 });
 
   try {
-    const image = await renderShareCard(card, input.shape, input.theme);
+    const stamp = card.kind === "club_pick" ? (card.data.look?.emblem ?? null) : await plate;
+    const image = await renderShareCard(card, input.shape, input.theme, stamp);
     // Read it through, so a drawing failure is answered here instead of as a broken picture.
     const png = await image.arrayBuffer();
     return new Response(png, {

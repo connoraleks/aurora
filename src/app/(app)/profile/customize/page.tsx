@@ -14,9 +14,9 @@ export default async function CustomizePage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader
         title="Customize your page"
-        description="Make your profile yours: a status line, a theme, your Top 8 and favorites, a featured review and shelf, all in the order you choose."
+        description="Make your profile yours: a status line, a bookplate, a theme, your Top 8 and favorites, a featured review and shelf, all in the order you choose."
       />
-      <PageEditor page={page} username={me.username} genres={me.favorite_genres ?? []} />
+      <PageEditor page={page} username={me.username} name={me.display_name} genres={me.favorite_genres ?? []} />
     </div>
   );
 }

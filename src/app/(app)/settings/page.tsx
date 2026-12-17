@@ -10,7 +10,9 @@ import { notifyPrefs } from "@/domain/notifications";
 import { APP_STORE_URL, DATA_CREDITS, SUPPORT_EMAIL } from "@/domain/site";
 import { countOperatorOpenReports, getMyProfile, getMySettings, isOperator } from "@/lib/data";
 import { getLeagueJoined } from "@/lib/competition";
+import { loadFinishMoment } from "@/lib/finish-moment";
 import { getNotifySettings } from "@/lib/notifications";
+import { loadYearGoal } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { usageStatsAppId } from "@/lib/usage-stats";
 import { DeleteAccount } from "./delete-account";
@@ -47,10 +49,11 @@ export default async function SettingsPage() {
 
   const year = new Date().getFullYear();
   const supabase = await createClient();
-  const [{ data: goal }, { data: auth }] = await Promise.all([
-    supabase.from("reading_goals").select("books").eq("user_id", viewer.id).eq("year", year).maybeSingle(),
+  const [{ data: goal }, { data: auth }, finishMoment] = await Promise.all([
+    loadYearGoal(supabase, viewer.id, year, "UTC", () => 0).then((data) => ({ data })),
     // Fresh from the auth server: the token's copy of the metadata lags a password change.
     supabase.auth.getUser(),
+    loadFinishMoment(supabase, viewer.id),
   ]);
 
   return (
@@ -86,7 +89,7 @@ export default async function SettingsPage() {
           <CardTitle>Appearance</CardTitle>
         </CardHeader>
         <CardBody>
-          <AppearanceSettings initial={settings} />
+          <AppearanceSettings initial={settings} finishMoment={finishMoment} />
         </CardBody>
       </Card>
 
@@ -98,7 +101,7 @@ export default async function SettingsPage() {
           <ReadingSettings initial={settings} filterProfanity={profile.filter_profanity} />
           <div className="flex flex-col gap-2 border-t border-line pt-5">
             <h3 className="text-sm font-medium text-ink">{year} reading goal</h3>
-            <GoalForm year={year} current={(goal?.books as number | undefined) ?? null} />
+            <GoalForm year={year} current={goal ? { unit: goal.unit, target: goal.target } : null} />
           </div>
         </CardBody>
       </Card>

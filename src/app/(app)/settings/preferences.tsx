@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
+import { FinishMomentPlayer } from "@/components/finish-moment";
 import { setTheme as applyTheme } from "@/components/theme-toggle";
+import { FINISH_MOMENTS, FINISH_MOMENT_HINTS, FINISH_MOMENT_LABELS, FINISH_MOMENT_SCOPE, stampDate, type FinishMoment } from "@/domain/finish-moment";
 import {
   BACKDROP_STYLES,
   FORMATS,
@@ -17,7 +19,7 @@ import {
 } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import { saveLeagueJoinedAction } from "../friends/league/actions";
-import { saveProfanityFilterAction, saveSettingsAction } from "./actions";
+import { saveFinishMomentAction, saveProfanityFilterAction, saveSettingsAction } from "./actions";
 
 /** Settings save as you change them; this shows "Saving…/Saved/error" next to the section. */
 function useAutoSave(initial: UserSettings) {
@@ -93,7 +95,56 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
   );
 }
 
-export function AppearanceSettings({ initial }: { initial: UserSettings }) {
+/** Today in this browser, as YYYY-MM-DD: the day a stamp would carry if you finished a book now. */
+function localDay(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * "When you finish a book": a stamp, confetti or nothing. Picking one saves it and plays it
+ * once, so you see what you chose; "See it again" replays it.
+ */
+function FinishMomentSetting({ initial }: { initial: FinishMoment }) {
+  const [value, setValue] = useState(initial);
+  const [play, setPlay] = useState<{ key: number; date: string } | null>(null);
+  const [status, setStatus] = useState<"idle" | "saved" | string>("idle");
+  const [pending, startTransition] = useTransition();
+  const show = () => setPlay((p) => ({ key: (p?.key ?? 0) + 1, date: stampDate(localDay()) }));
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Choice
+        label="When you finish a book"
+        value={value}
+        options={FINISH_MOMENTS}
+        labels={FINISH_MOMENT_LABELS}
+        onChange={(next) => {
+          setValue(next);
+          if (next !== "none") show();
+          startTransition(async () => {
+            const result = await saveFinishMomentAction(next);
+            setStatus(result.error ?? "saved");
+          });
+        }}
+        hint={`${FINISH_MOMENT_HINTS[value]} ${FINISH_MOMENT_SCOPE}`}
+      />
+      <div className="flex min-h-11 items-center gap-3">
+        {value !== "none" && (
+          <button type="button" onClick={show} className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink">
+            See it again
+          </button>
+        )}
+        <p aria-live="polite" className={cn("text-sm", status !== "idle" && status !== "saved" ? "text-danger" : "text-ink-faint")}>
+          {pending ? "Saving…" : status === "saved" ? "Saved" : status === "idle" ? "" : status}
+        </p>
+      </div>
+      <FinishMomentPlayer play={play} style={value} date={play?.date ?? ""} />
+    </div>
+  );
+}
+
+export function AppearanceSettings({ initial, finishMoment }: { initial: UserSettings; finishMoment: FinishMoment }) {
   const { values, update, indicator } = useAutoSave(initial);
   const [intensity, setIntensity] = useState(initial.backdrop_intensity);
 
@@ -166,6 +217,7 @@ export function AppearanceSettings({ initial }: { initial: UserSettings }) {
         }}
         hint={ICON_SIZE_HINT}
       />
+      <FinishMomentSetting initial={finishMoment} />
       {indicator}
     </div>
   );

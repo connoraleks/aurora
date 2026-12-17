@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// The yearly book goal as a ring, with the streak underneath.
+/// The yearly goal (books, pages or hours) as a ring, with the streak underneath.
 struct ReadingGoalWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ReadingGoal", provider: SnapshotProvider()) { entry in
@@ -9,7 +9,7 @@ struct ReadingGoalWidget: Widget {
                 .containerBackground(for: .widget) { NightBackground() }
         }
         .configurationDisplayName("Reading goal")
-        .description("Books finished this year against your goal, plus your streak.")
+        .description("How far along this year's goal you are, plus your streak.")
         .supportedFamilies([.systemSmall, .accessoryCircular])
     }
 }
@@ -34,9 +34,11 @@ struct ReadingGoalView: View {
             Gauge(value: Double(min(goal.finished, goal.target)), in: 0 ... Double(goal.target)) {
                 Image(systemName: "book.fill")
             } currentValueLabel: {
-                Text("\(goal.finished)")
+                Text(goal.headline)
             }
             .gaugeStyle(.accessoryCircularCapacity)
+            .accessibilityLabel("Reading goal")
+            .accessibilityValue(goal.spoken)
         } else {
             ZStack {
                 AccessoryWidgetBackground()
@@ -59,9 +61,14 @@ struct ReadingGoalView: View {
                         .rotationEffect(.degrees(-90))
                         .widgetAccentable()
                     VStack(spacing: 0) {
-                        Text("\(goal.finished)").font(WidgetTheme.display(26))
-                        Text("of \(goal.target)").font(.system(size: 10)).foregroundStyle(WidgetTheme.inkMuted)
+                        Text(goal.headline).font(WidgetTheme.display(goal.countsBooks ? 26 : 22))
+                        Text(goal.ofTarget).font(.system(size: 10)).foregroundStyle(WidgetTheme.inkMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
+                    .padding(.horizontal, 12)
+                    .accessibilityElement()
+                    .accessibilityLabel(goal.spoken)
                 }
                 .frame(width: 86, height: 86)
                 footer(goal)

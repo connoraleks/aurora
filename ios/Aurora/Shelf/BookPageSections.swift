@@ -108,6 +108,9 @@ struct BookPageHero: View {
     var onCover: (() -> Void)?
     var onRating: () -> Void = {}
     var onPeople: () -> Void = {}
+    /// Your own tags on your copy, as small ribbons under the facts; one opens the Library on it.
+    var tags: [String] = []
+    var onTag: (String) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// At accessibility sizes the cover goes above the text, which then gets the full width
@@ -135,6 +138,7 @@ struct BookPageHero: View {
                 if let meta {
                     Text(meta).font(.footnote).foregroundStyle(Theme.inkFaint)
                 }
+                BookTagRibbons(tags: tags, open: onTag)
                 signals
             }
             .frame(maxWidth: .infinity, alignment: .leading)

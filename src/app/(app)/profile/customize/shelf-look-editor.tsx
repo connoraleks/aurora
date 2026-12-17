@@ -1,0 +1,121 @@
+"use client";
+
+import { useState } from "react";
+import { KeepsakeMark, ShelfSample } from "@/components/shelf-look";
+import {
+  KEEPSAKES,
+  KEEPSAKE_INFO,
+  MAX_KEEPSAKES,
+  SHELF_LABELS,
+  SHELF_STYLES,
+  keepsakeGoal,
+  keepsakeStampName,
+  toggleKeepsake,
+  type Keepsake,
+  type ShelfLook,
+} from "@/domain/shelf-look";
+import { cn } from "@/lib/cn";
+import { Section } from "./editor-parts";
+
+const HINT =
+  "The boards your books stand on, and small keepsakes set out among them. They show on your profile and in your own Library. Each keepsake comes with a stamp.";
+
+/** Three book spines, to show a board with something on it. */
+function Spines() {
+  return (
+    <>
+      <span aria-hidden className="h-9 w-2.5 rounded-[2px] bg-ink-muted" />
+      <span aria-hidden className="h-11 w-3 rounded-[2px] bg-accent" />
+      <span aria-hidden className="h-8 w-2.5 rounded-[2px] bg-ink-faint" />
+    </>
+  );
+}
+
+/** Choose the shelf style and set keepsakes out. `earned` are the keepsakes your stamps came with. */
+export function ShelfLookSection({ value, earned, onChange }: { value: ShelfLook; earned: readonly Keepsake[]; onChange: (next: ShelfLook) => void }) {
+  // Why the last tap did nothing (a keepsake not earned yet, or six already out).
+  const [note, setNote] = useState<string | null>(null);
+  const toggle = (keepsake: Keepsake) => {
+    const result = toggleKeepsake(value.keepsakes, keepsake, !value.keepsakes.includes(keepsake), earned);
+    if ("error" in result) return setNote(result.error);
+    setNote(null);
+    onChange({ ...value, keepsakes: result.keepsakes });
+  };
+  return (
+    <Section id="shelf-look" title="Bookcase look" hint={HINT}>
+      <ShelfSample shelf={value.shelf} className="min-h-24 self-stretch rounded-2xl border border-line px-6 pt-4">
+        <span className="flex items-end gap-1">
+          <Spines />
+        </span>
+        {value.keepsakes.map((k) => (
+          <KeepsakeMark key={k} keepsake={k} className="w-12" />
+        ))}
+      </ShelfSample>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="pb-2 text-sm font-medium text-ink">Shelf style</legend>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {SHELF_STYLES.map((shelf) => (
+            <button
+              key={shelf}
+              type="button"
+              aria-pressed={value.shelf === shelf}
+              onClick={() => onChange({ ...value, shelf })}
+              className={cn(
+                "flex min-h-11 flex-col items-center gap-2 rounded-xl border px-2 pb-2 pt-3 text-xs transition-colors",
+                value.shelf === shelf ? "border-ink bg-surface text-ink" : "border-line text-ink-muted hover:border-line-strong",
+              )}
+            >
+              <ShelfSample shelf={shelf} className="w-full px-2">
+                <Spines />
+              </ShelfSample>
+              {SHELF_LABELS[shelf]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="pb-2 text-sm font-medium text-ink">
+          Keepsakes{" "}
+          <span className="font-normal text-ink-muted">
+            {value.keepsakes.length} of {MAX_KEEPSAKES} set out
+          </span>
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {KEEPSAKES.map((keepsake) => {
+            const has = earned.includes(keepsake);
+            const at = value.keepsakes.indexOf(keepsake);
+            return (
+              <button
+                key={keepsake}
+                type="button"
+                aria-pressed={at >= 0}
+                onClick={() => toggle(keepsake)}
+                className={cn(
+                  "relative flex min-h-11 flex-col items-center gap-1 rounded-xl border px-2 pb-2 pt-1 text-center transition-colors",
+                  at >= 0 ? "border-ink bg-surface" : "border-line hover:border-line-strong",
+                )}
+              >
+                <KeepsakeMark keepsake={keepsake} className={cn("w-14", !has && "opacity-35 grayscale")} />
+                <span className="text-sm font-medium text-ink">{KEEPSAKE_INFO[keepsake].name}</span>
+                <span className="text-xs text-ink-muted">{has ? `${keepsakeStampName(keepsake)} stamp` : `Not yet: ${keepsakeGoal(keepsake).toLowerCase()}`}</span>
+                {at >= 0 && (
+                  <>
+                    <span aria-hidden className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-xs font-semibold text-bg">
+                      {at + 1}
+                    </span>
+                    <span className="sr-only">Number {at + 1} on the shelf</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-sm text-ink-muted" role="status">
+          {note ?? "Tap a keepsake to set it out, and again to put it away. One stands at the end of each section of your bookcase, in the order you tap them."}
+        </p>
+      </fieldset>
+    </Section>
+  );
+}

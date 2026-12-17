@@ -34,7 +34,7 @@ struct SettingsView: View {
     @State private var profile: EditableProfile?
     @State private var savedProfile: EditableProfile?
     @State private var settings = AccountSettings.defaults
-    @State private var goal: Int?
+    @State private var goal: YearGoalChoice?
     /// The weekly friend league is opt in; nil until it has loaded.
     @State private var leagueJoined: Bool?
     @State private var loadError: String?
@@ -70,6 +70,7 @@ struct SettingsView: View {
                 }
                 if profile != nil { profileSection }
                 appearanceSection
+                FinishMomentSection(api: api)
                 readingSection
                 NotificationSettingsSection(api: api)
                 privacySection.id(Self.privacyAnchor)
@@ -120,6 +121,8 @@ struct SettingsView: View {
             if profile != nil, profile != savedProfile { saveProfile(thenDismiss: true) } else { dismiss() }
         }
         .followsAppTheme()
+        // "See it again" plays the finish moment over this sheet.
+        .showsFinishMoment(inSheet: true)
     }
 
     private static let privacyAnchor = "privacy"
@@ -206,10 +209,12 @@ struct SettingsView: View {
             Picker("Icon size", selection: setting(\.iconSize)) {
                 ForEach(IconSize.allCases) { Text($0.label).tag($0.rawValue) }
             }
+            // The Home Screen icon: this phone only, so it isn't part of the account.
+            if UIApplication.shared.supportsAlternateIcons { AppIconPickerRow() }
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Saved to your account, so the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo.")
+            Text("Saved to your account, so the website matches. Large icons make the toolbar buttons bigger, and the tab rail on an iPhone Duo. The app icon is for this device only.")
         }
     }
 
@@ -250,7 +255,7 @@ struct SettingsView: View {
             Button {
                 showsGoalEditor = true
             } label: {
-                LabeledContent("\(String(year)) reading goal", value: goal.map { "\($0) books" } ?? "Not set")
+                LabeledContent("\(String(year)) reading goal", value: goal?.text ?? "Not set")
             }
             .foregroundStyle(Theme.ink)
             NavigationLink("Log Audible automatically") { AudibleAutoLogView() }

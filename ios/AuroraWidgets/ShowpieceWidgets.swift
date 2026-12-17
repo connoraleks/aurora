@@ -253,7 +253,8 @@ struct YearShelfView: View {
 
     var body: some View {
         let finished = entry.snapshot?.finished ?? []
-        let goal = entry.snapshot?.goal
+        // The shelf counts books: a pages or hours goal has no number of spines to aim for.
+        let goal = entry.snapshot?.goal.flatMap { $0.countsBooks ? $0 : nil }
         let items = shelfItems
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
@@ -311,7 +312,8 @@ struct YearShelfView: View {
         let finished = entry.snapshot?.finished ?? []
         let capacity = rows * perRow
         let shown = Array(finished.suffix(capacity - 1))
-        let left = max(0, (entry.snapshot?.goal?.target ?? 0) - finished.count)
+        let booksGoal = entry.snapshot?.goal.flatMap { $0.countsBooks ? $0.target : nil } ?? 0
+        let left = max(0, booksGoal - finished.count)
         var items: [ShelfItem] = shown.enumerated().map { .spine($0.offset, $0.element) }
         if let current = entry.snapshot?.reading.first {
             // Outlines only follow it on the same shelf when it isn't the last book of its row.
@@ -518,7 +520,8 @@ struct AuroraSkyView: View {
     var body: some View {
         let today = entry.rings.first { $0.key == "today" }
         let glow = 0.18 + 0.82 * (today?.fraction ?? 0)
-        let stars = min(entry.snapshot?.finished?.count ?? entry.snapshot?.goal?.finished ?? 0, 80)
+        let booksDone = entry.snapshot?.goal.flatMap { $0.countsBooks ? $0.finished : nil }
+        let stars = min(entry.snapshot?.finished?.count ?? booksDone ?? 0, 80)
         GeometryReader { geo in
             ZStack(alignment: .bottomLeading) {
                 ForEach(0 ..< stars, id: \.self) { i in

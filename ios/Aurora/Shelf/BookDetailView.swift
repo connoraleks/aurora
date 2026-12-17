@@ -13,6 +13,7 @@ struct BookDetailView: View {
     @Environment(SessionLog.self) private var sessions
     @Environment(\.dismiss) private var dismiss
     @Environment(\.foldPosture) private var posture
+    @Environment(DeepLinks.self) private var links
     @State private var model = BookPageModel()
     @State private var events: [ProgressEvent] = []
     @State private var comic: BookComic?
@@ -239,7 +240,9 @@ struct BookDetailView: View {
                 readersOpen = true
                 withAnimation { proxy.scrollTo("readers", anchor: .top) }
             },
-            onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } }
+            onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } },
+            tags: shelf.tags.tags(on: entry.id),
+            onTag: openTag
         )
         .padding(.bottom, 4)
     }
@@ -659,6 +662,7 @@ struct BookDetailView: View {
                 version: shelf.version
             )
             shelvesRow(entry)
+            BookTagsRow(tags: shelf.tags.tags(on: entry.id), mine: shelf.tags.all, add: addTag, remove: removeTag, open: openTag)
             BookMoreLinkRow(icon: "list.bullet", label: "Chapters", value: "Pages and audio") {
                 BookChaptersScreen(api: api, entry: entry)
             }
@@ -833,6 +837,29 @@ struct BookDetailView: View {
             await perform($error) { try await api.setOnCollection(collection.id, entryId: entryId, on: on) }
             await shelf.reloadCollections()
         }
+    }
+
+    /// Puts a checked tag on this copy: shown at once, then saved.
+    private func addTag(_ tag: String) {
+        let before = shelf.tags.tags(on: entryId)
+        shelf.setTags(before + [tag], on: entryId)
+        Task {
+            await perform($error) { try await api.addBookTag(entryId: entryId, tag: tag) }
+            await shelf.reloadTags()
+        }
+    }
+
+    private func removeTag(_ tag: String) {
+        shelf.setTags(shelf.tags.tags(on: entryId).filter { $0 != tag }, on: entryId)
+        Task {
+            await perform($error) { try await api.removeBookTag(entryId: entryId, tag: tag) }
+            await shelf.reloadTags()
+        }
+    }
+
+    /// The Library, showing only the books that carry the tag.
+    private func openTag(_ tag: String) {
+        links.pending = .libraryTag(tag)
     }
 
     private func undo(_ event: ProgressEvent) {

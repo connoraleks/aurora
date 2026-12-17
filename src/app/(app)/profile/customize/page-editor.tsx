@@ -33,8 +33,12 @@ import {
 import type { PagePanels, PromptAnswer } from "@/domain/profile-showcase";
 import { cn } from "@/lib/cn";
 import type { MyPage } from "@/lib/profile-space";
+import type { Bookplate } from "@/domain/bookplate";
+import type { ShelfLook } from "@/domain/shelf-look";
 import { savePageAction } from "./actions";
+import { BookplateSection } from "./bookplate-editor";
 import { LibraryPicker, Section } from "./editor-parts";
+import { ShelfLookSection } from "./shelf-look-editor";
 import { ArrangeSection, FavoritesSection, FeaturedReviewSection, FeaturedShelfSection, PromptsSection } from "./showcase-editor";
 
 function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -86,7 +90,9 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
-export function PageEditor({ page, username, genres: savedGenres }: { page: MyPage; username: string; genres: string[] }) {
+export function PageEditor({ page, username, name, genres: savedGenres }: { page: MyPage; username: string; name: string; genres: string[] }) {
+  const [bookplate, setBookplate] = useState<Bookplate | null>(page.bookplate);
+  const [shelfLook, setShelfLook] = useState<ShelfLook>(page.shelfLook);
   const [status, setStatus] = useState(page.status.text);
   const [pinned, setPinned] = useState(page.status.pinned);
   const [theme, setTheme] = useState<PageTheme>(page.theme);
@@ -137,6 +143,8 @@ export function PageEditor({ page, username, genres: savedGenres }: { page: MyPa
           themeBookId: themeBook?.id ?? "",
           themeNote: note,
           topBooks: top.map((b) => b.id),
+          bookplate: page.bookplateReady ? bookplate : undefined,
+          shelfLook: page.shelfLookReady ? shelfLook : undefined,
           showcase: page.showcaseReady
             ? {
                 panelOrder: panels.order,
@@ -177,6 +185,8 @@ export function PageEditor({ page, username, genres: savedGenres }: { page: MyPa
           </span>
         </div>
       </Section>
+
+      {page.bookplateReady && <BookplateSection value={bookplate} name={name} onChange={setBookplate} />}
 
       <Section
         id="theme"
@@ -290,6 +300,8 @@ export function PageEditor({ page, username, genres: savedGenres }: { page: MyPa
           <input type="checkbox" role="switch" checked={appWide} onChange={(e) => setAppWide(e.target.checked)} className="mt-1 size-5 shrink-0 accent-accent" />
         </label>
       </Section>
+
+      {page.shelfLookReady && <ShelfLookSection value={shelfLook} earned={page.keepsakesEarned} onChange={setShelfLook} />}
 
       <Section id="theme-book" title="Theme book" hint="One book that sums you up, shown big near the top of your page, with a line about it.">
         {themeBook ? (

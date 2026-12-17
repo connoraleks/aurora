@@ -37,6 +37,10 @@ struct HomeView: View {
     /// Another app is playing audio (Audible?), for the "Listening to …?" card.
     @State private var otherAudioPlaying = false
     @AppStorage("home.listeningNudge.hiddenUntil") private var nudgeHiddenUntil: Double = 0
+    /// Arrange Home: your order and the cards you switched off, as last loaded from your
+    /// account, so Home opens that way straight away.
+    @AppStorage(HomeArrangement.storageKey) private var arrangementCache = ""
+    @State private var arranging = false
     @Environment(\.scenePhase) private var scenePhase
     /// How wide Home is right now: an unfolded iPhone Duo (about 669pt) fits two columns.
     @State private var width: CGFloat = 0
@@ -127,6 +131,11 @@ struct HomeView: View {
                     path.append(ClubRoute.invite(id))
                 }
             }
+            .sheet(isPresented: $arranging) {
+                ArrangeHomeSheet(api: api, current: arrangement) { saved in
+                    withAnimation(.snappy) { arrangementCache = saved.cached }
+                }
+            }
             .sheet(isPresented: $importingBooks) {
                 ImportBooksView(api: api) { await shelf.refresh() }
             }
@@ -150,6 +159,7 @@ struct HomeView: View {
         async let cards = api.clubCards()
         async let board = myAchievements()
         async let invite = api.invitePromptState()
+        async let arranged = try? api.homeArrangement()
         // Monday's last-week league rides with the rest instead of waiting for it (as on the web).
         async let lastWeek = lastWeekLeagueIfMonday()
         readingNow = (try? await r) ?? []
@@ -158,6 +168,8 @@ struct HomeView: View {
         if let list = try? await cl { clubs = list }
         if let o = try? await f { friendCount = o.friends.count + o.outgoing.count }
         if let state = try? await invite { invitePrompt = state }
+        // Left as it was on failure (offline, or the columns aren't live yet).
+        if let home = await arranged, home.cached != arrangementCache { arrangementCache = home.cached }
         clubCards = await cards
         // A failed load gets one more try, then keeps what was showing (as clubs do). It used
         // to clear the row, so "Almost there" went missing until the next refresh.
@@ -244,44 +256,69 @@ struct HomeView: View {
         case .flat:
             flatScroll
         case .book(let crease):
+            // You and the first card on the left, the rest on the right. Last week's league
+            // keeps to the flat page.
+            let cards = presentCards.filter { $0 != .league }
+            let strips = HomeArrangement.stripCount(cards)
+            let rest = Array(cards.dropFirst(strips))
             CreaseSplit(crease: crease) {
                 homePane(creaseOn: SideStatusColumn.Sides(trailing: true)) {
                     brandBar
                     header
-                    ReadingNowStrip(rows: readingNow)
+                    ForEach(cards.prefix(strips)) { card($0) }
                     listeningNudge
-                    currentRead()
+                    if let first = rest.first { card(first) }
                 }
             } second: {
                 homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
-                    // Starts level with the brand bar's title across the crease, not at the top
-                    // edge: the 42pt row centres the title, so skip the space above it.
-                    thisWeek()
-                        .padding(.top, 4 + max(0, (42 - brandContentHeight) / 2))
-                        .alignsWithSideClock(naturalTop: 12, height: 42)
-                    if shelf.reading.count > 1 { alsoReading }
-                    if let clubs, !clubs.isEmpty { yourClubs(clubs) }
-                    if !shelf.upNext.isEmpty { upNext }
+                    ForEach(Array(rest.dropFirst().enumerated()), id: \.element) { index, item in
+                        if index == 0 {
+                            // Starts level with the brand bar's title across the crease, not at
+                            // the top edge: the 42pt row centres the title, so skip the space
+                            // above it.
+                            card(item)
+                                .padding(.top, 4 + max(0, (42 - brandContentHeight) / 2))
+                                .alignsWithSideClock(naturalTop: 12, height: 42)
+                        } else {
+                            card(item)
+                        }
+                    }
+                    arrangeButton
                 }
             }
         case .laptop(let crease):
+            let cards = presentCards.filter { $0 != .league }
+            let strips = HomeArrangement.stripCount(cards)
+            // Your book on the top half, ready to read; with Continue reading switched off,
+            // the greeting takes the top half and the cards scroll below.
+            let bookOnTop = cards.contains(.current)
             CreaseSplit(crease: crease) {
-                currentRead()
-                    .padding(.horizontal, 20)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if bookOnTop {
+                    currentRead()
+                        .padding(.horizontal, 20)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    homePane {
+                        brandBar
+                        header
+                        UpdateAvailableCard()
+                        PushPromptCard()
+                        NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
+                    }
+                }
             } second: {
                 homePane {
-                    brandBar
-                    header
-                    UpdateAvailableCard()
-                    PushPromptCard()
-                    NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
-                    ReadingNowStrip(rows: readingNow)
+                    if bookOnTop {
+                        brandBar
+                        header
+                        UpdateAvailableCard()
+                        PushPromptCard()
+                        NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
+                    }
+                    ForEach(cards.prefix(strips)) { card($0) }
                     listeningNudge
-                    thisWeek()
-                    if shelf.reading.count > 1 { alsoReading }
-                    if let clubs, !clubs.isEmpty { yourClubs(clubs) }
-                    if !shelf.upNext.isEmpty { upNext }
+                    ForEach(cards.dropFirst(strips).filter { $0 != .current }) { card($0) }
+                    arrangeButton
                 }
             }
         }
@@ -308,8 +345,11 @@ struct HomeView: View {
             UpdateAvailableCard()
             PushPromptCard()
             NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
-            if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
-            ReadingNowStrip(rows: readingNow)
+            // Arrange Home: the short strips that open Home, then the first-day card, then the
+            // rest in your order.
+            let cards = presentCards
+            let strips = HomeArrangement.stripCount(cards)
+            ForEach(cards.prefix(strips)) { card($0) }
             listeningNudge
             if let clubs, let friendCount, !shelf.isLoading {
                 // One first-day card at a time: after the first log the invite card stands in
@@ -330,7 +370,9 @@ struct HomeView: View {
                     GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
                 }
             }
-            if twoColumns {
+            if !usesUsualGrid {
+                arrangedGrid(Array(cards.dropFirst(strips)))
+            } else if twoColumns {
                 // Side by side, like the website from 600px, in rows whose cards line
                 // up: the book you're in beside your week, then your other books beside
                 // your clubs. Up next runs full width under both.
@@ -393,11 +435,85 @@ struct HomeView: View {
             if let error = shelf.error {
                 Text(error).font(.callout).foregroundStyle(Theme.danger)
             }
+            arrangeButton
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 32)
     }
+    }
+
+    // MARK: - Arrange Home
+
+    private var arrangement: HomeArrangement { HomeArrangement(cached: arrangementCache) }
+
+    /// The cards Home shows right now, in your order: not switched off, and with something
+    /// to show.
+    private var presentCards: [HomeCard] { arrangement.shown.filter(has) }
+
+    /// Whether a card has anything to show right now. Continue reading always counts: it
+    /// holds its place while the shelf loads, so the cards after it don't jump.
+    private func has(_ card: HomeCard) -> Bool {
+        switch card {
+        case .league: lastWeekLeague != nil
+        case .friends: !readingNow.isEmpty
+        case .current: true
+        case .week: shelf.stats != nil || (almost?.next != nil && shelf.username != nil)
+        case .also: !alsoList.isEmpty
+        case .clubs: clubs?.isEmpty == false
+        case .next: !shelf.upNext.isEmpty
+        }
+    }
+
+    /// The books under "Also reading": every book on the go but the one in Continue reading.
+    /// With Continue reading switched off, all of them.
+    private var alsoList: [ShelfEntry] {
+        arrangement.isHidden(.current) ? shelf.reading : Array(shelf.reading.dropFirst())
+    }
+
+    /// The usual order with every main card showing keeps the layout tuned for it; any other
+    /// arrangement lays the cards out in rows, in your order.
+    private var usesUsualGrid: Bool {
+        arrangement.isUsualOrder && !arrangement.hidden.contains { !$0.isStrip }
+    }
+
+    @ViewBuilder private func card(_ card: HomeCard) -> some View {
+        switch card {
+        case .league: if let lastWeekLeague { LastWeekLeagueCard(league: lastWeekLeague, me: me) }
+        case .friends: ReadingNowStrip(rows: readingNow)
+        case .current: currentRead()
+        case .week: thisWeek()
+        case .also: alsoReading
+        case .clubs: if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+        case .next: upNext
+        }
+    }
+
+    /// Your own arrangement: one column on a narrow screen; where two cards fit side by
+    /// side, the full-width ones (Up next) get a row and the others pair up in order.
+    @ViewBuilder private func arrangedGrid(_ cards: [HomeCard]) -> some View {
+        if HomeLayout.twoColumns(width: width, largeText: typeSize.isAccessibilitySize) {
+            ForEach(HomeArrangement.rows(cards), id: \.self) { row in
+                if row.count == 2 {
+                    HStack(alignment: .top, spacing: 20) {
+                        homeColumn { card(row[0]) }
+                        homeColumn { card(row[1]) }
+                    }
+                } else if let only = row.first {
+                    card(only)
+                }
+            }
+        } else {
+            ForEach(cards) { card($0) }
+        }
+    }
+
+    private var arrangeButton: some View {
+        Button("Arrange Home") { arranging = true }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Theme.inkMuted)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
     }
 
     /// "Listening to …?" while another app plays audio and an audiobook is on the go.
@@ -543,9 +659,9 @@ struct HomeView: View {
     /// and the cards under them start level.
     private var alsoReading: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
+            Text(arrangement.isHidden(.current) ? "Reading" : "Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
             VStack(spacing: 0) {
-                ForEach(Array(shelf.reading.dropFirst())) { entry in
+                ForEach(alsoList) { entry in
                     NavigationLink(value: entry) {
                         ShelfRow(entry: entry, local: localBook(for: entry), estimate: shelf.stats?.estimate(for: entry.id), today: shelf.stats?.today)
                     }
@@ -1143,7 +1259,7 @@ struct ThisWeekCard: View {
             }
             Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.footnote).foregroundStyle(Theme.inkMuted)
             WeekBars(days: stats.lastSevenDays, today: stats.today)
-            if let goal = stats.goal {
+            if let goal = stats.currentGoal {
                 Divider().overlay(Theme.line)
                 GoalSummary(goal: goal, year: stats.year.year)
             }

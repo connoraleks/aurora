@@ -17,7 +17,60 @@ const cards: ShareCardInput[] = [
     kind: "club_pick",
     data: { clubName: "The Night Owls", status: "current", title: "The Left Hand of Darkness", author: null, coverUrl: null, finishBy: "2027-01-30", members: 6, meeting: null },
   },
+  {
+    kind: "club_pick",
+    data: {
+      clubName: "The Night Owls",
+      status: "upcoming",
+      title: "Piranesi",
+      author: "Susanna Clarke",
+      coverUrl: null,
+      finishBy: null,
+      members: 6,
+      meeting: null,
+      look: { emblem: { frame: "seal", ink: "forest", motif: "moon", initials: "NO" }, motto: "We read slowly, argue kindly and always bring snacks to share" },
+    },
+  },
   { kind: "year", data: { year: 2026, books: 23, issues: 2, pages: 7181, seconds: 198_000, covers: [], topRated: { title: "Piranesi", rating: 9 }, busiestMonth: { month: 2, books: 4 } } },
+  {
+    kind: "month",
+    data: {
+      month: "2026-11",
+      books: 4,
+      issues: 0,
+      pages: 1240,
+      seconds: 22_500,
+      days: 21,
+      streak: 9,
+      bestDay: { date: "2026-11-12", pages: 148 },
+      topRated: { title: "Piranesi", rating: 9 },
+      covers: [],
+    },
+    show: ["books", "pages", "streak", "top_rated"],
+    covers: true,
+  },
+  {
+    kind: "portrait",
+    data: {
+      headline: "Night-owl science fiction reader",
+      books: 133,
+      facts: [
+        { label: "Top genres", value: "Science fiction, Fantasy, Mystery" },
+        { label: "Format", value: "Paper 55% · Audiobook 30% · Ebook 15%" },
+        { label: "When", value: "Mostly late at night, weekends most of all" },
+        { label: "Pace", value: "About 9 days a book · 27 books in the last year" },
+        { label: "Length", value: "Around 350 pages a book" },
+        { label: "Series", value: "Series finisher: 4 read start to finish" },
+      ],
+    },
+  },
+  {
+    kind: "library_card",
+    data: { name: "Sam Reader", username: "sam_reader", since: 2026, headline: "Night-owl science fiction reader", books: 133, covers: [] },
+    named: true,
+  },
+  // A new reader who switched their name off: no portrait yet, nothing finished, no favorites.
+  { kind: "library_card", data: { name: "A Reader With A Very Long Name Indeed", username: "long_name", since: 2027, headline: null, books: 0, covers: [] }, named: false },
 ];
 
 describe("renderShareCard", () => {

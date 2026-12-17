@@ -145,6 +145,8 @@ struct ProfileStackView: View {
     let layout: BookcaseLayout
     /// A small line under each book ("#2 · 2025").
     var caption: (FriendShelfEntry) -> String? = { _ in nil }
+    /// The owner's shelf style: the stack stands on the same boards as their bookcase.
+    var shelfLook = ShelfLook()
 
     var body: some View {
         ScrollView {
@@ -152,7 +154,8 @@ struct ProfileStackView: View {
                 if sections.isEmpty {
                     EmptyNote("This stack is empty.", detail: "Its books may have moved.")
                 }
-                BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true, caption: caption)
+                BookcaseSectionsView(sections: sections, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true, caption: caption,
+                                     shelfLook: shelfLook)
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)

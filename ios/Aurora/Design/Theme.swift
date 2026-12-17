@@ -77,9 +77,10 @@ enum Theme {
 
     /// Display type that stops growing at `limit`: for chrome like the "Book Worms" wordmark,
     /// which scales with standard sizes but would only crowd the bar at accessibility sizes.
-    static func display(_ size: CGFloat, weight: Font.Weight = .semibold, upTo limit: UIContentSizeCategory) -> Font {
+    /// Pass `design` for a heading that follows the reader's theme and still has to stop early.
+    static func display(_ size: CGFloat, weight: Font.Weight = .semibold, design: Font.Design = .serif, upTo limit: UIContentSizeCategory) -> Font {
         let current = UITraitCollection.current.preferredContentSizeCategory
-        return .system(size: scaledDisplaySize(size, category: min(current, limit)), weight: weight, design: .serif)
+        return .system(size: scaledDisplaySize(size, category: min(current, limit)), weight: weight, design: design)
     }
 
     /// Display type at exactly `size`, for text drawn inside a fixed shape (cover art,

@@ -12,6 +12,10 @@ struct SharePictureSheet: View {
     var problem: (QuoteCard.Shape) -> String? = { _ in nil }
     /// A page sent along with the picture, so chats show a link people can tap.
     var link: URL? = nil
+    /// A choice of the picture's own (a switch for what it shows), under the shape and look,
+    /// and what it is set to: the picture is drawn again when that changes.
+    var options: AnyView? = nil
+    var optionsKey = ""
     let draw: (QuoteCard.Shape, QuoteCard.Look) async throws -> Data
     @Environment(\.dismiss) private var dismiss
     @AppStorage("quoteCard.shape") private var shapeName = QuoteCard.Shape.square.rawValue
@@ -27,6 +31,7 @@ struct SharePictureSheet: View {
     private struct Choice: Hashable {
         let shape: String
         let look: String
+        let options: String
     }
 
     var body: some View {
@@ -42,6 +47,7 @@ struct SharePictureSheet: View {
                         ForEach(QuoteCard.Look.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
+                    if let options { options }
                     if let file {
                         ShareLink(item: file, message: link.map { Text($0.absoluteString) }) {
                             Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
@@ -51,6 +57,7 @@ struct SharePictureSheet: View {
                     Text(footnote)
                         .font(.footnote)
                         .foregroundStyle(Theme.inkFaint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(20)
                 .readableColumn(520)
@@ -59,7 +66,7 @@ struct SharePictureSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem(placement: .confirmationAction)
-            .task(id: Choice(shape: shapeName, look: lookName)) { await render() }
+            .task(id: Choice(shape: shapeName, look: lookName, options: optionsKey)) { await render() }
         }
         .sheetClose("Done")
         .presentationDetents([.large])
@@ -135,6 +142,29 @@ struct ShareCardSheet: View {
             fileName: request.fileName,
             accessibilityLabel: request.accessibilityLabel,
             link: request.link
+        ) { shape, look in
+            try await api.shareCard(request, shape: shape, look: look)
+        }
+    }
+}
+
+/// Your library card: one picture of your page to share. It is the one share picture that
+/// names its reader, so the switch to leave the name off sits right on it.
+struct LibraryCardSheet: View {
+    let api: AuroraAPI
+    let username: String
+    @State private var named = true
+
+    var body: some View {
+        let request = ShareCard.Request(.libraryCard(username: username, named: named))
+        SharePictureSheet(
+            title: "Library card",
+            footnote: request.footnote,
+            fileName: request.fileName,
+            accessibilityLabel: request.accessibilityLabel,
+            link: request.link,
+            options: AnyView(Toggle("Show my name", isOn: $named).tint(Theme.accent).frame(minHeight: 44)),
+            optionsKey: named ? "named" : "nameless"
         ) { shape, look in
             try await api.shareCard(request, shape: shape, look: look)
         }

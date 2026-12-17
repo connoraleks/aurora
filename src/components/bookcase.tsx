@@ -47,10 +47,13 @@ import { GenreCatchUp } from "@/components/genre-catch-up";
 import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
 import { needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
+import type { TagCount } from "@/domain/book-tags";
+import { keepsakeSpots, keepsakeStand, type ShelfLook } from "@/domain/shelf-look";
 import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
 import type { BookRow, ShelfCollection, ShelfEntry } from "@/lib/data";
 import { cn } from "@/lib/cn";
+import { KeepsakeTile, ShelfPlank, shelfVars } from "./shelf-look";
 
 type Entry = ShelfEntry & { book: BookRow };
 
@@ -87,6 +90,7 @@ export function Bookcase({
   pinned,
   profileSettings,
   seriesKey = null,
+  shelfLook,
 }: {
   entries: Entry[];
   collections: ShelfCollection[];
@@ -108,7 +112,7 @@ export function Bookcase({
    * Search and status filter for the owner's Library. `entries` arrive already filtered;
    * `total` is how many books there are before filtering.
    */
-  search?: { query: string; status: BookcaseStatus | null; total: number };
+  search?: { query: string; status: BookcaseStatus | null; total: number; tag?: string | null; tags?: TagCount[] };
   /** Your stacks' names by id (your own Library only): grouped books show as one tile. */
   stacks?: Record<string, string>;
   /** One stack opened on its own (its books, in your order). */
@@ -136,15 +140,17 @@ export function Bookcase({
   profileSettings?: ProfileBookcase;
   /** One series opened on its own from its automatic stack (Stack series), in reading order. */
   seriesKey?: string | null;
+  /** The owner's shelf style and keepsakes: the covers stand on boards, with keepsakes among them. */
+  shelfLook?: ShelfLook;
 }) {
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const byId = new Map(entries.map((e) => [e.id, e]));
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; kind?: BookcaseKind | null }) => {
     const shelf = "shelf" in o ? o.shelf : (selected?.id ?? null);
     // Your whole Library goes by its arrangement, so a shelf's sort doesn't follow you back to it.
-    return bookcaseHref(base, { view, sort: (menus || arrangement) && !shelf ? undefined : sort, query: search?.query, status: search?.status, kind, own: menus, ...o, shelf });
+    return bookcaseHref(base, { view, sort: (menus || arrangement) && !shelf ? undefined : sort, query: search?.query, status: search?.status, tag: search?.tag, kind, own: menus, ...o, shelf });
   };
-  const searching = !!search && (search.query !== "" || search.status != null);
+  const searching = !!search && (search.query !== "" || search.status != null || !!search.tag);
   // Showing part of each section (a search, a status, or only books or comics): your own
   // order and stacks can't be edited from there.
   const filtering = searching || kind != null;
@@ -246,6 +252,13 @@ export function Bookcase({
   const layout = stacking || seriesStacking ? libraryLayout(sections, stacking ? stacks! : {}, { stackSeries: seriesStacking }) : null;
   const itemsOf = (section: { key: string; entries: Entry[] }) =>
     layout?.[section.key]?.items ?? section.entries.map((entry) => ({ kind: "book" as const, entry }));
+  // Shelf look: the covers stand on boards wherever they show, and the keepsakes stand among
+  // the books of the whole bookcase (one at the end of each section that has books), not in a
+  // search or inside one shelf, stack or series.
+  const shelved = !!shelfLook && shelfLook.shelf !== "none";
+  const plank = shelved ? <ShelfPlank /> : null;
+  const standing = shelfLook && arranged && !filtering ? sections.filter((s) => itemsOf(s).length > 0 || !!s.series?.missing.length) : [];
+  const keepsakesOf = new Map(keepsakeSpots(standing.length, shelfLook?.keepsakes ?? []).map((list, i) => [standing[i].key, list] as const));
   // Inside an open stack: each book's number in the series, and the year it was read when
   // the stack reaches across years.
   const stackBooks = openStack ? (sections[0]?.entries ?? []) : [];
@@ -296,6 +309,7 @@ export function Bookcase({
           <form action={base} role="search" className="flex gap-2">
             {selected && <input type="hidden" name="shelf" value={selected.id} />}
             {search.status && <input type="hidden" name="status" value={search.status} />}
+            {search.tag && <input type="hidden" name="tag" value={search.tag} />}
             {kind && <input type="hidden" name="type" value={kind} />}
             {sort !== defaultSort(!!selected || menus) && <input type="hidden" name="sort" value={sort} />}
             {view !== "covers" && <input type="hidden" name="view" value={view} />}
@@ -315,7 +329,7 @@ export function Bookcase({
           </form>
           <nav aria-label="Status" className="-mx-1 -mt-1.5 -mb-0.5 flex gap-2 overflow-x-auto px-1 py-1.5">
             <Link
-              href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: null, kind, own: menus })}
+              href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: null, tag: search.tag, kind, own: menus })}
               className={cn(pill, !search.status ? pillOn : pillOff)}
               aria-current={!search.status ? "true" : undefined}
             >
@@ -324,7 +338,7 @@ export function Bookcase({
             {STATUS_FILTERS.map((s) => (
               <Link
                 key={s}
-                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: s, kind, own: menus })}
+                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: s, tag: search.tag, kind, own: menus })}
                 className={cn(pill, search.status === s ? pillOn : pillOff)}
                 aria-current={search.status === s ? "true" : undefined}
               >
@@ -332,6 +346,28 @@ export function Bookcase({
               </Link>
             ))}
           </nav>
+          {!!search.tags?.length && (
+            // Your own tags (only you see them): one narrows the Library to the books that carry it.
+            <nav aria-label="Your tags" className="-mx-1 -mt-1.5 -mb-0.5 flex gap-2 overflow-x-auto px-1 py-1.5">
+              <Link
+                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: search.status, tag: null, kind, own: menus })}
+                className={cn(pill, !search.tag ? pillOn : pillOff)}
+                aria-current={!search.tag ? "true" : undefined}
+              >
+                Any tag
+              </Link>
+              {search.tags.map((t) => (
+                <Link
+                  key={t.tag}
+                  href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: search.status, tag: t.tag, kind, own: menus })}
+                  className={cn(pill, search.tag === t.tag ? pillOn : pillOff)}
+                  aria-current={search.tag === t.tag ? "true" : undefined}
+                >
+                  {t.tag} <span className="opacity-70">{t.books}</span>
+                </Link>
+              ))}
+            </nav>
+          )}
           {searching && (
             <p className="text-sm text-ink-muted" role="status">
               {entries.length === 0 ? "No books match." : `${countLabel(entries.length, kind)} of ${search.total} match.`}{" "}
@@ -462,10 +498,15 @@ export function Bookcase({
                   ))}
                 </ul>
               ) : (
-                <ul className="grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                <ul
+                  className={cn("cover-shelf grid grid-cols-3 gap-x-4 gap-y-7 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6", shelved && "shelved")}
+                  data-shelf={shelved ? shelfLook?.shelf : undefined}
+                  style={shelved && shelfLook ? shelfVars(shelfLook.shelf) : undefined}
+                >
                   {itemsOf(section).map((item) =>
                     item.kind === "stack" ? (
                       <li key={item.id}>
+                        {plank}
                         {item.series ? (
                           <StackTile href={tileHref(item)} name={item.name} entries={item.entries} />
                         ) : (
@@ -476,6 +517,7 @@ export function Bookcase({
                       </li>
                     ) : (
                       <li key={item.entry.id}>
+                        {plank}
                         {withMenu(
                           item.entry,
                           <CoverTile
@@ -489,7 +531,16 @@ export function Bookcase({
                   )}
                   {section.series?.missing.map((m) => (
                     <li key={m.id}>
+                      {plank}
                       <MissingTile book={m} />
+                    </li>
+                  ))}
+                  {keepsakesOf.get(section.key)?.map((k, i, all) => (
+                    // In a row of keepsakes alone, the row is as tall as its tallest: each says
+                    // how tall it and the ones after it are (the row's first decides).
+                    <li key={`keepsake-${k}`} className="keepsake-li" style={{ "--keepsake-shape": `1 / ${keepsakeStand(all.slice(i))}` } as React.CSSProperties}>
+                      {plank}
+                      <KeepsakeTile keepsake={k} />
                     </li>
                   ))}
                 </ul>
@@ -560,7 +611,7 @@ function seriesNumber(entry: Entry): number | null {
 function MissingTile({ book }: { book: MissingBook }) {
   return (
     <Link href={`/books/${book.id}`} className="group flex flex-col gap-2" title={`Add ${book.title}`}>
-      <span className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] border-dashed border-line-strong p-2 text-center text-xs text-ink-muted transition-colors group-hover:border-ink-muted group-hover:text-ink">
+      <span className="shelf-stand flex aspect-[2/3] w-full flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] border-dashed border-line-strong p-2 text-center text-xs text-ink-muted transition-colors group-hover:border-ink-muted group-hover:text-ink">
         {book.position != null && <span className="text-ink-faint">#{book.position}</span>}
         <span className="line-clamp-3">{book.title}</span>
         <span className="font-semibold text-ink">+ Add</span>
@@ -579,14 +630,14 @@ function CoverTile({ entry, caption = null }: { entry: Entry; caption?: string |
       className="group flex flex-col gap-2"
       title={`${book.title}${book.authors[0] ? ` by ${book.authors[0]}` : ""}`}
     >
-      <span className="relative block">
+      <span className="shelf-stand relative block">
         <BookCover
           title={book.title}
           authors={book.authors}
           src={book.cover_url}
           className="w-full transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1"
         />
-        <span aria-hidden className="absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
+        <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
       {caption && <span className="-mb-1 text-xs text-ink-faint">{caption}</span>}
       {entry.status === "reading" ? (
@@ -608,7 +659,7 @@ function StackTile({ href, name, entries }: { href: string; name: string; entrie
       className="group flex flex-col gap-2"
       title={`${name}: ${countLabel(entries.length)}${years ? `, read ${years}` : ""}`}
     >
-      <span className="relative block aspect-[2/3]">
+      <span className="shelf-stand relative block aspect-[2/3]">
         {shown
           .map((e, i) => (
             <span
@@ -622,7 +673,7 @@ function StackTile({ href, name, entries }: { href: string; name: string; entrie
             </span>
           ))
           .reverse()}
-        <span aria-hidden className="absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
+        <span aria-hidden className="shelf-shadow absolute inset-x-[8%] -bottom-1.5 h-3 rounded-full bg-black/35 blur-md" />
       </span>
       <span className="flex items-baseline justify-between gap-2 text-xs">
         <span className="truncate font-medium text-ink">{name}</span>

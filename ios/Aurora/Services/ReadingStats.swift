@@ -72,30 +72,38 @@ struct ReadingStats: Codable {
         let perMonthNeeded: Double
         /// Days left in the year after today (missing from older servers).
         var daysLeft: Int?
+        /// "books", "pages" or "hours" (missing from older servers, where every goal counts books).
+        var unit: String?
+
+        var goalUnit: GoalUnit { unit.flatMap(GoalUnit.init(rawValue:)) ?? .books }
+
+        /// "3 of 24 books", "1,200 of 5,000 pages".
+        var countText: String { goalUnit.progress(done: finished, target: target) }
 
         /// Mirrors `describeGoalPace` on the web.
         var description: String {
+            let n = GoalUnit.grouped
             switch status {
             case "done":
-                return finished > target ? "Goal smashed, \(finished - target) over." : "Goal reached!"
+                return finished > target ? "Goal smashed, \(n(finished - target)) over." : "Goal reached!"
             case "ahead":
-                return "\(delta) \(delta == 1 ? "book" : "books") ahead of schedule"
+                return "\(n(delta)) \(goalUnit.name(delta)) ahead of schedule"
             case "behind":
                 let left = target - finished
                 // In the last month "22 behind" and "13.5 a month" read oddly; say what's left instead.
                 if perMonthNeeded >= Double(left) {
-                    guard let daysLeft else { return "\(left) to go before the year ends." }
+                    guard let daysLeft else { return "\(n(left)) to go before the year ends." }
                     let days = daysLeft == 0 ? "last day of the year" : "\(daysLeft) \(daysLeft == 1 ? "day" : "days") left"
-                    return "\(left) to go, \(days)."
+                    return "\(n(left)) to go, \(days)."
                 }
-                return "\(-delta) \(delta == -1 ? "book" : "books") behind pace. About \(formatted(perMonthNeeded)) a month gets you there."
+                return "\(n(-delta)) \(goalUnit.name(-delta)) behind pace. About \(formatted(perMonthNeeded)) a month gets you there."
             default:
                 return "Right on track"
             }
         }
 
         private func formatted(_ value: Double) -> String {
-            value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+            value == value.rounded() ? GoalUnit.grouped(Int(value)) : String(format: "%.1f", value)
         }
     }
 
@@ -128,12 +136,20 @@ struct ReadingStats: Codable {
     let heatmap: [[HeatmapCell]]
     let allTime: AllTime
     let hasActivity: Bool
+    /// The year's goal when it counts books (all an older server sends).
     let goal: GoalPace?
+    /// The year's goal in its own unit: books, pages or hours.
+    var yearGoal: GoalPace?
     /// By shelf entry id.
     let estimates: [String: FinishEstimate]
     /// Today, this week and streak rings (older servers send none).
     let rings: [DailyRing]?
     let dailyGoal: Int?
+    /// Reading days a week that close the week ring (older servers send none: five).
+    var weekDaysGoal: Int?
+
+    /// This year's goal, whatever it counts.
+    var currentGoal: GoalPace? { yearGoal ?? goal }
 
     func estimate(for shelfEntryId: UUID) -> FinishEstimate? {
         estimates[shelfEntryId.uuidString.lowercased()]

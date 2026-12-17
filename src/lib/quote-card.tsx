@@ -1,13 +1,14 @@
 import "server-only";
 
 import { ImageResponse } from "next/og";
+import type { Bookplate } from "@/domain/bookplate";
 import { QUOTE_CARD_SIZES, quoteCardFit, type QuoteCardShape, type QuoteCardTheme } from "@/domain/quote-card";
 import { CARD_LOOKS, CardBrand, cardFonts, clip, loadCover } from "@/lib/card-art";
 
 /**
  * Draws the share card for a quote (see src/domain/quote-card.ts for sizes and fitting).
  * The font, looks and cover fetch are shared with the other share pictures (src/lib/card-art.tsx).
- * The card names the book and its author and nothing about who shared it.
+ * The card names the book and its author, and of who shared it shows only their bookplate, if they made one.
  */
 
 export interface QuoteCardInput {
@@ -18,6 +19,8 @@ export interface QuoteCardInput {
   coverUrl: string | null;
   shape: QuoteCardShape;
   theme: QuoteCardTheme;
+  /** The sharer's bookplate, stamped beside the address. */
+  plate?: Bookplate | null;
 }
 
 /** The card as a PNG response, or null when the passage is too long for the shape. */
@@ -31,7 +34,7 @@ export async function renderQuoteCard(input: QuoteCardInput): Promise<ImageRespo
   const title = clip(input.title.trim(), tall ? 70 : 52);
   const author = input.author ? clip(input.author.trim(), 48) : null;
 
-  const brand = <CardBrand look={look} />;
+  const brand = <CardBrand look={look} plate={input.plate} />;
 
   return new ImageResponse(
     (

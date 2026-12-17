@@ -23,7 +23,7 @@ function Libraries({ libraries }: { libraries: readonly Library[] }) {
 }
 
 /**
- * The open-source software and fonts Book Worms is built with (web and iPhone), each with
+ * The open-source software, fonts and drawings Book Worms is built with (web and iPhone), each with
  * its license. The list is written by `npm run notices`; the full license texts are in
  * /third-party-notices.txt. The iPhone app shows the same in Settings → About.
  */
@@ -32,7 +32,7 @@ export default function AcknowledgementsPage() {
   return (
     <LegalPage title="Acknowledgements">
       <Section title="Thank you">
-        Book Worms is built with open-source software and fonts that other people made and shared. Each one is
+        Book Worms is built with open-source software, fonts and drawings that other people made and shared. Each one is
         listed here with its license. You can read{" "}
         <a href="/third-party-notices.txt" className="underline underline-offset-4">
           every license notice in full
@@ -50,7 +50,7 @@ export default function AcknowledgementsPage() {
         <Libraries libraries={web} />
       </Section>
 
-      <Section title="Fonts">
+      <Section title="Fonts and drawings">
         <Libraries libraries={fonts} />
       </Section>
 

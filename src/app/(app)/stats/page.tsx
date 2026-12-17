@@ -8,8 +8,10 @@ import { ReadingGoal } from "@/components/reading-goal";
 import { DailyRings } from "@/components/daily-rings";
 import { DailyGoalForm } from "@/components/daily-goal-form";
 import { SharePictureButton } from "@/components/share-picture";
+import { MonthWrapPicker } from "@/components/month-wrap-picker";
 import { shareCardFileName } from "@/domain/share-card";
 import { formatCount, formatHours } from "@/domain/stats";
+import { loadMonthWraps } from "@/lib/share-cards";
 import { loadReadingStats } from "@/lib/stats";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -22,7 +24,11 @@ export default async function StatsPage() {
   const viewer = await getViewer();
   if (!viewer) return null;
   const [supabase, timeZone] = await Promise.all([createClient(), getViewerTimeZone()]);
-  const stats = await loadReadingStats(supabase, viewer.id, timeZone);
+  // The months for the monthly wrap load beside the stats; without them the page still shows.
+  const [stats, wraps] = await Promise.all([
+    loadReadingStats(supabase, viewer.id, timeZone),
+    loadMonthWraps(supabase, viewer.id, timeZone).catch(() => []),
+  ]);
   const { year, streaks } = stats;
 
   if (!stats.hasActivity && stats.allTime.booksFinished === 0) {
@@ -34,7 +40,7 @@ export default async function StatsPage() {
             <CardTitle>{year.year} reading goal</CardTitle>
           </CardHeader>
           <CardBody>
-            <ReadingGoal year={year.year} pace={stats.goal} />
+            <ReadingGoal year={year.year} pace={stats.yearGoal} />
           </CardBody>
         </Card>
         <EmptyState
@@ -73,7 +79,7 @@ export default async function StatsPage() {
           </CardHeader>
           <CardBody className="flex flex-col gap-4">
             <DailyRings rings={stats.rings} />
-            <DailyGoalForm current={stats.dailyGoal} />
+            <DailyGoalForm current={stats.dailyGoal} weekDays={stats.weekDaysGoal} />
           </CardBody>
         </Card>
 
@@ -103,7 +109,7 @@ export default async function StatsPage() {
           <StatTile label={`Listened in ${year.year}`} value={formatHours(year.seconds)} />
         </section>
 
-        {shareYears.length + (streaks.current > 0 ? 1 : 0) > 0 && (
+        {shareYears.length + wraps.length + (streaks.current > 0 ? 1 : 0) > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Share as a picture</CardTitle>
@@ -135,6 +141,7 @@ export default async function StatsPage() {
                   }}
                 />
               ))}
+              {wraps.length > 0 && <MonthWrapPicker months={wraps} today={stats.today} timeZone={timeZone} />}
             </CardBody>
           </Card>
         )}
@@ -144,7 +151,7 @@ export default async function StatsPage() {
             <CardTitle>{year.year} reading goal</CardTitle>
           </CardHeader>
           <CardBody>
-            <ReadingGoal year={year.year} pace={stats.goal} />
+            <ReadingGoal year={year.year} pace={stats.yearGoal} />
           </CardBody>
         </Card>
 

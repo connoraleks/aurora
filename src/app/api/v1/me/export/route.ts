@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const { supabase, userId } = auth;
 
   const [
-    profile, settings, shelf, collections, goals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
+    profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
     page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
@@ -19,6 +19,8 @@ export async function GET(request: Request) {
     supabase.from("user_books").select("*, book:books(title, authors, isbn13)").eq("user_id", userId),
     supabase.from("collections").select("name, description, position, created_at, books:collection_books(user_book_id, added_at)").eq("user_id", userId),
     supabase.from("reading_goals").select("year, books").eq("user_id", userId),
+    // A year's goal in pages or hours (one goal a year: a year is in one list or the other).
+    supabase.from("reading_measure_goals").select("year, unit, target").eq("user_id", userId),
     supabase.from("friendships").select("status, created_at, requester_id, addressee_id").or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
     supabase.from("club_memberships").select("role, joined_at, club:clubs(name)").eq("user_id", userId),
     supabase.from("comments").select("body, anchor_percent, anchor_label, created_at, edited_at, deleted_at, club_id, book_id").eq("author_id", userId),
@@ -83,7 +85,10 @@ export async function GET(request: Request) {
     shelf: shelf.data ?? [],
     shelves: collections.data ?? [],
     progress_events: events,
-    reading_goals: goals.data ?? [],
+    reading_goals: [
+      ...(goals.data ?? []),
+      ...((measureGoals.data ?? []) as { year: number; unit: string; target: number }[]).map((g) => ({ year: g.year, [g.unit]: g.target })),
+    ],
     friendships: friendships.data ?? [],
     clubs: clubs.data ?? [],
     comments: comments.data ?? [],

@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_WEEK_DAYS_GOAL, WEEK_DAYS_MAX, WEEK_DAYS_MIN } from "./rings";
 import { averageStars, formatStars, toStars, topMoods } from "./reviews";
 import {
   addDays,
@@ -10,6 +12,12 @@ import {
   projectedPercent,
   describeGoalPace,
   goalPace,
+  goalCount,
+  goalUnitName,
+  isGoalUnit,
+  yearGoal,
+  GOAL_LIMITS,
+  GOAL_UNITS,
   formatHours,
   heatmap,
   streaks,
@@ -239,6 +247,60 @@ describe("goalPace", () => {
     expect(describeGoalPace(goalPace(24, 14, "2027-12-09"))).toBe("10 to go, 22 days left.");
     expect(goalPace(24, 26, "2027-11-01")).toMatchObject({ status: "done", percent: 100, perMonthNeeded: 0 });
     expect(describeGoalPace(goalPace(1, 1, "2027-01-02"))).toBe("Goal reached!");
+    expect(describeGoalPace(goalPace(24, 13, "2027-07-01"))).toBe("1 book ahead of schedule");
+  });
+
+  it("rounds the percent down", () => {
+    expect(goalPace(3, 2, "2027-07-01").percent).toBe(66);
+    expect(goalPace(1000, 999, "2027-12-31", "pages").percent).toBe(99);
+  });
+
+  // The same cases as ReadingStatsTests.testYearGoalWording on iPhone.
+  it("measures a pages or hours goal in its own unit, with 2% of slack", () => {
+    // An even pace for 10,000 pages on 1 July is ~4,986.
+    const behind = yearGoal("pages", 10_000, 4000, "2027-07-01");
+    expect(behind).toMatchObject({ unit: "pages", status: "behind", delta: -986, perMonthNeeded: 1000, percent: 40 });
+    expect(describeGoalPace(behind)).toBe("986 pages behind pace. About 1,000 a month gets you there.");
+    // 86 pages short is inside the 200-page slack.
+    expect(yearGoal("pages", 10_000, 4900, "2027-07-01")).toMatchObject({ status: "on_track", delta: -86, percent: 49 });
+    expect(describeGoalPace(yearGoal("pages", 10_000, 4900, "2027-07-01"))).toBe("Right on track");
+    expect(describeGoalPace(yearGoal("pages", 5000, 6200, "2027-11-01"))).toBe("Goal smashed, 1,200 over.");
+    expect(describeGoalPace(yearGoal("pages", 10_000, 9000, "2027-12-09"))).toBe("1,000 to go, 22 days left.");
+    // An even pace for 100 hours on 1 July is ~49.9.
+    expect(describeGoalPace(yearGoal("hours", 100, 60, "2027-07-01"))).toBe("10 hours ahead of schedule");
+    expect(yearGoal("hours", 100, 51, "2027-07-01").status).toBe("on_track");
+    const slow = yearGoal("hours", 100, 40, "2027-07-01");
+    expect(slow).toMatchObject({ status: "behind", delta: -9, perMonthNeeded: 10 });
+    expect(describeGoalPace(slow)).toBe("9 hours behind pace. About 10 a month gets you there.");
+  });
+
+  it("says how far along a goal is in its unit", () => {
+    expect(goalCount({ target: 24, finished: 3 })).toBe("3 of 24 books");
+    expect(goalCount({ unit: "pages", target: 5000, finished: 1200 })).toBe("1,200 of 5,000 pages");
+    expect(goalCount({ unit: "hours", target: 1, finished: 0 })).toBe("0 of 1 hour");
+    expect(goalUnitName("books", 1)).toBe("book");
+    expect(isGoalUnit("pages")).toBe(true);
+    expect(isGoalUnit("chapters")).toBe(false);
+  });
+
+  it("allows what the database allows", () => {
+    const sql = readFileSync("supabase/migrations/20270217000100_own_goals.sql", "utf8");
+    expect(sql).toContain(`when 'pages' then ${GOAL_LIMITS.pages.max} else ${GOAL_LIMITS.hours.max} end`);
+    expect(sql).toContain("unit in ('pages', 'hours')");
+    expect(readFileSync("supabase/migrations/20261209000400_reading_goals.sql", "utf8")).toContain(`books between 1 and ${GOAL_LIMITS.books.max}`);
+    expect(GOAL_UNITS).toEqual(["books", "pages", "hours"]);
+  });
+
+  it("matches the iPhone app's units and limits", () => {
+    const swift = readFileSync("ios/Aurora/Domain/YearGoal.swift", "utf8");
+    expect(swift).toContain("case books, pages, hours");
+    const numbers = (name: string) =>
+      [...(swift.split(`var ${name}: Int {`)[1]?.split("}")[0] ?? "").matchAll(/case \.(\w+): ([\d_]+)/g)].map((m) => [m[1], Number(m[2].replaceAll("_", ""))]);
+    expect(numbers("max")).toEqual(GOAL_UNITS.map((u) => [u, GOAL_LIMITS[u].max]));
+    expect(numbers("suggest")).toEqual(GOAL_UNITS.map((u) => [u, GOAL_LIMITS[u].suggest]));
+    // The week ring's range and default.
+    expect(swift).toContain(`static let standard = ${DEFAULT_WEEK_DAYS_GOAL}`);
+    expect(swift).toContain(`static let range = ${WEEK_DAYS_MIN} ... ${WEEK_DAYS_MAX}`);
   });
 });
 
