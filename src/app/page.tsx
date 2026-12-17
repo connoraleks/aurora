@@ -4,6 +4,7 @@ import { Wordmark } from "@/components/brand";
 import { AppShot, DeviceShot } from "@/components/showcase/phone";
 import { NotificationsScene } from "@/components/showcase/scenes";
 import { ButtonLink } from "@/components/ui/button";
+import { CLUB_GOAL_PATH, clubGoalSeason } from "@/domain/club-goals";
 import { APP_STORE_URL } from "@/domain/site";
 import { cn } from "@/lib/cn";
 
@@ -96,6 +97,7 @@ function Feature({
 
 export default async function Landing({ searchParams }: PageProps<"/">) {
   const { account } = await searchParams;
+  const season = clubGoalSeason();
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col overflow-x-clip px-5 sm:px-8">
       {account === "deleted" && (
@@ -125,6 +127,16 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         {/* Hero */}
         <section className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
           <div className="flex flex-col gap-6">
+            {season && (
+              // December and January: the club goal (the App Store event links to /goal too).
+              <Link
+                href={CLUB_GOAL_PATH}
+                className="glass self-start rounded-2xl px-4 py-2.5 text-sm text-ink hover:border-line-strong"
+              >
+                <span className="font-semibold">{season.year} club goal</span>
+                <span className="text-ink-muted"> · {season.line}</span>
+              </Link>
+            )}
             <Eyebrow>For book clubs and reading friends</Eyebrow>
             <h1 className="font-display text-5xl leading-[1.03] font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl">
               Read together, <em className="font-normal">wherever</em> you&rsquo;re reading.

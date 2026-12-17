@@ -6,6 +6,7 @@
  * their profanity filter. The iPhone app mirrors this in ios/Aurora/Notifications/AppNotification.swift.
  */
 import { ACHIEVEMENTS } from "./achievements";
+import { clubGoalPath, clubGoalTitle } from "./club-goals";
 import { duelTitle, questTitle, type DuelMetric } from "./competition";
 import { formatMeetingTime } from "./meetings";
 import { displayText } from "./moderation";
@@ -31,6 +32,7 @@ export const NOTIFICATION_KINDS = [
   "duel_accepted",
   "duel_result",
   "club_quest",
+  "club_goal",
   "feedback",
   "guestbook",
   "recommendation",
@@ -55,7 +57,7 @@ export const CATEGORY_LABELS: Record<NotifyCategory, { label: string; hint: stri
   replies: { label: "Replies to you", hint: "When someone answers your comment." },
   discussion: { label: "Club discussions", hint: "New posts you can read without spoilers. Several posts fold into one." },
   meetings: { label: "Meetings", hint: "New, moved and canceled meetings, and a reminder the day before." },
-  clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, and new members (for admins)." },
+  clubs: { label: "Club news", hint: "Votes, polls, the next club read, finished quests, club goals, and new members (for admins)." },
   friends: { label: "Friends and invites", hint: "Friend requests, duels, club invites, guestbook notes, books and notes friends send you, buddy reads, and when someone accepts your request." },
   cheers: { label: "Cheers", hint: "When friends cheer your reading." },
 };
@@ -158,6 +160,10 @@ export interface NotificationData {
   quest_kind?: "pages" | "halfway";
   target?: number;
   month?: string | null;
+  /** Club goals: set or reached, for which year, counting books or pages (target above). */
+  goal_event?: "set" | "reached";
+  year?: number;
+  goal_kind?: "books" | "pages";
   /** Cheers on an achievement carry its key instead of a book. */
   achievement_key?: string | null;
 }
@@ -354,6 +360,15 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
         body: questTitle({ kind: d.quest_kind ?? "pages", month: d.month ?? null, target: d.target ?? 0, book_title: d.book_title ?? null }),
         href: clubPath,
       };
+    case "club_goal": {
+      const year = d.year ?? new Date().getUTCFullYear();
+      const goal = clubGoalTitle({ kind: d.goal_kind ?? "books", target: d.target ?? 0, year });
+      return {
+        title: d.goal_event === "reached" ? `${club} reached its ${year} goal` : `${actor} set a ${year} goal for ${club}`,
+        body: d.goal_event === "reached" ? `${goal}. Well read, everyone.` : `${goal}. Everything you read counts.`,
+        href: n.club_id ? clubGoalPath(n.club_id) : "/goal",
+      };
+    }
     case "report": {
       const about = d.subject_type === "user" ? "a person" : d.subject_type === "guestbook" ? "a guestbook note" : d.subject_type === "friend_note" ? "a note between friends" : d.subject_type ? `a ${d.subject_type}` : "something";
       return {
