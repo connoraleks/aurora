@@ -26,6 +26,7 @@ enum AppConfig {
         ("Google Books", URL(string: "https://books.google.com")!),
         ("Hardcover", URL(string: "https://hardcover.app")!),
         ("Metron", URL(string: "https://metron.cloud")!),
+        ("Grand Comics Database", URL(string: "https://www.comics.org")!),
         ("Audnexus", URL(string: "https://audnex.us")!),
     ]
 

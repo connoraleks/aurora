@@ -128,7 +128,8 @@ export default function PrivacyPage() {
           <li>
             Open Library, Google Books, Hardcover, Metron and Audible receive the words you type when you search
             for a book, comic or audiobook, so they can send back matching titles, and Audnexus is asked for an
-            audiobook&rsquo;s chapter times. Our server asks on your behalf, so they aren&rsquo;t told who you are.
+            audiobook&rsquo;s chapter times. The Grand Comics Database is asked about a comic&rsquo;s ISBN to find the
+            issues it collects. Our server asks on your behalf, so they aren&rsquo;t told who you are.
           </li>
           <li>
             Apple&rsquo;s store search receives a book&rsquo;s title and author so we can link to it on Apple Books.

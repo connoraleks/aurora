@@ -80,7 +80,8 @@ struct BookDetailView: View {
             guard let entry else { return }
             async let page: Void = model.load(api: api, bookId: entry.bookId)
             comic = try? await api.comicDetails(bookId: entry.bookId)
-            if let comic, comic.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
+            // Trades from comic search and from the Books tab alike; never a single issue.
+            if comic?.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
             if entry.ownCoverUrl == nil, let local, let image = library.coverImage(for: local) {
                 backdrop = image
             } else if let url = entry.coverUrl.flatMap(URL.init) {
@@ -787,7 +788,7 @@ struct BookDetailView: View {
     private func reloadComic(_ entry: ShelfEntry) async {
         await shelf.refresh()
         comic = try? await api.comicDetails(bookId: entry.bookId)
-        if let comic, comic.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
+        if comic?.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
     }
 
     private func setStatus(_ entry: ShelfEntry, _ status: String) {

@@ -64,7 +64,12 @@ export default function AcknowledgementsPage() {
             </a>
           </span>
         ))}
-        . Covers and descriptions belong to their publishers and authors.
+        . Covers and descriptions belong to their publishers and authors. Lists of the issues a collected
+        edition reprints come from the Grand Comics Database under{" "}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="underline underline-offset-4">
+          CC BY-SA 4.0
+        </a>
+        .
       </Section>
     </LegalPage>
   );

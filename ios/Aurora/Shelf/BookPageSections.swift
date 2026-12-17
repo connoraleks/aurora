@@ -699,6 +699,14 @@ struct CollectsLine: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Collects \(collects.label)").foregroundStyle(Theme.inkMuted)
             if let read = collects.readLine { Text(read).foregroundStyle(Theme.ink) }
+            // The list is CC BY-SA data from the Grand Comics Database: credit it, linked.
+            if let url = collects.gcdURL {
+                Link(destination: url) {
+                    (Text("Issue list from the ") + Text("Grand Comics Database").underline())
+                        .foregroundStyle(Theme.inkFaint)
+                }
+                .font(.caption)
+            }
         }
         .font(.footnote)
         .fixedSize(horizontal: false, vertical: true)

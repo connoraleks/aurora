@@ -23,6 +23,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { readingSpan } from "@/domain/book-page";
 import { coverIdFromUrl } from "@/domain/covers";
 import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine, comicLabel, type CollectsProgress } from "@/domain/comics";
+import { gcdIssueUrl } from "@/domain/gcd";
 import { describeSeries, hardcoverSeriesUrl } from "@/domain/hardcover";
 import { describeProgress, formatDuration } from "@/domain/progress";
 import { genre, GENRES } from "@/domain/genres";
@@ -105,7 +106,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     getMyCollections(),
   ]);
   if (!page) notFound();
-  const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic } = page;
+  const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic, collects } = page;
   const filterProfanity = me?.filter_profanity ?? true;
   // Added from search when it was already in the library: say where it moved.
   const shelvedNotice = shelveNotice(typeof was === "string" ? was : null, shelf?.status);
@@ -226,10 +227,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             <AboutCard
               bookId={book.id}
               series={
-                series || comic?.collects ? (
+                series || collects ? (
                   <>
                     {series && <SeriesLine series={series} comic={comic} />}
-                    {comic?.collects && <CollectsLine collects={comic.collects} />}
+                    {collects && <CollectsLine collects={collects} />}
                   </>
                 ) : undefined
               }
@@ -931,6 +932,18 @@ function CollectsLine({ collects }: { collects: CollectsProgress }) {
         <>
           <br />
           <span className="text-ink">{read}</span>
+        </>
+      )}
+      {collects.gcdId && (
+        // The list is CC BY-SA data from the Grand Comics Database: credit it, linked.
+        <>
+          <br />
+          <span className="text-xs text-ink-faint">
+            Issue list from the{" "}
+            <a href={gcdIssueUrl(collects.gcdId)} target="_blank" rel="noreferrer" className="underline">
+              Grand Comics Database
+            </a>
+          </span>
         </>
       )}
     </p>

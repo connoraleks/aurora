@@ -373,6 +373,8 @@ export interface CollectsProgress {
   label: string;
   total: number;
   read: number;
+  /** Where the list came from when it was the Grand Comics Database (its issue id, for the credit link). */
+  gcdId?: string | null;
 }
 
 /** "You've read all 5 of these as single issues." Null when none are read. */
