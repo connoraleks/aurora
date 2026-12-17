@@ -380,6 +380,8 @@ export function bookcaseHref(
     status?: BookcaseStatus | null;
     /** Only books or only comics. */
     kind?: BookcaseKind | null;
+    /** Only the books carrying one of your own tags (your Library). */
+    tag?: string | null;
     /** Your own Library (custom order applies), not a friend's. */
     own?: boolean;
   },
@@ -387,6 +389,7 @@ export function bookcaseHref(
   const q = new URLSearchParams();
   if (opts.query?.trim()) q.set("q", opts.query.trim());
   if (opts.status) q.set("status", opts.status);
+  if (opts.tag) q.set("tag", opts.tag);
   if (opts.kind) q.set("type", opts.kind);
   if (opts.shelf) q.set("shelf", opts.shelf);
   const arrangeable = !!opts.shelf || !!opts.own;

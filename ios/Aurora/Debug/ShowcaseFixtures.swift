@@ -252,6 +252,13 @@ enum ShowcaseFixtures {
             "author_id": s(leo), "recipient_id": s(me), "book_id": s(tide),
             "author": person(leo), "recipient": person(me), "book": book(tide),
         ]]
+        // Sam's own tags: two on the book he's reading, one shared with a finished book.
+        t["book_tags"] = [
+            ["user_book_id": s(eLantern), "tag": "comfort read"],
+            ["user_book_id": s(eLantern), "tag": "book club pick"],
+            ["user_book_id": s(ePines), "tag": "comfort read"],
+            ["user_book_id": s(eSalt), "tag": "beach"],
+        ]
         t["collections"] = [
             ["id": s(id(901)), "user_id": s(me), "name": "Cozy winter", "description": NSNull(), "position": 0, "created_at": ago(minutes: 60 * 24 * 60),
              "books": [["user_book_id": s(eLantern), "added_at": ago(minutes: 9000), "position": 0],
@@ -755,6 +762,20 @@ enum ShowcaseFixtures {
             saved["id"] = Int.random(in: 1000 ... 9999)
             saved["created_at"] = ago(minutes: 0)
             return [saved]
+        }
+        if table == "book_tags" {
+            // A tag added or taken off on the book's page shows when the tags reload.
+            func filter(_ name: String) -> String {
+                (filters.first { $0.name == name }?.value ?? "").replacingOccurrences(of: "eq.", with: "")
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\"")).lowercased()
+            }
+            if method == "POST", let row = body as? [String: Any] { store["book_tags", default: []].append(row) }
+            if method == "DELETE" {
+                store["book_tags"]?.removeAll {
+                    ($0["user_book_id"] as? String ?? "").lowercased() == filter("user_book_id") && ($0["tag"] as? String ?? "").lowercased() == filter("tag")
+                }
+            }
+            return []
         }
         if method == "PATCH" {
             let changes = body as? [String: Any] ?? [:]

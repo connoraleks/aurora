@@ -26,6 +26,9 @@ final class DeepLinks {
         case discover
         /// Library's Import books sheet, and Library's book search ("What's new" buttons).
         case importBooks, findBook
+        /// In-app only: Library, showing the books that carry one of your tags (a tag tapped
+        /// on a book's page).
+        case libraryTag(String)
         /// A club invite (bookworms.live/join/CODE): Social's Clubs half opens the join sheet with the code.
         case join(String)
         /// A club screen: the app switches to the Social tab and ClubsView pushes it there, so the

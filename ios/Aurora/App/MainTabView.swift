@@ -139,8 +139,8 @@ struct MainTabView: View {
             case .shelf:
                 selection = .shelf
                 links.pending = nil
-            case .discover, .importBooks, .findBook:
-                // ShelfView switches to Discover or opens the sheet, and clears the link.
+            case .discover, .importBooks, .findBook, .libraryTag:
+                // ShelfView switches to Discover, opens the sheet or narrows to the tag, and clears the link.
                 selection = .shelf
             case .clubs:
                 showSocial(.clubs)

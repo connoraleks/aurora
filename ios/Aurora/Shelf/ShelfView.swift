@@ -53,6 +53,8 @@ struct ShelfView: View {
     @State private var statusFilter: String?
     /// Only books or only comics (nil = both).
     @State private var kindFilter: BookcaseKind?
+    /// Only the books that carry one of your tags (nil = any).
+    @State private var tagFilter: String?
     @State private var showsSearch = false
     @State private var discoverID = UUID()
     /// Books of your series that you don't have yet, for "+ Add" slots when arranging by series.
@@ -81,10 +83,19 @@ struct ShelfView: View {
                        set: { collapsedSections = Bookcase.serializeCollapsed($0) })
     }
 
-    private var isSearching: Bool { statusFilter != nil || !Bookcase.searchKey(searchText).isEmpty }
+    /// The tag the Library is narrowed to, while you still use it.
+    private var activeTag: String? { BookTags.known(tagFilter, in: shelf.tags.all) }
+    /// Offered once you have a tag.
+    private var tagBinding: Binding<String?>? {
+        shelf.tags.all.isEmpty ? nil : Binding(get: { activeTag }, set: { tagFilter = $0 })
+    }
+    private var isSearching: Bool { statusFilter != nil || activeTag != nil || !Bookcase.searchKey(searchText).isEmpty }
     /// Showing part of each section: nothing is arranged or stacked from here.
     private var isFiltering: Bool { isSearching || kindFilter != nil }
-    private var visibleEntries: [ShelfEntry] { Bookcase.filter(shelf.entries, query: searchText, status: statusFilter, kind: kindFilter) }
+    private var visibleEntries: [ShelfEntry] {
+        BookTags.filter(Bookcase.filter(shelf.entries, query: searchText, status: statusFilter, kind: kindFilter),
+                        index: shelf.tags, tag: activeTag) { $0.id }
+    }
     private var kindBinding: Binding<BookcaseKind?>? {
         Bookcase.offersKindFilter(shelf.entries, kind: kindFilter) ? $kindFilter : nil
     }
@@ -157,7 +168,7 @@ struct ShelfView: View {
                         if isFiltering { filterNote }
                         if isSearching {
                             if sections.isEmpty {
-                                EmptyNote("Nothing in your library matches.", detail: "Try fewer words, or another status.")
+                                EmptyNote("Nothing in your library matches.", detail: activeTag == nil ? "Try fewer words, or another status." : "Try fewer words, another status or another tag.")
                             }
                         } else if kindFilter != nil && selectedShelf == nil {
                             if sections.isEmpty { EmptyNote("No \(kindFilter == .comics ? "comics" : "books") here yet.") }
@@ -249,6 +260,13 @@ struct ShelfView: View {
                         try? await Task.sleep(for: .milliseconds(450))
                         if route == .importBooks { importingBooks = true } else { searchingBooks = true }
                     }
+                case .libraryTag(let tag):
+                    // Your whole Library, narrowed to the tag: back from any pushed book or one shelf.
+                    links.pending = nil
+                    path = NavigationPath()
+                    mode = .books
+                    selected = nil
+                    tagFilter = tag
                 default:
                     break
                 }
@@ -436,10 +454,12 @@ struct ShelfView: View {
                         if selectedShelf != nil {
                             BookcaseOptionsMenu(
                                 sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding,
+                                tag: tagBinding, tags: shelf.tags.all,
                                 shelfActions: shelfActions
                             )
                         } else {
                             LibraryOptionsMenu(arrangement: $arrangement, layout: $layout, status: $statusFilter, kind: kindBinding,
+                                               tag: tagBinding, tags: shelf.tags.all,
                                                shelfActions: shelfActions)
                         }
                     }
@@ -487,7 +507,7 @@ struct ShelfView: View {
             let count = sections.reduce(0) { $0 + $1.entries.count }
             let total = Bookcase.filter(shelf.entries, kind: kindFilter).count
             let counted = Bookcase.countLabel(count, kind: kindFilter) + (isSearching ? " of \(total)" : "")
-            Text([statusFilter.flatMap { Bookcase.statusTitles[$0] }, counted]
+            Text([statusFilter.flatMap { Bookcase.statusTitles[$0] }, activeTag.map { "Tagged \($0)" }, counted]
                 .compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
             Spacer()
@@ -495,6 +515,7 @@ struct ShelfView: View {
                 searchText = ""
                 statusFilter = nil
                 kindFilter = nil
+                tagFilter = nil
                 showsSearch = false
             }
             .buttonStyle(.smallPill)

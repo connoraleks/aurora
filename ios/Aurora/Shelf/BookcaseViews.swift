@@ -845,12 +845,15 @@ struct BookcaseOptionsMenu: View {
     var status: Binding<String?>? = nil
     /// Only books or only comics (nil = both); offered when the bookcase holds both.
     var kind: Binding<BookcaseKind?>? = nil
+    /// Your own Library can also narrow to one of your tags (nil = any).
+    var tag: Binding<String?>? = nil
+    var tags: [BookTags.Count] = []
     /// Off for a profile's whole bookcase, which its owner arranged.
     var showsSort = true
     /// The Library's Shelves section, first in the menu.
     var shelfActions: ShelfMenuActions? = nil
 
-    private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil }
+    private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
 
     var body: some View {
         Menu {
@@ -869,6 +872,7 @@ struct BookcaseOptionsMenu: View {
                     }
                 }
             }
+            if let tag { TagFilterPicker(tag: tag, tags: tags).pickerStyle(.menu) }
             Picker("Show as", selection: $layout) {
                 Label("Covers", systemImage: "square.grid.3x2").tag(BookcaseLayout.covers)
                 Label("List", systemImage: "list.bullet").tag(BookcaseLayout.list)
@@ -888,6 +892,21 @@ struct BookcaseOptionsMenu: View {
     }
 }
 
+/// Narrows your Library to the books that carry one of your tags, most used first.
+struct TagFilterPicker: View {
+    @Binding var tag: String?
+    let tags: [BookTags.Count]
+
+    var body: some View {
+        Picker("Filter by tag", selection: $tag) {
+            Text("Any tag").tag(String?.none)
+            ForEach(tags) { t in
+                Text("\(t.tag) (\(t.books))").tag(String?.some(t.tag))
+            }
+        }
+    }
+}
+
 /// Your whole Library's menu: how it's arranged (Arrange by, Stack series, the order inside
 /// each shelf) and covers or a list. Matches the website's Arrange menu.
 struct LibraryOptionsMenu: View {
@@ -897,11 +916,14 @@ struct LibraryOptionsMenu: View {
     @Binding var status: String?
     /// Only books or only comics (nil = both); offered when the Library holds both.
     var kind: Binding<BookcaseKind?>? = nil
+    /// Only the books that carry one of your tags (nil = any); offered once you have a tag.
+    var tag: Binding<String?>? = nil
+    var tags: [BookTags.Count] = []
 
     /// The Shelves section, first in the menu (Arrange shelves with more than one).
     var shelfActions: ShelfMenuActions? = nil
 
-    private var narrowed: Bool { status != nil || kind?.wrappedValue != nil }
+    private var narrowed: Bool { status != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
 
     private var by: Binding<ArrangeBy> {
         Binding(get: { arrangement.by },
@@ -951,6 +973,7 @@ struct LibraryOptionsMenu: View {
                     }
                     .pickerStyle(.menu)
                 }
+                if let tag { TagFilterPicker(tag: tag, tags: tags).pickerStyle(.menu) }
             }
         } label: {
             Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")

@@ -180,6 +180,26 @@ extension AuroraAPI {
             .execute()
     }
 
+    /// Your own tags by copy ({ copy id: [tags] } from rpc my_book_tags, one answer however
+    /// many there are). Separate from the shelf query so the shelf loads before the table is deployed.
+    func myBookTags() async throws -> BookTags.Index {
+        let raw: [String: [String]] = try await client.rpc("my_book_tags").execute().value
+        return BookTags.Index(raw: raw)
+    }
+
+    /// Puts one of your tags on your copy. The database checks the rules again.
+    func addBookTag(entryId: UUID, tag: String) async throws {
+        struct Row: Encodable { let user_book_id: UUID; let tag: String }
+        try await client.from("book_tags").insert(Row(user_book_id: entryId, tag: tag), returning: .minimal).execute()
+    }
+
+    func removeBookTag(entryId: UUID, tag: String) async throws {
+        try await client.from("book_tags").delete()
+            .eq("user_book_id", value: entryId.uuidString)
+            .eq("tag", value: tag)
+            .execute()
+    }
+
     /// Saves the order of the books on a shelf (drag to reorder, "Custom order").
     func reorderCollectionBooks(_ collectionId: UUID, entryIds: [UUID]) async throws {
         struct Params: Encodable { let p_collection: UUID; let p_entries: [UUID] }

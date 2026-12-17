@@ -47,6 +47,7 @@ import { GenreCatchUp } from "@/components/genre-catch-up";
 import { ProfileArrangeMenu } from "@/components/profile-arrange-menu";
 import { needsGenreLookup } from "@/domain/genres";
 import { pinChoices, pinSections, type ProfileBookcase } from "@/domain/profile-bookcase";
+import type { TagCount } from "@/domain/book-tags";
 import { keepsakeSpots, keepsakeStand, type ShelfLook } from "@/domain/shelf-look";
 import { seriesOf, seriesShelves, type MissingBook } from "@/domain/series-shelf";
 import type { FinishEstimate } from "@/domain/stats";
@@ -111,7 +112,7 @@ export function Bookcase({
    * Search and status filter for the owner's Library. `entries` arrive already filtered;
    * `total` is how many books there are before filtering.
    */
-  search?: { query: string; status: BookcaseStatus | null; total: number };
+  search?: { query: string; status: BookcaseStatus | null; total: number; tag?: string | null; tags?: TagCount[] };
   /** Your stacks' names by id (your own Library only): grouped books show as one tile. */
   stacks?: Record<string, string>;
   /** One stack opened on its own (its books, in your order). */
@@ -147,9 +148,9 @@ export function Bookcase({
   const href = (o: { view?: BookcaseView; sort?: BookcaseSort; shelf?: string | null; kind?: BookcaseKind | null }) => {
     const shelf = "shelf" in o ? o.shelf : (selected?.id ?? null);
     // Your whole Library goes by its arrangement, so a shelf's sort doesn't follow you back to it.
-    return bookcaseHref(base, { view, sort: (menus || arrangement) && !shelf ? undefined : sort, query: search?.query, status: search?.status, kind, own: menus, ...o, shelf });
+    return bookcaseHref(base, { view, sort: (menus || arrangement) && !shelf ? undefined : sort, query: search?.query, status: search?.status, tag: search?.tag, kind, own: menus, ...o, shelf });
   };
-  const searching = !!search && (search.query !== "" || search.status != null);
+  const searching = !!search && (search.query !== "" || search.status != null || !!search.tag);
   // Showing part of each section (a search, a status, or only books or comics): your own
   // order and stacks can't be edited from there.
   const filtering = searching || kind != null;
@@ -308,6 +309,7 @@ export function Bookcase({
           <form action={base} role="search" className="flex gap-2">
             {selected && <input type="hidden" name="shelf" value={selected.id} />}
             {search.status && <input type="hidden" name="status" value={search.status} />}
+            {search.tag && <input type="hidden" name="tag" value={search.tag} />}
             {kind && <input type="hidden" name="type" value={kind} />}
             {sort !== defaultSort(!!selected || menus) && <input type="hidden" name="sort" value={sort} />}
             {view !== "covers" && <input type="hidden" name="view" value={view} />}
@@ -327,7 +329,7 @@ export function Bookcase({
           </form>
           <nav aria-label="Status" className="-mx-1 -mt-1.5 -mb-0.5 flex gap-2 overflow-x-auto px-1 py-1.5">
             <Link
-              href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: null, kind, own: menus })}
+              href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: null, tag: search.tag, kind, own: menus })}
               className={cn(pill, !search.status ? pillOn : pillOff)}
               aria-current={!search.status ? "true" : undefined}
             >
@@ -336,7 +338,7 @@ export function Bookcase({
             {STATUS_FILTERS.map((s) => (
               <Link
                 key={s}
-                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: s, kind, own: menus })}
+                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: s, tag: search.tag, kind, own: menus })}
                 className={cn(pill, search.status === s ? pillOn : pillOff)}
                 aria-current={search.status === s ? "true" : undefined}
               >
@@ -344,6 +346,28 @@ export function Bookcase({
               </Link>
             ))}
           </nav>
+          {!!search.tags?.length && (
+            // Your own tags (only you see them): one narrows the Library to the books that carry it.
+            <nav aria-label="Your tags" className="-mx-1 -mt-1.5 -mb-0.5 flex gap-2 overflow-x-auto px-1 py-1.5">
+              <Link
+                href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: search.status, tag: null, kind, own: menus })}
+                className={cn(pill, !search.tag ? pillOn : pillOff)}
+                aria-current={!search.tag ? "true" : undefined}
+              >
+                Any tag
+              </Link>
+              {search.tags.map((t) => (
+                <Link
+                  key={t.tag}
+                  href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, query: search.query, status: search.status, tag: t.tag, kind, own: menus })}
+                  className={cn(pill, search.tag === t.tag ? pillOn : pillOff)}
+                  aria-current={search.tag === t.tag ? "true" : undefined}
+                >
+                  {t.tag} <span className="opacity-70">{t.books}</span>
+                </Link>
+              ))}
+            </nav>
+          )}
           {searching && (
             <p className="text-sm text-ink-muted" role="status">
               {entries.length === 0 ? "No books match." : `${countLabel(entries.length, kind)} of ${search.total} match.`}{" "}

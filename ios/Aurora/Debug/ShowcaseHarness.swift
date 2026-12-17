@@ -274,6 +274,15 @@ enum ShowcaseRouter {
                 log("RPC \(name) -> \(rows.count)")
                 return (200, json(rows), [:])
             }
+            // Your tags by copy, from the book_tags rows (so a tag added on a book's page stays).
+            if name == "my_book_tags" {
+                var byEntry: [String: [String]] = [:]
+                for row in lock.withLock({ store["book_tags"] ?? [] }) {
+                    if let entry = row["user_book_id"] as? String, let tag = row["tag"] as? String { byEntry[entry.lowercased(), default: []].append(tag) }
+                }
+                log("RPC \(name) -> \(byEntry.count)")
+                return (200, json(byEntry), [:])
+            }
             if let value = ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, json(value), [:])
