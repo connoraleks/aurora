@@ -103,7 +103,7 @@ extension EnvironmentValues {
 
 /// Puts your theme's colors at the top of the app. Its body reads AppThemeStore, so a save
 /// re-runs it and the new colors flow to every screen and open sheet straight away.
-private struct FollowsAppTheme: ViewModifier {
+private struct CarriesAppThemeColors: ViewModifier {
     func body(content: Content) -> some View {
         // Theme.accent, .primary and .primaryInk read AppThemeStore; read here, in a view's
         // body, Observation re-runs this when they change.
@@ -115,8 +115,8 @@ private struct FollowsAppTheme: ViewModifier {
 
 extension View {
     /// Your theme across the app, live: the accent as the tint and in the environment.
-    func followsAppTheme() -> some View {
-        modifier(FollowsAppTheme())
+    func carriesAppThemeColors() -> some View {
+        modifier(CarriesAppThemeColors())
     }
 }
 

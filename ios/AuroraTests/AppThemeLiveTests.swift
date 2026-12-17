@@ -5,8 +5,8 @@ import XCTest
 
 /// Saving a new theme recolors what's already on screen, without leaving the page.
 /// Pill buttons and accent touches use shape styles (PageTheming.swift), which SwiftUI resolves
-/// outside a view's body: before followsAppTheme() they kept the old color until the screen
-/// was rebuilt.
+/// outside a view's body: before carriesAppThemeColors() they read AppThemeStore directly and
+/// kept the old color until the screen was rebuilt.
 @MainActor
 final class AppThemeLiveTests: XCTestCase {
     override func tearDown() {
@@ -14,64 +14,70 @@ final class AppThemeLiveTests: XCTestCase {
         super.tearDown()
     }
 
+    /// The shape styles take your app's colors from the environment (so a change there redraws
+    /// them), and a themed profile's own colors over those.
     func testStylesPreferThePageThenTheAppColors() {
         var env = EnvironmentValues()
         env.appThemeColors = AppThemeColors(accent: .red, primary: .green, primaryInk: .blue)
-        XCTAssertEqual(PageAccentStyle().resolve(in: env), .red)
-        XCTAssertEqual(PagePrimaryStyle().resolve(in: env), .green)
-        XCTAssertEqual(PagePrimaryInkStyle().resolve(in: env), .blue)
+        XCTAssertEqual(hex(PageAccentStyle().resolve(in: env)), hex(.red))
+        XCTAssertEqual(hex(PagePrimaryStyle().resolve(in: env)), hex(.green))
+        XCTAssertEqual(hex(PagePrimaryInkStyle().resolve(in: env)), hex(.blue))
 
-        // A themed profile still shows its own colors over yours.
         let page = PageTheme(backdrop: .night, accent: .rose, font: .serif)
         env.pageTheme = page
-        XCTAssertEqual(PagePrimaryStyle().resolve(in: env), page.primaryFill)
+        XCTAssertEqual(hex(PagePrimaryStyle().resolve(in: env)), hex(page.primaryFill))
+        XCTAssertEqual(hex(PageAccentStyle().resolve(in: env)), hex(page.tint))
     }
 
-    func testAPrimaryPillOnScreenTakesANewThemeAtOnce() throws {
+    /// The app's root hands down the new colors as soon as a theme is saved.
+    func testTheRootHandsDownANewThemeAtOnce() throws {
         AppThemeStore.shared.update(theme: PageTheme(), appWide: false)
-        let host = UIHostingController(rootView:
-            Capsule().fill(.pagePrimary)
-                .frame(width: 120, height: 60)
-                .followsAppTheme()
-                .environment(\.colorScheme, .dark)
-        )
-        host.overrideUserInterfaceStyle = .dark
+        let seen = Seen()
+        let host = UIHostingController(rootView: Probe(seen: seen).carriesAppThemeColors())
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 120))
+        window.overrideUserInterfaceStyle = .dark
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
 
-        let before = try centerColor(of: host.view)
+        settle(host)
+        let before = try XCTUnwrap(seen.colors).primary
         AppThemeStore.shared.update(
             theme: PageTheme(backdrop: .custom, accent: .custom, font: .rounded, accentColor: "#5b8def", backdropColor: "#2f6f73"),
             appWide: true
         )
-        let after = try centerColor(of: host.view)
+        settle(host)
+        let after = try XCTUnwrap(seen.colors).primary
 
-        // Cream (#f4efe4) before; your blue, fitted for Night, straight after the save.
-        XCTAssertGreaterThan(before.red, 0.85, "starts as the app's cream pill")
-        XCTAssertLessThan(after.red, 0.6, "the pill on screen took the new accent")
-        XCTAssertGreaterThan(after.blue, after.red)
+        XCTAssertEqual(hex(before), hex(Theme.basePrimary), "starts as the app's cream pill")
+        XCTAssertEqual(hex(after), hex(Theme.primary), "the new accent reached the screen")
+        XCTAssertNotEqual(hex(before), hex(after))
     }
 
-    /// Lets SwiftUI apply pending changes, then reads the pixel in the middle of the view.
-    private func centerColor(of view: UIView) throws -> (red: CGFloat, green: CGFloat, blue: CGFloat) {
-        for _ in 0..<5 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
-        view.setNeedsLayout()
-        view.layoutIfNeeded()
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let image = UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { _ in
-            _ = view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+    private final class Seen { var colors: AppThemeColors? }
+
+    private struct Probe: View {
+        let seen: Seen
+        @Environment(\.appThemeColors) private var colors
+        var body: some View {
+            seen.colors = colors
+            return Color.clear.frame(width: 10, height: 10)
         }
-        let cg = try XCTUnwrap(image.cgImage)
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let context = try XCTUnwrap(CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        let x = CGFloat(cg.width) / 2, y = CGFloat(cg.height) / 2
-        context.draw(cg, in: CGRect(x: -x, y: -y, width: CGFloat(cg.width), height: CGFloat(cg.height)))
-        return (CGFloat(pixel[0]) / 255, CGFloat(pixel[1]) / 255, CGFloat(pixel[2]) / 255)
+    }
+
+    private func settle(_ host: UIViewController) {
+        for _ in 0..<5 {
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+    }
+
+    /// A color as Night shows it, "#rrggbb".
+    private func hex(_ color: Color) -> String {
+        let ui = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return String(format: "#%02x%02x%02x", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()))
     }
 }

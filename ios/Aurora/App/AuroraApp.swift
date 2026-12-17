@@ -34,7 +34,7 @@ struct AuroraApp: App {
             }
             // Your theme's accent as the tint, and its colors in the environment, redrawn the
             // moment you save a new theme (a tint read here alone didn't follow a change).
-            .followsAppTheme()
+            .carriesAppThemeColors()
             // Standard or large icons (IconMetrics), live.
             .iconSizeFromSettings()
             // Tap off a text field and the keyboard goes away, on every screen and sheet.

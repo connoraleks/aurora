@@ -47,7 +47,7 @@ extension PageTheme {
 /// A shape style is resolved outside any view's body, so reading AppThemeStore here would not
 /// be noticed when your theme changes: buttons kept the old color until their screen was
 /// rebuilt. Your app's colors come in through the environment instead (`appThemeColors`, set
-/// at the app's root by `followsAppTheme()`), and a change there redraws every style at once.
+/// at the app's root by `carriesAppThemeColors()`), and a change there redraws every style at once.
 struct PageAccentStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
         environment.pageTheme?.tint ?? environment.appThemeColors?.accent ?? Theme.accent
