@@ -770,6 +770,15 @@ final class ReaderModel {
         return best ?? session.cachedContent(at: position.index)?.title
     }
 
+    /// The line over a page of text that starts at `start`, where the screen has room for
+    /// one: the chapter there, or the book's title on the page a chapter opens on (the
+    /// chapter differs from the one where the page before starts, or there is no page before).
+    func runningTitle(at start: Position, before previous: Position?) -> String {
+        let chapter = chapterTitle(for: start)
+        let opens = previous.map { chapterTitle(for: $0) != chapter } ?? true
+        return RunningTitle.text(book: title, chapter: chapter, opensChapter: opens)
+    }
+
     private func updatePages(_ info: PageInfo) {
         let lastShown = info.pageInChapter + info.visiblePages - 1
         let chapterLeft = max(0, info.chapterPageCount - 1 - lastShown)

@@ -11,18 +11,27 @@ protocol PageAccessibilityHost: AnyObject {
 }
 
 /// One page of a laid-out chapter: the page's text drawn straight from its text container,
-/// plus a small footer. A page index equal to the chapter's page count is the blank page that
-/// pads an odd chapter out to a full spread.
+/// plus a small footer, and a running title where the screen has room above the text. A page
+/// index equal to the chapter's page count is the blank page that pads an odd chapter out to
+/// a full spread.
 final class PageViewController: UIViewController {
     let ref: PageRef
     let layout: ChapterLayout
     private let theme: ReaderTheme
     private let footer: String
+    /// The chapter or the book's title, for the line over the text (see `RunningTitle`).
+    private let header: String
     var insets: UIEdgeInsets {
         didSet { if insets != oldValue, isViewLoaded { view.setNeedsLayout() } }
     }
+    /// How far in from each side of the text the running title stays; nil hides it (most
+    /// screens: only a page whose text starts below the folded Duo's camera has room).
+    var titleInset: CGFloat? {
+        didSet { if titleInset != oldValue, isViewLoaded { view.setNeedsLayout() } }
+    }
     private(set) var pageView: PageTextView?
     private let footerLabel = UILabel()
+    private let headerLabel = UILabel()
     /// The reader, for VoiceOver's page turns (see `PageTextView.accessibilityScroll`).
     weak var accessibilityHost: PageAccessibilityHost? {
         didSet { pageView?.accessibilityHost = accessibilityHost }
@@ -30,12 +39,22 @@ final class PageViewController: UIViewController {
 
     var isBlank: Bool { ref.page >= layout.pageCount }
 
-    init(layout: ChapterLayout, ref: PageRef, theme: ReaderTheme, footer: String, insets: UIEdgeInsets) {
+    init(
+        layout: ChapterLayout,
+        ref: PageRef,
+        theme: ReaderTheme,
+        footer: String,
+        header: String = "",
+        insets: UIEdgeInsets,
+        titleInset: CGFloat? = nil
+    ) {
         self.layout = layout
         self.ref = ref
         self.theme = theme
         self.footer = footer
+        self.header = header
         self.insets = insets
+        self.titleInset = titleInset
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -67,9 +86,19 @@ final class PageViewController: UIViewController {
         // "3 of 12" alone doesn't say of what.
         footerLabel.accessibilityLabel = footer.isEmpty ? nil : "Page \(footer) in this chapter"
         footerLabel.font = .preferredFont(forTextStyle: .caption2)
-        footerLabel.textColor = theme.text.mixed(with: theme.background, amount: 0.5).platformColor
+        footerLabel.textColor = theme.marginInk.platformColor
         footerLabel.textAlignment = .center
         root.addSubview(footerLabel)
+
+        headerLabel.text = header
+        // The reader's controls already name the book and chapter for VoiceOver.
+        headerLabel.isAccessibilityElement = false
+        headerLabel.font = footerLabel.font
+        headerLabel.textColor = footerLabel.textColor
+        headerLabel.textAlignment = .center
+        headerLabel.lineBreakMode = .byTruncatingTail
+        headerLabel.isHidden = true
+        root.addSubview(headerLabel)
     }
 
     override func viewDidLayoutSubviews() {
@@ -83,6 +112,12 @@ final class PageViewController: UIViewController {
         let footerHeight: CGFloat = 16
         let footerTop = insets.top + size.height + max(4, (insets.bottom - footerHeight) / 2 - 6)
         footerLabel.frame = CGRect(x: x, y: footerTop, width: size.width, height: footerHeight)
+        if let titleInset, !header.isEmpty {
+            headerLabel.frame = RunningTitle.frame(text: pageView.frame, inset: titleInset)
+            headerLabel.isHidden = false
+        } else {
+            headerLabel.isHidden = true
+        }
     }
 
     /// Loads the view, lays it out at `size` and draws the page now, so a page turn that
@@ -606,5 +641,30 @@ struct PickedWord: Equatable {
         sentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
         if sentence.count > 400 { sentence = String(sentence.prefix(400)) + "…" }
         return (word, range, sentence)
+    }
+}
+
+extension ReaderTheme {
+    /// The quiet ink of the page number and the running title: the text colour faded towards
+    /// the page, half way at most, and less wherever half way would read below 4.5:1 (it did
+    /// on every theme: 4.4 on Night, 3.3 on Paper, 2.4 on Sepia).
+    var marginInk: RGBA {
+        for step in stride(from: 10, through: 1, by: -1) {
+            let ink = text.mixed(with: background, amount: Double(step) / 20)
+            if Self.contrast(ink, background) >= 4.5 { return ink }
+        }
+        return text
+    }
+
+    /// WCAG contrast ratio of two opaque colours, 1 (the same) to 21 (black on white).
+    static func contrast(_ a: RGBA, _ b: RGBA) -> Double {
+        func channel(_ value: Double) -> Double {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        func luminance(_ colour: RGBA) -> Double {
+            0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b)
+        }
+        let (first, second) = (luminance(a), luminance(b))
+        return (max(first, second) + 0.05) / (min(first, second) + 0.05)
     }
 }
