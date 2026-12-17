@@ -168,6 +168,9 @@ extension View {
 /// by a blurred book cover, like the website's Home.
 struct AmbientBackground: View {
     var cover: UIImage?
+    /// The rest of your books, glowing along the bottom in "Cover glow" (the website's shelf glow).
+    /// Empty: the cover glows there itself.
+    var shelf: [UIImage] = []
     /// A friend's "Book cover" page shows their cover's glow even when your theme reaches the app.
     var ignoresAppTheme = false
     /// Settings → Appearance: "cover", "calm" (no colour blobs) or "plain", and a 0–150 strength.
@@ -178,7 +181,7 @@ struct AmbientBackground: View {
         // Your theme across the app: its color behind every screen in place of the app's own
         // glow. A screen's cover still glows from the top, and the color rises to meet it.
         if !ignoresAppTheme, let wash = AppThemeStore.shared.washGradient {
-            ThemeWashView(gradient: wash, cover: cover)
+            ThemeWashView(gradient: wash, cover: cover, shelf: shelf)
         } else {
             glow
         }
@@ -199,9 +202,54 @@ struct AmbientBackground: View {
                 .opacity(style == "cover" ? min(1, 0.45 * scale) : 0)
 
                 if let cover { CoverGlow(cover: cover, size: geo.size, scale: scale) }
+                if style == "cover" { ShelfGlow(covers: ShelfGlow.covers(cover: cover, shelf: shelf), size: geo.size, scale: scale) }
             }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// "Cover glow" only: your books glowing up from the bottom edge, as on the website (CoverBackdrop's
+/// shelf glow). This is what sets "Cover glow" apart from "Calm", whose cover only washes the top,
+/// so it stays on over your theme's color too. Phones show three, wider screens up to six.
+struct ShelfGlow: View {
+    let covers: [UIImage]
+    /// The screen's size.
+    let size: CGSize
+    /// Settings → Appearance strength, 0–1.5.
+    let scale: Double
+    @Environment(\.colorScheme) private var scheme
+
+    /// The shelf, or the screen's own cover when there's no shelf (a book or club page).
+    static func covers(cover: UIImage?, shelf: [UIImage]) -> [UIImage] {
+        shelf.isEmpty ? (cover.map { [$0] } ?? []) : shelf
+    }
+
+    var body: some View {
+        let shown = Array(covers.prefix(size.width < 640 ? 3 : 6))
+        // Website: max(28rem, 30vw) circles, sunk 18vh below the bottom, spread across the width.
+        let side = max(448, size.width * 0.3)
+        // --shelf-glow-opacity: 0.4 on Night, 0.14 on Paper.
+        let strength = min(1, (scheme == .dark ? 0.4 : 0.14) * scale)
+        ZStack(alignment: .topLeading) {
+            ForEach(shown.indices, id: \.self) { i in
+                Image(uiImage: shown[i])
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: side, height: side)
+                    .clipShape(Circle())
+                    .saturation(1.5)
+                    .blur(radius: 70)
+                    .offset(
+                        x: size.width * (-0.06 + Double(i) / Double(shown.count)),
+                        y: size.height * 1.18 - side
+                    )
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .opacity(strength)
+        .allowsHitTesting(false)
+        .transition(.opacity)
     }
 }
 
@@ -212,15 +260,20 @@ struct CoverGlow: View {
     let size: CGSize
     /// Settings → Appearance strength, 0–1.5.
     let scale: Double
+    @AppStorage(AppearancePrefs.backdropStyleKey) private var style = "cover"
+
+    /// "Calm" washes the cover in softer than "Cover glow" (--calm-cover in globals.css).
+    static let calmCover = 0.6
 
     var body: some View {
-        Image(uiImage: cover)
+        let strength = style == "calm" ? scale * Self.calmCover : scale
+        return Image(uiImage: cover)
             .resizable()
             .scaledToFill()
             .frame(width: size.width, height: size.height * 0.6)
             .clipped()
             .blur(radius: 60)
-            .opacity(min(1, 0.5 * scale))
+            .opacity(min(1, 0.5 * strength))
             .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
             .transition(.opacity)
     }
@@ -230,9 +283,9 @@ extension View {
     /// Puts the app backdrop behind a whole screen. It stretches the screen to every edge first:
     /// a `.background` only covers its view's own frame, and a ScrollView showing just a spinner
     /// is only as wide as the spinner, which left a thin strip of backdrop while pages loaded.
-    func ambientBackground(cover: UIImage? = nil, ignoresAppTheme: Bool = false) -> some View {
+    func ambientBackground(cover: UIImage? = nil, shelf: [UIImage] = [], ignoresAppTheme: Bool = false) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AmbientBackground(cover: cover, ignoresAppTheme: ignoresAppTheme))
+            .background(AmbientBackground(cover: cover, shelf: shelf, ignoresAppTheme: ignoresAppTheme))
     }
 }
 
