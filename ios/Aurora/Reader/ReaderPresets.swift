@@ -28,6 +28,14 @@ struct ReaderPreset: Codable, Equatable, Identifiable {
             let type = layoutMode == .publisher ? "Publisher's layout" : typeface.label
             return [appearance.label, type, "\(Int((fontSize * 100).rounded()))%"].joined(separator: " · ")
         }
+
+        /// The rest of the look, for telling apart two setups whose summaries read the same:
+        /// "Lines 1.6× · Margins 1.25× · Justified".
+        var finePrint: String {
+            var parts = [String(format: "Lines %.1f×", lineHeight), String(format: "Margins %.3g×", margins)]
+            if justify { parts.append("Justified") }
+            return parts.joined(separator: " · ")
+        }
     }
 
     var id = UUID()
@@ -82,6 +90,7 @@ enum ReaderPresets {
     /// Saves a look under a name. A name you already use (whatever its capitals) is updated
     /// in place; a new one goes last. Nil when it is a new name and there are already 8.
     static func saving(_ look: ReaderPreset.Look, as typed: String, in presets: [ReaderPreset]) -> [ReaderPreset]? {
+        guard !tooLong(typed) else { return nil }
         let cleaned = cleanName(typed)
         let name = cleaned.isEmpty ? nextName(in: presets) : cleaned
         var kept = presets
@@ -98,6 +107,7 @@ enum ReaderPresets {
     static func renameProblem(_ typed: String, for id: UUID, in presets: [ReaderPreset]) -> String? {
         let name = cleanName(typed)
         if name.isEmpty { return "Type a name first." }
+        if tooLong(typed) { return tooLongNote }
         if presets.contains(where: { $0.id != id && same($0.name, name) }) { return "Another setup already has that name." }
         return nil
     }
@@ -111,10 +121,27 @@ enum ReaderPresets {
         }
     }
 
-    /// The setup the page looks like right now, if it is one of yours.
-    static func current(_ presets: [ReaderPreset], for preferences: ReaderPreferences) -> ReaderPreset? {
-        presets.first { $0.look.matches(preferences.look) }
+    /// The setup the page looks like right now, if it is one of yours. When two setups have
+    /// the same look, the one you last tapped or saved (`preferring`) is the current one.
+    static func current(_ presets: [ReaderPreset], for preferences: ReaderPreferences, preferring id: UUID? = nil) -> ReaderPreset? {
+        let matching = presets.filter { $0.look.matches(preferences.look) }
+        return matching.first { $0.id == id } ?? matching.first
     }
+
+    /// What a setup's row says under its name: its summary, with the fine print added when
+    /// another setup's summary reads the same.
+    static func line(for preset: ReaderPreset, among presets: [ReaderPreset]) -> String {
+        let summary = preset.look.summary
+        let twin = presets.contains { $0.id != preset.id && $0.look.summary == summary }
+        return twin ? "\(summary) · \(preset.look.finePrint)" : summary
+    }
+
+    /// True when the name typed is longer than a name can be (it is never cut for you).
+    static func tooLong(_ typed: String) -> Bool {
+        typed.split(whereSeparator: \.isWhitespace).joined(separator: " ").count > nameMax
+    }
+
+    static let tooLongNote = "A name can be up to \(nameMax) characters. Shorten it and save again."
 
     static func load(from defaults: UserDefaults = .standard) -> [ReaderPreset] {
         guard let data = defaults.data(forKey: key),

@@ -55,6 +55,14 @@ struct BookTagsRow: View {
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
+                // Notes sit above the box: the keyboard covers what is under it while typing.
+                if BookTags.tooLong(draft) {
+                    Text(BookTags.tooLongNote).font(.footnote).foregroundStyle(Theme.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let problem, draft == problemDraft {
+                    Text(problem).font(.footnote).foregroundStyle(Theme.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: 8) {
                     TextField("New tag", text: $draft)
                         .textInputAutocapitalization(.never)
@@ -69,14 +77,6 @@ struct BookTagsRow: View {
                         .disabled(BookTags.clean(draft).isEmpty || BookTags.tooLong(draft))
                 }
                 .frame(maxWidth: 420)
-                if BookTags.tooLong(draft) {
-                    Text(BookTags.tooLongNote).font(.footnote).foregroundStyle(Theme.danger)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            if let problem, draft == problemDraft {
-                Text(problem).font(.footnote).foregroundStyle(Theme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

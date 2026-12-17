@@ -4,11 +4,21 @@ import XCTest
 /// The finish moment: the same cases as src/domain/finish-moment.test.ts.
 @MainActor
 final class FinishMomentTests: XCTestCase {
+    /// The stores this run made, cleared afterwards so nothing is left in the app's settings.
+    private var stores: [String] = []
+
     private func defaults() -> UserDefaults {
         let name = "finish-moment-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
+        stores.append(name)
         return defaults
+    }
+
+    override func tearDown() {
+        for name in stores { UserDefaults.standard.removePersistentDomain(forName: name) }
+        stores = []
+        super.tearDown()
     }
 
     func testIsAStampUnlessYouPickConfettiOrNothing() {

@@ -113,6 +113,35 @@ final class ReaderPresetsTests: XCTestCase {
         XCTAssertNil(ReaderPresets.current(presets, for: preferences))
     }
 
+    func testTheSetupYouTappedIsTheCurrentOneWhenTwoLookTheSame() {
+        let presets = [ReaderPreset(name: "Bedtime", look: bedtime), ReaderPreset(name: "Setup 2", look: bedtime)]
+        var preferences = ReaderPreferences()
+        preferences.apply(bedtime)
+        XCTAssertEqual(ReaderPresets.current(presets, for: preferences)?.name, "Bedtime")
+        XCTAssertEqual(ReaderPresets.current(presets, for: preferences, preferring: presets[1].id)?.name, "Setup 2")
+        // A setup you tapped earlier isn't current once the page looks different.
+        preferences.fontSize = 2
+        XCTAssertNil(ReaderPresets.current(presets, for: preferences, preferring: presets[1].id))
+    }
+
+    func testTellsApartSetupsWhoseSummariesReadTheSame() {
+        let airy = look { $0.layoutMode = .aurora; $0.appearance = .night; $0.typeface = .serif; $0.fontSize = 1.2; $0.margins = 1.25; $0.lineHeight = 1.6; $0.justify = true }
+        let presets = [ReaderPreset(name: "Bedtime", look: bedtime), ReaderPreset(name: "Airy", look: airy), ReaderPreset(name: "Daylight", look: look())]
+        XCTAssertEqual(ReaderPresets.line(for: presets[0], among: presets), "\(bedtime.summary) · Lines 1.0× · Margins 1.25×")
+        XCTAssertEqual(ReaderPresets.line(for: presets[1], among: presets), "\(airy.summary) · Lines 1.6× · Margins 1.25× · Justified")
+        XCTAssertEqual(ReaderPresets.line(for: presets[2], among: presets), presets[2].look.summary)
+    }
+
+    func testANameThatIsTooLongIsTurnedDownNotCut() {
+        let long = "Daylight on the porch with coffee"
+        XCTAssertTrue(ReaderPresets.tooLong(long))
+        XCTAssertFalse(ReaderPresets.tooLong("  " + String(repeating: "x", count: 24) + "  "))
+        XCTAssertNil(ReaderPresets.saving(bedtime, as: long, in: []))
+        let presets = [ReaderPreset(name: "Bedtime", look: bedtime)]
+        XCTAssertEqual(ReaderPresets.renameProblem(long, for: presets[0].id, in: presets), "A name can be up to 24 characters. Shorten it and save again.")
+        XCTAssertEqual(ReaderPresets.renaming(presets[0].id, to: long, in: presets), presets)
+    }
+
     func testKeepsSetupsOnTheDevice() {
         let name = "reader-presets-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!

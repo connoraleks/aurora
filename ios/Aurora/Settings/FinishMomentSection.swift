@@ -35,7 +35,9 @@ struct FinishMomentSection: View {
         } header: {
             Text("Finishing a book")
         } footer: {
-            Text("Plays when you finish a book today. Saved to your account, so the website matches. The buzz is for this device only.")
+            Text(moment.style == .nothing
+                ? "Saved to your account, so the website matches."
+                : "Plays when you finish a book today. Saved to your account, so the website matches. The buzz is for this device only.")
         }
         // The website may have changed it since the app last looked.
         .task {

@@ -9,6 +9,10 @@ struct ReaderPresetsSection: View {
     @State private var naming: Naming?
     @State private var draft = ""
     @State private var problem: String?
+    /// The setup you last tapped or saved: the checked one when two have the same look.
+    @State private var chosen: UUID?
+    /// The naming that was turned down, so asking again starts from what you typed.
+    @State private var retry: Naming?
 
     /// What the name box is for.
     private enum Naming: Equatable {
@@ -16,7 +20,7 @@ struct ReaderPresetsSection: View {
         case renaming(ReaderPreset)
     }
 
-    private var current: ReaderPreset? { ReaderPresets.current(presets, for: preferences) }
+    private var current: ReaderPreset? { ReaderPresets.current(presets, for: preferences, preferring: chosen) }
 
     var body: some View {
         Section {
@@ -29,7 +33,7 @@ struct ReaderPresetsSection: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Button("Save this look as a setup…") {
-                        draft = ""
+                        if retry != .saving { draft = "" }
                         problem = nil
                         naming = .saving
                     }
@@ -61,14 +65,17 @@ struct ReaderPresetsSection: View {
 
     private var alertMessage: String {
         if case .renaming = naming { return "Up to \(ReaderPresets.nameMax) characters." }
-        return "Like Bedtime or Daylight. A name you already use is updated to this look."
+        return "Like Bedtime or Daylight, up to \(ReaderPresets.nameMax) characters. A name you already use is updated to this look."
     }
 
     private func row(_ preset: ReaderPreset) -> some View {
         let isCurrent = preset.id == current?.id
+        let line = ReaderPresets.line(for: preset, among: presets)
         return Button {
             UISelectionFeedbackGenerator().selectionChanged()
             problem = nil
+            retry = nil
+            chosen = preset.id
             var changed = preferences
             changed.apply(preset.look)
             preferences = changed
@@ -76,7 +83,7 @@ struct ReaderPresetsSection: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(preset.name).font(.body.weight(isCurrent ? .semibold : .regular)).foregroundStyle(.primary)
-                    Text(preset.look.summary).font(.footnote).foregroundStyle(.secondary)
+                    Text(line).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
                 if isCurrent {
@@ -86,11 +93,12 @@ struct ReaderPresetsSection: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(preset.name), \(preset.look.summary)")
+        .accessibilityLabel("\(preset.name), \(line)")
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
-        .swipeActions(edge: .trailing) {
-            Button("Remove", role: .destructive) { remove(preset) }
-            Button("Rename") { rename(preset) }
+        // No full swipe: removing takes a tap on Remove, since there is no undo.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Remove", role: .destructive) { remove(preset) }.tint(.red)
+            Button("Rename") { rename(preset) }.tint(.gray)
         }
         .contextMenu {
             Button("Rename", systemImage: "pencil") { rename(preset) }
@@ -99,23 +107,33 @@ struct ReaderPresetsSection: View {
     }
 
     private func rename(_ preset: ReaderPreset) {
-        draft = preset.name
+        if retry != .renaming(preset) { draft = preset.name }
         problem = nil
         naming = .renaming(preset)
     }
 
     private func remove(_ preset: ReaderPreset) {
         problem = nil
+        retry = nil
         keep(presets.filter { $0.id != preset.id })
     }
 
     private func finishNaming() {
-        switch naming {
+        let asked = naming
+        retry = nil
+        switch asked {
         case .saving:
-            if let saved = ReaderPresets.saving(preferences.look, as: draft, in: presets) { keep(saved) }
+            if ReaderPresets.tooLong(draft) {
+                turnDown(asked, ReaderPresets.tooLongNote)
+            } else if let saved = ReaderPresets.saving(preferences.look, as: draft, in: presets) {
+                // The setup just saved has this look, so it is the checked one.
+                let name = ReaderPresets.cleanName(draft)
+                chosen = (saved.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } ?? saved.last)?.id
+                keep(saved)
+            }
         case .renaming(let preset):
             if let why = ReaderPresets.renameProblem(draft, for: preset.id, in: presets) {
-                problem = why
+                turnDown(asked, why)
             } else {
                 keep(ReaderPresets.renaming(preset.id, to: draft, in: presets))
             }
@@ -123,6 +141,12 @@ struct ReaderPresetsSection: View {
             break
         }
         naming = nil
+    }
+
+    /// Says why a name wasn't taken and keeps what was typed for the next try.
+    private func turnDown(_ asked: Naming?, _ why: String) {
+        problem = why
+        retry = asked
     }
 
     private func keep(_ changed: [ReaderPreset]) {
