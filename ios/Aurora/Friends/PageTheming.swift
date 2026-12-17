@@ -43,23 +43,28 @@ extension PageTheme {
 }
 
 /// The page's accent on a themed profile, your app's accent anywhere else.
+///
+/// A shape style is resolved outside any view's body, so reading AppThemeStore here would not
+/// be noticed when your theme changes: buttons kept the old color until their screen was
+/// rebuilt. Your app's colors come in through the environment instead (`appThemeColors`, set
+/// at the app's root by `carriesAppThemeColors()`), and a change there redraws every style at once.
 struct PageAccentStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.pageTheme?.tint ?? Theme.accent
+        environment.pageTheme?.tint ?? environment.appThemeColors?.accent ?? Theme.accent
     }
 }
 
 /// The fill of a primary button: the page's accent on a themed profile, else your app's pill.
 struct PagePrimaryStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.pageTheme?.primaryFill ?? Theme.primary
+        environment.pageTheme?.primaryFill ?? environment.appThemeColors?.primary ?? Theme.primary
     }
 }
 
 /// Text on a primary button.
 struct PagePrimaryInkStyle: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.pageTheme?.primaryInk ?? Theme.primaryInk
+        environment.pageTheme?.primaryInk ?? environment.appThemeColors?.primaryInk ?? Theme.primaryInk
     }
 }
 

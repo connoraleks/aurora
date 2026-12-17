@@ -305,7 +305,8 @@ struct GuestbookSection: View {
 /// and the order of the page's panels, saved together.
 struct CustomizePageSheet: View {
     let api: AuroraAPI
-    var onSaved: () -> Void = {}
+    /// Gets what was saved, so the page behind can show it before it reloads.
+    var onSaved: (MyPageSettings) -> Void = { _ in }
     /// Debug layout harness only: show these settings and choices instead of loading yours.
     var preview: Preview? = nil
     @Environment(\.dismiss) private var dismiss
@@ -839,7 +840,7 @@ struct CustomizePageSheet: View {
                 try await api.saveMyPage(settings)
                 AppThemeStore.shared.update(theme: settings.theme, appWide: settings.appWide)
                 NotificationCenter.default.post(name: .auroraProfileChanged, object: nil)
-                onSaved()
+                onSaved(settings)
                 dismiss()
             } catch SocialError.message(let text) {
                 // Words meant for the reader, like "Pick different initials."

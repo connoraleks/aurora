@@ -123,7 +123,9 @@ struct PersonView: View {
             }
         }
         .sheet(isPresented: $customizing) {
-            CustomizePageSheet(api: api) { Task { await load() } }
+            // Your page takes its new theme the moment you save (your app already has), then
+            // reloads for the rest (the save's auroraProfileChanged does that).
+            CustomizePageSheet(api: api) { saved in space.theme = saved.theme }
         }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $reporting) {
