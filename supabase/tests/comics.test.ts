@@ -108,3 +108,46 @@ describe("set_book_comic_kind", () => {
     expect(row.comic_kind).toBe("manga");
   });
 });
+
+describe("set_comic_collects", () => {
+  const addTrade = (user: string, metronId: string) =>
+    db.as(user, async (q) => {
+      const [row] = await q<{ id: string }>(
+        "select public.upsert_comic('World War Hulk HC', 'collected', $1, '88', 'World War Hulk (2008)', '1', 1) as id",
+        [metronId],
+      );
+      return row.id;
+    });
+
+  it("records a trade's issues once, and a reader's shelf can find trades by issue", async () => {
+    const trade = await addTrade(reader, "2001");
+    const set = (ids: string[], label: string) =>
+      db.as(reader, async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, $2::text[], $3) as ok", [trade, ids, label]))[0].ok);
+    expect(await set(["1002", "1003", "nope"], "Saga #2–3")).toBe(true);
+    // Filled once: a second call (from anyone) changes nothing.
+    expect(await set(["9"], "Something else")).toBe(false);
+    const [row] = await db.admin<{ collects_metron_ids: string[]; collects_label: string }>(
+      "select collects_metron_ids, collects_label from public.books where id = $1",
+      [trade],
+    );
+    expect(row).toEqual({ collects_metron_ids: ["1002", "1003"], collects_label: "Saga #2–3" });
+
+    await db.as(reader, (q) => q("insert into public.user_books (book_id) values ($1)", [trade]));
+    const found = await db.as(reader, (q) =>
+      q<{ title: string }>(
+        "select b.title from public.user_books ub join public.books b on b.id = ub.book_id where ub.user_id = $1 and b.collects_metron_ids && $2::text[]",
+        [reader, ["1003"]],
+      ),
+    );
+    expect(found).toEqual([{ title: "World War Hulk HC" }]);
+  });
+
+  it("only fills Metron collected editions", async () => {
+    const issue = await addIssue(reader, "2002", "9", 9);
+    const ok = await db.as(reader, async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, '{1}', 'Saga #1') as ok", [issue]))[0].ok);
+    expect(ok).toBe(false);
+    const novel = await db.as(reader, async (q) => (await q<{ id: string }>("select public.upsert_book('Not a trade') as id"))[0].id);
+    const ok2 = await db.as(reader, async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, '{1}', 'Saga #1') as ok", [novel]))[0].ok);
+    expect(ok2).toBe(false);
+  });
+});

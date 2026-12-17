@@ -10,6 +10,11 @@ import {
   parseMetronIssue,
   parseMetronIssueList,
   parseMetronSeriesList,
+  collectsLabel,
+  collectsReadLine,
+  parseReprints,
+  rankComicSeries,
+  seriesAddedMessage,
   seriesTitle,
 } from "./comics";
 
@@ -130,5 +135,85 @@ describe("Metron", () => {
       isbn13: "9781607066019",
       kind: "issue",
     });
+  });
+});
+
+describe("rankComicSeries", () => {
+  const s = (name: string, seriesType: string, issueCount: number) => ({ name, seriesType, issueCount });
+  // Metron's answer for "world war hulk", alphabetical.
+  const found = [
+    s("Marvel Spotlight: World War Hulk (2007)", "One-Shot", 1),
+    s("What If? World War Hulk (2010)", "One-Shot", 1),
+    s("World War Hulk (2007)", "Limited Series", 5),
+    s("World War Hulk Aftersmash: Damage Control (2008)", "Limited Series", 3),
+    s("World War Hulk Prologue: World Breaker (2007)", "One-Shot", 1),
+    s("World War Hulks (2010)", "Limited Series", 2),
+  ];
+
+  it("puts the run named exactly what was typed first", () => {
+    expect(rankComicSeries(found, "world war hulk").map((x) => x.name)).toEqual([
+      "World War Hulk (2007)",
+      "World War Hulk Aftersmash: Damage Control (2008)",
+      "World War Hulks (2010)",
+      "World War Hulk Prologue: World Breaker (2007)",
+      "Marvel Spotlight: World War Hulk (2007)",
+      "What If? World War Hulk (2010)",
+    ]);
+  });
+
+  it("ignores case, punctuation and a leading The", () => {
+    const list = [s("Amazing Spider-Man: Renew Your Vows (2015)", "Limited Series", 5), s("The Amazing Spider-Man (1963)", "Ongoing Series", 441)];
+    expect(rankComicSeries(list, "amazing spider man")[0].name).toBe("The Amazing Spider-Man (1963)");
+  });
+
+  it("keeps Metron's order when nothing stands out", () => {
+    const list = [s("Batman (2016)", "Ongoing Series", 150), s("Batman (2011)", "Ongoing Series", 52)];
+    expect(rankComicSeries(list, "batman").map((x) => x.name)).toEqual(["Batman (2016)", "Batman (2011)"]);
+  });
+});
+
+describe("seriesAddedMessage", () => {
+  it("says what changed", () => {
+    expect(seriesAddedMessage(5, "finished", "issue")).toBe("Marked 5 issues read.");
+    expect(seriesAddedMessage(1, "want_to_read", "collected")).toBe("Added 1 volume to Want to read.");
+    expect(seriesAddedMessage(0, "finished", "issue")).toBe("You'd already read all of these.");
+    expect(seriesAddedMessage(0, "want_to_read", "issue")).toBe("These are all in your library already.");
+  });
+});
+
+describe("collected editions", () => {
+  it("names the issues a trade reprints", () => {
+    const reprints = [1, 2, 3, 4, 5].map((n) => ({ id: 500 + n, issue: `World War Hulk (2007) #${n}` }));
+    expect(parseReprints(reprints)).toEqual({ metronIds: ["501", "502", "503", "504", "505"], label: "World War Hulk #1–5" });
+  });
+
+  it("groups series, joins runs and counts the rest", () => {
+    expect(collectsLabel(["Incredible Hulk (1999) #106", "Incredible Hulk (1999) #107", "World War Hulk (2007) #1", "Incredible Hulk (1999) #109"])).toBe(
+      "Incredible Hulk #106–107, #109; World War Hulk #1",
+    );
+    expect(collectsLabel(["A #1", "B #1", "C #1", "D #1", "E #1"])).toBe("A #1; B #1; C #1 and 2 more series");
+    expect(collectsLabel(["Saga (2012) #1", "Saga (2012) #Annual 1"])).toBe("Saga #1, #Annual 1");
+  });
+
+  it("skips bad entries and gives nothing for an empty list", () => {
+    expect(parseReprints([{ id: "x", issue: "Saga #1" }, { id: 7 }])).toBeNull();
+    expect(parseReprints(undefined)).toBeNull();
+  });
+
+  it("only reads reprints on collected editions", () => {
+    const detail = (seriesType: string) => ({
+      id: 9,
+      number: "1",
+      series: { id: 3, name: "World War Hulk", year_began: 2008, series_type: { name: seriesType } },
+      reprints: [{ id: 501, issue: "World War Hulk (2007) #1" }],
+    });
+    expect(parseMetronIssue(detail("Hard Cover"))?.collects?.label).toBe("World War Hulk #1");
+    expect(parseMetronIssue(detail("Limited Series"))?.collects).toBeNull();
+  });
+
+  it("says how much of a trade was read as single issues", () => {
+    expect(collectsReadLine(0, 5)).toBeNull();
+    expect(collectsReadLine(5, 5)).toBe("You've read all 5 of these as single issues.");
+    expect(collectsReadLine(3, 5)).toBe("You've read 3 of these 5 as single issues.");
   });
 });

@@ -44,6 +44,15 @@ export interface ComicIssue {
   pageCount: number | null;
   authors: string[];
   isbn13: string | null;
+  /** For a collected edition: the single issues it reprints (Metron's issue detail only). */
+  collects?: ComicCollects | null;
+}
+
+/** The single issues a trade, hardcover or graphic novel reprints. */
+export interface ComicCollects {
+  metronIds: string[];
+  /** "World War Hulk #1–5", or "Incredible Hulk #106–111; World War Hulk #1–5". */
+  label: string;
 }
 
 const clean = (value: unknown, max: number): string | null => {
@@ -226,6 +235,7 @@ export function parseMetronIssue(json: unknown, kind?: ComicKind): ComicIssue | 
     .slice(0, 5);
   const isbn = typeof raw.isbn === "string" ? raw.isbn.replace(/[^0-9]/g, "") : "";
   issue.isbn13 = /^97[89]\d{10}$/.test(isbn) ? isbn : null;
+  issue.collects = issue.kind === "issue" ? null : parseReprints(raw.reprints);
   return issue;
 }
 
@@ -261,4 +271,113 @@ function parseIssue(
 /** The issues to mark read when catching up to `through` (its position or earlier). */
 export function issuesThrough(issues: readonly ComicIssue[], through: number): ComicIssue[] {
   return issues.filter((i) => i.position != null && i.position <= through);
+}
+
+const searchKey = (text: string): string =>
+  text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/^the /, "")
+    .trim();
+
+/** A one-shot: a single special, not a run to read. */
+export function isOneShot(series: Pick<ComicSeries, "seriesType" | "issueCount">): boolean {
+  return /one[\s-]?shot/i.test(series.seriesType ?? "") || series.issueCount === 1;
+}
+
+/**
+ * Series in the order a reader is most likely to want them: the run named exactly what they
+ * typed first ("World War Hulk (2007)" for "world war hulk"), then names that start with it,
+ * then names that only contain it, with one-shots after the runs at each step. Ties keep
+ * Metron's order (alphabetical), so the list stays predictable.
+ */
+export function rankComicSeries<T extends Pick<ComicSeries, "name" | "seriesType" | "issueCount">>(series: readonly T[], query: string): T[] {
+  const q = searchKey(query);
+  const score = (s: T): number => {
+    const title = searchKey(seriesTitle(s.name));
+    const match = !q ? 0 : title === q ? 0 : title.startsWith(q) ? 1 : title.includes(q) ? 2 : 3;
+    return match * 2 + (isOneShot(s) ? 1 : 0);
+  };
+  return series
+    .map((s, i) => ({ s, i, k: score(s) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((x) => x.s);
+}
+
+/** What adding a whole series does: mark its issues read, or put them on Want to read. */
+export const SERIES_ADD_STATUSES = ["finished", "want_to_read"] as const;
+export type SeriesAddStatus = (typeof SERIES_ADD_STATUSES)[number];
+
+/** The sentence a reader sees after adding a series. */
+export function seriesAddedMessage(added: number, status: SeriesAddStatus, kind: ComicKind): string {
+  const noun = kind === "issue" ? (added === 1 ? "issue" : "issues") : added === 1 ? "volume" : "volumes";
+  if (added === 0) return status === "finished" ? "You'd already read all of these." : "These are all in your library already.";
+  return status === "finished" ? `Marked ${added} ${noun} read.` : `Added ${added} ${noun} to Want to read.`;
+}
+
+/** Metron's `reprints` on a collected edition: [{ id, issue: "World War Hulk (2007) #1" }]. */
+export function parseReprints(value: unknown): ComicCollects | null {
+  if (!Array.isArray(value)) return null;
+  const metronIds: string[] = [];
+  const names: string[] = [];
+  for (const raw of value.slice(0, 300)) {
+    const r = raw as Record<string, unknown>;
+    const metronId = id(r?.id);
+    const name = clean(r?.issue, 300);
+    if (!metronId || !name || metronIds.includes(metronId)) continue;
+    metronIds.push(metronId);
+    names.push(name);
+  }
+  if (metronIds.length === 0) return null;
+  return { metronIds, label: collectsLabel(names) };
+}
+
+/**
+ * "World War Hulk (2007) #1" … "#5" → "World War Hulk #1–5". Issues are grouped by series
+ * in the order they come, numbers in a row become a range, and past three series the rest
+ * are counted ("and 2 more series").
+ */
+export function collectsLabel(issueNames: readonly string[]): string {
+  const groups = new Map<string, string[]>();
+  for (const name of issueNames) {
+    const match = /^(.*?)\s*(?:Chapter\s*)?#\s*(.+?)\s*$/.exec(name);
+    const series = seriesTitle((match ? match[1] : name).trim());
+    const list = groups.get(series) ?? [];
+    if (match) list.push(match[2]);
+    groups.set(series, list);
+  }
+  const parts = [...groups].map(([series, numbers]) => (numbers.length ? `${series} ${issueRanges(numbers)}` : series));
+  const shown = parts.slice(0, 3).join("; ");
+  const more = parts.length - 3;
+  return (more > 0 ? `${shown} and ${more} more series` : shown).slice(0, 300);
+}
+
+/** ["1","2","3","5","Annual 1"] → "#1–3, #5, #Annual 1" (whole numbers in a row join up). */
+function issueRanges(numbers: readonly string[]): string {
+  const whole = [...new Set(numbers.filter((n) => /^\d{1,4}$/.test(n)).map(Number))].sort((a, b) => a - b);
+  const other = [...new Set(numbers.filter((n) => !/^\d{1,4}$/.test(n)))];
+  const runs: string[] = [];
+  for (let i = 0; i < whole.length; i++) {
+    let j = i;
+    while (j + 1 < whole.length && whole[j + 1] === whole[j] + 1) j++;
+    runs.push(j > i ? `#${whole[i]}–${whole[j]}` : `#${whole[i]}`);
+    i = j;
+  }
+  return [...runs, ...other.map((n) => `#${n}`)].join(", ");
+}
+
+/** A trade's single issues, and how many of them the reader has read. */
+export interface CollectsProgress {
+  label: string;
+  total: number;
+  read: number;
+}
+
+/** "You've read all 5 of these as single issues." Null when none are read. */
+export function collectsReadLine(read: number, total: number): string | null {
+  if (read <= 0 || total <= 0) return null;
+  if (read >= total) return total === 1 ? "You've read this one as a single issue." : `You've read all ${total} of these as single issues.`;
+  return `You've read ${read} of these ${total} as single issues.`;
 }
