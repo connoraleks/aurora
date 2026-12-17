@@ -341,28 +341,46 @@ struct HomeView: View {
                 // With only one of Also reading and Your clubs, Up next takes the other
                 // half of that row instead of leaving it empty.
                 let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
-                HStack(alignment: .top, spacing: 20) {
-                    homeColumn { currentRead(fillsHeight: hasStats) }
-                    homeColumn {
-                        thisWeek(fillsHeight: hasStats)
-                        // No stats: just the short Almost there card, so the clubs move
-                        // up under it rather than leaving the column half empty.
-                        if !hasStats, let clubList { yourClubs(clubList) }
-                    }
-                }
-                // Both cards take the taller one's height.
-                .fixedSize(horizontal: false, vertical: true)
-                if hasAlso || hasClubsCell {
+                if HomeLayout.stackedColumns(width: width) {
+                    // Wide (the Duo open sideways, iPad): two independent columns. Continue
+                    // reading keeps its own height, with your other books under it, instead
+                    // of stretching to This week's height (Connor, 2026-12-17: "too tall",
+                    // a lot of empty space). Your clubs go under This week.
                     HStack(alignment: .top, spacing: 20) {
                         homeColumn {
-                            if hasAlso { alsoReading } else if upNextInRow { upNext }
+                            currentRead()
+                            if hasAlso { alsoReading } else if !shelf.upNext.isEmpty { upNext }
                         }
                         homeColumn {
-                            if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                            thisWeek()
+                            if let clubList { yourClubs(clubList) }
                         }
                     }
+                    if hasAlso && !shelf.upNext.isEmpty { upNext }
+                } else {
+                    HStack(alignment: .top, spacing: 20) {
+                        homeColumn { currentRead(fillsHeight: hasStats) }
+                        homeColumn {
+                            thisWeek(fillsHeight: hasStats)
+                            // No stats: just the short Almost there card, so the clubs move
+                            // up under it rather than leaving the column half empty.
+                            if !hasStats, let clubList { yourClubs(clubList) }
+                        }
+                    }
+                    // Both cards take the taller one's height.
+                    .fixedSize(horizontal: false, vertical: true)
+                    if hasAlso || hasClubsCell {
+                        HStack(alignment: .top, spacing: 20) {
+                            homeColumn {
+                                if hasAlso { alsoReading } else if upNextInRow { upNext }
+                            }
+                            homeColumn {
+                                if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                            }
+                        }
+                    }
+                    if !shelf.upNext.isEmpty && !upNextInRow { upNext }
                 }
-                if !shelf.upNext.isEmpty && !upNextInRow { upNext }
             } else {
                 currentRead()
                 thisWeek()
@@ -1060,6 +1078,12 @@ enum HomeLayout {
     static func twoColumns(width: CGFloat, largeText: Bool = false) -> Bool {
         width >= (largeText ? largeTextTwoColumnWidth : twoColumnWidth)
     }
+    /// From here the two columns stack their cards independently (the Duo open sideways at
+    /// 951pt, iPads) rather than in rows of equal height: a column is wide enough that a
+    /// stretched Continue reading card was mostly empty. The unfolded upright Duo (669pt)
+    /// keeps the rows, where the narrow card's cover fills the height.
+    static let stackedColumnsWidth: CGFloat = 800
+    static func stackedColumns(width: CGFloat) -> Bool { width >= stackedColumnsWidth }
     /// How many clubs get a full card on Home before "See all".
     static let clubCards = 3
 }
