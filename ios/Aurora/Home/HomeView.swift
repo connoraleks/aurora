@@ -734,6 +734,7 @@ struct HomeView: View {
         case .clubs: links.pending = .clubs
         case .list: path.append(HomeRoute.notifications)
         case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
+        case .audibleSetup: path.append(HomeRoute.audibleSetup)
         }
     }
 

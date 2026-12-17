@@ -295,6 +295,9 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case list
         /// A page that only exists on the website (the reports inbox), by its path.
         case web(String)
+        /// Settings → Log Audible automatically (bookworms.live/audible, and the notification the
+        /// Audible shortcut posts when it's set up wrong).
+        case audibleSetup
     }
 
     /// The same places from a website path (a push's `href`, or a bookworms.live link).
@@ -308,6 +311,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return fragment == "activity" ? .cheers : .friends
         case "buddy-reads": return .friends
         case "notifications": return .list
+        case "audible": return .audibleSetup
         case "goal": return .club(.goals)
         case "reports": return .web("reports")
         case "people": return parts.count > 1 ? .person(parts[1]) : .friends

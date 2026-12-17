@@ -48,6 +48,10 @@ private struct TabNotificationsView: View {
             links.pending = .clubs
         case .list: break
         case .web(let webPath): openURL(AppConfig.webURL.appending(path: webPath))
+        case .audibleSetup:
+            // Home pushes the setup screen.
+            path = NavigationPath()
+            links.pending = .notification("/audible")
         }
     }
 }
