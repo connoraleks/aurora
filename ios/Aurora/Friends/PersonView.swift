@@ -280,10 +280,11 @@ struct PersonView: View {
     /// A share pill's label with its icon in a box of one size, so two pills with different
     /// symbols come out the same height and their edges line up side by side.
     private func shareLabel(_ title: String, _ symbol: String) -> some View {
-        Label {
+        // Not a Label: that lines the words up with each symbol's own baseline, which sits at a
+        // different height for each symbol, so the words ended up at two heights.
+        HStack(alignment: .center, spacing: 6) {
+            Image(systemName: symbol).frame(width: shareIconBox, height: shareIconBox).accessibilityHidden(true)
             Text(title)
-        } icon: {
-            Image(systemName: symbol).frame(width: shareIconBox, height: shareIconBox)
         }
     }
 
