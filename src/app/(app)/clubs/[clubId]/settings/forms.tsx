@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { bookplateProblem } from "@/domain/bookplate";
 import { CLUB_MOTTO_MAX, cleanMotto, clubLookToStore, type ClubLook } from "@/domain/club-look";
+import { SUPERLATIVE_DAYS, SUPERLATIVE_KEYS, SUPERLATIVE_MEMBERS, SUPERLATIVE_TITLES } from "@/domain/club-superlatives";
 import { BookplatePicker } from "../../../profile/customize/bookplate-editor";
 import {
   deleteClubAction,
   leaveClubAction,
   saveClubDetailsAction,
   saveClubLookAction,
+  saveClubSuperlativesAction,
   transferOwnershipAction,
   type ClubSettingsState,
 } from "./actions";
@@ -69,6 +71,47 @@ export function ClubLookForm({ clubId, clubName, saved }: { clubId: string; club
         <Button type="button" onClick={save} disabled={pending || problem != null}>
           {pending ? "Saving…" : "Save look"}
         </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The switch for the club's superlatives. It saves as it's flipped and goes back if the save
+ * fails.
+ */
+export function ClubSuperlativesSwitch({ clubId, saved, members }: { clubId: string; saved: boolean; members: number }) {
+  const [on, setOn] = useState(saved);
+  const [state, setState] = useState<ClubSettingsState>({});
+  const [pending, start] = useTransition();
+
+  function flip(next: boolean) {
+    setOn(next);
+    setState({});
+    start(async () => {
+      const result = await saveClubSuperlativesAction(clubId, next);
+      if (result.error) setOn(!next);
+      setState(result);
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-ink-muted">
+        A few friendly titles for the club&apos;s last {SUPERLATIVE_DAYS} days, on the club&apos;s page for members: {SUPERLATIVE_KEYS.map((key) => SUPERLATIVE_TITLES[key]).join(", ")}.
+        Only firsts are named, two members can share a title, and there is never one for reading or talking least.
+      </p>
+      <label className="flex min-h-11 items-center gap-3 text-[15px] text-ink">
+        <input type="checkbox" role="switch" checked={on} disabled={pending} onChange={(e) => flip(e.target.checked)} className="size-5 shrink-0 accent-accent" />
+        <span className="min-w-0">Hand out superlatives</span>
+      </label>
+      <p className="text-xs text-ink-faint">
+        Reading titles only count members who share their reading with the club.
+        {members < SUPERLATIVE_MEMBERS ? ` Titles start once the club has ${SUPERLATIVE_MEMBERS} members.` : ""}
+      </p>
+      <div aria-live="polite">
+        {state.error && <Alert tone="danger">{state.error}</Alert>}
+        {state.ok && !pending && <Alert tone="success">{state.ok}</Alert>}
       </div>
     </div>
   );

@@ -24,6 +24,8 @@ import { ClubGoalProgress } from "@/components/club-goal";
 import { clubGoalPath } from "@/domain/club-goals";
 import { dayKey } from "@/domain/stats";
 import { getClubGoal } from "@/lib/club-goals";
+import { getClubSuperlatives } from "@/lib/club-superlatives";
+import { ClubSuperlativesCard } from "@/components/club-superlatives";
 import { countOpenReports, getBookChapters, getClub, getClubLeaderboard, getClubRace, getClubWishlists, getFinishedClubBooks, getMembersProgress, getPolls, getReadingNow, getRounds, getWishlistOverlap } from "@/lib/data";
 import { getClubInviteOptions, getClubPendingInvites } from "@/lib/club-invites";
 import { getViewerTimeZone } from "@/lib/time-zone";
@@ -48,7 +50,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
   const upNext = club.currentBooks.filter((cb) => cb.status === "upcoming");
   const memberIds = club.members.map((m) => m.user_id);
   // One round of queries once the club is known (these used to run in four steps).
-  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites, quests, finished, unread, goal, timeZone] =
+  const [viewer, progress, chapterData, polls, rounds, overlaps, wishlists, race, board, readingNow, openReports, inviteFriends, pendingInvites, quests, finished, unread, goal, timeZone, superlatives] =
     await Promise.all([
       getViewer(),
       current ? getMembersProgress(current.book_id, memberIds) : Promise.resolve([]),
@@ -68,6 +70,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
       getClubDiscussionUnread(club.id),
       getClubGoal(club.id),
       getViewerTimeZone(),
+      getClubSuperlatives(club.id),
     ]);
   const myProgress = progress.find((p) => p.user_id === viewer?.id);
   const chapters = chapterData?.chapters ?? [];
@@ -466,6 +469,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           <span className="text-base text-ink-faint tabular-nums">4</span>
           People
         </h2>
+        {superlatives.enabled && <ClubSuperlativesCard state={superlatives} people={people} viewerId={viewer?.id ?? null} clubId={club.id} />}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -510,6 +514,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           </CardBody>
         </Card>
         </div>
+        {!superlatives.enabled && <ClubSuperlativesCard state={superlatives} people={people} viewerId={viewer?.id ?? null} clubId={club.id} />}
         {isAdmin && (
           // id="invite": Home's "Invite your club" button lands here.
           <div id="invite" className="scroll-mt-24">

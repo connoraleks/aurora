@@ -19,6 +19,7 @@ struct ClubView: View {
     @State private var quests: [QuestRow] = []
     /// The club's goal for the year (this year, or next year in December), set or not.
     @State private var goal: ClubGoalRow?
+    @State private var superlatives = ClubSuperlatives.none
     @State private var readingIds: Set<UUID> = []
     @State private var polls: [Poll] = []
     @State private var openRound: BookRound?
@@ -128,7 +129,7 @@ struct ClubView: View {
         }
         .sheet(isPresented: $showsSettings, onDismiss: { if leftClub { dismiss() } }) {
             if let club {
-                ClubSettingsView(api: api, club: club, me: me) { await load() } onGone: { leftClub = true }
+                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled) { await load() } onGone: { leftClub = true }
             }
         }
         .sheet(isPresented: $reporting) {
@@ -511,6 +512,10 @@ struct ClubView: View {
             if club.myRole.isAdmin { CardAction("Invite") { showsInvites = true } }
         } content: {
             VStack(alignment: .leading, spacing: 16) {
+                if superlatives.enabled {
+                    ClubSuperlativesView(state: superlatives, club: club, me: me)
+                    RowDivider()
+                }
                 if !board.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Leaderboard · this week").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
@@ -526,6 +531,10 @@ struct ClubView: View {
                         .foregroundStyle(Theme.accent)
                 }
                 members(club)
+                if !superlatives.enabled, superlatives.canEdit {
+                    RowDivider()
+                    ClubSuperlativesOffer { showsSettings = true }
+                }
                 if club.myRole.isAdmin {
                     NavigationLink(value: ClubRoute.reports(club.id)) {
                         Text(openReports > 0 ? "Reports (\(openReports))" : "Reports")
@@ -575,6 +584,7 @@ struct ClubView: View {
             async let readingTask: [ReadingNow] = api.readingNow(userIds: detail.members.map(\.userId))
             async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
             async let goalTask: ClubGoalRow? = api.clubGoal(clubId: clubId)
+            async let superlativesTask: ClubSuperlatives = api.clubSuperlatives(clubId)
             async let pastTask: [ClubBook] = api.finishedClubBooks(clubId: clubId)
             async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
             if let current = detail.current {
@@ -587,6 +597,7 @@ struct ClubView: View {
             board = (try? await boardTask) ?? []
             quests = (try? await questsTask) ?? []
             goal = (try? await goalTask) ?? nil
+            superlatives = await superlativesTask
             pastBooks = (try? await pastTask) ?? []
             unread = (try? await unreadTask) ?? [:]
             readingIds = Set(((try? await readingTask) ?? []).map(\.user.id))

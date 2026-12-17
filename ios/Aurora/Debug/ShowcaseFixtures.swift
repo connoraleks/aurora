@@ -227,8 +227,11 @@ enum ShowcaseFixtures {
             "club_memberships": [["count": 4]], "created_at": ago(minutes: 60 * 24 * 400),
             // The club's look: a forest seal with the bookworm, and a motto in the same ink.
             "emblem": ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "TR"], "motto": "One more chapter",
+            // Superlatives are on (the switch in club settings turns them off).
+            "superlatives": true,
         ]
-        t["club_memberships"] = [(priya, "owner"), (me, "member"), (leo, "member"), (ana, "member")].map { u, role in
+        // `-showcaseHome clubadmin`: Sam is an admin, to reach what only admins see in club settings.
+        t["club_memberships"] = [(priya, "owner"), (me, clubAdmin ? "admin" : "member"), (leo, "member"), (ana, "member")].map { u, role in
             [
                 "user_id": s(u), "club_id": s(club), "role": role, "joined_at": ago(minutes: 60 * 24 * 300),
                 "clubs": clubRow, "club": clubRow, "profile": person(u),
@@ -388,6 +391,17 @@ enum ShowcaseFixtures {
     }
 
     // MARK: RPCs
+
+    static var clubAdmin: Bool { Showcase.homeState.contains("clubadmin") }
+
+    /// What club_superlatives answers: four titles (one shared, one Sam's) while they're on.
+    static func superlatives(on: Bool) -> [String: Any] {
+        func title(_ key: String, _ amount: Int, _ holders: [UUID]) -> [String: Any] { ["key": key, "amount": amount, "holders": holders.map(s)] }
+        return [
+            "enabled": on, "can_edit": clubAdmin, "members": 4, "since": "2026-09-18",
+            "titles": on ? [title("talker", 14, [priya]), title("regular", 3, [leo, ana]), title("page_turner", 1240, [me]), title("tastemaker", 2, [ana])] : [[String: Any]](),
+        ]
+    }
 
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
@@ -783,6 +797,8 @@ enum ShowcaseFixtures {
             for i in (store[table] ?? []).indices where ids.contains((store[table]![i]["id"] as? String ?? "").lowercased()) {
                 store[table]![i].merge(changes) { _, new in new }
             }
+            // A club's settings ask for the changed row back; no row means "you may not".
+            if table == "clubs" { return (store[table] ?? []).filter { ids.contains(($0["id"] as? String ?? "").lowercased()) } }
         }
         return []
     }

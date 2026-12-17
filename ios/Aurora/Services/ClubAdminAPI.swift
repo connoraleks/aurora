@@ -33,6 +33,29 @@ extension AuroraAPI {
         return rows.first ?? .empty
     }
 
+    /// A club's superlatives as you may see them. Asked on its own so the club's page never
+    /// fails over them: before the function is live, or on any error, the club simply has none.
+    func clubSuperlatives(_ clubId: UUID) async -> ClubSuperlatives {
+        struct Params: Encodable { let p_club: UUID }
+        let answer: ClubSuperlatives? = try? await client.rpc("club_superlatives", params: Params(p_club: clubId)).execute().value
+        return answer ?? .none
+    }
+
+    /// Switches the club's superlatives on or off. Throws the words to show when you may not
+    /// change the club.
+    func saveClubSuperlatives(_ clubId: UUID, on: Bool) async throws {
+        struct Update: Encodable { let superlatives: Bool }
+        struct Row: Decodable { let id: UUID }
+        let rows: [Row] = try await client
+            .from("clubs")
+            .update(Update(superlatives: on))
+            .eq("id", value: clubId.uuidString)
+            .select("id")
+            .execute()
+            .value
+        if rows.isEmpty { throw SocialError.message("Only the owner and admins can switch superlatives on or off.") }
+    }
+
     /// The looks of every club you're in, keyed by club (clubs without one are left out).
     func clubLooks() async -> [UUID: ClubLook] {
         struct Row: Decodable {

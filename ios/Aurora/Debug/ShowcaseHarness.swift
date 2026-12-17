@@ -283,6 +283,12 @@ enum ShowcaseRouter {
                 log("RPC \(name) -> \(byEntry.count)")
                 return (200, json(byEntry), [:])
             }
+            // The club's titles, following the switch on the club's row.
+            if name == "club_superlatives" {
+                let on = lock.withLock { (store["clubs"]?.first?["superlatives"] as? Bool) ?? false }
+                log("RPC \(name) -> \(on ? "on" : "off")")
+                return (200, json(ShowcaseFixtures.superlatives(on: on)), [:])
+            }
             if let value = ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, json(value), [:])

@@ -8,16 +8,17 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { canChangeRole, canEditClub, canLeave, canRemove, isOwner } from "@/domain/club-roles";
 import { getClub } from "@/lib/data";
+import { getClubSuperlatives } from "@/lib/club-superlatives";
 import { getViewer } from "@/lib/supabase/server";
 import { removeMemberAction, setMemberRoleAction } from "./actions";
-import { ClubDetailsForm, ClubLookForm, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
+import { ClubDetailsForm, ClubLookForm, ClubSuperlativesSwitch, DeleteClub, LeaveClub, TransferOwnership } from "./forms";
 
 export const metadata: Metadata = { title: "Club settings" };
 
 /** Everything about running a club: its name, members and roles, leaving, handing over, deleting. */
 export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[clubId]/settings">) {
   const { clubId } = await params;
-  const [club, viewer] = await Promise.all([getClub(clubId), getViewer()]);
+  const [club, viewer, superlatives] = await Promise.all([getClub(clubId), getViewer(), getClubSuperlatives(clubId)]);
   if (!club || !viewer) notFound();
   const me = club.myRole;
   const others = club.members.filter((m) => m.user_id !== viewer.id);
@@ -44,6 +45,17 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
           </CardHeader>
           <CardBody>
             <ClubLookForm clubId={club.id} clubName={club.name} saved={club.look} />
+          </CardBody>
+        </Card>
+      )}
+
+      {canEditClub(me) && (
+        <Card id="superlatives" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>Superlatives</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <ClubSuperlativesSwitch clubId={club.id} saved={superlatives.enabled} members={club.members.length} />
           </CardBody>
         </Card>
       )}

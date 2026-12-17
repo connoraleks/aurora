@@ -60,6 +60,19 @@ export async function saveClubLookAction(clubId: string, emblem: unknown, motto:
   return { ok: "Saved." };
 }
 
+/**
+ * Switch the club's superlatives on or off (owner and admins; RLS checks). Members see the
+ * titles on the club's page while they're on.
+ */
+export async function saveClubSuperlativesAction(clubId: string, on: boolean): Promise<ClubSettingsState> {
+  if (!z.uuid().safeParse(clubId).success || typeof on !== "boolean") return { error: "Couldn't save." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clubs").update({ superlatives: on }).eq("id", clubId).select("id");
+  if (error || !data?.length) return { error: "Couldn't save. Only the owner and admins can switch superlatives on or off." };
+  revalidatePath(`/clubs/${clubId}`, "layout");
+  return { ok: on ? "Superlatives are on." : "Superlatives are off." };
+}
+
 const memberSchema = z.object({ clubId: z.uuid(), userId: z.uuid() });
 
 /** Make a member an admin, or an admin a member again (owner only; the RPC checks). */

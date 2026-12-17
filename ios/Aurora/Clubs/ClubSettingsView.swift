@@ -12,8 +12,8 @@ enum ClubPermissions {
 }
 
 /// Club settings, matching the website's /clubs/[id]/settings: name and description, the
-/// club's look (emblem and motto), members and roles, handing the club over, leaving or
-/// deleting it.
+/// club's look (emblem and motto), its superlatives switch, members and roles, handing the
+/// club over, leaving or deleting it.
 struct ClubSettingsView: View {
     let api: AuroraAPI
     let club: AuroraAPI.ClubDetail
@@ -28,6 +28,8 @@ struct ClubSettingsView: View {
     @State private var look: ClubLook
     /// The look as last saved here, for the "Saved." note.
     @State private var savedLook: ClubLook?
+    /// Whether the club hands out superlatives; saved as the switch is flipped.
+    @State private var superlativesOn: Bool
     @State private var working = false
     @State private var error: String?
     @State private var confirmRemove: ClubMember?
@@ -38,7 +40,7 @@ struct ClubSettingsView: View {
     @State private var members: [ClubMember]
     @Environment(\.dismiss) private var dismiss
 
-    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
+    init(api: AuroraAPI, club: AuroraAPI.ClubDetail, me: UUID?, superlatives: Bool = false, onChanged: @escaping () async -> Void, onGone: @escaping () -> Void) {
         self.api = api
         self.club = club
         self.me = me
@@ -47,6 +49,7 @@ struct ClubSettingsView: View {
         _name = State(initialValue: club.name)
         _details = State(initialValue: club.description ?? "")
         _look = State(initialValue: club.look)
+        _superlativesOn = State(initialValue: superlatives)
         _members = State(initialValue: club.members)
     }
 
@@ -68,6 +71,7 @@ struct ClubSettingsView: View {
                     }
 
                     lookSections
+                    superlativesSection
                 }
 
                 Section {
@@ -232,6 +236,36 @@ struct ClubSettingsView: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("How it looks on the club's page")
+    }
+
+    /// The switch for the club's superlatives. It saves as it's flipped and goes back if the
+    /// save fails.
+    private var superlativesSection: some View {
+        Section {
+            Toggle("Hand out superlatives", isOn: Binding(get: { superlativesOn }, set: { saveSuperlatives($0) }))
+                .disabled(working)
+        } header: {
+            Text("Superlatives")
+        } footer: {
+            Text("A few friendly titles for the club's last \(ClubSuperlatives.days) days, on the club's page for members: \(ClubSuperlatives.Key.allCases.map(\.title).joined(separator: ", ")). Only firsts are named, two members can share a title, and there is never one for reading or talking least. Reading titles only count members who share their reading with the club."
+                + (members.count < ClubSuperlatives.membersNeeded ? " Titles start once the club has \(ClubSuperlatives.membersNeeded) members." : ""))
+        }
+    }
+
+    private func saveSuperlatives(_ on: Bool) {
+        guard on != superlativesOn, !working else { return }
+        superlativesOn = on
+        working = true
+        Task {
+            do {
+                try await api.saveClubSuperlatives(club.id, on: on)
+                await onChanged()
+            } catch {
+                superlativesOn = !on
+                self.error = (error as? SocialError)?.errorDescription ?? "Something went wrong. Try again."
+            }
+            working = false
+        }
     }
 
     private func saveLook() {
