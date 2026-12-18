@@ -82,10 +82,12 @@ final class DeepLinks {
 
     /// bookworms.live/join/CODE, bookworms.live/books/<id>, someone's page
     /// (bookworms.live/people/<username>, the address on a library card), and a club's reading
-    /// goal: bookworms.live/goal (the App Store event's link) and bookworms.live/clubs/<id>/goal.
+    /// goal: bookworms.live/goal (the App Store event's link) and bookworms.live/clubs/<id>/goal,
+    /// and bookworms.live/audible (how to set up Audible logging, the link people send friends).
     nonisolated static func webRoute(for url: URL) -> Route? {
         let parts = url.pathComponents.filter { $0 != "/" }
         if parts == ["goal"] { return .club(.goals) }
+        if parts == ["audible"] { return .notification("/audible") }
         if parts.count == 3, parts[0] == "clubs", parts[2] == "goal", let id = UUID(uuidString: parts[1]) {
             return .club(.goal(id))
         }

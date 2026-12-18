@@ -17,6 +17,7 @@ export function GET() {
             { "/": "/books/*", comment: "Book pages" },
             { "/": "/goal", comment: "Your club's reading goal (the App Store event's link)" },
             { "/": "/clubs/*/goal", comment: "A club's reading goal" },
+            { "/": "/audible", comment: "How to log Audible automatically (opens the setup screen)" },
           ],
         },
       ],

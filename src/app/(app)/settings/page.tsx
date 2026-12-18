@@ -103,6 +103,15 @@ export default async function SettingsPage() {
             <h3 className="text-sm font-medium text-ink">{year} reading goal</h3>
             <GoalForm year={year} current={goal ? { unit: goal.unit, target: goal.target } : null} />
           </div>
+          <div className="flex flex-col gap-1 border-t border-line pt-5">
+            <h3 className="text-sm font-medium text-ink">Log Audible automatically</h3>
+            <p className="text-sm text-ink-muted">
+              On iPhone, a shortcut can save your place each time you open Audible.{" "}
+              <Link href="/audible" className="underline underline-offset-4">
+                How to set it up
+              </Link>
+            </p>
+          </div>
         </CardBody>
       </Card>
 
