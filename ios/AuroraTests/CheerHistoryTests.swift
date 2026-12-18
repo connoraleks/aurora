@@ -6,9 +6,9 @@ final class CheerHistoryTests: XCTestCase {
     private let gavin = UUID()
     private let ana = UUID()
 
-    private func cheer(_ emoji: String, from: UUID?, name: String = "Gavin Hart", at: String, event: Int? = nil, achievement: Int? = nil) throws -> CheerReceived {
+    private func cheer(_ emoji: String, from: UUID?, name: String = "Gavin Hart", at: String, event: Int? = nil, percent: Double = 40, achievement: Int? = nil) throws -> CheerReceived {
         let fromJSON = from.map { #"{"id":"\#($0.uuidString)","username":"u\#($0.uuidString.prefix(4))","display_name":"\#(name)","avatar_url":null}"# } ?? "null"
-        let eventJSON = event.map { #"{"id":\#($0),"percent":40,"book":{"id":"\#(UUID().uuidString)","title":"Dune","authors":["Frank Herbert"],"cover_url":null}}"# } ?? "null"
+        let eventJSON = event.map { #"{"id":\#($0),"percent":\#(percent),"book":{"id":"\#(UUID().uuidString)","title":"Dune","authors":["Frank Herbert"],"cover_url":null}}"# } ?? "null"
         let achievementJSON = achievement.map { #"{"id":\#($0),"key":"doorstopper","level":1}"# } ?? "null"
         let json = """
         {"id":"\(UUID().uuidString)","emoji":"\(emoji)","created_at":"\(at)","from":\(fromJSON),"event":\(eventJSON),"achievement":\(achievementJSON)}
@@ -55,5 +55,25 @@ final class CheerHistoryTests: XCTestCase {
         XCTAssertEqual(AppNotification.destination(forPath: "/friends#activity"), .cheers)
         XCTAssertEqual(AppNotification.destination(forPath: "/friends"), .friends)
         XCTAssertEqual(AppNotification.destination(forPath: "/friends/league#top"), .league)
+    }
+
+    func testPlaceSaysWhereYouWere() throws {
+        let progress = CheerHistory.group([try cheer("fire", from: gavin, at: "2026-12-18T16:23:48.149537+00:00", event: 110, percent: 75.14)])
+        XCTAssertEqual(CheerHistory.place(progress[0]), "at 75%")
+        // A finish already says so in the line; a stamp has no place in a book.
+        let finish = CheerHistory.group([try cheer("party", from: gavin, at: "2026-12-18T10:00:00Z", event: 3, percent: 100)])
+        XCTAssertNil(CheerHistory.place(finish[0]))
+        let stamp = CheerHistory.group([try cheer("party", from: gavin, at: "2026-12-18T10:00:00Z", achievement: 7)])
+        XCTAssertNil(CheerHistory.place(stamp[0]))
+    }
+
+    func testCheerNotificationFocusesTheNewestCheerRow() {
+        // The timeline is newest first: the first cheer row is the cheer that just came in.
+        let feed = ["p12", "ce:110", "q9", "ce:105", "a4"]
+        XCTAssertEqual(CheerHistory.focus(in: feed, shown: 8), .init(id: "ce:110", needsMore: false))
+        // Past the rows shown before "Show more": open the timeline first.
+        XCTAssertEqual(CheerHistory.focus(in: feed, shown: 1), .init(id: "ce:110", needsMore: true))
+        // No cheers: the card itself.
+        XCTAssertNil(CheerHistory.focus(in: ["p1", "a2"], shown: 8))
     }
 }

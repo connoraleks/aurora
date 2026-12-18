@@ -48,6 +48,27 @@ enum CheerHistory {
         }
     }
 
+    /// Where you were in the book when they cheered: "at 75%". Nothing for a finish (the line
+    /// already says "your finish of") or a stamp. Mirrors cheerPlace() on the website.
+    static func place(_ group: Group) -> String? {
+        guard let event = group.latest.event, event.book != nil, event.percent < 100 else { return nil }
+        return "at \(Int(event.percent.rounded(.down)))%"
+    }
+
+    struct Focus: Equatable {
+        /// The timeline row's id.
+        let id: String
+        /// It sits under "Show more", so the timeline opens all the way first.
+        let needsMore: Bool
+    }
+
+    /// The row a cheer notification or Home's cheers line leads to: the newest cheer row in the
+    /// timeline (newest first), so the cheer that brought you there is the one that lights up.
+    static func focus(in feedIds: [String], shown: Int) -> Focus? {
+        guard let index = feedIds.firstIndex(where: { $0.hasPrefix(FeedEntry.cheersPrefix) }) else { return nil }
+        return Focus(id: feedIds[index], needsMore: index >= shown)
+    }
+
     static func firstName(_ person: Person) -> String {
         person.displayName.split(separator: " ").first.map(String.init) ?? person.displayName
     }
@@ -72,9 +93,11 @@ struct CheerActivityRow: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 line
-                Text(group.cheers.map(\.emoji).joined(separator: " "))
+                // The kinds given, and where you were when they cheered: "🔥 · at 75%".
+                (Text(group.cheers.map(\.emoji).joined(separator: " "))
+                    + Text(CheerHistory.place(group).map { " · \($0)" } ?? "").foregroundColor(Theme.inkFaint))
                     .font(.caption)
-                    .accessibilityLabel(group.cheers.map(\.label).joined(separator: ", "))
+                    .accessibilityLabel(([group.cheers.map(\.label).joined(separator: ", ")] + [CheerHistory.place(group)].compactMap { $0 }).joined(separator: ", "))
                 // At accessibility sizes the time goes under the words instead of taking a column.
                 if typeSize.isAccessibilitySize {
                     Text(Timestamp.short(c.createdAt)).font(.caption).foregroundStyle(Theme.inkFaint)

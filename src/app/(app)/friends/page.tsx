@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheerButtons } from "@/components/cheer-buttons";
 import { CheerFeedRow } from "@/components/cheer-feed-row";
+import { CheerFocus } from "@/components/cheer-focus";
 import { PersonRow } from "@/components/person-row";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { FriendsBar } from "@/components/friends-bar";
@@ -213,6 +214,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
 
         <div className="min-w-0 flex-1">
           <SectionCard id="activity" title="Activity" aside={feed.length > 0 ? <span className="text-xs text-ink-faint">Newest first</span> : null}>
+            <CheerFocus />
             {feed.length === 0 ? (
               <EmptyState title="Quiet for now">When friends log progress, save a quote or cheer you on, it shows up here.</EmptyState>
             ) : (
