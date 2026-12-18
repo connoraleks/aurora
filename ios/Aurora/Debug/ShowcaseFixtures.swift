@@ -201,6 +201,8 @@ enum ShowcaseFixtures {
             var row = person(p.0)
             row["bio"] = p.0 == me ? "Mysteries on the train, fantasy before bed." : NSNull()
             row["favorite_genres"] = ["Fantasy", "Mystery"]
+            // Sam's bookplate: the bookworm on a forest seal, by the name in the profile header.
+            if p.0 == me { row["bookplate"] = ["frame": "seal", "ink": "forest", "motif": "worm", "initials": "SL"] }
             row["filter_profanity"] = false
             row["onboarded_at"] = ago(minutes: 60 * 24 * 200)
             return row
@@ -467,6 +469,21 @@ enum ShowcaseFixtures {
                 ["user_id": s($0.0), "days_this_week": $0.1, "books_this_year": $0.2, "streak": $0.3] as [String: Any]
             }
         case "profile_access": return [["can_see_shelf": true, "accepts_friend_requests": true]]
+        case "profile_space":
+            // Sam's own page, arranged for the App Store shot: a full Top 8, the reader portrait
+            // right under it, then the bookcase; panels with nothing to show are hidden.
+            guard (params["p_user"] as? String)?.lowercased() == s(me).lowercased() else { return nil }
+            return [
+                "shows_books": true,
+                // An eighth, made-up book only for the Top 8, so all eight places are filled.
+                "top_books": [salt, lantern, pines, orchard, tide, rivers, ember].map(book) + [[
+                    "id": s(id(291)), "title": "The Paper Comet", "authors": ["Wren Abernathy"], "cover_url": NSNull(),
+                ]],
+                "panels": [
+                    "order": ["top_books", "portrait", "bookcase", "favorites", "reading", "achievements"],
+                    "hidden": ["theme_book", "prompts", "review", "shelf", "quotes", "guestbook"],
+                ],
+            ] as [String: Any]
         case "reader_summary": return [["books_this_year": 27, "books_all_time": 133, "streak": 12, "days_this_week": 6]]
         case "reader_portrait":
             return [
