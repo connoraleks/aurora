@@ -289,7 +289,7 @@ struct SettingsView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(privacyHint)
-                Text("While a book is open here, people who can see your reading get a green ring on your photo.")
+                Text("People who can see your reading get a green ring on your photo while you read in the app or just after you log, and see when you were last active.")
                 Text("In the league, friends who have joined see your pages, days read and finishes for the week, and you see theirs. If your reading is set to Only me, they won't see you.")
                 Text(Self.weeklyPicksHint)
                 if weeklyPicksFailed { Text("Couldn't save Picked for you. Try again.").foregroundStyle(Theme.danger) }

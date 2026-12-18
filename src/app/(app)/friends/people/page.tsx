@@ -16,6 +16,7 @@ import {
   getFriendsOverview,
   getFriendSuggestions,
   getMyProfile,
+  getLastActive,
   getReadingNow,
   searchPeople,
 } from "@/lib/data";
@@ -63,8 +64,8 @@ export default async function FriendsPeoplePage({ searchParams }: PageProps<"/fr
     getMyProfile(),
   ]);
   const friendIds = overview.friends.map((f) => f.id);
-  const [readingNow, activity] = await Promise.all([getReadingNow(friendIds), getFriendActivity(friendIds, 40)]);
-  const statuses = buildFriendStatuses(readingNow, activity);
+  const [readingNow, activity, lastActive] = await Promise.all([getReadingNow(friendIds), getFriendActivity(friendIds, 40), getLastActive(friendIds)]);
+  const statuses = buildFriendStatuses(readingNow, activity, lastActive);
   const friends = orderFriends(overview.friends, statuses);
 
   const isFriend = new Set(friendIds);

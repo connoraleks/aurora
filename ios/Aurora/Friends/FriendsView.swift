@@ -13,6 +13,8 @@ import SwiftUI
     /// Quotes friends saved lately, one line per friend, book and day, in the same timeline.
     var quoteSaves: [QuoteFeedItem] = []
     var readingNow: [ReadingNow] = []
+    /// When each friend was last active (app open, a cheer...), by id, where they allow it.
+    var lastActive: [UUID: String] = [:]
     /// Cheers you received lately, cleared from Home or not: rows in Friend activity.
     var cheers: [CheerReceived] = []
     /// Bumped to scroll to Friend activity (Home's cheers line, a cheer notification).
@@ -214,7 +216,7 @@ struct FriendsView: View {
     }
 
     private var friendsBar: some View {
-        let statuses = FriendStatus.statuses(reading: readingNow, activity: activity)
+        let statuses = FriendStatus.statuses(reading: readingNow, activity: activity, lastActive: data.lastActive)
         return FriendsBar(friends: FriendStatus.order(overview.friends, by: statuses), statuses: statuses, loaded: loaded) {
             data.showsPeople = true
         }
@@ -342,6 +344,7 @@ struct FriendsView: View {
             let ids = o.friends.map(\.person.id)
             async let a = api.friendActivity(friendIds: ids)
             async let r = api.readingNow(userIds: ids)
+            async let seen = api.lastActive(userIds: ids)
             async let ach = api.achievementFeed(userIds: ids)
             async let saved = api.quoteFeed(friendIds: ids)
             async let leagueTask = api.league()
@@ -351,6 +354,7 @@ struct FriendsView: View {
             async let suggestionsTask = api.friendSuggestions()
             activity = (try? await a) ?? []
             readingNow = (try? await r) ?? []
+            data.lastActive = (try? await seen) ?? [:]
             achievements = (try? await ach) ?? []
             quoteSaves = (try? await saved) ?? []
             if let board = try? await leagueTask { league = board }

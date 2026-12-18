@@ -11,7 +11,7 @@ export type FriendStatuses = Map<string, FriendStatus<StatusBook>>;
 
 /**
  * The top of Friends: every friend as a photo in one row you can swipe, whoever is reading
- * now first (green ring, the book's cover, how long), then by who read last. "See all" and
+ * now first (green ring, the book's cover, how long), then by who was around last. "See all" and
  * the last chip open the full list, where search and suggestions are. Same as FriendsBar in
  * the iPhone app.
  */

@@ -1264,6 +1264,21 @@ extension AuroraAPI {
         return rows
     }
 
+    /// When each of these people was last active (app or website open, a cheer, a comment...),
+    /// by id. RLS leaves out anyone whose shelf you can't see or who turned "Show when I'm
+    /// reading" off. Mirrors getLastActive in src/lib/data.ts.
+    func lastActive(userIds: [UUID]) async throws -> [UUID: String] {
+        if userIds.isEmpty { return [:] }
+        struct Row: Decodable { let user_id: UUID; let active_at: String }
+        let rows: [Row] = try await client
+            .from("user_last_active")
+            .select("user_id, active_at")
+            .in("user_id", values: userIds.map(\.uuidString))
+            .execute()
+            .value
+        return Dictionary(rows.map { ($0.user_id, $0.active_at) }, uniquingKeysWith: { a, b in max(a, b) })
+    }
+
     /// The reader's heartbeat while a book is open; nil when it closes. The server ignores
     /// it when "Show when I'm reading" is off.
     func setReadingNow(bookId: UUID?) async throws {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The top of Friends: every friend as a photo in one row you can swipe, whoever is reading
-/// now first (green ring, the book's cover, how long), then by who read last. "See all" and
+/// now first (green ring, the book's cover, how long), then by who was around last. "See all" and
 /// the last chip open the full list, where search and suggestions are. Same as FriendsBar on
 /// the website.
 struct FriendsBar: View {
@@ -169,7 +169,7 @@ struct FriendsListSheet: View {
     @FocusState private var searchFocused: Bool
 
     private var overview: FriendsOverview { data.overview }
-    private var statuses: [UUID: FriendStatus] { FriendStatus.statuses(reading: data.readingNow, activity: data.activity) }
+    private var statuses: [UUID: FriendStatus] { FriendStatus.statuses(reading: data.readingNow, activity: data.activity, lastActive: data.lastActive) }
     private var typed: String { query.trimmingCharacters(in: .whitespaces) }
     private var isSearching: Bool { typed.count >= 2 }
 

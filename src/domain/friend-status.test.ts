@@ -35,7 +35,7 @@ describe("friend status", () => {
     expect(statusOf(statuses, "a").reading?.book.title).toBe("Open");
     expect(statusOf(statuses, "a").latest?.book.title).toBe("Older");
     expect(statusOf(statuses, "b").latest?.book.title).toBe("New");
-    expect(statusOf(statuses, "nobody")).toEqual({ reading: null, latest: null });
+    expect(statusOf(statuses, "nobody")).toEqual({ reading: null, latest: null, activeAt: null });
   });
 
   it("writes the line under a friend's name", () => {
@@ -80,6 +80,32 @@ describe("friend status", () => {
     expect(statusLine(statusOf(statuses, "a"), now)).toBe("Carl · 4m ago");
     expect(chipCaption(statusOf(statuses, "a"), now)).toBe("4m ago");
     expect(chipCaption(statusOf(statuses, "b"), now)).toBe("just now");
+  });
+
+  it("counts time in the app, not only progress, for when a friend was last around", () => {
+    const statuses = friendStatuses(
+      [],
+      [
+        { userId: "sean", book: book("Carl"), percent: 40, at: ago(60 * 22) },
+        { userId: "amy", book: book("A"), percent: 10, at: ago(30) },
+      ],
+      [
+        { userId: "sean", at: ago(25) },
+        { userId: "amy", at: ago(60 * 5) },
+        { userId: "new", at: ago(0) },
+      ],
+    );
+    // Sean cheered 25 minutes ago; his last log was 22 hours ago.
+    expect(chipCaption(statusOf(statuses, "sean"), now)).toBe("25m ago");
+    // The line still says when the progress was.
+    expect(statusLine(statusOf(statuses, "sean"), now)).toBe("40% through Carl · 22h");
+    // A newer log wins over an older visit.
+    expect(chipCaption(statusOf(statuses, "amy"), now)).toBe("30m ago");
+    // No progress to show yet.
+    expect(statusLine(statusOf(statuses, "new"), now)).toBe("Active just now");
+    expect(chipCaption(statusOf(statuses, "new"), now)).toBe("just now");
+    const friends = ["Amy", "New", "Sean", "Zoe"].map((n) => ({ id: n.toLowerCase(), display_name: n }));
+    expect(orderFriends(friends, statuses).map((f) => f.display_name)).toEqual(["New", "Sean", "Amy", "Zoe"]);
   });
 
   it("orders friends: reading now, then newest progress, then by name", () => {
