@@ -258,7 +258,7 @@ struct SettingsView: View {
                 LabeledContent("\(String(year)) reading goal", value: goal?.text ?? "Not set")
             }
             .foregroundStyle(Theme.ink)
-            NavigationLink("Log Audible automatically") { AudibleAutoLogView() }
+            NavigationLink("Log Audible from a screenshot") { AudibleAutoLogView() }
         } header: {
             Text("Reading")
         } footer: {

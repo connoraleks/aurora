@@ -30,7 +30,7 @@ enum WidgetSync {
             let series = SeriesShelf.placement(entry.bookcaseSeries).map {
                 WidgetSnapshot.Book.seriesLine(name: $0.name, position: $0.position)
             }
-            let chapters = await chapterMarks(for: entry)
+            let marks = await chapterMarks(for: entry)
             books.append(.init(
                 id: entry.id,
                 bookId: entry.bookId,
@@ -47,7 +47,8 @@ enum WidgetSync {
                 tint: tint,
                 spineTint: spineTint,
                 series: series,
-                chapters: chapters
+                chapters: marks?.marks,
+                audioSeconds: marks?.audioSeconds
             ))
         }
         let goal = stats?.currentGoal.map {
@@ -117,16 +118,22 @@ enum WidgetSync {
     private static var api: AuroraAPI?
     /// Chapter lists by book, kept for a few hours: they rarely change, and the widgets are
     /// rewritten after every sync and whenever the app goes to the background.
-    private static var chapterCache: [UUID: (at: Date, marks: [WidgetSnapshot.ChapterMark])] = [:]
+    private static var chapterCache: [UUID: (at: Date, marks: Marks)] = [:]
+
+    private struct Marks {
+        var marks: [WidgetSnapshot.ChapterMark]
+        /// The narration's length, when the marks carry its audio times.
+        var audioSeconds: Int?
+    }
 
     /// The book's chapters as shares of the book, with audio times when the reader's
     /// narration is the one the list was made from. Nil when there's no list (or no network).
-    private static func chapterMarks(for entry: ShelfEntry) async -> [WidgetSnapshot.ChapterMark]? {
+    private static func chapterMarks(for entry: ShelfEntry) async -> Marks? {
         if let cached = chapterCache[entry.bookId], Date().timeIntervalSince(cached.at) < 6 * 3600 {
-            return cached.marks.isEmpty ? nil : cached.marks
+            return cached.marks.marks.isEmpty ? nil : cached.marks
         }
         guard let api, let loaded = try? await api.chapterLists(bookId: entry.bookId) else {
-            return chapterCache[entry.bookId].flatMap { $0.marks.isEmpty ? nil : $0.marks }
+            return chapterCache[entry.bookId].flatMap { $0.marks.marks.isEmpty ? nil : $0.marks }
         }
         let merged = Chapters.merge(loaded.lists)
         let sameNarration = Chapters.sameAudioEdition(book: loaded.lists.audioSeconds, listener: entry.totalSeconds)
@@ -134,8 +141,9 @@ enum WidgetSync {
             WidgetSnapshot.ChapterMark(title: $0.title, start: $0.startPercent, end: $0.endPercent,
                                        audioStart: sameNarration ? $0.audioStart : nil, audioEnd: sameNarration ? $0.audioEnd : nil)
         }
-        chapterCache[entry.bookId] = (Date(), all)
-        return all.isEmpty ? nil : all
+        let marks = Marks(marks: all, audioSeconds: sameNarration && all.contains { $0.audioStart != nil } ? loaded.lists.audioSeconds : nil)
+        chapterCache[entry.bookId] = (Date(), marks)
+        return all.isEmpty ? nil : marks
     }
 
     // MARK: Cover tints

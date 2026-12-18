@@ -12,6 +12,8 @@ struct WidgetLog: Codable, Equatable, Identifiable {
     let page: Int?
     let positionSeconds: Int?
     let createdAt: Date
+    /// "Chapter 52", for a log from a shared Audible screenshot (AudibleShare).
+    var chapterLabel: String? = nil
 }
 
 /// What one tap of a widget's + button adds: pages, minutes (audiobooks) or percent (a copy with

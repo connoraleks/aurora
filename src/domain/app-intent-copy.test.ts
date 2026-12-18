@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  * and checks their quoted text.
  */
 const BANNED = /\b(iphones?|ipads?|ipod|apple watch|siri|apple)\b/i;
-const ROOTS = ["ios/Aurora", "ios/AuroraWidgets", "ios/Shared"];
+const ROOTS = ["ios/Aurora", "ios/AuroraWidgets", "ios/AuroraShare", "ios/Shared"];
 
 function swiftFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

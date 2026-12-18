@@ -104,11 +104,11 @@ export default async function SettingsPage() {
             <GoalForm year={year} current={goal ? { unit: goal.unit, target: goal.target } : null} />
           </div>
           <div className="flex flex-col gap-1 border-t border-line pt-5">
-            <h3 className="text-sm font-medium text-ink">Log Audible automatically</h3>
+            <h3 className="text-sm font-medium text-ink">Log Audible from a screenshot</h3>
             <p className="text-sm text-ink-muted">
-              On iPhone, a shortcut can save your place each time you open Audible.{" "}
+              On iPhone, share a screenshot of Audible&rsquo;s player to Book Worms to save your place.{" "}
               <Link href="/audible" className="underline underline-offset-4">
-                How to set it up
+                How it works
               </Link>
             </p>
           </div>

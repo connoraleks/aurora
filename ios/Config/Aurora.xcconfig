@@ -18,4 +18,10 @@ CODE_SIGN_ENTITLEMENTS = $(AURORA_ENTITLEMENTS)
 AURORA_APP_GROUP =
 AURORA_WIDGET_ENTITLEMENTS =
 
+// Book Worms in the Share sheet (AuroraShare: share an Audible player screenshot to log your
+// place) reads the widget snapshot from the App Group and the app's sign-in from the keychain.
+// On by default, since every build that ships has the App Group; with a free Personal Team set
+// AURORA_SHARE_ENTITLEMENTS to nothing in Secrets.xcconfig (sharing then says to open the app).
+AURORA_SHARE_ENTITLEMENTS = AuroraShare/AuroraShare.entitlements
+
 #include? "Secrets.xcconfig"

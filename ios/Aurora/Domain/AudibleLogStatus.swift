@@ -1,9 +1,8 @@
 import Foundation
 
-/// What the "Log Audible Screenshot" Shortcuts action did last, so Settings → Log Audible
-/// automatically can say "Working: saved 2:31 PM" or point at the fix, instead of leaving people
-/// to guess whether their shortcut runs at all. The action runs in the app's own process, so it
-/// is kept in the app's standard defaults.
+/// What the "Log Audible Screenshot" Shortcuts action did last ("Working: saved 2:31 PM", or the
+/// fix). The action runs in the app's own process, so it is kept in the app's standard defaults.
+/// Sharing a screenshot to Book Worms (AudibleShare) shows its result on the spot instead.
 struct AudibleLogStatus: Codable, Equatable {
     enum Outcome: String, Codable {
         /// A place was saved (or was already up to date).
@@ -59,16 +58,9 @@ struct AudibleLogStatus: Codable, Equatable {
     }
 }
 
-/// The ready-made "Log Audible" shortcut people add with one tap: Wait 2 seconds, Take
-/// Screenshot, Log Audible Screenshot, already linked. Its iCloud link comes from the website
-/// (GET /api/v1/audible-shortcut), so it can be set or replaced without a new app build.
-enum AudibleShortcutLink {
-    /// The website's guide to the same steps, to send to a friend (opens this screen in the app
-    /// when it's installed: /audible is a universal link).
-    static let guidePath = "audible"
-
-    /// Only links Shortcuts itself shares are opened.
-    static func accepts(_ url: URL) -> Bool {
-        url.scheme == "https" && url.host?.lowercased() == "www.icloud.com" && url.path.hasPrefix("/shortcuts/")
-    }
+/// The website's guide to sharing an Audible screenshot to Book Worms, to send to a friend
+/// (bookworms.live/audible, which opens Settings → Log Audible from a screenshot in the app when
+/// it's installed: /audible is a universal link).
+enum AudibleGuide {
+    static let path = "audible"
 }
