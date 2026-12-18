@@ -4,10 +4,13 @@ import UserNotifications
 
 /// Settings → Log Audible automatically: how to have Shortcuts run "Log Audible Screenshot"
 /// (LogAudibleScreenshotIntent) so listening in Audible is logged without opening Book Worms.
-/// iOS doesn't let an app set up an automation for you, so this keeps it to two short parts:
-/// add the ready-made shortcut with one tap (or build it, when no link is set), then make the
-/// automation run it. A status line says whether it has worked, and Not working? covers the
-/// mistakes friends actually made. The website's /audible page says the same (web + iPhone).
+/// Two short parts: add the ready-made shortcut with one tap (or build it, when no link is
+/// set), then put it on Back Tap or the Action button. A tap is the main way because Shortcuts'
+/// Take Screenshot flashes the screen, which is fine when you asked for it but not from an
+/// automation, and a fresh Audible launch opens on the library, not the player (Connor,
+/// 2026-12-18). The open-Audible automation stays as an optional extra. A status line says
+/// whether it has worked, and Not working? covers the mistakes friends actually made. The
+/// website's /audible page says the same (web + iPhone).
 struct AudibleAutoLogView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -20,22 +23,23 @@ struct AudibleAutoLogView: View {
     var body: some View {
         Form {
             Section {
-                Text("Book Worms can save your place from Audible's player screen without you opening the app. The screen is read on your \(DeviceName.model) and nothing is uploaded.")
+                Text("Save your place in Audible with a tap on the back of your \(DeviceName.model), without opening Book Worms. The player screen is read on your \(DeviceName.model) and nothing is uploaded or saved to Photos.")
                     .foregroundStyle(Theme.inkMuted)
                 statusRow
             }
 
             addShortcutSection
-            automationSection
 
             Section {
                 step(1, "Settings → Accessibility → Touch → Back Tap → Double Tap, then pick Log Audible.")
                 step(2, "Or Settings → Action Button → Shortcut, then pick Log Audible.")
             } header: {
-                Text("Or run it with a tap")
+                Text("2. Put it on a tap")
             } footer: {
-                Text("Tap while Audible's player is on screen.")
+                Text("Double-tap the back of your phone while Audible's player (the screen with the chapter and time left) is showing. The screen flashes like a screenshot and a notification shows your place.")
             }
+
+            automationSection
 
             troubleshooting
 
@@ -102,18 +106,17 @@ struct AudibleAutoLogView: View {
             Text("1. Add the shortcut")
         } footer: {
             if shortcutURL != nil {
-                Text("Shortcuts opens. Tap Add Shortcut. It waits 2 seconds for Audible's player, takes a screenshot and hands it to Book Worms.")
+                Text("Shortcuts opens. Tap Add Shortcut. It takes a screenshot of Audible's player and hands it to Book Worms.")
             } else {
-                Text("The order matters: Wait, then Take Screenshot, then Log Audible Screenshot.")
+                Text("Take Screenshot goes right before Log Audible Screenshot, with nothing between them.")
             }
         }
     }
 
     @ViewBuilder private var buildSteps: some View {
         step(1, "In Shortcuts, tap + to make a new shortcut and name it Log Audible.")
-        step(2, "Add Wait and set it to 2 seconds.")
-        step(3, "Add Take Screenshot under it.")
-        step(4, "Add Book Worms' Log Audible Screenshot last. The word Screenshot in it should turn blue. If it's gray, tap it and pick Screenshot.")
+        step(2, "Add Take Screenshot.")
+        step(3, "Add Book Worms' Log Audible Screenshot under it. The word Screenshot in it should turn blue. If it's gray, tap it and pick Screenshot.")
         Button {
             if let url = URL(string: "shortcuts://") { openURL(url) }
         } label: {
@@ -125,19 +128,20 @@ struct AudibleAutoLogView: View {
 
     private var automationSection: some View {
         Section {
-            step(1, "In Shortcuts, open Automation and tap +.")
-            step(2, "Choose App, tap Choose, pick Audible and tap Done.")
-            step(3, "Keep Is Opened, pick Run Immediately, and tap Next.")
-            step(4, "Under My Shortcuts, pick Log Audible. That's it.")
+            step(1, "In Log Audible, add Wait (3 seconds) at the top, before Take Screenshot.")
+            step(2, "In Shortcuts, open Automation and tap +.")
+            step(3, "Choose App, tap Choose, pick Audible and tap Done.")
+            step(4, "Keep Is Opened, pick Run Immediately, and tap Next.")
+            step(5, "Under My Shortcuts, pick Log Audible.")
             Button {
                 if let url = URL(string: "shortcuts://") { openURL(url) }
             } label: {
                 Label("Open Shortcuts", systemImage: "square.2.layers.3d")
             }
         } header: {
-            Text("2. Run it when you open Audible")
+            Text("Optional: run it when you open Audible")
         } footer: {
-            Text("You open Audible to play or pause, so your place keeps up by itself. If Audible opens on your library instead of the player, that time is skipped.")
+            Text("Your place keeps up without a tap, but the screen flashes each time Audible opens, and when Audible opens on your library instead of the player, that time is skipped.")
         }
     }
 
@@ -146,11 +150,11 @@ struct AudibleAutoLogView: View {
     private var troubleshooting: some View {
         Section {
             tip("Nothing happens",
-                "Check the automation says Run Immediately, not Run After Confirmation, and that the audiobook is marked as reading in Book Worms.")
+                "Check Back Tap or the Action button is set to Log Audible, and that the audiobook is marked as reading in Book Worms. For the automation, check it says Run Immediately.")
             tip("\"No screenshot reached Book Worms\"",
-                "In your shortcut, Wait comes first, then Take Screenshot, then Log Audible Screenshot. Nothing goes between the last two. Tap the word Screenshot in Log Audible Screenshot and pick Screenshot if it's gray.")
+                "In your shortcut, Take Screenshot comes right before Log Audible Screenshot, with nothing between them. Tap the word Screenshot in Log Audible Screenshot and pick Screenshot if it's gray.")
             tip("\"The screenshot wasn't Audible's player\"",
-                "Audible was still loading or opened on your library. Make the Wait 3 seconds, or open the player before you leave Audible.")
+                "Tap while the player is showing, the screen with the chapter and time left. With the automation, Audible may have opened on your library: tap your book, then double-tap the back of your phone.")
             tip("\"Couldn't place that screenshot\"",
                 "Log the audiobook once by hand with its length (Log progress → Audiobook), then the shortcut can work out the rest.")
             if notifications.status == .denied || notifications.status == .notDetermined {
