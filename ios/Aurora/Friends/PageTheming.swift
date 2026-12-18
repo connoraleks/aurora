@@ -160,12 +160,13 @@ struct PageBackdropView: View {
 
 private struct PageThemed: ViewModifier {
     let space: ProfileSpace
-    /// False while the page's theme hasn't loaded: the screen keeps your app's own look
-    /// (backdrop, accent) instead of drawing the default theme over it.
-    var known = true
+    /// False keeps your app's own look (backdrop, accent) instead of drawing the page's theme
+    /// over it: while the page's theme hasn't loaded (it would draw the default theme), and on
+    /// your own page when your theme already colors the app (it would draw the same one twice).
+    var shown = true
 
     func body(content: Content) -> some View {
-        if !known {
+        if !shown {
             content.ambientBackground()
         } else {
             themedBody(content)
@@ -195,7 +196,7 @@ private struct PageThemed: ViewModifier {
 
 extension View {
     /// Themes a whole profile screen: backdrop behind it, accent and heading font through it.
-    func pageThemed(_ space: ProfileSpace, known: Bool = true) -> some View {
-        modifier(PageThemed(space: space, known: known))
+    func pageThemed(_ space: ProfileSpace, shown: Bool = true) -> some View {
+        modifier(PageThemed(space: space, shown: shown))
     }
 }

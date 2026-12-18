@@ -28,7 +28,8 @@ import { LibraryCardShare, LibraryCardSlot } from "@/components/library-card";
 import { ReaderPortraitPanel } from "@/components/reader-portrait";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { getMyProfile, getPerson } from "@/lib/data";
-import { getGuestbook, getProfileSpace } from "@/lib/profile-space";
+import { getGuestbook, getMyAppTheme, getProfileSpace } from "@/lib/profile-space";
+import { washStops } from "@/domain/app-theme";
 import { getReaderQuotes } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
@@ -46,7 +47,8 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const [page, viewer, me, cookieStore, timeZone] = await Promise.all([getPerson(username), getViewer(), getMyProfile(), cookies(), getViewerTimeZone()]);
   // A blocked person's profile is invisible (RLS), so this 404s across a block either way.
   if (!page) notFound();
-  const space = await getProfileSpace(page.person.id);
+  // getMyAppTheme is the layout's own read (cached for this request), so this costs nothing.
+  const [space, appTheme] = await Promise.all([getProfileSpace(page.person.id), getMyAppTheme()]);
   const filterProfanity = me?.filter_profanity ?? true;
   const firstName = page.person.display_name.split(" ")[0];
   const { person, isMe, friendship, sharedClubs, collections, canSeeShelf, acceptsFriendRequests, bookcase } = page;
@@ -203,7 +205,9 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
 
   return (
     <div className={`mx-auto flex max-w-5xl flex-col gap-6 ${themeClasses(space.theme)}`} style={themeStyle(space.theme)}>
-      <PageBackdrop space={space} />
+      {/* Your own page with your theme across the app: the app's wash (layout) is this same
+          backdrop already, so it isn't drawn a second time. A "Book cover" page still glows. */}
+      {!(page.isMe && appTheme && washStops(appTheme)) && <PageBackdrop space={space} />}
       <ThemedHeader>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         {/* A bookplate stands in for a missing photo, and sits beside one. */}

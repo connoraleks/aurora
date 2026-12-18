@@ -60,6 +60,13 @@ struct PersonView: View {
             .usageScreen("Profile")
     }
 
+    /// Your own page while your theme colors the whole app: the app already shows this page's
+    /// backdrop and accent, so the page doesn't draw them again (website: people/[username]).
+    /// "Book cover" themes keep the app's own glow, so their page still draws its cover glow.
+    private var appShowsMyTheme: Bool {
+        page?.isMe == true && preview == nil && AppThemeStore.shared.washGradient != nil
+    }
+
     @ViewBuilder private var screenBody: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -81,7 +88,7 @@ struct PersonView: View {
                 withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
             }
         }
-        .pageThemed(space, known: spaceKnown)
+        .pageThemed(space, shown: spaceKnown && !appShowsMyTheme)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
