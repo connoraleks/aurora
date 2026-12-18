@@ -32,15 +32,19 @@ struct LogAudibleScreenshotIntent: AppIntent {
         Summary("Log \(\.$screenshot) in Book Worms")
     }
 
+    /// Returns nothing on purpose: when the last action of a shortcut run from Back Tap or the
+    /// Action button gives back a value, iOS leaves a result card with a share button on screen
+    /// (Connor, 2026-12-18). The notification says what happened instead, and Settings → Log
+    /// Audible automatically shows the last outcome.
     @MainActor
-    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+    func perform() async throws -> some IntentResult {
         guard let screenshot else {
-            // The most common setup mistake: Take Screenshot isn't linked to this action. Run
-            // from an automation nobody sees this text, so a notification says it too.
-            return .result(value: await AudibleScreenshotLogger.noScreenshot())
+            // The most common setup mistake: Take Screenshot isn't linked to this action.
+            _ = await AudibleScreenshotLogger.noScreenshot()
+            return .result()
         }
-        let message = await AudibleScreenshotLogger.log(imageData: screenshot.data)
-        return .result(value: message ?? "That screenshot isn't Audible's player, so nothing was logged. Run it while the player, with the chapter and time left, is on screen.")
+        _ = await AudibleScreenshotLogger.log(imageData: screenshot.data)
+        return .result()
     }
 }
 
