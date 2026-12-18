@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { CountBadge, useBadges } from "@/components/notification-badges";
+import { countRose, needsReload } from "@/domain/freshness";
 import { socialUnread, type SocialSection } from "@/domain/nav";
 import { cn } from "@/lib/cn";
 
@@ -17,6 +20,7 @@ const tabs: { id: SocialSection; href: string; label: string }[] = [
  */
 export function SocialTabs({ active }: { active: SocialSection }) {
   const unread = socialUnread(useBadges());
+  useFreshSocial(unread[active]);
   return (
     <nav aria-label="Social" className="mb-5">
       <ul className="glass inline-flex rounded-full p-1">
@@ -47,4 +51,35 @@ export function SocialTabs({ active }: { active: SocialSection }) {
       </ul>
     </nav>
   );
+}
+
+/**
+ * Keeps an open Social page current without a reload: when the browser tab comes back to the
+ * front (unless the page loaded moments ago), and when this half's count goes up (a friend
+ * request, a club invite). Moving between pages already loads them fresh. Same rule as the
+ * iPhone app's Social tab (Freshness.swift).
+ */
+function useFreshSocial(count: number) {
+  const router = useRouter();
+  const loadedAt = useRef<number | null>(null);
+  const lastCount = useRef<number | null>(null);
+
+  useEffect(() => {
+    loadedAt.current = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || !needsReload(loadedAt.current, Date.now())) return;
+      loadedAt.current = Date.now();
+      router.refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [router]);
+
+  useEffect(() => {
+    const rose = countRose(lastCount.current, count);
+    lastCount.current = count;
+    if (!rose) return;
+    loadedAt.current = Date.now();
+    router.refresh();
+  }, [count, router]);
 }

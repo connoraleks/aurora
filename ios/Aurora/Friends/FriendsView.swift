@@ -27,6 +27,11 @@ import SwiftUI
     var showsPeople = false
     var me: UUID?
     var loaded = false
+    /// When the last load finished, so coming back to Social reloads unless it just did.
+    var lastLoaded: Date?
+    /// A load is running; `loadAgain` asks it to go once more when it ends.
+    var loading = false
+    var loadAgain = false
 }
 
 /// Social's Friends half, matching the website's /friends: your friends in a bar up top
@@ -39,7 +44,11 @@ struct FriendsView: View {
     let data: FriendsData
     @Binding var section: SocialSection
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var error: String?
+    /// On screen now (not behind another tab or a pushed page), so coming back to the front
+    /// reloads only what you're looking at.
+    @State private var onScreen = false
 
     private var league: League {
         get { data.league }
@@ -131,7 +140,20 @@ struct FriendsView: View {
         .floatingNavigationBar()
         .usageScreen("Friends")
         .refreshable { await load() }
-        .task { if !loaded { await load() } }
+        // Every time Friends comes into view (the Social tab, the switch, back from a page),
+        // show what's there and load it again unless it loaded moments ago.
+        .task {
+            onScreen = true
+            await reloadIfStale()
+        }
+        .onDisappear { onScreen = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && onScreen { Task { await reloadIfStale() } }
+        }
+        // A new friend request or duel while you're looking: show it.
+        .onChange(of: notificationsModel?.badges.friends) { old, new in
+            if onScreen && Freshness.countRose(from: old, to: new) { Task { await load() } }
+        }
         // Opening this half marks friend requests and duel news read.
         .task { notificationsModel?.seen(friends: true) }
         .sheet(isPresented: Bindable(data).showsPeople) {
@@ -261,7 +283,26 @@ struct FriendsView: View {
 
     // MARK: Loading
 
+    private func reloadIfStale() async {
+        if Freshness.needsReload(lastLoaded: data.lastLoaded) { await load() }
+    }
+
+    /// Loads everything again. If a load is already running, it runs once more when that one
+    /// ends, so a change you just made (accept, join, leave) is never missed.
     private func load() async {
+        guard !data.loading else {
+            data.loadAgain = true
+            return
+        }
+        data.loading = true
+        repeat {
+            data.loadAgain = false
+            await fetch()
+        } while data.loadAgain
+        data.loading = false
+    }
+
+    private func fetch() async {
         do {
             let o = try await api.friendsOverview()
             overview = o
@@ -285,6 +326,7 @@ struct FriendsView: View {
             data.cheers = (try? await cheersTask) ?? []
             data.suggestions = await suggestionsTask
             await inboxTask
+            data.lastLoaded = .now
         } catch {
             if !loaded { self.error = "Couldn't load your friends. Pull to try again." }
         }

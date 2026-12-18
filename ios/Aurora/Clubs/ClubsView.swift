@@ -7,6 +7,11 @@ import SwiftUI
     var cards: [UUID: ClubCard] = [:]
     var invites: [MyClubInvite] = []
     var loaded = false
+    /// When the last load finished, so coming back to Social reloads unless it just did.
+    var lastLoaded: Date?
+    /// A load is running; `loadAgain` asks it to go once more when it ends.
+    var loading = false
+    var loadAgain = false
 }
 
 /// Social's Clubs half: your clubs, and ways to start or join one, laid out like a book's
@@ -24,6 +29,9 @@ struct ClubsView: View {
     @State private var answering: UUID?
     @Environment(DeepLinks.self) private var links
     @Environment(NotificationsModel.self) private var notifications: NotificationsModel?
+    @Environment(\.scenePhase) private var scenePhase
+    /// On screen now (not behind another tab or a pushed page).
+    @State private var onScreen = false
 
     private var clubs: [ClubSummary] {
         get { data.clubs }
@@ -74,7 +82,16 @@ struct ClubsView: View {
         .floatingNavigationBar()
         .usageScreen("Clubs")
         .refreshable { await load() }
-        .task { await load() }
+        // Every time Clubs comes into view, show what's there and load it again unless it
+        // loaded moments ago; and when the app comes back to the front.
+        .task {
+            onScreen = true
+            await reloadIfStale()
+        }
+        .onDisappear { onScreen = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && onScreen { Task { await reloadIfStale() } }
+        }
         // Back from a club you just left, deleted or renamed: show the list as it is now.
         .onChange(of: path.count) { old, new in if new < old { Task { await load() } } }
         .sheet(isPresented: $creating) {
@@ -220,13 +237,33 @@ struct ClubsView: View {
         }
     }
 
+    private func reloadIfStale() async {
+        if Freshness.needsReload(lastLoaded: data.lastLoaded) { await load() }
+    }
+
+    /// Loads everything again. If a load is already running, it runs once more when that one
+    /// ends, so a change you just made (accept, join, leave) is never missed.
     private func load() async {
+        guard !data.loading else {
+            data.loadAgain = true
+            return
+        }
+        data.loading = true
+        repeat {
+            data.loadAgain = false
+            await fetch()
+        } while data.loadAgain
+        data.loading = false
+    }
+
+    private func fetch() async {
         do {
             async let cards = api.clubCards()
             async let waiting: Void = loadInvites()
             clubs = try await api.myClubs()
             await waiting
             self.cards = await cards
+            data.lastLoaded = .now
         } catch {
             if !loaded { self.error = "Couldn't load your clubs. Pull to try again." }
         }
