@@ -36,8 +36,13 @@ const DUST = [
 const fadeDown = "linear-gradient(to bottom, #000 30%, transparent)";
 const fadeUp = "linear-gradient(to top, #000, transparent)";
 
-/** How strongly a theme's backdrop color shows (WASH_OPACITY, scaled by Settings → Appearance). */
-const WASH = "var(--theme-wash) * min(var(--backdrop-scale, 1), 1)";
+/**
+ * How strongly a theme's backdrop color shows (WASH_OPACITY). Settings → Appearance's style and
+ * glow strength don't touch it: "Plain" or a glow of 0 still shows your theme's color.
+ */
+const WASH = "var(--theme-wash)";
+/** How present the cover glow is, 0 ("Plain" or a glow of 0) to 1: your color makes room for it. */
+const COVER = "min(var(--backdrop-scale, 1), 1)";
 /** 1 when your theme's backdrop color reaches the whole app (set in src/app/(app)/layout.tsx), else 0. */
 const APP_WASH = "var(--app-wash, 0)";
 
@@ -91,7 +96,8 @@ export function CoverBackdrop({
         {appWash && (
           <div
             className="bg-page-backdrop absolute inset-x-0 top-0 h-[max(46rem,85vh)]"
-            style={{ opacity: `calc(${APP_WASH} * ${WASH} * 0.5)`, maskImage: fadeDown, WebkitMaskImage: fadeDown }}
+            // Half strength under a full cover glow; with no glow, the same as a screen without a cover (WashLayers).
+            style={{ opacity: `calc(${APP_WASH} * ${WASH} * (1 - 0.5 * ${COVER}))`, maskImage: fadeDown, WebkitMaskImage: fadeDown }}
           />
         )}
         <div
@@ -119,7 +125,7 @@ export function CoverBackdrop({
         {appWash && (
           <div
             className="bg-page-backdrop absolute inset-x-0 bottom-0 h-[70vh]"
-            style={{ opacity: `calc(${APP_WASH} * ${WASH})`, maskImage: fadeUp, WebkitMaskImage: fadeUp }}
+            style={{ opacity: `calc(${APP_WASH} * ${WASH} * (0.45 + 0.55 * ${COVER}))`, maskImage: fadeUp, WebkitMaskImage: fadeUp }}
           />
         )}
 
