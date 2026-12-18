@@ -91,7 +91,7 @@ export function CoverBackdrop({
   // No other books: the cover glows along the bottom too, so "Cover glow" still differs from "Calm".
   const glow = (shelf.length > 0 ? shelf : [book]).slice(0, 6);
   return (
-    <div aria-hidden className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
+    <div aria-hidden data-backdrop-layer="page" className={cn("pointer-events-none fixed inset-0 -z-10 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
       <div className="relative h-full">
         {appWash && (
           <div

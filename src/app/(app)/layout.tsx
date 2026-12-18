@@ -58,7 +58,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <AccountThemeSync theme={settings.saved ? settings.theme : null} />
       {/* Before <main>, so it covers the app's plain glow but a page's own cover glow paints over
           it (and lays the same wash under its cover); a profile's backdrop sits above both. */}
-      {washes && <ThemeWash />}
+      {washes && <ThemeWash layer="app" />}
       <StickyHeader>
         <div className="mx-auto grid h-20 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
           <Wordmark href="/home" />
