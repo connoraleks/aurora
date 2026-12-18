@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cheerNames, groupCheers, isCheer, isReadingNow, loggedAgo, presenceCaption, readingFor, tallyCheers } from "./social";
+import { cheerNames, cheerPlace, groupCheers, isCheer, isReadingNow, loggedAgo, presenceCaption, readingFor, tallyCheers } from "./social";
 
 const now = new Date("2026-12-10T20:00:00Z");
 
@@ -95,5 +95,12 @@ describe("cheers you received", () => {
     expect(cheerNames(["Gavin", "Ana"])).toBe("Gavin and Ana");
     expect(cheerNames(["Gavin", "Ana", "Leo"])).toBe("Gavin, Ana and Leo");
     expect(cheerNames(["Gavin", "Ana", "Leo", "Mo"])).toBe("Gavin, Ana and 2 others");
+  });
+
+  it("says where you were when they cheered, except for a finish or a stamp", () => {
+    const book = { id: "b", title: "Dune" };
+    expect(cheerPlace({ event: { percent: 75.14, book } })).toBe("at 75%");
+    expect(cheerPlace({ event: { percent: 100, book } })).toBeNull();
+    expect(cheerPlace({ event: null })).toBeNull();
   });
 });

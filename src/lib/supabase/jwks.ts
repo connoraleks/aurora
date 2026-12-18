@@ -15,8 +15,16 @@ export type Jwks = NonNullable<ClaimsOptions["jwks"]>;
  * Vercel's data cache, shared by every instance, for an hour. A token signed with a key
  * that isn't in this copy (just rotated) still works: supabase-js then fetches the keys
  * itself. Undefined when they can't be read, which also leaves it to supabase-js.
+ *
+ * A warm instance also keeps its copy in memory for 10 minutes (as supabase-js does),
+ * because Vercel counts every data-cache read as an outgoing request: after the data
+ * cache alone, each sign-in check still spent ~15 ms (p90 ~70 ms) reading it.
  */
+const IN_MEMORY_MS = 10 * 60 * 1000;
+let remembered: { keys: Jwks; at: number } | undefined;
+
 export async function signingKeys(): Promise<Jwks | undefined> {
+  if (remembered && Date.now() - remembered.at < IN_MEMORY_MS) return remembered.keys;
   const env = publicEnv();
   try {
     const response = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/.well-known/jwks.json`, {
@@ -26,7 +34,9 @@ export async function signingKeys(): Promise<Jwks | undefined> {
     });
     if (!response.ok) return undefined;
     const body = (await response.json()) as Partial<Jwks>;
-    return Array.isArray(body.keys) && body.keys.length > 0 ? { keys: body.keys } : undefined;
+    if (!Array.isArray(body.keys) || body.keys.length === 0) return undefined;
+    remembered = { keys: { keys: body.keys }, at: Date.now() };
+    return remembered.keys;
   } catch {
     return undefined;
   }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ACHIEVEMENTS } from "@/domain/achievements";
-import { CHEER_EMOJI, cheerNames, type CheerGroup } from "@/domain/social";
+import { CHEER_EMOJI, cheerNames, cheerPlace, type CheerGroup } from "@/domain/social";
 import type { CheerReceived } from "@/lib/data";
 import { AchievementStamp } from "./achievement-stamp";
 import { BookCover } from "./ui/book-cover";
@@ -22,8 +22,13 @@ export function CheerFeedRow({
   const c = group.latest;
   const book = c.event?.book;
   const achievement = c.achievement ? ACHIEVEMENTS[c.achievement.key] : null;
+  const place = cheerPlace(c);
   return (
-    <li className="flex items-start gap-3 py-3 text-sm">
+    // data-cheer-row: where a cheer notification lands (CheerFocus), lit for a moment.
+    <li
+      data-cheer-row
+      className="flex items-start gap-3 rounded-xl py-3 text-sm transition-[background-color,box-shadow] duration-700 data-[lit]:bg-accent-soft data-[lit]:shadow-[0_0_0_8px_var(--accent-soft)]"
+    >
       {book ? (
         <Link href={`/books/${book.id}`} className="shrink-0" tabIndex={-1} aria-hidden>
           <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-10" />
@@ -75,6 +80,7 @@ export function CheerFeedRow({
           <span aria-label={group.emojis.map((e) => e).join(", ")}>
             {group.emojis.map((e) => CHEER_EMOJI[e]).join(" ")}
           </span>
+          {place && ` · ${place}`}
           {" · "}
           <time dateTime={c.created_at}>{time}</time>
         </span>

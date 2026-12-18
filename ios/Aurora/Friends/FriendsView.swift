@@ -94,11 +94,14 @@ struct FriendsView: View {
     /// Timeline rows shown before "Show more", as on the website.
     private static let feedShown = 8
     private static let activityAnchor = "activity"
+    private static func rowAnchor(_ id: String) -> String { "feed-\(id)" }
+
+    /// The cheer row a cheer notification or Home's cheers line just led to, lit for a moment.
+    @State private var litCheer: String?
 
     private struct CheersScroll: Equatable {
         let request: Int
         let ready: Bool
-        let loaded: Bool
     }
 
     var body: some View {
@@ -120,17 +123,27 @@ struct FriendsView: View {
                     Color.clear.frame(maxWidth: .infinity).frame(height: 1)
                 }
             }
-            // Home's cheers line or a cheer notification: once the cheers are loaded, show the feed.
-            .task(id: CheersScroll(request: data.showCheers, ready: width > 0 && !data.cheers.isEmpty, loaded: loaded)) {
-                guard data.showCheers > 0, width > 0, !data.cheers.isEmpty else {
-                    // Nothing to show: don't jump there later when a cheer comes in.
-                    if loaded && data.cheers.isEmpty { data.showCheers = 0 }
-                    return
-                }
-                // Let the page lay out first, or the card isn't there to scroll to yet.
+            // Home's cheers line or a cheer notification: load again first (the page may have
+            // loaded before that cheer came in), then scroll to the newest cheer row and light it.
+            .task(id: CheersScroll(request: data.showCheers, ready: width > 0)) {
+                guard data.showCheers > 0, width > 0 else { return }
+                await loadAndWait()
+                guard !Task.isCancelled else { return }
+                let target = CheerHistory.focus(in: feed.map(\.id), shown: Self.feedShown)
+                if target?.needsMore == true { showAllFeed = true }
+                // Let the page lay out first, or the row isn't there to scroll to yet.
                 try? await Task.sleep(for: .milliseconds(150))
-                withAnimation(.snappy) { proxy.scrollTo(Self.activityAnchor, anchor: .top) }
+                withAnimation(.snappy) {
+                    if let target { proxy.scrollTo(Self.rowAnchor(target.id), anchor: .center) } else { proxy.scrollTo(Self.activityAnchor, anchor: .top) }
+                }
+                // Clearing the request ends this task, so the light goes out from its own.
                 data.showCheers = 0
+                guard let target else { return }
+                withAnimation(.easeIn(duration: 0.2)) { litCheer = target.id }
+                Task {
+                    try? await Task.sleep(for: .seconds(2.5))
+                    if litCheer == target.id { withAnimation(.easeOut(duration: 0.6)) { litCheer = nil } }
+                }
             }
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
@@ -234,6 +247,14 @@ struct FriendsView: View {
                 VStack(spacing: 0) {
                     ForEach(rows) { entry in
                         feedRow(entry)
+                            .background {
+                                // The cheer you came here to see.
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(Theme.accentSoft)
+                                    .padding(.horizontal, -8)
+                                    .opacity(litCheer == entry.id ? 1 : 0)
+                            }
+                            .id(Self.rowAnchor(entry.id))
                         if entry.id != rows.last?.id { RowDivider() }
                     }
                     if feed.count > Self.feedShown {
@@ -300,6 +321,17 @@ struct FriendsView: View {
             await fetch()
         } while data.loadAgain
         data.loading = false
+    }
+
+    /// Loads again and returns once the page holds the result, even when a load was already
+    /// running (that one goes once more, so it still picks up what just came in).
+    private func loadAndWait() async {
+        await load()
+        var waited = 0
+        while data.loading && waited < 150 && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(100))
+            waited += 1
+        }
     }
 
     private func fetch() async {
@@ -398,12 +430,15 @@ enum FeedEntry: Identifiable {
     /// Friends' cheers on your progress or a stamp.
     case cheers(CheerHistory.Group)
 
+    /// Starts the id of every cheer row (and no other row), for CheerHistory.focus.
+    static let cheersPrefix = "c"
+
     var id: String {
         switch self {
         case .progress(let a): "p\(a.id)"
         case .achievement(let item): "a\(item.id)"
         case .quotes(let item): "q\(item.id)"
-        case .cheers(let group): "c\(group.id)"
+        case .cheers(let group): "\(Self.cheersPrefix)\(group.id)"
         }
     }
 
