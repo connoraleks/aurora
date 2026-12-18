@@ -242,7 +242,9 @@ async function drawWebsiteIcons() {
   await writeFile("public/icons/icon-maskable-512.png", await png(512, masked));
   // A browser tab shows the icon at 16 or 32 px, so the favicon crops in on the shelf.
   const tab = icon.clone().extract({ left: 96, top: 124, width: 832, height: 832 });
-  await writeFile("src/app/favicon.ico", ico(await Promise.all([16, 32, 48].map((size) => png(size, tab)))));
+  // Next reads the .ico at build time and only takes RGBA PNGs inside it.
+  const rgba = (size) => tab.clone().resize(size, size).ensureAlpha().png({ compressionLevel: 9 }).toBuffer();
+  await writeFile("src/app/favicon.ico", ico(await Promise.all([16, 32, 48].map(rgba))));
 }
 
 /** An .ico holding PNG images (every browser reads PNG inside an .ico). */
