@@ -1,12 +1,15 @@
-import { readingFor } from "@/domain/social";
+import { loggedAgo, readingFor } from "@/domain/social";
 
 /**
  * What a friend is up to, for the Friends bar and the friends list: reading right now, or the
  * last progress they logged. Same rules as FriendStatus in the iPhone app.
  */
 export interface FriendStatus<B extends { title: string } = { title: string }> {
-  /** A book open in the app right now. */
-  reading: { book: B; startedAt: string } | null;
+  /**
+   * A book open in the app right now, or one they logged in the last few minutes
+   * (loggedAt set: the widget, an Audible screenshot, the log sheet).
+   */
+  reading: { book: B; startedAt: string; loggedAt?: string | null } | null;
   /** Their newest progress, when you can see any. */
   latest: { book: B; percent: number; at: string } | null;
 }
@@ -18,7 +21,7 @@ const NONE: FriendStatus<never> = { reading: null, latest: null };
  * Friends with neither are left out; statusOf() answers for them.
  */
 export function friendStatuses<B extends { title: string }>(
-  reading: { userId: string; book: B; startedAt: string }[],
+  reading: { userId: string; book: B; startedAt: string; loggedAt?: string | null }[],
   activity: { userId: string; book: B; percent: number; at: string }[],
 ): Map<string, FriendStatus<B>> {
   const map = new Map<string, FriendStatus<B>>();
@@ -29,7 +32,7 @@ export function friendStatuses<B extends { title: string }>(
   };
   for (const r of reading) {
     const s = entry(r.userId);
-    if (!s.reading || r.startedAt > s.reading.startedAt) s.reading = { book: r.book, startedAt: r.startedAt };
+    if (!s.reading || r.startedAt > s.reading.startedAt) s.reading = { book: r.book, startedAt: r.startedAt, loggedAt: r.loggedAt ?? null };
   }
   for (const a of activity) {
     const s = entry(a.userId);
@@ -61,9 +64,15 @@ export function readingTime(startedAt: string | Date, now: Date = new Date()): s
   return readingFor(startedAt, now).replace(/^for /, "");
 }
 
+/** How a "reading now" shows beside a name: "18 min" in the reader, "4m ago" from a log. */
+function readingCaption(reading: NonNullable<FriendStatus["reading"]>, now: Date): string {
+  if (reading.loggedAt) return loggedAgo(reading.loggedAt, now).replace(/^logged /, "");
+  return readingTime(reading.startedAt, now);
+}
+
 /** Under a friend's photo in the Friends bar: "18 min" while reading, else "2h ago". */
 export function chipCaption(status: FriendStatus, now: Date = new Date()): string | null {
-  if (status.reading) return readingTime(status.reading.startedAt, now);
+  if (status.reading) return readingCaption(status.reading, now);
   if (!status.latest) return null;
   const ago = shortAgo(status.latest.at, now);
   return ago === "now" ? "just now" : `${ago} ago`;
@@ -75,7 +84,7 @@ export function chipCaption(status: FriendStatus, now: Date = new Date()): strin
  * nothing to say (the row shows their @username instead). Percents round down.
  */
 export function statusLine(status: FriendStatus, now: Date = new Date()): string | null {
-  if (status.reading) return `${status.reading.book.title} · ${readingTime(status.reading.startedAt, now)}`;
+  if (status.reading) return `${status.reading.book.title} · ${readingCaption(status.reading, now)}`;
   const latest = status.latest;
   if (!latest) return null;
   const ago = shortAgo(latest.at, now);

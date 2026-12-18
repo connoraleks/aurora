@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
-import { readingFor } from "@/domain/social";
+import { presenceCaption } from "@/domain/social";
 import { cn } from "@/lib/cn";
 import type { ReadingNowRow } from "@/lib/data";
 
@@ -29,7 +29,7 @@ export function PresenceAvatar({
   );
 }
 
-/** "Reading now": friends with a book open, as a row of ringed photos with what they're reading. */
+/** "Reading now": friends with a book open or a fresh log, as a row of ringed photos with what they're reading. */
 export function ReadingNowStrip({ rows, className }: { rows: ReadingNowRow[]; className?: string }) {
   if (rows.length === 0) return null;
   return (
@@ -49,7 +49,7 @@ export function ReadingNowStrip({ rows, className }: { rows: ReadingNowRow[]; cl
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-semibold text-ink">{r.user.display_name.split(" ")[0]}</span>
                 <span className="truncate text-xs text-ink-muted">{r.book.title}</span>
-                <span className="text-[11px] text-ink-faint">{readingFor(r.started_at)}</span>
+                <span className="text-[11px] text-ink-faint">{presenceCaption(r)}</span>
               </span>
             </Link>
           </li>

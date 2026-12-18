@@ -18,7 +18,7 @@ import { parsePortrait, type ReaderPortrait } from "@/domain/reader-portrait";
 import { parseBookplate, type Bookplate } from "@/domain/bookplate";
 import type { ClubLook } from "@/domain/club-look";
 import { loadClubLook } from "@/lib/club-look";
-import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_FRESH_SECONDS } from "@/domain/social";
+import { type Cheer, type CheerRow, isCheer, isReadingNow, PRESENCE_LOG_FRESH_SECONDS, type PresenceVia } from "@/domain/social";
 import { collapseFriendActivity } from "@/domain/friend-feed";
 import { collectsProgress } from "@/lib/comics";
 import { friendStatuses } from "@/domain/friend-status";
@@ -1200,34 +1200,37 @@ export interface ReadingNowRow {
   book: Pick<BookRow, "id" | "title" | "authors" | "cover_url">;
   started_at: string;
   updated_at: string;
+  /** "log" when it came from a progress log (widget, Audible share, log sheet), not the reader. */
+  via: PresenceVia;
 }
 
 /**
- * Who has a book open in the app right now. RLS shows only people whose shelf you can see
- * and who left "Show when I'm reading" on; stale heartbeats are dropped here.
+ * Who is reading right now: a book open in the app, or a progress log in the last few minutes.
+ * RLS shows only people whose shelf you can see and who left "Show when I'm reading" on;
+ * stale ones are dropped here.
  */
 export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]> {
   const viewer = await getViewer();
   if (!viewer || userIds?.length === 0) return [];
   const supabase = await createClient();
-  const since = new Date(Date.now() - PRESENCE_FRESH_SECONDS * 1000).toISOString();
+  const since = new Date(Date.now() - PRESENCE_LOG_FRESH_SECONDS * 1000).toISOString();
   let query = supabase
     .from("reading_presence")
-    .select(`started_at, updated_at, user:profiles(${PERSON}), book:books(id, title, authors, cover_url)`)
+    .select(`started_at, updated_at, via, user:profiles(${PERSON}), book:books(id, title, authors, cover_url)`)
     .neq("user_id", viewer.id)
     .gte("updated_at", since)
     .order("started_at", { ascending: false })
     .limit(30);
   if (userIds) query = query.in("user_id", userIds);
   const { data } = await query;
-  const rows = ((data ?? []) as unknown as ReadingNowRow[]).filter((r) => r.user && r.book && isReadingNow(r.updated_at));
+  const rows = ((data ?? []) as unknown as ReadingNowRow[]).filter((r) => r.user && r.book && isReadingNow(r.updated_at, new Date(), r.via));
   return withPeoplesCovers(supabase, rows);
 }
 
 /** What each friend is up to (reading now, or their newest progress), for the Friends bar and list. */
 export function buildFriendStatuses(readingNow: ReadingNowRow[], activity: FriendActivity[]) {
   return friendStatuses(
-    readingNow.map((r) => ({ userId: r.user.id, book: r.book, startedAt: r.started_at })),
+    readingNow.map((r) => ({ userId: r.user.id, book: r.book, startedAt: r.started_at, loggedAt: r.via === "log" ? r.updated_at : null })),
     activity.flatMap((a) => (a.user && a.book ? [{ userId: a.user.id, book: a.book, percent: a.percent, at: a.created_at }] : [])),
   );
 }

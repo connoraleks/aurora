@@ -17,8 +17,8 @@ final class FriendStatusTests: XCTestCase {
 
     private func link(_ person: Person) -> FriendLink { FriendLink(person: person, friendshipId: UUID()) }
 
-    private func reading(_ person: Person, _ title: String, minutesAgo: Double) -> (user: UUID, book: BookSummary, startedAt: String) {
-        (user: person.id, book: book(title), startedAt: ago(minutesAgo))
+    private func reading(_ person: Person, _ title: String, minutesAgo: Double, logged: Bool = false) -> (user: UUID, book: BookSummary, startedAt: String, loggedAt: String?) {
+        (user: person.id, book: book(title), startedAt: ago(minutesAgo), loggedAt: logged ? ago(minutesAgo) : nil)
     }
 
     private func progress(_ person: Person, _ title: String, percent: Double, minutesAgo: Double) -> (user: UUID, book: BookSummary, percent: Double, at: String) {
@@ -63,6 +63,29 @@ final class FriendStatusTests: XCTestCase {
         XCTAssertNil(statuses[d.id])
         XCTAssertNil(FriendStatus().line(now: now))
         XCTAssertNil(FriendStatus().chipCaption(now: now))
+    }
+
+    func testLoggedReadingNow() {
+        let a = person("Amy"), b = person("Bea")
+        let statuses = FriendStatus.statuses(
+            reading: [reading(a, "Carl", minutesAgo: 4, logged: true), reading(b, "Piranesi", minutesAgo: 0, logged: true)],
+            activity: []
+        )
+        XCTAssertEqual(statuses[a.id]?.line(now: now), "Carl · 4m ago")
+        XCTAssertEqual(statuses[a.id]?.chipCaption(now: now), "4m ago")
+        XCTAssertEqual(statuses[b.id]?.chipCaption(now: now), "just now")
+    }
+
+    /// Same cases as "reading now" in src/domain/social.test.ts.
+    func testPresenceFreshnessAndCaption() {
+        let t = Timestamp.date("2026-12-10T20:00:00Z")!
+        XCTAssertTrue(ReadingNow.isFresh(updatedAt: "2026-12-10T19:45:00Z", via: "log", now: t))
+        XCTAssertFalse(ReadingNow.isFresh(updatedAt: "2026-12-10T19:44:59Z", via: "log", now: t))
+        XCTAssertTrue(ReadingNow.isFresh(updatedAt: "2026-12-10T19:55:00Z", via: "reader", now: t))
+        XCTAssertFalse(ReadingNow.isFresh(updatedAt: "2026-12-10T19:50:00Z", via: "reader", now: t))
+        XCTAssertEqual(ReadingNow.loggedAgo("2026-12-10T19:59:30Z", now: t), "logged just now")
+        XCTAssertEqual(ReadingNow.caption(startedAt: "2026-12-10T19:48:00Z", updatedAt: "2026-12-10T19:56:00Z", via: "log", now: t), "logged 4m ago")
+        XCTAssertEqual(ReadingNow.caption(startedAt: "2026-12-10T19:48:00Z", updatedAt: "2026-12-10T19:56:00Z", via: "reader", now: t), "for 12 min")
     }
 
     func testJustNowCaption() {

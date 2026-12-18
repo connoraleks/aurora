@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cheerNames, cheerPlace, groupCheers, isCheer, isReadingNow, readingFor, tallyCheers } from "./social";
+import { cheerNames, cheerPlace, groupCheers, isCheer, isReadingNow, loggedAgo, presenceCaption, readingFor, tallyCheers } from "./social";
 
 const now = new Date("2026-12-10T20:00:00Z");
 
@@ -9,6 +9,23 @@ describe("reading now", () => {
     expect(isReadingNow("2026-12-10T19:55:00Z", now)).toBe(true);
     expect(isReadingNow("2026-12-10T19:54:59Z", now)).toBe(false);
     expect(isReadingNow("not a date", now)).toBe(false);
+  });
+
+  it("is fresh for fifteen minutes after a progress log", () => {
+    expect(isReadingNow("2026-12-10T19:50:00Z", now, "log")).toBe(true);
+    expect(isReadingNow("2026-12-10T19:45:00Z", now, "log")).toBe(true);
+    expect(isReadingNow("2026-12-10T19:44:59Z", now, "log")).toBe(false);
+    // The reader's heartbeat keeps its five minutes.
+    expect(isReadingNow("2026-12-10T19:50:00Z", now, "reader")).toBe(false);
+  });
+
+  it("says when a log was made, not how long", () => {
+    expect(loggedAgo("2026-12-10T19:59:30Z", now)).toBe("logged just now");
+    expect(loggedAgo("2026-12-10T19:56:00Z", now)).toBe("logged 4m ago");
+    const row = { started_at: "2026-12-10T19:48:00Z", updated_at: "2026-12-10T19:56:00Z" };
+    expect(presenceCaption({ ...row, via: "log" }, now)).toBe("logged 4m ago");
+    expect(presenceCaption({ ...row, via: "reader" }, now)).toBe("for 12 min");
+    expect(presenceCaption(row, now)).toBe("for 12 min");
   });
 
   it("describes how long the sitting has gone on", () => {

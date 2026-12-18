@@ -132,3 +132,68 @@ describe("cheers", () => {
     expect(await db.as(ben, (q) => q("select * from public.cheers"))).toHaveLength(0);
   });
 });
+
+describe("reading now from progress logs", () => {
+  let shelfId: string;
+  let carl: string;
+
+  beforeAll(async () => {
+    carl = await db.as(ana, async (q) => (await q<{ id: string }>("select public.upsert_book('Dungeon Crawler Carl') as id"))[0].id);
+    const [shelf] = await db.as(ana, (q) =>
+      q<{ id: string }>("insert into public.user_books (book_id, status) values ($1, 'reading') returning id", [carl]),
+    );
+    shelfId = shelf.id;
+    await db.as(ana, (q) => q("select public.set_reading_now(null)"));
+  });
+
+  const log = (percent: number, opts: { source?: string; createdAt?: string } = {}) =>
+    db.as(ana, (q) =>
+      q<{ id: string }>(
+        `insert into public.progress_events (user_book_id, format, percent, source, created_at)
+         values ($1, 'audiobook', $2, coalesce($3, 'manual')::public.reading_source, coalesce($4::timestamptz, now())) returning id`,
+        [shelfId, percent, opts.source ?? null, opts.createdAt ?? null],
+      ),
+    );
+  const seen = () =>
+    db.as(ben, (q) => q<{ user_id: string; book_id: string; via: string }>("select user_id, book_id, via from public.reading_presence"));
+
+  it("lights up when someone logs (widget, Audible share, log sheet)", async () => {
+    await log(20);
+    expect(await seen()).toEqual([{ user_id: ana, book_id: carl, via: "log" }]);
+  });
+
+  it("goes away when that log is taken back", async () => {
+    const [row] = await log(25);
+    await db.as(ana, (q) => q("delete from public.progress_events where id = $1", [row.id]));
+    expect(await seen()).toHaveLength(0);
+  });
+
+  it("ignores logs that reach the server late, imports and the reader's own syncs", async () => {
+    await log(30, { createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString() });
+    await log(31, { source: "in_app" });
+    await log(32, { source: "goodreads" });
+    expect(await seen()).toHaveLength(0);
+  });
+
+  it("leaves an open reader alone", async () => {
+    await db.as(ana, (q) => q("select public.set_reading_now($1)", [bookId]));
+    await log(35);
+    expect(await seen()).toEqual([{ user_id: ana, book_id: bookId, via: "reader" }]);
+    await db.as(ana, (q) => q("select public.set_reading_now(null)"));
+  });
+
+  it("ends on a finish", async () => {
+    await log(40);
+    expect(await seen()).toHaveLength(1);
+    await log(100);
+    expect(await seen()).toHaveLength(0);
+  });
+
+  it("stays off when Show when I'm reading is off", async () => {
+    await db.as(ana, (q) => q("update public.user_settings set show_reading_now = false"));
+    await db.as(ana, (q) => q("update public.user_books set status = 'reading' where id = $1", [shelfId]));
+    await log(50);
+    expect(await seen()).toHaveLength(0);
+    await db.as(ana, (q) => q("update public.user_settings set show_reading_now = true"));
+  });
+});
