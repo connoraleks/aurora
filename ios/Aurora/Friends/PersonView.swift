@@ -618,11 +618,13 @@ struct PersonView: View {
             space = kept
             spaceKnown = true
         }
+        seedTheme()
         // The first load joins a fetch already under way (the photo button starts one); reloads
         // after a change (friend request, Settings) fetch afresh.
         if let fresh = await PersonPageCache.load(name, api: api, joinRunning: firstLoad) {
             page = fresh
         }
+        seedTheme()
         loaded = true
         guard let id = page?.person.id else { return }
         async let fresh = api.profileSpace(userId: id)
@@ -636,6 +638,20 @@ struct PersonView: View {
             PersonPageCache.keep(fresh, for: name)
         }
         if let mine = try? await mine { filterProfanity = mine.filterProfanity }
+    }
+
+    /// Before this page's theme has loaded (first visit since the app opened), its header,
+    /// panels and accents would draw in the default theme. Your own page starts in the theme
+    /// you saved on this phone; a friend's in your app's look until theirs arrives.
+    private func seedTheme() {
+        guard !spaceKnown, let page else { return }
+        if page.isMe, let saved = AppThemeStore.shared.savedTheme {
+            space.theme = saved
+            // "Book cover" glows with your Top 8, which comes with the rest of the page.
+            if saved.backdrop != .cover { spaceKnown = true }
+        } else if let mine = AppThemeStore.shared.theme {
+            space.theme = mine
+        }
     }
 
     private func findGenres() async {

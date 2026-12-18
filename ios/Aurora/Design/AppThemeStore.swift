@@ -22,6 +22,9 @@ final class AppThemeStore {
     /// The wash behind every screen, or nil for the app's own glow (Aurora, Book cover).
     private(set) var washGradient: LinearGradient?
     private(set) var headingDesign: Font.Design = .serif
+    /// Your page's theme as last saved on this device, shown across the app or not: your
+    /// profile opens in it before the network answers (PersonView).
+    private(set) var savedTheme: PageTheme?
 
     private var userId: UUID?
 
@@ -37,9 +40,11 @@ final class AppThemeStore {
         self.userId = userId
         guard let data = UserDefaults.standard.data(forKey: Self.key(userId)),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else {
+            savedTheme = nil
             apply(nil)
             return
         }
+        savedTheme = saved.theme
         apply(saved.appWide ? saved.theme : nil)
     }
 
@@ -48,6 +53,7 @@ final class AppThemeStore {
         if let userId, let data = try? JSONEncoder().encode(Saved(theme: theme, appWide: appWide)) {
             UserDefaults.standard.set(data, forKey: Self.key(userId))
         }
+        if savedTheme != theme { savedTheme = theme }
         apply(appWide ? theme : nil)
     }
 
@@ -55,6 +61,7 @@ final class AppThemeStore {
     func clear() {
         if let userId { UserDefaults.standard.removeObject(forKey: Self.key(userId)) }
         userId = nil
+        savedTheme = nil
         apply(nil)
     }
 
