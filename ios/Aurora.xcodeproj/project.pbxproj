@@ -331,7 +331,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 76C4B6A90235C4898C67A921 /* Aurora.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Paper AppIcon-Aurora AppIcon-Bookplate AppIcon-Bookworm AppIcon-Shelf AppIcon-Winter AppIcon-Autumn";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Night AppIcon-Paper AppIcon-Aurora AppIcon-Bookplate AppIcon-Bookworm AppIcon-Winter AppIcon-Autumn";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -527,7 +527,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 76C4B6A90235C4898C67A921 /* Aurora.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Paper AppIcon-Aurora AppIcon-Bookplate AppIcon-Bookworm AppIcon-Shelf AppIcon-Winter AppIcon-Autumn";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Night AppIcon-Paper AppIcon-Aurora AppIcon-Bookplate AppIcon-Bookworm AppIcon-Winter AppIcon-Autumn";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";

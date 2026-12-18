@@ -1,46 +1,48 @@
 import SwiftUI
 
-/// The icons the app can wear on the Home Screen (Settings → Appearance → App icon). Night is
-/// the app's own icon; the others are alternate icon sets in the asset catalog, drawn by
-/// scripts/app-icons.mjs. iPhone only: a website has no icon to swap. The list, the script
+/// The icons the app can wear on the Home Screen (Settings → Appearance → App icon). Shelf is
+/// the app's own icon (what a new install shows); the others are alternate icon sets in the
+/// asset catalog, drawn by scripts/app-icons.mjs (Night, the icon Book Worms launched with,
+/// is kept as it was). iPhone only: a website has no icon to swap. The list, the script
 /// and ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES in the Xcode project name the same
 /// icons (src/domain/app-icons.test.ts checks).
 enum AppIconChoice: String, CaseIterable, Identifiable {
-    case night, paper, aurora, bookplate, bookworm, shelf, winter, autumn
+    case shelf, night, paper, aurora, bookplate, bookworm, winter, autumn
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
+        case .shelf: "Shelf"
         case .night: "Night"
         case .paper: "Paper"
         case .aurora: "Aurora"
         case .bookplate: "Bookplate"
         case .bookworm: "Bookworm"
-        case .shelf: "Shelf"
         case .winter: "Winter"
         case .autumn: "Autumn"
         }
     }
 
     /// What iOS calls it: nil for the app's own icon, else the alternate icon set's name.
-    var iconName: String? { self == .night ? nil : "AppIcon-\(name)" }
+    var iconName: String? { self == .shelf ? nil : "AppIcon-\(name)" }
 
     /// A small picture of it in the asset catalog, for the picker (an icon set can't be
     /// loaded as an image).
     var previewName: String { "AppIconPreview-\(name)" }
 
     /// The choice iOS reports (`UIApplication.alternateIconName`); the app's own icon for
-    /// nil or a name this version doesn't know.
+    /// nil or a name this version doesn't know (such as "AppIcon-Shelf", from before Shelf
+    /// became the app's own icon).
     init(iconName: String?) {
-        self = Self.allCases.first { $0.iconName == iconName } ?? .night
+        self = Self.allCases.first { $0.iconName == iconName } ?? .shelf
     }
 }
 
 /// The App icon row of Settings → Appearance: every icon as a small tile, the one in use
 /// outlined. A tap changes the Home Screen icon at once (iOS confirms it with its own alert).
 struct AppIconPickerRow: View {
-    @State private var current = AppIconChoice.night
+    @State private var current = AppIconChoice.shelf
     @State private var failed = false
 
     var body: some View {

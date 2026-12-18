@@ -1,8 +1,10 @@
-// Draws the alternate app icons for the iPhone app (Settings → Appearance → App icon) and
-// the small pictures the picker shows. Run `node scripts/app-icons.mjs` from the repo root;
-// it rewrites ios/Aurora/Resources/Assets.xcassets/AppIcon-*.appiconset and
-// AppIconPreview-*.imageset. The first icon, Night, is the app's own AppIcon and is not
-// redrawn: only its preview is made, from the icon itself.
+// Draws the iPhone app's icons (Settings → Appearance → App icon), the small pictures the
+// picker shows, and the website's icons. Run `node scripts/app-icons.mjs` from the repo root;
+// it rewrites ios/Aurora/Resources/Assets.xcassets/AppIcon*.appiconset and
+// AppIconPreview-*.imageset, plus src/app/favicon.ico, src/app/apple-icon.png and
+// public/icons/*. The first icon, Shelf, is the app's own AppIcon (what a new install shows,
+// and the website's icon); the rest are alternates. Night, the icon Book Worms launched
+// with, has no drawing here: its picture is kept as it was and only its preview is made.
 //
 // The list here, `AppIconChoice` in ios/Aurora/Settings/AppIconChoice.swift and
 // ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES in the Xcode project name the same icons;
@@ -19,7 +21,7 @@ const CREAM = "#f4ebd9";
 const CREAM_LINE = "#cdb998";
 const INK = "#211d18";
 
-/** The open book of the app's own icon: two pages with four lines each, in a 1024 box. */
+/** The open book of Night, the icon Book Worms launched with: two pages with four lines each, in a 1024 box. */
 function book({ page = CREAM, line = CREAM_LINE, glow = "#fff4dc", glowOpacity = 0.35, dy = 0, scale = 1 } = {}) {
   const lines = (mirror) =>
     [0, 47, 94, 141]
@@ -82,8 +84,43 @@ const snow = [
   [760, 360, 8], [110, 430, 7], [920, 400, 6], [380, 400, 7], [860, 560, 5], [140, 610, 6], [930, 720, 7], [100, 840, 6],
 ];
 
-/** Every icon after Night: its name in the asset catalog and its drawing. */
+/**
+ * Shelf, the app's own icon: books and a plant on a wooden shelf. `scale` shrinks the shelf
+ * toward the middle and keeps the whole background, for the website's maskable icon (Android
+ * crops to a circle that can be 80% of the square).
+ */
+function shelfArt(scale = 1) {
+  const inset = (SIZE * (1 - scale)) / 2;
+  return svg(`
+      <rect width="1024" height="1024" fill="#1d1830"/>
+      <g filter="url(#haze)">
+        <ellipse cx="512" cy="430" rx="420" ry="260" fill="#6b4a3a" opacity="0.7"/>
+        <ellipse cx="240" cy="240" rx="220" ry="180" fill="#3d4f6a" opacity="0.5"/>
+      </g>
+      <g transform="translate(${inset} ${inset}) scale(${scale})">
+      <rect x="130" y="778" width="764" height="30" rx="15" fill="#000000" opacity="0.4" filter="url(#soft)"/>
+      ${spine(150, 112, 392, "#7a1f2b", CREAM)}
+      ${spine(270, 92, 330, "#1f5136", CREAM)}
+      ${spine(370, 130, 436, CREAM, "#a24b26")}
+      ${spine(508, 98, 356, "#24406b", CREAM)}
+      <g transform="translate(724 700) rotate(-13)">${spine(-108, 104, 372, "#c9953f", INK, 0)}</g>
+      <g transform="translate(812 700) scale(1.2)">
+        <path d="M-52 -78 L52 -78 L40 0 L-40 0 Z" fill="#b5654a"/>
+        <rect x="-60" y="-96" width="120" height="24" rx="8" fill="#c97a5c"/>
+        <path d="M0 -96 C -6 -150, -52 -168, -72 -214 C -30 -208, -4 -176, 0 -136 C 6 -190, 40 -226, 86 -236 C 76 -186, 44 -150, 6 -128 Z" fill="#4f9a63"/>
+      </g>
+      <rect x="96" y="700" width="832" height="70" rx="11" fill="#c79a5b"/>
+      <rect x="96" y="700" width="832" height="13" rx="6.5" fill="#d9b077"/>
+      <rect x="96" y="759" width="832" height="11" rx="5.5" fill="#8a6232"/>
+      </g>`);
+}
+
+/**
+ * Every icon, in the picker's order: its name in the asset catalog and its drawing. The first
+ * is the app's own icon. Night has no drawing: its picture is kept as it was.
+ */
 export const ICONS = [
+  { id: "shelf", name: "Shelf", art: shelfArt() },
   { id: "night", name: "Night" },
   {
     id: "paper",
@@ -134,30 +171,6 @@ export const ICONS = [
       ${book({ glow: "#eaffd8", glowOpacity: 0.25, scale: 0.86, dy: 96 })}`),
   },
   {
-    id: "shelf",
-    name: "Shelf",
-    art: svg(`
-      <rect width="1024" height="1024" fill="#1d1830"/>
-      <g filter="url(#haze)">
-        <ellipse cx="512" cy="430" rx="420" ry="260" fill="#6b4a3a" opacity="0.7"/>
-        <ellipse cx="240" cy="240" rx="220" ry="180" fill="#3d4f6a" opacity="0.5"/>
-      </g>
-      <rect x="130" y="778" width="764" height="30" rx="15" fill="#000000" opacity="0.4" filter="url(#soft)"/>
-      ${spine(150, 112, 392, "#7a1f2b", CREAM)}
-      ${spine(270, 92, 330, "#1f5136", CREAM)}
-      ${spine(370, 130, 436, CREAM, "#a24b26")}
-      ${spine(508, 98, 356, "#24406b", CREAM)}
-      <g transform="translate(724 700) rotate(-13)">${spine(-108, 104, 372, "#c9953f", INK, 0)}</g>
-      <g transform="translate(812 700) scale(1.2)">
-        <path d="M-52 -78 L52 -78 L40 0 L-40 0 Z" fill="#b5654a"/>
-        <rect x="-60" y="-96" width="120" height="24" rx="8" fill="#c97a5c"/>
-        <path d="M0 -96 C -6 -150, -52 -168, -72 -214 C -30 -208, -4 -176, 0 -136 C 6 -190, 40 -226, 86 -236 C 76 -186, 44 -150, 6 -128 Z" fill="#4f9a63"/>
-      </g>
-      <rect x="96" y="700" width="832" height="70" rx="11" fill="#c79a5b"/>
-      <rect x="96" y="700" width="832" height="13" rx="6.5" fill="#d9b077"/>
-      <rect x="96" y="759" width="832" height="11" rx="5.5" fill="#8a6232"/>`),
-  },
-  {
     id: "winter",
     name: "Winter",
     art: svg(`
@@ -188,8 +201,8 @@ export const ICONS = [
   },
 ];
 
-/** "paper" → "AppIcon-Paper", the icon set's name; Night is the app's own "AppIcon". */
-export const setName = (icon) => (icon.id === "night" ? "AppIcon" : `AppIcon-${icon.name}`);
+/** "paper" → "AppIcon-Paper", the icon set's name; the first icon is the app's own "AppIcon". */
+export const setName = (icon) => (icon.id === ICONS[0].id ? "AppIcon" : `AppIcon-${icon.name}`);
 export const previewName = (icon) => `AppIconPreview-${icon.name}`;
 
 async function main() {
@@ -213,7 +226,44 @@ async function main() {
     const contents = { images: [{ filename: small, idiom: "universal" }], info: { author: "xcode", version: 1 } };
     await writeFile(join(preview, "Contents.json"), `${JSON.stringify(contents, null, 2)}\n`);
   }
-  console.log(`Drew ${ICONS.length - 1} icons and ${ICONS.length} previews.`);
+  await drawWebsiteIcons();
+  console.log(`Drew ${ICONS.filter((i) => i.art).length} icons, ${ICONS.length} previews and the website's icons.`);
+}
+
+/** The website wears the app's own icon: tab icon, iPhone home screen, installed web app. */
+async function drawWebsiteIcons() {
+  const icon = sharp(Buffer.from(ICONS[0].art)).flatten({ background: "#000000" });
+  const png = (size, from = icon) => from.clone().resize(size, size).png({ compressionLevel: 9 }).toBuffer();
+  await writeFile("src/app/apple-icon.png", await png(180));
+  await mkdir("public/icons", { recursive: true });
+  await writeFile("public/icons/icon-192.png", await png(192));
+  await writeFile("public/icons/icon-512.png", await png(512));
+  const masked = sharp(Buffer.from(shelfArt(0.8))).flatten({ background: "#000000" });
+  await writeFile("public/icons/icon-maskable-512.png", await png(512, masked));
+  // A browser tab shows the icon at 16 or 32 px, so the favicon crops in on the shelf.
+  const tab = icon.clone().extract({ left: 96, top: 124, width: 832, height: 832 });
+  await writeFile("src/app/favicon.ico", ico(await Promise.all([16, 32, 48].map((size) => png(size, tab)))));
+}
+
+/** An .ico holding PNG images (every browser reads PNG inside an .ico). */
+function ico(pngs) {
+  const header = Buffer.alloc(6 + 16 * pngs.length);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(pngs.length, 4);
+  let offset = header.length;
+  pngs.forEach((data, i) => {
+    const size = data.readUInt32BE(16); // the PNG's width, from its IHDR chunk
+    const entry = 6 + 16 * i;
+    header.writeUInt8(size >= 256 ? 0 : size, entry);
+    header.writeUInt8(size >= 256 ? 0 : size, entry + 1);
+    header.writeUInt16LE(1, entry + 4); // color planes
+    header.writeUInt16LE(32, entry + 6); // bits per pixel
+    header.writeUInt32LE(data.length, entry + 8);
+    header.writeUInt32LE(offset, entry + 12);
+    offset += data.length;
+  });
+  return Buffer.concat([header, ...pngs]);
 }
 
 if (process.argv[1]?.endsWith("app-icons.mjs")) await main();
