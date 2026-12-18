@@ -6,6 +6,8 @@ struct FriendStatus: Equatable {
     struct Reading: Equatable {
         let book: BookSummary
         let startedAt: String
+        /// Set when it came from a progress log (widget, Audible screenshot, log sheet).
+        var loggedAt: String? = nil
     }
 
     struct Latest: Equatable {
@@ -14,7 +16,7 @@ struct FriendStatus: Equatable {
         let at: String
     }
 
-    /// A book open in the app right now.
+    /// A book open in the app right now, or one logged in the last few minutes.
     var reading: Reading?
     /// Their newest progress, when you can see any.
     var latest: Latest?
@@ -25,14 +27,14 @@ struct FriendStatus: Equatable {
     /// One status per friend from who is reading now and the recent activity (any order).
     /// Friends with neither are left out; `FriendStatus()` answers for them.
     static func statuses(
-        reading: [(user: UUID, book: BookSummary, startedAt: String)],
+        reading: [(user: UUID, book: BookSummary, startedAt: String, loggedAt: String?)],
         activity: [(user: UUID, book: BookSummary, percent: Double, at: String)]
     ) -> [UUID: FriendStatus] {
         var map: [UUID: FriendStatus] = [:]
         for row in reading {
             // ISO 8601 timestamps from Postgres sort as text.
             if let current = map[row.user]?.reading, current.startedAt >= row.startedAt { continue }
-            map[row.user, default: FriendStatus()].reading = Reading(book: row.book, startedAt: row.startedAt)
+            map[row.user, default: FriendStatus()].reading = Reading(book: row.book, startedAt: row.startedAt, loggedAt: row.loggedAt)
         }
         for row in activity {
             if let current = map[row.user]?.latest, current.at >= row.at { continue }
@@ -43,7 +45,7 @@ struct FriendStatus: Equatable {
 
     static func statuses(reading: [ReadingNow], activity: [FriendActivity]) -> [UUID: FriendStatus] {
         statuses(
-            reading: reading.map { (user: $0.user.id, book: $0.book, startedAt: $0.startedAt) },
+            reading: reading.map { (user: $0.user.id, book: $0.book, startedAt: $0.startedAt, loggedAt: $0.loggedAt) },
             activity: activity.compactMap { row in
                 guard let user = row.user, let book = row.book else { return nil }
                 return (user: user.id, book: book, percent: row.percent, at: row.createdAt)
@@ -75,9 +77,18 @@ struct FriendStatus: Equatable {
         return m == 0 ? "\(h) h" : "\(h) h \(m) min"
     }
 
+    /// How a "reading now" shows beside a name: "18 min" in the reader, "4m ago" from a log.
+    static func readingCaption(_ reading: Reading, now: Date = Date()) -> String {
+        if let loggedAt = reading.loggedAt {
+            let text = ReadingNow.loggedAgo(loggedAt, now: now)
+            return text.hasPrefix("logged ") ? String(text.dropFirst("logged ".count)) : text
+        }
+        return readingTime(reading.startedAt, now: now)
+    }
+
     /// Under a friend's photo in the Friends bar: "18 min" while reading, else "2h ago".
     func chipCaption(now: Date = Date()) -> String? {
-        if let reading { return Self.readingTime(reading.startedAt, now: now) }
+        if let reading { return Self.readingCaption(reading, now: now) }
         guard let latest else { return nil }
         let ago = Self.shortAgo(latest.at, now: now)
         if ago.isEmpty { return nil }
@@ -88,7 +99,7 @@ struct FriendStatus: Equatable {
     /// "62% through The Salt Road · 2h" or "Finished The Salt Road · 1d". Nil when there is
     /// nothing to say (the row shows their @username instead). Percents round down.
     func line(now: Date = Date()) -> String? {
-        if let reading { return "\(reading.book.title) · \(Self.readingTime(reading.startedAt, now: now))" }
+        if let reading { return "\(reading.book.title) · \(Self.readingCaption(reading, now: now))" }
         guard let latest else { return nil }
         let ago = Self.shortAgo(latest.at, now: now)
         return latest.percent >= 100

@@ -112,39 +112,78 @@ struct CheerCount: Identifiable {
     }
 }
 
-/// Someone with a book open in the app right now ("reading now").
+/// Someone reading right now: a book open in the app, or a progress log in the last few
+/// minutes (the widget's +, an Audible screenshot share, the log sheet).
 struct ReadingNow: Decodable, Identifiable {
     let startedAt: String
     let updatedAt: String
+    /// "reader" (the in-app reader's heartbeat) or "log" (a progress log; updatedAt = when).
+    var via: String = "reader"
     let user: Person
     var book: BookSummary
     var id: UUID { user.id }
 
     enum CodingKeys: String, CodingKey {
-        case user, book
+        case user, book, via
         case startedAt = "started_at"
         case updatedAt = "updated_at"
     }
 
-    /// A heartbeat comes every two minutes while the reader is open; five minutes of
-    /// silence means they put the book down. Mirrors src/domain/social.ts.
-    static let freshSeconds: TimeInterval = 5 * 60
-    static let heartbeatSeconds: TimeInterval = 120
-
-    var isFresh: Bool {
-        guard let date = Timestamp.date(updatedAt) else { return false }
-        let age = Date().timeIntervalSince(date)
-        return age >= -60 && age <= Self.freshSeconds
+    init(startedAt: String, updatedAt: String, via: String = "reader", user: Person, book: BookSummary) {
+        self.startedAt = startedAt
+        self.updatedAt = updatedAt
+        self.via = via
+        self.user = user
+        self.book = book
     }
 
-    /// "for 12 min"
-    var readingFor: String {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        startedAt = try c.decode(String.self, forKey: .startedAt)
+        updatedAt = try c.decode(String.self, forKey: .updatedAt)
+        via = try c.decodeIfPresent(String.self, forKey: .via) ?? "reader"
+        user = try c.decode(Person.self, forKey: .user)
+        book = try c.decode(BookSummary.self, forKey: .book)
+    }
+
+    /// A heartbeat comes every two minutes while the reader is open; five minutes of
+    /// silence means they put the book down. A log counts for fifteen minutes (set by the
+    /// database). Mirrors src/domain/social.ts.
+    static let freshSeconds: TimeInterval = 5 * 60
+    static let logFreshSeconds: TimeInterval = 15 * 60
+    static let heartbeatSeconds: TimeInterval = 120
+
+    var isLog: Bool { via == "log" }
+
+    /// When it came from a log, the time of that log.
+    var loggedAt: String? { isLog ? updatedAt : nil }
+
+    var isFresh: Bool { Self.isFresh(updatedAt: updatedAt, via: via) }
+
+    static func isFresh(updatedAt: String, via: String, now: Date = Date()) -> Bool {
+        guard let date = Timestamp.date(updatedAt) else { return false }
+        let age = now.timeIntervalSince(date)
+        return age >= -60 && age <= (via == "log" ? logFreshSeconds : freshSeconds)
+    }
+
+    /// "for 12 min" from the reader, "logged 4m ago" from a log.
+    var caption: String { Self.caption(startedAt: startedAt, updatedAt: updatedAt, via: via) }
+
+    static func caption(startedAt: String, updatedAt: String, via: String, now: Date = Date()) -> String {
+        if via == "log" { return loggedAgo(updatedAt, now: now) }
         guard let date = Timestamp.date(startedAt) else { return "" }
-        let minutes = max(0, Int((Date().timeIntervalSince(date) / 60).rounded()))
+        let minutes = max(0, Int((now.timeIntervalSince(date) / 60).rounded()))
         if minutes < 1 { return "just started" }
         if minutes < 60 { return "for \(minutes) min" }
         let h = minutes / 60, m = minutes % 60
         return m == 0 ? "for \(h) h" : "for \(h) h \(m) min"
+    }
+
+    /// "logged just now", "logged 4m ago".
+    static func loggedAgo(_ at: String, now: Date = Date()) -> String {
+        guard let date = Timestamp.date(at) else { return "" }
+        let minutes = max(0, Int((now.timeIntervalSince(date) / 60).rounded(.down)))
+        return minutes < 1 ? "logged just now" : "logged \(minutes)m ago"
     }
 }
 
@@ -1199,15 +1238,16 @@ extension AuroraAPI {
 
     // MARK: Reading now and cheers
 
-    /// Who has a book open in the app right now: friends and clubmates whose shelf you can
-    /// see and who left "Show when I'm reading" on (RLS). Pass ids to narrow it to friends.
+    /// Who is reading right now (a book open in the app, or a fresh log): friends and clubmates
+    /// whose shelf you can see and who left "Show when I'm reading" on (RLS). Pass ids to narrow
+    /// it to friends.
     func readingNow(userIds: [UUID]? = nil) async throws -> [ReadingNow] {
         let me = try await currentUserId()
         if let userIds, userIds.isEmpty { return [] }
-        let since = Timestamp.string(Date().addingTimeInterval(-ReadingNow.freshSeconds))
+        let since = Timestamp.string(Date().addingTimeInterval(-ReadingNow.logFreshSeconds))
         var query = client
             .from("reading_presence")
-            .select("started_at, updated_at, user:profiles(\(Self.person)), book:books(id, title, authors, cover_url)")
+            .select("started_at, updated_at, via, user:profiles(\(Self.person)), book:books(id, title, authors, cover_url)")
             .neq("user_id", value: me.uuidString)
             .gte("updated_at", value: since)
         if let userIds { query = query.in("user_id", values: userIds.map(\.uuidString)) }

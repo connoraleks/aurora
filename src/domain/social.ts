@@ -5,6 +5,14 @@
 export const PRESENCE_HEARTBEAT_SECONDS = 120;
 /** A heartbeat older than this means they put the book down (or lost signal). */
 export const PRESENCE_FRESH_SECONDS = 5 * 60;
+/**
+ * A progress log made outside the reader (widget +, Audible screenshot share, log sheet) counts
+ * as reading now for this long. Set by the database (migration 20270223000100).
+ */
+export const PRESENCE_LOG_FRESH_SECONDS = 15 * 60;
+
+/** Where a presence came from: the reader's heartbeat, or a progress log. */
+export type PresenceVia = "reader" | "log";
 
 export const CHEERS = ["clap", "fire", "party"] as const;
 export type Cheer = (typeof CHEERS)[number];
@@ -16,12 +24,12 @@ export function isCheer(value: unknown): value is Cheer {
   return typeof value === "string" && (CHEERS as readonly string[]).includes(value);
 }
 
-/** Whether a presence heartbeat is recent enough to show the green ring. */
-export function isReadingNow(updatedAt: string | Date, now: Date = new Date()): boolean {
+/** Whether a presence is recent enough to show the green ring. */
+export function isReadingNow(updatedAt: string | Date, now: Date = new Date(), via: PresenceVia = "reader"): boolean {
   const t = typeof updatedAt === "string" ? Date.parse(updatedAt) : updatedAt.getTime();
   if (Number.isNaN(t)) return false;
   const age = (now.getTime() - t) / 1000;
-  return age >= -60 && age <= PRESENCE_FRESH_SECONDS;
+  return age >= -60 && age <= (via === "log" ? PRESENCE_LOG_FRESH_SECONDS : PRESENCE_FRESH_SECONDS);
 }
 
 /** "for 12 min", from when the sitting started. */
@@ -33,6 +41,21 @@ export function readingFor(startedAt: string | Date, now: Date = new Date()): st
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m === 0 ? `for ${h} h` : `for ${h} h ${m} min`;
+}
+
+/** "logged just now", "logged 4m ago": a presence that came from a progress log. */
+export function loggedAgo(at: string | Date, now: Date = new Date()): string {
+  const t = typeof at === "string" ? Date.parse(at) : at.getTime();
+  const minutes = Math.max(0, Math.floor((now.getTime() - t) / 60000));
+  return minutes < 1 ? "logged just now" : `logged ${minutes}m ago`;
+}
+
+/** Under a "reading now" name: "for 12 min" from the reader, "logged 4m ago" from a log. */
+export function presenceCaption(
+  row: { via?: PresenceVia | null; started_at: string; updated_at: string },
+  now: Date = new Date(),
+): string {
+  return row.via === "log" ? loggedAgo(row.updated_at, now) : readingFor(row.started_at, now);
 }
 
 export interface CheerRow {

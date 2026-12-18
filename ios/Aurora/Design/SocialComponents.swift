@@ -358,7 +358,7 @@ struct ReadingNowStrip: View {
                                         Text(row.user.displayName.split(separator: " ").first.map(String.init) ?? row.user.displayName)
                                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                                         Text(row.book.title).font(.caption).foregroundStyle(Theme.inkMuted)
-                                        Text(row.readingFor).font(.caption2).foregroundStyle(Theme.inkFaint)
+                                        Text(row.caption).font(.caption2).foregroundStyle(Theme.inkFaint)
                                     }
                                     .lineLimit(1)
                                     .frame(width: 140, alignment: .leading)

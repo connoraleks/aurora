@@ -69,6 +69,19 @@ describe("friend status", () => {
     expect(chipCaption(statusOf(statuses, "d"), now)).toBeNull();
   });
 
+  it("says when a friend logged, for reading now that came from a log", () => {
+    const statuses = friendStatuses(
+      [
+        { userId: "a", book: book("Carl"), startedAt: ago(4), loggedAt: ago(4) },
+        { userId: "b", book: book("Piranesi"), startedAt: ago(0), loggedAt: ago(0) },
+      ],
+      [],
+    );
+    expect(statusLine(statusOf(statuses, "a"), now)).toBe("Carl · 4m ago");
+    expect(chipCaption(statusOf(statuses, "a"), now)).toBe("4m ago");
+    expect(chipCaption(statusOf(statuses, "b"), now)).toBe("just now");
+  });
+
   it("orders friends: reading now, then newest progress, then by name", () => {
     const friends = ["Zed", "Amy", "Bea", "Cal", "Dot"].map((n) => ({ id: n.toLowerCase(), display_name: n }));
     const statuses = friendStatuses(
