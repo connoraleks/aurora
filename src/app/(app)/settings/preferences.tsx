@@ -298,7 +298,7 @@ export function PrivacySettings({ initial }: { initial: UserSettings }) {
       />
       <Toggle
         label="Show when I'm reading"
-        hint="People who can see your reading get a green ring on your photo while a book is open in the iPhone app."
+        hint="People who can see your reading get a green ring on your photo while you read in the app or just after you log, and see when you were last active."
         checked={values.show_reading_now}
         onChange={(show_reading_now) => update({ show_reading_now })}
       />

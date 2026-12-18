@@ -12,7 +12,7 @@ export async function GET(request: Request) {
 
   const [
     profile, settings, shelf, collections, goals, measureGoals, friendships, clubs, comments, rsvps, ballots, pollVotes, cheers, quotes,
-    page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices,
+    page, topBooks, guestbook, tastes, dismissals, picks, blocks, reactions, achievements, stacks, imports, reports, notifications, devices, lastActive,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
@@ -61,6 +61,7 @@ export async function GET(request: Request) {
       .limit(1000),
     // The push token itself is left out: it is only useful to Apple.
     supabase.from("push_devices").select("platform, environment, app_version, created_at, updated_at").eq("user_id", userId),
+    supabase.from("user_last_active").select("active_at").eq("user_id", userId).maybeSingle(),
   ]);
   // Progress is paged: the Data API caps a response at 1000 rows.
   const events: unknown[] = [];
@@ -109,6 +110,7 @@ export async function GET(request: Request) {
     reports_sent: reports.data ?? [],
     notifications: notifications.data ?? [],
     push_devices: devices.data ?? [],
+    last_active: lastActive.data?.active_at ?? null,
   };
 
   const date = new Date().toISOString().slice(0, 10);

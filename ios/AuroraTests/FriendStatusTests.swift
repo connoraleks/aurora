@@ -94,6 +94,27 @@ final class FriendStatusTests: XCTestCase {
         XCTAssertEqual(statuses[a.id]?.chipCaption(now: now), "just now")
     }
 
+    /// Same case as "counts time in the app..." in src/domain/friend-status.test.ts.
+    func testLastActive() {
+        let sean = person("Sean"), amy = person("Amy"), new = person("New"), zoe = person("Zoe")
+        let statuses = FriendStatus.statuses(
+            reading: [],
+            activity: [progress(sean, "Carl", percent: 40, minutesAgo: 60 * 22), progress(amy, "A", percent: 10, minutesAgo: 30)],
+            active: [(user: sean.id, at: ago(25)), (user: amy.id, at: ago(60 * 5)), (user: new.id, at: ago(0))]
+        )
+        // Sean cheered 25 minutes ago; his last log was 22 hours ago.
+        XCTAssertEqual(statuses[sean.id]?.chipCaption(now: now), "25m ago")
+        // The line still says when the progress was.
+        XCTAssertEqual(statuses[sean.id]?.line(now: now), "40% through Carl · 22h")
+        // A newer log wins over an older visit.
+        XCTAssertEqual(statuses[amy.id]?.chipCaption(now: now), "30m ago")
+        // No progress to show yet.
+        XCTAssertEqual(statuses[new.id]?.line(now: now), "Active just now")
+        XCTAssertEqual(statuses[new.id]?.chipCaption(now: now), "just now")
+        let ordered = FriendStatus.order([amy, new, sean, zoe].map(link), by: statuses)
+        XCTAssertEqual(ordered.map(\.person.displayName), ["New", "Sean", "Amy", "Zoe"])
+    }
+
     func testOrder() {
         let zed = person("Zed"), amy = person("Amy"), bea = person("Bea"), cal = person("Cal"), dot = person("Dot")
         let statuses = FriendStatus.statuses(

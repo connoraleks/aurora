@@ -27,6 +27,7 @@ import {
   getFriendActivity,
   getFriendsOverview,
   getMyProfile,
+  getLastActive,
   getReadingNow,
 } from "@/lib/data";
 import { getFriendInbox } from "@/lib/friend-notes";
@@ -68,9 +69,10 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     getCheerHistory(),
   ]);
   const friendIds = overview.friends.map((f) => f.id);
-  const [activity, readingNow, achievements, quotes, league, duels] = await Promise.all([
+  const [activity, readingNow, lastActive, achievements, quotes, league, duels] = await Promise.all([
     getFriendActivity(friendIds),
     getReadingNow(friendIds),
+    getLastActive(friendIds),
     getAchievementFeed(friendIds),
     getQuoteFeed(friendIds),
     getLeague(),
@@ -87,7 +89,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
     ...quotes.map((q) => ({ kind: "quotes" as const, at: q.created_at, q })),
     ...groupCheers(cheers).map((g) => ({ kind: "cheers" as const, at: g.latest.created_at, g })),
   ].sort((x, y) => y.at.localeCompare(x.at));
-  const statuses = buildFriendStatuses(readingNow, activity);
+  const statuses = buildFriendStatuses(readingNow, activity, lastActive);
   const friends = orderFriends(overview.friends, statuses);
   const forYou = overview.incoming.length + inbox.buddyReads.length + inbox.recommendations.length + inbox.reached.length + inbox.waiting.length;
   const leagueRow = leagueRowText({ joined: league.joined, mine: myLeague ?? null, players: league.rows.length, duelInvites, duelsRunning });

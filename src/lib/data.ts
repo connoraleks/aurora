@@ -1227,11 +1227,23 @@ export async function getReadingNow(userIds?: string[]): Promise<ReadingNowRow[]
   return withPeoplesCovers(supabase, rows);
 }
 
-/** What each friend is up to (reading now, or their newest progress), for the Friends bar and list. */
-export function buildFriendStatuses(readingNow: ReadingNowRow[], activity: FriendActivity[]) {
+/**
+ * When each of these people was last active (app or website open, a cheer, a comment...), by
+ * id. RLS leaves out anyone whose shelf you can't see or who turned "Show when I'm reading" off.
+ */
+export async function getLastActive(userIds: string[]): Promise<{ userId: string; at: string }[]> {
+  if (userIds.length === 0) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_last_active").select("user_id, active_at").in("user_id", userIds);
+  return (data ?? []).map((r) => ({ userId: r.user_id as string, at: r.active_at as string }));
+}
+
+/** What each friend is up to (reading now, their newest progress, when they were last around), for the Friends bar and list. */
+export function buildFriendStatuses(readingNow: ReadingNowRow[], activity: FriendActivity[], lastActive: { userId: string; at: string }[] = []) {
   return friendStatuses(
     readingNow.map((r) => ({ userId: r.user.id, book: r.book, startedAt: r.started_at, loggedAt: r.via === "log" ? r.updated_at : null })),
     activity.flatMap((a) => (a.user && a.book ? [{ userId: a.user.id, book: a.book, percent: a.percent, at: a.created_at }] : [])),
+    lastActive,
   );
 }
 

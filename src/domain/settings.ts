@@ -31,7 +31,7 @@ export interface UserSettings {
   default_spoiler_shield: boolean;
   shelf_visibility: (typeof SHELF_VISIBILITY)[number];
   friend_requests_from: (typeof FRIEND_REQUESTS)[number];
-  /** Friends see a green ring on your photo while your book is open in the app. */
+  /** Friends see a green ring on your photo while you read or just after you log, and when you were last active. */
   show_reading_now: boolean;
   /** Anonymous usage stats (Settings → Help improve Book Worms). One switch for every device. */
   share_usage_stats: boolean;

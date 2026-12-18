@@ -12,9 +12,11 @@ export interface FriendStatus<B extends { title: string } = { title: string }> {
   reading: { book: B; startedAt: string; loggedAt?: string | null } | null;
   /** Their newest progress, when you can see any. */
   latest: { book: B; percent: number; at: string } | null;
+  /** When they last had the app or website open (or cheered, commented...), when you may see it. */
+  activeAt?: string | null;
 }
 
-const NONE: FriendStatus<never> = { reading: null, latest: null };
+const NONE: FriendStatus<never> = { reading: null, latest: null, activeAt: null };
 
 /**
  * One status per friend from who is reading now and the recent activity (any order).
@@ -23,11 +25,12 @@ const NONE: FriendStatus<never> = { reading: null, latest: null };
 export function friendStatuses<B extends { title: string }>(
   reading: { userId: string; book: B; startedAt: string; loggedAt?: string | null }[],
   activity: { userId: string; book: B; percent: number; at: string }[],
+  active: { userId: string; at: string }[] = [],
 ): Map<string, FriendStatus<B>> {
   const map = new Map<string, FriendStatus<B>>();
   const entry = (id: string) => {
     let s = map.get(id);
-    if (!s) map.set(id, (s = { reading: null, latest: null }));
+    if (!s) map.set(id, (s = { reading: null, latest: null, activeAt: null }));
     return s;
   };
   for (const r of reading) {
@@ -37,6 +40,10 @@ export function friendStatuses<B extends { title: string }>(
   for (const a of activity) {
     const s = entry(a.userId);
     if (!s.latest || a.at > s.latest.at) s.latest = { book: a.book, percent: a.percent, at: a.at };
+  }
+  for (const a of active) {
+    const s = entry(a.userId);
+    if (!s.activeAt || a.at > s.activeAt) s.activeAt = a.at;
   }
   return map;
 }
@@ -70,23 +77,37 @@ function readingCaption(reading: NonNullable<FriendStatus["reading"]>, now: Date
   return readingTime(reading.startedAt, now);
 }
 
-/** Under a friend's photo in the Friends bar: "18 min" while reading, else "2h ago". */
+/** When they were last around: the newer of their last progress and their last time in the app. */
+export function lastSeenAt(status: FriendStatus): string | null {
+  const a = status.latest?.at ?? null;
+  const b = status.activeAt ?? null;
+  if (!a || !b) return a ?? b;
+  return Date.parse(b) > Date.parse(a) ? b : a;
+}
+
+/** Under a friend's photo in the Friends bar: "18 min" while reading, else "2h ago" (last seen). */
 export function chipCaption(status: FriendStatus, now: Date = new Date()): string | null {
   if (status.reading) return readingCaption(status.reading, now);
-  if (!status.latest) return null;
-  const ago = shortAgo(status.latest.at, now);
+  const at = lastSeenAt(status);
+  if (!at) return null;
+  const ago = shortAgo(at, now);
   return ago === "now" ? "just now" : `${ago} ago`;
 }
 
 /**
  * A friend's row in the list: "The Salt Road · 18 min" while reading, else
- * "62% through The Salt Road · 2h" or "Finished The Salt Road · 1d". Null when there is
- * nothing to say (the row shows their @username instead). Percents round down.
+ * "62% through The Salt Road · 2h" or "Finished The Salt Road · 1d", or "Active 3h ago" with
+ * no progress to show. Null when there is nothing to say (the row shows their @username
+ * instead). Percents round down.
  */
 export function statusLine(status: FriendStatus, now: Date = new Date()): string | null {
   if (status.reading) return `${status.reading.book.title} · ${readingCaption(status.reading, now)}`;
   const latest = status.latest;
-  if (!latest) return null;
+  if (!latest) {
+    if (!status.activeAt) return null;
+    const ago = shortAgo(status.activeAt, now);
+    return ago === "now" ? "Active just now" : `Active ${ago} ago`;
+  }
   const ago = shortAgo(latest.at, now);
   return latest.percent >= 100
     ? `Finished ${latest.book.title} · ${ago}`
@@ -95,16 +116,21 @@ export function statusLine(status: FriendStatus, now: Date = new Date()): string
 
 /**
  * Friends in the order the bar and the list show them: reading now first (whoever opened a
- * book last leads), then by newest progress, then everyone else by name.
+ * book last leads), then whoever was around last (progress or time in the app), then everyone
+ * else by name.
  */
 export function orderFriends<P extends { id: string; display_name: string }>(friends: P[], statuses: Map<string, FriendStatus>): P[] {
-  const rank = (s: FriendStatus) => (s.reading ? 0 : s.latest ? 1 : 2);
+  const rank = (s: FriendStatus) => (s.reading ? 0 : lastSeenAt(s) ? 1 : 2);
   return [...friends].sort((a, b) => {
     const sa = statusOf(statuses, a.id);
     const sb = statusOf(statuses, b.id);
     if (rank(sa) !== rank(sb)) return rank(sa) - rank(sb);
     if (sa.reading && sb.reading && sa.reading.startedAt !== sb.reading.startedAt) return sb.reading.startedAt.localeCompare(sa.reading.startedAt);
-    if (!sa.reading && sa.latest && sb.latest && sa.latest.at !== sb.latest.at) return sb.latest.at.localeCompare(sa.latest.at);
+    if (!sa.reading) {
+      const ta = Date.parse(lastSeenAt(sa) ?? "");
+      const tb = Date.parse(lastSeenAt(sb) ?? "");
+      if (ta !== tb && !Number.isNaN(ta) && !Number.isNaN(tb)) return tb - ta;
+    }
     return a.display_name.localeCompare(b.display_name);
   });
 }

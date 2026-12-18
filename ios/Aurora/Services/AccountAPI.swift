@@ -33,7 +33,7 @@ struct AccountSettings: Codable, Equatable {
     var defaultSpoilerShield: Bool = true
     var shelfVisibility: String = "friends_and_clubs"
     var friendRequestsFrom: String = "everyone"
-    /// Friends see a green ring on your photo while a book is open in the reader.
+    /// Friends see a green ring on your photo while you read or just after you log, and when you were last active.
     var showReadingNow: Bool = true
     /// Anonymous usage stats on or off, for the website and the app alike. Read with the rest
     /// but saved on its own (`setShareUsageStats`), so saving another setting from a phone

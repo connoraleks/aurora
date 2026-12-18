@@ -46,6 +46,7 @@ export default function PrivacyPage() {
           </li>
           <li>Friends and cheers, plus anyone you block or report.</li>
           <li>Your settings, including your time zone (so meeting times read correctly).</li>
+          <li>When you were last active in the app or on the website (one time, kept up to date), and the book you&rsquo;re reading right now.</li>
           <li>If you turn on notifications on your iPhone, a token that lets us send them to that device.</li>
           <li>
             Feedback you send from Settings, with the screen you were on, the app version and the kind of device or
@@ -73,7 +74,8 @@ export default function PrivacyPage() {
       <Section title="Who can see what">
         Friends and members of your clubs can see your profile, what you&rsquo;re reading and your progress; you can
         narrow that in <Link href="/settings#privacy" className="underline underline-offset-4">Settings → Privacy</Link>.
-        Quotes you save are shown to the same people unless you mark a quote &ldquo;Only me&rdquo;. Notes in a
+        With &ldquo;Show when I&rsquo;m reading&rdquo; on, they also see when you&rsquo;re reading and when you were last
+        active. Quotes you save are shown to the same people unless you mark a quote &ldquo;Only me&rdquo;. Notes in a
         guestbook can be read by the person whose page it is and by the people who can see their library. Discussion and
         quotes are hidden from members who haven&rsquo;t reached that point in the book. People you block
         can&rsquo;t see you. If someone reports something you posted, the people who run Book Worms can see it in
