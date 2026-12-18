@@ -27,8 +27,8 @@ export default function AudiblePage() {
   return (
     <LegalPage title="Log Audible automatically">
       <p className="leading-relaxed text-ink-muted">
-        Book Worms can save your place in an Audible audiobook each time you open Audible, without you opening Book
-        Worms. It reads Audible&rsquo;s player screen on your iPhone and nothing is uploaded. You need the{" "}
+        Save your place in an Audible audiobook with a tap on the back of your iPhone, without opening Book Worms. It
+        reads Audible&rsquo;s player screen on your iPhone, and nothing is uploaded or saved to Photos. You need the{" "}
         <a href={APP_STORE_URL} className="underline underline-offset-4">
           Book Worms iPhone app
         </a>{" "}
@@ -42,8 +42,8 @@ export default function AudiblePage() {
               Add the Log Audible shortcut
             </a>
             <p>
-              Open this on your iPhone. Shortcuts opens: tap Add Shortcut. It waits 2 seconds for Audible&rsquo;s
-              player, takes a screenshot and hands it to Book Worms.
+              Open this on your iPhone. Shortcuts opens: tap Add Shortcut. It takes a screenshot of Audible&rsquo;s
+              player and hands it to Book Worms.
             </p>
             <details>
               <summary className="cursor-pointer text-ink">Or build it yourself</summary>
@@ -53,22 +53,27 @@ export default function AudiblePage() {
         ) : (
           <>
             <Steps steps={BUILD_STEPS} />
-            <p className="mt-2">The order matters: Wait, then Take Screenshot, then Log Audible Screenshot.</p>
+            <p className="mt-2">
+              Take Screenshot goes right before Log Audible Screenshot, with nothing between them.
+            </p>
           </>
         )}
       </Section>
 
-      <Section title="2. Run it when you open Audible">
-        <Steps steps={AUTOMATION_STEPS} />
+      <Section title="2. Put it on a tap">
+        <Steps steps={TAP_STEPS} />
         <p className="mt-2">
-          You open Audible to play or pause, so your place keeps up by itself. If Audible opens on your library instead
-          of the player, that time is skipped.
+          Double-tap the back of your phone while Audible&rsquo;s player (the screen with the chapter and time left) is
+          showing. The screen flashes like a screenshot and a notification shows your place.
         </p>
       </Section>
 
-      <Section title="Or run it with a tap">
-        <Steps steps={TAP_STEPS} />
-        <p className="mt-2">Tap while Audible&rsquo;s player is on screen.</p>
+      <Section title="Optional: run it when you open Audible">
+        <Steps steps={AUTOMATION_STEPS} />
+        <p className="mt-2">
+          Your place keeps up without a tap, but the screen flashes each time Audible opens, and when Audible opens on
+          your library instead of the player, that time is skipped.
+        </p>
       </Section>
 
       <Section title="Not working?">

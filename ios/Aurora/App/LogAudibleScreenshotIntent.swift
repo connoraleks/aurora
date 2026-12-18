@@ -40,7 +40,7 @@ struct LogAudibleScreenshotIntent: AppIntent {
             return .result(value: await AudibleScreenshotLogger.noScreenshot())
         }
         let message = await AudibleScreenshotLogger.log(imageData: screenshot.data)
-        return .result(value: message ?? "That screenshot isn't Audible's player, so nothing was logged. If Audible was still loading, make the Wait before Take Screenshot longer.")
+        return .result(value: message ?? "That screenshot isn't Audible's player, so nothing was logged. Run it while the player, with the chapter and time left, is on screen.")
     }
 }
 

@@ -3,9 +3,11 @@
  * the steps around it. The website's /audible page and the app's Settings → Log Audible
  * automatically (AudibleAutoLogView.swift) say the same things; change both together.
  *
- * The shortcut is three Shortcuts actions, already linked: Wait 2 seconds, Take Screenshot,
- * Book Worms' Log Audible Screenshot. Friends who built it by hand got the order wrong or left
- * the Screenshot box unlinked, so the app and this page offer it as one "Add Shortcut" tap.
+ * The shortcut is two Shortcuts actions, already linked: Take Screenshot, then Book Worms' Log
+ * Audible Screenshot. Friends who built it by hand got the order wrong or left the Screenshot
+ * box unlinked, so the app and this page offer it as one "Add Shortcut" tap. A tap (Back Tap,
+ * Action button) is the main way to run it: Take Screenshot flashes the screen, and a fresh
+ * Audible launch opens on the library, so the open-Audible automation is only an optional extra.
  */
 
 /**
@@ -32,16 +34,16 @@ export function audibleShortcutLink(): string | null {
 
 export const BUILD_STEPS = [
   "In Shortcuts, tap + to make a new shortcut and name it Log Audible.",
-  "Add Wait and set it to 2 seconds.",
-  "Add Take Screenshot under it.",
-  "Add Book Worms' Log Audible Screenshot last. The word Screenshot in it should turn blue. If it's gray, tap it and pick Screenshot.",
+  "Add Take Screenshot.",
+  "Add Book Worms' Log Audible Screenshot under it. The word Screenshot in it should turn blue. If it's gray, tap it and pick Screenshot.",
 ] as const;
 
 export const AUTOMATION_STEPS = [
+  "In Log Audible, add Wait (3 seconds) at the top, before Take Screenshot.",
   "In Shortcuts, open Automation and tap +.",
   "Choose App, tap Choose, pick Audible and tap Done.",
   "Keep Is Opened, pick Run Immediately, and tap Next.",
-  "Under My Shortcuts, pick Log Audible. That's it.",
+  "Under My Shortcuts, pick Log Audible.",
 ] as const;
 
 export const TAP_STEPS = [
@@ -52,15 +54,15 @@ export const TAP_STEPS = [
 export const TROUBLESHOOTING = [
   {
     title: "Nothing happens",
-    text: "Check the automation says Run Immediately, not Run After Confirmation, and that the audiobook is marked as reading in Book Worms.",
+    text: "Check Back Tap or the Action button is set to Log Audible, and that the audiobook is marked as reading in Book Worms. For the automation, check it says Run Immediately.",
   },
   {
     title: "“No screenshot reached Book Worms”",
-    text: "In your shortcut, Wait comes first, then Take Screenshot, then Log Audible Screenshot. Nothing goes between the last two. Tap the word Screenshot in Log Audible Screenshot and pick Screenshot if it's gray.",
+    text: "In your shortcut, Take Screenshot comes right before Log Audible Screenshot, with nothing between them. Tap the word Screenshot in Log Audible Screenshot and pick Screenshot if it's gray.",
   },
   {
     title: "“The screenshot wasn't Audible's player”",
-    text: "Audible was still loading or opened on your library. Make the Wait 3 seconds, or open the player before you leave Audible.",
+    text: "Tap while the player is showing, the screen with the chapter and time left. With the automation, Audible may have opened on your library: tap your book, then double-tap the back of your phone.",
   },
   {
     title: "“Couldn't place that screenshot”",
