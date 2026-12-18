@@ -40,6 +40,9 @@ struct PersonView: View {
     @State private var arranging = false
     /// Status line, theme, theme book and Top 8 (profile_space()).
     @State private var space = ProfileSpace.empty
+    /// False until this page's theme is known (kept from a visit before, or fetched). Until then
+    /// the screen keeps your app's own backdrop and colors rather than the default theme.
+    @State private var spaceKnown = false
     @State private var filterProfanity = true
     @State private var customizing = false
     /// The reader portrait as a picture to share.
@@ -55,6 +58,13 @@ struct PersonView: View {
     var body: some View {
         screenBody
             .usageScreen("Profile")
+    }
+
+    /// Your own page while your theme colors the whole app: the app already shows this page's
+    /// backdrop and accent, so the page doesn't draw them again (website: people/[username]).
+    /// "Book cover" themes keep the app's own glow, so their page still draws its cover glow.
+    private var appShowsMyTheme: Bool {
+        page?.isMe == true && preview == nil && AppThemeStore.shared.washGradient != nil
     }
 
     @ViewBuilder private var screenBody: some View {
@@ -78,7 +88,7 @@ struct PersonView: View {
                 withAnimation { proxy.scrollTo(Self.bookcaseAnchor, anchor: .top) }
             }
         }
-        .pageThemed(space)
+        .pageThemed(space, shown: spaceKnown && !appShowsMyTheme)
         .scrollContentBackground(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .floatingNavigationBar()
@@ -592,6 +602,7 @@ struct PersonView: View {
             try? await Task.sleep(for: .milliseconds(400))
             page = preview
             if let previewSpace { space = previewSpace }
+            spaceKnown = true
             loaded = true
             return
         }
@@ -603,6 +614,10 @@ struct PersonView: View {
             page = kept
             loaded = true
         }
+        if !spaceKnown, let kept = PersonPageCache.cachedSpace(name) {
+            space = kept
+            spaceKnown = true
+        }
         // The first load joins a fetch already under way (the photo button starts one); reloads
         // after a change (friend request, Settings) fetch afresh.
         if let fresh = await PersonPageCache.load(name, api: api, joinRunning: firstLoad) {
@@ -613,7 +628,13 @@ struct PersonView: View {
         async let fresh = api.profileSpace(userId: id)
         async let mine = api.editableProfile()
         await loadAchievements(id)
-        space = (try? await fresh) ?? .empty
+        // A failed or cancelled fetch (switching tabs mid-load cancels it) keeps the theme
+        // already showing; resetting to an empty space flashed the default theme.
+        if let fresh = try? await fresh {
+            space = fresh
+            spaceKnown = true
+            PersonPageCache.keep(fresh, for: name)
+        }
         if let mine = try? await mine { filterProfanity = mine.filterProfanity }
     }
 

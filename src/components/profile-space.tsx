@@ -46,9 +46,9 @@ export function PageBackdrop({ space }: { space: ProfileSpace }) {
  * (src/app/(app)/layout.tsx), underneath a page's cover glow, which carries the same wash
  * under its cover.
  */
-export function ThemeWash({ className = "-z-10" }: { className?: string }) {
+export function ThemeWash({ className = "-z-10", layer = "page" }: { className?: string; layer?: "app" | "page" }) {
   return (
-    <div aria-hidden className={cn("pointer-events-none fixed inset-0 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
+    <div aria-hidden data-backdrop-layer={layer} className={cn("pointer-events-none fixed inset-0 transform-gpu overflow-hidden bg-bg [contain:strict]", className)}>
       <WashLayers />
       <div className="absolute inset-0 bg-grain" />
     </div>

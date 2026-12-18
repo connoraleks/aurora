@@ -454,6 +454,16 @@
 [data-backdrop="plain"] .backdrop-extra {
   display: none;
 }
+/*
+ * One full-screen backdrop at a time. Each is opaque (bg-bg), so a covered one only costs
+ * painting: the app's glow (root layout) steps aside for any backdrop, and your theme's wash
+ * behind the app ((app) layout) steps aside for a page's own (cover glow, a profile's theme).
+ * While a page loads, the one underneath shows, so there is never a blank frame.
+ */
+body:has([data-backdrop-layer]) .ambient-glow,
+body:has([data-backdrop-layer="page"]) [data-backdrop-layer="app"] {
+  display: none;
+}
 /* "Calm": the cover washes in softer than "Cover glow" (CoverGlow.calmCover in ios/Aurora/Design/Theme.swift). */
 [data-backdrop="calm"] {
   --calm-cover: 0.4;

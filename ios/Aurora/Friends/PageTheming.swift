@@ -117,22 +117,25 @@ struct ThemeWashView: View {
 
     var body: some View {
         let setting = style == "plain" ? 0 : Double(intensity) / 100
-        // Never stronger than the default: the accent is fitted to read over this much wash.
-        let strength = AppTheme.washOpacity(scheme == .dark ? .night : .paper) * min(1, setting)
-        let shared = cover != nil
+        // Your theme's color at its own strength whatever the style or glow strength, so "Plain"
+        // or a glow of 0 still shows it (the accent is fitted to read over exactly this much wash).
+        let strength = AppTheme.washOpacity(scheme == .dark ? .night : .paper)
+        // How present the cover glow is, 0 to 1: the color makes room for it. With no glow the
+        // screen looks the same as one without a cover (the website's COVER in cover-backdrop.tsx).
+        let shared = cover != nil ? min(1, setting) : 0
         // How far up the color rises from the bottom, and how strong it is there.
-        let rise = shared ? 0.7 : 0.5
+        let rise = 0.5 + 0.2 * shared
         ZStack {
             Theme.bg
             GeometryReader { geo in
                 gradient
                     .frame(height: geo.size.height * 0.85)
-                    .opacity(strength * (shared ? 0.5 : 1))
+                    .opacity(strength * (1 - 0.5 * shared))
                     .mask(LinearGradient(colors: [.black, .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
                 if let cover { CoverGlow(cover: cover, size: geo.size, scale: setting) }
                 gradient
                     .frame(height: geo.size.height * rise)
-                    .opacity(strength * (shared ? 1 : 0.45))
+                    .opacity(strength * (0.45 + 0.55 * shared))
                     .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))
                     .offset(y: geo.size.height * (1 - rise))
                 // Only on screens with a cover: a profile's own backdrop has no books to glow.
@@ -157,8 +160,20 @@ struct PageBackdropView: View {
 
 private struct PageThemed: ViewModifier {
     let space: ProfileSpace
+    /// False keeps your app's own look (backdrop, accent) instead of drawing the page's theme
+    /// over it: while the page's theme hasn't loaded (it would draw the default theme), and on
+    /// your own page when your theme already colors the app (it would draw the same one twice).
+    var shown = true
 
     func body(content: Content) -> some View {
+        if !shown {
+            content.ambientBackground()
+        } else {
+            themedBody(content)
+        }
+    }
+
+    @ViewBuilder private func themedBody(_ content: Content) -> some View {
         let themed = content
             .environment(\.pageTheme, space.theme)
             .tint(space.theme.tint)
@@ -181,7 +196,7 @@ private struct PageThemed: ViewModifier {
 
 extension View {
     /// Themes a whole profile screen: backdrop behind it, accent and heading font through it.
-    func pageThemed(_ space: ProfileSpace) -> some View {
-        modifier(PageThemed(space: space))
+    func pageThemed(_ space: ProfileSpace, shown: Bool = true) -> some View {
+        modifier(PageThemed(space: space, shown: shown))
     }
 }

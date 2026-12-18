@@ -10,6 +10,17 @@ import Foundation
 enum PersonPageCache {
     private static var pages: [String: (page: PersonPage, at: Date)] = [:]
     private static var inFlight: [String: Task<PersonPage?, Never>] = [:]
+    /// Each page's theme, Top 8 and the rest (profile_space()), so a page seen before opens in
+    /// its own theme at once instead of waiting on the network.
+    private static var spaces: [String: ProfileSpace] = [:]
+
+    static func cachedSpace(_ username: String) -> ProfileSpace? {
+        spaces[username.lowercased()]
+    }
+
+    static func keep(_ space: ProfileSpace, for username: String) {
+        spaces[username.lowercased()] = space
+    }
 
     static func cached(_ username: String) -> PersonPage? {
         pages[username.lowercased()]?.page
@@ -44,5 +55,6 @@ enum PersonPageCache {
         inFlight.values.forEach { $0.cancel() }
         inFlight = [:]
         pages = [:]
+        spaces = [:]
     }
 }
