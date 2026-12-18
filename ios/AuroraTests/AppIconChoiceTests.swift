@@ -2,18 +2,22 @@ import XCTest
 @testable import Aurora
 
 final class AppIconChoiceTests: XCTestCase {
-    func testNightIsTheAppsOwnIconAndTheOthersAreAlternates() {
-        XCTAssertNil(AppIconChoice.night.iconName)
-        XCTAssertEqual(AppIconChoice.paper.iconName, "AppIcon-Paper")
+    func testShelfIsTheAppsOwnIconAndTheOthersAreAlternates() {
+        XCTAssertEqual(AppIconChoice.allCases.first, .shelf)
+        XCTAssertNil(AppIconChoice.shelf.iconName)
+        XCTAssertEqual(AppIconChoice.night.iconName, "AppIcon-Night")
         XCTAssertEqual(AppIconChoice.allCases.compactMap(\.iconName),
-                       ["AppIcon-Paper", "AppIcon-Aurora", "AppIcon-Bookplate", "AppIcon-Bookworm", "AppIcon-Shelf", "AppIcon-Winter", "AppIcon-Autumn"])
+                       ["AppIcon-Night", "AppIcon-Paper", "AppIcon-Aurora", "AppIcon-Bookplate", "AppIcon-Bookworm", "AppIcon-Winter", "AppIcon-Autumn"])
     }
 
     func testReadsWhatIOSReports() {
-        XCTAssertEqual(AppIconChoice(iconName: nil), .night)
+        XCTAssertEqual(AppIconChoice(iconName: nil), .shelf)
+        XCTAssertEqual(AppIconChoice(iconName: "AppIcon-Night"), .night)
+        XCTAssertEqual(AppIconChoice(iconName: "AppIcon-Paper"), .paper)
+        // Shelf was an alternate before it became the app's own icon.
         XCTAssertEqual(AppIconChoice(iconName: "AppIcon-Shelf"), .shelf)
         // An icon a newer version added: shown as the app's own.
-        XCTAssertEqual(AppIconChoice(iconName: "AppIcon-Spring"), .night)
+        XCTAssertEqual(AppIconChoice(iconName: "AppIcon-Spring"), .shelf)
     }
 
     func testEveryIconHasAPictureForThePickerAndIsInTheBundlesList() throws {

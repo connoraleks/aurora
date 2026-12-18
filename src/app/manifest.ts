@@ -2,8 +2,9 @@ import type { MetadataRoute } from "next";
 
 /**
  * Lets Chrome on Android (and desktop Chrome/Edge) install bookworms.live as an app on the
- * home screen, since there's no Android app. Icons are the iPhone app's icon
- * (ios/…/AppIcon-1024.png), full bleed so Android can crop it to any mask shape.
+ * home screen, since there's no Android app. Icons are the iPhone app's own icon (Shelf),
+ * drawn by scripts/app-icons.mjs; the maskable one keeps the shelf inside the middle 80% so
+ * Android can crop it to any mask shape.
  * The proxy lets this through signed out (PUBLIC_PREFIXES).
  */
 export default function manifest(): MetadataRoute.Manifest {
@@ -22,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }
