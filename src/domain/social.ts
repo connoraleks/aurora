@@ -102,6 +102,16 @@ export function groupCheers<C extends ReceivedCheer>(cheers: readonly C[]): Chee
   }));
 }
 
+/**
+ * Where you were in the book when they cheered: "at 75%". Nothing for a finish (the row
+ * already says "your finish of") or a stamp. Mirrors CheerHistory.place in the iPhone app.
+ */
+export function cheerPlace(latest: { event?: { percent: number; book: unknown } | null }): string | null {
+  const event = latest.event;
+  if (!event || !event.book || event.percent >= 100) return null;
+  return `at ${Math.floor(event.percent)}%`;
+}
+
 /** "Gavin", "Gavin and Ana", "Gavin, Ana and Leo", "Gavin, Ana and 3 others". */
 export function cheerNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? "";
