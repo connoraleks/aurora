@@ -295,7 +295,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case list
         /// A page that only exists on the website (the reports inbox), by its path.
         case web(String)
-        /// Settings → Log Audible automatically (bookworms.live/audible, and the notification the
+        /// Settings → Log Audible from a screenshot (bookworms.live/audible, and the notification the
         /// Audible shortcut posts when it's set up wrong).
         case audibleSetup
     }

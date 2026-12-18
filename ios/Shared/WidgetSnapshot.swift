@@ -35,6 +35,9 @@ struct WidgetSnapshot: Codable, Equatable {
         /// Where each chapter starts and ends (for the Cover widget's chapter line). Nil when the
         /// book has no chapter list yet.
         var chapters: [ChapterMark]? = nil
+        /// The length of the audiobook the chapters' audio times come from (nil when they carry
+        /// none), so a shared Audible screenshot can be placed without the network (AudibleShare).
+        var audioSeconds: Int? = nil
 
         var authorLine: String { authors.joined(separator: ", ") }
 

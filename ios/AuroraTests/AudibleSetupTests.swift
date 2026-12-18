@@ -1,9 +1,9 @@
 import XCTest
 @testable import Aurora
 
-/// Settings → Log Audible automatically: the status line, the shortcut link check and the
-/// bookworms.live/audible link. The steps' wording is checked against the website's in
-/// src/domain/audible-shortcut.test.ts.
+/// Settings → Log Audible from a screenshot: what the Shortcuts action did last (still kept for
+/// people who set it up) and the bookworms.live/audible link. The steps' wording is checked
+/// against the website's in src/domain/audible-screenshot.test.ts.
 final class AudibleSetupTests: XCTestCase {
     private let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
@@ -30,13 +30,6 @@ final class AudibleSetupTests: XCTestCase {
         let at = Date(timeIntervalSince1970: 1_797_000_000)
         AudibleLogStatus.record(.notPlayer, at: at, in: defaults)
         XCTAssertEqual(AudibleLogStatus.load(from: defaults), AudibleLogStatus(outcome: .notPlayer, at: at))
-    }
-
-    func testOnlyOpensShortcutsOwnLinks() {
-        XCTAssertTrue(AudibleShortcutLink.accepts(URL(string: "https://www.icloud.com/shortcuts/0123abcd")!))
-        XCTAssertFalse(AudibleShortcutLink.accepts(URL(string: "http://www.icloud.com/shortcuts/0123abcd")!))
-        XCTAssertFalse(AudibleShortcutLink.accepts(URL(string: "https://example.com/shortcuts/0123abcd")!))
-        XCTAssertFalse(AudibleShortcutLink.accepts(URL(string: "https://www.icloud.com/photos/0123abcd")!))
     }
 
     func testTheGuideLinkOpensTheSetupScreen() {

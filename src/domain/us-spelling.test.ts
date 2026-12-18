@@ -23,7 +23,7 @@ const BRITISH: [RegExp, string][] = [
   [/\bjudgement\b/i, "judgment"],
 ];
 
-const ROOTS = ["src", "ios/Aurora", "ios/AuroraWidgets", "ios/Shared"];
+const ROOTS = ["src", "ios/Aurora", "ios/AuroraWidgets", "ios/AuroraShare", "ios/Shared"];
 const SKIP = /\.test\.|Tests\/|\/Debug\/|ReaderKit\//;
 
 function files(dir: string): string[] {

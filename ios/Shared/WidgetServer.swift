@@ -52,6 +52,7 @@ enum WidgetServer {
             let percent: Double
             let page: Int?
             let position_seconds: Int?
+            let chapter_label: String?
             let source: String
             let created_at: String
         }
@@ -61,7 +62,8 @@ enum WidgetServer {
         request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
         request.httpBody = try JSONEncoder().encode(Event(
             user_book_id: log.shelfEntryId, format: log.format, percent: min(100, max(0, log.percent)),
-            page: log.page, position_seconds: log.positionSeconds, source: "manual",
+            page: log.page, position_seconds: log.positionSeconds, chapter_label: log.chapterLabel.map { String($0.prefix(200)) },
+            source: "manual",
             created_at: timestamp.string(from: log.createdAt)
         ))
         try await send(request)

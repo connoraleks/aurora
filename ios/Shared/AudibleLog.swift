@@ -1,7 +1,8 @@
 import Foundation
 
 /// From the text of an Audible player screenshot to a place in one of the books you're reading,
-/// for the "Log Audible Screenshot" Shortcuts action (LogAudibleScreenshotIntent). The place is
+/// for a screenshot shared to Book Worms (AudibleShare) and the "Log Audible Screenshot" Shortcuts
+/// action (LogAudibleScreenshotIntent). The place is
 /// worked out the same way the log sheet's "Fill in from a screenshot" does it: the book's time
 /// left when the audiobook's length is known, else the chapter and the time into it. Pages for
 /// rings and streaks come from that place later, as for any other log.

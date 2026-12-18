@@ -2,7 +2,8 @@ import CoreGraphics
 import Vision
 
 /// Reading the text of a player screenshot on the phone with Vision, for the log sheet's
-/// "Fill in from a screenshot" and the "Log Audible Screenshot" Shortcuts action. Nothing is uploaded.
+/// "Fill in from a screenshot", a screenshot shared to Book Worms and the "Log Audible Screenshot"
+/// Shortcuts action. Nothing is uploaded.
 enum ScreenText {
     /// Text lines top to bottom, recognised on the device.
     static func recognize(in image: CGImage) async -> String {

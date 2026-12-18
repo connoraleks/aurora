@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Reads the widget snapshot (the books you're reading) and queues logs with the app. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(AURORA_APP_GROUP)</string>
+	</array>
+	<!-- Reads the app's sign-in from the keychain, so a shared screenshot saves to your account
+	     even when the app hasn't run for a while. This is the app's own (default) keychain group:
+	     the app itself needs no change. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)com.connoraleks.aurora</string>
+	</array>
+</dict>
+</plist>

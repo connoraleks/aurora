@@ -299,7 +299,7 @@ struct LogProgressSheet: View {
             NavigationLink {
                 AudibleAutoLogView()
             } label: {
-                Label("Log from Audible automatically", systemImage: "wand.and.sparkles")
+                Label("Log Audible without opening Book Worms", systemImage: "square.and.arrow.up")
             }
         } footer: {
             Text("A screenshot of the Audible player. It's read on your \(DeviceName.model), not uploaded.")

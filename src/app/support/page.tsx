@@ -30,10 +30,10 @@ export default function SupportPage() {
           <Faq q="Can I log books I read on Kindle, Audible or paper?">
             Yes. Add the book to your library and log pages, percent, chapters or audiobook time, however you read.
           </Faq>
-          <Faq q="Can Book Worms log my Audible listening by itself?">
-            Yes, on iPhone, with one shortcut that runs when you open Audible. See{" "}
-            <Link href="/audible" className="underline underline-offset-4">Log Audible automatically</Link> for the
-            steps.
+          <Faq q="Can I log Audible listening without typing in the time?">
+            Yes, on iPhone: take a screenshot of Audible&rsquo;s player and share it to Book Worms. See{" "}
+            <Link href="/audible" className="underline underline-offset-4">Log Audible from a screenshot</Link> for
+            the steps.
           </Faq>
           <Faq q="Where do my ebook files go?">
             Nowhere. Files you open in the iPhone reader stay on your phone and are never uploaded or shared.

@@ -10,6 +10,8 @@
 		35CCC59630FCF3EA2889402F /* ReaderKit in Frameworks */ = {isa = PBXBuildFile; productRef = 526BC782E8C0C9505A210ECD /* ReaderKit */; };
 		9FDD38F4D034BD941BAA9405 /* AuroraWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3CD536539F251B391C82D31E /* AuroraWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D1D5AFEB411E7EEE10F007F2 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = FA6FD3B4E93523FC307DD026 /* Supabase */; };
+		15B096C1A83F75E421C25030 /* AuroraShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E9825F3D8511184149A26153 /* AuroraShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		53E29345F23ED8FCDF60E255 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 3CF4649DFA0364435342D1DC /* Supabase */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,6 +29,13 @@
 			remoteGlobalIDString = 42A5C0E29A2F7401AE1DAAA6;
 			remoteInfo = Aurora;
 		};
+		AA1ADBFAF9108A7680A1BF71 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F5D86FCEB22D9DBE7ED24A12 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DA1F8857ED84263E04F50814;
+			remoteInfo = AuroraShare;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -37,6 +46,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				9FDD38F4D034BD941BAA9405 /* AuroraWidgets.appex in Embed Foundation Extensions */,
+				15B096C1A83F75E421C25030 /* AuroraShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -44,6 +54,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		E9825F3D8511184149A26153 /* AuroraShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AuroraShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3CD536539F251B391C82D31E /* AuroraWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AuroraWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		76C4B6A90235C4898C67A921 /* Aurora.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Aurora.xcconfig; sourceTree = "<group>"; };
 		A078D712EDB91254FB4C65EB /* Aurora.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aurora.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -66,9 +77,24 @@
 			);
 			target = 42A5C0E29A2F7401AE1DAAA6 /* Aurora */;
 		};
+		6090BB32E988039BED0BD5B0 /* Exceptions for "AuroraShare" folder in "AuroraShare" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = DA1F8857ED84263E04F50814 /* AuroraShare */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		1640272C24703DEC94C66FF8 /* AuroraShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				6090BB32E988039BED0BD5B0 /* Exceptions for "AuroraShare" folder in "AuroraShare" target */,
+			);
+			path = AuroraShare;
+			sourceTree = "<group>";
+		};
 		23904D244856ECC368BC430A /* AuroraTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = AuroraTests;
@@ -107,6 +133,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A9964BF79FF9769BFE3509F5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				53E29345F23ED8FCDF60E255 /* Supabase in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -114,6 +148,7 @@
 			isa = PBXGroup;
 			children = (
 				4B822B94940C18E48E66234C /* Aurora */,
+				1640272C24703DEC94C66FF8 /* AuroraShare */,
 				23904D244856ECC368BC430A /* AuroraTests */,
 				29C0AB56D7DF64055C2AB04B /* AuroraWidgets */,
 				E84B274E847711E0C808B35B /* Config */,
@@ -129,6 +164,7 @@
 				A078D712EDB91254FB4C65EB /* Aurora.app */,
 				E86023BEDFE6123A758422C1 /* AuroraTests.xctest */,
 				3CD536539F251B391C82D31E /* AuroraWidgets.appex */,
+				E9825F3D8511184149A26153 /* AuroraShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -165,6 +201,7 @@
 			);
 			dependencies = (
 				88D975F430D98BD5F5CD57E1 /* PBXTargetDependency */,
+				5949A062D4808F941B1A6ABC /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4B822B94940C18E48E66234C /* Aurora */,
@@ -223,6 +260,30 @@
 			productReference = 3CD536539F251B391C82D31E /* AuroraWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		DA1F8857ED84263E04F50814 /* AuroraShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0B1B43E4810A3886441D7B47 /* Build configuration list for PBXNativeTarget "AuroraShare" */;
+			buildPhases = (
+				0A8204D599C4703CD3768C10 /* Sources */,
+				F4EE94F23F502CDAF61DFCAB /* Resources */,
+				A9964BF79FF9769BFE3509F5 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				1640272C24703DEC94C66FF8 /* AuroraShare */,
+				6993585D3C739AD3F96FA71B /* Shared */,
+			);
+			name = AuroraShare;
+			packageProductDependencies = (
+				3CF4649DFA0364435342D1DC /* Supabase */,
+			);
+			productName = AuroraShare;
+			productReference = E9825F3D8511184149A26153 /* AuroraShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -236,6 +297,9 @@
 						ProvisioningStyle = Automatic;
 					};
 					D96C476148C6407E6FDCCA54 = {
+						ProvisioningStyle = Automatic;
+					};
+					DA1F8857ED84263E04F50814 = {
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -260,6 +324,7 @@
 			targets = (
 				42A5C0E29A2F7401AE1DAAA6 /* Aurora */,
 				D96C476148C6407E6FDCCA54 /* AuroraWidgets */,
+				DA1F8857ED84263E04F50814 /* AuroraShare */,
 				9281301631EE7B863334734A /* AuroraTests */,
 			);
 		};
@@ -281,6 +346,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		982E9024F033395A42743C0F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4EE94F23F502CDAF61DFCAB /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -311,6 +383,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0A8204D599C4703CD3768C10 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -323,6 +402,11 @@
 			isa = PBXTargetDependency;
 			target = 42A5C0E29A2F7401AE1DAAA6 /* Aurora */;
 			targetProxy = C9DDEDCBC9B0D87743B61619 /* PBXContainerItemProxy */;
+		};
+		5949A062D4808F941B1A6ABC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DA1F8857ED84263E04F50814 /* AuroraShare */;
+			targetProxy = AA1ADBFAF9108A7680A1BF71 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -562,9 +646,56 @@
 			};
 			name = Release;
 		};
+		CC860DA17756932F3C999D79 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 76C4B6A90235C4898C67A921 /* Aurora.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "$(AURORA_SHARE_ENTITLEMENTS)";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = AuroraShare/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.connoraleks.aurora.share;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		55C2514CFF733480EB733A07 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 76C4B6A90235C4898C67A921 /* Aurora.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "$(AURORA_SHARE_ENTITLEMENTS)";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = AuroraShare/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.connoraleks.aurora.share;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0B1B43E4810A3886441D7B47 /* Build configuration list for PBXNativeTarget "AuroraShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC860DA17756932F3C999D79 /* Debug */,
+				55C2514CFF733480EB733A07 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		0404AF8F7E8677DB2044DF7E /* Build configuration list for PBXNativeTarget "AuroraTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -627,6 +758,11 @@
 			productName = ReaderKit;
 		};
 		FA6FD3B4E93523FC307DD026 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3950C969D6A456E70C2475B4 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+		3CF4649DFA0364435342D1DC /* Supabase */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 3950C969D6A456E70C2475B4 /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
