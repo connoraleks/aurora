@@ -45,7 +45,7 @@ function Pick({ selected, label, onClick, children }: { selected: boolean; label
 /** Make, change or remove your bookplate. `value` is null while you have none. */
 export function BookplateSection({ value, name, onChange }: { value: Bookplate | null; name: string; onChange: (next: Bookplate | null) => void }) {
   return (
-    <Section id="bookplate" title="Bookplate" hint={HINT}>
+    <Section id="bookplate" title="Bookplate" value={value ? "On" : "None"} hint={HINT}>
       <BookplatePicker value={value} name={name} onChange={onChange} />
     </Section>
   );

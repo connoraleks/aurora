@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { ReportButton } from "@/components/report-button";
 import { Bookcase } from "@/components/bookcase";
+import { FoldedBookcase } from "@/components/folded-bookcase";
 import { ShareLinkButton } from "@/components/share-link-button";
 import { TrophyCase } from "@/components/trophy-case";
 import { Avatar } from "@/components/ui/avatar";
@@ -162,25 +163,31 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             </CardBody>
           </Card>
         ) : (
-          <Bookcase
-            entries={filterKind(shelf, kind)}
-            kind={kind}
-            offerKinds={offersKindFilter(shelf, kind)}
-            collections={collections}
-            base={`/people/${person.username}`}
-            view={view}
-            sort={sort}
-            shelfId={shelfId}
-            arrangement={profileArrangement(bookcase)}
-            pinned={bookcase.pinned}
-            profileSettings={isMe ? bookcase : undefined}
-            shelfLook={page.shelfLook}
-            stacks={page.stacks}
-            stackId={stackId}
-            seriesKey={seriesKey}
-            collapsed={collapsed}
-            foldStore={{ cookie: PROFILE_COLLAPSED_COOKIE, prefix: profileFoldPrefix(person.id) }}
-          />
+          <FoldedBookcase
+            // Only when something sits under it, and not once you've asked it for a shelf, a sort or a view.
+            fold={panels.indexOf("bookcase") < panels.length - 1 && !shelfId && !stackId && !seriesKey && !query.sort && !query.view && !query.type}
+            label={`See all ${countLabel(filterKind(shelf, kind).length)}`}
+          >
+            <Bookcase
+              entries={filterKind(shelf, kind)}
+              kind={kind}
+              offerKinds={offersKindFilter(shelf, kind)}
+              collections={collections}
+              base={`/people/${person.username}`}
+              view={view}
+              sort={sort}
+              shelfId={shelfId}
+              arrangement={profileArrangement(bookcase)}
+              pinned={bookcase.pinned}
+              profileSettings={isMe ? bookcase : undefined}
+              shelfLook={page.shelfLook}
+              stacks={page.stacks}
+              stackId={stackId}
+              seriesKey={seriesKey}
+              collapsed={collapsed}
+              foldStore={{ cookie: PROFILE_COLLAPSED_COOKIE, prefix: profileFoldPrefix(person.id) }}
+            />
+          </FoldedBookcase>
         )}
       </section>
     ),

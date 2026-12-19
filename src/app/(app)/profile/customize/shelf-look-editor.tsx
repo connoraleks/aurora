@@ -42,7 +42,12 @@ export function ShelfLookSection({ value, earned, onChange }: { value: ShelfLook
     onChange({ ...value, keepsakes: result.keepsakes });
   };
   return (
-    <Section id="shelf-look" title="Bookcase look" hint={HINT}>
+    <Section
+      id="shelf-look"
+      title="Bookcase look"
+      value={`${SHELF_LABELS[value.shelf]}${value.keepsakes.length > 0 ? `, ${value.keepsakes.length} ${value.keepsakes.length === 1 ? "keepsake" : "keepsakes"}` : ""}`}
+      hint={HINT}
+    >
       <ShelfSample shelf={value.shelf} className="min-h-24 self-stretch rounded-2xl border border-line px-6 pt-4">
         <span className="flex items-end gap-1">
           <Spines />

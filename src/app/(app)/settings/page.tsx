@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PasswordForm } from "@/components/password-form";
 import { GoalForm } from "@/components/reading-goal";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPassword } from "@/domain/auth";
@@ -20,6 +20,7 @@ import { FeedbackForm, UsageStatsSetting } from "./feedback";
 import { AppearanceSettings, LeagueSetting, PrivacySettings, ReadingSettings } from "./preferences";
 import { NotificationSettings } from "./notification-settings";
 import { ProfileForm } from "./profile-form";
+import { SectionNav } from "./section-nav";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -60,19 +61,9 @@ export default async function SettingsPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader eyebrow="Your account" title={<>Make it <em>yours</em></>} />
 
-      <nav aria-label="Settings sections" className="-mx-5 -mt-[1.375rem] -mb-1.5 overflow-x-auto px-5 py-1.5">
-        <ul className="flex gap-2 text-sm">
-          {SECTIONS.map(([id, label]) => (
-            <li key={id}>
-              <a href={`#${id}`} className="glass block rounded-full px-3.5 py-1.5 whitespace-nowrap text-ink-muted hover:text-ink">
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <SectionNav sections={SECTIONS} />
 
-      <Card id="profile" className="scroll-mt-24">
+      <Card id="profile" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>Profile</CardTitle>
           <Link href={`/people/${profile.username}`} className="tap-target text-sm text-ink-muted hover:text-ink">
@@ -84,7 +75,7 @@ export default async function SettingsPage() {
         </CardBody>
       </Card>
 
-      <Card id="appearance" className="scroll-mt-24">
+      <Card id="appearance" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>Appearance</CardTitle>
         </CardHeader>
@@ -93,7 +84,7 @@ export default async function SettingsPage() {
         </CardBody>
       </Card>
 
-      <Card id="reading" className="scroll-mt-24">
+      <Card id="reading" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>Reading</CardTitle>
         </CardHeader>
@@ -115,7 +106,7 @@ export default async function SettingsPage() {
         </CardBody>
       </Card>
 
-      <Card id="notifications" className="scroll-mt-24">
+      <Card id="notifications" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>Notifications</CardTitle>
           <Link href="/notifications" className="tap-target text-sm text-ink-muted hover:text-ink">
@@ -127,7 +118,7 @@ export default async function SettingsPage() {
         </CardBody>
       </Card>
 
-      <Card id="privacy" className="scroll-mt-24">
+      <Card id="privacy" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>Privacy</CardTitle>
           <Link href="/friends/people" className="tap-target text-sm text-ink-muted hover:text-ink">
@@ -142,7 +133,7 @@ export default async function SettingsPage() {
         </CardBody>
       </Card>
 
-      <Card id="import" className="scroll-mt-24">
+      <Card id="import" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>Import</CardTitle>
         </CardHeader>
@@ -150,15 +141,22 @@ export default async function SettingsPage() {
           <p className="text-sm text-ink-muted">
             Bring your reading history from Goodreads, StoryGraph or Hardcover, or take your library to Goodreads.
           </p>
-          <div>
+          <div className="flex flex-wrap gap-2">
             <ButtonLink href="/shelf/import" variant="secondary">
               Import your books
             </ButtonLink>
+            <a
+              href="/api/v1/me/export/goodreads"
+              download
+              className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken"
+            >
+              Library for Goodreads (CSV)
+            </a>
           </div>
         </CardBody>
       </Card>
 
-      <Card id="account" className="scroll-mt-24">
+      <Card id="account" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>Account</CardTitle>
         </CardHeader>
@@ -168,20 +166,17 @@ export default async function SettingsPage() {
             <p className="text-ink-muted">{viewer.email ?? "No email on file"}</p>
           </div>
 
-          <div id="password" className="flex scroll-mt-24 flex-col gap-2 border-t border-line pt-5">
+          <div id="password" className="flex scroll-mt-40 flex-col gap-2 border-t border-line pt-5">
             <p className="text-sm font-medium text-ink">Password</p>
             <PasswordForm email={auth.user?.email ?? viewer.email} hasPassword={hasPassword(auth.user?.user_metadata)} />
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 border-t border-line pt-5">
             {operator && (
               <Link href="/reports" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">
                 Reports inbox{openReports > 0 ? ` (${openReports})` : ""}
               </Link>
             )}
-            <Link href="/whats-new" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">
-              What&apos;s new
-            </Link>
             <a
               href="/api/v1/me/export"
               download
@@ -189,25 +184,23 @@ export default async function SettingsPage() {
             >
               Download my data
             </a>
-            <a
-              href="/api/v1/me/export/goodreads"
-              download
-              className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken"
-            >
-              Library for Goodreads (CSV)
-            </a>
-            <form action="/auth/sign-out" method="post">
-              <button type="submit" className="glass rounded-full px-4 py-2 text-sm font-medium text-ink hover:bg-surface-sunken">
-                Sign out
-              </button>
-            </form>
           </div>
+
+          {/* Its own row, as in the iPhone app: it used to be one of four look-alike pills. */}
+          <form action="/auth/sign-out" method="post" className="flex flex-col gap-2 border-t border-line pt-5">
+            <p className="text-sm text-ink-muted">Signing out leaves your books and settings saved to your account.</p>
+            <div>
+              <Button type="submit" variant="secondary">
+                Sign out
+              </Button>
+            </div>
+          </form>
 
           <DeleteAccount username={profile.username} />
         </CardBody>
       </Card>
 
-      <Card id="feedback" className="scroll-mt-24">
+      <Card id="feedback" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>Help improve Book Worms</CardTitle>
         </CardHeader>
@@ -223,7 +216,7 @@ export default async function SettingsPage() {
         </CardBody>
       </Card>
 
-      <Card id="about" className="scroll-mt-24">
+      <Card id="about" className="scroll-mt-40">
         <CardHeader>
           <CardTitle>About</CardTitle>
         </CardHeader>
@@ -238,6 +231,7 @@ export default async function SettingsPage() {
           <div className="flex flex-wrap gap-2">
             {(
               [
+                ["/whats-new", "What's new"],
                 ["/support", "Support"],
                 ["/support#paid-for", "How it's paid for"],
                 ["/terms", "Terms of Use"],

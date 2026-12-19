@@ -36,7 +36,12 @@ function useAutoSave(initial: UserSettings) {
   }
 
   const indicator = (
-    <p aria-live="polite" className={cn("h-5 text-sm", status !== "idle" && status !== "saved" ? "text-danger" : "text-ink-faint")}>
+    // Takes no room until there's something to say: an empty line here left a blank band at
+    // the foot of each card.
+    <p
+      aria-live="polite"
+      className={cn("text-sm", !pending && status === "idle" ? "sr-only" : "-mt-2", status !== "idle" && status !== "saved" ? "text-danger" : "text-ink-faint")}
+    >
       {pending ? "Saving…" : status === "saved" ? "Saved" : status === "idle" ? "" : status}
     </p>
   );
@@ -337,7 +342,7 @@ export function LeagueSetting({ initial }: { initial: boolean }) {
           });
         }}
       />
-      <p aria-live="polite" className={cn("h-5 text-sm", error ? "text-danger" : "text-ink-faint")}>
+      <p aria-live="polite" className={cn("text-sm", !pending && !error && "sr-only", error ? "text-danger" : "text-ink-faint")}>
         {pending ? "Saving…" : (error ?? "")}
       </p>
     </div>

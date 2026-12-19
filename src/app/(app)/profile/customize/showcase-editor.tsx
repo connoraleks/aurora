@@ -172,7 +172,7 @@ export function FavoritesSection({
   onGenres: (next: string[]) => void;
 }) {
   return (
-    <Section id="favorites" title="Favorites" hint="The authors, series and genres you love. Anyone who can see your profile sees these, like your bio.">
+    <Section id="favorites" title="Favorites" value={authors.length + series.length + genres.length > 0 ? `${authors.length + series.length + genres.length} picked` : "None"} hint="The authors, series and genres you love. Anyone who can see your profile sees these, like your bio.">
       <NameChips title="Authors" names={authors} onChange={onAuthors} from={page.authorNames} placeholder="Add an author" />
       <NameChips title="Series" names={series} onChange={onSeries} from={page.seriesNames} placeholder="Add a series" />
       <GenreChips genres={genres} onChange={onGenres} />
@@ -186,6 +186,7 @@ export function PromptsSection({ prompts, onChange }: { prompts: PromptAnswer[];
     <Section
       id="questions"
       title="Questions"
+      value={prompts.length > 0 ? `${prompts.length} answered` : "None"}
       hint={`Pick up to ${PROMPTS_MAX} and answer each in a line. Anyone who can see your profile sees your answers.`}
     >
       {prompts.length > 0 && (
@@ -238,7 +239,7 @@ export function PromptsSection({ prompts, onChange }: { prompts: PromptAnswer[];
 export function FeaturedReviewSection({ page, reviewId, onChange }: { page: MyPage; reviewId: string; onChange: (reviewId: string) => void }) {
   const picked = page.reviewed.find((r) => r.entryId === reviewId);
   return (
-    <Section id="featured-review" title="Featured review" hint="One review you're proud of, shown on your page. People who can see your library see it.">
+    <Section id="featured-review" title="Featured review" value={picked?.title ?? "None"} hint="One review you're proud of, shown on your page. People who can see your library see it.">
       {picked ? (
         <div className="flex items-start gap-4">
           <BookCover title={picked.title} authors={picked.authors} src={picked.cover_url} className="w-16" />
@@ -270,7 +271,7 @@ export function FeaturedReviewSection({ page, reviewId, onChange }: { page: MyPa
 
 export function FeaturedShelfSection({ page, shelfId, onChange }: { page: MyPage; shelfId: string; onChange: (shelfId: string) => void }) {
   return (
-    <Section id="featured-shelf" title="Featured shelf" hint="One of your shelves, covers out, on your page. People who can see your library see it.">
+    <Section id="featured-shelf" title="Featured shelf" value={page.shelves.find((s) => s.id === shelfId)?.name ?? "None"} hint="One of your shelves, covers out, on your page. People who can see your library see it.">
       {page.shelves.length === 0 ? (
         <p className="text-sm text-ink-muted">
           Make a shelf in your{" "}
@@ -306,6 +307,7 @@ export function ArrangeSection({ panels, onChange }: { panels: PagePanels; onCha
     <Section
       id="arrange"
       title="Arrange your page"
+      value={`${panels.order.length - panels.hidden.filter((k) => panels.order.includes(k)).length} of ${panels.order.length} showing`}
       hint="Move the panels into your order and hide the ones you don't want. Hiding only tidies your page: who can see your library is still in Settings, Privacy."
     >
       <ol className="flex flex-col gap-1">

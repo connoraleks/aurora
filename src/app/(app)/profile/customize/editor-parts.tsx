@@ -1,22 +1,76 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { BookCover } from "@/components/ui/book-cover";
 import { Input } from "@/components/ui/field";
 import type { SpaceBook } from "@/domain/profile-space";
 
-/** One titled card of the Customize your page screen. */
-export function Section({ id, title, hint, children }: { id: string; title: string; hint: string; children: React.ReactNode }) {
+/** Which step of Customize is open (one at a time), shared by the steps wherever they're defined. */
+const OpenStep = createContext<{ open: string | null; toggle: (id: string) => void }>({ open: null, toggle: () => {} });
+
+/**
+ * The list of steps. Customize used to lay every picker out down one page, ten screens long
+ * on a phone; now each step is a row that says what's chosen and opens its picker under it.
+ * A link to a step (`/profile/customize#top8`) arrives with it open.
+ */
+export function StepList({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    const fromLink = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (id) setOpen(id);
+    };
+    fromLink();
+    window.addEventListener("hashchange", fromLink);
+    return () => window.removeEventListener("hashchange", fromLink);
+  }, []);
+  // Closing the step above moves this one; bring its title back under the top bar if it left.
+  useEffect(() => {
+    if (!open) return;
+    const el = document.getElementById(open);
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 88 || top > window.innerHeight - 160) el.scrollIntoView({ block: "start" });
+  }, [open]);
+  const value = useMemo(() => ({ open, toggle: (id: string) => setOpen((now) => (now === id ? null : id)) }), [open]);
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="glass flex scroll-mt-24 flex-col gap-4 rounded-[28px] p-5 sm:p-6">
-      <div className="flex flex-col gap-1">
-        <h2 id={`${id}-title`} className="font-display text-xl font-semibold tracking-tight text-ink">
-          {title}
-        </h2>
-        <p className="text-sm text-ink-muted">{hint}</p>
-      </div>
-      {children}
+    <OpenStep.Provider value={value}>
+      <div className="flex flex-col gap-2">{children}</div>
+    </OpenStep.Provider>
+  );
+}
+
+/**
+ * One step of the Customize your page screen: a row with its title and what's chosen now
+ * (`value`), opening to its hint and picker.
+ */
+export function Section({ id, title, hint, value, children }: { id: string; title: string; hint: string; value?: React.ReactNode; children: React.ReactNode }) {
+  const { open, toggle } = useContext(OpenStep);
+  const isOpen = open === id;
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="glass scroll-mt-24 rounded-3xl">
+      <h2 id={`${id}-title`}>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={`${id}-step`}
+          onClick={() => toggle(id)}
+          className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left sm:px-6"
+        >
+          <span className="font-display shrink-0 text-lg font-semibold tracking-tight text-ink">{title}</span>
+          <span className="ml-auto min-w-0 truncate text-sm font-normal text-ink-muted">{isOpen ? "" : value}</span>
+          <svg aria-hidden viewBox="0 0 20 20" className={`size-4 shrink-0 text-ink-faint transition-transform ${isOpen ? "rotate-90" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7.5 4.5 13 10l-5.5 5.5" />
+          </svg>
+        </button>
+      </h2>
+      {isOpen && (
+        <div id={`${id}-step`} className="flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6">
+          <p className="text-sm text-ink-muted">{hint}</p>
+          {children}
+        </div>
+      )}
     </section>
   );
 }
