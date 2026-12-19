@@ -407,8 +407,10 @@ struct CustomizePageSheet: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { saveToolbarItem }
             }
-            .task { await load() }
         }
+        // On the stack, not the list: the list comes back into view each time a step is
+        // closed, and loading again there threw away the changes made in that step.
+        .task { await load() }
         .sheet(item: $picking) { kind in
             LibraryBookPicker(
                 books: kind == .review ? reviews.map(\.book) : library,
@@ -858,6 +860,8 @@ struct CustomizePageSheet: View {
     }
 
     private func load() async {
+        // Once only: a second load would replace unsaved changes with what's saved.
+        guard !loaded else { return }
         if let preview {
             settings = preview.settings
             original = preview.settings
