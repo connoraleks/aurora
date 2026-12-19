@@ -7,7 +7,8 @@ type CatalogWrite =
   | "set_book_subjects"
   | "set_book_sources"
   | "set_book_apple_books"
-  | "refresh_book_cover";
+  | "refresh_book_cover"
+  | "set_comic_collects";
 
 let warned = false;
 

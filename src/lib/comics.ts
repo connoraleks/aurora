@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { issuesThrough, type CollectsProgress, type ComicIssue, type ComicSeries, type SeriesAddStatus } from "@/domain/comics";
+import { saveToCatalog } from "@/lib/catalog-writes";
 import { allSeriesIssues, comicIssue } from "@/lib/metron";
 
 /** Save a Metron issue in the shared catalog (de-duplicated by its Metron id); its book id. */
@@ -46,8 +47,9 @@ export async function addComicIssue(
   if (!bookId) return null;
   let collects: CollectsProgress | null = null;
   if (issue.collects) {
-    // Fills only once per trade; fine to fail before the migration is live.
-    await supabase.rpc("set_comic_collects", { p_book: bookId, p_metron_ids: issue.collects.metronIds, p_label: issue.collects.label });
+    // Shared catalog text, so the server saves it with its own key: what Metron answered,
+    // never text from the request. Fills only once per trade.
+    await saveToCatalog("set_comic_collects", { p_book: bookId, p_metron_ids: issue.collects.metronIds, p_label: issue.collects.label });
     collects = await collectsProgress(supabase, userId, issue.collects.metronIds, issue.collects.label);
   }
   return { bookId, pageCount: issue.pageCount, collects };

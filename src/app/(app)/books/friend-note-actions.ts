@@ -72,12 +72,16 @@ export async function sendFriendNoteAction(_prev: FriendNoteState, form: FormDat
   };
 }
 
-/** Take back a note you sent, or clear one you were sent. RLS refuses the rest. */
+/** Take back a note you sent, or clear one you were sent. The database refuses the rest. */
 export async function deleteFriendNoteAction(noteId: string): Promise<{ error?: string }> {
   const id = z.uuid().safeParse(noteId);
   if (!id.success) return { error: "Unknown note." };
   const supabase = await createClient();
-  const { error } = await supabase.from("friend_notes").delete().eq("id", id.data);
+  // A sender can't read the row of a note to a friend whose shelf is hidden from them, so a
+  // plain delete would quietly match nothing. The function removes it either way.
+  let { error } = await supabase.rpc("delete_friend_note", { p_note: id.data });
+  // Before the migration is live.
+  if (error) ({ error } = await supabase.from("friend_notes").delete().eq("id", id.data));
   if (error) return { error: "Couldn't remove that. Try again." };
   refresh();
   revalidatePath("/books/[bookId]", "page");

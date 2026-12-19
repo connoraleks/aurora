@@ -56,6 +56,7 @@ struct SettingsView: View {
     @State private var saveTask: Task<Void, Never>?
     @State private var usageStatsFailed = false
     @State private var weeklyPicksFailed = false
+    @State private var profanityFilterFailed = false
     @State private var genreSaveTask: Task<Void, Never>?
     @State private var profileSaveTask: Task<Void, Never>?
 
@@ -245,11 +246,7 @@ struct SettingsView: View {
             if profile != nil {
                 Toggle("Filter strong language", isOn: Binding(
                     get: { profile?.filterProfanity ?? true },
-                    set: { on in
-                        profile?.filterProfanity = on
-                        savedProfile?.filterProfanity = on
-                        Task { try? await api.setProfanityFilter(on) }
-                    }
+                    set: { setProfanityFilter($0) }
                 ))
             }
             Button {
@@ -262,7 +259,10 @@ struct SettingsView: View {
         } header: {
             Text("Reading")
         } footer: {
-            Text("New books in your library start with this format and spoiler shield. The shield hides club discussion past where you are.")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("New books in your library start with this format and spoiler shield. The shield hides club discussion past where you are.")
+                if profanityFilterFailed { Text("Couldn't save Filter strong language. Try again.").foregroundStyle(Theme.danger) }
+            }
         }
     }
 
@@ -520,6 +520,24 @@ struct SettingsView: View {
             } catch {
                 settings.weeklyPicks = !on
                 weeklyPicksFailed = true
+            }
+        }
+    }
+
+    /// "Filter strong language" saves on its own. If the save fails the switch goes back, so
+    /// it never shows a choice the server doesn't have.
+    private func setProfanityFilter(_ on: Bool) {
+        // Both copies, so the switch alone never counts as an unsaved profile edit.
+        profile?.filterProfanity = on
+        savedProfile?.filterProfanity = on
+        profanityFilterFailed = false
+        Task {
+            do {
+                try await api.setProfanityFilter(on)
+            } catch {
+                profile?.filterProfanity = !on
+                savedProfile?.filterProfanity = !on
+                profanityFilterFailed = true
             }
         }
     }
