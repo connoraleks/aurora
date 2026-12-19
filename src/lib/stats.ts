@@ -11,6 +11,7 @@ import {
   isGoalUnit,
   streaks,
   totalsBetween,
+  upcomingGoalYear,
   weekday,
   yearGoal,
   yearSummary,
@@ -23,6 +24,7 @@ import {
   type StatCopy,
   type StatEvent,
   type Streaks,
+  type UpcomingGoal,
   type YearGoal,
   type YearSummary,
 } from "@/domain/stats";
@@ -47,6 +49,8 @@ export interface ReadingStats {
    * read this field and call everything in it books.
    */
   goal: GoalPace | null;
+  /** In December, next year and the goal set for it so far (so it can be set ahead). Otherwise null. */
+  upcomingGoal: UpcomingGoal | null;
   /** Time left and finish estimate for each book being read, by shelf entry id. */
   estimates: Record<string, FinishEstimate>;
   /** Daily target in pages (listening counts as the pages heard). */
@@ -186,9 +190,11 @@ export async function loadReadingStats(
   timeZone: string,
   now: Date = new Date(),
 ): Promise<ReadingStats> {
-  const year = Number(dayKey(now, timeZone).slice(0, 4));
+  const today = dayKey(now, timeZone);
+  const year = Number(today.slice(0, 4));
+  const nextYear = upcomingGoalYear(today);
   // One round trip: nothing here needs another query's answer first.
-  const [shelfRes, goalRow, ringGoals, daysRes, readingEvents] = await Promise.all([
+  const [shelfRes, goalRow, nextGoalRow, ringGoals, daysRes, readingEvents] = await Promise.all([
     supabase
       .from("user_books")
       .select(
@@ -197,6 +203,8 @@ export async function loadReadingStats(
       .eq("user_id", userId),
     // A books goal's count comes from the shelf below, so the fallback's own count isn't needed.
     loadYearGoal(supabase, userId, year, timeZone, () => 0),
+    // December only: next year's goal, to show or offer. Nothing counts toward it yet.
+    nextYear ? loadYearGoal(supabase, userId, nextYear, timeZone, () => 0) : null,
     loadRingGoals(supabase, userId),
     // Daily totals, and the events of the books being read (for their finish estimates).
     loadDays(supabase, timeZone),
@@ -235,7 +243,6 @@ export async function loadReadingStats(
   }
 
   const days = daysRes ?? dailyActivity(toStatEvents(await loadEvents(supabase, userId)), copies, timeZone);
-  const today = dayKey(now, timeZone);
   const monday = addDays(today, -weekday(today));
   const yearStats = yearSummary(shelfStats, days, year);
   const goal = goalRow
@@ -267,6 +274,9 @@ export async function loadReadingStats(
     hasActivity: days.size > 0,
     yearGoal: goal,
     goal: goal?.unit === "books" ? goalPace(goal.target, goal.finished, today) : null,
+    upcomingGoal: nextYear
+      ? { year: nextYear, goal: nextGoalRow ? { unit: nextGoalRow.unit, target: nextGoalRow.target } : null }
+      : null,
     estimates: Object.fromEntries(
       shelf
         .filter((row) => row.status === "reading")

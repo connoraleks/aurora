@@ -4,7 +4,8 @@ struct StatsView: View {
     let api: AuroraAPI
     @Environment(ShelfModel.self) private var shelf
     @Environment(SessionLog.self) private var sessions
-    @State private var showsGoalEditor = false
+    /// The year whose goal is being set, while the editor is open.
+    @State private var goalEditorYear: GoalEditor.Year?
     @State private var picture: ShareCard.Request?
     @State private var showsMonthWrap = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -41,9 +42,15 @@ struct StatsView: View {
         .task { await shelf.load() }
         .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .sheet(isPresented: $showsMonthWrap) { MonthWrapSheet(api: api) }
-        .sheet(isPresented: $showsGoalEditor) {
+        .sheet(item: $goalEditorYear) { editing in
             if let stats = shelf.stats {
-                GoalEditor(api: api, year: stats.year.year, current: stats.currentGoal.map { YearGoalChoice(unit: $0.goalUnit, target: $0.target) }) {
+                let ahead = editing.year == stats.upcomingGoal?.year
+                GoalEditor(
+                    api: api,
+                    year: editing.year,
+                    current: ahead ? stats.upcomingGoal?.choice : stats.currentGoal.map { YearGoalChoice(unit: $0.goalUnit, target: $0.target) },
+                    startsLater: ahead
+                ) {
                     await shelf.refreshEverything()
                 }
             }
@@ -102,15 +109,43 @@ struct StatsView: View {
         .glassPanel()
 
         VStack(alignment: .leading, spacing: 14) {
+            // In December with no goal this year, the card is about next year's.
+            let upcoming = stats.upcomingGoal
+            let ahead = stats.currentGoal == nil ? upcoming : nil
+            let goalYear = ahead?.year ?? stats.year.year
             headerRow {
-                Text("Goal for \(String(stats.year.year))").font(Theme.display(20)).foregroundStyle(Theme.ink)
+                Text("Goal for \(String(goalYear))").font(Theme.display(20)).foregroundStyle(Theme.ink)
                 if !typeSize.isAccessibilitySize { Spacer() }
-                Button(stats.currentGoal == nil ? "Set a goal" : "Change") { showsGoalEditor = true }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                Button(stats.currentGoal == nil && ahead?.choice == nil ? "Set a goal" : "Change") {
+                    goalEditorYear = GoalEditor.Year(year: goalYear)
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.accent)
             }
             if let goal = stats.currentGoal {
                 GoalSummary(goal: goal, year: stats.year.year)
+                if let upcoming {
+                    Divider().overlay(Theme.line)
+                    headerRow {
+                        Text(upcoming.choice.map { "\(String(upcoming.year)) goal: \($0.text)" } ?? "Plan ahead for \(String(upcoming.year))")
+                            .font(.footnote).foregroundStyle(Theme.inkMuted)
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        Button(upcoming.choice == nil ? "Set your \(String(upcoming.year)) goal" : "Change") {
+                            goalEditorYear = GoalEditor.Year(year: upcoming.year)
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityLabel(upcoming.choice == nil ? "Set your \(String(upcoming.year)) goal" : "Change your \(String(upcoming.year)) goal")
+                    }
+                }
+            } else if let ahead {
+                if let choice = ahead.choice {
+                    Text("\(choice.text) in \(String(ahead.year))").font(Theme.display(17)).foregroundStyle(Theme.ink)
+                    Text("Your goal is set. It starts January 1.").font(.footnote).foregroundStyle(Theme.inkMuted)
+                } else {
+                    Text("Pick a number of books, pages or hours for \(String(ahead.year)). It starts January 1, and we'll tell you if you're on pace.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
+                }
             } else {
                 Text("Pick a number of books, pages or hours for the year and we'll tell you if you're on pace.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
@@ -237,9 +272,17 @@ struct StatsView: View {
 }
 
 struct GoalEditor: View {
+    /// Which year's goal the editor is open for.
+    struct Year: Identifiable {
+        let year: Int
+        var id: Int { year }
+    }
+
     let api: AuroraAPI
     let year: Int
     let current: YearGoalChoice?
+    /// Next year's goal, set ahead in December: nothing counts toward it until January 1.
+    var startsLater = false
     var onSaved: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var unit: GoalUnit
@@ -247,10 +290,11 @@ struct GoalEditor: View {
     @State private var isSaving = false
     @State private var error: String?
 
-    init(api: AuroraAPI, year: Int, current: YearGoalChoice?, onSaved: @escaping () async -> Void) {
+    init(api: AuroraAPI, year: Int, current: YearGoalChoice?, startsLater: Bool = false, onSaved: @escaping () async -> Void) {
         self.api = api
         self.year = year
         self.current = current
+        self.startsLater = startsLater
         self.onSaved = onSaved
         _unit = State(initialValue: current?.unit ?? .books)
         _target = State(initialValue: current?.target ?? GoalUnit.books.suggest)
@@ -291,7 +335,7 @@ struct GoalEditor: View {
                         }
                     }
                 } footer: {
-                    Text("\(unit.hint) About \(perMonth) a month.")
+                    Text(startsLater ? "Starts January 1. About \(perMonth) a month." : "\(unit.hint) About \(perMonth) a month.")
                 }
                 if current != nil {
                     Section {

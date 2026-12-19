@@ -13,6 +13,8 @@ import {
   describeGoalPace,
   goalPace,
   goalCount,
+  goalTargetText,
+  upcomingGoalYear,
   goalUnitName,
   isGoalUnit,
   yearGoal,
@@ -301,6 +303,27 @@ describe("goalPace", () => {
     // The week ring's range and default.
     expect(swift).toContain(`static let standard = ${DEFAULT_WEEK_DAYS_GOAL}`);
     expect(swift).toContain(`static let range = ${WEEK_DAYS_MIN} ... ${WEEK_DAYS_MAX}`);
+  });
+});
+
+describe("next year's goal", () => {
+  it("can be set ahead all through December, and only then", () => {
+    expect(upcomingGoalYear("2026-11-30")).toBeNull();
+    expect(upcomingGoalYear("2026-12-01")).toBe(2027);
+    expect(upcomingGoalYear("2026-12-31")).toBe(2027);
+    expect(upcomingGoalYear("2027-01-01")).toBeNull();
+  });
+
+  it("is named by its number and unit", () => {
+    expect(goalTargetText({ unit: "books", target: 24 })).toBe("24 books");
+    expect(goalTargetText({ unit: "pages", target: 5000 })).toBe("5,000 pages");
+    expect(goalTargetText({ unit: "hours", target: 1 })).toBe("1 hour");
+  });
+
+  // ios/Aurora/Domain/YearGoal.swift offers the same year in the same month.
+  it("is offered in the same month on iPhone", () => {
+    const swift = readFileSync("ios/Aurora/Domain/YearGoal.swift", "utf8");
+    expect(swift).toContain('today.dropFirst(5).prefix(2) == "12"');
   });
 });
 

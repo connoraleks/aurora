@@ -190,7 +190,7 @@ export default async function HomePage() {
           </p>
           <WeekBars days={stats.lastSevenDays} today={stats.today} />
           <div className="border-t border-line pt-5">
-            <ReadingGoal year={stats.year.year} pace={stats.yearGoal} compact />
+            <ReadingGoal year={stats.year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} compact />
           </div>
           {almost?.next && profile && (
             <Link
