@@ -62,6 +62,11 @@ struct MainTabView: View {
                         .onChange(of: proxy.safeAreaInsets) { _, new in insets = new }
                         .onChange(of: proxy.size) { _, new in windowSize = new }
                 }
+                // The window, not what the keyboard leaves of it. With the keyboard up (Search,
+                // the Library filter) its height came in as a bottom inset, so the rail and
+                // Search button rode up into the clock and battery on the folded Duo (Connor,
+                // 2026-12-19), and the shorter size read as the unfolded Duo's status column.
+                .ignoresSafeArea(.keyboard)
             }
             .environment(reselect)
             .environment(columnToolbar)

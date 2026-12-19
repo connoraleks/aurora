@@ -80,6 +80,39 @@ enum SheetCloseLayout {
     /// Below this a sheet is too short to hold the button clear of the status items at
     /// the top of the column (a sheet's top would be the column's top).
     static let minimumSheetHeight: CGFloat = 120
+
+    /// The capsule's width: the slim tab rail's, so the column reads as one stack. It used to
+    /// fill the sheet's column less 6pt a side (72pt unfolded), wider than the rail and the
+    /// bell and gear above it (1.3 audit).
+    static func capsuleWidth(insets: EdgeInsets, metrics: IconMetrics) -> CGFloat {
+        max(0, min(insets.trailing - 12, metrics.railWidth))
+    }
+
+    /// From the sheet's trailing edge to the capsule's centre. iOS centres the clock and the
+    /// column's buttons 6pt left of the window column's middle, and the rail sits on that
+    /// line too (`DuoTabRailLayout.systemCenterShift`); the capsule was centred in the
+    /// sheet's own column instead, a few points to the right of them. A folded sheet's column
+    /// is narrower than the window's (it stops short of the screen edge), so the line is found
+    /// from the window: `sheetMaxX` is the sheet's trailing edge and `window` the window's
+    /// width and column, all in window points. Without them, the sheet's column stands in.
+    static func centerFromTrailing(insets: EdgeInsets, sheetMaxX: CGFloat?, window: (width: CGFloat, column: CGFloat)?) -> CGFloat {
+        let fallback = insets.trailing / 2 + DuoTabRailLayout.systemCenterShift
+        guard let sheetMaxX, let window, window.column >= DuoTabRailLayout.minimumColumn else { return fallback }
+        let line = window.width - window.column / 2 - DuoTabRailLayout.systemCenterShift
+        let fromEdge = sheetMaxX - line
+        // Only when the line falls inside the sheet's column; otherwise the measure is off.
+        return fromEdge > 0 && fromEdge < insets.trailing ? fromEdge : fallback
+    }
+
+    /// The key window's width and its trailing column, as `centerFromTrailing` wants them.
+    @MainActor
+    static func windowColumn() -> (width: CGFloat, column: CGFloat)? {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+              let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first else { return nil }
+        let rtl = window.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let column = rtl ? window.safeAreaInsets.left : window.safeAreaInsets.right
+        return (window.bounds.width, column)
+    }
 }
 
 private struct SheetCloseColumn: ViewModifier {
@@ -87,8 +120,11 @@ private struct SheetCloseColumn: ViewModifier {
     let disabled: Bool
     let action: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.iconMetrics) private var metrics
     @State private var insets = EdgeInsets()
     @State private var height: CGFloat = 0
+    /// The sheet's trailing edge in window points (see `SheetCloseLayout.centerFromTrailing`).
+    @State private var sheetMaxX: CGFloat?
 
     private var close: () -> Void { action ?? { dismiss() } }
 
@@ -104,19 +140,27 @@ private struct SheetCloseColumn: ViewModifier {
             .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close, inColumn: showsColumn))
             .onGeometryChange(for: [CGFloat].self) { proxy in
                 let i = proxy.safeAreaInsets
-                return [i.top, i.leading, i.bottom, i.trailing, proxy.size.height]
+                // The content stops at the safe area; the sheet's edge is the column beyond it.
+                let maxX = (proxy.frame(in: .global).maxX + i.trailing).rounded()
+                return [i.top, i.leading, i.bottom, i.trailing, proxy.size.height, maxX]
             } action: { values in
                 insets = EdgeInsets(top: values[0], leading: values[1], bottom: values[2], trailing: values[3])
                 height = values[4]
+                sheetMaxX = values[5]
             }
             // Over the whole sheet, safe areas included: the column is the trailing one.
             .overlay {
                 ZStack(alignment: .bottomTrailing) {
                     Color.clear.allowsHitTesting(false)
                     if showsColumn {
+                        let width = SheetCloseLayout.capsuleWidth(insets: insets, metrics: metrics)
+                        let center = SheetCloseLayout.centerFromTrailing(insets: insets, sheetMaxX: sheetMaxX,
+                                                                         window: SheetCloseLayout.windowColumn())
                         SheetCloseCapsule(title: title, disabled: disabled, action: close)
-                            // Centred in the column, at the tab rail's height.
-                            .frame(width: insets.trailing)
+                            // The rail's width (the capsule keeps 6pt a side), on the line the
+                            // clock, the column's buttons and the rail share, at the rail's foot.
+                            .frame(width: width + 12)
+                            .padding(.trailing, max(0, center - (width + 12) / 2))
                             .padding(.bottom, SheetCloseLayout.bottomPadding(insets: insets))
                     }
                 }

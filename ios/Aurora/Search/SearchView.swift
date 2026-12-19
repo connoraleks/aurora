@@ -82,6 +82,8 @@ struct SearchView: View {
                     scopes
                     if searching { results } else { beforeTyping }
                 }
+                // The search box above starts and ends where the results do.
+                .navigationBarFollowsColumn()
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
                 // Centered when flat; one pane, not across the crease, when the Duo is half open.
