@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import {
+  booksStatus,
+  clubStanding,
+  meetingsStatus,
+  peopleStatus,
+  pollsStatus,
+  voteStatus,
+  wishlistStatus,
+} from "./club-hub";
+
+const names: Record<string, string> = { me: "Sam", ana: "Ana", leo: "Leo" };
+const nameOf = (id: string) => names[id] ?? "Member";
+
+describe("clubStanding", () => {
+  it("says nobody has logged when there are no rows", () => {
+    expect(clubStanding([], "me", nameOf)).toBe("Nobody has logged progress yet");
+  });
+  it("gives your place and the leader's, rounded down", () => {
+    expect(
+      clubStanding(
+        [
+          { user_id: "ana", progress_percent: 71.9 },
+          { user_id: "me", progress_percent: 42.6 },
+        ],
+        "me",
+        nameOf,
+      ),
+    ).toBe("You're at 42% · Ana leads at 71%");
+  });
+  it("says you lead when you are first", () => {
+    expect(
+      clubStanding(
+        [
+          { user_id: "me", progress_percent: 80 },
+          { user_id: "leo", progress_percent: 10 },
+        ],
+        "me",
+        nameOf,
+      ),
+    ).toBe("You're in the lead at 80%");
+  });
+  it("names only the leader when you haven't logged", () => {
+    expect(clubStanding([{ user_id: "ana", progress_percent: 100 }], "me", nameOf)).toBe("Ana has finished");
+  });
+  it("says you've finished", () => {
+    expect(
+      clubStanding(
+        [
+          { user_id: "me", progress_percent: 100 },
+          { user_id: "ana", progress_percent: 100 },
+        ],
+        "me",
+        nameOf,
+      ),
+    ).toBe("You've finished");
+  });
+});
+
+describe("row statuses", () => {
+  it("vote", () => {
+    expect(voteStatus(null)).toEqual({ line: "No round open", badge: null });
+    expect(voteStatus({ title: "Spring", status: "voting" })).toEqual({ line: "Spring: voting open", badge: "Vote" });
+    expect(voteStatus({ title: "Spring", status: "nominating" })).toEqual({
+      line: "Spring: nominations open",
+      badge: "Nominate",
+    });
+  });
+  it("polls", () => {
+    expect(pollsStatus(0)).toBe("Ask the club a question");
+    expect(pollsStatus(1)).toBe("1 open poll");
+    expect(pollsStatus(2)).toBe("2 open polls");
+  });
+  it("wishlists", () => {
+    expect(wishlistStatus(3, "Dune", 4)).toBe("3 books on 2+ lists, top: Dune");
+    expect(wishlistStatus(0, null, 1)).toBe("1 list brought");
+    expect(wishlistStatus(0, null, 0)).toBe("Bring your wishlist to find shared picks");
+  });
+  it("meetings", () => {
+    expect(meetingsStatus(0)).toBe("Nothing scheduled");
+    expect(meetingsStatus(2)).toBe("2 coming up");
+    expect(meetingsStatus(3)).toBe("3 or more coming up");
+  });
+  it("books", () => {
+    expect(booksStatus("Rivers", 1)).toBe("Up next: Rivers · 1 finished");
+    expect(booksStatus(null, 25)).toBe("20+ finished");
+    expect(booksStatus(null, 0)).toBe("Up next and past books");
+  });
+  it("people", () => {
+    const ranked = [
+      { user_id: "ana", days_this_week: 4 },
+      { user_id: "me", days_this_week: 2 },
+    ];
+    expect(peopleStatus(4, ranked, "me", nameOf)).toBe("4 members · Ana leads this week");
+    expect(peopleStatus(4, [{ user_id: "me", days_this_week: 3 }], "me", nameOf)).toBe(
+      "4 members · You lead this week",
+    );
+    expect(
+      peopleStatus(
+        4,
+        [
+          { user_id: "ana", days_this_week: 2 },
+          { user_id: "me", days_this_week: 2 },
+        ],
+        "me",
+        nameOf,
+      ),
+    ).toBe("4 members");
+    expect(peopleStatus(1, [], "me", nameOf)).toBe("1 member");
+  });
+});

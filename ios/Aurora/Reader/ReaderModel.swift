@@ -272,6 +272,8 @@ final class ReaderModel {
     @discardableResult
     func flush() -> ReadingSession? {
         syncer?.positionChanged(force: true)
+        // The audiobook of this book on the phone picks up here next time.
+        library.handOver(from: bookId)
         let sitting = endSession()
         endPresence()
         recaps.pause()

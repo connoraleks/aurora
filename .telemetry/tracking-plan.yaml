@@ -176,12 +176,12 @@ events:
 
   - name: Reader.opened
     category: core_value
-    description: "A reader opened a book or comic in the iPhone reader"
+    description: "A reader opened a book or comic in the iPhone reader, or an audiobook in its player"
     platforms: [ios]
     properties:
       - name: Reader.kind
         type: string
-        enum: [book, comic]
+        enum: [book, comic, audiobook]
         required: true
     expected_frequency: medium
     answers: [Q3]

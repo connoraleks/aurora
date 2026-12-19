@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Opens a file from the phone in the right reader: comics in the comic reader, EPUBs in
-/// the book reader. A comic can hand over to the next issue of its series without
-/// closing the reader.
+/// the book reader, audiobooks in the player (which starts playing). A comic can hand over
+/// to the next issue of its series without closing the reader.
 struct OpenBookView: View {
     let library: LibraryStore
     let sessions: SessionLog
@@ -18,7 +18,10 @@ struct OpenBookView: View {
 
     var body: some View {
         Group {
-            if book.isComic {
+            if book.isAudio {
+                // The player lands its own finish moment (the book can end with this closed).
+                AudiobookPlayerView(book: book, api: api, startsPlaying: true)
+            } else if book.isComic {
                 ComicReaderView(book: book, library: library, sessions: sessions, api: api) { next in
                     book = library.book(id: next.id) ?? next
                 }

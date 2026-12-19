@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { smallerCover, toneFor } from "@/components/ui/book-cover";
+import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
 import { SOFT_GLOW } from "@/components/soft-glow";
 
@@ -9,7 +10,7 @@ type BackdropBook = { title: string; cover_url: string | null };
 function CoverWash({ book, className, style }: { book: BackdropBook; className?: string; style?: CSSProperties }) {
   if (book.cover_url) {
     // eslint-disable-next-line @next/next/no-img-element -- decorative, blurred to colour only
-    return <img src={smallerCover(book.cover_url)} alt="" decoding="async" className={cn("object-cover", className)} style={style} />;
+    return <img src={storedCoverSrc(smallerCover(book.cover_url))} alt="" decoding="async" className={cn("object-cover", className)} style={style} />;
   }
   const [from, to] = toneFor(book.title);
   return <div className={className} style={{ background: `linear-gradient(160deg, ${from}, ${to})`, ...style }} />;

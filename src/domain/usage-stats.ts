@@ -77,6 +77,8 @@ export const SCREENS = [
   "Club settings",
   "Club wishlists",
   "Club goal",
+  "Club books",
+  "Club members",
   "Friends",
   "League",
   "Buddy read",
@@ -102,7 +104,7 @@ export const BOOK_KINDS = ["book", "comic"] as const;
 export const PROGRESS_FORMATS = ["physical", "ebook", "audiobook"] as const;
 export const PROGRESS_MODES = ["page", "percent", "chapter", "time", "left", "finished"] as const;
 export const PROGRESS_VIA = ["home", "book page", "club", "screenshot", "shortcut", "other"] as const;
-export const READER_KINDS = ["book", "comic"] as const;
+export const READER_KINDS = ["book", "comic", "audiobook"] as const;
 export const CLUB_VIA = ["invite link", "in-app invite", "created"] as const;
 export const DISCUSSION_KINDS = ["comment", "reply"] as const;
 export const SEARCH_KINDS = ["book", "comic", "people"] as const;
@@ -324,6 +326,8 @@ export function screenName(pathname: string): ScreenName {
       if (!second) return "Clubs";
       if (!third) return "Club";
       if (third === "books" && fourth) return "Club discussion";
+      if (third === "books") return "Club books";
+      if (third === "people") return "Club members";
       if (third === "meetings") return "Club meetings";
       if (third === "vote") return "Club vote";
       if (third === "polls") return "Club polls";

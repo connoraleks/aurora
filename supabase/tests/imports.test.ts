@@ -178,6 +178,44 @@ describe("reading history imports", () => {
     expect(filled.result).toBe("added"); // no id to match on: a book of its own
   });
 
+  it("brings Audible books in by ASIN, with the length and place, saved as an import", async () => {
+    const imp = await db.as(ana, async (q) => (await q<{ id: string }>("select public.start_import('goodreads', 'Audible.zip', 2, 'audible') as id"))[0].id);
+    const [record] = await db.as(ana, (q) => q<{ source: string; origin: string }>("select source, origin from public.imports where id = $1", [imp]));
+    expect(record).toMatchObject({ source: "goodreads", origin: "audible" });
+    const r = await save(ana, imp, {
+      title: "Project Hail Mary",
+      authors: ["Andy Weir"],
+      audible_asin: "B08G9PRS1K",
+      audio_seconds: 58200,
+      external_id: "B08G9PRS1K",
+      status: "reading",
+      started_on: "2026-11-01",
+      format: "audiobook",
+      progress_percent: 50,
+      shelves: ["Audible library"],
+    });
+    expect(r.result).toBe("added");
+    const entry = await shelf(ana, r.book_id);
+    expect(entry).toMatchObject({ status: "reading", format: "audiobook", external_id: "B08G9PRS1K", import_id: imp });
+    expect(Number(entry.progress_percent)).toBe(50);
+    const [book] = await db.admin<{ audible_asin: string; audio_seconds: number }>("select audible_asin, audio_seconds from public.books where id = $1", [r.book_id]);
+    expect(book).toMatchObject({ audible_asin: "B08G9PRS1K", audio_seconds: 58200 });
+    // Another reader's Audible file finds the same book by its ASIN, under any title.
+    const ben2 = await db.as(ben, async (q) => (await q<{ id: string }>("select public.start_import('goodreads', 'File_000', 1, 'audible') as id"))[0].id);
+    const theirs = await save(ben, ben2, { title: "B08G9PRS1K", audible_asin: "B08G9PRS1K", status: "finished", progress_percent: 40 });
+    expect(theirs).toMatchObject({ book_id: r.book_id, result: "added" });
+    // Progress is only for books still being listened to; finished stays 100.
+    expect(Number((await shelf(ben, r.book_id)).progress_percent)).toBe(100);
+    // A loose ASIN or length is dropped rather than failing the row.
+    const loose = await save(ana, imp, { title: "Loose", audible_asin: "nope", audio_seconds: -5, progress_percent: 500, status: "reading" });
+    const [lb] = await db.admin<{ audible_asin: string | null; audio_seconds: number | null }>("select audible_asin, audio_seconds from public.books where id = $1", [loose.book_id]);
+    expect(lb).toEqual({ audible_asin: null, audio_seconds: null });
+    expect(Number((await shelf(ana, loose.book_id)).progress_percent)).toBe(0);
+    // Only "audible" is an origin, and only on the Goodreads-style source.
+    await expect(db.as(ana, (q) => q("select public.start_import('goodreads', 'x', 1, 'kindle')"))).rejects.toThrow(/unknown import origin/);
+    await expect(db.as(ana, (q) => q("select public.start_import('hardcover', 'x', 1, 'audible')"))).rejects.toThrow(/unknown import origin/);
+  });
+
   it("no longer has the pasted-key Hardcover import", async () => {
     expect(await db.admin("select 1 from pg_proc where proname = 'import_hardcover_book'")).toHaveLength(0);
   });

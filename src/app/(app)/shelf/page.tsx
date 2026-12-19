@@ -137,7 +137,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             </div>
           }
         >
-          Add what you&apos;re reading now, or bring everything you&apos;ve read from Goodreads, StoryGraph or Hardcover. Kindle, Audible and library books
+          Add what you&apos;re reading now, or bring everything you&apos;ve read from Goodreads, StoryGraph, Hardcover or Audible. Kindle and library books
           all count; you just log progress by hand.
         </EmptyState>
       ) : (

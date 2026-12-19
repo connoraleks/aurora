@@ -99,7 +99,7 @@ describe("Goodreads export", () => {
 
   it("rejects files that aren't exports, and tells the three sites apart by their headers", () => {
     expect(() => parseExport("Title,Author\nX,Y")).toThrow(ImportFileError);
-    expect(() => parseExport("Title,Author,Status\nX,Y,Read")).toThrow(/Goodreads, StoryGraph or Hardcover/);
+    expect(() => parseExport("Title,Author,Status\nX,Y,Read")).toThrow(/Goodreads, StoryGraph, Hardcover or Audible/);
     expect(detectSource(["Title", "Authors", "ISBN/UID", "Read Status", "Star Rating"])).toBe("storygraph");
     expect(detectSource(HARDCOVER_HEADER.split(","))).toBe("hardcover");
     expect(detectSource(HARDCOVER_HEADER.toUpperCase().split(","))).toBe("hardcover");

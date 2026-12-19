@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import UIKit
 
-/// The on-device library: imported EPUB files plus a small JSON index.
+/// The on-device library: imported EPUB, comic and audiobook files plus a small JSON index.
 /// Files live in Application Support, private to the app.
 @MainActor
 @Observable
@@ -40,8 +40,75 @@ final class LibraryStore {
         books.first { $0.id == id }
     }
 
+    /// The book's file; for an audiobook, the folder that holds its audio files.
     func fileURL(for book: LocalBook) -> URL {
         Self.booksDirectory.appendingPathComponent(book.fileName)
+    }
+
+    /// One audio file of an audiobook.
+    func trackURL(for book: LocalBook, track: Int) -> URL? {
+        guard let audio = book.audio, audio.tracks.indices.contains(track) else { return nil }
+        return fileURL(for: book).appendingPathComponent(audio.tracks[track].fileName)
+    }
+
+    /// The EPUB or comic on this phone for a shelf entry (a book can also have an audiobook).
+    func readable(for entryId: UUID) -> LocalBook? {
+        books.first { $0.shelfEntryId == entryId && !$0.isAudio }
+    }
+
+    /// The audiobook on this phone for a shelf entry.
+    func audiobook(for entryId: UUID) -> LocalBook? {
+        books.first { $0.shelfEntryId == entryId && $0.isAudio }
+    }
+
+    /// Every file on this phone for a shelf entry: the one to read first, then the audiobook.
+    func files(for entryId: UUID) -> [LocalBook] {
+        [readable(for: entryId), audiobook(for: entryId)].compactMap { $0 }
+    }
+
+    /// The file "Continue" opens for a shelf entry: the format used last, when the book is
+    /// on this phone both ways.
+    func lastUsed(for entryId: UUID) -> LocalBook? {
+        files(for: entryId).max { ($0.lastOpenedAt ?? $0.addedAt) < ($1.lastOpenedAt ?? $1.addedAt) }
+    }
+
+    /// A linked file's own cover, shown for its shelf entry in place of the catalog's art
+    /// (unless the reader chose cover art themselves). The EPUB's or comic's; an audiobook's
+    /// square art is cut down to a book's shape, so it stands in only when the book has no cover.
+    func entryCover(for entry: ShelfEntry) -> UIImage? {
+        guard entry.ownCoverUrl == nil else { return nil }
+        if let file = readable(for: entry.id) { return coverImage(for: file) }
+        if entry.coverUrl == nil, let audio = audiobook(for: entry.id) { return coverImage(for: audio) }
+        return nil
+    }
+
+    /// How far ahead one format must be before the other follows. A quarter of a point is
+    /// about a page of a novel, or a minute or two of its audiobook: closer than that and
+    /// the two are already in the same place.
+    nonisolated static let handOverStep = 0.25
+
+    /// The book's other format on this phone moved ahead: `id` (the EPUB, say) reached
+    /// `percent`, so the audiobook of the same shelf entry opens there next time, and the
+    /// other way round. The same hand-over `noteShelfProgress` does once the shelf reloads,
+    /// without waiting for it (or for a connection).
+    func handOver(from id: UUID) {
+        guard let source = book(id: id) else { return }
+        let percent = source.percent
+        for other in Self.followers(of: source, in: books) {
+            update(other) {
+                $0.pendingShelfPercent = percent
+                $0.lastNotedShelfPercent = percent
+            }
+        }
+    }
+
+    /// The files that should follow `source`: the same shelf entry's other format, when it is behind.
+    nonisolated static func followers(of source: LocalBook, in books: [LocalBook]) -> [UUID] {
+        guard let entryId = source.shelfEntryId else { return [] }
+        return books
+            .filter { $0.id != source.id && $0.shelfEntryId == entryId && $0.isAudio != source.isAudio }
+            .filter { source.percent > $0.percent + handOverStep }
+            .map(\.id)
     }
 
     /// Covers are read from disk once, then kept: views call this from `body`, which runs
@@ -126,7 +193,7 @@ final class LibraryStore {
     /// Remembers which series each linked book is in (the reader's own fix, else the
     /// catalog's, else the title), so recaps can look up the earlier books.
     func noteSeries(_ entries: [ShelfEntry]) {
-        for book in books where !book.isComic {
+        for book in books where !book.isComic && !book.isAudio {
             guard let entryId = book.shelfEntryId, let entry = entries.first(where: { $0.id == entryId }) else { continue }
             let series = SeriesShelf.placement(entry.bookcaseSeries).map { LocalSeries(key: $0.key, position: $0.position) }
             if series != book.series { update(book.id) { $0.series = series } }
@@ -141,7 +208,7 @@ final class LibraryStore {
     nonisolated static func earlier(in books: [LocalBook], than book: LocalBook) -> [LocalBook] {
         guard let series = seriesPlace(of: book), let position = series.position else { return [] }
         var earlier: [(book: LocalBook, position: Double)] = []
-        for other in books where other.id != book.id && !other.isComic && other.bookKey != nil && other.bookKey != book.bookKey {
+        for other in books where other.id != book.id && !other.isComic && !other.isAudio && other.bookKey != nil && other.bookKey != book.bookKey {
             guard let theirs = seriesPlace(of: other), theirs.key == series.key,
                   let place = theirs.position, place < position else { continue }
             earlier.append((other, place))
@@ -157,6 +224,8 @@ final class LibraryStore {
     }
 
     func remove(_ book: LocalBook) {
+        // An audiobook that's playing stops first.
+        if book.isAudio { AudiobookPlayer.shared.bookRemoved(book.id) }
         try? FileManager.default.removeItem(at: fileURL(for: book))
         if let cover = book.coverFileName {
             try? FileManager.default.removeItem(at: Self.coversDirectory.appendingPathComponent(cover))
@@ -172,7 +241,7 @@ final class LibraryStore {
             return match
         }
         guard matchTitle else { return nil }
-        return books.first { !$0.isComic && TitleMatch.matches($0.title, title) }
+        return books.first { !$0.isComic && !$0.isAudio && TitleMatch.matches($0.title, title) }
     }
 
     private func load() {

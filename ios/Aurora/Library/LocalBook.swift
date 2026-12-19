@@ -1,6 +1,6 @@
 import Foundation
 
-/// A book file the reader imported onto this device. The file never leaves the device;
+/// A book, comic or audiobook file the reader imported onto this device. The file never leaves the device;
 /// only the link to an Aurora shelf entry and reading positions are synced.
 struct LocalBook: Codable, Identifiable, Hashable {
     let id: UUID
@@ -49,6 +49,12 @@ struct LocalBook: Codable, Identifiable, Hashable {
     var comic: LocalComic?
 
     var isComic: Bool { comic != nil }
+
+    /// Set for audiobooks (M4B, M4A or MP3 files kept in their own folder, named by
+    /// `fileName`), played by the audiobook player. Nil for EPUBs and comics.
+    var audio: LocalAudio?
+
+    var isAudio: Bool { audio != nil }
 
     var authorLine: String {
         authors.isEmpty ? "Unknown author" : authors.joined(separator: ", ")

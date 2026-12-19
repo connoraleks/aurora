@@ -46,6 +46,19 @@ the website and syncs your reading position to your Aurora shelf.
   the book or leave the app, and only ever forwards: flicking back to the contents never
   moves your shelf or spoiler gate back. If you're offline it tries again on the next move.
 
+- **Audiobooks:** import a DRM-free M4B, M4A or MP3 (or pick the folder that holds a book's
+  MP3 parts) and listen in the app: chapters from the file, speed, a sleep timer with a
+  fade, 15 and 30 second skips, lock screen and headphone controls, and playing on behind
+  the app with a bar above the tabs. The files are copied into the app and never leave the
+  phone. Listening logs itself to `progress_events` as an in-app audiobook listen with the
+  time, under the same forward-only rules as reading; a jump far from your place doesn't
+  move your progress until you've listened there for half a minute, and "Set my place here"
+  moves it on purpose.
+- **Read and listen to the same book:** link an EPUB and an audiobook to one book and each
+  opens where the other stopped, offering the way back. The audiobook's chapter marks are
+  matched to the book's text chapters by name (`AudioPlace`), so the place carries over by
+  chapter, not just by time; without matching chapters it goes by time.
+
 DRM-locked books (Kindle, Apple Books, Audible) can't be opened; log those on the website.
 
 ## Run it
@@ -102,6 +115,7 @@ steps for a build uploaded from Xcode's Organizer. It needs an App Store Connect
 | `Aurora/Library` | On-device library, importing, linking a file to an Aurora book |
 | `Packages/ReaderKit` | The EPUB engine: zip/OPF/nav parsing, font de-obfuscation, CSS cascade, canonical text and positions, typesetting (Publisher/Aurora), TextKit pagination. No UI |
 | `Aurora/Reader` | `BookSession` (cached chapters and layouts), the paged controller and page views, reader UI and settings, progress syncing |
+| `Aurora/Audio` | The audiobook player: importing audio files, the app-wide `AudiobookPlayer` (AVPlayer, lock screen, sleep timer, saving and logging the place), its screen and the bar above the tabs |
 | `Aurora/Services` | `AuroraAPI` (Supabase queries under RLS), reading stats |
 | `Aurora/Domain` | Pure logic with unit tests: ISBN parsing, title matching, sync policy, reading pace, sessions |
 | `Aurora/Design` | Paper/Night colour tokens mirrored from the web app |
