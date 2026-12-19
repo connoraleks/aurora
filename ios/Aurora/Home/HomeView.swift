@@ -936,7 +936,7 @@ struct GettingStartedCard: View {
                 step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .shelf }
                 if !hasBook, let onImport {
                     Button(action: onImport) {
-                        Label("Or bring your library from Goodreads, StoryGraph or Hardcover", systemImage: "square.and.arrow.down")
+                        Label("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible", systemImage: "square.and.arrow.down")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(Theme.accent)
                     }

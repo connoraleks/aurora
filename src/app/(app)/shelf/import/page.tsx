@@ -25,7 +25,7 @@ export default async function ImportPage() {
       <PageHeader
         back={{ href: "/shelf", label: "Library" }}
         title="Bring your books"
-        description="Bring your reading history from Goodreads, StoryGraph or Hardcover with the export file each one gives you: what you've read, ratings, dates, reviews and shelves."
+        description="Bring your reading history from Goodreads, StoryGraph, Hardcover or Audible with the export file each one gives you: what you've read, ratings, dates, reviews and shelves."
       />
       <div className="flex flex-col gap-6">
         {toCheck.length > 0 && (
@@ -81,7 +81,7 @@ export default async function ImportPage() {
 
         <Card id="import" className="scroll-mt-24">
           <CardHeader>
-            <CardTitle>From Goodreads, StoryGraph or Hardcover</CardTitle>
+            <CardTitle>From Goodreads, StoryGraph, Hardcover or Audible</CardTitle>
           </CardHeader>
           <CardBody>
             <ExportImport />

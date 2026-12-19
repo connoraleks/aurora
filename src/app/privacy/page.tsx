@@ -142,8 +142,10 @@ export default function PrivacyPage() {
             own storage), so those services see your device&rsquo;s IP address, as any website you visit does.
           </li>
           <li>
-            If you import from Goodreads, StoryGraph or Hardcover, the export file you choose is read to add your
-            books and is not stored. We never ask for your password or an API key for those sites.
+            If you import from Goodreads, StoryGraph, Hardcover or Audible, the export file you choose is read to add your
+            books and is not stored. We never ask for your password or an API key for those sites. For an Audible file,
+            a book&rsquo;s Audible ID may be looked up in Audible&rsquo;s public catalog to find its author; nothing about
+            you goes with it.
           </li>
           <li>
             When you open a store from a book&rsquo;s &ldquo;Get a copy&rdquo; card, you leave Book Worms. Some of

@@ -59,6 +59,45 @@ export function parseAudibleCatalog(json: unknown): AudibleCandidate[] {
     }));
 }
 
+export interface AudibleProduct {
+  asin: string;
+  title: string;
+  authors: string[];
+  seriesName: string | null;
+  seriesPosition: number | null;
+  runtimeSeconds: number | null;
+}
+
+const product = z.object({
+  product: z
+    .object({
+      asin: z.string(),
+      title: z.string().nullish(),
+      authors: named,
+      series: z.array(z.object({ title: z.string().nullish(), sequence: z.string().nullish() }).loose()).nullish(),
+      runtime_length_min: z.number().nullish(),
+    })
+    .loose(),
+});
+
+/** One title from Audible's public catalog (GET /1.0/catalog/products/{asin}). */
+export function parseAudibleProduct(json: unknown): AudibleProduct | null {
+  const parsed = product.safeParse(json);
+  if (!parsed.success) return null;
+  const p = parsed.data.product;
+  if (!ASIN.test(p.asin) || !p.title) return null;
+  const series = p.series?.find((s) => s.title);
+  const position = Number.parseFloat(series?.sequence ?? "");
+  return {
+    asin: p.asin,
+    title: p.title.slice(0, 500),
+    authors: (p.authors ?? []).map((a) => a.name.trim().slice(0, 200)).filter(Boolean).slice(0, 10),
+    seriesName: series?.title?.slice(0, 300) ?? null,
+    seriesPosition: Number.isFinite(position) && position >= 0 && position < 10000 ? position : null,
+    runtimeSeconds: p.runtime_length_min && p.runtime_length_min > 0 ? Math.round(p.runtime_length_min * 60) : null,
+  };
+}
+
 const audnexus = z.object({
   asin: z.string(),
   runtimeLengthSec: z.number().positive(),

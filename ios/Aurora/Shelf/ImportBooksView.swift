@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Bring a reading history in from the export file Goodreads, StoryGraph or Hardcover gives.
+/// Bring a reading history in from the export file Goodreads, StoryGraph, Hardcover or Amazon (Audible) gives.
 /// Same engine as the website's Import page: the website reads and matches; this is the screen.
 struct ImportBooksView: View {
     let api: AuroraAPI
@@ -58,7 +58,7 @@ struct ImportBooksView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
             .task { await loadOverview() }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.commaSeparatedText, .plainText, .text, .data]) { result in
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.commaSeparatedText, .plainText, .text, .zip, .data]) { result in
                 if case .success(let url) = result { read(url) }
             }
             .confirmationDialog(
@@ -100,6 +100,12 @@ struct ImportBooksView: View {
                 "Tap CSV Export, then Generate Export.",
                 "When the export is ready, download the file to Files, then choose it here.",
             ]
+        case .audible:
+            [
+                "Open Amazon's Request your data page, signed in to the Amazon account you use for Audible.",
+                "Pick Audible, tap Submit Request, then confirm with the link Amazon emails you.",
+                "Amazon sends your Audible data, usually within a day or two. Save the file it sends (Audible.zip, or File_000) to Files and choose it here. No need to unzip it.",
+            ]
         }
     }
 
@@ -108,6 +114,7 @@ struct ImportBooksView: View {
         case .goodreads: "Goodreads only exports from its website. In Safari, use Request Desktop Website if the link is missing."
         case .storygraph: "The file has your ratings, reviews, tags, moods and every date you read."
         case .hardcover: "The file has your ratings, reviews, lists and every date you read. We never ask for your Hardcover password or API key."
+        case .audible: "Finished books come in as read with the day you finished, books you listened to lately as reading, and the rest as want to read. Everything also goes on an \"Audible library\" shelf. We never ask for your Amazon password."
         }
     }
 
@@ -116,26 +123,27 @@ struct ImportBooksView: View {
         case .goodreads: URL(string: "https://www.goodreads.com/review/import")!
         case .storygraph: URL(string: "https://app.thestorygraph.com")!
         case .hardcover: URL(string: "https://hardcover.app/account/exports")!
+        case .audible: URL(string: "https://www.amazon.com/hz/privacy-central/data-requests/preview.html")!
         }
     }
 
     private var exportFile: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Overline("From Goodreads, StoryGraph or Hardcover", color: Theme.accent)
+            Overline("From Goodreads, StoryGraph, Hardcover or Audible", color: Theme.accent)
             switch stage {
             case .pick:
-                Picker("Where your books are now", selection: $from) {
-                    ForEach(ImportSource.allCases) { source in
-                        Text(source.label).tag(source)
-                    }
+                // Four names side by side where they fit (iPad, the open Duo); otherwise two rows
+                // of buttons, so every source stays in sight (a menu would hide Audible).
+                ViewThatFits(in: .horizontal) {
+                    sourcePicker.pickerStyle(.segmented)
+                    sourceGrid
                 }
-                .pickerStyle(.segmented)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(Self.steps(from).enumerated()), id: \.offset) { index, text in
                         step(index + 1, text)
                     }
                 }
-                Link("Open \(from.label)", destination: Self.exportPage(from))
+                Link(from == .audible ? "Open Request your data" : "Open \(from.label)", destination: Self.exportPage(from))
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.accent)
                 Text(Self.note(from))
@@ -173,6 +181,26 @@ struct ImportBooksView: View {
         .glassPanel()
     }
 
+    private var sourceGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            ForEach(ImportSource.allCases) { source in
+                Button(source.label) { from = source }
+                    .buttonStyle(PillButtonStyle(kind: from == source ? .primary : .secondary, fullWidth: true))
+                    .accessibilityAddTraits(from == source ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Where your books are now")
+    }
+
+    private var sourcePicker: some View {
+        Picker("Where your books are now", selection: $from) {
+            ForEach(ImportSource.allCases) { source in
+                Text(source.label).tag(source)
+            }
+        }
+    }
+
     private func ready(_ export: ParsedExport, fileName: String) -> some View {
         let s = export.summary
         let count = export.rowCount(wantToRead: includeWantToRead)
@@ -190,7 +218,12 @@ struct ImportBooksView: View {
                 if export.skipped > 0 { summaryLine(export.skipped, export.skipped == 1 ? "row with nothing to import (skipped)" : "rows with nothing to import (skipped)") }
             }
             if s.wantToRead > 0 {
-                Toggle("Import my want-to-read list (\(s.wantToRead))", isOn: $includeWantToRead)
+                Toggle(
+                    export.source == .audible
+                        ? "Import books I haven't started (\(s.wantToRead))"
+                        : "Import my want-to-read list (\(s.wantToRead))",
+                    isOn: $includeWantToRead
+                )
             }
             if s.reviews > 0 {
                 Toggle("Import my reviews (\(s.reviews))", isOn: $includeReviews)
@@ -319,11 +352,9 @@ struct ImportBooksView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
+                // Sent as it is: the website reads CSVs and Amazon's Audible zip alike.
                 let data = try Data(contentsOf: url)
-                guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-                    throw SocialError.message(AuroraAPI.unreadableExport)
-                }
-                let export = try await api.parseExport(text)
+                let export = try await api.parseExport(data, fileName: url.lastPathComponent)
                 from = export.source
                 includeWantToRead = true
                 includeReviews = true
