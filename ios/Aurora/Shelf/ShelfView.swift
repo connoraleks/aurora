@@ -793,7 +793,7 @@ private struct LibraryFilterBox: ViewModifier {
             // A box under the title on every device. Left to iOS, iPad and the upright Duo
             // folded it into a magnifier button, which sat beside the app's own Search button.
             content.searchable(text: $text, isPresented: $isPresented,
-                               placement: .navigationBarDrawer(displayMode: .automatic),
+                               placement: .navigationBarDrawer(displayMode: .always),
                                prompt: "Title, author or series")
         } else {
             content

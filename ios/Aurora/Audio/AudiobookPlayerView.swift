@@ -574,14 +574,20 @@ private struct MiniPlayerInset: ViewModifier {
     @Environment(LibraryStore.self) private var library
     @State private var showsPlayer = false
     @State private var keyboardShowing = false
+    @State private var barHeight: CGFloat = 0
     private var player = AudiobookPlayer.shared
 
     init(api: AuroraAPI) {
         self.api = api
     }
 
+    private var showsBar: Bool { player.book != nil && !keyboardShowing }
+
     func body(content: Content) -> some View {
         content
+            // The tab's NavigationStack doesn't pass the bar's inset on to its pages, so their
+            // last row stopped behind the bar. Scroll margins do reach them.
+            .contentMargins(.bottom, showsBar ? barHeight : nil, for: .scrollContent)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Not over the keyboard: a bar there crowds what's being typed.
                 if let book = player.book, !keyboardShowing {
@@ -591,6 +597,7 @@ private struct MiniPlayerInset: ViewModifier {
                         .readableColumn(560)
                         .padding(.horizontal, 12)
                         .padding(.bottom, 6)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
