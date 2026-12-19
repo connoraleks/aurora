@@ -426,7 +426,8 @@ struct PersonView: View {
     private func bookcase(_ page: PersonPage) -> some View {
         let first = page.person.displayName.split(separator: " ").first.map(String.init) ?? page.person.displayName
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeaderRow {
+            // Centered: on the title's baseline the pill sat a little low.
+            SectionHeaderRow(alignment: .center) {
                 PageSectionTitle(text: page.isMe ? "Your bookcase" : "\(first)'s bookcase", theme: space.theme)
             } trailing: {
                 if page.canSeeShelf, !page.shelf.isEmpty {

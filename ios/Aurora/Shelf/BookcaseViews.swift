@@ -946,19 +946,23 @@ struct LibraryOptionsMenu: View {
         Menu {
             ShelvesMenuSection(actions: shelfActions)
             Section {
-                // Submenus (each row shows its current choice), so the menu stays short
-                // enough for a folded Duo: with the six ways to arrange listed here, the
-                // last rows sat below the screen.
-                Picker("Arrange by", selection: by) {
+                // Submenus, so the menu stays short enough for a folded Duo: with the six
+                // ways to arrange listed here, the last rows sat below the screen. Each row
+                // names its current choice, which iOS doesn't add to a submenu by itself.
+                Picker(selection: by) {
                     ForEach(ArrangeBy.allCases) { Text($0.label).tag($0) }
+                } label: {
+                    Text("Arrange by: \(arrangement.by.label)")
                 }
                 .pickerStyle(.menu)
                 Toggle(isOn: $arrangement.stackSeries) {
                     Label("Stack series", systemImage: "square.stack")
                 }
                 if !arrangement.by.orders.isEmpty {
-                    Picker("Order inside", selection: $arrangement.order) {
+                    Picker(selection: $arrangement.order) {
                         ForEach(arrangement.by.orders) { Text($0.label).tag($0) }
+                    } label: {
+                        Text("Order inside: \(arrangement.order.label)")
                     }
                     .pickerStyle(.menu)
                 }
