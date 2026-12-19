@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Chevron } from "@/components/arrange-menu";
 import { SharePictureButton } from "@/components/share-picture";
 import { shareCardFileName } from "@/domain/share-card";
 import { notFound } from "next/navigation";
@@ -169,9 +170,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                   label={
                     <>
                       Choose a book
-                      <span aria-hidden className="text-ink-faint">
-                        ▾
-                      </span>
+                      <Chevron />
                     </>
                   }
                 >
@@ -223,7 +222,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                           <input type="hidden" name="clubId" value={club.id} />
                           <input type="hidden" name="clubBookId" value={current.id} />
                           <input type="hidden" name="status" value="finished" />
-                          <Button type="submit" size="sm" variant="ghost">
+                          <Button type="submit" size="sm" variant="secondary">
                             Mark finished
                           </Button>
                         </form>
@@ -234,7 +233,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
 
                 <SharePictureButton
                   label="Share as picture"
-                  variant="ghost"
+                  variant="secondary"
                   request={{
                     endpoint: "/api/v1/share-card",
                     payload: { kind: "club_pick", clubBookId: current.id },
@@ -528,7 +527,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           </div>
         )}
         {isAdmin && (
-        <ButtonLink href={`/clubs/${club.id}/reports`} variant="ghost" size="sm" className="self-start">
+        <ButtonLink href={`/clubs/${club.id}/reports`} variant="secondary" size="sm" className="self-start">
           Reports{openReports ? ` (${openReports})` : ""}
         </ButtonLink>
         )}

@@ -41,7 +41,7 @@ export function BringWishlistForm({
             </option>
           ))}
         </select>
-        <Button type="submit" size="sm" variant={current ? "secondary" : "primary"}>
+        <Button type="submit" size="sm" variant={current ? "secondary" : "primary"} className="self-start sm:self-auto">
           {current ? "Switch list" : "Bring my wishlist"}
         </Button>
       </div>

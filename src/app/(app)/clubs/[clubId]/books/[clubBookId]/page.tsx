@@ -99,7 +99,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
                       ? "You've finished, so everything is visible."
                       : "Spoiler shield is off: you see everything."}
                 </span>
-                <ButtonLink href={`/books/${book.id}#log`} size="sm" variant="secondary">
+                <ButtonLink href={`/books/${book.id}#log`} size="sm" variant="secondary" className="shrink-0 whitespace-nowrap">
                   Log progress
                 </ButtonLink>
               </div>

@@ -184,7 +184,7 @@ export function QuoteForm({ book, quote, onDone }: { book: QuoteBook; quote?: Ed
       <Input name="note" defaultValue={quote?.note ?? ""} maxLength={NOTE_MAX} placeholder="Add a note (optional)" aria-label="Your note" />
 
       <label className="flex items-center gap-2 text-sm text-ink">
-        <input type="checkbox" name="onlyMe" checked={onlyMe} onChange={(e) => setOnlyMe(e.target.checked)} className="size-4 accent-accent" />
+        <input type="checkbox" name="onlyMe" checked={onlyMe} onChange={(e) => setOnlyMe(e.target.checked)} className="size-5 shrink-0 accent-accent" />
         Only me
         <span className="text-xs text-ink-faint">{onlyMe ? "Nobody else sees this quote." : "People who can see your library see it."}</span>
       </label>

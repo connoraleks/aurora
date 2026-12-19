@@ -63,7 +63,7 @@ function FriendPicker({ friends, chosen, onChange, max }: { friends: NotePerson[
                     else next.delete(f.id);
                     onChange(next);
                   }}
-                  className="size-4"
+                  className="size-5 shrink-0 accent-accent"
                 />
                 <Avatar name={f.display_name} src={f.avatar_url} size="sm" />
                 <span className="min-w-0 flex-1 truncate text-sm text-ink">{f.display_name}</span>
