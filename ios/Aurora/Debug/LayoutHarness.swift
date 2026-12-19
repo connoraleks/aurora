@@ -161,6 +161,8 @@ struct LayoutHarnessView: View {
         } else if mode == "welcome" {
             WelcomeView(api: LayoutHarness.api) {}
                 .environment(AuthModel(client: LayoutHarness.api.client))
+                // The invite card and Paste row read DeepLinks (RootView passes it in the app).
+                .environment(DeepLinks())
                 .task {
                     // Puts the keyboard away so the choices show, then plays any script
                     // (`-showcaseScript welcome-friend` picks "A friend").
