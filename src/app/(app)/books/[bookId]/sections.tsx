@@ -31,6 +31,7 @@ import { getBookQuotes } from "@/lib/quotes";
 import { deleteProgressEventAction } from "../actions";
 import { ReadersFold } from "@/components/what-readers-say";
 import { Suspense } from "react";
+import { minutesText } from "@/domain/reading-timer";
 import { Description } from "./description";
 import { FoldArrow, MORE_ICON, MoreRow } from "./more-list";
 
@@ -384,6 +385,7 @@ function LogRow({ event, previous, bookId }: { event: ProgressEventRow; previous
     pagesDelta(event.page, previous?.page ?? null),
     event.page != null || event.position_seconds != null ? `${Math.floor(event.percent)}%` : null,
     event.chapter_label,
+    event.minutes ? minutesText(event.minutes) : null,
   ].filter(Boolean);
   return (
     <li className="flex items-start justify-between gap-3 py-2.5">

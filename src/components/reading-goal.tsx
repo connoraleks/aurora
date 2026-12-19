@@ -64,7 +64,7 @@ const selectClass =
 const UNIT_HINT: Record<GoalUnit, string | null> = {
   books: null,
   pages: "Pages you read, plus listening counted as the pages you heard.",
-  hours: "Hours you listen to audiobooks.",
+  hours: "Hours you read with the timer or listen to audiobooks.",
 };
 
 /** "[12] [books v] in 2027 [Set goal]": the year's goal in books, pages or hours. */

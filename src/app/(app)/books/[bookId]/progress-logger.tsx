@@ -7,6 +7,7 @@ import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
 import { readPlayerText } from "@/domain/player-screenshot";
 import { formatDuration, toClock, type ProgressMode, type ReadingFormat } from "@/domain/progress";
+import { TIMER_WORDS } from "@/domain/reading-timer";
 import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
@@ -93,7 +94,13 @@ export function ProgressLogger({
   bookAudioSeconds = null,
   lastPage = null,
   searchHint = "",
+  timing = false,
+  timedMinutes = null,
 }: {
+  /** The reading timer is timing this book: saving the log ends it. */
+  timing?: boolean;
+  /** The timer's time when the page loaded, in minutes (null under half a minute). */
+  timedMinutes?: number | null;
   shelf: ShelfEntry;
   bookPageCount: number | null;
   /** The reader's "log progress in" setting. */
@@ -404,6 +411,29 @@ export function ProgressLogger({
               : "Logs the start of the chapter."}
           </p>
         </div>
+      )}
+
+      {timing ? (
+        <div className="flex flex-col gap-1">
+          <input type="hidden" name="stopTimer" value="1" />
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            <label htmlFor="minutes">{TIMER_WORDS.timeRead}</label>
+            <Input id="minutes" name="minutes" inputMode="numeric" className="w-24!" defaultValue={timedMinutes ?? ""} placeholder="25" />
+            <span>minutes, from your timer</span>
+          </div>
+          <p className="text-xs text-ink-faint">Saving ends the timer. Change the time if you stepped away.</p>
+        </div>
+      ) : (
+        <details>
+          <summary className="cursor-pointer text-sm text-ink-muted">Add time read</summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            <label htmlFor="minutes" className="sr-only">
+              {TIMER_WORDS.timeRead}
+            </label>
+            <Input id="minutes" name="minutes" inputMode="numeric" className="w-24!" placeholder="25" />
+            <span>minutes. Counts toward a minutes goal and your hours.</span>
+          </div>
+        </details>
       )}
 
       <details>

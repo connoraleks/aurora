@@ -65,6 +65,9 @@ import { CatchUpForm } from "./comic-panel";
 import { Popover } from "@/components/ui/popover";
 import { GetACopyCard } from "./get-a-copy";
 import { ProgressLogger } from "./progress-logger";
+import { StartTimerButton } from "./start-timer";
+import { getMyReadingTimer } from "@/lib/reading-timer";
+import { timerElapsedSeconds, timerMinutes } from "@/domain/reading-timer";
 import { MORE_ICON, MoreControlRow, MoreList, MoreRow, MoreRowLoading } from "./more-list";
 import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, QuotesRow, ReadingLogRow, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
@@ -106,7 +109,7 @@ async function FriendsCard({ bookId, viewerId, filterProfanity }: { bookId: stri
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
   const { was, rate } = await searchParams;
-  const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment] = await Promise.all([
+  const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment, timer] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
     getMyProfile(),
@@ -117,6 +120,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     createClient().then(loadMyTags),
     // What plays when you finish a book (the stamp while the setting isn't deployed yet).
     loadMyFinishMoment(),
+    // The reading timer (the layout reads the same row once per request).
+    getMyReadingTimer(),
   ]);
   if (!page) notFound();
   const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic, collects } = page;
@@ -167,6 +172,10 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const copyFirst = !shelf || shelf.status === "want_to_read";
   const tagsHere = shelf ? (myTags.byEntry[shelf.id] ?? []) : [];
   const onShelves = shelf ? collections.filter((c) => c.entryIds.includes(shelf.id)).map((c) => c.name) : [];
+  // Timing this book: the log form fills in the time read, and saving it ends the timer.
+  const timingThis = !!shelf && timer?.userBookId === shelf.id;
+  // eslint-disable-next-line react-hooks/purity -- the time read when the page loads, once per request.
+  const timedMinutes = timingThis && timer ? timerMinutes(timerElapsedSeconds(timer, Date.now())) : null;
 
   return (
     <>
@@ -243,8 +252,11 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               lastEvent={events[0] ?? null}
               audioSeconds={audioSeconds}
               reviewOpen={rate != null}
+              timer={timingThis ? "this" : timer ? "other" : "none"}
             >
               <ProgressLogger
+                timing={timingThis}
+                timedMinutes={timedMinutes}
                 shelf={shelf}
                 bookPageCount={book.page_count}
                 progressUnit={settings.progress_unit}
@@ -492,8 +504,11 @@ function StateCard({
   lastEvent,
   audioSeconds,
   reviewOpen,
+  timer,
   children,
 }: {
+  /** Whether the reading timer is timing this book, another one, or nothing. */
+  timer: "this" | "other" | "none";
   shelf: ShelfEntry;
   book: BookRow;
   comic: BookComic | null;
@@ -613,13 +628,16 @@ function StateCard({
         button={!done}
         actions={
           status === "reading" ? (
-            <form action={updateShelfAction}>
-              {ids}
-              <input type="hidden" name="status" value="finished" />
-              <Button type="submit" variant="secondary">
-                {comic?.kind === "issue" ? "I read it" : "I finished it"}
-              </Button>
-            </form>
+            <>
+              {timer !== "this" && comic?.kind !== "issue" && <StartTimerButton shelfId={shelf.id} replacing={timer === "other"} />}
+              <form action={updateShelfAction}>
+                {ids}
+                <input type="hidden" name="status" value="finished" />
+                <Button type="submit" variant="secondary">
+                  {comic?.kind === "issue" ? "I read it" : "I finished it"}
+                </Button>
+              </form>
+            </>
           ) : status === "want_to_read" ? (
             <form action={updateShelfAction} className="order-first">
               {ids}

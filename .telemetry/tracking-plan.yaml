@@ -166,7 +166,7 @@ events:
         required: true
       - name: Progress.via
         type: string
-        enum: [home, book page, club, screenshot, shortcut, other]
+        enum: [home, book page, club, screenshot, shortcut, timer, other]
         required: true
       - name: Progress.finished
         type: boolean

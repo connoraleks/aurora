@@ -20,16 +20,20 @@ import { ThemeWash, themeClasses, themeStyle } from "@/components/profile-space"
 import { washStops } from "@/domain/app-theme";
 import { getMyAppTheme } from "@/lib/profile-space";
 import { cn } from "@/lib/cn";
+import { ReadingTimerBar } from "@/components/reading-timer-bar";
+import { getMyReadingTimer } from "@/lib/reading-timer";
 import { NavLinks } from "./nav-links";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // In parallel: these were two back-to-back trips to the database on every page.
-  const [profile, settings, badges, notify, appTheme] = await Promise.all([
+  const [profile, settings, badges, notify, appTheme, timer] = await Promise.all([
     getMyProfile(),
     getMySettings(),
     getNotificationBadges(),
     getNotifySettings(),
     getMyAppTheme(),
+    // The reading timer's bar, on every page while one runs (one small row, read in parallel).
+    getMyReadingTimer(),
   ]);
   if (!profile) redirect("/sign-in");
   if (!profile.onboarded_at) redirect("/welcome");
@@ -80,6 +84,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32 sm:pt-10 sm:pb-16">
         {/* Android phones only: there is no Android app, so offer the home screen icon. */}
         <InstallAppHint />
+        {timer && <ReadingTimerBar timer={timer} />}
         {children}
       </main>
 

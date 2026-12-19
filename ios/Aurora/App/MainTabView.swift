@@ -26,6 +26,7 @@ struct MainTabView: View {
     private var reviewPrompt = ReviewPrompt.shared
     /// Your profile photo for the You tab, in place of the person icon.
     private var tabAvatar = TabAvatar.shared
+    private var readingTimer = ReadingTimerStore.shared
 
     /// Four tabs, the same as the website's nav (src/domain/nav.ts): Home, Library, Social
     /// (clubs and friends behind one switch) and You (your profile and account). Stats is a
@@ -82,6 +83,15 @@ struct MainTabView: View {
         }
         .environment(shelf)
         .environment(notifications)
+        // Stop on the reading timer (bar or Lock Screen): the book's log form with the time read.
+        .sheet(item: Binding(get: { readingTimer.logging }, set: { readingTimer.logging = $0 })) { logging in
+            ReadingTimerLogSheet(api: api, logging: logging)
+                .environment(shelf)
+        }
+        // The reading timer lives on the account: read it now and whenever the app comes back.
+        .task { await readingTimer.attach(api: api) }
+        // Signed out: no timer, and none left on the Lock Screen.
+        .onDisappear { readingTimer.reset() }
         // Notifications: the list and badges, this phone's push token, taps on a push.
         // Three tasks that run side by side: the badges used to wait for push setup (iOS's
         // notification settings, then a time-zone save) and the profanity setting, and on
@@ -136,6 +146,8 @@ struct MainTabView: View {
                 Task {
                     // Logs made from a widget while the app couldn't save them.
                     await WidgetActions.flush()
+                    // A timer started, paused or stopped on the website (or the Lock Screen).
+                    await readingTimer.refresh()
                     await shelf.load()
                 }
                 Task { await notifications.refresh() }

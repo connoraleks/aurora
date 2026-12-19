@@ -55,13 +55,12 @@ async function seedReader(user: string, seed: number) {
         else if (r < 0.85) percent = 100;
         else if (r < 0.9) percent = Math.round(rand() * 5000) / 100;
         clock += Math.floor(rand() * 20 * 3_600_000) + 60_000;
-        await q("insert into public.progress_events (user_book_id, format, percent, source, created_at) values ($1, $2, $3, $4, $5)", [
-          entryId,
-          format,
-          percent,
-          sources[Math.floor(rand() * sources.length)],
-          new Date(clock).toISOString(),
-        ]);
+        // Some sittings were timed (the reading timer, or a typed time).
+        const minutes = rand() < 0.3 ? 1 + Math.floor(rand() * 120) : null;
+        await q(
+          "insert into public.progress_events (user_book_id, format, percent, source, created_at, minutes) values ($1, $2, $3, $4, $5, $6)",
+          [entryId, format, percent, sources[Math.floor(rand() * sources.length)], new Date(clock).toISOString(), minutes],
+        );
       }
     });
   }
@@ -69,12 +68,19 @@ async function seedReader(user: string, seed: number) {
 
 async function compare(user: string, timeZone: string) {
   return db.as(user, async (q) => {
-    const sqlRows = await q<{ day: Date | string; pages: number; seconds: number; listened_pages: number; percent: number }>(
-      "select to_char(day, 'YYYY-MM-DD') as day, pages, seconds, listened_pages, percent from public.reading_days($1)",
+    const sqlRows = await q<{ day: Date | string; pages: number; seconds: number; listened_pages: number; percent: number; minutes: number }>(
+      "select to_char(day, 'YYYY-MM-DD') as day, pages, seconds, listened_pages, percent, minutes from public.reading_days($1)",
       [timeZone],
     );
-    const events = await q<{ user_book_id: string; format: StatEvent["format"]; percent: string; source: StatEvent["source"]; created_at: Date }>(
-      "select user_book_id, format, percent, source, created_at from public.progress_events where user_id = auth.uid() order by created_at, id",
+    const events = await q<{
+      user_book_id: string;
+      format: StatEvent["format"];
+      percent: string;
+      source: StatEvent["source"];
+      created_at: Date;
+      minutes: number | null;
+    }>(
+      "select user_book_id, format, percent, source, created_at, minutes from public.progress_events where user_id = auth.uid() order by created_at, id",
     );
     const copies = await q<{ id: string; pages: number | null; seconds: number | null }>(
       `select ub.id, coalesce(ub.total_pages, b.page_count) as pages, ub.total_seconds as seconds
@@ -87,6 +93,7 @@ async function compare(user: string, timeZone: string) {
         percent: Number(e.percent),
         source: e.source,
         createdAt: e.created_at.toISOString(),
+        minutes: e.minutes,
       })),
       new Map<string, StatCopy>(copies.map((c) => [c.id, { pages: c.pages, seconds: c.seconds }])),
       timeZone,
@@ -111,6 +118,7 @@ describe("reading_days", () => {
         expect(Math.abs(row.seconds - day.seconds), `${tz} ${day.date} seconds`).toBeLessThanOrEqual(1);
         expect(Math.abs(row.listened_pages - day.listenedPages), `${tz} ${day.date} listened pages`).toBeLessThanOrEqual(1);
         expect(Math.abs(row.percent - day.percent), `${tz} ${day.date} percent`).toBeLessThanOrEqual(0.011);
+        expect(Math.abs(row.minutes - (day.minutes ?? 0)), `${tz} ${day.date} minutes`).toBeLessThanOrEqual(1);
       });
     }
   });

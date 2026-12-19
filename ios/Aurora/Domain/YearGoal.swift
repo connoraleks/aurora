@@ -52,7 +52,7 @@ enum GoalUnit: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .books: "Counts books marked finished this year."
         case .pages: "Counts pages you read, plus listening counted as the pages you heard."
-        case .hours: "Counts hours you listen to audiobooks."
+        case .hours: "Counts hours you read with the timer or listen to audiobooks."
         }
     }
 

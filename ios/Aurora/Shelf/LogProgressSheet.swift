@@ -9,6 +9,8 @@ struct LogProgressSheet: View {
     let entry: ShelfEntry
     /// Where the sheet was opened from, for usage stats.
     let via: UsageStats.ProgressVia
+    /// The reading timer is timing this book: its time is filled in and saving ends it.
+    var timing = false
     var onSaved: () async -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -61,6 +63,8 @@ struct LogProgressSheet: View {
     @State private var chapterTimeIsLeft = false
     @State private var chapterLengthText = ""
     @State private var noteText = ""
+    /// Time read in this sitting, in minutes (the timer's, or typed). Optional.
+    @State private var minutesText: String
 
     @State private var lists = Chapters.Lists()
     @State private var photo: PhotosPickerItem?
@@ -71,11 +75,13 @@ struct LogProgressSheet: View {
     @State private var isSaving = false
     @State private var error: String?
 
-    init(api: AuroraAPI, entry: ShelfEntry, via: UsageStats.ProgressVia, onSaved: @escaping () async -> Void) {
+    init(api: AuroraAPI, entry: ShelfEntry, via: UsageStats.ProgressVia, timing: Bool = false, timedMinutes: Int? = nil, onSaved: @escaping () async -> Void) {
         self.api = api
         self.entry = entry
         self.via = via
+        self.timing = timing
         self.onSaved = onSaved
+        _minutesText = State(initialValue: timedMinutes.map(String.init) ?? "")
         let format = Format(rawValue: entry.format ?? "") ?? .physical
         _format = State(initialValue: format)
         _mode = State(initialValue: Self.defaultMode(format))
@@ -128,6 +134,21 @@ struct LogProgressSheet: View {
                 if format == .audiobook { screenshotSection }
 
                 inputs
+
+                Section {
+                    HStack {
+                        Text(ReadingTimer.Words.timeRead).foregroundStyle(Theme.ink)
+                        Spacer()
+                        TextField(timing ? "0" : "Optional", text: $minutesText)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 110)
+                            .accessibilityLabel("Time read, in minutes")
+                        Text("min").foregroundStyle(Theme.inkMuted)
+                    }
+                } footer: {
+                    Text(timing ? "From your timer. Saving ends it; change the time if you stepped away." : "Counts toward a minutes goal and your hours.")
+                }
 
                 // No header: the other sections have none, and the placeholder says it's optional.
                 Section {
@@ -427,7 +448,22 @@ struct LogProgressSheet: View {
         return s
     }
 
+    /// The typed time read (nil when empty), or an error message when it isn't a time.
+    private func minutesRead() -> (minutes: Int?, error: String?) {
+        let text = minutesText.trimmingCharacters(in: .whitespaces)
+        if text.isEmpty { return (nil, nil) }
+        guard let minutes = Int(text), (1 ... ReadingTimer.maxMinutes).contains(minutes) else {
+            return (nil, "Enter the time read in minutes, like 25.")
+        }
+        return (minutes, nil)
+    }
+
     private func save() {
+        let (minutes, minutesError) = minutesRead()
+        if let minutesError {
+            error = minutesError
+            return
+        }
         switch compute() {
         case .failure(let message):
             error = message
@@ -440,6 +476,7 @@ struct LogProgressSheet: View {
                         entry: entry, format: format.rawValue, percent: r.percent, page: r.page,
                         positionSeconds: r.positionSeconds, totalPages: r.totalPages, totalSeconds: r.totalSeconds, chapter: r.chapter,
                         note: noteText,
+                        minutes: minutes,
                         mode: mode.usageMode, via: filledFromScreenshot ? .screenshot : via
                     )
                     // Saved: close now; the shelf catches up behind the sheet.
@@ -455,11 +492,16 @@ struct LogProgressSheet: View {
     }
 
     private func finish() {
+        let (minutes, minutesError) = minutesRead()
+        if let minutesError {
+            error = minutesError
+            return
+        }
         isSaving = true
         error = nil
         Task {
             do {
-                try await api.finishToday(entry, via: via)
+                try await api.finishToday(entry, via: via, minutes: minutes)
                 dismiss()
                 await onSaved()
             } catch {

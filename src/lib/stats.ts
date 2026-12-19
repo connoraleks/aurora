@@ -28,7 +28,15 @@ import {
   type YearGoal,
   type YearSummary,
 } from "@/domain/stats";
-import { DEFAULT_DAILY_GOAL, DEFAULT_WEEK_DAYS_GOAL, dailyRings, type Ring } from "@/domain/rings";
+import {
+  DEFAULT_DAILY_GOAL,
+  DEFAULT_DAILY_MINUTES,
+  DEFAULT_WEEK_DAYS_GOAL,
+  dailyRings,
+  isDailyGoalUnit,
+  type DailyGoalUnit,
+  type Ring,
+} from "@/domain/rings";
 
 export interface ReadingStats {
   timeZone: string;
@@ -53,8 +61,12 @@ export interface ReadingStats {
   upcomingGoal: UpcomingGoal | null;
   /** Time left and finish estimate for each book being read, by shelf entry id. */
   estimates: Record<string, FinishEstimate>;
-  /** Daily target in pages (listening counts as the pages heard). */
+  /** Daily target in pages (listening counts as the pages heard). Older iPhone apps edit this one. */
   dailyGoal: number;
+  /** What the Today ring counts: pages (dailyGoal) or minutes (dailyGoalMinutes). */
+  dailyGoalUnit: DailyGoalUnit;
+  /** Daily target in minutes read and listened, used when dailyGoalUnit is "minutes". */
+  dailyGoalMinutes: number;
   /** Reading days a week that close the week ring (1 to 7). */
   weekDaysGoal: number;
   /** Today, this week and streak rings. */
@@ -135,11 +147,19 @@ function toStatEvents(rows: EventRow[]): StatEvent[] {
 async function loadDays(supabase: SupabaseClient, timeZone: string): Promise<Map<string, DayActivity> | null> {
   const { data, error } = await supabase.rpc("reading_days", { p_tz: timeZone });
   if (error || !Array.isArray(data)) return null;
-  const rows = data as { day: string; pages: number; seconds: number; listened_pages?: number; percent: number }[];
+  const rows = data as { day: string; pages: number; seconds: number; listened_pages?: number; percent: number; minutes?: number }[];
   return new Map(
     rows.map((r) => [
       r.day,
-      { date: r.day, pages: r.pages, seconds: r.seconds, listenedPages: r.listened_pages ?? 0, percent: Number(r.percent) },
+      {
+        date: r.day,
+        pages: r.pages,
+        seconds: r.seconds,
+        listenedPages: r.listened_pages ?? 0,
+        percent: Number(r.percent),
+        // Before the timer migration: listening time is all the time there is.
+        minutes: r.minutes ?? Math.round(r.seconds / 60),
+      },
     ]),
   );
 }
@@ -163,18 +183,36 @@ export async function loadDayMap(supabase: SupabaseClient, userId: string, timeZ
   return dailyActivity(toStatEvents(rows), copies, timeZone);
 }
 
+type RingGoals = { dailyGoal: number; weekDaysGoal: number; dailyGoalUnit: DailyGoalUnit; dailyGoalMinutes: number };
+
 /**
- * The reader's daily page target and reading days a week. Before the own-goals migration is
- * deployed the week column doesn't exist: the daily target is read alone.
+ * The reader's daily target (pages or minutes) and reading days a week. Before the timer and
+ * own-goals migrations are deployed their columns don't exist: what is there is read alone.
  */
-async function loadRingGoals(supabase: SupabaseClient, userId: string): Promise<{ dailyGoal: number; weekDaysGoal: number }> {
-  const res = await supabase.from("user_settings").select("daily_goal_pages, week_days_goal").eq("user_id", userId).maybeSingle();
+export async function loadRingGoals(supabase: SupabaseClient, userId: string): Promise<RingGoals> {
+  const base = { dailyGoalUnit: "pages" as DailyGoalUnit, dailyGoalMinutes: DEFAULT_DAILY_MINUTES };
+  const res = await supabase
+    .from("user_settings")
+    .select("daily_goal_pages, week_days_goal, daily_goal_unit, daily_goal_minutes")
+    .eq("user_id", userId)
+    .maybeSingle();
   if (!res.error) {
-    const row = res.data as { daily_goal_pages: number; week_days_goal: number } | null;
-    return { dailyGoal: row?.daily_goal_pages ?? DEFAULT_DAILY_GOAL, weekDaysGoal: row?.week_days_goal ?? DEFAULT_WEEK_DAYS_GOAL };
+    const row = res.data as { daily_goal_pages: number; week_days_goal: number; daily_goal_unit: string; daily_goal_minutes: number } | null;
+    return {
+      dailyGoal: row?.daily_goal_pages ?? DEFAULT_DAILY_GOAL,
+      weekDaysGoal: row?.week_days_goal ?? DEFAULT_WEEK_DAYS_GOAL,
+      dailyGoalUnit: isDailyGoalUnit(row?.daily_goal_unit) ? row.daily_goal_unit : "pages",
+      dailyGoalMinutes: row?.daily_goal_minutes ?? DEFAULT_DAILY_MINUTES,
+    };
+  }
+  const mid = await supabase.from("user_settings").select("daily_goal_pages, week_days_goal").eq("user_id", userId).maybeSingle();
+  if (!mid.error) {
+    const row = mid.data as { daily_goal_pages: number; week_days_goal: number } | null;
+    return { ...base, dailyGoal: row?.daily_goal_pages ?? DEFAULT_DAILY_GOAL, weekDaysGoal: row?.week_days_goal ?? DEFAULT_WEEK_DAYS_GOAL };
   }
   const old = await supabase.from("user_settings").select("daily_goal_pages").eq("user_id", userId).maybeSingle();
   return {
+    ...base,
     dailyGoal: (old.data as { daily_goal_pages: number } | null)?.daily_goal_pages ?? DEFAULT_DAILY_GOAL,
     weekDaysGoal: DEFAULT_WEEK_DAYS_GOAL,
   };
@@ -210,7 +248,7 @@ export async function loadReadingStats(
     loadDays(supabase, timeZone),
     loadEvents(supabase, userId, true).then(toStatEvents),
   ]);
-  const { dailyGoal, weekDaysGoal } = ringGoals;
+  const { dailyGoal, weekDaysGoal, dailyGoalUnit, dailyGoalMinutes } = ringGoals;
   if (shelfRes.error) throw shelfRes.error;
 
   type ShelfRow = {
@@ -252,7 +290,7 @@ export async function loadReadingStats(
   const streakInfo = streaks(days.keys(), today);
   const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(today, i - 6);
-    return days.get(date) ?? { date, pages: 0, seconds: 0, listenedPages: 0, percent: 0 };
+    return days.get(date) ?? { date, pages: 0, seconds: 0, listenedPages: 0, percent: 0, minutes: 0 };
   });
 
   return {
@@ -262,8 +300,17 @@ export async function loadReadingStats(
     thisWeek: totalsBetween(days, monday, today),
     lastSevenDays,
     dailyGoal,
+    dailyGoalUnit,
+    dailyGoalMinutes,
     weekDaysGoal,
-    rings: dailyRings(lastSevenDays, today, streakInfo, dailyGoal, weekDaysGoal),
+    rings: dailyRings(
+      lastSevenDays,
+      today,
+      streakInfo,
+      dailyGoalUnit === "minutes" ? dailyGoalMinutes : dailyGoal,
+      weekDaysGoal,
+      dailyGoalUnit,
+    ),
     year: yearStats,
     heatmap: heatmap(days, today),
     allTime: {
