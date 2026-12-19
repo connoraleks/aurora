@@ -39,7 +39,7 @@ export default async function LeaguePage({ searchParams }: PageProps<"/friends/l
   return (
     <>
       <PageHeader
-        eyebrow="Friends"
+        back={{ href: "/friends", label: "Friends" }}
         title="League and duels"
         description="Friendly competition, scored in pages read, so paper, ebooks and audiobooks all count the same."
       />

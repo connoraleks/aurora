@@ -724,6 +724,8 @@ enum ShowcaseFixtures {
             // `goal` is the books goal alone, as servers from before goals had units send it.
             "goal": Showcase.goalUnit == .books ? yearGoal as Any : NSNull(),
             "yearGoal": yearGoal,
+            // As the server sends it: next year's goal on offer in December, none set yet.
+            "upcomingGoal": UpcomingGoal.year(on: day(0)).map { ["year": $0, "goal": NSNull()] as [String: Any] } as Any? ?? NSNull(),
             "weekDaysGoal": 5,
             "estimates": [
                 s(eLantern): ["remaining": "4 h 10 min", "percentPerDay": 4.2, "daysLeft": 14, "finishDate": day(14)],

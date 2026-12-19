@@ -21,6 +21,7 @@ import {
   searchPeople,
 } from "@/lib/data";
 import { blockAction, respondFriendAction, sendFriendRequestAction } from "../actions";
+import { BackLink } from "@/components/ui/back-link";
 
 export const metadata: Metadata = { title: "Your friends" };
 
@@ -78,9 +79,7 @@ export default async function FriendsPeoplePage({ searchParams }: PageProps<"/fr
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Link href="/friends" className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
-          ← Friends
-        </Link>
+        <BackLink href="/friends" label="Friends" />
         <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Your friends</h1>
         <p className="text-sm text-ink-muted">Friends see your library and progress, even outside a club.</p>
       </div>

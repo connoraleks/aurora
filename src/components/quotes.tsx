@@ -11,13 +11,15 @@ import {
   type PostQuoteState,
   type QuoteFormState,
 } from "@/app/(app)/books/quote-actions";
-import { ReportButton } from "@/components/report-button";
+import { ReportForm } from "@/components/report-button";
 import { SharePicturePanel } from "@/components/share-picture";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
+import { MoreMenu, MoreMenuDivider, MoreMenuItem, MoreMenuSubmit } from "@/components/ui/more-menu";
+import { menuItem } from "@/components/ui/menu";
 import { chapterAt, type Chapter } from "@/domain/chapters";
 import { displayText } from "@/domain/moderation";
 import { quoteCardFileName, quoteCardProblem } from "@/domain/quote-card";
@@ -309,43 +311,17 @@ function PostToClubPanel({ quote, clubs, onDone }: { quote: Pick<Quote, "id" | "
   );
 }
 
-function PinButton({ quote }: { quote: Pick<Quote, "id" | "book_id" | "pinned"> }) {
-  const [state, action] = useActionState<PinState, FormData>(pinQuoteAction, {});
+/** "Delete this quote?", opened from the three-dot menu: one more tap to confirm, or Keep. */
+function DeleteConfirm({ quote, onKeep }: { quote: Pick<Quote, "id" | "book_id">; onKeep: () => void }) {
   return (
-    <form action={action} className="contents">
+    <form action={deleteQuoteAction} className="flex flex-wrap items-center gap-1 pl-1">
       <input type="hidden" name="quoteId" value={quote.id} />
       <input type="hidden" name="bookId" value={quote.book_id} />
-      <input type="hidden" name="pin" value={quote.pinned ? "off" : "on"} />
-      <Button type="submit" size="sm" variant="ghost" title="Pinned quotes lead your profile">
-        {quote.pinned ? "Unpin" : "Pin to profile"}
-      </Button>
-      {state.error && (
-        <span role="alert" className="basis-full text-xs text-danger">
-          {state.error}
-        </span>
-      )}
-    </form>
-  );
-}
-
-function DeleteButton({ quote }: { quote: Pick<Quote, "id" | "book_id"> }) {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
-        Delete
-      </Button>
-    );
-  }
-  return (
-    <form action={deleteQuoteAction} className="flex items-center gap-1">
-      <input type="hidden" name="quoteId" value={quote.id} />
-      <input type="hidden" name="bookId" value={quote.book_id} />
-      <span className="px-1 text-xs text-ink-muted">Delete this quote?</span>
+      <span className="px-1 text-sm text-ink-muted">Delete this quote?</span>
       <Button type="submit" size="sm" variant="danger">
         Delete
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+      <Button size="sm" variant="ghost" onClick={onKeep}>
         Keep
       </Button>
     </form>
@@ -378,6 +354,9 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
   const [editing, setEditing] = useState(false);
   const [sharingCard, setSharingCard] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [pin, pinAction] = useActionState<PinState, FormData>(pinQuoteAction, {});
   const clubs = quote.mine && quote.percent != null ? (book?.clubs ?? []) : [];
   const place = placeText(quote.percent, quote.place_label);
 
@@ -423,30 +402,45 @@ export function QuoteItem({ quote, byline, source, coveredText, filterProfanity,
           {quote.pinned && <Badge tone="accent">Pinned</Badge>}
           {quote.visibility === "private" && <Badge>Only me</Badge>}
         </figcaption>
-        <div className="flex flex-wrap items-center gap-1 pl-1">
+        {/* Share stays a button; the rest waits in a three-dot menu, as in the iPhone app. */}
+        <div className="flex items-center gap-1 pl-1">
           <ShareQuoteButton text={quoteShareText(quote.body, source.title, source.authors)} />
-          <Button size="sm" variant="ghost" aria-expanded={sharingCard} onClick={() => setSharingCard((open) => !open)}>
-            Share as picture
-          </Button>
-          {clubs.length > 0 && (
-            <Button size="sm" variant="ghost" aria-expanded={posting} onClick={() => setPosting((open) => !open)}>
-              Post to club
-            </Button>
-          )}
-          {quote.mine && book && (
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-          )}
-          {quote.mine && !book && editHref && (
-            <Link href={editHref} className="inline-flex h-8 items-center rounded-full px-3.5 text-sm font-semibold text-ink-muted hover:bg-surface-sunken hover:text-ink">
-              Edit
-            </Link>
-          )}
-          {quote.mine && quote.visibility === "shelf" && <PinButton quote={quote} />}
-          {quote.mine && <DeleteButton quote={quote} />}
-          {!quote.mine && <ReportButton subjectType="quote" subjectId={quote.id} label="Report" />}
+          <MoreMenu label="More for this quote" align="left">
+            <MoreMenuItem onSelect={() => setSharingCard(true)}>Share as picture</MoreMenuItem>
+            {clubs.length > 0 && <MoreMenuItem onSelect={() => setPosting(true)}>Post to club</MoreMenuItem>}
+            {quote.mine && book && <MoreMenuItem onSelect={() => setEditing(true)}>Edit</MoreMenuItem>}
+            {quote.mine && !book && editHref && (
+              <Link href={editHref} role="menuitem" className={menuItem}>
+                Edit
+              </Link>
+            )}
+            {quote.mine && quote.visibility === "shelf" && (
+              <form action={pinAction}>
+                <input type="hidden" name="quoteId" value={quote.id} />
+                <input type="hidden" name="bookId" value={quote.book_id} />
+                <input type="hidden" name="pin" value={quote.pinned ? "off" : "on"} />
+                <MoreMenuSubmit>{quote.pinned ? "Unpin from profile" : "Pin to profile"}</MoreMenuSubmit>
+              </form>
+            )}
+            <MoreMenuDivider />
+            {quote.mine ? (
+              <MoreMenuItem danger onSelect={() => setDeleting(true)}>
+                Delete
+              </MoreMenuItem>
+            ) : (
+              <MoreMenuItem danger onSelect={() => setReporting(true)}>
+                Report
+              </MoreMenuItem>
+            )}
+          </MoreMenu>
         </div>
+        {pin.error && (
+          <p role="alert" className="pl-3.5 text-xs text-danger">
+            {pin.error}
+          </p>
+        )}
+        {deleting && <DeleteConfirm quote={quote} onKeep={() => setDeleting(false)} />}
+        {reporting && <ReportForm subjectType="quote" subjectId={quote.id} onCancel={() => setReporting(false)} />}
         {sharingCard && <ShareCardPanel body={quote.body} source={source} onDone={() => setSharingCard(false)} />}
         {posting && clubs.length > 0 && <PostToClubPanel quote={quote} clubs={clubs} onDone={() => setPosting(false)} />}
       </figure>

@@ -23,7 +23,7 @@ export default async function ImportPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Library"
+        back={{ href: "/shelf", label: "Library" }}
         title="Bring your books"
         description="Bring your reading history from Goodreads, StoryGraph or Hardcover with the export file each one gives you: what you've read, ratings, dates, reviews and shelves."
       />

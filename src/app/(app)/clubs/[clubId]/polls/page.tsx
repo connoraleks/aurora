@@ -20,7 +20,7 @@ export default async function PollsPage({ params }: PageProps<"/clubs/[clubId]/p
 
   return (
     <>
-      <PageHeader eyebrow={club.name} title="Polls" description="Quick questions for the club: dates, snacks, what to read after this." />
+      <PageHeader back={{ href: `/clubs/${club.id}`, label: club.name }} title="Polls" description="Quick questions for the club: dates, snacks, what to read after this." />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-4">
           {polls.length === 0 ? (

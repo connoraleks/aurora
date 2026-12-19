@@ -44,7 +44,7 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        eyebrow={clubDetail ? clubDetail.name : "Library"}
+        back={clubDetail ? { href: `/clubs/${clubDetail.id}`, label: clubDetail.name } : { href: "/shelf", label: "Library" }}
         title={roundId ? "Nominate a book" : clubDetail ? (replacing ? `Replace ${replacing.book.title}` : current ? "Add to Up next" : "Choose the club's book") : "Add a book"}
         description={
           roundId

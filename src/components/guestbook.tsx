@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { deleteGuestbookNoteAction, signGuestbookAction, type GuestbookState } from "@/app/(app)/people/[username]/guestbook-actions";
-import { ReportButton } from "@/components/report-button";
+import { ReportForm } from "@/components/report-button";
+import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { BookplateMark } from "@/components/bookplate";
@@ -12,6 +13,7 @@ import { Textarea } from "@/components/ui/field";
 import type { Bookplate } from "@/domain/bookplate";
 import { displayText } from "@/domain/moderation";
 import { GUESTBOOK_MAX, noteTime } from "@/domain/profile-space";
+import { cn } from "@/lib/cn";
 
 export interface GuestbookNoteView {
   id: string;
@@ -73,6 +75,7 @@ export function GuestbookNoteItem({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
+  const [reporting, setReporting] = useState(false);
   if (gone) return null;
   const mine = note.author?.id === viewerId;
   const canRemove = mine || ownerId === viewerId;
@@ -100,28 +103,33 @@ export function GuestbookNoteItem({
           <time dateTime={note.created_at} className="text-xs text-ink-faint">
             {noteTime(note.created_at)}
           </time>
+          {/* Remove (its author, or whose page it is) and Report (everyone else), behind three dots. */}
+          <MoreMenu label={`More for ${mine ? "your" : `${name}'s`} note`} className="-my-1 ml-auto self-center">
+            {canRemove && (
+              <MoreMenuItem
+                danger
+                disabled={pending}
+                onSelect={() =>
+                  start(async () => {
+                    const r = await deleteGuestbookNoteAction(note.id);
+                    if (r.error) setError(r.error);
+                    else setGone(true);
+                  })
+                }
+              >
+                Remove
+              </MoreMenuItem>
+            )}
+            {!mine && (
+              <MoreMenuItem danger onSelect={() => setReporting(true)}>
+                Report
+              </MoreMenuItem>
+            )}
+          </MoreMenu>
         </div>
-        <p className="whitespace-pre-line break-words text-ink">{displayText(note.body, filterProfanity)}</p>
+        <p className={cn("whitespace-pre-line break-words text-ink", pending && "opacity-60")}>{displayText(note.body, filterProfanity)}</p>
         {error && <p className="text-sm text-danger">{error}</p>}
-        <div className="-ml-3 flex flex-wrap gap-1">
-          {canRemove && (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={pending}
-              onClick={() =>
-                start(async () => {
-                  const r = await deleteGuestbookNoteAction(note.id);
-                  if (r.error) setError(r.error);
-                  else setGone(true);
-                })
-              }
-            >
-              {pending ? "Removing…" : "Remove"}
-            </Button>
-          )}
-          {!mine && <ReportButton subjectType="guestbook" subjectId={note.id} />}
-        </div>
+        {reporting && <ReportForm subjectType="guestbook" subjectId={note.id} onCancel={() => setReporting(false)} />}
       </div>
     </li>
   );

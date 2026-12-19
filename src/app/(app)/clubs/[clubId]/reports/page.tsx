@@ -23,7 +23,7 @@ export default async function ReportsPage({ params }: PageProps<"/clubs/[clubId]
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
-        eyebrow={club.name}
+        back={{ href: `/clubs/${club.id}`, label: club.name }}
         title="Reports"
         description="Reports members made about comments and meetings in this club. Reports about people or whole clubs go to the Book Worms team."
       />

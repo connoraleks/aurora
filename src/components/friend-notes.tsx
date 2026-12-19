@@ -11,7 +11,8 @@ import {
   type FriendNoteState,
 } from "@/app/(app)/books/friend-note-actions";
 import { shelveBookAction } from "@/app/(app)/books/actions";
-import { ReportButton } from "@/components/report-button";
+import { ReportForm } from "@/components/report-button";
+import { MoreMenu, MoreMenuItem } from "@/components/ui/more-menu";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { BookCover } from "@/components/ui/book-cover";
@@ -245,6 +246,7 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
+  const [reporting, setReporting] = useState(false);
   if (gone) return null;
   const mine = note.author?.id === viewerId;
   const other = mine ? note.recipient : note.author;
@@ -290,18 +292,26 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
         {note.body && <p className="whitespace-pre-line break-words text-ink">{displayText(note.body, filterProfanity)}</p>}
         {mine && other && <p className="text-xs text-ink-faint">{sentStatus(note, first(other.display_name))}</p>}
         {error && <p className="text-sm text-danger">{error}</p>}
-        <div className="-ml-3 flex flex-wrap gap-1">
-          {!mine && note.kind === "recommend" && note.outcome == null && (
+        {!mine && note.kind === "recommend" && note.outcome == null && (
+          <div className="-ml-3 flex">
             <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => dismissRecommendationAction(note.id))}>
               Not for me
             </Button>
-          )}
-          <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => deleteFriendNoteAction(note.id))}>
-            {pending ? "Removing…" : mine ? "Take back" : "Remove"}
-          </Button>
-          {!mine && note.body && <ReportButton subjectType="friend_note" subjectId={note.id} />}
-        </div>
+          </div>
+        )}
+        {reporting && <ReportForm subjectType="friend_note" subjectId={note.id} onCancel={() => setReporting(false)} />}
       </div>
+      {/* Taking a note back, removing or reporting it: behind three dots at the row's end. */}
+      <MoreMenu label="More for this note" className="-mt-1 -mr-1.5">
+        <MoreMenuItem danger disabled={pending} onSelect={() => run(() => deleteFriendNoteAction(note.id))}>
+          {mine ? "Take back" : "Remove"}
+        </MoreMenuItem>
+        {!mine && note.body && (
+          <MoreMenuItem danger onSelect={() => setReporting(true)}>
+            Report
+          </MoreMenuItem>
+        )}
+      </MoreMenu>
     </li>
   );
 }
@@ -310,6 +320,7 @@ export function FriendNoteItem({ note, viewerId, filterProfanity, showBook = fal
 export function RecommendationCard({ note, filterProfanity }: { note: FriendNote; filterProfanity: boolean }) {
   const [pending, start] = useTransition();
   const [gone, setGone] = useState(false);
+  const [reporting, setReporting] = useState(false);
   if (gone || !note.book) return null;
   return (
     <li className="flex gap-3 py-3">
@@ -345,8 +356,15 @@ export function RecommendationCard({ note, filterProfanity }: { note: FriendNote
           >
             Not for me
           </Button>
-          {note.body && <ReportButton subjectType="friend_note" subjectId={note.id} />}
+          {note.body && (
+            <MoreMenu label="More for this recommendation" align="left">
+              <MoreMenuItem danger onSelect={() => setReporting(true)}>
+                Report
+              </MoreMenuItem>
+            </MoreMenu>
+          )}
         </div>
+        {reporting && <ReportForm subjectType="friend_note" subjectId={note.id} onCancel={() => setReporting(false)} />}
       </div>
     </li>
   );

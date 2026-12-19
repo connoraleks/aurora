@@ -3,10 +3,41 @@
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardBody } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/field";
 import type { Chapter } from "@/domain/chapters";
 import { anchorText, chapterChoices } from "@/domain/discussion";
 import { postCommentAction, type CommentFormState } from "./actions";
+
+/**
+ * The page's own comment box, folded to one row until it's wanted so the comments start on
+ * the first screen (the iPhone app keeps it behind an "Add a comment" button for the same
+ * reason). It starts open when there's nothing to read yet, and folds again once you post.
+ */
+export function NewComment({ startOpen, ...composer }: { startOpen: boolean } & Omit<Parameters<typeof Composer>[0], "parentId" | "parentAnchor" | "onDone">) {
+  const [open, setOpen] = useState(startOpen);
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="tap-target flex h-11 w-full items-center gap-2.5 rounded-2xl border border-field-edge bg-surface-sunken px-4 text-left text-base text-ink-faint transition-colors hover:text-ink-muted sm:text-[15px]"
+      >
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 16l.8-3.2L13.6 4a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L7.2 15.2 4 16z" />
+        </svg>
+        Add a comment
+      </button>
+    );
+  }
+  return (
+    <Card>
+      <CardBody>
+        <Composer {...composer} focusOnOpen={!startOpen} onDone={startOpen ? undefined : () => setOpen(false)} />
+      </CardBody>
+    </Card>
+  );
+}
 
 /**
  * New comment or reply. The spoiler level is a chapter when the book has a chapter list
@@ -20,6 +51,7 @@ export function Composer({
   parentId,
   parentAnchor = 0,
   onDone,
+  focusOnOpen = false,
   chapters = [],
 }: {
   clubId: string;
@@ -28,6 +60,8 @@ export function Composer({
   parentId?: string;
   parentAnchor?: number;
   onDone?: () => void;
+  /** Put the cursor in the box as it appears (a reply always does). */
+  focusOnOpen?: boolean;
   /** Chapters the writer has reached. With any, the spoiler level is picked by chapter instead of percent. */
   chapters?: Chapter[];
 }) {
@@ -57,7 +91,7 @@ export function Composer({
         maxLength={4000}
         placeholder={parentId ? "Write a reply…" : "What did you think so far?"}
         aria-label={parentId ? "Reply" : "Comment"}
-        autoFocus={!!parentId}
+        autoFocus={!!parentId || focusOnOpen}
         className={parentId ? "min-h-16" : undefined}
       />
       {picked ? (

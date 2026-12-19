@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { ShareWithFriends } from "@/components/friend-notes";
 import { BookCover } from "@/components/ui/book-cover";
 import { getBookPage, getFriendsOverview } from "@/lib/data";
+import { BackLink } from "@/components/ui/back-link";
 
 export const metadata: Metadata = { title: "Share with friends" };
 
@@ -21,9 +21,7 @@ export default async function ShareBookPage({ params, searchParams }: PageProps<
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5">
       <CoverBackdrop book={book} />
-      <Link href={`/books/${book.id}#friends`} className="tap-target text-sm font-medium text-ink-muted hover:text-ink">
-        ← Back to the book
-      </Link>
+      <BackLink href={`/books/${book.id}#friends`} label={book.title} />
       <header className="flex items-center gap-4">
         <BookCover title={book.title} authors={book.authors} src={book.cover_url} className="w-16" />
         <div className="flex min-w-0 flex-col gap-1">
