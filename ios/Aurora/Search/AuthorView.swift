@@ -32,7 +32,7 @@ struct AuthorView: View {
                     BookPageCard(title: "In your library") {
                         Text("\(mine.count)").font(.subheadline).monospacedDigit().foregroundStyle(Theme.inkFaint)
                     } content: {
-                        DividedRows(mine) { LibraryResultRow(entry: $0) }
+                        DividedRows(mine) { LibraryResultRow(entry: $0, showsAuthors: false) }
                     }
                 }
                 catalog
@@ -55,11 +55,10 @@ struct AuthorView: View {
 
     private var header: some View {
         HStack(spacing: 16) {
-            if let photo = author?.photoUrl ?? route.photoUrl {
-                AvatarImage(url: photo, name: route.name)
-                    .frame(width: 80, height: 80)
-                    .accessibilityHidden(true)
-            }
+            // Their initial when the catalog has no photo, as on the website.
+            AvatarImage(url: author?.photoUrl ?? route.photoUrl, name: route.name)
+                .frame(width: 80, height: 80)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(route.name)
                     .font(Theme.display(28))
@@ -83,9 +82,9 @@ struct AuthorView: View {
                 GoogleBooksCredit(books: others)
             } else {
                 switch state {
-                case .loading: ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
+                case .loading: note("Loading books…")
                 case .failed: note("Couldn't load books by \(route.name). Try again in a moment.")
-                case .done: note("No other books found.")
+                case .done: note(mine.isEmpty ? "No books found." : "No other books found.")
                 }
             }
         }

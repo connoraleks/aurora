@@ -201,8 +201,9 @@ struct SearchView: View {
         switch scope {
         case .books:
             hint("Search by title, author or ISBN. Tap a book to see its page before you add it.")
+            byHandRow
         case .authors:
-            hint("Search for an author to see their books: the ones you have and the rest they wrote.")
+            hint("Search authors by name. Tap one to see their books, yours first.")
         case .comics:
             hint("Search comics by series, or series and issue: Saga, Saga 12, Batman 2016.")
         default:
@@ -321,7 +322,7 @@ struct SearchView: View {
         if all { placesSection }
         if all && nothingShown {
             if settled {
-                hint("Nothing matches “\(trimmed)”. Try fewer words.")
+                hint("Nothing matches “\(trimmed)”. Try fewer words, or add a book by hand.")
                 byHandCard
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -343,7 +344,7 @@ struct SearchView: View {
             if trimmed.count < SearchMatch.minLookup {
                 hint("Type one more letter to look for authors.")
             } else if authorsQuery == trimmed {
-                hint("No authors match. Try just their last name.")
+                hint("No authors match. Try their last name.")
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
             }
@@ -353,11 +354,8 @@ struct SearchView: View {
     @ViewBuilder private var booksSection: some View {
         let fresh = freshBooks
         let shown = Array(fresh.prefix(all ? 5 : 12))
-        // Nothing to add in All, or when everything the catalogs found is already listed above.
-        if booksState == .done && fresh.isEmpty && (all || !books.isEmpty) {
-            // With nothing at all to show in All, it goes under "Nothing matches" instead.
-            if !(all && nothingShown) { BookPageCard(title: "Books") { byHandRow } }
-        } else {
+        // No card in All with nothing to add, or when all the catalogs found is listed above.
+        if !(booksState == .done && fresh.isEmpty && (all || !books.isEmpty)) {
             BookPageCard(title: "Books") {
                 if shown.isEmpty {
                     switch booksState {
@@ -389,7 +387,8 @@ struct SearchView: View {
     }
 
     /// In All, up to three series once the comic database has answered. Nothing shows before
-    /// that; if it doesn't answer, a row leads to the Comics scope, which asks again. The Comics scope lists them all, with a typed issue ("Saga 12") first.
+    /// that; if it doesn't answer, a row leads to the Comics scope, which asks again. The
+    /// Comics scope lists them all, with a typed issue ("Saga 12") first.
     @ViewBuilder private var comicsSection: some View {
         let series = comicsCurrent ? comicSeries : []
         let issues = comicsCurrent && !all ? comicIssues : []

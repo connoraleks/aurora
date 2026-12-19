@@ -23,6 +23,8 @@ struct DividedRows<Item: Identifiable, Row: View>: View {
 /// One of your own books: opens its page.
 struct LibraryResultRow: View {
     let entry: ShelfEntry
+    /// Off on an author's page, where the name is already the title.
+    var showsAuthors = true
 
     var body: some View {
         NavigationLink(value: BookRoute(bookId: entry.bookId)) {
@@ -30,7 +32,7 @@ struct LibraryResultRow: View {
                 BookCoverView(title: entry.book.title, author: entry.book.authors.first, url: entry.coverUrl.flatMap(URL.init(string:)), width: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                    let facts = [entry.book.authors.joined(separator: ", "), SearchMatch.statusLabel(entry.status)].compactMap { $0 }.filter { !$0.isEmpty }
+                    let facts = [showsAuthors ? entry.book.authors.joined(separator: ", ") : nil, SearchMatch.statusLabel(entry.status)].compactMap { $0 }.filter { !$0.isEmpty }
                     Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
                 }
                 .multilineTextAlignment(.leading)

@@ -75,44 +75,34 @@ enum SearchMatch {
         }
     }
 
-    /// One author, however they're spelled: "R. J. Okafor", "R.J. Okafor" and "RJ Okafor",
-    /// "Brontë" and "Bronte" (authorKey on the website).
-    static func authorKey(_ name: String) -> String { initialsTogether(name) }
+    /// One author, however the name is punctuated or accented: "J.R.R. Tolkien" and
+    /// "j r r tolkien" (authorKey on the website).
+    static func authorKey(_ name: String) -> String { words(name).joined(separator: " ") }
 
-    /// A name as plain words with initials in a row run together: "J. K. Rowling" -> "jk rowling".
-    private static func initialsTogether(_ name: String) -> String {
-        var list: [String] = []
-        var afterInitial = false
-        for word in words(name) {
-            let initial = word.count == 1
-            if initial && afterInitial { list[list.count - 1] += word } else { list.append(word) }
-            afterInitial = initial
-        }
-        return list.joined(separator: " ")
-    }
-
-    /// How well a name fits what you typed, with initials typed together or apart: "jk rowling"
-    /// and "j k rowling" both find J.K. Rowling (authorMatch on the website).
+    /// How well what you typed fits an author's name, 0 when it doesn't. Same rule as the rest
+    /// of Search, plus initials typed together: "jk rowling" finds J. K. Rowling (authorMatch
+    /// on the website).
     static func authorScore(_ query: String, name: String) -> Int {
-        max(score(query, title: name), score(initialsTogether(query), title: initialsTogether(name)))
+        let points = score(query, title: name)
+        if points > 0 { return points }
+        let q = words(query).joined()
+        return q.count >= 2 && words(name).joined().hasPrefix(q) ? 1 : 0
     }
 
-    /// The authors of your own books that fit what you typed, each with how many of your books
-    /// are theirs: best match first, then most books.
+    /// The first authors of your own books that fit what you typed, each with how many of those
+    /// books you have: best match first, then most books (libraryAuthors on the website).
     static func libraryAuthors(_ query: String, in entries: [ShelfEntry], limit: Int = 12) -> [LibraryAuthor] {
         var order: [String] = []
         var found: [String: LibraryAuthor] = [:]
         for entry in entries {
-            var counted = Set<String>()
-            for name in entry.book.authors {
-                let key = authorKey(name)
-                guard !key.isEmpty, counted.insert(key).inserted else { continue }
-                if found[key] == nil {
-                    order.append(key)
-                    found[key] = LibraryAuthor(name: name, count: 0)
-                }
-                found[key]?.count += 1
+            guard let name = entry.book.authors.first?.trimmingCharacters(in: .whitespacesAndNewlines) else { continue }
+            let key = authorKey(name)
+            guard !key.isEmpty else { continue }
+            if found[key] == nil {
+                order.append(key)
+                found[key] = LibraryAuthor(name: name, count: 0)
             }
+            found[key]?.count += 1
         }
         let byCount = order.compactMap { found[$0] }.enumerated()
             .sorted { $0.element.count == $1.element.count ? $0.offset < $1.offset : $0.element.count > $1.element.count }

@@ -508,7 +508,6 @@ struct ShelfView: View {
 
     private var addMenu: some View {
         Menu {
-            Button("Import from Goodreads and more", systemImage: "square.and.arrow.down") { importingBooks = true }
             Button("Import an EPUB or comic", systemImage: "doc.badge.plus") { showsImporter = true }
             Button("Read from a folder", systemImage: "folder") { showsFolders = true }
             Divider()

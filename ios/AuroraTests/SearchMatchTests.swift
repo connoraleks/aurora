@@ -77,8 +77,10 @@ final class SearchMatchTests: XCTestCase {
     }
 
     func testInitialsMatchTogetherOrApart() {
-        XCTAssertEqual(SearchMatch.authorScore("jk rowling", name: "J. K. Rowling"), 4)
-        XCTAssertEqual(SearchMatch.authorScore("j k rowling", name: "JK Rowling"), 4)
+        XCTAssertGreaterThan(SearchMatch.authorScore("jk rowling", name: "J. K. Rowling"), 0)
+        XCTAssertGreaterThan(SearchMatch.authorScore("j k rowling", name: "JK Rowling"), 0)
+        XCTAssertGreaterThan(SearchMatch.authorScore("ste ki", name: "Stephen King"), 0)
+        XCTAssertEqual(SearchMatch.authorScore("ing", name: "Stephen King"), 0)
         XCTAssertGreaterThan(SearchMatch.authorScore("jrr", name: "J.R.R. Tolkien"), 0)
         XCTAssertGreaterThan(SearchMatch.authorScore("j tolkien", name: "J.R.R. Tolkien"), 0)
         XCTAssertGreaterThan(SearchMatch.authorScore("ursula le gu", name: "Ursula K. Le Guin"), 0)
@@ -86,7 +88,9 @@ final class SearchMatchTests: XCTestCase {
     }
 
     func testAuthorKeyFoldsSpellings() {
-        XCTAssertEqual(SearchMatch.authorKey("RJ Okafor"), SearchMatch.authorKey("R. J. Okafor"))
+        XCTAssertEqual(SearchMatch.authorKey("J.R.R. Tolkien"), SearchMatch.authorKey("j r r tolkien"))
+        XCTAssertEqual(SearchMatch.authorKey("Gabriel García Márquez"), "gabriel garcia marquez")
+        XCTAssertEqual(SearchMatch.authorKey("Flann O'Brien"), "flann obrien")
         XCTAssertEqual(SearchMatch.authorKey("R. J. Okafor"), SearchMatch.authorKey("R.J. okafor"))
         XCTAssertEqual(SearchMatch.authorKey("Charlotte Brontë"), "charlotte bronte")
         XCTAssertNotEqual(SearchMatch.authorKey("Anne Brontë"), SearchMatch.authorKey("Charlotte Brontë"))
@@ -106,6 +110,18 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertEqual(SearchMatch.books(by: "charlotte bronte", in: entries).map(\.book.title), ["Jane Eyre", "Villette"])
         XCTAssertEqual(SearchMatch.books(by: "Peter Straub", in: entries).map(\.book.title), ["The Talisman"])
         XCTAssertTrue(SearchMatch.books(by: "…", in: entries).isEmpty)
+    }
+
+    /// The same cases as libraryAuthors in src/domain/author-search.test.ts.
+    func testLibraryAuthorsCountFirstAuthorsOnly() throws {
+        let entries = try shelf([
+            ("It", ["Stephen King"]), ("The Shining", ["Stephen King"]), ("The Talisman", ["Stephen King", "Peter Straub"]),
+            ("The Beekeeper's Apprentice", ["Laurie R. King"]), ("Piranesi", ["Susanna Clarke"]), ("No author", []),
+        ])
+        XCTAssertEqual(SearchMatch.libraryAuthors("king", in: entries), [LibraryAuthor(name: "Stephen King", count: 3), LibraryAuthor(name: "Laurie R. King", count: 1)])
+        // A co-author who is never first isn't listed.
+        XCTAssertEqual(SearchMatch.libraryAuthors("straub", in: entries), [])
+        XCTAssertEqual(SearchMatch.libraryAuthors("zz", in: entries), [])
     }
 
     func testAuthorsListYoursFirstWithoutRepeats() {
