@@ -132,11 +132,11 @@ struct ImportBooksView: View {
             Overline("From Goodreads, StoryGraph, Hardcover or Audible", color: Theme.accent)
             switch stage {
             case .pick:
-                // Four names fit side by side on most screens; where they'd be cut off (the folded
-                // Duo, big text), a menu shows them whole instead.
+                // Four names side by side where they fit (iPad, the open Duo); otherwise two rows
+                // of buttons, so every source stays in sight (a menu would hide Audible).
                 ViewThatFits(in: .horizontal) {
                     sourcePicker.pickerStyle(.segmented)
-                    sourcePicker.pickerStyle(.menu).tint(Theme.accent)
+                    sourceGrid
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(Self.steps(from).enumerated()), id: \.offset) { index, text in
@@ -179,6 +179,18 @@ struct ImportBooksView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
+    }
+
+    private var sourceGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            ForEach(ImportSource.allCases) { source in
+                Button(source.label) { from = source }
+                    .buttonStyle(PillButtonStyle(kind: from == source ? .primary : .secondary, fullWidth: true))
+                    .accessibilityAddTraits(from == source ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Where your books are now")
     }
 
     private var sourcePicker: some View {
