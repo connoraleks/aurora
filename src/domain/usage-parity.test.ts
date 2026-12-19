@@ -99,7 +99,7 @@ describe("usage stats: the iPhone app matches the website", () => {
       "Progress.mode": swiftEnum("ProgressMode"),
       "Progress.via": swiftEnum("ProgressVia"),
       "Progress.finished": ["true", "false"],
-      "Reader.kind": swiftEnum("Kind"),
+      "Reader.kind": swiftEnum("ReaderKind"),
       "Club.via": swiftEnum("ClubVia"),
       "Discussion.kind": swiftEnum("DiscussionKind"),
       "Store.name": swiftList("storeNames"),

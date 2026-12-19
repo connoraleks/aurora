@@ -36,7 +36,10 @@ final class ProgressSyncer {
     func setPlace() async throws {
         guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
         let percent = book.percent
-        try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: book.chapter, page: Self.page(book))
+        try await api.logProgress(
+            shelfEntryId: shelfEntryId, percent: percent, chapter: book.chapter, page: Self.page(book),
+            positionSeconds: Self.seconds(book), format: Self.format(book)
+        )
         lastError = nil
         library.update(bookId) {
             $0.lastSyncedPercent = percent
@@ -50,12 +53,24 @@ final class ProgressSyncer {
         book.comic.map { $0.page + 1 }
     }
 
+    /// Audiobooks send the time too, so "3h 12m in" shows on the website.
+    private static func seconds(_ book: LocalBook) -> Int? {
+        book.audio.map { Int($0.position.rounded()) }
+    }
+
+    /// Listening is logged as an audiobook, so it counts as listening time, not pages read by eye.
+    private static func format(_ book: LocalBook) -> String {
+        book.isAudio ? "audiobook" : "ebook"
+    }
+
     private func send() {
         guard let book = library.book(id: bookId), let shelfEntryId = book.shelfEntryId else { return }
 
         let percent = book.percent
         let chapter = book.chapter
         let page = Self.page(book)
+        let seconds = Self.seconds(book)
+        let format = Self.format(book)
         // The last page of a book that wasn't at its end before: the finish moment plays once
         // the reader closes. Not for comics (a run of issues would stamp at every one).
         let finishes = percent >= 100 && (book.lastSyncedPercent ?? 0) < 100 && !book.isComic
@@ -63,7 +78,7 @@ final class ProgressSyncer {
         Task {
             defer { inFlight = false }
             do {
-                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page)
+                try await api.logProgress(shelfEntryId: shelfEntryId, percent: percent, chapter: chapter, page: page, positionSeconds: seconds, format: format)
                 lastError = nil
                 library.update(bookId) {
                     $0.lastSyncedPercent = percent

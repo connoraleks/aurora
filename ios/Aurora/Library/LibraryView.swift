@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Opens the list of EPUBs and comics on this phone.
+/// Opens the list of EPUBs, comics and audiobooks on this phone.
 struct PhoneBooksRoute: Hashable {}
 
-/// The EPUBs imported on this phone, pushed from the Library tab. Importing lives on the
+/// The files imported on this phone, pushed from the Library tab. Importing lives on the
 /// Library tab itself (its + menu, and files shared to the app).
 struct PhoneBooksView: View {
     @Environment(LibraryStore.self) private var library
@@ -29,7 +29,7 @@ struct PhoneBooksView: View {
                         .contextMenu { PhoneBookMenu(book: book, linkingBook: $linkingBook) }
                     Divider().overlay(Theme.line)
                 }
-                Text("Books stay on this device. Only your reading position is shared with Aurora. Press and hold a book to link or remove it.")
+                Text("Books and audiobooks stay on this device. Only your place in them is shared with Book Worms. Press and hold one to link or remove it.")
                     .font(.caption)
                     .foregroundStyle(Theme.inkFaint)
                     .padding(.top, 14)
@@ -59,7 +59,7 @@ struct PhoneBooksView: View {
     }
 }
 
-/// Link or remove an imported EPUB.
+/// Link or remove an imported file.
 struct PhoneBookMenu: View {
     let book: LocalBook
     @Binding var linkingBook: LocalBook?
@@ -126,6 +126,12 @@ private struct BookRow: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
                     .lineLimit(1)
+                if let audio = book.audio {
+                    Label("Audiobook · \(LogProgressSheet.hmWords(Int(audio.totalSeconds)))", systemImage: "headphones")
+                        .font(.caption)
+                        .foregroundStyle(Theme.inkFaint)
+                        .lineLimit(1)
+                }
                 HStack(spacing: 8) {
                     AuroraProgressBar(fraction: book.percent / 100)
                     Text("\(Int(book.percent.rounded(.down)))%")

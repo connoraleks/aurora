@@ -75,6 +75,14 @@ enum UsageStats {
         case comic
     }
 
+    /// What the in-app reader opened. A file to listen to is a kind of its own here, where
+    /// a book on the list is only ever a book or a comic.
+    enum ReaderKind: String, CaseIterable {
+        case book
+        case comic
+        case audiobook
+    }
+
     /// How the reader said where they are.
     enum ProgressMode: String, CaseIterable {
         case page
@@ -129,7 +137,7 @@ enum UsageStats {
         ])
     }
 
-    static func readerOpened(_ kind: Kind) {
+    static func readerOpened(_ kind: ReaderKind) {
         send(.readerOpened, ["Reader.kind": kind.rawValue])
     }
 

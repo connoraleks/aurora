@@ -76,7 +76,11 @@ struct AppServices {
         WidgetSync.connect(api: api)
         // Big covers ask the website for full-size art (see LargeCoverArt).
         Task { await LargeCoverArt.shared.connect { url in await api.largeCoverURL(for: url) } }
-        return AppServices(auth: AuthModel(client: client), library: LibraryStore(), sessions: SessionLog(), api: api)
+        let library = LibraryStore()
+        let sessions = SessionLog()
+        // One audiobook player for the app: it keeps playing behind every screen.
+        AudiobookPlayer.shared.connect(library: library, sessions: sessions, api: api)
+        return AppServices(auth: AuthModel(client: client), library: library, sessions: sessions, api: api)
     }
 }
 

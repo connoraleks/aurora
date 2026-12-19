@@ -38,6 +38,14 @@
   typesetting and pagination. Positions are character offsets in each chapter's canonical text
   (stable across font size, page size and layout mode), and only the resulting percent is synced,
   forward-only, as an `in_app` progress event. Book files never leave the phone.
+- **iOS audiobook player:** `ios/Aurora/Audio` plays the listener's own DRM-free audio files
+  (M4B, M4A, MP3) with AVFoundation, in the background and from the lock screen. It logs the
+  same way as the reader: forward-only `in_app` progress events, with `format = 'audiobook'`
+  and `position_seconds`, so listening counts as listening everywhere the website and the app
+  show progress. Time converts to a percent of the book through the book's text chapter list
+  when the file's chapter names match it (`AudioPlace` in `ios/Aurora/Domain/Audiobook.swift`),
+  so an EPUB and an audiobook linked to the same book hand the place to each other by chapter.
+  Audio files never leave the phone, and nothing new is stored on the server.
 
 ## Data model (phase 1 social core)
 
