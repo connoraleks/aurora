@@ -16,5 +16,7 @@ Folders: `iphone-17`, `duo-folded`, `duo-unfolded-sideways`, each with `night` (
 | `showcase-profile` | `-layoutHarness showcase-profile -showcaseTheme night` |
 | `profile-top`, `profile-bookcase-top`, `-folded`, `-open` | `showcase-profile` plus `-showcaseBooks 30`, scrolled, before and after See all |
 | `...-oak` | the same plus `-showcaseShelf oak` (`usual-books`: without the 30 extra books) |
+| `recheck-customize-two-changes-kept` | `fba099d`: the list after changing Theme, then Favorites, going Back each time |
+| `recheck-bookcase-folded-oak` | `fba099d`: oak boards at full width while folded (iPhone 17 and folded Duo) |
 
-`tested-fixes.patch` holds two small fixes tried on simulators only. They are not on the batch D branch.
+`tested-fixes.patch` holds two small fixes tried on simulators only. Both are on the branch since `fba099d`.

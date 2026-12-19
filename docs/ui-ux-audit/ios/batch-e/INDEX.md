@@ -18,3 +18,5 @@ Each was opened with `-layoutHarness showcase-<screen> -showcaseTheme night`, th
 | `book`, `book-menu` | A book being read, and its three-dot menu (`showcase-book`) |
 | `book-finished`, `book-menu-finished` | A finished book and its menu (Duo only, `showcase-book-finished`) |
 | `library`, `library-menu`, `library-menu-arrange-by` | Library, its view menu, and the Arrange by submenu (`showcase-library`) |
+| `recheck-library-menu` | `3893ec6`: the Library menu with each row's choice in its words (Duo only, arranged by Author) |
+| `recheck-you-bookcase-header` | `3893ec6`: the View pill level with the bookcase title (Duo only) |
