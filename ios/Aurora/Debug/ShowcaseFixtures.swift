@@ -664,6 +664,7 @@ enum ShowcaseFixtures {
         case "/api/v1/whats-new": return ["items": [Any]()]
         case "/api/v1/stacks": return ["names": [String: String]()]
         case "/api/v1/month-wrap": return monthWraps()
+        case "/api/v1/books/search": return ["results": bookSearch(items.first { $0.name == "q" }?.value ?? "")]
         default:
             // /api/v1/books/<id>/details, /ratings and /copies, for the book page.
             let parts = path.split(separator: "/").map(String.init)
@@ -672,6 +673,27 @@ enum ShowcaseFixtures {
             if parts[4] == "ratings" { return bookRatings(parts[3]) }
             if parts[4] == "copies" { return ["card": (getACopy() as Any?) ?? NSNull()] }
             return nil
+        }
+    }
+
+    /// The catalog's answer to a book search: the fixture books plus a few made-up ones, matched
+    /// the way the Search tab matches a library. Books on Sam's shelf carry their status.
+    static func bookSearch(_ query: String) -> [[String: Any]] {
+        let shelved: [UUID: String] = [lantern: "reading", orchard: "reading", rivers: "want_to_read", ember: "want_to_read", pines: "finished", salt: "finished"]
+        var catalog: [(title: String, author: String, year: Int, shelf: String?, known: Int)] = books.map { b in
+            (b.1, b.2, 2021, shelved[b.0], b.0 == tide ? 2 : 0)
+        }
+        catalog += [
+            ("The Thirteenth Tide", "Noor Haddad", 2019, nil, 0), ("Thistle and Thorn", "Mae Thornton", 2023, nil, 1),
+            ("Marrow and Moss", "Mae Thornton", 2020, nil, 0), ("The Mapmaker's Daughter", "Ines Calder", 2017, nil, 3),
+            ("Margins", "Theo Vance", 2024, nil, 0), ("Madder Lake", "June Hartley", 2018, nil, 0),
+        ]
+        return SearchMatch.best(catalog, limit: 12) { SearchMatch.score(query, title: $0.title, others: [$0.author]) }.map { b in
+            [
+                "title": b.title, "subtitle": NSNull(), "authors": [b.author], "coverUrl": NSNull(), "publishedYear": b.year,
+                "pageCount": 320, "isbn13": NSNull(), "openLibraryId": "OL-\(b.title.hashValue)", "googleBooksId": NSNull(),
+                "shelf": b.shelf ?? NSNull(), "knownReaders": b.known,
+            ]
         }
     }
 
@@ -770,6 +792,8 @@ enum ShowcaseFixtures {
         case "book-finished": return .notification("books/\(s(pines))")
         case "book-new": return .notification("books/\(s(tide))")
         case "library": return .shelf
+        // The Search tab, searching for `-showcaseSearch <words>` ("ma" without it; "none" = before typing).
+        case "search": return .search(Showcase.searchWords)
         // The Social tab on each half, and the You tab.
         case "social": return .clubs
         case "friends": return .friends
