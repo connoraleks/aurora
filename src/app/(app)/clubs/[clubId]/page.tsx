@@ -5,6 +5,7 @@ import { shareCardFileName } from "@/domain/share-card";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { AuthorLinks } from "@/components/author-links";
 import { BookCover } from "@/components/ui/book-cover";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -205,7 +206,9 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                     <Link href={`/books/${current.book.id}`} className="font-display text-xl font-semibold hover:text-accent">
                       {current.book.title}
                     </Link>
-                    <span className="text-sm text-ink-muted">{current.book.authors.join(", ")}</span>
+                    <span className="text-sm text-ink-muted">
+                      <AuthorLinks authors={current.book.authors} />
+                    </span>
                     {current.finish_by && (
                       <span className="text-sm text-ink-faint">
                         Finish by {new Date(current.finish_by).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}

@@ -17,7 +17,7 @@ const tabClass = (active: boolean) =>
   );
 
 export default async function AddBookPage({ searchParams }: PageProps<"/books/add">) {
-  const { club, round, type, as } = await searchParams;
+  const { club, round, type, as, from, title } = await searchParams;
   const clubId = z.uuid().safeParse(club).data;
   const roundId = z.uuid().safeParse(round).data;
   if ((club && !clubId) || (round && !roundId) || (roundId && !clubId)) notFound();
@@ -25,6 +25,9 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
   // Any member can nominate; only admins set the club's books directly.
   if (clubId && (!clubDetail || (!roundId && clubDetail.myRole === "member"))) notFound();
   const comics = type === "comics";
+  // From Search's "Add it by hand": the form opens with what was typed, and Back returns there.
+  const fromSearch = from === "search" && !clubId;
+  const typed = fromSearch && typeof title === "string" ? title.trim().slice(0, 200) : "";
   // Choosing a new "Reading now" book finishes the club's current one. While there is one, the
   // page starts on Up next, and replacing it is a choice the admin makes on purpose.
   const current = !roundId ? clubDetail?.currentBooks.find((cb) => cb.status === "current") : undefined;
@@ -37,6 +40,8 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
     if (roundId) q.set("round", roundId);
     if (comicsTab) q.set("type", "comics");
     if (as === "upcoming" || as === "current") q.set("as", as);
+    if (fromSearch) q.set("from", "search");
+    if (typed) q.set("title", typed);
     const s = q.toString();
     return s ? `/books/add?${s}` : "/books/add";
   };
@@ -44,7 +49,13 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        back={clubDetail ? { href: `/clubs/${clubDetail.id}`, label: clubDetail.name } : { href: "/shelf", label: "Library" }}
+        back={
+          clubDetail
+            ? { href: `/clubs/${clubDetail.id}`, label: clubDetail.name }
+            : fromSearch
+              ? { href: typed ? `/search?q=${encodeURIComponent(typed)}&type=books` : "/search?type=books", label: "Search" }
+              : { href: "/shelf", label: "Library" }
+        }
         title={roundId ? "Nominate a book" : clubDetail ? (replacing ? `Replace ${replacing.book.title}` : current ? "Add to Up next" : "Choose the club's book") : "Add a book"}
         description={
           roundId
@@ -72,7 +83,7 @@ export default async function AddBookPage({ searchParams }: PageProps<"/books/ad
         {comics ? (
           <ComicSearch clubId={clubDetail?.id} roundId={roundId} />
         ) : (
-          <BookSearch clubId={clubDetail?.id} roundId={roundId} />
+          <BookSearch clubId={clubDetail?.id} roundId={roundId} byHand={fromSearch} byHandTitle={typed} />
         )}
       </ClubPlacementProvider>
     </div>

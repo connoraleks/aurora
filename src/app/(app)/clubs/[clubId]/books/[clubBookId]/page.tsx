@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AuthorLinks } from "@/components/author-links";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
@@ -66,7 +67,10 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
         <div className="flex min-w-0 flex-col gap-1.5">
           <BackLink href={`/clubs/${club.id}`} label={club.name} />
           <h1 className="font-display text-3xl font-semibold tracking-tight">{book.title}</h1>
-          <p className="text-sm text-ink-muted">Discussion · {book.authors.join(", ")}</p>
+          <p className="text-sm text-ink-muted">
+            Discussion{book.authors.length > 0 && " · "}
+            <AuthorLinks authors={book.authors} />
+          </p>
         </div>
       </header>
 

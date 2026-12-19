@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookKey, matchClubs, matchLibrary, matchPlaces, matchScore, rememberSearch, SEARCH_PLACES, searchScope, searchWords, withoutShown } from "./search";
+import { bookKey, byHandHref, matchClubs, matchLibrary, matchPlaces, matchScore, rememberSearch, SEARCH_PLACES, searchScope, searchWords, withoutShown } from "./search";
 
 const book = (title: string, authors: string[] = [], series_name: string | null = null) => ({ book: { title, authors, series_name } });
 
@@ -125,5 +125,12 @@ describe("matchPlaces", () => {
 
   it("knows the Authors view", () => {
     expect(searchScope("authors")).toBe("authors");
+  });
+});
+
+describe("byHandHref", () => {
+  it("carries what was typed to the by-hand form, and says it came from Search", () => {
+    expect(byHandHref("  The Lost Diary  ")).toBe("/books/add?from=search&title=The%20Lost%20Diary");
+    expect(byHandHref("")).toBe("/books/add?from=search");
   });
 });

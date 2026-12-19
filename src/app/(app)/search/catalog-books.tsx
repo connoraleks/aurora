@@ -5,22 +5,18 @@ import { useEffect, useState } from "react";
 import { CandidateList } from "@/components/candidate-list";
 import { SectionCard } from "@/components/ui/section-card";
 import type { BookCandidate } from "@/domain/book-search";
-import { withoutShown } from "@/domain/search";
+import { byHandHref, withoutShown } from "@/domain/search";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { useTally } from "./tally";
 
-const byHand = (
-  <Link href="/books/add" className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
-    Can&apos;t find it? Add it by hand
-  </Link>
-);
 
 /**
  * Books from the catalogs (instant matches from our own index first, then Open Library and
  * Google). A tap opens the book's page; "Want to read" adds it in one tap.
  * `shown` are the keys (`bookKey`) of your own books listed just above, which aren't repeated.
  * With `quiet` (the All view) the card leaves the page when it has nothing, so a search for a
- * friend's name isn't headed by "No books match".
+ * friend's name isn't headed by "No books match". It stays when the search itself failed, so
+ * the page never says "Nothing matches" about a book it couldn't look for.
  */
 export function CatalogBooks({ q, limit, more, shown = [], quiet = false }: { q: string; limit: number; more?: string; shown?: string[]; quiet?: boolean }) {
   const [found, setFound] = useState<{ q: string; books: BookCandidate[] }>({ q: "", books: [] });
@@ -62,11 +58,11 @@ export function CatalogBooks({ q, limit, more, shown = [], quiet = false }: { q:
   const books = fresh.slice(0, limit);
   useNoResultsSignal("book", status === "done" && found.books.length === 0);
   // Books already listed under "In your library" were counted there.
-  useTally("books", books.length > 0 ? "some" : status === "loading" ? "loading" : "none");
+  useTally("books", books.length > 0 || status === "error" ? "some" : status === "loading" ? "loading" : "none");
 
   // Everything the catalogs found is already listed under "In your library".
   if (status === "done" && fresh.length === 0 && found.books.length > 0) return null;
-  if (quiet && status !== "loading" && books.length === 0) return null;
+  if (quiet && status === "done" && books.length === 0) return null;
 
   return (
     <SectionCard title="Books">
@@ -80,7 +76,11 @@ export function CatalogBooks({ q, limit, more, shown = [], quiet = false }: { q:
             More books
           </Link>
         )}
-        {status !== "loading" && byHand}
+        {status !== "loading" && (
+          <Link href={byHandHref(q)} className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
+            Can&apos;t find it? Add it by hand
+          </Link>
+        )}
         {books.some((b) => b.googleBooksId) && (
           <p className="text-xs text-ink-faint">
             Some results powered by{" "}

@@ -45,6 +45,7 @@ export function AuthorResults({ q, mine, limit, more, quiet = false }: { q: stri
   useTally("authors", authors.length > 0 ? "some" : loading ? "loading" : "none");
 
   if (authors.length === 0 && (quiet || loading)) return quiet ? null : <p className="text-sm text-ink-muted">Searching…</p>;
+  if (authors.length === 0 && !asks) return <p className="text-sm text-ink-muted">Type one more letter to look for authors.</p>;
   if (authors.length === 0) return <p className="text-sm text-ink-muted">No authors match. Try their last name.</p>;
 
   return (

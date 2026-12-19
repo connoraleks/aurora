@@ -141,6 +141,15 @@ export const SEARCH_PLACES: readonly SearchPlace[] = [
   { id: "club-goal", title: "Club goal", href: "/goal", words: "goal club challenge" },
 ];
 
+/**
+ * "Can't find it? Add it by hand" from Search: the Add a book page with its by-hand form open,
+ * the title filled in with what you typed, and Back returning to Search.
+ */
+export function byHandHref(typed: string): string {
+  const title = typed.trim().slice(0, 200);
+  return title ? `/books/add?from=search&title=${encodeURIComponent(title)}` : "/books/add?from=search";
+}
+
 /** The places whose title or extra words fit what you typed, best first. */
 export function matchPlaces<T extends { title: string; words: string }>(query: string, places: readonly T[], limit = 3): T[] {
   return bestMatches(query, [...places], (p) => matchScore(query, p.title, [p.words]), limit);
