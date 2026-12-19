@@ -92,8 +92,8 @@ final class ReaderSearchTests: XCTestCase {
         XCTAssertFalse(folded(true, 4))
         XCTAssertFalse(folded(false, 5))
         XCTAssertFalse(ReaderView.railNeedsCompactTools(height: 669, closeTop: 124, button: 48, coverButton: false, tools: 5))
-        // Closed up, it does fit: 44pt rows, 6pt gaps.
-        let closedUp = 246 + 48 + 6 + 48 + 6 + ReaderToolCapsule.verticalHeight(tools: 5, compact: true) + 5 + 6 + 48 + 24
+        // Closed up, it does fit: 44pt rows, 6pt gaps below the close buttons.
+        let closedUp = 246 + 48 + 11 + 48 + 6 + ReaderToolCapsule.verticalHeight(tools: 5, compact: true) + 5 + 6 + 48 + 24
         XCTAssertLessThanOrEqual(closedUp, 678)
     }
 

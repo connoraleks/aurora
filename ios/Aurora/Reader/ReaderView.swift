@@ -593,9 +593,12 @@ struct ReaderView: View {
             let compact = Self.railNeedsCompactTools(height: size.height, closeTop: closeTop, button: button,
                                                      coverButton: coverButton, tools: tools.count)
             VStack(spacing: compact ? 6 : 11) {
-                closeButton(size: button)
-                if coverButton {
-                    ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
+                // Spaced as on the closed book's own controls, so the two line up.
+                VStack(spacing: 11) {
+                    closeButton(size: button)
+                    if coverButton {
+                        ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
+                    }
                 }
                 Spacer(minLength: 0)
                 if isReady {
