@@ -61,8 +61,16 @@ export type PushResult = "sent" | "gone" | "failed" | "rejected";
 
 const HOSTS = { production: "https://api.push.apple.com", sandbox: "https://api.sandbox.push.apple.com" } as const;
 
+/**
+ * Our key isn't valid for the environment this phone is on: a key made for Production only
+ * can't reach builds installed from Xcode (sandbox). Trying again can't help until the key
+ * itself changes.
+ */
+const WRONG_ENVIRONMENT = "BadEnvironmentKeyInToken";
+
 /** Whether a refused push is worth another try: nothing came back, APNs is busy or down, or our key was refused. */
-export function pushFailure(status: number): Extract<PushResult, "failed" | "rejected"> {
+export function pushFailure(status: number, reason?: string): Extract<PushResult, "failed" | "rejected"> {
+  if (reason === WRONG_ENVIRONMENT) return "rejected";
   return status === 0 || status === 403 || status === 429 || status >= 500 ? "failed" : "rejected";
 }
 
@@ -135,8 +143,10 @@ export async function sendPushes(cfg: ApnsConfig, messages: PushMessage[]): Prom
         if (status === 410 || reason === "BadDeviceToken" || reason === "Unregistered" || reason === "DeviceTokenNotForTopic") {
           return resolve("gone");
         }
-        console.error("apns rejected", status, reason);
-        resolve(pushFailure(status));
+        // Expected for dev builds while the key is Production-only, so not an error.
+        if (reason === WRONG_ENVIRONMENT) console.warn(`apns: the push key doesn't cover ${m.environment}, so this build gets no pushes`);
+        else console.error("apns rejected", status, reason);
+        resolve(pushFailure(status, reason));
       });
       req.on("error", () => resolve("failed"));
       req.end(payload);

@@ -30,14 +30,17 @@ const EMPTY: BookFriendNotes = { received: [], sent: [], waiting: [], buddyReads
 
 /**
  * Everything between the viewer and their friends about one book. RLS only sends notes the
- * viewer may read: their own, recommendations to them, and notes at spots they've reached.
+ * viewer may read: recommendations to them and notes at spots they've reached. What they
+ * sent comes from sent_friend_notes(), which says what became of a note only while that
+ * friend's reading is the viewer's to see.
  */
 export async function getBookFriendNotes(bookId: string): Promise<BookFriendNotes> {
   const viewer = await getViewer();
   if (!viewer) return EMPTY;
   const supabase = await createClient();
-  const [rows, wait, reads] = await Promise.all([
+  const [rows, mine, wait, reads] = await Promise.all([
     supabase.from("friend_notes").select(NOTE_COLUMNS).eq("book_id", bookId).order("created_at", { ascending: false }).limit(100),
+    supabase.rpc("sent_friend_notes", { p_book: bookId }),
     supabase.rpc("waiting_notes", { p_book: bookId }),
     supabase.rpc("my_buddy_reads"),
   ]);
@@ -46,7 +49,8 @@ export async function getBookFriendNotes(bookId: string): Promise<BookFriendNote
   const all = notes(rows.data);
   return {
     received: all.filter((n) => n.recipient?.id === viewer.id && n.outcome !== "dismissed"),
-    sent: all.filter((n) => n.author?.id === viewer.id),
+    // Before the migration is live: the rows the table still hands over.
+    sent: mine.error || !Array.isArray(mine.data) ? all.filter((n) => n.author?.id === viewer.id) : notes(mine.data),
     waiting: waiting(wait.data as unknown[] | null),
     buddyReads: parseBuddyReads(reads.data).filter((r) => r.book.id === bookId),
   };

@@ -122,7 +122,7 @@ describe("set_comic_collects", () => {
   it("records a trade's issues once, and a reader's shelf can find trades by issue", async () => {
     const trade = await addTrade(reader, "2001");
     const set = (ids: string[], label: string) =>
-      db.as(reader, async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, $2::text[], $3) as ok", [trade, ids, label]))[0].ok);
+      db.asServer(async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, $2::text[], $3) as ok", [trade, ids, label]))[0].ok);
     expect(await set(["1002", "1003", "nope"], "Saga #2–3")).toBe(true);
     // Filled once: a second call (from anyone) changes nothing.
     expect(await set(["9"], "Something else")).toBe(false);
@@ -144,10 +144,10 @@ describe("set_comic_collects", () => {
 
   it("only fills Metron collected editions", async () => {
     const issue = await addIssue(reader, "2002", "9", 9);
-    const ok = await db.as(reader, async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, '{1}', 'Saga #1') as ok", [issue]))[0].ok);
+    const ok = await db.asServer(async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, '{1}', 'Saga #1') as ok", [issue]))[0].ok);
     expect(ok).toBe(false);
     const novel = await db.as(reader, async (q) => (await q<{ id: string }>("select public.upsert_book('Not a trade') as id"))[0].id);
-    const ok2 = await db.as(reader, async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, '{1}', 'Saga #1') as ok", [novel]))[0].ok);
+    const ok2 = await db.asServer(async (q) => (await q<{ ok: boolean }>("select public.set_comic_collects($1, '{1}', 'Saga #1') as ok", [novel]))[0].ok);
     expect(ok2).toBe(false);
   });
 });

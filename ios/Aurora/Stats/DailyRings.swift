@@ -118,6 +118,8 @@ private struct RingGoalsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Int
     @State private var weekDraft: Int
+    @State private var isSaving = false
+    @State private var saveFailed = false
 
     init(api: AuroraAPI, dailyGoal: Int, weekDaysGoal: Int?, onChange: @escaping () async -> Void) {
         self.api = api
@@ -140,6 +142,9 @@ private struct RingGoalsSheet: View {
                     }
                     Text("The week ring closes when you read on that many days.").font(.footnote).foregroundStyle(.secondary)
                 }
+                if saveFailed {
+                    Text("Couldn't save that. Check your connection and try again.").font(.footnote).foregroundStyle(Theme.danger)
+                }
             }
             .navigationTitle(weekDaysGoal == nil ? "Daily goal" : "Ring goals")
             .navigationBarTitleDisplayMode(.inline)
@@ -147,17 +152,26 @@ private struct RingGoalsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        isSaving = true
+                        saveFailed = false
                         Task {
-                            try? await api.setDailyGoal(pages: draft)
-                            if let weekDaysGoal, weekDraft != weekDaysGoal { try? await api.setWeekDaysGoal(weekDraft) }
-                            dismiss()
-                            await onChange()
+                            do {
+                                try await api.setDailyGoal(pages: draft)
+                                if let weekDaysGoal, weekDraft != weekDaysGoal { try await api.setWeekDaysGoal(weekDraft) }
+                                dismiss()
+                                await onChange()
+                            } catch {
+                                // Stay open, so the goal isn't lost without a word.
+                                saveFailed = true
+                                isSaving = false
+                            }
                         }
                     }
+                    .disabled(isSaving)
                 }
             }
         }
         .sheetClose("Cancel")
-        .presentationDetents([.height(weekDaysGoal == nil ? 240 : 360)])
+        .presentationDetents([.height((weekDaysGoal == nil ? 240 : 360) + (saveFailed ? 44 : 0))])
     }
 }
