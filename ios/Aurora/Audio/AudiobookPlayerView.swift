@@ -574,32 +574,52 @@ private struct MiniPlayerInset: ViewModifier {
     @Environment(LibraryStore.self) private var library
     @State private var showsPlayer = false
     @State private var keyboardShowing = false
+    @State private var barHeight: CGFloat = 0
     private var player = AudiobookPlayer.shared
 
     init(api: AuroraAPI) {
         self.api = api
     }
 
+    private var showsBar: Bool { player.book != nil && !keyboardShowing }
+
     func body(content: Content) -> some View {
         content
+            // The tab's NavigationStack doesn't pass the bar's inset on to its pages, so their
+            // last row stopped behind the bar. Scroll margins do reach them.
+            .contentMargins(.bottom, showsBar ? barHeight : nil, for: .scrollContent)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Not over the keyboard: a bar there crowds what's being typed.
                 if let book = player.book, !keyboardShowing {
                     MiniPlayerBar(cover: library.coverImage(for: book)) { showsPlayer = true }
-                        .frame(maxWidth: 560)
+                        // Centered when flat; in one pane, not across the crease, when the Duo is
+                        // half open like a book.
+                        .readableColumn(560)
                         .padding(.horizontal, 12)
                         .padding(.bottom, 6)
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: player.bookId)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShowing = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShowing = false }
-            .sheet(isPresented: $showsPlayer) {
-                if let book = player.book {
-                    AudiobookPlayerView(book: book, api: api)
-                }
-            }
+            // A sheet on iPhone. On iPad a sheet is a phone-sized card in the middle of the
+            // screen, so the player takes the whole screen there, as it does from a book's page.
+            .sheet(isPresented: presented(onPad: false)) { playerScreen }
+            .fullScreenCover(isPresented: presented(onPad: true)) { playerScreen }
+    }
+
+    private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    private func presented(onPad: Bool) -> Binding<Bool> {
+        Binding(get: { showsPlayer && Self.isPad == onPad }, set: { showsPlayer = $0 })
+    }
+
+    @ViewBuilder private var playerScreen: some View {
+        if let book = player.book {
+            AudiobookPlayerView(book: book, api: api)
+        }
     }
 }
 

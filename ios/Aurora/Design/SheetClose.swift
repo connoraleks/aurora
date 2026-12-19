@@ -99,6 +99,8 @@ private struct SheetCloseColumn: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The space a tab's pages keep for the audiobook bar (`miniPlayer`): no bar in a sheet.
+            .contentMargins(.bottom, nil, for: .scrollContent)
             .environment(\.sheetClose, SheetCloseConfiguration(title: title, disabled: disabled, action: close, inColumn: showsColumn))
             .onGeometryChange(for: [CGFloat].self) { proxy in
                 let i = proxy.safeAreaInsets

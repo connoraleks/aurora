@@ -84,8 +84,8 @@ struct SearchView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
-                .frame(maxWidth: 720)
-                .frame(maxWidth: .infinity)
+                // Centered when flat; one pane, not across the crease, when the Duo is half open.
+                .readableColumn(720)
             }
             .ambientBackground()
             .scrollDismissesKeyboard(.interactively)

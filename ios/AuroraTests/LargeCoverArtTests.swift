@@ -87,4 +87,12 @@ final class CoverDetailTests: XCTestCase {
         // A small stated width was never a big display.
         XCTAssertFalse(CoverImages.usesLargeArt(openLibrary, maxPixels: CoverImages.maxPixels(forWidth: 110), detail: .full))
     }
+
+    func testSquareArtIsShownWhole() {
+        XCTAssertTrue(CoverFill.isSquare(CGSize(width: 2400, height: 2400)))   // audiobook art
+        XCTAssertTrue(CoverFill.isSquare(CGSize(width: 500, height: 480)))
+        XCTAssertFalse(CoverFill.isSquare(CGSize(width: 400, height: 600)))    // a book cover
+        XCTAssertFalse(CoverFill.isSquare(CGSize(width: 1800, height: 1200)))  // a wraparound scan
+        XCTAssertFalse(CoverFill.isSquare(.zero))
+    }
 }

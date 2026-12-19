@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { looksLikeJpeg, parseStoredCoverFile, storedCoverObject, storedCoverSrc } from "./stored-covers";
+import { looksLikeJpeg, parseStoredCoverFile, storedCoverCopyUrl, storedCoverObject, storedCoverSrc } from "./stored-covers";
 
 describe("storedCoverSrc", () => {
   it("serves Open Library covers from our copy, keeping the size", () => {
@@ -43,5 +43,22 @@ describe("looksLikeJpeg", () => {
     expect(looksLikeJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0]))).toBe(true);
     expect(looksLikeJpeg(new TextEncoder().encode("GIF89a"))).toBe(false);
     expect(looksLikeJpeg(new Uint8Array([]))).toBe(false);
+  });
+});
+
+describe("storedCoverCopyUrl", () => {
+  const supabase = "https://abc.supabase.co";
+  it("points an Open Library cover at our bucket copy", () => {
+    expect(storedCoverCopyUrl("https://covers.openlibrary.org/b/id/12345-L.jpg", supabase)).toBe(
+      "https://abc.supabase.co/storage/v1/object/public/catalog-covers/ol/12345-L.jpg",
+    );
+    expect(storedCoverCopyUrl("https://covers.openlibrary.org/b/id/7-M.jpg", `${supabase}/`)).toBe(
+      "https://abc.supabase.co/storage/v1/object/public/catalog-covers/ol/7-M.jpg",
+    );
+  });
+  it("leaves other pictures alone", () => {
+    expect(storedCoverCopyUrl("https://covers.openlibrary.org/b/olid/OL1M-L.jpg", supabase)).toBeNull();
+    expect(storedCoverCopyUrl(`${supabase}/storage/v1/object/public/covers/me.jpg`, supabase)).toBeNull();
+    expect(storedCoverCopyUrl("https://covers.openlibrary.org/b/id/12345-L.jpg", undefined)).toBeNull();
   });
 });

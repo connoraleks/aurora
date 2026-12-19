@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const { loadCover } = await import("./card-art");
@@ -23,7 +23,29 @@ function catalog(answers: Record<string, () => Response>) {
 }
 
 describe("loadCover", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  // No stored copies unless a test says so (CI sets the storage address).
+  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", ""));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  const COPY = "https://abc.supabase.co/storage/v1/object/public/catalog-covers/ol/13012357-L.jpg";
+
+  it("reads our own copy of an Open Library cover first", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
+    const asked = catalog({ [COPY]: () => picture() });
+    expect(await loadCover(OPEN_LIBRARY)).not.toBeNull();
+    expect(asked).toEqual([COPY]);
+  });
+
+  it("goes on to Open Library when there's no copy yet", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
+    const missing = () => new Response("not found", { status: 404, headers: { "content-type": "application/json" } });
+    const asked = catalog({ [COPY]: missing, [OPEN_LIBRARY]: () => sentOn(ARCHIVE), [ARCHIVE]: () => picture() });
+    expect(await loadCover(OPEN_LIBRARY)).not.toBeNull();
+    expect(asked).toEqual([COPY, OPEN_LIBRARY, ARCHIVE]);
+  });
 
   it("follows an Open Library cover through the Internet Archive to the picture", async () => {
     const asked = catalog({ [OPEN_LIBRARY]: () => sentOn(ARCHIVE), [ARCHIVE]: () => sentOn(SERVER), [SERVER]: () => picture() });
