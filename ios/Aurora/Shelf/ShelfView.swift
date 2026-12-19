@@ -211,6 +211,8 @@ struct ShelfView: View {
                                                  keepsakes: selectedShelf == nil && !isFiltering)
                         }
                     }
+                    // The filter box above ends where the books do, not at the Duo's side column.
+                    .navigationBarFollowsColumn()
                     .padding(.horizontal, 20)
                     .padding(.bottom, 32)
                     .frame(maxWidth: 900)

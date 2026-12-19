@@ -66,7 +66,11 @@ struct WeekBars: View {
                                 Capsule().fill(Theme.surfaceSunken).frame(width: barWidth, height: 4)
                             }
                         }
-                        .frame(maxWidth: .infinity)
+                        // Every bar stands on the same line. A column taller than the space
+                        // (the week's biggest day: its full-height bar plus the amount above
+                        // it) used to hang a few points below the others (1.3 audit, Tuesday on
+                        // the unfolded Duo); now any extra goes up into the card's top padding.
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
                     }
                     Text(DateFormatting.weekdayLetter(day.date))
                         .font(.caption2.weight(isToday ? .bold : .regular))
