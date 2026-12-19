@@ -10,6 +10,11 @@ export interface AudibleCandidate {
   authors: string[];
   narrators: string[];
   runtimeSeconds: number | null;
+  subtitle?: string | null;
+  /** "english", "german"… */
+  language?: string | null;
+  /** "unabridged", "abridged", "original_recording"… */
+  formatType?: string | null;
 }
 
 export interface AudibleChapters {
@@ -39,6 +44,9 @@ const catalog = z.object({
           authors: named,
           narrators: named,
           runtime_length_min: z.number().nullish(),
+          subtitle: z.string().nullish(),
+          language: z.string().nullish(),
+          format_type: z.string().nullish(),
         })
         .loose(),
     )
@@ -56,6 +64,9 @@ export function parseAudibleCatalog(json: unknown): AudibleCandidate[] {
       authors: (p.authors ?? []).map((a) => a.name).slice(0, 5),
       narrators: (p.narrators ?? []).map((a) => a.name).slice(0, 5),
       runtimeSeconds: p.runtime_length_min ? p.runtime_length_min * 60 : null,
+      subtitle: p.subtitle?.slice(0, 300) ?? null,
+      language: p.language?.toLowerCase() ?? null,
+      formatType: p.format_type?.toLowerCase() ?? null,
     }));
 }
 
@@ -116,4 +127,47 @@ export function parseAudnexusChapters(json: unknown): AudibleChapters | null {
       .filter((c) => c.startOffsetSec <= runtimeLengthSec)
       .map((c, i) => ({ title: c.title.trim().slice(0, 200) || `Chapter ${i + 1}`, start: Math.round(c.startOffsetSec) })),
   };
+}
+
+const titleKey = (title: string) =>
+  title
+    .split(/[:([]|,\s+or\s/i)[0]
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/^(?:the|a|an) /, "");
+
+/** "J. R. R. Tolkien" and "J.R.R. Tolkien" both give "tolkien". Translators and other credits after a dash are left out. */
+const surname = (name: string) => {
+  const words = name.split(/\s[—–-]\s/)[0].toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[a-z]+/g) ?? [];
+  return words.filter((w) => !/^(?:jr|sr|ii|iii|phd)$/.test(w)).at(-1) ?? "";
+};
+
+/** Not the book read aloud: adaptations, summaries and the like. */
+const NOT_THE_READING = /dramati[sz]|summary|review of|study guide|analysis of|workbook|sparknotes|cliffsnotes|\bbbc radio\b/i;
+
+/**
+ * The Audible edition to take chapter times from, when nobody picked one: the full English
+ * reading of the same title by the same author. Several can match (two Hobbit readings), and
+ * a short one can look the same on paper (a 4-hour Hobbit), so the longest wins. Null when
+ * nothing matches well enough; then readers pick in the Chapter tab.
+ */
+export function pickAudibleEdition(book: { title: string; authors: string[] }, candidates: AudibleCandidate[]): AudibleCandidate | null {
+  const key = titleKey(book.title);
+  if (!key) return null;
+  const surnames = new Set(book.authors.map(surname).filter(Boolean));
+  const fits = candidates.filter(
+    (c) =>
+      titleKey(c.title) === key &&
+      (surnames.size === 0 || c.authors.some((a) => surnames.has(surname(a)))) &&
+      (c.language == null || c.language === "english") &&
+      (c.formatType == null || c.formatType === "unabridged") &&
+      !NOT_THE_READING.test(`${c.title} ${c.subtitle ?? ""}`) &&
+      (c.runtimeSeconds ?? 0) >= 1800,
+  );
+  if (fits.length === 0) return null;
+  return fits.reduce((best, c) => ((c.runtimeSeconds ?? 0) > (best.runtimeSeconds ?? 0) ? c : best));
 }

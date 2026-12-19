@@ -270,4 +270,22 @@ final class BookcaseTests: XCTestCase {
         XCTAssertEqual(Bookcase.profileFolds(keys, ownerId: ben), ["reading"])
         XCTAssertEqual(Bookcase.profileFolds(Bookcase.parseCollapsed(Bookcase.serializeCollapsed(keys)), ownerId: ana), ["want_to_read", "finished-2024"])
     }
+
+    /// The same numbers as stackFan in src/domain/bookcase.ts: the front cover stands untilted,
+    /// the ones behind lean on their bottom-right corner without dipping below the shelf or
+    /// reaching past the tile.
+    func testStackFanKeepsCoversOnTheShelf() {
+        let front = Bookcase.stackFan(back: 0)
+        XCTAssertEqual(front.scale, 0.84, accuracy: 0.0001)
+        XCTAssertEqual(front.shift, 0)
+        XCTAssertEqual(front.tilt, 0)
+        for back in 1 ... 2 {
+            let fan = Bookcase.stackFan(back: back)
+            let t = fan.tilt * .pi / 180
+            let pivot = fan.shift + fan.scale
+            XCTAssertGreaterThanOrEqual(pivot - fan.scale * cos(t), 0)
+            XCTAssertLessThanOrEqual(pivot + 1.5 * fan.scale * sin(t), 1.005)
+            XCTAssertLessThan(fan.scale, Bookcase.stackFan(back: back - 1).scale)
+        }
+    }
 }

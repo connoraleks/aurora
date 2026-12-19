@@ -579,6 +579,27 @@ export function stackOrder<T extends BookcaseEntry>(entries: readonly T[]): T[] 
 }
 
 /**
+ * How one cover of a stack tile stands, `back` counting from the front cover (0). Each one
+ * further back is a little smaller, sits a little to the right and leans right on its
+ * bottom-right corner, so every cover touches the shelf and the fan stays inside the tile.
+ * `scale` and `shift` are shares of the tile's width, `tilt` is in degrees. The iPhone app
+ * uses the same numbers (Bookcase.stackFan in ios/Aurora/Shelf/Bookcase.swift).
+ */
+export function stackFan(back: number): { scale: number; shift: number; tilt: number } {
+  return { scale: 0.84 - back * 0.03, shift: back * 0.06, tilt: back * 2.5 };
+}
+
+/**
+ * A stack cover's CSS transform (with transform-origin at the bottom left): scaled to the
+ * bottom-left corner, then turned around its own bottom-right corner, then moved right.
+ */
+export function stackFanTransform(back: number): string {
+  const { scale, shift, tilt } = stackFan(back);
+  const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
+  return `translateX(${pct(shift + scale)}) rotate(${tilt}deg) translateX(-${pct(scale)}) scale(${scale})`;
+}
+
+/**
  * The years a stack's books were read over, when more than one: "2024–26" (or "1999–2003").
  * Null for a stack read within one year, or with no dated books.
  */

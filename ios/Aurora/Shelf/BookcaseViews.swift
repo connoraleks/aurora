@@ -516,13 +516,15 @@ private struct StackTile<Item: BookcaseItem>: View {
             ZStack {
                 let shown = Array(entries.prefix(3))
                 ForEach(Array(shown.enumerated().reversed()), id: \.element.id) { i, item in
-                    let back = CGFloat(i)
+                    // The front cover stands on the shelf; the ones behind it peek out to the
+                    // right, leaning on their bottom-right corner (Bookcase.stackFan), so on a
+                    // board none of them floats above it. Same as the website.
+                    let fan = Bookcase.stackFan(back: i)
                     BookCoverView(title: item.bookcaseTitle, author: item.bookcaseAuthors.first, image: image(item), url: item.bookcaseCoverURL)
-                        // The front cover sits smaller in the corner so the fan stays inside
-                        // the stack's own cell instead of reaching over its neighbours.
-                        .scaleEffect(0.84 - back * 0.03, anchor: .bottomLeading)
-                        .rotationEffect(.degrees(Double(back) * 3), anchor: .bottomLeading)
-                        .offset(x: back * 7, y: back * -6)
+                        .scaleEffect(fan.scale, anchor: .bottomLeading)
+                        // The scaled cover's bottom-right corner, in the tile's own frame.
+                        .rotationEffect(.degrees(fan.tilt), anchor: UnitPoint(x: fan.scale, y: 1))
+                        .visualEffect { content, proxy in content.offset(x: proxy.size.width * fan.shift) }
                         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                 }
             }

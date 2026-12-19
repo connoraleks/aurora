@@ -93,6 +93,22 @@ final class GetACopyTests: XCTestCase {
         XCTAssertEqual(shown.groups.map(\.key), ["free"])
     }
 
+    /// A book whose file is already on the phone (read in the app, say) still gets the card,
+    /// for buying a copy to keep or to give: without the download, with the stores unfolded.
+    func testWithTheFileOnThePhoneTheStoresStayAndTheDownloadGoes() throws {
+        let classic = try XCTUnwrap(card(Self.classic)?.withoutFreeEbook())
+        XCTAssertNil(classic.freeEbook)
+        XCTAssertFalse(classic.foldPurchases)
+        XCTAssertEqual(classic.groups.map(\.key), ["free", "ebook", "audiobook", "apps"])
+        XCTAssertEqual(classic.shopCount, 7)
+        let tor = try XCTUnwrap(card(Self.tor))
+        XCTAssertEqual(tor.withoutFreeEbook(), tor)
+        // Outside the US with only the download to offer, nothing is left to show.
+        let ebook = try XCTUnwrap(card(Self.classic)?.freeEbook)
+        let onlyDownload = GetACopy(note: nil, freeEbook: ebook, groups: [], foldPurchases: true, purchaseFootnote: "")
+        XCTAssertNil(onlyDownload.withoutFreeEbook())
+    }
+
     func testOnlyTheUSStorefrontAllowsShopLinks() {
         XCTAssertTrue(CopyStorefront.allowsPurchaseLinks(countryCode: "USA"))
         for code in ["CAN", "GBR", "DEU", "JPN", "usa", "US", "", nil] as [String?] {

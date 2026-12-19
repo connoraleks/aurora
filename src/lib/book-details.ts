@@ -9,6 +9,7 @@ import { loadBookRatings, type BookRatings } from "@/lib/discovery";
 import { saveToCatalog } from "@/lib/catalog-writes";
 import { catalogUserAgent, openLibraryJson } from "@/lib/open-library";
 import { createClient } from "@/lib/supabase/server";
+import { lookUpAudioChaptersIfDue } from "@/lib/audio-chapters";
 import { linkTradeIfDue } from "@/lib/trade-links";
 
 const TIMEOUT_MS = 5000;
@@ -150,6 +151,9 @@ export async function loadBookDetails(supabase: SupabaseClient, bookId: string):
   // A comic (a trade from the Books tab, say): once the page is sent, link it to the single
   // issues it collects if nobody has yet. The next visit shows "Collects …".
   if (migrated && subjects.includes(COMICS_GENRE)) after(() => linkTradeIfDue(book.id));
+  // No audiobook chapter times yet: once the page is sent, look them up on Audible (once per
+  // book). The next visit's Chapter tab and chapter count have them.
+  else if (migrated) after(() => lookUpAudioChaptersIfDue(book.id));
 
   return {
     description,

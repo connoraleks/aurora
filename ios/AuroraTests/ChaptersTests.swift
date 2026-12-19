@@ -142,4 +142,20 @@ final class ChaptersTests: XCTestCase {
         XCTAssertEqual(LogProgressSheet.clock("-1:02:41"), 3761)
         XCTAssertNil(LogProgressSheet.duration("soon"))
     }
+
+    func testChapterCountSkipsCreditsPartsAndPictures() {
+        var yumi = ["Opening Credits", "Dedication", "Part 1", "Chapter 01", "Chapter 02", "Illustration Description", "Chapter 03"]
+        yumi += (4 ... 23).map { String(format: "Chapter %02d", $0) }
+        yumi += ["Part 2", "Illustration Description", "Chapter 24", "Illustration Description", "Chapter 24 continued"]
+        yumi += (25 ... 41).map { "Chapter \($0)" }
+        yumi += ["Chapter 41 continued", "Epilogue", "Another Epilogue", "Postscript", "Acknowledgments", "About the Author",
+                 "About the Narrators and Producer", "Closing Credits"]
+        XCTAssertEqual(Chapters.count(yumi), 41)
+        XCTAssertEqual(Chapters.count(["Prologue", "The Boy Who Lived", "The Vanishing Glass", "Chapter 3", "Epilogue"]), 5)
+        XCTAssertEqual(Chapters.count(["Opening Credits", "Part One", "Part Two", "Part Three", "End Credits"]), 3)
+        XCTAssertEqual(Chapters.count(["Book One: The Gathering", "1", "2", "3", "Book Two: The Storm", "4", "5"]), 5)
+        XCTAssertEqual(Chapters.count(["The Book of Shadows", "Book of Days", "Act of War"]), 3)
+        XCTAssertEqual(Chapters.count(["Opening Credits"] + (1 ... 9).map { "Part \($0)" } + ["End Credits", "Preview"]), 9)
+        XCTAssertNil(Chapters.count([]))
+    }
 }

@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
 import { readingSpan } from "@/domain/book-page";
+import { chapterCount } from "@/domain/chapters";
 import { tagsLine } from "@/domain/book-tags";
 import { coverIdFromUrl } from "@/domain/covers";
 import { COMIC_KIND_LABEL, COMIC_KINDS, collectsReadLine, comicLabel, type CollectsProgress } from "@/domain/comics";
@@ -144,7 +145,13 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
   const meetingNote = atMeeting == null ? null : atMeeting >= 100 ? "you'll have finished by then" : `you'll be about ${atMeeting}% in`;
 
   const audioSeconds = chapterData.lists.audioSeconds;
-  const meta = [book.published_year, book.page_count && `${book.page_count.toLocaleString()} pages`, audioSeconds && `${formatDuration(audioSeconds)} audio`].filter(Boolean);
+  const chapters = chapterCount(chapterData.chapters.map((c) => c.title));
+  const meta = [
+    book.published_year,
+    book.page_count && `${book.page_count.toLocaleString()} pages`,
+    chapters && `${chapters} ${chapters === 1 ? "chapter" : "chapters"}`,
+    audioSeconds && `${formatDuration(audioSeconds)} audio`,
+  ].filter(Boolean);
   const span = shelf
     ? readingSpan(
         shelf.started_on,
@@ -380,7 +387,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
             )}
 
             {shelf && (
-              <MoreRow id="chapters" icon={MORE_ICON.chapters} label="Chapters" value={chapterData.chapters.length > 0 ? String(chapterData.chapters.length) : "Add"}>
+              <MoreRow id="chapters" icon={MORE_ICON.chapters} label="Chapters" value={chapters ? String(chapters) : "Add"}>
                 <ChaptersPanel
                   bookId={book.id}
                   searchHint={[book.title, book.authors[0]].filter(Boolean).join(" ")}

@@ -136,7 +136,7 @@ extension AuroraAPI {
 
 /// What the book page loads beyond the shelf entry: the book's details, outside ratings,
 /// and the friends, clubmates and clubs that have it. Shared by the page for a book of
-/// yours (BookDetailView) and the one for a book you haven't added (BookPreviewView).
+/// yours and for one you haven't added (both BookDetailView).
 @MainActor
 @Observable
 final class BookPageModel {

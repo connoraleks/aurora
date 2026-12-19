@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The cards of a book's page, shared by a book in your library (BookDetailView) and one you
-// haven't added (BookPreviewView): the header, "About this book", "With your people" and
+// The cards of a book's page (BookDetailView), the same for a book in your library and one
+// you haven't added: the header, "About this book", "With your people" and
 // "More". Matches src/app/(app)/books/[bookId]/sections.tsx and more-list.tsx.
 
 /// How the page is arranged at a given width: one column on a phone, two columns of cards on
@@ -196,12 +196,13 @@ struct BookPageHero: View {
         }
     }
 
-    /// "1895 · 118 pages · 3h 31m audio"
+    /// "1895 · 118 pages · 19 chapters · 3h 31m audio"
     private var meta: String? {
         guard let details = model.details else { return nil }
         var parts: [String] = []
         if let year = details.publishedYear { parts.append(String(year)) }
         if let pages = details.pageCount, pages > 0 { parts.append("\(pages.formatted()) pages") }
+        if let chapters = details.chapterCount, chapters > 0 { parts.append(chapters == 1 ? "1 chapter" : "\(chapters) chapters") }
         if let audio = details.audioSeconds, audio > 0 { parts.append("\(LogProgressSheet.hmWords(audio)) audio") }
         return parts.isEmpty ? nil : BookPageHero.joinFacts(parts)
     }
