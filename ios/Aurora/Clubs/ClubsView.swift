@@ -133,14 +133,21 @@ struct ClubsView: View {
         let layout = BookPageLayout(width: width, largeText: typeSize.isAccessibilitySize)
         switch layout {
         case .single, .twoCards:
+            // In one column a reader's own clubs come before the ways to start or join
+            // another; with no club yet, starting one is the first thing to do.
             VStack(spacing: 16) {
-                side
+                sideTop
+                if clubs.isEmpty && loaded { startOrJoin }
                 clubGrid(columns: layout == .twoCards ? 2 : 1)
+                if !clubs.isEmpty { startOrJoin }
             }
         case .sideBySide(let twoCards):
             // Half open like a book, the gutter between the two sides sits on the crease.
             PageColumns {
-                VStack(spacing: 16) { side }
+                VStack(spacing: 16) {
+                    sideTop
+                    startOrJoin
+                }
             } trailing: {
                 clubGrid(columns: twoCards ? 2 : 1)
             }
@@ -156,11 +163,14 @@ struct ClubsView: View {
         .distinctBooks()
     }
 
-    @ViewBuilder private var side: some View {
+    @ViewBuilder private var sideTop: some View {
         hero
         if !invites.isEmpty {
             ClubInvitesCard(invites: invites, answering: answering, respond: respond)
         }
+    }
+
+    private var startOrJoin: some View {
         VStack(alignment: .leading, spacing: 12) {
             // Side by side when both labels fit; stacked with large text, so neither truncates.
             ViewThatFits(in: .horizontal) {
