@@ -155,6 +155,7 @@ final class ChaptersTests: XCTestCase {
         XCTAssertEqual(Chapters.count(["Opening Credits", "Part One", "Part Two", "Part Three", "End Credits"]), 3)
         XCTAssertEqual(Chapters.count(["Book One: The Gathering", "1", "2", "3", "Book Two: The Storm", "4", "5"]), 5)
         XCTAssertEqual(Chapters.count(["The Book of Shadows", "Book of Days", "Act of War"]), 3)
+        XCTAssertEqual(Chapters.count(["Opening Credits"] + (1 ... 9).map { "Part \($0)" } + ["End Credits", "Preview"]), 9)
         XCTAssertNil(Chapters.count([]))
     }
 }

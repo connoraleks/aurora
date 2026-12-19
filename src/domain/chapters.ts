@@ -329,7 +329,7 @@ export function parseChapterLines(
 
 /** Entries in a chapter list that aren't chapters: credits, part headings, picture descriptions, notes about the book. */
 const NOT_A_CHAPTER =
-  /^(?:(?:opening|closing|end|beginning)\s+credits?|credits|dedication|epigraph|copyright|title\s+page|(?:table\s+of\s+)?contents|cover|also\s+by\b.*|praise\s+for\b.*|acknowledge?ments?|about\s+the\s+(?:authors?|narrators?|illustrators?|translators?)\b.*|illustration(?:\s+description)?s?|.*\bcontinued|(?:part|book|section|act|volume)\s+(?:\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|the\s+(?:first|second|third|fourth|fifth|last|final))(?:\s*[:.\-–—].*)?)$/;
+  /^(?:(?:opening|closing|end|beginning)\s+credits?|credits|dedication|epigraph|copyright|title\s+page|(?:table\s+of\s+)?contents|cover|also\s+by\b.*|praise\s+for\b.*|(?:a\s+)?preview\b.*|sneak\s+peek\b.*|acknowledge?ments?|about\s+the\s+(?:authors?|narrators?|illustrators?|translators?)\b.*|illustration(?:\s+description)?s?|.*\bcontinued|(?:part|book|section|act|volume)\s+(?:\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|the\s+(?:first|second|third|fourth|fifth|last|final))(?:\s*[:.\-–—].*)?)$/;
 
 /**
  * How many chapters to say a book has ("41 chapters"). An audiobook's list also holds credits,
@@ -348,7 +348,7 @@ export function chapterCount(titles: string[]): number | null {
       .trim();
   const content = titles.filter((t) => !NOT_A_CHAPTER.test(plain(t)));
   // Only headings (a book in five parts, say): count those rather than nothing.
-  const counted = content.length > 0 ? content : titles.filter((t) => !/^(?:.*credits?|dedication|acknowledge?ments?|about the\b.*)$/.test(plain(t)));
+  const counted = content.length > 0 ? content : titles.filter((t) => !/^(?:.*credits?|dedication|acknowledge?ments?|about the\b.*|(?:a )?preview\b.*|sneak peek\b.*)$/.test(plain(t)));
   if (counted.length === 0) return null;
   const numbers = new Set(counted.map(chapterKey).filter((k) => k.startsWith("ch:")));
   return numbers.size * 2 >= counted.length ? numbers.size : counted.length;

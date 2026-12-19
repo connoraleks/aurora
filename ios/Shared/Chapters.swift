@@ -188,8 +188,8 @@ enum Chapters {
     /// Entries in a chapter list that aren't chapters: credits, part headings, picture
     /// descriptions, notes about the book. Same pattern as the website's NOT_A_CHAPTER.
     private static let notAChapter = try! NSRegularExpression(pattern:
-        #"^(?:(?:opening|closing|end|beginning)\s+credits?|credits|dedication|epigraph|copyright|title\s+page|(?:table\s+of\s+)?contents|cover|also\s+by\b.*|praise\s+for\b.*|acknowledge?ments?|about\s+the\s+(?:authors?|narrators?|illustrators?|translators?)\b.*|illustration(?:\s+description)?s?|.*\bcontinued|(?:part|book|section|act|volume)\s+(?:\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|the\s+(?:first|second|third|fourth|fifth|last|final))(?:\s*[:.\-–—].*)?)$"#)
-    private static let backMatter = try! NSRegularExpression(pattern: #"^(?:.*credits?|dedication|acknowledge?ments?|about the\b.*)$"#)
+        #"^(?:(?:opening|closing|end|beginning)\s+credits?|credits|dedication|epigraph|copyright|title\s+page|(?:table\s+of\s+)?contents|cover|also\s+by\b.*|praise\s+for\b.*|(?:a\s+)?preview\b.*|sneak\s+peek\b.*|acknowledge?ments?|about\s+the\s+(?:authors?|narrators?|illustrators?|translators?)\b.*|illustration(?:\s+description)?s?|.*\bcontinued|(?:part|book|section|act|volume)\s+(?:\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|the\s+(?:first|second|third|fourth|fifth|last|final))(?:\s*[:.\-–—].*)?)$"#)
+    private static let backMatter = try! NSRegularExpression(pattern: #"^(?:.*credits?|dedication|acknowledge?ments?|about the\b.*|(?:a )?preview\b.*|sneak peek\b.*)$"#)
 
     private static func plain(_ title: String) -> String {
         let folded = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US")).lowercased()

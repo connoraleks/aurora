@@ -311,6 +311,11 @@ describe("chapterCount", () => {
     expect(chapterCount(["The Book of Shadows", "Book of Days", "Act of War"])).toBe(3);
   });
 
+  it("counts the parts of a dramatization, not its preview", () => {
+    const parts = Array.from({ length: 9 }, (_, i) => `Part ${i + 1}`);
+    expect(chapterCount(["Opening Credits", ...parts, "End Credits", "Preview"])).toBe(9);
+  });
+
   it("is null for an empty list", () => {
     expect(chapterCount([])).toBeNull();
   });
