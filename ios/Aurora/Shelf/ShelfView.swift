@@ -449,12 +449,14 @@ struct ShelfView: View {
             (Text("Your library is ") + Text("empty.").italic().fontWeight(.regular))
                 .font(Theme.display(30))
                 .foregroundStyle(Theme.ink)
-            Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs, comics (CBZ, CBR, PDF) and audiobooks (M4B, MP3) can be read or played right here.")
+            // Same words and first two buttons as the website's empty Library (src/app/(app)/shelf/page.tsx);
+            // the files line and the rest are the iPhone's own reader and player.
+            Text("Add what you're reading now, or bring in your history from Goodreads, StoryGraph, Hardcover or Audible. Kindle, library and paper books all count too; you log progress by hand. DRM-free EPUBs, comics (CBZ, CBR, PDF) and audiobooks (M4B, MP3) can be read or played right here.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.inkMuted)
-            Button("Find a book") { links.pending = .findBook }
+            Button("Add a book") { links.pending = .findBook }
                 .buttonStyle(.pill)
-            Button("Import from Goodreads and more") { importingBooks = true }
+            Button("Import your books") { importingBooks = true }
                 .buttonStyle(.pillSecondary)
             Button("Import a book, comic or audiobook") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
