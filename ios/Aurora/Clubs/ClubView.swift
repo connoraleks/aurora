@@ -236,8 +236,15 @@ struct ClubView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(current.book.title).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(3)
                 Text(byline).font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                // A full 44 pt row with a chevron, so it reads as something to tap.
                 NavigationLink(value: ClubRoute.books(club.id)) {
-                    Text(standing).font(.caption).foregroundStyle(Theme.inkFaint).multilineTextAlignment(.leading)
+                    HStack(spacing: 4) {
+                        Text(standing).font(.caption).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Shows where everyone is")
@@ -402,22 +409,19 @@ struct HubRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // At accessibility sizes the badge goes under the status and the status wraps in full,
+        // so a long vote or book title is never cut off in the folded Duo's narrow column.
+        let large = typeSize.isAccessibilitySize
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: large ? 6 : 2) {
                 Text(row.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text(row.status).font(.caption).foregroundStyle(Theme.inkMuted)
-                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
+                    .lineLimit(large ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: large)
+                if large, let badge = row.badge { badgeView(badge) }
             }
             Spacer(minLength: 8)
-            if let badge = row.badge {
-                Text(badge)
-                    .font(.caption2.weight(.bold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .foregroundStyle(Theme.bg)
-                    .background(Capsule().fill(Theme.accent))
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            }
+            if !large, let badge = row.badge { badgeView(badge) }
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
                 .accessibilityHidden(true)
         }
@@ -426,6 +430,16 @@ struct HubRowView: View {
         .frame(minHeight: 56)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func badgeView(_ badge: String) -> some View {
+        Text(badge)
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .foregroundStyle(Theme.bg)
+            .background(Capsule().fill(Theme.accent))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 

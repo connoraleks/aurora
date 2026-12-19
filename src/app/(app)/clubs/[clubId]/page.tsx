@@ -176,8 +176,20 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                     {current.finish_by &&
                       ` · Finish by ${new Date(current.finish_by).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}
                   </span>
-                  <Link href={`/clubs/${club.id}/books`} className="text-xs text-ink-faint hover:text-ink">
+                  {/* A full 44px line with a chevron, so it reads as something to tap. */}
+                  <Link
+                    href={`/clubs/${club.id}/books`}
+                    className="inline-flex min-h-11 items-center gap-1 self-start text-xs text-ink-muted hover:text-ink"
+                  >
                     {clubStanding(progress, viewerId, memberName)}
+                    <svg
+                      aria-hidden
+                      viewBox="0 0 20 20"
+                      className="size-3.5 shrink-0 text-ink-faint"
+                      fill="currentColor"
+                    >
+                      <path d="M7.2 4.2a.75.75 0 0 1 1.06 0l5.25 5.27a.75.75 0 0 1 0 1.06L8.26 15.8a.75.75 0 1 1-1.06-1.06L11.92 10 7.2 5.27a.75.75 0 0 1 0-1.06Z" />
+                    </svg>
                   </Link>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <ButtonLink href={`/clubs/${club.id}/books/${current.id}`} size="sm">
