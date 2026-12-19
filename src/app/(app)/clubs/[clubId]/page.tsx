@@ -137,14 +137,12 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
             )
           }
         />
-        <div className="absolute top-0 right-0">
-          <ClubMenu
-            clubId={club.id}
-            isAdmin={isAdmin}
-            currentTitle={current?.book.title ?? null}
-            openReports={openReports}
-          />
-        </div>
+        <ClubMenu
+          clubId={club.id}
+          isAdmin={isAdmin}
+          currentTitle={current?.book.title ?? null}
+          openReports={openReports}
+        />
       </div>
       {quests.some((q) => q.completed_at) && (
         <div className="pb-8">
