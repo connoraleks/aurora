@@ -140,6 +140,8 @@ struct ReadingStats: Codable {
     let goal: GoalPace?
     /// The year's goal in its own unit: books, pages or hours.
     var yearGoal: GoalPace?
+    /// In December, next year and the goal set for it so far (older servers send none).
+    var upcomingGoal: UpcomingGoal?
     /// By shelf entry id.
     let estimates: [String: FinishEstimate]
     /// Today, this week and streak rings (older servers send none).

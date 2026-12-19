@@ -31,6 +31,20 @@ final class YearGoalTests: XCTestCase {
         XCTAssertEqual(slow.description, "9 hours behind pace. About 10 a month gets you there.")
     }
 
+    /// The same cases as "next year's goal" in src/domain/stats.test.ts.
+    func testNextYearsGoalIsOfferedInDecember() throws {
+        XCTAssertNil(UpcomingGoal.year(on: "2026-11-30"))
+        XCTAssertEqual(UpcomingGoal.year(on: "2026-12-01"), 2027)
+        XCTAssertEqual(UpcomingGoal.year(on: "2026-12-31"), 2027)
+        XCTAssertNil(UpcomingGoal.year(on: "2027-01-01"))
+
+        let set = try JSONDecoder().decode(UpcomingGoal.self, from: Data(#"{"year":2027,"goal":{"unit":"pages","target":5000}}"#.utf8))
+        XCTAssertEqual(set.choice, YearGoalChoice(unit: .pages, target: 5000))
+        XCTAssertEqual(set.choice?.text, "5,000 pages")
+        let unset = try JSONDecoder().decode(UpcomingGoal.self, from: Data(#"{"year":2027,"goal":null}"#.utf8))
+        XCTAssertNil(unset.choice)
+    }
+
     func testAGoalWithoutAUnitCountsBooks() throws {
         // What servers from before goals had units send.
         let behind = try pace(#"{"target":24,"finished":9,"percent":37,"delta":-2,"status":"behind","perMonthNeeded":2.5,"daysLeft":183}"#)

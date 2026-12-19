@@ -1,5 +1,5 @@
 import { managePollAction, votePollAction } from "@/app/(app)/clubs/[clubId]/polls/actions";
-import { Button } from "@/components/ui/button";
+import { MoreMenu, MoreMenuDivider, MoreMenuSubmit } from "@/components/ui/more-menu";
 import type { PollRow } from "@/lib/data";
 import { cn } from "@/lib/cn";
 
@@ -15,13 +15,35 @@ export function PollCard({ poll, clubId, viewerId, canManage }: { poll: PollRow;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <p className="font-medium">{poll.question}</p>
-        <p className="text-xs text-ink-faint">
-          {poll.creator?.display_name ?? "A member"} · {voters} {voters === 1 ? "voter" : "voters"}
-          {poll.allow_multiple && " · pick any"}
-          {!open && " · closed"}
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="font-medium">{poll.question}</p>
+          <p className="text-xs text-ink-faint">
+            {poll.creator?.display_name ?? "A member"} · {voters} {voters === 1 ? "voter" : "voters"}
+            {poll.allow_multiple && " · pick any"}
+            {!open && " · closed"}
+          </p>
+        </div>
+        {canManage && (
+          // Closing and deleting wait behind the three dots, away from the options people tap to vote.
+          <MoreMenu label={`More for the poll "${poll.question}"`} className="-mt-1 -mr-1.5">
+            {open && (
+              <form action={managePollAction}>
+                <input type="hidden" name="clubId" value={clubId} />
+                <input type="hidden" name="pollId" value={poll.id} />
+                <input type="hidden" name="op" value="close" />
+                <MoreMenuSubmit>Close poll</MoreMenuSubmit>
+              </form>
+            )}
+            {open && <MoreMenuDivider />}
+            <form action={managePollAction}>
+              <input type="hidden" name="clubId" value={clubId} />
+              <input type="hidden" name="pollId" value={poll.id} />
+              <input type="hidden" name="op" value="delete" />
+              <MoreMenuSubmit danger>Delete poll</MoreMenuSubmit>
+            </form>
+          </MoreMenu>
+        )}
       </div>
       <ul className="flex flex-col gap-1.5">
         {poll.options.map((o) => {
@@ -62,28 +84,6 @@ export function PollCard({ poll, clubId, viewerId, canManage }: { poll: PollRow;
           );
         })}
       </ul>
-      {canManage && (
-        <div className="-ml-3 flex">
-          {open && (
-            <form action={managePollAction}>
-              <input type="hidden" name="clubId" value={clubId} />
-              <input type="hidden" name="pollId" value={poll.id} />
-              <input type="hidden" name="op" value="close" />
-              <Button type="submit" size="sm" variant="ghost">
-                Close poll
-              </Button>
-            </form>
-          )}
-          <form action={managePollAction}>
-            <input type="hidden" name="clubId" value={clubId} />
-            <input type="hidden" name="pollId" value={poll.id} />
-            <input type="hidden" name="op" value="delete" />
-            <Button type="submit" size="sm" variant="ghost">
-              Delete
-            </Button>
-          </form>
-        </div>
-      )}
     </div>
   );
 }

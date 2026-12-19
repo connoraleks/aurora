@@ -44,7 +44,7 @@ export default async function MeetingPage({ params }: PageProps<"/clubs/[clubId]
   return (
     <>
       <PageHeader
-        eyebrow={club.name}
+        back={{ href: `/clubs/${club.id}`, label: club.name }}
         title={meeting.title}
         actions={
           isAdmin && (

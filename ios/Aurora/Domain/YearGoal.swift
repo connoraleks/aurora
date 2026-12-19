@@ -76,6 +76,31 @@ struct YearGoalChoice: Equatable {
     var text: String { "\(GoalUnit.grouped(target)) \(unit.name(target))" }
 }
 
+/// Next year's goal, which can be set ahead from December 1: the year, and the goal set for
+/// it so far. Mirrors `UpcomingGoal` and `upcomingGoalYear` in src/domain/stats.ts.
+struct UpcomingGoal: Codable, Equatable {
+    struct Goal: Codable, Equatable {
+        let unit: String
+        let target: Int
+    }
+
+    let year: Int
+    let goal: Goal?
+
+    /// The goal set for that year, if one is (and this build knows its unit).
+    var choice: YearGoalChoice? {
+        guard let goal, let unit = GoalUnit(rawValue: goal.unit) else { return nil }
+        return YearGoalChoice(unit: unit, target: goal.target)
+    }
+
+    /// The year whose goal can be set ahead on `today` (YYYY-MM-DD): next year all through
+    /// December, when this year has too little left to plan for. Otherwise none.
+    static func year(on today: String) -> Int? {
+        guard today.dropFirst(5).prefix(2) == "12", let year = Int(today.prefix(4)) else { return nil }
+        return year + 1
+    }
+}
+
 /// Someone's goal for a year and how far along it is, as `reader_goal` reports it.
 struct YearGoalProgress: Equatable {
     var year: Int

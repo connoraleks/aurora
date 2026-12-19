@@ -3,7 +3,6 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Fragment, Suspense, type ReactNode } from "react";
-import { ReportButton } from "@/components/report-button";
 import { Bookcase } from "@/components/bookcase";
 import { FoldedBookcase } from "@/components/folded-bookcase";
 import { ShareLinkButton } from "@/components/share-link-button";
@@ -33,7 +32,8 @@ import { getGuestbook, getMyAppTheme, getProfileSpace } from "@/lib/profile-spac
 import { washStops } from "@/domain/app-theme";
 import { getReaderQuotes } from "@/lib/quotes";
 import { getViewer } from "@/lib/supabase/server";
-import { blockAction, respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
+import { respondFriendAction, sendFriendRequestAction } from "../../friends/actions";
+import { PersonMenu } from "./person-menu";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -268,16 +268,21 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                 Challenge to a duel
               </ButtonLink>
             )}
-            {friendship && (
+            {friendship && friendship.status !== "accepted" && (
               <form action={respondFriendAction}>
                 <input type="hidden" name="friendshipId" value={friendship.id} />
                 <input type="hidden" name="op" value="remove" />
                 <input type="hidden" name="username" value={person.username} />
                 <Button type="submit" variant="secondary">
-                  {friendship.status === "accepted" ? "Unfriend" : friendship.incoming ? "Decline" : "Cancel request"}
+                  {friendship.incoming ? "Decline" : "Cancel request"}
                 </Button>
               </form>
             )}
+            {/* Unfriend, Block and Report: behind three dots, as in the iPhone app. */}
+            <PersonMenu
+              person={{ id: person.id, username: person.username, display_name: person.display_name }}
+              friendshipId={friendship?.status === "accepted" ? friendship.id : null}
+            />
           </div>
         )}
       </div>
@@ -288,18 +293,6 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         <Fragment key={key}>{panel[key]}</Fragment>
       ))}
 
-      {!isMe && (
-        <div className="flex flex-wrap items-start gap-1 border-t border-line pt-4">
-          <form action={blockAction}>
-            <input type="hidden" name="userId" value={person.id} />
-            <input type="hidden" name="op" value="block" />
-            <Button type="submit" size="sm" variant="ghost" className="text-danger">
-              Block
-            </Button>
-          </form>
-          <ReportButton subjectType="user" subjectId={person.id} label="Report" />
-        </div>
-      )}
     </div>
   );
 }

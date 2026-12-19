@@ -14,7 +14,7 @@ export default async function NewMeetingPage({ params }: PageProps<"/clubs/[club
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader eyebrow={club.name} title="Schedule a meeting" />
+      <PageHeader back={{ href: `/clubs/${club.id}`, label: club.name }} title="Schedule a meeting" />
       <MeetingForm
         clubId={club.id}
         books={club.currentBooks.map((cb) => ({ id: cb.id, title: cb.book.title }))}

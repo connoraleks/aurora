@@ -30,17 +30,19 @@ export default async function StatsPage() {
     loadMonthWraps(supabase, viewer.id, timeZone).catch(() => []),
   ]);
   const { year, streaks } = stats;
+  // In December with no goal this year, the card is about next year's.
+  const goalYear = !stats.yearGoal && stats.upcomingGoal ? stats.upcomingGoal.year : year.year;
 
   if (!stats.hasActivity && stats.allTime.booksFinished === 0) {
     return (
       <>
-        <PageHeader eyebrow="Stats" title="Your reading" />
+        <PageHeader back={{ href: "/home", label: "Home" }} title="Your reading" />
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle>{year.year} reading goal</CardTitle>
+            <CardTitle>{goalYear} reading goal</CardTitle>
           </CardHeader>
           <CardBody>
-            <ReadingGoal year={year.year} pace={stats.yearGoal} />
+            <ReadingGoal year={year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
           </CardBody>
         </Card>
         <EmptyState
@@ -70,7 +72,7 @@ export default async function StatsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Stats" title="Your reading" description={streakText(streaks.current, streaks.atRisk, stats.lastSevenDays)} />
+      <PageHeader back={{ href: "/home", label: "Home" }} title="Your reading" description={streakText(streaks.current, streaks.atRisk, stats.lastSevenDays)} />
 
       <div className="flex flex-col gap-6">
         <Card>
@@ -148,10 +150,10 @@ export default async function StatsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>{year.year} reading goal</CardTitle>
+            <CardTitle>{goalYear} reading goal</CardTitle>
           </CardHeader>
           <CardBody>
-            <ReadingGoal year={year.year} pace={stats.yearGoal} />
+            <ReadingGoal year={year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
           </CardBody>
         </Card>
 

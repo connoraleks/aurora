@@ -14,7 +14,8 @@ import { markSeen } from "@/lib/notifications";
 import { getViewer } from "@/lib/supabase/server";
 import { shelveBookAction, updateShelfAction } from "../../../../books/actions";
 import { CommentItem, type CommentContext } from "./comment-item";
-import { Composer } from "./composer";
+import { NewComment } from "./composer";
+import { BackLink } from "@/components/ui/back-link";
 
 export const metadata: Metadata = { title: "Discussion" };
 
@@ -63,9 +64,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <Link href={`/clubs/${club.id}`} className="text-xs font-semibold tracking-[0.12em] text-ink-faint uppercase hover:text-accent">
-            {club.name}
-          </Link>
+          <BackLink href={`/clubs/${club.id}`} label={club.name} />
           <h1 className="font-display text-3xl font-semibold tracking-tight">{book.title}</h1>
           <p className="text-sm text-ink-muted">Discussion · {book.authors.join(", ")}</p>
         </div>
@@ -125,11 +124,7 @@ export default async function DiscussionPage({ params }: PageProps<"/clubs/[club
         </CardBody>
       </Card>
 
-      <Card>
-        <CardBody>
-          <Composer clubId={club.id} clubBookId={clubBook.id} viewerPercent={summary.viewer_percent} chapters={chapters} />
-        </CardBody>
-      </Card>
+      <NewComment startOpen={threads.length === 0} clubId={club.id} clubBookId={clubBook.id} viewerPercent={summary.viewer_percent} chapters={chapters} />
 
       {threads.length === 0 ? (
         <EmptyState title={summary.locked_count > 0 ? "Nothing here yet at your point" : "No comments yet"}>

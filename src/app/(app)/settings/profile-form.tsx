@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -83,8 +83,12 @@ function AvatarPicker({ profile, userId }: { profile: Profile; userId: string })
   );
 }
 
-function GenrePicker({ initial }: { initial: string[] }) {
-  const [genres, setGenres] = useState(initial);
+function GenrePicker({ initial, onChange }: { initial: string[]; onChange: () => void }) {
+  const [genres, setGenresState] = useState(initial);
+  const setGenres = (next: string[]) => {
+    setGenresState(next);
+    onChange();
+  };
   const [draft, setDraft] = useState("");
   const has = (g: string) => genres.some((x) => x.toLowerCase() === g.toLowerCase());
   const toggle = (g: string) => setGenres(has(g) ? genres.filter((x) => x.toLowerCase() !== g.toLowerCase()) : parseGenres([...genres, g]));
@@ -139,12 +143,77 @@ function GenrePicker({ initial }: { initial: string[] }) {
   );
 }
 
+/** What the form would send, as one string, to tell a real change from a field that was only visited. */
+function snapshot(data: FormData) {
+  return JSON.stringify(["display_name", "bio", "favorite_genres"].map((k) => String(data.get(k) ?? "").trim()));
+}
+
+/**
+ * Your name, bio and genres save a moment after you stop typing, like the rest of Settings and
+ * like the iPhone app. A new username waits for its own Save button, because a half-typed
+ * username shouldn't go live (it is your profile's address). While one is waiting, nothing
+ * else is sent, so the old username isn't saved back over it.
+ */
 export function ProfileForm({ profile, userId }: { profile: Profile; userId: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveProfileAction, {});
+  const [state, setState] = useState<FormState>({});
+  const [pending, startTransition] = useTransition();
+  const [savedUsername, setSavedUsername] = useState(profile.username);
+  const [username, setUsername] = useState(profile.username);
+  const form = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSaved = useRef<string | null>(null);
+  const usernameChanged = username.trim().toLowerCase() !== savedUsername;
+
+  function send(withUsername: boolean) {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const el = form.current;
+    if (!el) return;
+    const data = new FormData(el);
+    if (!withUsername) {
+      if (usernameChanged) return;
+      // A name is required, so an emptied box waits for one instead of showing an error mid-edit.
+      if (!String(data.get("display_name") ?? "").trim()) return;
+      if (snapshot(data) === lastSaved.current) return;
+    }
+    const sent = snapshot(data);
+    const sentUsername = String(data.get("username") ?? "").trim().toLowerCase();
+    startTransition(async () => {
+      const result = await saveProfileAction({}, data);
+      if (result.ok) {
+        lastSaved.current = sent;
+        setSavedUsername(sentUsername);
+      }
+      setState(result);
+    });
+  }
+  const saveSoon = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => send(false), 800);
+  };
+
+  // What's on the page as it loads is what's saved; leaving the page drops a pending timer.
+  useEffect(() => {
+    if (form.current) lastSaved.current = snapshot(new FormData(form.current));
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  const failed = !!state.error || !!state.fieldErrors;
   return (
     <div className="flex flex-col gap-6">
       <AvatarPicker profile={profile} userId={userId} />
-      <form action={action} className="flex flex-col gap-5">
+      <form
+        ref={form}
+        onChange={saveSoon}
+        onBlur={() => send(false)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(true);
+        }}
+        className="flex flex-col gap-5"
+      >
         {state.error && <Alert tone="danger">{state.error}</Alert>}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Name" error={state.fieldErrors?.display_name}>
@@ -157,7 +226,8 @@ export function ProfileForm({ profile, userId }: { profile: Profile; userId: str
                 <Input
                   {...props}
                   name="username"
-                  defaultValue={profile.username}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   maxLength={24}
                   required
                   autoCapitalize="none"
@@ -173,13 +243,25 @@ export function ProfileForm({ profile, userId }: { profile: Profile; userId: str
         </Field>
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-ink">Favorite genres</span>
-          <GenrePicker initial={profile.favorite_genres ?? []} />
+          <GenrePicker initial={profile.favorite_genres ?? []} onChange={saveSoon} />
         </div>
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Save profile"}
-          </Button>
-          {state.ok && !pending && <span className="text-sm text-success">Saved</span>}
+        <div className="flex min-h-10 flex-wrap items-center gap-3">
+          {(usernameChanged || failed) && (
+            <Button type="submit" disabled={pending}>
+              {pending ? "Saving…" : usernameChanged ? "Save username" : "Try again"}
+            </Button>
+          )}
+          <p aria-live="polite" className="text-sm text-ink-faint">
+            {usernameChanged
+              ? "A new username is saved when you press Save, so a half-typed one never goes live."
+              : pending
+                ? "Saving…"
+                : state.ok
+                  ? "Saved"
+                  : failed
+                    ? ""
+                    : "Changes save by themselves."}
+          </p>
         </div>
       </form>
     </div>

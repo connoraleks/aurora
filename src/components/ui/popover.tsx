@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMenuKeys } from "@/components/ui/use-menu-keys";
 import { cn } from "@/lib/cn";
 
@@ -8,6 +9,11 @@ import { cn } from "@/lib/cn";
  * A button that opens a small panel under it: the book page's ••• menu and its status
  * chip, and Discover's Filter. The panel's contents are server-rendered forms passed as children. Closes on
  * Escape, a click outside, or (for menus of one-tap actions) after a form inside submits.
+ *
+ * `floating` draws the panel over the whole page instead of inside the card it opens from, for
+ * a menu that sits in a glass card: a card clips what hangs out of it (the profile header) and
+ * the next card paints over it (a list of notes). A floating panel also closes when the page
+ * scrolls, since it no longer travels with its button.
  */
 export function Popover({
   label,
@@ -16,6 +22,8 @@ export function Popover({
   align = "right",
   closeOnSubmit = true,
   panelClassName,
+  floating = false,
+  menu = false,
   children,
 }: {
   label: React.ReactNode;
@@ -25,6 +33,9 @@ export function Popover({
   closeOnSubmit?: boolean;
   /** Overrides the panel's width and layout, such as a wider panel of chips. */
   panelClassName?: string;
+  floating?: boolean;
+  /** The panel is a list of `role="menuitem"` rows and nothing else, so it says `role="menu"`. */
+  menu?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -38,7 +49,8 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     function onPointer(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!root.current?.contains(target) && !panel.current?.contains(target)) setOpen(false);
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -46,20 +58,59 @@ export function Popover({
         button.current?.focus();
       }
     }
+    // The page scrolling carries the button away; the panel scrolling its own rows does not.
+    function onScroll(event: Event) {
+      if (!panel.current?.contains(event.target as Node)) setOpen(false);
+    }
+    const close = () => setOpen(false);
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
+    if (floating) {
+      window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+      window.addEventListener("resize", close);
+    }
     return () => {
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, { capture: true });
+      window.removeEventListener("resize", close);
     };
-  }, [open]);
+  }, [open, floating]);
+
+  // A floating panel is placed once it's drawn and measured: under its button, on the side
+  // asked for, moved back inside the window, and above the button when there's no room below.
+  useLayoutEffect(() => {
+    const el = panel.current;
+    const r = button.current?.getBoundingClientRect();
+    if (!open || !floating || !el || !r) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const wanted = align === "right" ? r.right - w : r.left;
+    const left = Math.max(8, Math.min(wanted, window.innerWidth - w - 8));
+    const top = r.bottom + 8 + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 8) : r.bottom + 8;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }, [open, floating, align]);
+
+  const panelProps = {
+    ref: panel,
+    id: panelId,
+    role: menu ? "menu" : undefined,
+    onSubmit: closeOnSubmit ? () => setTimeout(() => setOpen(false), 400) : undefined,
+    // A link inside (a filter chip) navigates in place, so close as it's followed. So does a
+    // row that acts on the page itself (`data-menu-close`: Edit, Report).
+    onClick: (event: React.MouseEvent) => {
+      if ((event.target as HTMLElement).closest("a, [data-menu-close]")) setOpen(false);
+    },
+  };
+  const panelLook = "glass flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl";
 
   return (
     <div ref={root} className="relative">
       <button
         ref={button}
         type="button"
-        aria-haspopup="true"
+        aria-haspopup={menu ? "menu" : "true"}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={ariaLabel}
@@ -68,24 +119,22 @@ export function Popover({
       >
         {label}
       </button>
-      {open && (
+      {open && !floating && (
         <div
-          ref={panel}
-          id={panelId}
-          onSubmit={closeOnSubmit ? () => setTimeout(() => setOpen(false), 400) : undefined}
-          // A link inside (a filter chip) navigates in place, so close as it's followed.
-          onClick={(event) => {
-            if ((event.target as HTMLElement).closest("a")) setOpen(false);
-          }}
-          className={cn(
-            "glass absolute top-full z-40 mt-2 flex max-h-[70dvh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-surface-raised p-1.5 shadow-xl",
-            align === "right" ? "right-0" : "left-0",
-            panelClassName ?? "w-[272px]",
-          )}
+          {...panelProps}
+          className={cn(panelLook, "absolute top-full z-40 mt-2", align === "right" ? "right-0" : "left-0", panelClassName ?? "w-[272px]")}
         >
           {children}
         </div>
       )}
+      {open &&
+        floating &&
+        createPortal(
+          <div {...panelProps} style={{ left: -9999, top: -9999 }} className={cn(panelLook, "fixed z-50", panelClassName ?? "w-[272px]")}>
+            {children}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

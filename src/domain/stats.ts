@@ -384,6 +384,31 @@ export function yearGoal(unit: GoalUnit, target: number, done: number, today: st
   return { unit, ...goalPace(target, done, today, unit) };
 }
 
+/** A yearly goal as the reader set it: so many of a unit. */
+export interface GoalChoice {
+  unit: GoalUnit;
+  target: number;
+}
+
+/** Next year's goal, which can be set ahead from December 1: the year, and the goal set for it so far. */
+export interface UpcomingGoal {
+  year: number;
+  goal: GoalChoice | null;
+}
+
+/**
+ * The year whose goal can be set ahead on `today` (YYYY-MM-DD): next year all through
+ * December, when this year has too little left to plan for. Otherwise none.
+ */
+export function upcomingGoalYear(today: string): number | null {
+  return today.slice(5, 7) === "12" ? Number(today.slice(0, 4)) + 1 : null;
+}
+
+/** "24 books", "5,000 pages", "1 hour". */
+export function goalTargetText(goal: GoalChoice): string {
+  return `${formatCount(goal.target)} ${goalUnitName(goal.unit, goal.target)}`;
+}
+
 /** "3 of 24 books", "1,200 of 5,000 pages", "1 of 100 hours". */
 export function goalCount(goal: { unit?: GoalUnit; target: number; finished: number }): string {
   return `${formatCount(goal.finished)} of ${formatCount(goal.target)} ${goalUnitName(goal.unit ?? "books", goal.target)}`;

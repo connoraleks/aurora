@@ -8,7 +8,6 @@ import { NewShelfForm, RenameShelfForm } from "@/components/shelf-forms";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { ARRANGE_COOKIE, arrangementFromSort, parseArrangement } from "@/domain/arrangement";
 import { COLLAPSED_COOKIE, countLabel, filterEntries, parseCollapsed, filterKind, offersKindFilter, parseKind, parseSort, parseStatus, parseView, stackYears } from "@/domain/bookcase";
 import { filterByTag, parseTagParam } from "@/domain/book-tags";
@@ -91,26 +90,34 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
 
   return (
     <>
-      <LibraryTabs active="books" />
-      <PageHeader
-        eyebrow="Library"
-        title="Your books"
-        description={
-          shelf.length === 0
-            ? "Log progress however you read: pages on paper, percent on an e-reader, or time in an audiobook."
-            : `${countLabel(shelf.length)}, ${read} read. ${VISIBILITY_NOTE[settings.shelf_visibility] ?? ""}`
-        }
-        actions={
-          <>
-            {shelf.length > 0 && (
-              <ButtonLink href="/shelf/import" variant="secondary">
-                Import
-              </ButtonLink>
-            )}
-            {addButton}
-          </>
-        }
-      />
+      {/* One row for the two views and the two ways to add, then a short title line: the books start high on a phone. */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <LibraryTabs active="books" flush />
+        <div className="flex gap-2">
+          {shelf.length > 0 && (
+            <ButtonLink href="/shelf/import" variant="secondary" size="sm">
+              Import
+            </ButtonLink>
+          )}
+          <ButtonLink href="/books/add" size="sm">
+            Add a book
+          </ButtonLink>
+        </div>
+      </div>
+      <header className="mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Your books</h1>
+        <p className="text-sm text-ink-muted">
+          {shelf.length === 0 ? (
+            "Log progress however you read: pages on paper, percent on an e-reader, or time in an audiobook."
+          ) : (
+            <>
+              {countLabel(shelf.length)}, {read} read
+              {/* Who can see it: said on wider screens, and always in Settings. */}
+              {VISIBILITY_NOTE[settings.shelf_visibility] && <span className="max-sm:hidden">. {VISIBILITY_NOTE[settings.shelf_visibility]}</span>}
+            </>
+          )}
+        </p>
+      </header>
       {!!toCheck && (
         <Alert tone="info" className="mb-6">
           {toCheck === 1 ? "One imported book needs" : `${toCheck} imported books need`} a quick check: we matched{" "}
