@@ -546,6 +546,15 @@ extension Bookcase {
             .map(\.element)
     }
 
+    /// How one cover of a stack tile stands, `back` counting from the front cover (0). Each
+    /// one further back is a little smaller, sits a little to the right and leans right on its
+    /// bottom-right corner, so every cover touches the shelf and the fan stays inside the tile.
+    /// `scale` and `shift` are shares of the tile's width, `tilt` is in degrees. The same as
+    /// stackFan in src/domain/bookcase.ts.
+    static func stackFan(back: Int) -> (scale: Double, shift: Double, tilt: Double) {
+        (0.84 - Double(back) * 0.03, Double(back) * 0.06, Double(back) * 2.5)
+    }
+
     /// The years a stack's books were read over, when more than one: "2024–26" (or
     /// "1999–2003"). Nil for a stack read within one year, or with no dated books.
     static func stackYears<T: BookcaseItem>(_ entries: [T]) -> String? {

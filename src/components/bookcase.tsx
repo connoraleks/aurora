@@ -38,6 +38,7 @@ import {
   sortEntries,
   stackGroupKey,
   stackOrder,
+  stackFanTransform,
   stackYears,
   type BookcaseKind,
   type BookcaseSection,
@@ -692,9 +693,10 @@ function StackTile({ href, name, entries }: { href: string; name: string; entrie
             <span
               key={e.id}
               className="absolute inset-0 origin-bottom-left transition-transform duration-200 group-hover:-translate-y-1"
-              // The front cover sits smaller in the corner so the fan stays inside the stack's
-              // own cell instead of reaching over its neighbours.
-              style={{ transform: `translate(${(shown.length - 1 - i) * 7}%, ${(shown.length - 1 - i) * -5}%) rotate(${(shown.length - 1 - i) * 3}deg) scale(${0.84 - (shown.length - 1 - i) * 0.03})` }}
+              // The first book is the front cover, standing on the shelf; the ones behind it
+              // peek out to the right, leaning on their bottom corner (stackFan), so on a
+              // board none of them floats above it.
+              style={{ transform: stackFanTransform(i) }}
             >
               <BookCover title={e.book.title} authors={e.book.authors} src={e.book.cover_url} className="w-full shadow-lg" />
             </span>
