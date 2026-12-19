@@ -40,16 +40,20 @@ struct AudiobookPlayerView: View {
                     if wide {
                         HStack(alignment: .center, spacing: 28) {
                             cover(maxSide: min(geo.size.height - 40, geo.size.width * 0.42))
-                            ScrollView { controls.padding(.vertical, 12) }
+                            // Centered beside the cover, and scrolls when the text is large.
+                            ScrollView { controls.padding(.vertical, 12).frame(minHeight: geo.size.height) }
                                 .scrollBounceBehavior(.basedOnSize)
                                 .frame(maxWidth: 460)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(.horizontal, 28)
                     } else {
+                        // On a short screen (the folded Duo) the cover gives up room to a note
+                        // under the buttons, which would otherwise start below the screen's edge.
+                        let makesRoom = showsNote && geo.size.height < 700
                         ScrollView {
                             VStack(spacing: 22) {
-                                cover(maxSide: min(geo.size.width - 96, geo.size.height * 0.4))
+                                cover(maxSide: min(geo.size.width - 96, geo.size.height * (makesRoom ? 0.24 : 0.4)))
                                 controls
                             }
                             .padding(.horizontal, 24)
@@ -219,7 +223,7 @@ struct AudiobookPlayerView: View {
 
             Text(bookLine)
                 .font(.footnote)
-                .foregroundStyle(Theme.inkFaint)
+                .foregroundStyle(Theme.inkMuted)
                 .multilineTextAlignment(.center)
         }
     }
@@ -283,7 +287,7 @@ struct AudiobookPlayerView: View {
                     }
                 }
             } label: {
-                toolLabel(symbol: "gauge.with.dots.needle.50percent", text: PlaybackSpeed.label(player.speed))
+                toolLabel(symbol: "gauge.with.dots.needle.50percent", text: PlaybackSpeed.label(player.speed), isOn: player.speed != 1)
             }
             .accessibilityLabel("Speed, \(PlaybackSpeed.label(player.speed))")
 
@@ -328,6 +332,11 @@ struct AudiobookPlayerView: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(isOn ? Theme.accent : Theme.line))
     }
 
+    /// Whether `notes` has anything to say.
+    private var showsNote: Bool {
+        isLoaded && (player.jumpBack != nil || notice != nil || player.offersSetPlace || (!current.isLinked && api != nil))
+    }
+
     /// The way back after a jump, moving your place on purpose, and tracking a file that isn't yet.
     @ViewBuilder
     private var notes: some View {
@@ -355,7 +364,7 @@ struct AudiobookPlayerView: View {
                     ? "You skipped away from your place, so your progress hasn't moved. Keep listening here and it will."
                     : "This is before the place your library has for you.")
                     .font(.footnote)
-                    .foregroundStyle(Theme.inkFaint)
+                    .foregroundStyle(Theme.inkMuted)
                     .multilineTextAlignment(.center)
             }
         }
