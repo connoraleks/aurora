@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const { loadCover } = await import("./card-art");
@@ -23,6 +23,8 @@ function catalog(answers: Record<string, () => Response>) {
 }
 
 describe("loadCover", () => {
+  // No stored copies unless a test says so (CI sets the storage address).
+  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", ""));
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
