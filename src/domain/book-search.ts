@@ -215,10 +215,19 @@ const BUNDLE = /\bbox(ed)? set\b|\bcollection\b|\bomnibus\b|\btrilogy\b|\bcomple
 const NOT_AN_AUTHOR = /\b(publishing|publishers?|press|media|entertainment|bros|studios?|books|out of print|staff|editors?|entangled|anonymous|unknown)\b/i;
 const SMALL_WORDS = new Set(["a", "an", "and", "the", "of", "in", "to"]);
 
+/**
+ * titleKey with apostrophes dropped instead of splitting the word, the way people type:
+ * "Assassin's Apprentice" is "assassins apprentice", not "assassin s apprentice", so a search
+ * typed without the apostrophe still matches it (and matches "Assassins' Apprentice" too).
+ */
+function wordKey(text: string): string {
+  return titleKey(text.replace(/['’ʼ‘`´]/g, ""));
+}
+
 /** "Fourth Wing (Special Edition)" and "Project Hail Mary: A Novel" are the plain title. */
 function baseTitleKey(title: string): string {
   const plain = title.replace(/\s*[([][^)\]]*[)\]]\s*$/g, "").replace(/\s*[:\-–]\s*a novel\s*$/i, "");
-  const key = titleKey(plain) || titleKey(title);
+  const key = wordKey(plain) || wordKey(title);
   // "Pride & Prejudice" is "Pride and Prejudice".
   return key.split(" ").filter((t) => !SMALL_WORDS.has(t)).join(" ") || key;
 }
@@ -226,11 +235,11 @@ function baseTitleKey(title: string): string {
 const surnameKey = (author: string | undefined) => titleKey(author ?? "").split(" ").filter(Boolean).pop() ?? "";
 
 /** The words of a search that a result has to contain ("Pride & Prejudice" matches "pride and prejudice"). */
-const queryTokens = (query: string) => titleKey(query).split(" ").filter((t) => t && !SMALL_WORDS.has(t));
+const queryTokens = (query: string) => wordKey(query).split(" ").filter((t) => t && !SMALL_WORDS.has(t));
 
 /** Whether a result contains every word that was typed (as the start of a word), in its titles or authors. */
 function matchesQuery(tokens: readonly string[], c: BookCandidate, workTitle = ""): boolean {
-  const haystack = ` ${titleKey([c.title, workTitle, c.subtitle ?? "", ...c.authors].join(" "))} `;
+  const haystack = ` ${wordKey([c.title, workTitle, c.subtitle ?? "", ...c.authors].join(" "))} `;
   return tokens.length > 0 && tokens.every((t) => haystack.includes(` ${t}`));
 }
 
@@ -271,6 +280,28 @@ export function interleaveCandidates(a: readonly BookCandidate[], b: readonly Bo
 export function anyMatch(query: string, candidates: readonly BookCandidate[], popularity: ReadonlyMap<string, Popularity> = new Map()): boolean {
   const tokens = queryTokens(query);
   return candidates.some((c) => matchesQuery(tokens, c, c.openLibraryId ? popularity.get(c.openLibraryId)?.title : ""));
+}
+
+/**
+ * Whether a result holds every word that was typed, the last one as a whole word. While the
+ * last word may still be half-typed, "roadside pic" matching "Roadside Pics & Picks" doesn't
+ * mean the exact search found the book: the as-you-type search (Roadside Picnic) is the one
+ * to wait for. A trailing space means the word is finished, so anyMatch is enough then.
+ */
+export function wholeWordMatch(
+  query: string,
+  candidates: readonly BookCandidate[],
+  popularity: ReadonlyMap<string, Popularity> = new Map(),
+): boolean {
+  const tokens = queryTokens(query);
+  const last = tokens[tokens.length - 1];
+  if (!last) return false;
+  return candidates.some((c) => {
+    const workTitle = c.openLibraryId ? popularity.get(c.openLibraryId)?.title : "";
+    if (!matchesQuery(tokens, c, workTitle)) return false;
+    const haystack = ` ${wordKey([c.title, workTitle ?? "", c.subtitle ?? "", ...c.authors].join(" "))} `;
+    return haystack.includes(` ${last} `);
+  });
 }
 
 /** A book from Hardcover's search: used to cross-check, never shown as a result itself. */
