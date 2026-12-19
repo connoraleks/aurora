@@ -1,9 +1,13 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useSyncExternalStore } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
+import { GETTING_STARTED_COOKIE } from "@/domain/home-arrangement";
 
+// Where the card's close used to be remembered. Still read, so a card closed before the
+// cookie existed stays closed.
 const KEY = "home.gettingStarted.dismissed";
 const listeners = new Set<() => void>();
 
@@ -12,22 +16,48 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+const hasCookie = () => document.cookie.split("; ").includes(`${GETTING_STARTED_COOKIE}=1`);
+
+function remember() {
+  document.cookie = `${GETTING_STARTED_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * 400}; samesite=lax`;
+}
+
 /**
  * First-day steps on Home: add a book, join a club, add a friend, like the iPhone app's
- * card. Goes away once all three are done, or when dismissed (remembered on this device).
+ * card. Goes away once all three are done, or when closed (remembered on this device in a
+ * cookie, so Home arrives knowing and can leave out the empty cards that repeat these steps
+ * while it shows). `closed` is what the server read from that cookie.
  */
-export function GettingStarted({ hasBook, hasClub, hasFriend }: { hasBook: boolean; hasClub: boolean; hasFriend: boolean }) {
-  // Hidden on the server and until the browser says it wasn't dismissed, so it never flashes.
+export function GettingStarted({
+  hasBook,
+  hasClub,
+  hasFriend,
+  closed,
+}: {
+  hasBook: boolean;
+  hasClub: boolean;
+  hasFriend: boolean;
+  closed: boolean;
+}) {
+  const router = useRouter();
   const dismissed = useSyncExternalStore(
     subscribe,
-    () => localStorage.getItem(KEY) === "1",
-    () => true,
+    () => hasCookie() || localStorage.getItem(KEY) === "1",
+    () => closed,
   );
+  // Closed on this device before the cookie existed: write it, and let Home lay itself out again.
+  useEffect(() => {
+    if (!closed && dismissed && !hasCookie()) {
+      remember();
+      router.refresh();
+    }
+  }, [closed, dismissed, router]);
   if (dismissed || (hasBook && hasClub && hasFriend)) return null;
 
   function dismiss() {
-    localStorage.setItem(KEY, "1");
+    remember();
     listeners.forEach((l) => l());
+    router.refresh();
   }
 
   return (

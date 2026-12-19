@@ -6,6 +6,7 @@ import {
   HOME_CARDS,
   HOME_CARD_HINTS,
   HOME_CARD_LABELS,
+  homeLead,
   homeRows,
   homeStripCount,
   homeToStore,
@@ -19,7 +20,7 @@ describe("arrange Home", () => {
   it("is the usual Home until it's arranged", () => {
     expect(resolveHome([], [])).toEqual(DEFAULT_HOME);
     expect(resolveHome(null, undefined)).toEqual(DEFAULT_HOME);
-    expect(DEFAULT_HOME.order).toEqual(["league", "friends", "current", "week", "also", "clubs", "next"]);
+    expect(DEFAULT_HOME.order).toEqual(["current", "league", "friends", "week", "also", "clubs", "next"]);
     expect(homeToStore(DEFAULT_HOME)).toEqual({ order: [], hidden: [] });
   });
 
@@ -39,11 +40,11 @@ describe("arrange Home", () => {
       "week",
       "also",
       "current",
+      "league",
       "next",
       "friends",
-      "league",
     ]);
-    expect(resolveHome(["next", "week"], []).order).toEqual(["next", "week", "also", "clubs", "league", "friends", "current"]);
+    expect(resolveHome(["next", "week"], []).order).toEqual(["next", "week", "also", "clubs", "current", "league", "friends"]);
   });
 
   it("stores nothing for the usual order, but still the hidden cards", () => {
@@ -60,6 +61,22 @@ describe("arrange Home", () => {
     expect(homeStripCount(["current", "friends"])).toBe(0);
     expect(homeStripCount(["friends"])).toBe(1);
     expect(homeStripCount([])).toBe(0);
+  });
+
+  it("puts the book first, with the news, strips and the card beside it around it", () => {
+    expect(homeLead(["current", "league", "friends", "week", "also", "clubs", "next"])).toEqual({
+      strips: ["league", "friends"],
+      side: "week",
+      rest: ["also", "clubs", "next"],
+    });
+    expect(homeLead(["current", "friends", "also", "next"])).toEqual({ strips: ["friends"], side: "also", rest: ["next"] });
+    // A full-width card can't sit beside the book.
+    expect(homeLead(["current", "next", "week"])).toEqual({ strips: [], side: null, rest: ["next", "week"] });
+    expect(homeLead(["current"])).toEqual({ strips: [], side: null, rest: [] });
+    // Another card first: Home keeps the news on top.
+    expect(homeLead(["friends", "current", "week"])).toBeNull();
+    expect(homeLead(["week", "current"])).toBeNull();
+    expect(homeLead([])).toBeNull();
   });
 
   it("pairs cards up in rows, with full-width cards and odd ones out on their own", () => {
@@ -85,7 +102,10 @@ describe("arrange Home", () => {
     expect(swift).toContain("var isWide: Bool { self == .league || self == .friends || self == .next }");
     expect(swift).toContain("var isStrip: Bool { self == .league || self == .friends }");
     const sql = readFileSync(join(process.cwd(), "supabase/migrations/20270218000100_arrange_home.sql"), "utf8");
-    const list = `array[${HOME_CARDS.map((k) => `'${k}'`).join(", ")}]::text[]`;
+    // The database only checks which cards are named, so its list keeps the order it was written in.
+    const named = ["league", "friends", "current", "week", "also", "clubs", "next"];
+    expect([...HOME_CARDS].sort()).toEqual([...named].sort());
+    const list = `array[${named.map((k) => `'${k}'`).join(", ")}]::text[]`;
     expect(sql.split(list).length - 1).toBe(2);
     expect(sql).toContain(`cardinality(home_order) <= ${HOME_CARDS.length}`);
   });
