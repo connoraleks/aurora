@@ -78,7 +78,7 @@ export function ArrangeHomeForm({ saved }: { saved: HomeArrangement }) {
         ))}
       </ol>
       <p className="text-sm text-ink-muted">
-        Your greeting, New for you and the getting-started card stay at the top. A card with nothing to show, like
+        Your greeting stays at the top. The book you put first sits right under it, ahead of New for you and the getting-started card. A card with nothing to show, like
         Up next with an empty list, stays out of the way on its own.
       </p>
       {error && <Alert tone="danger">{error}</Alert>}

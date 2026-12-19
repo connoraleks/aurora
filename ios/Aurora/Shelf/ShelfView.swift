@@ -153,7 +153,11 @@ struct ShelfView: View {
                         .id(Self.topID)
                         if mode == .discover {
                             DiscoverSection(api: api).id(discoverID).usageScreen("Discover")
-                        } else if shelf.entries.isEmpty && library.books.isEmpty && !shelf.isLoading {
+                        } else if shelf.entries.isEmpty && shelf.isLoading {
+                            // Also with book files on this phone: until the library arrives
+                            // the count would read "0 books, 0 read".
+                            loadingState
+                        } else if shelf.entries.isEmpty && library.books.isEmpty {
                             emptyState
                         } else {
                             header
@@ -357,6 +361,16 @@ struct ShelfView: View {
     }
 
     // MARK: Pieces
+
+    /// While the first load is on its way: a quiet spinner instead of "0 books, 0 read".
+    private var loadingState: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+            Text("Loading your library…").font(.subheadline).foregroundStyle(Theme.inkMuted)
+        }
+        .frame(maxWidth: .infinity, minHeight: 160)
+        .accessibilityElement(children: .combine)
+    }
 
     private var header: some View {
         let read = shelf.finished.count

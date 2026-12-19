@@ -40,6 +40,9 @@ struct HomeView: View {
     /// Arrange Home: your order and the cards you switched off, as last loaded from your
     /// account, so Home opens that way straight away.
     @AppStorage(HomeArrangement.storageKey) private var arrangementCache = ""
+    /// The same key GettingStartedCard keeps: Home leaves out its empty "add a book" card
+    /// while that card is already asking.
+    @AppStorage("home.gettingStarted.dismissed") private var gettingStartedDismissed = false
     @State private var arranging = false
     @Environment(\.scenePhase) private var scenePhase
     /// How wide Home is right now: an unfolded iPhone Duo (about 669pt) fits two columns.
@@ -259,19 +262,30 @@ struct HomeView: View {
             // You and the first card on the left, the rest on the right. Last week's league
             // keeps to the flat page.
             let cards = presentCards.filter { $0 != .league }
+            let lead = HomeArrangement.lead(cards)
             let strips = HomeArrangement.stripCount(cards)
-            let rest = Array(cards.dropFirst(strips))
+            // With the book first it leads the left pane, with your cheers and the short
+            // strips under it; otherwise the strips, then your first card.
+            let right = lead?.afterBook ?? Array(cards.dropFirst(strips + 1))
             CreaseSplit(crease: crease) {
                 homePane(creaseOn: SideStatusColumn.Sides(trailing: true)) {
                     brandBar
-                    header
-                    ForEach(cards.prefix(strips)) { card($0) }
-                    listeningNudge
-                    if let first = rest.first { card(first) }
+                    if let lead {
+                        header(showsCheers: false)
+                        currentRead()
+                        if !cheers.isEmpty { cheersList }
+                        ForEach(lead.strips) { card($0) }
+                        listeningNudge
+                    } else {
+                        header(showsCheers: true)
+                        ForEach(cards.prefix(strips)) { card($0) }
+                        listeningNudge
+                        if let first = cards.dropFirst(strips).first { card(first) }
+                    }
                 }
             } second: {
                 homePane(creaseOn: SideStatusColumn.Sides(leading: true)) {
-                    ForEach(Array(rest.dropFirst().enumerated()), id: \.element) { index, item in
+                    ForEach(Array(right.enumerated()), id: \.element) { index, item in
                         if index == 0 {
                             // Starts level with the brand bar's title across the crease, not at
                             // the top edge: the 42pt row centres the title, so skip the space
@@ -300,20 +314,16 @@ struct HomeView: View {
                 } else {
                     homePane {
                         brandBar
-                        header
-                        UpdateAvailableCard()
-                        PushPromptCard()
-                        NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
+                        header(showsCheers: true)
+                        newsCards
                     }
                 }
             } second: {
                 homePane {
                     if bookOnTop {
                         brandBar
-                        header
-                        UpdateAvailableCard()
-                        PushPromptCard()
-                        NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
+                        header(showsCheers: true)
+                        newsCards
                     }
                     ForEach(cards.prefix(strips)) { card($0) }
                     listeningNudge
@@ -341,96 +351,25 @@ struct HomeView: View {
     ScrollView {
         VStack(alignment: .leading, spacing: 28) {
             brandBar
-            header
-            UpdateAvailableCard()
-            PushPromptCard()
-            NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
-            // Arrange Home: the short strips that open Home, then the first-day card, then the
-            // rest in your order.
             let cards = presentCards
-            let strips = HomeArrangement.stripCount(cards)
-            ForEach(cards.prefix(strips)) { card($0) }
-            listeningNudge
-            if let clubs, let friendCount, !shelf.isLoading {
-                // One first-day card at a time: after the first log the invite card stands in
-                // for Getting started, which comes back once it's closed (as on the website).
-                if let invitePrompt, let username = shelf.username,
-                   InvitePromptCard.shows(hasLogged: invitePrompt.hasLogged, done: invitePrompt.done,
-                                          hasFriend: friendCount > 0, hasClub: !clubs.isEmpty) {
-                    InvitePromptCard(username: username, club: InvitePromptCard.clubTarget(clubs)) { target in
-                        switch target {
-                        case .invite(let id): path.append(ClubRoute.invite(id))
-                        case .start: startingClub = true
-                        }
-                    } onClose: {
-                        withAnimation(.snappy) { self.invitePrompt = (invitePrompt.hasLogged, true) }
-                        Task { try? await api.dismissInvitePrompt() }
-                    }
-                } else {
-                    GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
-                }
-            }
-            if !usesUsualGrid {
-                arrangedGrid(Array(cards.dropFirst(strips)))
-            } else if twoColumns {
-                // Side by side, like the website from 600px, in rows whose cards line
-                // up: the book you're in beside your week, then your other books beside
-                // your clubs. Up next runs full width under both.
-                let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
-                let hasStats = shelf.stats != nil
-                let hasAlso = shelf.reading.count > 1
-                let hasClubsCell = hasStats && clubList != nil
-                // With only one of Also reading and Your clubs, Up next takes the other
-                // half of that row instead of leaving it empty.
-                let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
-                if HomeLayout.stackedColumns(width: width) {
-                    // Wide (the Duo open sideways, iPad): two independent columns. Continue
-                    // reading keeps its own height, with your other books under it, instead
-                    // of stretching to This week's height (Connor, 2026-12-17: "too tall",
-                    // a lot of empty space). Your clubs go under This week.
-                    HStack(alignment: .top, spacing: 20) {
-                        homeColumn {
-                            currentRead()
-                            if hasAlso { alsoReading }
-                            // Up next stays in this column too: full width under both it left
-                            // a tall gap beside Your clubs, then an empty half beside itself.
-                            if !shelf.upNext.isEmpty { upNext }
-                        }
-                        homeColumn {
-                            thisWeek()
-                            if let clubList { yourClubs(clubList) }
-                        }
-                    }
-                } else {
-                    HStack(alignment: .top, spacing: 20) {
-                        homeColumn { currentRead(fillsHeight: hasStats) }
-                        homeColumn {
-                            thisWeek(fillsHeight: hasStats)
-                            // No stats: just the short Almost there card, so the clubs move
-                            // up under it rather than leaving the column half empty.
-                            if !hasStats, let clubList { yourClubs(clubList) }
-                        }
-                    }
-                    // Both cards take the taller one's height.
-                    .fixedSize(horizontal: false, vertical: true)
-                    if hasAlso || hasClubsCell {
-                        HStack(alignment: .top, spacing: 20) {
-                            homeColumn {
-                                if hasAlso { alsoReading } else if upNextInRow { upNext }
-                            }
-                            homeColumn {
-                                if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
-                            }
-                        }
-                    }
-                    if !shelf.upNext.isEmpty && !upNextInRow { upNext }
-                }
+            if let lead = HomeArrangement.lead(cards) {
+                // The book first (the usual Home): Continue reading right under the greeting,
+                // so it and its buttons are on the first screen of every device.
+                header(showsCheers: false)
+                // A newer version is worth one line above the book: under it the notice sat
+                // behind the tab bar, or off the folded Duo's first screen.
+                if showsUpdateAboveBook { UpdateAvailableCard(compact: true) }
+                bookFirst(lead)
             } else {
-                currentRead()
-                thisWeek()
-                if shelf.reading.count > 1 { alsoReading }
-                if let clubs, !clubs.isEmpty { yourClubs(clubs) }
-                if !shelf.upNext.isEmpty { upNext }
+                // Another card first: the news stay on top, then the short strips, the
+                // first-day card, and the rest in your order.
+                header(showsCheers: true)
+                newsCards
+                let strips = HomeArrangement.stripCount(cards)
+                ForEach(cards.prefix(strips)) { card($0) }
+                listeningNudge
+                firstDayCard
+                arrangedGrid(Array(cards.dropFirst(strips)))
             }
             if let error = shelf.error {
                 Text(error).font(.callout).foregroundStyle(Theme.danger)
@@ -441,6 +380,149 @@ struct HomeView: View {
         .padding(.top, 8)
         .padding(.bottom, 32)
     }
+    }
+
+    /// Home with Continue reading first. The usual order with every main card showing keeps
+    /// the layouts tuned for it; your own arrangement pairs the book with the card you put
+    /// next and lays the rest out in rows.
+    @ViewBuilder private func bookFirst(_ lead: HomeArrangement.Lead) -> some View {
+        if !usesUsualGrid {
+            if let side = lead.side, HomeLayout.twoColumns(width: width, largeText: typeSize.isAccessibilitySize) {
+                HStack(alignment: .top, spacing: 20) {
+                    homeColumn { bookAndNews(lead.strips) }
+                    homeColumn { card(side) }
+                }
+            } else {
+                bookAndNews(lead.strips)
+                if let side = lead.side { card(side) }
+            }
+            arrangedGrid(lead.rest)
+        } else if twoColumns {
+            // Side by side, like the website from 600px: the book you're in beside your
+            // week, then your other books beside your clubs. Up next runs full width under both.
+            let clubList = clubs.flatMap { $0.isEmpty ? nil : $0 }
+            let hasStats = shelf.stats != nil
+            let hasAlso = shelf.reading.count > 1
+            let hasClubsCell = hasStats && clubList != nil
+            // With only one of Also reading and Your clubs, Up next takes the other
+            // half of that row instead of leaving it empty.
+            let upNextInRow = hasAlso != hasClubsCell && !shelf.upNext.isEmpty
+            if HomeLayout.stackedColumns(width: width) {
+                // Wide (the Duo open sideways, iPad): two independent columns. Continue
+                // reading keeps its own height, with the news and your other books under
+                // it, instead of stretching to This week's height (Connor, 2026-12-17:
+                // "too tall", a lot of empty space). Your clubs go under This week.
+                HStack(alignment: .top, spacing: 20) {
+                    homeColumn {
+                        bookAndNews(lead.strips)
+                        if hasAlso { alsoReading }
+                        // Up next stays in this column too: full width under both it left
+                        // a tall gap beside Your clubs, then an empty half beside itself.
+                        if !shelf.upNext.isEmpty { upNext }
+                    }
+                    homeColumn {
+                        thisWeek()
+                        if let clubList { yourClubs(clubList) }
+                    }
+                }
+            } else {
+                if betweenBooks { firstDayCard }
+                HStack(alignment: .top, spacing: 20) {
+                    homeColumn { currentRead(fillsHeight: hasStats) }
+                    homeColumn {
+                        thisWeek(fillsHeight: hasStats)
+                        // No stats: just the short Almost there card, so the clubs move
+                        // up under it rather than leaving the column half empty.
+                        if !hasStats, let clubList { yourClubs(clubList) }
+                    }
+                }
+                // Both cards take the taller one's height.
+                .fixedSize(horizontal: false, vertical: true)
+                underBook(lead.strips)
+                if hasAlso || hasClubsCell {
+                    HStack(alignment: .top, spacing: 20) {
+                        homeColumn {
+                            if hasAlso { alsoReading } else if upNextInRow { upNext }
+                        }
+                        homeColumn {
+                            if hasStats, let clubList { yourClubs(clubList) } else if upNextInRow { upNext }
+                        }
+                    }
+                }
+                if !shelf.upNext.isEmpty && !upNextInRow { upNext }
+            }
+        } else {
+            bookAndNews(lead.strips)
+            thisWeek()
+            if shelf.reading.count > 1 { alsoReading }
+            if let clubs, !clubs.isEmpty { yourClubs(clubs) }
+            if !shelf.upNext.isEmpty { upNext }
+        }
+    }
+
+    /// No book on the go (and the shelf has loaded): the first-day card leads instead.
+    private var betweenBooks: Bool { shelf.reading.isEmpty && !shelf.isLoading }
+
+    /// The book, then what sits under it. Between books the first-day card comes first.
+    @ViewBuilder private func bookAndNews(_ strips: [HomeCard]) -> some View {
+        if betweenBooks { firstDayCard }
+        currentRead()
+        underBook(strips)
+    }
+
+    /// Under Continue reading: your cheers, the news cards, the short strips that follow the
+    /// book, and (with a book on the go) the first-day card.
+    @ViewBuilder private func underBook(_ strips: [HomeCard]) -> some View {
+        if !cheers.isEmpty { cheersList }
+        news(showsUpdate: !showsUpdateAboveBook)
+        ForEach(strips) { card($0) }
+        listeningNudge
+        if !betweenBooks { firstDayCard }
+    }
+
+    /// The one-line update notice needs its title and button side by side: at the largest
+    /// text sizes the full card goes under the book instead.
+    private var showsUpdateAboveBook: Bool { !typeSize.isAccessibilitySize }
+
+    /// A newer version, the push prompt and New for you.
+    private var newsCards: some View { news(showsUpdate: true) }
+
+    @ViewBuilder private func news(showsUpdate: Bool) -> some View {
+        if showsUpdate { UpdateAvailableCard() }
+        PushPromptCard()
+        NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
+    }
+
+    /// One first-day card at a time: after the first log the invite card stands in for
+    /// Getting started, which comes back once it's closed (as on the website).
+    @ViewBuilder private var firstDayCard: some View {
+        if let clubs, let friendCount, !shelf.isLoading {
+            if let invitePrompt, let username = shelf.username, showsInvitePrompt {
+                InvitePromptCard(username: username, club: InvitePromptCard.clubTarget(clubs)) { target in
+                    switch target {
+                    case .invite(let id): path.append(ClubRoute.invite(id))
+                    case .start: startingClub = true
+                    }
+                } onClose: {
+                    withAnimation(.snappy) { self.invitePrompt = (invitePrompt.hasLogged, true) }
+                    Task { try? await api.dismissInvitePrompt() }
+                }
+            } else {
+                GettingStartedCard(hasBook: !shelf.entries.isEmpty, hasClub: !clubs.isEmpty, hasFriend: friendCount > 0) { importingBooks = true }
+            }
+        }
+    }
+
+    private var showsInvitePrompt: Bool {
+        guard let clubs, let friendCount, let invitePrompt, shelf.username != nil else { return false }
+        return InvitePromptCard.shows(hasLogged: invitePrompt.hasLogged, done: invitePrompt.done,
+                                      hasFriend: friendCount > 0, hasClub: !clubs.isEmpty)
+    }
+
+    /// Getting started is on screen (or about to be) asking for a first book, so the empty
+    /// "Nothing on the go" card with its own Add a book would only repeat it.
+    private var gettingStartedAsksForBook: Bool {
+        !gettingStartedDismissed && shelf.entries.isEmpty && !showsInvitePrompt
     }
 
     // MARK: - Arrange Home
@@ -555,12 +637,21 @@ struct HomeView: View {
         .alignsWithSideClock(naturalTop: 12, height: 42)
     }
 
-    private var header: some View {
+    /// The greeting and today's pages. `showsCheers` where the news stay on top; with the
+    /// book first the cheers go under it instead.
+    private func header(showsCheers: Bool) -> some View {
         let when = Greeting.parts()
+        // On a first start the name isn't known until the shelf loads: greet without it
+        // rather than as "reader".
+        let nameKnown = shelf.username != nil || !shelf.isLoading
         return VStack(alignment: .leading, spacing: 10) {
             Overline(when.overline)
-            (Text("\(when.greeting), ") + Text("\(shelf.firstName).").italic().fontWeight(.regular))
-                .font(Theme.display(40))
+            (nameKnown
+                ? Text("\(when.greeting), ") + Text("\(shelf.firstName).").italic().fontWeight(.regular)
+                : Text("\(when.greeting)."))
+                // Already display-sized, so it stops growing at the largest standard size: at the
+                // accessibility sizes it ran to three lines and filled a third of the first screen.
+                .font(Theme.display(40, design: AppThemeStore.shared.headingDesign, upTo: .extraExtraExtraLarge))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 .minimumScaleFactor(0.7)
@@ -573,7 +664,7 @@ struct HomeView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if !cheers.isEmpty { cheersList }
+            if showsCheers, !cheers.isEmpty { cheersList }
         }
         .padding(.top, 12)
     }
@@ -606,10 +697,29 @@ struct HomeView: View {
             } onOpen: {
                 path.append(current)
             }
-        } else if !shelf.isLoading {
-            emptyHero
+        } else if shelf.isLoading {
+            loadingHero
+        } else {
+            if !gettingStartedAsksForBook { emptyHero }
             NextReadCard(api: api)
         }
+    }
+
+    /// Holds Continue reading's place while the shelf loads for the first time, so Home
+    /// doesn't read as an empty account.
+    private var loadingHero: some View {
+        HStack(alignment: .top, spacing: 16) {
+            RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.08)).frame(width: 88, height: 132)
+            VStack(alignment: .leading, spacing: 10) {
+                RoundedRectangle(cornerRadius: 5).fill(Theme.ink.opacity(0.08)).frame(width: 130, height: 12)
+                RoundedRectangle(cornerRadius: 6).fill(Theme.ink.opacity(0.08)).frame(height: 24)
+                RoundedRectangle(cornerRadius: 5).fill(Theme.ink.opacity(0.08)).frame(width: 100, height: 14)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading your books")
     }
 
     @ViewBuilder private func thisWeek(fillsHeight: Bool = false) -> some View {

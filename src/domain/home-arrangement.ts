@@ -1,12 +1,13 @@
 /**
  * Arrange Home: the cards a reader can put in their own order or switch off
  * (user_settings.home_order and home_hidden). The greeting, New for you and the first-day
- * cards aren't on the list; they stay where they are. The iPhone app follows the same rules
- * in ios/Aurora/Domain/HomeArrangement.swift (a test keeps the two in step).
+ * cards aren't on the list; Home places them around the cards (see homeLead). The iPhone app
+ * follows the same rules in ios/Aurora/Domain/HomeArrangement.swift (a test keeps the two in
+ * step).
  */
 
-/** Every card, in the usual order. */
-export const HOME_CARDS = ["league", "friends", "current", "week", "also", "clubs", "next"] as const;
+/** Every card, in the usual order: the book you're in comes first. */
+export const HOME_CARDS = ["current", "league", "friends", "week", "also", "clubs", "next"] as const;
 export type HomeCard = (typeof HOME_CARDS)[number];
 
 export const HOME_CARD_LABELS: Record<HomeCard, string> = {
@@ -31,7 +32,7 @@ export const HOME_CARD_HINTS: Record<HomeCard, string> = {
 
 /** Cards that run the full width of Home; the others sit two to a row when there's room. */
 const WIDE = new Set<HomeCard>(["league", "friends", "next"]);
-/** The short strips that usually open Home; the first-day cards come right after them. */
+/** The short strips (the league, friends reading now); the first-day cards come right after them. */
 const STRIPS = new Set<HomeCard>(["league", "friends"]);
 const KNOWN = new Set<string>(HOME_CARDS);
 
@@ -87,6 +88,34 @@ export function homeToStore(home: HomeArrangement): { order: HomeCard[]; hidden:
 export function homeStripCount(cards: readonly HomeCard[]): number {
   const firstCard = cards.findIndex((k) => !STRIPS.has(k));
   return firstCard < 0 ? cards.length : firstCard;
+}
+
+/** Set to "1" on a device where the reader closed Home's Getting started card. */
+export const GETTING_STARTED_COOKIE = "home_getting_started_closed";
+
+/** Home with the book first: what goes around Continue reading. */
+export interface HomeLead {
+  /** The short strips that come straight after Continue reading. */
+  strips: HomeCard[];
+  /** The card that sits beside the book where two fit side by side (usually This week). */
+  side: HomeCard | null;
+  /** Every card after those, in order. */
+  rest: HomeCard[];
+}
+
+/**
+ * When Continue reading is the first card showing, it sits right under the greeting, ahead of
+ * the news (cheers, New for you). The short strips that follow it go under the news, and the
+ * next card that isn't full width sits beside the lot where two cards fit. Null when the
+ * reader put another card first: then the news stay under the greeting, as they always have.
+ */
+export function homeLead(cards: readonly HomeCard[]): HomeLead | null {
+  if (cards[0] !== "current") return null;
+  const after = cards.slice(1);
+  const strips = homeStripCount(after);
+  const next = after[strips];
+  const side = next !== undefined && !WIDE.has(next) ? next : null;
+  return { strips: after.slice(0, strips), side, rest: after.slice(strips + (side ? 1 : 0)) };
 }
 
 /**
