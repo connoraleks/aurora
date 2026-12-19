@@ -135,6 +135,8 @@ struct StatsView: View {
                         }
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.accent)
+                        // Two lines at the largest text sizes: both start at the card's edge.
+                        .multilineTextAlignment(.leading)
                         .accessibilityLabel(upcoming.choice == nil ? "Set your \(String(upcoming.year)) goal" : "Change your \(String(upcoming.year)) goal")
                     }
                 }
