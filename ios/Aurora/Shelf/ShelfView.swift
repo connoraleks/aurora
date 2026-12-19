@@ -151,6 +151,8 @@ struct ShelfView: View {
                         .beforeCrease()
                         .id(Self.topID)
                         if mode == .discover {
+                            // Discover has no list to filter: what's typed here is a book search.
+                            searchEverything
                             DiscoverSection(api: api).id(discoverID).usageScreen("Discover")
                         } else if shelf.entries.isEmpty && shelf.isLoading {
                             // Also with book files on this phone: until the library arrives
@@ -232,7 +234,12 @@ struct ShelfView: View {
             .wideTitleInline()
             .floatingNavigationBar()
             .toolbar { toolbar }
-            .searchable(text: $searchText, isPresented: $showsSearch, prompt: "Title, author or series")
+            .searchable(text: $searchText, isPresented: $showsSearch, prompt: mode == .discover ? "Search for a book" : "Title, author or series")
+            // The keyboard's Search key goes to Search when the Library itself can't answer:
+            // on Discover, and when none of your books match.
+            .onSubmit(of: .search) {
+                if mode == .discover || (isSearching && sections.isEmpty) { openSearch() }
+            }
             .onChange(of: mode) { _, new in
                 if new == .discover { showsSearch = false; searchText = "" }
             }
@@ -573,13 +580,18 @@ struct ShelfView: View {
     @ViewBuilder private var searchEverything: some View {
         let words = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !Bookcase.searchKey(words).isEmpty {
-            Button("Search everything for “\(words)”") {
-                showsSearch = false
-                links.pending = .search(words)
-            }
-            .buttonStyle(.pillSecondary)
-            .frame(maxWidth: .infinity)
+            Button("Search everything for “\(words)”") { openSearch() }
+                .buttonStyle(.pillSecondary)
+                .frame(maxWidth: .infinity)
         }
+    }
+
+    /// What was typed, in the Search tab (books, authors, people…).
+    private func openSearch() {
+        let words = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !Bookcase.searchKey(words).isEmpty else { return }
+        showsSearch = false
+        links.pending = .search(words)
     }
 
     private var checkBanner: some View {
