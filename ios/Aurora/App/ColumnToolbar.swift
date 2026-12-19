@@ -14,7 +14,8 @@ import SwiftUI
 /// the bell and gear. Search's round button under the rail took the room a fourth used to
 /// have, and with a Live Activity in the column (which pushes every button about 60pt down)
 /// four buttons ran into the rail. Library's two (options and +) sit on the page there, in
-/// its count row. Elsewhere (a top bar) a tab root keeps up to two of its own.
+/// its count row, and Friends has none (Search finds people), so today every tab root's
+/// column reads bell, gear. Elsewhere (a top bar) a tab root keeps up to two of its own.
 ///
 /// Each button also reports where it ends in the column (`columnToolbarMeasured`), so the
 /// tab rail below can make room when a Live Activity pushes the column's buttons down.

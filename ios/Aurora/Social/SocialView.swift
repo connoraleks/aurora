@@ -27,21 +27,13 @@ struct SocialView: View {
             .navigationTitle("Social")
             // Each half has its own big serif title in its header, as a book's page does.
             .navigationBarTitleDisplayMode(.inline)
-            // The bell and the gear, placed as on every tab.
+            // The bell and the gear, placed as on every tab, and nothing else: finding people
+            // is Search's job (the round button on every tab), and the full list with
+            // suggestions and "Invite a friend" opens from the Friends bar (See all, Add).
+            // Same as the website's header.
             .toolbar {
                 TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
-                               settings: { showsSettings = true }) {
-                    // Friends' one button of its own: the full list, where search and suggestions are.
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        if section == .friends {
-                            Button { friends.showsPeople = true } label: {
-                                Image(systemName: "person.badge.plus").foregroundStyle(Theme.ink).toolbarGlyph()
-                            }
-                            .accessibilityLabel("Add a friend")
-                            .columnToolbarMeasured("add")
-                        }
-                    }
-                }
+                               settings: { showsSettings = true })
             }
             .socialDestinations(api: api)
             .notificationsDestination(path: $path)
