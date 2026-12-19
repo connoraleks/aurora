@@ -66,11 +66,19 @@ const cards: ShareCardInput[] = [
   },
   {
     kind: "library_card",
-    data: { name: "Sam Reader", username: "sam_reader", since: 2026, headline: "Night-owl science fiction reader", books: 133, covers: [] },
+    data: {
+      name: "Sam Reader",
+      username: "sam_reader",
+      since: 2026,
+      headline: "Night-owl science fiction reader",
+      books: 133,
+      // No cover to fetch here, so each favorite is drawn as its title.
+      favorites: ["Dune", "The Left Hand of Darkness", "Piranesi", "A Wizard of Earthsea", "Frankenstein; or, The Modern Prometheus"].map((title) => ({ title, coverUrl: null })),
+    },
     named: true,
   },
   // A new reader who switched their name off: no portrait yet, nothing finished, no favorites.
-  { kind: "library_card", data: { name: "A Reader With A Very Long Name Indeed", username: "long_name", since: 2027, headline: null, books: 0, covers: [] }, named: false },
+  { kind: "library_card", data: { name: "A Reader With A Very Long Name Indeed", username: "long_name", since: 2027, headline: null, books: 0, favorites: [] }, named: false },
 ];
 
 describe("renderShareCard", () => {
