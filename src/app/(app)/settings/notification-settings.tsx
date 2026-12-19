@@ -60,7 +60,7 @@ export function NotificationSettings({ initial, email }: { initial: NotifyPrefs;
           ))}
         </tbody>
       </table>
-      <p aria-live="polite" className={cn("h-5 text-sm", status && status !== "Saved" ? "text-danger" : "text-ink-faint")}>
+      <p aria-live="polite" className={cn("text-sm", !pending && !status && "sr-only", status && status !== "Saved" ? "text-danger" : "text-ink-faint")}>
         {pending ? "Saving…" : status}
       </p>
     </div>

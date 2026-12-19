@@ -302,7 +302,10 @@ struct GuestbookSection: View {
 // MARK: - Customize your page
 
 /// Status line, theme, theme book, Top 8, favorites, questions, a featured review and shelf,
-/// and the order of the page's panels, saved together.
+/// and the order of the page's panels, saved together. The sheet opens on a short list of
+/// steps, each saying what's chosen now; a step opens its own page of choices. (It used to be
+/// one long form, with Arrange your page at the very bottom.) The website's Customize page
+/// lists the same steps in the same order (src/app/(app)/profile/customize/page-editor.tsx).
 struct CustomizePageSheet: View {
     let api: AuroraAPI
     /// Gets what was saved, so the page behind can show it before it reloads.
@@ -322,6 +325,8 @@ struct CustomizePageSheet: View {
     @State private var saving = false
     @State private var error: String?
     @State private var picking: Picking?
+    /// The step that's open, if any (the stack is the list, then one step).
+    @State private var path: [Step] = []
     /// Custom colors are remembered while you try presets, and saved only when picked.
     @State private var customAccent = AppTheme.defaultCustomAccent
     @State private var customBackdrop = AppTheme.defaultCustomBackdrop
@@ -331,46 +336,61 @@ struct CustomizePageSheet: View {
         var id: String { rawValue }
     }
 
+    /// The steps, in the order the list shows them. The raw values are the website's section ids.
+    enum Step: String, Hashable, CaseIterable {
+        case status, bookplate, theme
+        case shelfLook = "shelf-look"
+        case themeBook = "theme-book"
+        case topEight = "top8"
+        case favorites, questions
+        case featuredReview = "featured-review"
+        case featuredShelf = "featured-shelf"
+        case arrange
+
+        var title: String {
+            switch self {
+            case .status: "Status line"
+            case .bookplate: "Bookplate"
+            case .theme: "Theme"
+            case .shelfLook: "Bookcase look"
+            case .themeBook: "Theme book"
+            case .topEight: "Top 8"
+            case .favorites: "Favorites"
+            case .questions: "Questions"
+            case .featuredReview: "Featured review"
+            case .featuredShelf: "Featured shelf"
+            case .arrange: "Arrange your page"
+            }
+        }
+    }
+
     struct Preview {
         var settings: MyPageSettings
         var reviews: [ReviewChoice] = []
         var shelves: [ShelfChoice] = []
         var authorNames: [String] = []
         var seriesNames: [String] = []
-        /// The section to scroll to once shown ("bookplate", "shelf-look", "favorites", "questions", "arrange").
+        /// The step to open once shown, by its id ("bookplate", "shelf-look", "favorites", "questions", "arrange").
         var scrollTo: String?
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                Form {
-                    if loaded {
-                        statusSection
-                        if settings.bookplateReady {
-                            BookplateEditorSection(plate: $settings.bookplate, name: settings.displayName).id("bookplate")
+        NavigationStack(path: $path) {
+            Form {
+                if loaded {
+                    Section {
+                        ForEach(steps, id: \.self) { step in
+                            NavigationLink(value: step) {
+                                LabeledContent(step.title) {
+                                    Text(summary(step)).lineLimit(1)
+                                }
+                            }
                         }
-                        themeSection
-                        if settings.shelfLookReady {
-                            ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned).id("shelf-look")
-                        }
-                        themeBookSection
-                        topEightSection
-                        if settings.showcaseReady {
-                            favoritesSection.id("favorites")
-                            promptsSection.id("questions")
-                            featuredReviewSection
-                            featuredShelfSection
-                            arrangeSection.id("arrange")
-                        }
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity)
+                    } footer: {
+                        Text("Everything is saved together when you tap Save.")
                     }
-                }
-                .task(id: loaded) {
-                    guard loaded, let target = preview?.scrollTo else { return }
-                    try? await Task.sleep(for: .milliseconds(600))
-                    proxy.scrollTo(target, anchor: UnitPoint(x: 0.5, y: 0.12))
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -378,33 +398,107 @@ struct CustomizePageSheet: View {
             .navigationTitle("Customize your page")
             .navigationBarTitleDisplayMode(.inline)
             .sheetCloseToolbarItem()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(saving ? "Saving\u{2026}" : "Save") { save() }
-                        .disabled(!loaded || saving || settings == original)
-                }
+            .toolbar { saveToolbarItem }
+            .navigationDestination(for: Step.self) { step in
+                Form { stepSections(step) }
+                    .scrollContentBackground(.hidden)
+                    .background(Theme.bg)
+                    .navigationTitle(step.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { saveToolbarItem }
             }
-            .task { await load() }
-            .sheet(item: $picking) { kind in
-                LibraryBookPicker(
-                    books: kind == .review ? reviews.map(\.book) : library,
-                    exclude: kind == .topBook ? Set(settings.topBooks.map(\.id)) : [],
-                    title: kind == .topBook ? "Add to your Top 8" : kind == .review ? "Feature a review" : "Pick a theme book"
-                ) { book in
-                    switch kind {
-                    case .topBook:
-                        if settings.topBooks.count < ProfileSpaceRules.topBooksMax { settings.topBooks.append(book) }
-                    case .themeBook:
-                        settings.themeBook = book
-                    case .review:
-                        settings.featuredReviewId = reviews.first { $0.book.id == book.id }?.id
-                    }
-                }
-            }
-            .errorAlert($error)
         }
+        // On the stack, not the list: the list comes back into view each time a step is
+        // closed, and loading again there threw away the changes made in that step.
+        .task { await load() }
+        .sheet(item: $picking) { kind in
+            LibraryBookPicker(
+                books: kind == .review ? reviews.map(\.book) : library,
+                exclude: kind == .topBook ? Set(settings.topBooks.map(\.id)) : [],
+                title: kind == .topBook ? "Add to your Top 8" : kind == .review ? "Feature a review" : "Pick a theme book"
+            ) { book in
+                switch kind {
+                case .topBook:
+                    if settings.topBooks.count < ProfileSpaceRules.topBooksMax { settings.topBooks.append(book) }
+                case .themeBook:
+                    settings.themeBook = book
+                case .review:
+                    settings.featuredReviewId = reviews.first { $0.book.id == book.id }?.id
+                }
+            }
+        }
+        .errorAlert($error)
         .sheetClose("Cancel")
         .usageScreen("Customize page")
+    }
+
+    /// Save is on the list and on every step, so a change never needs a trip back to save it.
+    private var saveToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .confirmationAction) {
+            Button(saving ? "Saving\u{2026}" : "Save") { save() }
+                .disabled(!loaded || saving || settings == original)
+        }
+    }
+
+    /// The steps this account has (some wait on a migration being live).
+    private var steps: [Step] {
+        Step.allCases.filter { step in
+            switch step {
+            case .bookplate: settings.bookplateReady
+            case .shelfLook: settings.shelfLookReady
+            case .favorites, .questions, .featuredReview, .featuredShelf, .arrange: settings.showcaseReady
+            default: true
+            }
+        }
+    }
+
+    /// What a step's row says is chosen now.
+    private func summary(_ step: Step) -> String {
+        switch step {
+        case .status:
+            let text = settings.statusText.trimmingCharacters(in: .whitespaces)
+            return text.isEmpty ? "None" : text
+        case .bookplate:
+            return settings.bookplate == nil ? "None" : "On"
+        case .theme:
+            return AppTheme.preset(for: settings.theme)?.label ?? "Your own"
+        case .shelfLook:
+            let out = settings.shelfLook.keepsakes.count
+            return out == 0 ? settings.shelfLook.shelf.label : "\(settings.shelfLook.shelf.label), \(out) \(out == 1 ? "keepsake" : "keepsakes")"
+        case .themeBook:
+            return settings.themeBook?.title ?? "None"
+        case .topEight:
+            return settings.topBooks.isEmpty ? "None" : "\(settings.topBooks.count) of \(ProfileSpaceRules.topBooksMax)"
+        case .favorites:
+            let picked = settings.favoriteAuthors.count + settings.favoriteSeries.count + settings.favoriteGenres.count
+            return picked == 0 ? "None" : "\(picked) picked"
+        case .questions:
+            return settings.prompts.isEmpty ? "None" : "\(settings.prompts.count) answered"
+        case .featuredReview:
+            return reviews.first { $0.id == settings.featuredReviewId }?.book.title ?? "None"
+        case .featuredShelf:
+            return shelves.first { $0.id == settings.featuredShelfId }?.name ?? "None"
+        case .arrange:
+            return "\(settings.panels.visible.count) of \(settings.panels.order.count) showing"
+        }
+    }
+
+    /// A step's own page: the sections that used to sit in the one long form.
+    @ViewBuilder
+    private func stepSections(_ step: Step) -> some View {
+        switch step {
+        case .status: statusSection
+        case .bookplate: BookplateEditorSection(plate: $settings.bookplate, name: settings.displayName, title: "")
+        case .theme: themeSection
+        case .shelfLook: ShelfLookEditorSection(look: $settings.shelfLook, earned: settings.keepsakesEarned, showsTitle: false)
+        case .themeBook: themeBookSection
+        case .topEight: topEightSection
+        case .favorites: favoritesSection
+        case .questions: promptsSection
+        case .featuredReview: featuredReviewSection
+        case .featuredShelf: featuredShelfSection
+        case .arrange: arrangeSection
+        }
     }
 
     private var statusSection: some View {
@@ -416,8 +510,6 @@ struct CustomizePageSheet: View {
                 }
             Toggle("Pin it so it stays", isOn: $settings.statusPinned)
                 .disabled(settings.statusText.trimmingCharacters(in: .whitespaces).isEmpty)
-        } header: {
-            Text("Status line")
         } footer: {
             let trimmed = settings.statusText.trimmingCharacters(in: .whitespaces)
             let changed = trimmed != original.statusText
@@ -469,7 +561,7 @@ struct CustomizePageSheet: View {
             }
             if settings.theme.backdrop == .cover {
                 Text(coverBook.map { "Your page glows with the colors of \($0.title)." }
-                     ?? "Pick a theme book or a Top 8 book below and your page glows with its cover.")
+                     ?? "Pick a theme book or a Top 8 book and your page glows with its cover.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             choiceGrid(PageAccent.presets + [.custom], selected: settings.theme.accent, label: \.label) { a in
@@ -492,8 +584,6 @@ struct CustomizePageSheet: View {
                         .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
             }
-        } header: {
-            Text("Theme")
         } footer: {
             Text("Pick a ready-made theme or mix your own: the backdrop behind your page, a color for buttons, links and little touches, and the font for every heading.")
         }
@@ -616,8 +706,6 @@ struct CustomizePageSheet: View {
             } else {
                 Button("Pick from your library") { picking = .themeBook }
             }
-        } header: {
-            Text("Theme book")
         } footer: {
             Text("One book that sums you up, shown big near the top of your page, with a line about it.")
         }
@@ -648,8 +736,6 @@ struct CustomizePageSheet: View {
             if settings.topBooks.count < ProfileSpaceRules.topBooksMax {
                 Button("Add a book from your library") { picking = .topBook }
             }
-        } header: {
-            Text("Top 8")
         } footer: {
             Text(settings.topBooks.count >= ProfileSpaceRules.topBooksMax
                  ? "That's all eight. Remove one to swap it out."
@@ -717,8 +803,6 @@ struct CustomizePageSheet: View {
                     }
                 }
             }
-        } header: {
-            Text("Questions")
         } footer: {
             Text(settings.prompts.count >= ProfileShowcaseRules.promptsMax
                  ? "That's all three. Remove one to swap it out."
@@ -745,8 +829,6 @@ struct CustomizePageSheet: View {
             } else {
                 Button("Pick one of your reviews") { picking = .review }
             }
-        } header: {
-            Text("Featured review")
         } footer: {
             Text("One review you're proud of, shown on your page. People who can see your library see it.")
         }
@@ -764,8 +846,6 @@ struct CustomizePageSheet: View {
                     }
                 }
             }
-        } header: {
-            Text("Featured shelf")
         } footer: {
             Text("One of your shelves, covers out, on your page. People who can see your library see it.")
         }
@@ -774,14 +854,14 @@ struct CustomizePageSheet: View {
     private var arrangeSection: some View {
         Section {
             ArrangePanelsEditor(panels: $settings.panels)
-        } header: {
-            Text("Arrange your page")
         } footer: {
             Text("Move the panels into your order and switch off the ones you don't want. Hiding only tidies your page: who can see your library is still in Settings, Privacy.")
         }
     }
 
     private func load() async {
+        // Once only: a second load would replace unsaved changes with what's saved.
+        guard !loaded else { return }
         if let preview {
             settings = preview.settings
             original = preview.settings
@@ -790,6 +870,7 @@ struct CustomizePageSheet: View {
             authorNames = preview.authorNames
             seriesNames = preview.seriesNames
             loaded = true
+            if let step = preview.scrollTo.flatMap(Step.init(rawValue:)) { path = [step] }
             return
         }
         async let page = api.myPageSettings()

@@ -23,7 +23,8 @@ struct BookplateEditorSection: View {
                 start
             }
         } header: {
-            Text(title)
+            // No title where the screen's own title already says it (a step of Customize your page).
+            if !title.isEmpty { Text(title) }
         } footer: {
             Text(hint)
         }

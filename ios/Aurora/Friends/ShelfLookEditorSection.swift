@@ -7,6 +7,8 @@ struct ShelfLookEditorSection: View {
     @Binding var look: ShelfLook
     /// The keepsakes your stamps came with.
     let earned: [Keepsake]
+    /// False where the screen's own title already says "Bookcase look" (a step of Customize your page).
+    var showsTitle = true
     /// Why the last tap did nothing (a keepsake not earned yet, or six already out).
     @State private var note: String?
 
@@ -19,7 +21,7 @@ struct ShelfLookEditorSection: View {
             styles
             keepsakes
         } header: {
-            Text("Bookcase look")
+            if showsTitle { Text("Bookcase look") }
         } footer: {
             Text(Self.hint)
         }

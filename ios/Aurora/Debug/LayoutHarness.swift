@@ -24,8 +24,9 @@ import SwiftUI
 ///   profile: a profile with every showcase panel filled in (favorites, questions, featured
 ///            review and shelf), in an order its owner chose; add `-profileOrder usual` for
 ///            the order a page starts with
-///   customize: Customize your page with fictional settings; add `-customizeScrollTo favorites`
-///            (or bookplate, shelf-look, questions, arrange) to open at that section
+///   customize: Customize your page with fictional settings (the list of steps); add
+///            `-customizeScrollTo favorites` (or status, bookplate, theme, shelf-look, theme-book,
+///            top8, questions, featured-review, featured-shelf, arrange) to open that step
 ///   showcase-<screen>: the whole app with fictional data, for the website (ShowcaseHarness.swift)
 enum LayoutHarness {
     static var mode: String? {
