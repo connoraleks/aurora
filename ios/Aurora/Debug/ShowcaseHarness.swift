@@ -299,6 +299,12 @@ enum ShowcaseRouter {
                 log("RPC \(name) -> \(on ? "on" : "off")")
                 return (200, json(ShowcaseFixtures.superlatives(on: on)), [:])
             }
+            // Opening or adding a book from Search: the catalog keeps it, so its page finds it again.
+            if name == "upsert_book", let title = params["p_title"] as? String {
+                let id = lock.withLock { ShowcaseFixtures.upsertBook(title, authors: params["p_authors"] as? [String] ?? [], store: &store) }
+                log("RPC \(name) -> \(id)")
+                return (200, json(id), [:])
+            }
             if let value = ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")
                 return (200, json(value), [:])

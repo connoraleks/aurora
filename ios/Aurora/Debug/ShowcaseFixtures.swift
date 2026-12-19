@@ -416,8 +416,6 @@ enum ShowcaseFixtures {
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
-        // Adding a book from Search: the id the database would give it.
-        case "upsert_book": return UUID().uuidString
         case "reader_goal":
             // The year's goal with its progress, in the unit `-showcaseGoal` picks.
             let g = yearGoal
@@ -891,6 +889,14 @@ enum ShowcaseFixtures {
     }
 
     // MARK: Writes
+
+    /// Finds the book by title, or adds it: the id the database would give it.
+    static func upsertBook(_ title: String, authors: [String], store: inout [String: [[String: Any]]]) -> String {
+        if let known = store["books"]?.first(where: { $0["title"] as? String == title })?["id"] as? String { return known }
+        let new = s(UUID())
+        store["books", default: []].append(["id": new, "title": title, "authors": authors, "cover_url": NSNull()])
+        return new
+    }
 
     static func apply(method: String, table: String, filters: [URLQueryItem], body: Any?, store: inout [String: [[String: Any]]]) -> [[String: Any]] {
         if table == "progress_events", method == "POST", let row = (body as? [String: Any]) ?? (body as? [[String: Any]])?.first,
