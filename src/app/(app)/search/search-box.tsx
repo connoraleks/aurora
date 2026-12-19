@@ -9,6 +9,7 @@ import { rememberSearch, type SearchScope } from "@/domain/search";
 
 const KEY = "bw.recentSearches";
 const listeners = new Set<() => void>();
+const NONE: string[] = [];
 
 function readRecent(): string[] {
   try {
@@ -46,7 +47,7 @@ function useRecent(): string[] {
       return () => listeners.delete(l);
     },
     snapshot,
-    () => [],
+    () => NONE,
   );
 }
 
