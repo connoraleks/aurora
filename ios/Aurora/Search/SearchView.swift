@@ -33,6 +33,10 @@ struct SearchView: View {
     @Environment(\.usesSideColumn) private var usesSideColumn
     @Environment(DeepLinks.self) private var links
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// How wide a Books row is, and the width from which "Want to read" fits beside a title
+    /// in words. Narrower (an iPhone, the folded Duo) it's a plus, so the title has the room.
+    @State private var bookRowWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .subheadline) private var roomyBookRow: CGFloat = 420
 
     enum LoadState { case idle, loading, done, failed }
 
@@ -276,6 +280,7 @@ struct SearchView: View {
             wantButton(book, added: added)
         }
         .padding(.vertical, 8)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { bookRowWidth = $0 }
     }
 
     private func openButton(_ book: BookCandidate, added: Bool) -> some View {
@@ -300,11 +305,17 @@ struct SearchView: View {
 
     @ViewBuilder private func wantButton(_ book: BookCandidate, added: Bool) -> some View {
         if book.shelf == nil && !added {
-            Button("Want to read") { want(book) }
-                .buttonStyle(.smallPill)
-                .fixedSize()
-                .disabled(busy != nil)
-                .accessibilityLabel("Want to read \(book.title)")
+            Button { want(book) } label: {
+                if bookRowWidth < roomyBookRow && !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "plus").font(.footnote.weight(.bold)).frame(width: 16, height: 16)
+                } else {
+                    Text("Want to read")
+                }
+            }
+            .buttonStyle(.smallPill)
+            .fixedSize()
+            .disabled(busy != nil)
+            .accessibilityLabel("Want to read \(book.title)")
         }
     }
 
