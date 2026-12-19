@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Chevron } from "@/components/arrange-menu";
 import { BookFriendsRow } from "@/components/friend-notes-sections";
 import { getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";
@@ -636,9 +637,7 @@ function StatusMenu({ shelf, bookId, issue }: { shelf: ShelfEntry; bookId: strin
       label={
         <>
           {STATUS_LABEL[shelf.status]}
-          <span aria-hidden className="text-ink-faint">
-            ▾
-          </span>
+          <Chevron />
         </>
       }
     >

@@ -101,7 +101,7 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
   const meta = [
     clubs.length > 0 && `${clubs.length} ${clubs.length === 1 ? "club" : "clubs"}`,
-    next && `next meeting ${formatMeetingTime(next.startsAt, timeZone ?? next.timeZone)}`,
+    next && `next meeting ${formatMeetingTime(next.startsAt, timeZone ?? next.timeZone, { withZone: true })}`,
   ]
     .filter(Boolean)
     .join(" · ");

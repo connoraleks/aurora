@@ -68,7 +68,7 @@ export function UsageStatsSetting({ initialOn }: { initialOn: boolean }) {
   return (
     <div className="flex flex-col gap-2">
       <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} className="mt-1 accent-accent" />
+        <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-accent" />
         <span className="flex flex-col gap-0.5">
           <span className="font-medium text-ink">Share anonymous usage stats</span>
           <span className="text-ink-muted">
