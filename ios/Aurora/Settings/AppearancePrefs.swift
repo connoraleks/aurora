@@ -18,6 +18,15 @@ enum AppearancePrefs {
         }
     }
 
+    /// Whether the app looks dark right now: its own theme, or the phone's when the theme is
+    /// "Match device". Not read from a view's environment, which a screen that sets its own
+    /// `preferredColorScheme` (the reader) changes by itself.
+    @MainActor
+    static func appIsDark(theme: String? = nil) -> Bool {
+        let theme = theme ?? UserDefaults.standard.string(forKey: themeKey) ?? "system"
+        return (colorScheme(for: theme) ?? FollowsAppTheme.deviceScheme) == .dark
+    }
+
     static func store(_ settings: AccountSettings) {
         let defaults = UserDefaults.standard
         defaults.set(settings.theme, forKey: themeKey)

@@ -26,12 +26,24 @@ struct ReaderView: View {
     @Environment(ShelfModel.self) private var shelf: ShelfModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
+    /// The app's theme. "Auto" pages follow it (see `followApp`).
+    @AppStorage(AppearancePrefs.themeKey) private var appTheme = "system"
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.foldPosture) private var foldPosture
 
     init(book: LocalBook, library: LibraryStore, sessions: SessionLog, api: AuroraAPI?) {
-        _model = State(initialValue: ReaderModel(book: book, library: library, sessions: sessions, api: api))
+        let model = ReaderModel(book: book, library: library, sessions: sessions, api: api)
+        // Known before the first page is drawn, so an Auto page doesn't open light and flip.
+        model.setSystemAppearance(isDark: AppearancePrefs.appIsDark())
+        _model = State(initialValue: model)
+    }
+
+    /// "Auto" pages are dark when the app is: its Night or Paper theme, or the phone's own
+    /// setting on "Match device". This used to read this view's colour scheme, which the
+    /// reader itself sets from the page (`preferredColorScheme` below), so Auto kept whatever
+    /// it happened to start with: white on one phone, black on another.
+    private func followApp() {
+        model.setSystemAppearance(isDark: AppearancePrefs.appIsDark(theme: appTheme))
     }
 
     /// The page colour behind the pages, so the chrome and safe areas match the text.
@@ -134,9 +146,15 @@ struct ReaderView: View {
         .task { await model.load() }
         .task { await model.keepPresence() }
         .onAppear(perform: appeared)
-        .onChange(of: colorScheme) { _, scheme in model.setSystemAppearance(isDark: scheme == .dark) }
+        .onChange(of: appTheme) { followApp() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.resume() } else { model.flush() }
+            if phase == .active {
+                // The phone's light or dark setting may have changed while the app was away.
+                followApp()
+                model.resume()
+            } else {
+                model.flush()
+            }
         }
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
@@ -148,7 +166,7 @@ struct ReaderView: View {
     }
 
     private func appeared() {
-        model.setSystemAppearance(isDark: colorScheme == .dark)
+        followApp()
         // Opened folded: show the cover first, like picking up a closed book.
         fold = FoldDetector.current()
         if fold == .folded, model.preferences.bookMode {
