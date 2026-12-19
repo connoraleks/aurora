@@ -48,7 +48,7 @@ export function HeaderSearch() {
           type="search"
           name="q"
           placeholder="Search"
-          aria-label="Search books, comics, people and clubs"
+          aria-label="Search books, authors, comics, people and clubs"
           autoComplete="off"
           enterKeyHint="search"
           className="glass h-9 w-52 rounded-full border border-field-edge pr-3 pl-9 text-sm text-ink placeholder:text-ink-faint"

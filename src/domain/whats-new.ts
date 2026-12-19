@@ -47,8 +47,14 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     items: [
       {
         title: "Search everything in one place",
-        how: "The new Search tab finds books and comics to add, books in your library, people and your clubs from one box. Tap a book to see its page before you add it.",
+        how: "The new Search tab finds books, authors and comics, books in your library, people, your clubs and pages of the app from one box. Tap a book to see its page before you add it.",
         icon: "search",
+        action: { label: "Open Search", to: "search" },
+      },
+      {
+        title: "Author pages",
+        how: "Tap an author's name on a book, or find them in Search, to see their books: the ones in your library first, then the rest.",
+        icon: "book",
         action: { label: "Open Search", to: "search" },
       },
     ],

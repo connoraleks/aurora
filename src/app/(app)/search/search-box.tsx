@@ -113,8 +113,8 @@ export function SearchBox({ initial, scope }: { initial: string; scope: SearchSc
         name="q"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Books, comics, people, clubs"
-        aria-label="Search books, comics, people and clubs"
+        placeholder="Books, authors, comics, people, clubs"
+        aria-label="Search books, authors, comics, people and clubs"
         autoFocus={!initial}
         autoComplete="off"
         enterKeyHint="search"

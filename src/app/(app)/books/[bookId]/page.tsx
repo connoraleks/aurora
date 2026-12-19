@@ -5,7 +5,7 @@ import { getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { FinishWatcher } from "@/components/finish-moment";
 import type { RacePerson } from "@/components/race-line";
@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
+import { authorHref } from "@/domain/author-search";
 import { readingSpan } from "@/domain/book-page";
 import { tagsLine } from "@/domain/book-tags";
 import { coverIdFromUrl } from "@/domain/covers";
@@ -189,7 +190,21 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               )}
               <h1 className="font-display text-2xl leading-tight font-semibold tracking-tight [text-wrap:balance] sm:text-3xl">{book.title}</h1>
               {book.subtitle && <p className="text-sm text-ink-muted">{book.subtitle}</p>}
-              {book.authors.length > 0 && <p className="text-[15px] text-ink-muted">{book.authors.join(", ")}</p>}
+              {book.authors.length > 0 && (
+                <p className="text-[15px] text-ink-muted">
+                  {comic
+                    ? book.authors.join(", ")
+                    : // Each name opens the author's page: their other books, yours first.
+                      book.authors.map((author, i) => (
+                        <Fragment key={`${author}-${i}`}>
+                          {i > 0 && ", "}
+                          <Link href={authorHref(author)} className="underline decoration-line-strong underline-offset-4 hover:text-ink">
+                            {author}
+                          </Link>
+                        </Fragment>
+                      ))}
+                </p>
+              )}
               {meta.length > 0 && <p className="text-sm text-ink-faint">{meta.join(" · ")}</p>}
               {tagsHere.length > 0 && (
                 // Your own tags as small ribbons (only you see them); one opens the Library on its books.

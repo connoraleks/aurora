@@ -82,12 +82,13 @@ export function matchClubs<T extends { name: string; description?: string | null
 }
 
 /** What the Search tab can narrow to. "all" shows a few of each. */
-export const SEARCH_SCOPES = ["all", "books", "comics", "people", "clubs"] as const;
+export const SEARCH_SCOPES = ["all", "books", "authors", "comics", "people", "clubs"] as const;
 export type SearchScope = (typeof SEARCH_SCOPES)[number];
 
 export const SEARCH_SCOPE_LABELS: Record<SearchScope, string> = {
   all: "All",
   books: "Books",
+  authors: "Authors",
   comics: "Comics",
   people: "People",
   clubs: "Clubs",
@@ -114,3 +115,33 @@ export const LIBRARY_STATUS_LABELS: Record<string, string> = {
   finished: "Read",
   did_not_finish: "Didn't finish",
 };
+
+/**
+ * Places in the app that Search can take you to: typing "import" or "goal" finds the page, so
+ * nobody has to remember which menu it's under. `words` are extra words a place answers to.
+ * The iPhone app has the same list (Domain/SearchPlaces.swift) plus a few of its own.
+ */
+export interface SearchPlace {
+  id: string;
+  title: string;
+  href: string;
+  words: string;
+}
+
+export const SEARCH_PLACES: readonly SearchPlace[] = [
+  { id: "import", title: "Import from Goodreads and more", href: "/shelf/import", words: "import goodreads storygraph hardcover csv" },
+  { id: "settings", title: "Settings", href: "/settings", words: "account profile photo password theme" },
+  { id: "discover", title: "Discover", href: "/shelf/discover", words: "suggestions recommendations" },
+  { id: "notifications", title: "Notifications", href: "/notifications", words: "alerts" },
+  { id: "whats-new", title: "What's new", href: "/whats-new", words: "updates changes" },
+  { id: "new-club", title: "Start a club", href: "/clubs/new", words: "new create club" },
+  { id: "stats", title: "Reading stats", href: "/stats", words: "stats streak pages time" },
+  // Your own yearly and daily goal sit on the Stats page; a club's goal has its own.
+  { id: "goal", title: "Reading goal", href: "/stats", words: "goal yearly daily challenge" },
+  { id: "club-goal", title: "Club goal", href: "/goal", words: "goal club challenge" },
+];
+
+/** The places whose title or extra words fit what you typed, best first. */
+export function matchPlaces<T extends { title: string; words: string }>(query: string, places: readonly T[], limit = 3): T[] {
+  return bestMatches(query, [...places], (p) => matchScore(query, p.title, [p.words]), limit);
+}

@@ -71,7 +71,7 @@ export function GettingStarted({
         </button>
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
-        <Step done={hasBook} title="Add a book you're reading" detail="Any format: paper, e-reader or audiobook." action="Add" href="/books/add" />
+        <Step done={hasBook} title="Add a book you're reading" detail="Any format: paper, e-reader or audiobook." action="Add" href="/search?type=books" />
         <Step done={hasClub} title="Join or start a club" detail="Got an invite link? Open it to join." action="Clubs" href="/clubs" />
         <Step done={hasFriend} title="Add a friend" detail="Friends see what you're reading and can cheer you on." action="Find" href="/friends/people" />
       </CardBody>
