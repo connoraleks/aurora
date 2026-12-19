@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Fragment, Suspense, type ReactNode } from "react";
 import { NextReadCard } from "@/components/next-read";
 import { ContinueReading } from "@/components/continue-reading";
@@ -17,7 +18,15 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ClubCardView } from "@/components/club-card";
 import { HOME_CLUB_CARDS } from "@/domain/club-cards";
-import { homeRows, homeStripCount, resolveHome, shownHomeCards, type HomeCard } from "@/domain/home-arrangement";
+import {
+  GETTING_STARTED_COOKIE,
+  homeLead,
+  homeRows,
+  homeStripCount,
+  resolveHome,
+  shownHomeCards,
+  type HomeCard,
+} from "@/domain/home-arrangement";
 import { byRecentActivity } from "@/domain/bookcase";
 import { GettingStarted } from "@/components/getting-started";
 import { InvitePrompt } from "@/components/invite-prompt";
@@ -70,7 +79,12 @@ function Chip({ children, href }: { children: React.ReactNode; href?: string }) 
 }
 
 export default async function HomePage() {
-  const [viewer, supabase, timeZone] = await Promise.all([getViewer(), createClient(), getViewerTimeZone()]);
+  const [viewer, supabase, timeZone, cookieStore] = await Promise.all([
+    getViewer(),
+    createClient(),
+    getViewerTimeZone(),
+    cookies(),
+  ]);
   // New for you renders further down the page; start its query now so it rides with the rest.
   void getMyNotifications(20).catch(() => undefined);
   // Stats are the slowest part, so they load alongside everything else, not after it.
@@ -142,8 +156,15 @@ export default async function HomePage() {
       hasClub: clubs.length > 0,
     });
 
+  // Getting started, while it has a step left and wasn't closed on this device (a cookie, so
+  // the page arrives knowing). While it shows, the empty cards that would repeat its steps
+  // (add a book, start a club) stay out of the way.
+  const gettingStartedClosed = cookieStore.get(GETTING_STARTED_COOKIE)?.value === "1";
+  const showsGettingStarted =
+    !showsInvite && !gettingStartedClosed && !(shelf.length > 0 && clubs.length > 0 && hasFriend);
+
   // Arrange Home: each card a reader can move or switch off, or null when it has nothing to
-  // show today. The greeting, New for you and the first-day card stay where they are.
+  // show today. The greeting, the news and the first-day card go around them (see homeLead).
   const home = resolveHome(arranged?.data?.home_order, arranged?.data?.home_hidden);
   // With Continue reading switched off, the other card lists every book on the go.
   const currentHidden = home.hidden.includes("current");
@@ -173,7 +194,7 @@ export default async function HomePage() {
       />
     ) : (
       <Suspense fallback={<Card className="min-h-48 animate-pulse" aria-busy="true" />}>
-        <NextReadCard />
+        <NextReadCard quiet={showsGettingStarted && shelf.length === 0} />
       </Suspense>
     ),
     week: stats ? (
@@ -241,6 +262,7 @@ export default async function HomePage() {
     ),
     clubs:
       clubs.length === 0 ? (
+        showsGettingStarted ? null : (
         <Card>
           <CardHeader>
             <CardTitle>Your clubs</CardTitle>
@@ -261,6 +283,7 @@ export default async function HomePage() {
             </EmptyState>
           </CardBody>
         </Card>
+        )
       ) : (
         // The same cards as the Clubs page: the current read, your place and the club's, what's new.
         <section aria-labelledby="your-clubs" className="flex flex-col gap-4">
@@ -311,8 +334,77 @@ export default async function HomePage() {
       ) : null,
   };
   const shown = shownHomeCards(home).filter((k) => cards[k] != null);
-  // The first-day card comes after the short strips that open Home, as it always has.
+  // With the book first it sits right under the greeting, ahead of the news. With another card
+  // first, the news stay on top and the first-day card comes after the short strips.
+  const lead = homeLead(shown);
   const strips = homeStripCount(shown);
+
+  const cheersLine = cheers.length > 0 && (
+    <ClearableCheers>
+      <ul aria-label="Cheers for you" className="flex flex-col gap-1 text-sm text-ink-muted">
+        {cheers.slice(0, 3).map((c) => (
+          // The whole line opens Social's Friend activity, with every cheer you've had lately.
+          <li key={c.id}>
+            <Link
+              href={CHEERS_PATH}
+              className="group block rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <span aria-hidden>{CHEER_EMOJI[c.emoji]}</span>{" "}
+              <span className="font-semibold text-ink group-hover:text-accent">
+                {c.from!.display_name.split(" ")[0]}
+              </span>{" "}
+              cheered{" "}
+              {c.event?.book ? (
+                <>
+                  your {c.event.percent >= 100 ? "finish of" : "progress in"}{" "}
+                  <span className="font-medium text-ink">{c.event.book.title}</span>
+                </>
+              ) : c.achievement ? (
+                <>
+                  your{" "}
+                  <span className="font-medium text-ink">{ACHIEVEMENTS[c.achievement.key]?.name ?? "achievement"}</span>{" "}
+                  stamp
+                </>
+              ) : (
+                "your reading"
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </ClearableCheers>
+  );
+  const firstDay =
+    showsInvite && profile ? (
+      <InvitePrompt
+        username={profile.username}
+        club={inviteClubTarget(clubs.map((c) => ({ id: c.id, role: c.role, memberCount: c.member_count })))}
+      />
+    ) : (
+      <GettingStarted
+        hasBook={shelf.length > 0}
+        hasClub={clubs.length > 0}
+        hasFriend={hasFriend}
+        closed={gettingStartedClosed}
+      />
+    );
+  const row = (keys: HomeCard[]) =>
+    keys.length === 1 ? (
+      <Fragment key={keys[0]}>{cards[keys[0]]}</Fragment>
+    ) : (
+      // Two cards to a row from 600px: the unfolded iPhone Duo is about 626px wide in a browser.
+      <div
+        key={keys.join("-")}
+        className={`grid grid-cols-1 gap-6 min-[600px]:grid-cols-2 ${
+          // The book you're in gets the wider half on a big screen.
+          keys[0] === "current" ? "lg:grid-cols-[1.5fr_1fr]" : keys[1] === "current" ? "lg:grid-cols-[1fr_1.5fr]" : ""
+        }`}
+      >
+        {keys.map((k) => (
+          <Fragment key={k}>{cards[k]}</Fragment>
+        ))}
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-10">
@@ -333,78 +425,41 @@ export default async function HomePage() {
             </Chip>
           </div>
         )}
-        {cheers.length > 0 && (
-          <ClearableCheers>
-            <ul aria-label="Cheers for you" className="flex flex-col gap-1 text-sm text-ink-muted">
-              {cheers.slice(0, 3).map((c) => (
-                // The whole line opens Social's Friend activity, with every cheer you've had lately.
-                <li key={c.id}>
-                  <Link
-                    href={CHEERS_PATH}
-                    className="group block rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-                  >
-                    <span aria-hidden>{CHEER_EMOJI[c.emoji]}</span>{" "}
-                    <span className="font-semibold text-ink group-hover:text-accent">
-                      {c.from!.display_name.split(" ")[0]}
-                    </span>{" "}
-                    cheered{" "}
-                    {c.event?.book ? (
-                      <>
-                        your {c.event.percent >= 100 ? "finish of" : "progress in"}{" "}
-                        <span className="font-medium text-ink">{c.event.book.title}</span>
-                      </>
-                    ) : c.achievement ? (
-                      <>
-                        your{" "}
-                        <span className="font-medium text-ink">
-                          {ACHIEVEMENTS[c.achievement.key]?.name ?? "achievement"}
-                        </span>{" "}
-                        stamp
-                      </>
-                    ) : (
-                      "your reading"
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </ClearableCheers>
-        )}
+        {!lead && cheersLine}
       </header>
 
-      <NewForYou skipCheers={cheers.length > 0} />
-
-      {shown.slice(0, strips).map((k) => (
-        <Fragment key={k}>{cards[k]}</Fragment>
-      ))}
-
-      {showsInvite && profile ? (
-        <InvitePrompt
-          username={profile.username}
-          club={inviteClubTarget(clubs.map((c) => ({ id: c.id, role: c.role, memberCount: c.member_count })))}
-        />
-      ) : (
-        <GettingStarted hasBook={shelf.length > 0} hasClub={clubs.length > 0} hasFriend={hasFriend} />
-      )}
-
-      {/* Two cards to a row from 600px: the unfolded iPhone Duo is about 626px wide in a browser. */}
-      {homeRows(shown.slice(strips)).map((row) =>
-        row.length === 1 ? (
-          <Fragment key={row[0]}>{cards[row[0]]}</Fragment>
-        ) : (
-          <div
-            key={row.join("-")}
-            className={`grid grid-cols-1 gap-6 min-[600px]:grid-cols-2 ${
-              // The book you're in gets the wider half on a big screen.
-              row[0] === "current" ? "lg:grid-cols-[1.5fr_1fr]" : row[1] === "current" ? "lg:grid-cols-[1fr_1.5fr]" : ""
-            }`}
-          >
-            {row.map((k) => (
+      {lead ? (
+        // The book, then the news and the short strips under it. Beside them, where two cards
+        // fit, the next card keeps its own height (it used to stretch the book's card to match).
+        <div
+          className={
+            lead.side ? "grid grid-cols-1 items-start gap-6 min-[600px]:grid-cols-2 lg:grid-cols-[1.5fr_1fr]" : undefined
+          }
+        >
+          <div className="flex min-w-0 flex-col gap-6">
+            {/* Between books (or before the first one) the first-day steps lead. */}
+            {!current && firstDay}
+            {cards.current}
+            {cheersLine}
+            <NewForYou skipCheers={cheers.length > 0} />
+            {lead.strips.map((k) => (
               <Fragment key={k}>{cards[k]}</Fragment>
             ))}
+            {current && firstDay}
           </div>
-        ),
+          {lead.side && cards[lead.side]}
+        </div>
+      ) : (
+        <>
+          <NewForYou skipCheers={cheers.length > 0} />
+          {shown.slice(0, strips).map((k) => (
+            <Fragment key={k}>{cards[k]}</Fragment>
+          ))}
+          {firstDay}
+        </>
       )}
+
+      {homeRows(lead ? lead.rest : shown.slice(strips)).map(row)}
 
       <p className="text-center">
         <Link href="/home/arrange" className="tap-target text-sm text-ink-muted hover:text-ink">

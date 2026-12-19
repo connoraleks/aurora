@@ -26,14 +26,15 @@ function Nothing() {
 
 /**
  * Home, between books: three picks from Discover instead of an empty box. Friends' picks
- * come first, then more of what you loved, then trending.
+ * come first, then more of what you loved, then trending. `quiet` while Getting started is
+ * already asking a new reader to add a book: no second and third "Add a book" here.
  */
-export async function NextReadCard() {
+export async function NextReadCard({ quiet = false }: { quiet?: boolean }) {
   const [viewer, supabase] = await Promise.all([getViewer(), createClient()]);
-  if (!viewer) return <Nothing />;
+  if (!viewer) return quiet ? null : <Nothing />;
   const rows = await loadDiscover(supabase, viewer.id, { quick: true });
   const picks = rows.flatMap((r) => r.items).slice(0, 3);
-  if (picks.length === 0) return <Nothing />;
+  if (picks.length === 0) return quiet ? null : <Nothing />;
   return (
     <Card>
       <CardHeader>
@@ -79,11 +80,13 @@ export async function NextReadCard() {
             );
           })}
         </ul>
-        <div className="border-t border-line pt-3">
-          <ButtonLink href="/books/add" size="sm" variant="ghost">
-            Add a book you&apos;re starting
-          </ButtonLink>
-        </div>
+        {!quiet && (
+          <div className="border-t border-line pt-3">
+            <ButtonLink href="/books/add" size="sm" variant="ghost">
+              Add a book you&apos;re starting
+            </ButtonLink>
+          </div>
+        )}
       </CardBody>
     </Card>
   );

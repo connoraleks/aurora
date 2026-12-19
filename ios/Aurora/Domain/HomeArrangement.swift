@@ -2,11 +2,11 @@ import Foundation
 
 /// Arrange Home: the cards a reader can put in their own order or switch off
 /// (user_settings.home_order and home_hidden). The greeting, New for you and the first-day
-/// cards aren't on the list; they stay where they are. Mirrors src/domain/home-arrangement.ts
-/// (a test there keeps the two in step).
+/// cards aren't on the list; Home places them around the cards (see `lead`). Mirrors
+/// src/domain/home-arrangement.ts (a test there keeps the two in step).
 enum HomeCard: String, CaseIterable, Identifiable, Hashable {
-    // Every card, in the usual order.
-    case league, friends, current, week, also, clubs, next
+    // Every card, in the usual order: the book you're in comes first.
+    case current, league, friends, week, also, clubs, next
 
     var id: String { rawValue }
 
@@ -37,7 +37,7 @@ enum HomeCard: String, CaseIterable, Identifiable, Hashable {
     /// Cards that run the full width of Home; the others sit two to a row when there's room.
     var isWide: Bool { self == .league || self == .friends || self == .next }
 
-    /// The short strips that usually open Home; the first-day cards come right after them.
+    /// The short strips (the league, friends reading now); the first-day cards come right after them.
     var isStrip: Bool { self == .league || self == .friends }
 }
 
@@ -96,6 +96,33 @@ struct HomeArrangement: Equatable {
     /// How many of the cards at the top are short strips (the league, friends reading now).
     static func stripCount(_ cards: [HomeCard]) -> Int {
         cards.firstIndex { !$0.isStrip } ?? cards.count
+    }
+
+    /// Home with the book first: what goes around Continue reading.
+    struct Lead: Equatable {
+        /// The short strips that come straight after Continue reading.
+        var strips: [HomeCard]
+        /// The card that sits beside the book where two fit side by side (usually This week).
+        var side: HomeCard?
+        /// Every card after those, in order.
+        var rest: [HomeCard]
+
+        /// Everything after the book and its strips, the card beside it first.
+        var afterBook: [HomeCard] { (side.map { [$0] } ?? []) + rest }
+    }
+
+    /// When Continue reading is the first card showing, it sits right under the greeting, ahead
+    /// of the news (cheers, New for you). The short strips that follow it go under the news,
+    /// and the next card that isn't full width sits beside the lot where two cards fit. Nil
+    /// when the reader put another card first: then the news stay under the greeting.
+    static func lead(_ cards: [HomeCard]) -> Lead? {
+        guard cards.first == .current else { return nil }
+        let after = Array(cards.dropFirst())
+        let strips = stripCount(after)
+        let next = after.count > strips ? after[strips] : nil
+        let side = next.flatMap { $0.isWide ? nil : $0 }
+        return Lead(strips: Array(after.prefix(strips)), side: side,
+                    rest: Array(after.dropFirst(strips + (side == nil ? 0 : 1))))
     }
 
     /// Home's rows where two cards fit side by side: a full-width card has its own row, the
