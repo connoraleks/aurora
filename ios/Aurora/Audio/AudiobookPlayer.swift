@@ -70,6 +70,8 @@ final class AudiobookPlayer {
     @ObservationIgnored private var isSeeking = false
     @ObservationIgnored private var itemStatus: NSKeyValueObservation?
     @ObservationIgnored private var itemEnded: NSObjectProtocol?
+    /// The twice-a-second clock. AVPlayer only promises to keep calling while this is held.
+    @ObservationIgnored private var clock: Any?
     @ObservationIgnored private var preparing: Task<Void, Never>?
 
     @ObservationIgnored private var lastTick = Date()
@@ -97,7 +99,7 @@ final class AudiobookPlayer {
         speed = saved > 0 ? PlaybackSpeed.clamp(saved) : 1
         // Files on the phone never need to buffer.
         player.automaticallyWaitsToMinimizeStalling = false
-        player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
+        clock = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time.seconds) }
         }
         wireRemoteCommands()
