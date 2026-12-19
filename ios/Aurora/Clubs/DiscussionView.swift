@@ -126,7 +126,7 @@ struct DiscussionView: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(d.clubBook.book.title).font(Theme.display(26)).foregroundStyle(Theme.ink).lineLimit(3)
-                    Text(d.clubBook.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    AuthorLinks(authors: d.clubBook.book.authors)
                 }
             }
 

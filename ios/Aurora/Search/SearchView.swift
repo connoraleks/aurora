@@ -30,6 +30,8 @@ struct SearchView: View {
     @State private var clubs: [ClubSummary] = []
     @State private var overview = FriendsOverview()
     @State private var friendBooks: [FriendBook] = []
+    /// For "Invite a friend", once a search for someone finds nobody.
+    @State private var myUsername: String?
     @State private var loaded = false
     // Done from here.
     @State private var wanted: Set<String> = []
@@ -451,7 +453,16 @@ struct SearchView: View {
                 }
             }
         } else if scope == .people && peopleQuery == trimmed {
-            hint("Nobody by that name yet. Try their @username, or send them your profile link from You.")
+            VStack(alignment: .leading, spacing: 12) {
+                hint("Nobody by that name yet. Try their @username, or send them your profile link.")
+                if let myUsername {
+                    ShareLink(item: AppConfig.webURL.appending(path: "people/\(myUsername)"), message: Text("Add me on Book Worms")) {
+                        Label("Invite a friend", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.pillSecondary)
+                }
+            }
+            .task { if myUsername == nil { myUsername = (try? await api.editableProfile())?.username } }
         }
     }
 

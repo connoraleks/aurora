@@ -77,7 +77,19 @@ struct DiscoverSection: View {
             } else if let rows {
                 if rows.isEmpty {
                     if genre != nil || length != nil {
-                        EmptyNote("Nothing matches yet", detail: "Try another genre or length.").glassPanel()
+                        VStack(alignment: .leading, spacing: 14) {
+                            EmptyNote("Nothing matches yet", detail: "Try another genre or length.")
+                            FlowLayout(spacing: 10) {
+                                Button("Clear filters") {
+                                    genre = nil
+                                    length = nil
+                                }
+                                .buttonStyle(.pill)
+                                Button("Find a book") { links.pending = .findBook }
+                                    .buttonStyle(.pillSecondary)
+                            }
+                        }
+                        .glassPanel()
                     } else if like != nil {
                         EmptyNote("Nothing similar found", detail: "Open Library didn't have close matches for this one.").glassPanel()
                     } else {

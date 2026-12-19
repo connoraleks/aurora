@@ -675,6 +675,8 @@ enum ShowcaseFixtures {
         case "/api/v1/stacks": return ["names": [String: String]()]
         case "/api/v1/month-wrap": return monthWraps()
         case "/api/v1/books/search": return ["results": bookSearch(items.first { $0.name == "q" }?.value ?? "")]
+        // Library > Discover with nothing to suggest, filtered or not. (Home's quick rows aren't answered.)
+        case "/api/v1/discover": return items.contains { $0.name == "quick" } ? nil : ["rows": [Any]()]
         case "/api/v1/authors/search":
             let q = items.first { $0.name == "q" }?.value ?? ""
             return ["results": SearchMatch.best(authors, limit: 8) { SearchMatch.score(q, title: $0.name) }.map(authorJSON)]
