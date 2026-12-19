@@ -72,8 +72,9 @@ final class ColumnToolbarTests: XCTestCase {
         }
     }
 
-    /// Social's Friends keeps one button of its own (bell, gear, Add a friend end at 386pt
-    /// with a Live Activity): the rail still fits above Search, icons only at worst.
+    /// The most the rule allows, one button of a tab's own under bell and gear (ending at 386pt
+    /// with a Live Activity): the rail still fits above Search, icons only at worst. No tab uses
+    /// it today (Friends' Add a friend went 2026-12-19), so every tab root reads bell, gear.
     func testThreeColumnButtonsStillFitAboveSearch() {
         let fit = DuoTabRailLayout.fit(toolbarBottom: 386, railBottom: railBottomWithSearch, tabs: 4)
         XCTAssertLessThanOrEqual(fit.height(tabs: 4), railBottomWithSearch - 386 - DuoTabRailLayout.toolbarGap)
