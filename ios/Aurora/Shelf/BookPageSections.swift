@@ -130,10 +130,7 @@ struct BookPageHero: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if !authors.isEmpty {
-                    Text(authors.joined(separator: ", "))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    AuthorLinks(authors: authors)
                 }
                 if let meta {
                     Text(meta).font(.footnote).foregroundStyle(Theme.inkFaint)

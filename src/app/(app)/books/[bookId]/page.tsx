@@ -16,6 +16,7 @@ import { shareCardFileName } from "@/domain/share-card";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { AuthorLinks } from "@/components/author-links";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -196,7 +197,11 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               )}
               <h1 className="font-display text-2xl leading-tight font-semibold tracking-tight [text-wrap:balance] sm:text-3xl">{book.title}</h1>
               {book.subtitle && <p className="text-sm text-ink-muted">{book.subtitle}</p>}
-              {book.authors.length > 0 && <p className="text-[15px] text-ink-muted">{book.authors.join(", ")}</p>}
+              {book.authors.length > 0 && (
+                <p className="text-[15px] text-ink-muted">
+                  {comic ? book.authors.join(", ") : <AuthorLinks authors={book.authors} />}
+                </p>
+              )}
               {meta.length > 0 && <p className="text-sm text-ink-faint">{meta.join(" · ")}</p>}
               {tagsHere.length > 0 && (
                 // Your own tags as small ribbons (only you see them); one opens the Library on its books.

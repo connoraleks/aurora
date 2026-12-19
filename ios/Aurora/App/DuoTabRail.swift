@@ -79,6 +79,11 @@ enum DuoTabRailLayout {
         return Fit(tabHeight: m.railTabMinimum, padding: 0, showsLabels: false)
     }
 
+    /// Search's own round button under the rail (iOS draws Search apart at the end of its
+    /// tab bar): as wide as the slim rail, so the two line up.
+    static func searchButtonSide(metrics m: IconMetrics) -> CGFloat { m.railWidth }
+    static let searchButtonGap: CGFloat = 8
+
     /// DEBUG `-tabRailStyle slim|compact|tall`, for comparing them in screenshots.
     static var style: Style {
         #if DEBUG
@@ -205,6 +210,32 @@ extension DuoTabRail {
                 .font(.system(size: slim ? metrics.railIcon : 21, weight: .medium))
                 .symbolVariant(selected ? .fill : .none)
         }
+    }
+}
+
+/// Search under the Duo's rail: a round glass button of its own, lit like a rail tab when
+/// Search is showing.
+struct DuoSearchButton: View {
+    let selected: Bool
+    let side: CGFloat
+    let action: () -> Void
+    @Environment(\.iconMetrics) private var metrics
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: metrics.railIcon, weight: .semibold))
+                .foregroundStyle(selected ? Theme.accent : Theme.ink)
+                .frame(width: side, height: side)
+                .background {
+                    if selected { Circle().fill(Theme.accent.opacity(0.18)) }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .modifier(RailGlass())
+        .accessibilityLabel("Search")
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
 

@@ -30,6 +30,7 @@ struct SettingsView: View {
     @Environment(AuthModel.self) private var auth
     @Environment(\.dismiss) private var dismiss
     @Environment(DeepLinks.self) private var links
+    @Environment(ShelfModel.self) private var shelf
 
     @State private var profile: EditableProfile?
     @State private var savedProfile: EditableProfile?
@@ -52,6 +53,7 @@ struct SettingsView: View {
     @State private var isExportingGoodreads = false
     @State private var showsDelete = false
     @State private var showsPassword = false
+    @State private var importingBooks = false
     @State private var confirmSignOut = false
     /// Open reports, when this account runs Book Worms; nil for everyone else.
     @State private var operatorReports: Int?
@@ -121,6 +123,9 @@ struct SettingsView: View {
                 }
             }
             .sheet(isPresented: $showsPassword) { SetPasswordView() }
+            .sheet(isPresented: $importingBooks) {
+                ImportBooksView(api: api) { await shelf.refresh() }
+            }
             .sheet(isPresented: $showsDelete) {
                 DeleteAccountSheet(api: api, username: savedProfile?.username ?? "")
             }
@@ -273,6 +278,8 @@ struct SettingsView: View {
                 .foregroundStyle(Theme.ink)
             }
             NavigationLink("Log Audible from a screenshot") { AudibleAutoLogView() }
+            Button("Import from Goodreads and more") { importingBooks = true }
+                .foregroundStyle(Theme.ink)
         } header: {
             Text("Reading")
         } footer: {

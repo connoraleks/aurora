@@ -544,6 +544,9 @@ extension View {
         .navigationDestination(for: BookRoute.self) { route in
             BookRouteView(api: api, bookId: route.bookId)
         }
+        .navigationDestination(for: AuthorRoute.self) { route in
+            AuthorView(api: api, route: route)
+        }
         .navigationDestination(for: BuddyReadRoute.self) { route in
             BuddyReadView(api: api, id: route.id)
         }

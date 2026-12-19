@@ -134,7 +134,7 @@ struct ClubBooksView: View {
             BookCoverView(title: current.book.title, author: current.book.authors.first, url: current.book.coverURL, width: 84)
             VStack(alignment: .leading, spacing: 6) {
                 Text(current.book.title).font(Theme.display(22)).foregroundStyle(Theme.ink).lineLimit(3)
-                Text(current.book.authors.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.inkMuted).lineLimit(2)
+                AuthorLinks(authors: current.book.authors)
                 if let finishBy = current.finishBy, let label = DateFormatting.monthDay(finishBy) {
                     Text("Finish by \(label)").font(.footnote).foregroundStyle(Theme.inkFaint)
                 }

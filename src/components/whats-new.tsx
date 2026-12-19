@@ -14,7 +14,8 @@ const HREF: Record<WhatsNewTarget, string> = {
   library: "/shelf",
   discover: "/shelf/discover",
   import: "/shelf/import",
-  "find-book": "/books/add",
+  "find-book": "/search?type=books",
+  search: "/search",
   clubs: "/clubs",
   friends: "/friends",
   league: "/friends/league",
@@ -32,6 +33,7 @@ const ICON: Record<WhatsNewIcon, string> = {
   book: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 5v16",
   star: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  search: "M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5",
 };
 
 /** The list of features in one release: icon, name, how-to and a button to the feature. */

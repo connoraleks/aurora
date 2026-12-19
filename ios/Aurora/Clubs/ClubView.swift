@@ -228,14 +228,13 @@ struct ClubView: View {
             me: me,
             nameOf: { club.name(of: $0) }
         )
-        var byline = current.book.authors.joined(separator: ", ")
-        if let finishBy = current.finishBy, let label = DateFormatting.monthDay(finishBy) { byline += " · Finish by \(label)" }
+        let finishBy = current.finishBy.flatMap(DateFormatting.monthDay).map { "Finish by \($0)" }
         // At accessibility sizes the cover goes above the title and buttons.
         return AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))) {
             BookCoverView(title: current.book.title, author: current.book.authors.first, url: current.book.coverURL, width: 64)
             VStack(alignment: .leading, spacing: 4) {
                 Text(current.book.title).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(3)
-                Text(byline).font(.footnote).foregroundStyle(Theme.inkMuted).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                AuthorLinks(authors: current.book.authors, font: .footnote, trailing: finishBy)
                 // A full 44 pt row with a chevron, so it reads as something to tap.
                 NavigationLink(value: ClubRoute.books(club.id)) {
                     HStack(spacing: 4) {

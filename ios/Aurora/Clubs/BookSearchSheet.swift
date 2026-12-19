@@ -19,8 +19,18 @@ struct BookSearchSheet: View {
     /// For a club: the book it is reading now. Choosing another for Reading now finishes it,
     /// so that asks first unless the admin already said Replace on the club page.
     var currentTitle: String? = nil
+    /// What to search for straight away, and in which half (the Search tab's comics).
+    var initialQuery = ""
+    var initialMode: Mode = .books
+    /// For comics: the series or issue to open on (picked in the Search tab). Back from it are
+    /// the results for `initialQuery`.
+    var comicStart: ComicStart? = nil
+    /// Opens with the by-hand form filled in with `initialQuery` as the title, above the results
+    /// (the Search tab's "Can't find it? Add it by hand").
+    var startsByHand = false
     var onDone: () async -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showsByHand = false
     @State private var query = ""
     @State private var results: [BookCandidate] = []
     @State private var searching = false
@@ -57,6 +67,10 @@ struct BookSearchSheet: View {
     @State private var inTrades: [String: String] = [:]
 
     enum Mode: String { case books, comics }
+    enum ComicStart: Equatable {
+        case series(ComicSeries)
+        case issue(ComicIssue)
+    }
 
     var body: some View {
         NavigationStack {
@@ -72,7 +86,12 @@ struct BookSearchSheet: View {
                             Text("Comics").tag(Mode.comics)
                         }
                         .pickerStyle(.segmented)
-                        if mode == .comics { comicSearch } else { search }
+                        if mode == .comics {
+                            comicSearch
+                        } else {
+                            if startsByHand { byHand }
+                            search
+                        }
                     }
                 }
                 .padding(20)
@@ -100,6 +119,17 @@ struct BookSearchSheet: View {
                 guard !appliedInitialStatus else { return }
                 appliedInitialStatus = true
                 clubStatus = initialClubStatus
+                mode = initialMode
+                if !initialQuery.isEmpty { query = initialQuery }
+                if startsByHand {
+                    manualTitle = initialQuery
+                    showsByHand = true
+                }
+                switch comicStart {
+                case .series(let series): open(series)
+                case .issue(let issue): pickedComic = issue
+                case nil: break
+                }
             }
         }
         .sheetClose("Cancel")
@@ -137,28 +167,32 @@ struct BookSearchSheet: View {
                 }
             } else if !searching && query.trimmingCharacters(in: .whitespaces).count >= 2 {
                 Text(searchFailed
-                    ? "Search isn't responding. Try again in a moment, or add the book by hand below."
-                    : "No matches. Try fewer words, or add it by hand below.")
+                    ? "Search isn't responding. Try again in a moment, or add the book by hand \(startsByHand ? "above" : "below")."
+                    : "No matches. Try fewer words, or add it by hand \(startsByHand ? "above" : "below").")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            DisclosureGroup("Can't find it? Add it by hand") {
-                VStack(spacing: 10) {
-                    TextField("Title", text: $manualTitle).glassField()
-                    TextField("Author", text: $manualAuthor).glassField()
-                    Button("Use this book") {
-                        picked = BookCandidate(title: manualTitle.trimmingCharacters(in: .whitespaces), subtitle: nil,
-                                               authors: manualAuthor.trimmingCharacters(in: .whitespaces).isEmpty ? [] : [manualAuthor.trimmingCharacters(in: .whitespaces)],
-                                               coverUrl: nil, publishedYear: nil, pageCount: nil, isbn13: nil, openLibraryId: nil, googleBooksId: nil)
-                    }
-                    .buttonStyle(.pillSecondary)
-                    .disabled(manualTitle.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                .padding(.top, 10)
-            }
-            .font(.subheadline)
-            .tint(Theme.ink)
-            .glassPanel(padding: 16)
+            if !startsByHand { byHand }
         }
+    }
+
+    private var byHand: some View {
+        DisclosureGroup("Can't find it? Add it by hand", isExpanded: $showsByHand) {
+            VStack(spacing: 10) {
+                TextField("Title", text: $manualTitle).glassField()
+                TextField("Author", text: $manualAuthor).glassField()
+                Button("Use this book") {
+                    picked = BookCandidate(title: manualTitle.trimmingCharacters(in: .whitespaces), subtitle: nil,
+                                           authors: manualAuthor.trimmingCharacters(in: .whitespaces).isEmpty ? [] : [manualAuthor.trimmingCharacters(in: .whitespaces)],
+                                           coverUrl: nil, publishedYear: nil, pageCount: nil, isbn13: nil, openLibraryId: nil, googleBooksId: nil)
+                }
+                .buttonStyle(.pillSecondary)
+                .disabled(manualTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.top, 10)
+        }
+        .font(.subheadline)
+        .tint(Theme.ink)
+        .glassPanel(padding: 16)
     }
 
     // MARK: Comics
@@ -413,6 +447,8 @@ struct BookSearchSheet: View {
                 guard !Task.isCancelled else { return }
                 comicSeries = found.series
                 comicIssues = found.issues
+                // The first search only fills the list behind the series the sheet opened on.
+                if let openSeries, comicStart == .series(openSeries), q == initialQuery { return }
                 openSeries = nil
                 comicError = nil
             } catch {

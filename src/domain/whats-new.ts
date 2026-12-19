@@ -12,11 +12,11 @@
  */
 
 /** Where an entry's button goes. Each platform maps these to its own screens. */
-export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "clubs", "friends", "league", "stats", "settings"] as const;
+export const WHATS_NEW_TARGETS = ["home", "library", "discover", "import", "find-book", "search", "clubs", "friends", "league", "stats", "settings"] as const;
 export type WhatsNewTarget = (typeof WHATS_NEW_TARGETS)[number];
 
 /** Icons both platforms can draw (SF Symbols on iPhone, line icons on the web). */
-export const WHATS_NEW_ICONS = ["sparkles", "download", "check", "people", "list", "bolt", "book", "star", "chart"] as const;
+export const WHATS_NEW_ICONS = ["sparkles", "download", "check", "people", "list", "bolt", "book", "star", "chart", "search"] as const;
 export type WhatsNewIcon = (typeof WHATS_NEW_ICONS)[number];
 
 export type WhatsNewPlatform = "web" | "ios";
@@ -40,6 +40,25 @@ export type WhatsNewRelease = {
 };
 
 export const WHATS_NEW: WhatsNewRelease[] = [
+  {
+    id: "2026-12-19",
+    // The Search tab. Set to the merge time when it lands on main.
+    liveAt: "2026-12-19T12:00:00Z",
+    items: [
+      {
+        title: "Search everything in one place",
+        how: "The new Search tab finds books, authors and comics, books in your library, people, your clubs and pages of the app from one box. Tap a book to see its page before you add it.",
+        icon: "search",
+        action: { label: "Open Search", to: "search" },
+      },
+      {
+        title: "Author pages",
+        how: "Tap an author's name on a book, or find them in Search, to see their books: the ones in your library first, then the rest.",
+        icon: "book",
+        action: { label: "Open Search", to: "search" },
+      },
+    ],
+  },
   {
     id: "2026-12-17",
     // Version 1.2. When its last feature (the personalization batch) merged to main.

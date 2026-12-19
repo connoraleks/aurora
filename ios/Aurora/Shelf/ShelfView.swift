@@ -29,7 +29,6 @@ struct ShelfView: View {
     /// Select mode: books picked to move, shelve or remove together.
     @State private var selecting: Set<UUID>?
     @State private var selected: UUID?
-    @State private var searchingBooks = false
     @State private var importingBooks = false
     /// Imported books matched by title, waiting for a check.
     @State private var checkCount = 0
@@ -179,6 +178,7 @@ struct ShelfView: View {
                             if isSearching {
                                 if sections.isEmpty {
                                     EmptyNote("Nothing in your library matches.", detail: activeTag == nil ? "Try fewer words, or another status." : "Try fewer words, another status or another tag.")
+                                    searchEverything
                                 }
                             } else if kindFilter != nil && selectedShelf == nil {
                                 if sections.isEmpty { EmptyNote("No \(kindFilter == .comics ? "comics" : "books") here yet.") }
@@ -263,14 +263,18 @@ struct ShelfView: View {
                 case .discover:
                     mode = .discover
                     links.pending = nil
-                case .importBooks, .findBook:
+                case .importBooks, .importFile, .folders:
                     let route = links.pending
                     links.pending = nil
                     Task {
                         // A sheet that was just closed (What's new, Account) has to finish
                         // sliding away before another can open.
                         try? await Task.sleep(for: .milliseconds(450))
-                        if route == .importBooks { importingBooks = true } else { searchingBooks = true }
+                        switch route {
+                        case .importFile: showsImporter = true
+                        case .folders: showsFolders = true
+                        default: importingBooks = true
+                        }
                     }
                 case .libraryTag(let tag):
                     // Your whole Library, narrowed to the tag: back from any pushed book or one shelf.
@@ -297,9 +301,6 @@ struct ShelfView: View {
             .overlay { if isImporting { ProgressView("Adding book…").padding().background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
         }
         .bookActions(bookActions)
-        .sheet(isPresented: $searchingBooks) {
-            BookSearchSheet(api: api, purpose: .shelf) { await shelf.refresh() }
-        }
         .sheet(isPresented: $importingBooks, onDismiss: { Task { await loadCheckCount() } }) {
             ImportBooksView(api: api) { await shelf.refresh() }
         }
@@ -438,7 +439,7 @@ struct ShelfView: View {
             Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs, comics (CBZ, CBR, PDF) and audiobooks (M4B, MP3) can be read or played right here.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.inkMuted)
-            Button("Find a book") { searchingBooks = true }
+            Button("Find a book") { links.pending = .findBook }
                 .buttonStyle(.pill)
             Button("Import from Goodreads and more") { importingBooks = true }
                 .buttonStyle(.pillSecondary)
@@ -508,9 +509,6 @@ struct ShelfView: View {
 
     private var addMenu: some View {
         Menu {
-            // Paper, Kindle or Audible books: put them on the shelf to log progress.
-            Button("Find a book to track", systemImage: "magnifyingglass") { searchingBooks = true }
-            Button("Import from Goodreads and more", systemImage: "square.and.arrow.down") { importingBooks = true }
             Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
             Button("Read from a folder", systemImage: "folder") { showsFolders = true }
             Divider()
@@ -546,6 +544,19 @@ struct ShelfView: View {
                 showsSearch = false
             }
             .buttonStyle(.smallPill)
+        }
+    }
+
+    /// Under "Nothing in your library matches.": the same words in the Search tab.
+    @ViewBuilder private var searchEverything: some View {
+        let words = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !Bookcase.searchKey(words).isEmpty {
+            Button("Search everything for “\(words)”") {
+                showsSearch = false
+                links.pending = .search(words)
+            }
+            .buttonStyle(.pillSecondary)
+            .frame(maxWidth: .infinity)
         }
     }
 

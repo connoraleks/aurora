@@ -201,14 +201,24 @@ async function Rows({ filters }: { filters: DiscoverFilters }) {
   const [rows, rounds] = await Promise.all([loadDiscover(supabase, viewer.id, { filters }), loadOpenRounds(supabase)]);
   if (rows.length === 0 && (filters.genre || filters.length)) {
     return (
-      <EmptyState title="Nothing matches yet" action={<ButtonLink href="/shelf/discover">Clear filters</ButtonLink>}>
+      <EmptyState
+        title="Nothing matches yet"
+        action={
+          <span className="flex flex-wrap justify-center gap-2">
+            <ButtonLink href="/shelf/discover">Clear filters</ButtonLink>
+            <ButtonLink href="/search?type=books" variant="secondary">
+              Find a book
+            </ButtonLink>
+          </span>
+        }
+      >
         Try another genre or length.
       </EmptyState>
     );
   }
   if (rows.length === 0) {
     return (
-      <EmptyState title="No suggestions yet" action={<ButtonLink href="/books/add">Find a book</ButtonLink>}>
+      <EmptyState title="No suggestions yet" action={<ButtonLink href="/search?type=books">Find a book</ButtonLink>}>
         Rate a few books you&apos;ve loved, or add friends, and suggestions will start showing up here.
       </EmptyState>
     );

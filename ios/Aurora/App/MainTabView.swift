@@ -29,8 +29,10 @@ struct MainTabView: View {
 
     /// Four tabs, the same as the website's nav (src/domain/nav.ts): Home, Library, Social
     /// (clubs and friends behind one switch) and You (your profile and account). Stats is a
-    /// page behind Home's "This week" card and your own profile.
-    enum Tab: Hashable { case home, shelf, social, you }
+    /// page behind Home's "This week" card and your own profile. Search sits apart from the
+    /// four (iOS draws it as its own round button at the end of the bar; the website has a
+    /// box in its header and a round button by its phone tab bar).
+    enum Tab: Hashable { case home, shelf, social, you, search }
 
     init(api: AuroraAPI, incomingFile: Binding<URL?>) {
         self.api = api
@@ -146,7 +148,7 @@ struct MainTabView: View {
             case .shelf:
                 selection = .shelf
                 links.pending = nil
-            case .discover, .importBooks, .findBook, .libraryTag:
+            case .discover, .importBooks, .importFile, .folders, .libraryTag:
                 // ShelfView switches to Discover, opens the sheet or narrows to the tag, and clears the link.
                 selection = .shelf
             case .clubs:
@@ -158,6 +160,10 @@ struct MainTabView: View {
             case .you:
                 selection = .you
                 links.pending = nil
+            case .search, .findBook, .author:
+                // SearchView puts the words in its box, gets ready to find a book or opens the
+                // author, and clears the link.
+                selection = .search
             case .league, .cheers:
                 // SocialView switches to Friends, pushes the league page or scrolls to the
                 // cheers, and clears the link.
@@ -201,22 +207,26 @@ struct MainTabView: View {
             TabView(selection: $selection) {
                 SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
                     HomeView(api: api)
-                    .miniPlayer(api: api)
+                        .miniPlayer(api: api)
                 }
                 SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
                     ShelfView(api: api, incomingFile: $incomingFile)
-                    .miniPlayer(api: api)
+                        .miniPlayer(api: api)
                 }
                 SwiftUI.Tab("Social", systemImage: "person.2", value: Tab.social) {
                     SocialView(api: api, section: $socialSection)
-                    .miniPlayer(api: api)
+                        .miniPlayer(api: api)
                 }
                 .badge(notifications.badges.socialTotal)
                 SwiftUI.Tab(value: Tab.you) {
                     YouView(api: api)
-                    .miniPlayer(api: api)
+                        .miniPlayer(api: api)
                 } label: {
                     Label { Text("You") } icon: { youIcon }
+                }
+                SwiftUI.Tab(value: Tab.search, role: .search) {
+                    SearchView(api: api)
+                        .miniPlayer(api: api)
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
@@ -228,9 +238,47 @@ struct MainTabView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }
-        } else {
+        } else if #available(iOS 18.0, *) {
             // Where the status bar is a column down the right edge, iOS shrinks this bar to
             // an icon-only pill in that column; it's hidden there and `rail` draws the tabs.
+            let barVisibility: Visibility = usesRail ? .hidden : .automatic
+            TabView(selection: $selection) {
+                SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
+                    HomeView(api: api)
+                        .miniPlayer(api: api)
+                        .environment(\.columnToolbarTab, .home)
+                        .toolbar(barVisibility, for: .tabBar)
+                }
+                SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
+                    ShelfView(api: api, incomingFile: $incomingFile)
+                        .miniPlayer(api: api)
+                        .environment(\.columnToolbarTab, .shelf)
+                        .toolbar(barVisibility, for: .tabBar)
+                }
+                SwiftUI.Tab("Social", systemImage: "person.2", value: Tab.social) {
+                    SocialView(api: api, section: $socialSection)
+                        .miniPlayer(api: api)
+                        .environment(\.columnToolbarTab, .social)
+                        .toolbar(barVisibility, for: .tabBar)
+                }
+                .badge(notifications.badges.socialTotal)
+                SwiftUI.Tab(value: Tab.you) {
+                    YouView(api: api)
+                        .miniPlayer(api: api)
+                        .environment(\.columnToolbarTab, .you)
+                        .toolbar(barVisibility, for: .tabBar)
+                } label: {
+                    Label { Text("You") } icon: { youIcon }
+                }
+                // Its own round button at the end of the bar on iOS 26 and later.
+                SwiftUI.Tab("Search", systemImage: "magnifyingglass", value: Tab.search, role: searchRole) {
+                    SearchView(api: api)
+                        .miniPlayer(api: api)
+                        .environment(\.columnToolbarTab, .search)
+                        .toolbar(barVisibility, for: .tabBar)
+                }
+            }
+        } else {
             let barVisibility: Visibility = usesRail ? .hidden : .automatic
             TabView(selection: $selection) {
                 HomeView(api: api)
@@ -258,8 +306,21 @@ struct MainTabView: View {
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label { Text("You") } icon: { youIcon } }
                     .tag(Tab.you)
+                SearchView(api: api)
+                    .miniPlayer(api: api)
+                    .environment(\.columnToolbarTab, .search)
+                    .toolbar(barVisibility, for: .tabBar)
+                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                    .tag(Tab.search)
             }
         }
+    }
+
+    /// What sets Search apart on iPhone: iOS 27 draws a `.search` tab as one more in the row,
+    /// and gives the round button to `.prominent`.
+    @available(iOS 18.0, *)
+    private var searchRole: TabRole {
+        if #available(iOS 27.0, *) { .prominent } else { .search }
     }
 
     /// The Duo's side-column tab rail, sized to the column and to the free height under
@@ -269,12 +330,17 @@ struct MainTabView: View {
             let fullHeight = windowSize.height + insets.top + insets.bottom
             let free = fullHeight - DuoTabRailLayout.statusBottom(size: windowSize) - insets.bottom - 12
             let bottomPadding = max(insets.bottom, 8)
+            // Search is a round button of its own under the four, as iOS draws it at the end
+            // of its tab bar; the rail fits in what's left above it.
+            let searchSide = DuoTabRailLayout.searchButtonSide(metrics: iconMetrics)
+            let searchRoom = searchSide + DuoTabRailLayout.searchButtonGap
             let fit = DuoTabRailLayout.fit(
                 toolbarBottom: columnToolbar.bottom(for: selection).map { $0 + ColumnToolbarLayout.debugOffset },
-                railBottom: fullHeight - bottomPadding,
+                railBottom: fullHeight - bottomPadding - searchRoom,
                 tabs: 4,
                 metrics: iconMetrics
             )
+            VStack(spacing: DuoTabRailLayout.searchButtonGap) {
             DuoTabRail(
                 items: [
                     .init(tab: .home, title: "Home", systemImage: "house"),
@@ -285,10 +351,15 @@ struct MainTabView: View {
                 ],
                 selection: $selection,
                 width: insets.trailing - 12,
-                height: max(4 * 56 + 12, free * DuoTabRailLayout.fraction),
+                height: max(4 * 56 + 12, (free - searchRoom) * DuoTabRailLayout.fraction),
                 onReselect: { reselect.reselect($0) },
                 fit: fit
             )
+            DuoSearchButton(selected: selection == .search, side: searchSide) {
+                if selection == .search { reselect.reselect(.search) } else { selection = .search }
+            }
+            .frame(width: insets.trailing - 12)
+            }
             // Under the clock and the column's toolbar buttons, which iOS centers a few
             // points left of the column's middle.
             .padding(.trailing, 6 + DuoTabRailLayout.systemCenterShift)
@@ -319,6 +390,7 @@ struct MainTabView: View {
             Button("Library") { selection = .shelf }.keyboardShortcut("2", modifiers: .command)
             Button("Social") { selection = .social }.keyboardShortcut("3", modifiers: .command)
             Button("You") { selection = .you }.keyboardShortcut("4", modifiers: .command)
+            Button("Search") { selection = .search }.keyboardShortcut("5", modifiers: .command)
         }
         .opacity(0)
         .allowsHitTesting(false)

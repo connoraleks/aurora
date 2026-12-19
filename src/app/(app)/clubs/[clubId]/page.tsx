@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { AuthorLinks } from "@/components/author-links";
 import { BookCover } from "@/components/ui/book-cover";
 import { Card, CardBody } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -172,7 +173,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
                     {current.book.title}
                   </Link>
                   <span className="text-sm text-ink-muted">
-                    {current.book.authors.join(", ")}
+                    <AuthorLinks authors={current.book.authors} />
                     {current.finish_by &&
                       ` · Finish by ${new Date(current.finish_by).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`}
                   </span>

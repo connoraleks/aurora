@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
-/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, social, friends, you, reader, book, book-finished, book-new)
+/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
 /// (the reader's own settings, see `applyReaderOptions`).
@@ -59,6 +59,16 @@ enum Showcase {
     /// `-showcaseGoal pages` (or `hours`): the year's goal counts that instead of books, on
     /// Home, Stats, Settings and your profile.
     static let goalUnit = argument("-showcaseGoal").flatMap(GoalUnit.init(rawValue:)) ?? .books
+
+    /// `-showcaseSearch <words>`: what the Search tab searches for on `showcase-search`
+    /// ("none" leaves the box empty, for the screen before typing).
+    static let searchWords: String = {
+        let words = argument("-showcaseSearch") ?? "ma"
+        return words == "none" ? "" : words
+    }()
+
+    /// `-showcaseAuthor <name>`: whose page `showcase-author` opens.
+    static let authorName = argument("-showcaseAuthor") ?? "Ines Calder"
 
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
     static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0
@@ -288,6 +298,12 @@ enum ShowcaseRouter {
                 let on = lock.withLock { (store["clubs"]?.first?["superlatives"] as? Bool) ?? false }
                 log("RPC \(name) -> \(on ? "on" : "off")")
                 return (200, json(ShowcaseFixtures.superlatives(on: on)), [:])
+            }
+            // Opening or adding a book from Search: the catalog keeps it, so its page finds it again.
+            if name == "upsert_book", let title = params["p_title"] as? String {
+                let id = lock.withLock { ShowcaseFixtures.upsertBook(title, authors: params["p_authors"] as? [String] ?? [], store: &store) }
+                log("RPC \(name) -> \(id)")
+                return (200, json(id), [:])
             }
             if let value = ShowcaseFixtures.rpc(name, params: params) {
                 log("RPC \(name) ok")

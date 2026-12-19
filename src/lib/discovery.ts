@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { authorKey, isOpenLibraryAuthorKey } from "@/domain/author-search";
 import type { BookCandidate } from "@/domain/book-search";
 import {
   bayesianScore,
@@ -32,6 +33,7 @@ import {
   type SuggestionRow,
 } from "@/domain/discovery";
 import { genre, genresFromSubjects } from "@/domain/genres";
+import { bookKey } from "@/domain/search";
 import {
   parseSimilarWorks,
   searchSubjects,
@@ -251,6 +253,31 @@ async function byAuthor(author: string): Promise<OpenLibraryWork[]> {
     works.sort((a, b) => bayesianScore(b.rating, b.wantToRead) - bayesianScore(a.rating, a.wantToRead)),
     author,
   );
+}
+
+/**
+ * An author's books for their page, most read first. With the catalog's id for the author the
+ * list is exactly theirs; by name alone, books where they are a minor name are left out. One
+ * title is listed once (the catalog often has the same book as several works). Throws when
+ * Open Library doesn't answer.
+ */
+export async function worksByAuthor(name: string, openLibraryKey?: string | null, limit = 40): Promise<BookCandidate[]> {
+  const byKey = isOpenLibraryAuthorKey(openLibraryKey);
+  const q = byKey ? `author_key:${openLibraryKey}` : `author:"${name.replace(/"/g, "")}"`;
+  const works = parseOpenLibraryWorks(await getJson(searchUrl(q, { sort: "readinglog", limit: 60 })));
+  const who = authorKey(name);
+  const seen = new Set<string>();
+  return works
+    .map((w) => w.candidate)
+    .filter((c) => c.authors.length <= 3 && (byKey || c.authors.slice(0, 2).some((a) => authorKey(a) === who)))
+    .filter((c) => {
+      const title = bookKey(c.title);
+      return seen.has(title) ? false : (seen.add(title), true);
+    })
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => Number(!a.c.coverUrl) - Number(!b.c.coverUrl) || a.i - b.i)
+    .slice(0, limit)
+    .map(({ c }) => c);
 }
 
 /** Looks up genres for a book (catalog row or Open Library work) and saves them on the catalog row, once. */

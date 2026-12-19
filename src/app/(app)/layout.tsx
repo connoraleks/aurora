@@ -11,6 +11,7 @@ import { getMyProfile, getMySettings } from "@/lib/data";
 import { NotificationBadgesProvider, NotificationBell } from "@/components/notification-badges";
 import { getNotificationBadges, getNotifySettings } from "@/lib/notifications";
 import { SettingsLink } from "@/components/settings-link";
+import { HeaderSearch, MobileSearchButton } from "@/components/search-link";
 import { StickyHeader } from "@/components/sticky-header";
 import { UsageStatsMount } from "@/components/usage-stats-mount";
 import { UpdateReady } from "@/components/update-ready";
@@ -68,6 +69,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           {/* col-start-3: on phones the nav is hidden, so without it this lands in the middle column. */}
           <div className="col-start-3 flex items-center justify-end gap-1">
             {/* Your profile is the You tab; the gear is the one way into Settings (theme lives there too). */}
+            {/* Search on every page: a box on wide screens, a magnifier in between (phones have the round button by the tab bar). */}
+            <HeaderSearch />
             <NotificationBell />
             <SettingsLink />
           </div>
@@ -80,9 +83,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
 
-      <nav aria-label="Main" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 sm:hidden">
-        <NavLinks mobile me={profile.username} photo={profile.avatar_url} />
-      </nav>
+      <div className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 flex items-center gap-2 sm:hidden">
+        <nav aria-label="Main" className="min-w-0 flex-1">
+          <NavLinks mobile me={profile.username} photo={profile.avatar_url} />
+        </nav>
+        <MobileSearchButton />
+      </div>
     </div>
     </NotificationBadgesProvider>
   );

@@ -125,7 +125,11 @@ function ShelfFields() {
   );
 }
 
-export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: string }) {
+/**
+ * `byHand` opens the by-hand form straight away (Search's "Add it by hand" already searched),
+ * with `byHandTitle`, the words that found nothing, as the title.
+ */
+export function BookSearch({ clubId, roundId, byHand = false, byHandTitle = "" }: { clubId?: string; roundId?: string; byHand?: boolean; byHandTitle?: string }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<BookCandidate[]>([]);
   const [searchStatus, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
@@ -182,7 +186,7 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Piranesi, Susanna Clarke, 9781635575637…"
-            autoFocus
+            autoFocus={!byHand}
           />
         )}
       </Field>
@@ -230,7 +234,7 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
         )}
       </div>
 
-      <details className="group glass rounded-2xl p-4">
+      <details className="group glass rounded-2xl p-4" open={byHand || undefined}>
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
           Can&apos;t find it? Add it by hand
           <span className="transition-transform group-open:rotate-180">
@@ -238,7 +242,7 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
           </span>
         </summary>
         <form action={action} className="mt-4 flex flex-col gap-4">
-          <Field label="Title">{(props) => <Input {...props} name="title" required maxLength={500} />}</Field>
+          <Field label="Title">{(props) => <Input {...props} name="title" required maxLength={500} defaultValue={byHandTitle} autoFocus={byHand} />}</Field>
           <Field label="Author">{(props) => <Input {...props} name="author" maxLength={200} />}</Field>
           <Field label="Pages" hint="Optional. Lets you log by page number.">
             {(props) => <Input {...props} name="pages" type="number" min={1} max={50000} inputMode="numeric" />}

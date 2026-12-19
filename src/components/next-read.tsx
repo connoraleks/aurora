@@ -14,7 +14,7 @@ function Nothing() {
     <EmptyState
       title="Nothing on the go"
       action={
-        <ButtonLink href="/books/add" size="sm">
+        <ButtonLink href="/search?type=books" size="sm">
           Add a book
         </ButtonLink>
       }
@@ -82,7 +82,7 @@ export async function NextReadCard({ quiet = false }: { quiet?: boolean }) {
         </ul>
         {!quiet && (
           <div className="border-t border-line pt-3">
-            <ButtonLink href="/books/add" size="sm" variant="ghost">
+            <ButtonLink href="/search?type=books" size="sm" variant="ghost">
               Add a book you&apos;re starting
             </ButtonLink>
           </div>
