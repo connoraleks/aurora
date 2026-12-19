@@ -77,6 +77,8 @@ export const SCREENS = [
   "Club settings",
   "Club wishlists",
   "Club goal",
+  "Club books",
+  "Club members",
   "Friends",
   "League",
   "Buddy read",
@@ -324,6 +326,8 @@ export function screenName(pathname: string): ScreenName {
       if (!second) return "Clubs";
       if (!third) return "Club";
       if (third === "books" && fourth) return "Club discussion";
+      if (third === "books") return "Club books";
+      if (third === "people") return "Club members";
       if (third === "meetings") return "Club meetings";
       if (third === "vote") return "Club vote";
       if (third === "polls") return "Club polls";
