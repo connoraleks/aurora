@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Debug-only: runs the real app, signed in as a fictional reader, against fixture data
 /// served in-process, for the website's showcase screenshots and clips. Launch with
-/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, social, friends, you, search, reader, book, book-finished, book-new)
+/// `-layoutHarness showcase-<screen>` (home, log, discussion, club, stats, profile, library, social, friends, you, search, author, reader, book, book-finished, book-new)
 /// and `-showcaseScript <name>` to play a scripted interaction (ShowcaseDriver).
 /// and optionally `-showcaseTheme paper` (Night is the default) and `-showcaseReader sepia`
 /// (the reader's own settings, see `applyReaderOptions`).
@@ -66,6 +66,9 @@ enum Showcase {
         let words = argument("-showcaseSearch") ?? "ma"
         return words == "none" ? "" : words
     }()
+
+    /// `-showcaseAuthor <name>`: whose page `showcase-author` opens.
+    static let authorName = argument("-showcaseAuthor") ?? "Ines Calder"
 
     /// `-showcaseBooks <n>`: that many more finished books in the Library, to time a big shelf.
     static let extraBooks = Int(argument("-showcaseBooks") ?? "") ?? 0

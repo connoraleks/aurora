@@ -22,6 +22,9 @@ struct BookSearchSheet: View {
     /// What to search for straight away, and in which half (the Search tab's comics).
     var initialQuery = ""
     var initialMode: Mode = .books
+    /// For comics: the series or issue to open on (picked in the Search tab). Back from it are
+    /// the results for `initialQuery`.
+    var comicStart: ComicStart? = nil
     var onDone: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -60,6 +63,10 @@ struct BookSearchSheet: View {
     @State private var inTrades: [String: String] = [:]
 
     enum Mode: String { case books, comics }
+    enum ComicStart: Equatable {
+        case series(ComicSeries)
+        case issue(ComicIssue)
+    }
 
     var body: some View {
         NavigationStack {
@@ -105,6 +112,11 @@ struct BookSearchSheet: View {
                 clubStatus = initialClubStatus
                 mode = initialMode
                 if !initialQuery.isEmpty { query = initialQuery }
+                switch comicStart {
+                case .series(let series): open(series)
+                case .issue(let issue): pickedComic = issue
+                case nil: break
+                }
             }
         }
         .sheetClose("Cancel")
@@ -418,6 +430,8 @@ struct BookSearchSheet: View {
                 guard !Task.isCancelled else { return }
                 comicSeries = found.series
                 comicIssues = found.issues
+                // The first search only fills the list behind the series the sheet opened on.
+                if let openSeries, comicStart == .series(openSeries), q == initialQuery { return }
                 openSeries = nil
                 comicError = nil
             } catch {

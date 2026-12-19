@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// The Search tab: one box for everything, the same as the website's /search. Your own
-/// library and clubs match as you type (SearchMatch), books come from the catalogs through the
-/// website, people from Book Worms. Tapping a book opens its page (yours, or a preview you can
-/// add it from), so you can look before you add. Comics open the comic search with what you
-/// typed, where whole series can be added.
+/// library, its authors and your clubs match as you type (SearchMatch); books, authors and
+/// comics come from the catalogs through the website, people from Book Worms. Tapping a book
+/// opens its page (yours, or a preview you can add it from), so you can look before you add.
+/// An author opens their page; a comic opens the comic sheet on it, where a whole series can
+/// be added. In All, a section with nothing in it isn't shown.
 struct SearchView: View {
     let api: AuroraAPI
     @State private var path = NavigationPath()
@@ -16,6 +17,13 @@ struct SearchView: View {
     @State private var books: [BookCandidate] = []
     @State private var booksQuery = ""
     @State private var booksState = LoadState.idle
+    @State private var authors: [AuthorSummary] = []
+    @State private var authorsQuery = ""
+    @State private var comicSeries: [ComicSeries] = []
+    @State private var comicIssues: [ComicIssue] = []
+    @State private var comicsQuery = ""
+    @State private var comicsState = LoadState.idle
+    @State private var comicsError: String?
     @State private var people: [Person] = []
     @State private var peopleQuery = ""
     // Loaded once, when the tab first opens.
@@ -25,18 +33,12 @@ struct SearchView: View {
     @State private var loaded = false
     // Done from here.
     @State private var wanted: Set<String> = []
-    @State private var busy: String?
     @State private var comicSearch: ComicSearchRequest?
     /// Searches made on this phone, newest first (JSON list). Never leaves the phone.
     @AppStorage("search.recent") private var recentJSON = "[]"
     @Environment(ShelfModel.self) private var shelf
     @Environment(\.usesSideColumn) private var usesSideColumn
     @Environment(DeepLinks.self) private var links
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// How wide a Books row is, and the width from which "Want to read" fits beside a title
-    /// in words. Narrower (an iPhone, the folded Duo) it's a plus, so the title has the room.
-    @State private var bookRowWidth: CGFloat = 0
-    @ScaledMetric(relativeTo: .subheadline) private var roomyBookRow: CGFloat = 420
 
     enum LoadState { case idle, loading, done, failed }
 
@@ -48,7 +50,14 @@ struct SearchView: View {
 
     struct ComicSearchRequest: Identifiable {
         let query: String
-        var id: String { query }
+        /// What the sheet opens on.
+        let start: BookSearchSheet.ComicStart
+        var id: String {
+            switch start {
+            case .series(let series): "series \(series.id)"
+            case .issue(let issue): "issue \(issue.id)"
+            }
+        }
     }
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -76,15 +85,17 @@ struct SearchView: View {
             // Always under the title: left to itself iOS 27 shows no box on iPhone (nor on the
             // Duo, where the tab bar is hidden) and only a magnifier on iPad.
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: "Books, comics, people, clubs")
+                        prompt: "Books, authors, comics, people")
             .autocorrectionDisabled()
             .onSubmit(of: .search) { remember() }
             .task { await loadOnce() }
             .task(id: SearchKey(query: trimmed, scope: scope)) { await search() }
+            .task(id: SearchKey(query: trimmed, scope: scope)) { await searchComics() }
             .socialDestinations(api: api)
             .notificationsDestination(path: $path)
             .usageScreen("Search")
             .usageNoResults(.book, when: searching && scope == .books && booksState == .done && books.isEmpty)
+            .usageNoResults(.comic, when: searching && scope == .comics && comicsState == .done && comicSeries.isEmpty && comicIssues.isEmpty)
             .usageNoResults(.people, when: searching && scope == .people && peopleQuery == trimmed && peopleMatches.isEmpty)
             // Opening anything from the results counts as using the search.
             .onChange(of: path.count) { old, new in
@@ -92,16 +103,23 @@ struct SearchView: View {
             }
             // "Search for this" from elsewhere in the app (and the screenshot harness).
             .onChange(of: links.pending, initial: true) { _, route in
-                guard case .search(let words)? = route else { return }
-                links.pending = nil
-                path = NavigationPath()
-                if !words.isEmpty { query = words }
+                switch route {
+                case .search(let words):
+                    links.pending = nil
+                    path = NavigationPath()
+                    if !words.isEmpty { query = words }
+                case .author(let author):
+                    links.pending = nil
+                    path = NavigationPath([author])
+                default:
+                    break
+                }
             }
         }
         .popsToRoot(on: .search, path: $path)
         .settingsSheet(isPresented: $showsSettings, api: api)
         .sheet(item: $comicSearch) { request in
-            BookSearchSheet(api: api, purpose: .shelf, initialQuery: request.query, initialMode: .comics) { await shelf.refresh() }
+            BookSearchSheet(api: api, purpose: .shelf, initialQuery: request.query, initialMode: .comics, comicStart: request.start) { await shelf.refresh() }
         }
         .errorAlert($error)
     }
@@ -132,6 +150,8 @@ struct SearchView: View {
         switch scope {
         case .books:
             hint("Search by title, author or ISBN. Tap a book to see its page before you add it.")
+        case .authors:
+            hint("Search for an author to see their books: the ones you have and the rest they wrote.")
         case .comics:
             hint("Search comics by series, or series and issue: Saga, Saga 12, Batman 2016.")
         default:
@@ -171,7 +191,7 @@ struct SearchView: View {
                 }
             }
             if recent.isEmpty && friendBooks.isEmpty && loaded {
-                hint("Find books and comics to add, your own books, friends and your clubs.")
+                hint("Find books, authors and comics, your own books, friends and your clubs.")
             }
         }
     }
@@ -193,6 +213,28 @@ struct SearchView: View {
         return SearchMatch.withoutShown(books, shown: keys)
     }
 
+    /// Authors of your books first, then the catalog's.
+    private var authorMatches: [AuthorMatch] {
+        SearchMatch.authors(library: SearchMatch.libraryAuthors(trimmed, in: shelf.entries),
+                            catalog: authorsQuery == trimmed ? authors : [])
+    }
+
+    /// The comics on hand are for what's in the box now.
+    private var comicsCurrent: Bool { comicsQuery == trimmed }
+    private var clubMatches: [ClubSummary] { SearchMatch.clubs(trimmed, in: clubs, limit: all ? 3 : 20) }
+
+    /// All, with no section to show.
+    private var nothingShown: Bool {
+        libraryMatches.isEmpty && authorMatches.isEmpty && booksState == .done && freshBooks.isEmpty
+            && (!comicsCurrent || comicSeries.isEmpty) && peopleMatches.isEmpty && clubMatches.isEmpty
+    }
+
+    /// Every lookup has answered for these words (comics and authors only run from three letters).
+    private var settled: Bool {
+        let short = trimmed.count < SearchMatch.minLookup
+        return booksState == .done && peopleQuery == trimmed && (short || (authorsQuery == trimmed && comicsCurrent && comicsState != .loading))
+    }
+
     private var peopleMatches: [Person] {
         guard peopleQuery == trimmed else { return [] }
         let friends = FriendStatus.match(overview.friends, query: trimmed).map(\.person)
@@ -208,57 +250,53 @@ struct SearchView: View {
                 BookPageCard(title: "In your library") {
                     Text("\(library.count)").font(.subheadline).monospacedDigit().foregroundStyle(Theme.inkFaint)
                 } content: {
-                    rows(shown) { entry in libraryRow(entry) }
+                    DividedRows(shown) { LibraryResultRow(entry: $0) }
                     if all && library.count > shown.count {
                         CardAction("See all \(library.count)") { scope = .books }
                     }
                 }
             }
-            catalogBooks
         }
-        if all {
-            Button { openComics() } label: {
-                HStack {
-                    Text("Search comics for “\(trimmed)”").font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.inkFaint)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .glassPanel(padding: 16)
-        }
-        if scope == .comics {
-            hint("Comics open in the comic search, where you can add single issues or a whole series at once.")
-            Button("Search comics for “\(trimmed)”") { openComics() }
-                .buttonStyle(.pill)
-        }
+        if all || scope == .authors { authorsSection }
+        if all || scope == .books { booksSection }
+        if all || scope == .comics { comicsSection }
         if all || scope == .people { peopleSection }
         if all || scope == .clubs { clubsSection }
-    }
-
-    private func libraryRow(_ entry: ShelfEntry) -> some View {
-        Button { path.append(BookRoute(bookId: entry.bookId)) } label: {
-            HStack(spacing: 12) {
-                BookCoverView(title: entry.book.title, author: entry.book.authors.first, url: entry.coverUrl.flatMap(URL.init(string:)), width: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                    let facts = [entry.book.authors.joined(separator: ", "), SearchMatch.statusLabel(entry.status)].compactMap { $0 }.filter { !$0.isEmpty }
-                    Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2)
-                }
-                Spacer(minLength: 0)
+        if all && nothingShown {
+            if settled {
+                hint("Nothing matches “\(trimmed)”. Try fewer words.")
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
             }
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 
-    @ViewBuilder private var catalogBooks: some View {
+    @ViewBuilder private var authorsSection: some View {
+        let found = authorMatches
+        let shown = Array(found.prefix(all ? 3 : 12))
+        if !shown.isEmpty {
+            BookPageCard(title: "Authors") {
+                DividedRows(shown) { AuthorResultRow(author: $0) }
+                if all && found.count > shown.count {
+                    CardAction("More authors") { scope = .authors }
+                }
+            }
+        } else if scope == .authors {
+            if trimmed.count < SearchMatch.minLookup {
+                hint("Type one more letter to look for authors.")
+            } else if authorsQuery == trimmed {
+                hint("No authors match. Try just their last name.")
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
+            }
+        }
+    }
+
+    @ViewBuilder private var booksSection: some View {
         let fresh = freshBooks
         let shown = Array(fresh.prefix(all ? 5 : 12))
-        // Nothing to add when everything the catalogs found is already listed above.
-        if booksState == .done && fresh.isEmpty && !books.isEmpty {
+        // Nothing to add in All, or when everything the catalogs found is already listed above.
+        if booksState == .done && fresh.isEmpty && (all || !books.isEmpty) {
             EmptyView()
         } else {
             BookPageCard(title: "Books") {
@@ -269,66 +307,51 @@ struct SearchView: View {
                     case .done: hint("No books match. Try fewer words.")
                     }
                 } else {
-                    rows(shown) { book in catalogRow(book) }
+                    CatalogRows(api: api, books: shown, wanted: $wanted, error: $error,
+                                onOpen: { path.append(BookRoute(bookId: $0)) }, onWant: remember)
                     if all && fresh.count > shown.count {
                         CardAction("More books") { scope = .books }
                     }
-                    if shown.contains(where: { $0.googleBooksId != nil }) {
-                        Text("Some results powered by Google.").font(.caption2).foregroundStyle(Theme.inkFaint)
-                    }
+                    GoogleBooksCredit(books: shown)
                 }
             }
         }
     }
 
-    private func catalogRow(_ book: BookCandidate) -> some View {
-        let added = wanted.contains(book.id)
-        // The button keeps its place on the right and a long title wraps beside it, so every
-        // row has the same shape (the folded Duo is narrow). Only very large text stacks them.
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            openButton(book, added: added)
-            wantButton(book, added: added)
-        }
-        .padding(.vertical, 8)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { bookRowWidth = $0 }
-    }
-
-    private func openButton(_ book: BookCandidate, added: Bool) -> some View {
-        Button { open(book) } label: {
-            HStack(spacing: 12) {
-                BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                    let facts = [book.authors.joined(separator: ", "), book.publishedYear.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
-                    if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2) }
-                    if let label = added ? "Added to Want to read" : book.knownLabel {
-                        Text(label).font(.caption.weight(.medium)).foregroundStyle(Theme.ink)
+    /// In All, up to three series once the comic database has answered, and nothing before
+    /// (or without) that. The Comics scope lists them all, with a typed issue ("Saga 12") first.
+    @ViewBuilder private var comicsSection: some View {
+        let series = comicsCurrent ? comicSeries : []
+        let issues = comicsCurrent && !all ? comicIssues : []
+        let shown = all ? Array(series.prefix(3)) : series
+        if !shown.isEmpty || !issues.isEmpty {
+            BookPageCard(title: "Comics") {
+                if !issues.isEmpty {
+                    DividedRows(issues) { issue in
+                        let facts = [issue.seriesName, issue.storeDate ?? issue.publishedYear.map(String.init)].compactMap { $0 }
+                        ComicResultRow(title: issue.title, facts: facts.joined(separator: " · ")) { openComic(.issue(issue)) }
                     }
                 }
-                Spacer(minLength: 0)
+                if !issues.isEmpty && !shown.isEmpty { RowDivider() }
+                DividedRows(shown) { item in
+                    ComicResultRow(title: item.name, facts: item.facts) { openComic(.series(item)) }
+                }
+                if all && series.count > shown.count {
+                    CardAction("More comics") { scope = .comics }
+                }
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .disabled(busy != nil)
-    }
-
-    @ViewBuilder private func wantButton(_ book: BookCandidate, added: Bool) -> some View {
-        if book.shelf == nil && !added {
-            Button { want(book) } label: {
-                if bookRowWidth < roomyBookRow && !dynamicTypeSize.isAccessibilitySize {
-                    Image(systemName: "plus").font(.footnote.weight(.bold)).frame(width: 16, height: 16)
+        if scope == .comics {
+            if shown.isEmpty && issues.isEmpty {
+                if !comicsCurrent || comicsState == .loading {
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
+                } else if comicsState == .failed {
+                    hint(comicsError ?? "Comic search isn't responding.")
                 } else {
-                    Text("Want to read")
+                    hint("No series found. Try the series name alone, or look for collected editions under Books.")
                 }
             }
-            .buttonStyle(.smallPill)
-            .fixedSize()
-            .disabled(busy != nil)
-            .accessibilityLabel("Want to read \(book.title)")
+            Text("Comic details from Metron, the open comic database.").font(.caption2).foregroundStyle(Theme.inkFaint)
         }
     }
 
@@ -337,7 +360,7 @@ struct SearchView: View {
         let shown = all ? Array(found.prefix(3)) : found
         if !shown.isEmpty {
             BookPageCard(title: "People") {
-                rows(shown) { person in
+                DividedRows(shown) { person in
                     PersonRowView(person: person, note: isFriend(person) ? "Friend" : nil) { personAction(person) }
                 }
                 if all && found.count > shown.count {
@@ -366,10 +389,10 @@ struct SearchView: View {
     }
 
     @ViewBuilder private var clubsSection: some View {
-        let found = SearchMatch.clubs(trimmed, in: clubs, limit: all ? 3 : 20)
+        let found = clubMatches
         if !found.isEmpty {
             BookPageCard(title: "Your clubs") {
-                rows(found) { club in
+                DividedRows(found) { club in
                     Button { path.append(ClubRoute.club(club.id)) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(club.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
@@ -385,15 +408,6 @@ struct SearchView: View {
             }
         } else if scope == .clubs {
             hint("None of your clubs match. Clubs are private, so search shows only the ones you're in.")
-        }
-    }
-
-    private func rows<Item: Identifiable, Row: View>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(items) { item in
-                row(item)
-                if item.id != items.last?.id { RowDivider() }
-            }
         }
     }
 
@@ -443,10 +457,41 @@ struct SearchView: View {
         try? await Task.sleep(for: .milliseconds(300))
         if Task.isCancelled { return }
         let wantsBooks = (scope == .all || scope == .books) && booksQuery != q
+        let wantsAuthors = (scope == .all || scope == .authors) && authorsQuery != q && q.count >= SearchMatch.minLookup
         let wantsPeople = (scope == .all || scope == .people) && peopleQuery != q
         async let booksDone: Void = wantsBooks ? searchBooks(q) : ()
+        async let authorsDone: Void = wantsAuthors ? searchAuthors(q) : ()
         async let peopleDone: Void = wantsPeople ? searchPeople(q) : ()
-        _ = await (booksDone, peopleDone)
+        _ = await (booksDone, authorsDone, peopleDone)
+    }
+
+    private func searchAuthors(_ q: String) async {
+        // When it fails there are still your own books' authors, so it isn't worth an error.
+        let found = (try? await api.searchAuthors(q)) ?? []
+        if Task.isCancelled { return }
+        authors = found
+        authorsQuery = q
+    }
+
+    /// Longer after you stop typing than the rest: the comic database is slow and limits how
+    /// often it can be asked.
+    private func searchComics() async {
+        let q = trimmed
+        guard scope == .all || scope == .comics, q.count >= (all ? SearchMatch.minLookup : SearchMatch.minQuery) else { return }
+        // Already answered (or failed in All, where that isn't shown: the Comics scope asks again).
+        if comicsCurrent && (comicsState == .done || (comicsState == .failed && all)) { return }
+        try? await Task.sleep(for: .milliseconds(700))
+        if Task.isCancelled { return }
+        comicsState = .loading
+        var found: (series: [ComicSeries], issues: [ComicIssue]) = ([], [])
+        var failure: Error?
+        do { found = try await api.searchComics(q) } catch { failure = error }
+        if Task.isCancelled { return }
+        comicSeries = found.series
+        comicIssues = found.issues
+        comicsQuery = q
+        comicsState = failure == nil ? .done : .failed
+        comicsError = (failure as? SocialError)?.errorDescription
     }
 
     private func searchPeople(_ q: String) async {
@@ -477,33 +522,9 @@ struct SearchView: View {
         booksState = .done
     }
 
-    private func open(_ book: BookCandidate) {
-        busy = book.id
-        Task {
-            await perform($error) {
-                let id = try await api.upsertBook(book)
-                path.append(BookRoute(bookId: id))
-            }
-            busy = nil
-        }
-    }
-
-    private func want(_ book: BookCandidate) {
-        busy = book.id
-        Task {
-            await perform($error) {
-                _ = try await api.shelve(candidate: book, status: "want_to_read", via: .search)
-                wanted.insert(book.id)
-                remember()
-            }
-            busy = nil
-            await shelf.refresh()
-        }
-    }
-
-    private func openComics() {
+    private func openComic(_ start: BookSearchSheet.ComicStart) {
         remember()
-        comicSearch = ComicSearchRequest(query: trimmed)
+        comicSearch = ComicSearchRequest(query: trimmed, start: start)
     }
 
     private func act(_ work: @escaping () async throws -> Void) {

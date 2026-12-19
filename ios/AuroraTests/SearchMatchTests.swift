@@ -66,7 +66,59 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertEqual(SearchMatch.bookKey(title: "Dracula", author: nil), "dracula|")
     }
 
+    private func shelf(_ books: [(title: String, authors: [String])]) throws -> [ShelfEntry] {
+        let rows: [[String: Any]] = books.map { b in
+            let id = UUID().uuidString
+            return ["id": UUID().uuidString, "book_id": id, "status": "finished", "progress_percent": 100, "review_has_spoilers": false,
+                    "moods": [String](), "spoiler_shield": true, "updated_at": "2026-12-01T00:00:00Z",
+                    "book": ["id": id, "title": b.title, "authors": b.authors]]
+        }
+        return try JSONDecoder().decode([ShelfEntry].self, from: JSONSerialization.data(withJSONObject: rows))
+    }
+
+    func testAuthorKeyFoldsSpellings() {
+        XCTAssertEqual(SearchMatch.authorKey("R. J. Okafor"), SearchMatch.authorKey("R.J. okafor"))
+        XCTAssertEqual(SearchMatch.authorKey("Charlotte Brontë"), "charlotte bronte")
+        XCTAssertNotEqual(SearchMatch.authorKey("Anne Brontë"), SearchMatch.authorKey("Charlotte Brontë"))
+    }
+
+    func testLibraryAuthorsAreDistinctWithCountsBestMatchThenMostBooks() throws {
+        let entries = try shelf([
+            ("It", ["Stephen King"]), ("Jane Eyre", ["Charlotte Brontë"]), ("Villette", ["Charlotte Bronte"]),
+            ("The Talisman", ["Stephen King", "Peter Straub", "Stephen King"]), ("A Brief History", ["Stephen Hawking"]), ("King", ["Ann Lee"]),
+        ])
+        XCTAssertEqual(SearchMatch.libraryAuthors("stephen", in: entries), [LibraryAuthor(name: "Stephen King", count: 2), LibraryAuthor(name: "Stephen Hawking", count: 1)])
+        XCTAssertEqual(SearchMatch.libraryAuthors("bronte", in: entries), [LibraryAuthor(name: "Charlotte Brontë", count: 2)])
+        // A title isn't an author, and the middle of a name isn't a match.
+        XCTAssertEqual(SearchMatch.libraryAuthors("king", in: entries).map(\.name), ["Stephen King"])
+        XCTAssertEqual(SearchMatch.libraryAuthors("stephen", in: entries, limit: 1).count, 1)
+        XCTAssertTrue(SearchMatch.libraryAuthors("", in: entries).isEmpty)
+        XCTAssertEqual(SearchMatch.books(by: "charlotte bronte", in: entries).map(\.book.title), ["Jane Eyre", "Villette"])
+        XCTAssertEqual(SearchMatch.books(by: "Peter Straub", in: entries).map(\.book.title), ["The Talisman"])
+        XCTAssertTrue(SearchMatch.books(by: "…", in: entries).isEmpty)
+    }
+
+    func testAuthorsListYoursFirstWithoutRepeats() {
+        func author(_ name: String, years: String? = nil, work: String? = nil) -> AuthorSummary {
+            AuthorSummary(name: name, openLibraryKey: "OL1A", years: years, topWork: work, photoUrl: nil)
+        }
+        let list = SearchMatch.authors(
+            library: [LibraryAuthor(name: "Zadie Smith", count: 1), LibraryAuthor(name: "Ali Smith", count: 3)],
+            catalog: [author("Wilbur Smith", years: "1933–2021", work: "River God"), author("ZADIE SMITH", years: "1975–", work: "White Teeth"), author("Wilbur  Smith"), author("Dodie Smith")]
+        )
+        XCTAssertEqual(list.map(\.name), ["Zadie Smith", "Ali Smith", "Wilbur Smith", "Dodie Smith"])
+        XCTAssertEqual(list.map(\.facts), ["1975– · 1 book in your library", "3 books in your library", "1933–2021 · Wrote River God", ""])
+        XCTAssertEqual(list.first?.route.openLibraryKey, "OL1A")
+    }
+
+    func testAuthorAnswersDecode() throws {
+        let json = #"{"name":"Zadie Smith","openLibraryKey":null,"years":"1975–","photoUrl":null}"#
+        let author = try JSONDecoder().decode(AuthorSummary.self, from: Data(json.utf8))
+        XCTAssertEqual(author.years, "1975–")
+        XCTAssertNil(author.topWork)
+    }
+
     func testScopesMatchTheWebsite() {
-        XCTAssertEqual(SearchScope.allCases.map(\.title), ["All", "Books", "Comics", "People", "Clubs"])
+        XCTAssertEqual(SearchScope.allCases.map(\.title), ["All", "Books", "Authors", "Comics", "People", "Clubs"])
     }
 }

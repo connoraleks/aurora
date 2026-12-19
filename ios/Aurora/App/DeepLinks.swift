@@ -39,6 +39,8 @@ final class DeepLinks {
         case notification(String)
         /// In-app only: the Search tab, searching for this ("" = just open it).
         case search(String)
+        /// In-app only: the Search tab, with this author's page open.
+        case author(AuthorRoute)
     }
 
     var pending: Route?

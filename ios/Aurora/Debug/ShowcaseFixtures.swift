@@ -128,6 +128,14 @@ enum ShowcaseFixtures {
             }
             art[s(u)] = image.jpegData(compressionQuality: 0.8)
         }
+        // An author's photo: a drawn head and shoulders.
+        art["author"] = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 240)).image { ctx in
+            UIColor(red: 0.36, green: 0.50, blue: 0.56, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 240, height: 240))
+            UIColor(red: 0.93, green: 0.86, blue: 0.76, alpha: 1).setFill()
+            ctx.cgContext.fillEllipse(in: CGRect(x: 78, y: 50, width: 84, height: 96))
+            ctx.cgContext.fillEllipse(in: CGRect(x: 30, y: 160, width: 180, height: 160))
+        }.jpegData(compressionQuality: 0.8)
         return art
     }()
 
@@ -667,7 +675,25 @@ enum ShowcaseFixtures {
         case "/api/v1/stacks": return ["names": [String: String]()]
         case "/api/v1/month-wrap": return monthWraps()
         case "/api/v1/books/search": return ["results": bookSearch(items.first { $0.name == "q" }?.value ?? "")]
+        case "/api/v1/authors/search":
+            let q = items.first { $0.name == "q" }?.value ?? ""
+            return ["results": SearchMatch.best(authors, limit: 8) { SearchMatch.score(q, title: $0.name) }.map(authorJSON)]
+        case "/api/v1/authors/books":
+            // `-showcaseHome noauthor`: the catalog is down.
+            if Showcase.homeState.contains("noauthor") { return nil }
+            let key = SearchMatch.authorKey(items.first { $0.name == "name" }?.value ?? "")
+            let author = authors.first { SearchMatch.authorKey($0.name) == key }
+            return [
+                "author": author.map(authorJSON) ?? NSNull(),
+                "books": (catalog + authorOnly).filter { SearchMatch.authorKey($0.author) == key }.map(candidate),
+            ] as [String: Any]
+        case "/api/v1/comics/search":
+            let q = items.first { $0.name == "q" }?.value ?? ""
+            return ["series": SearchMatch.best(comics, limit: 10) { SearchMatch.score(q, title: $0.name) }.map(comicJSON), "issues": [Any]()] as [String: Any]
         default:
+            if path.hasPrefix("/api/v1/comics/series/"), let series = comics.first(where: { path.hasSuffix("/\($0.id)") }) {
+                return ["issues": (1 ... min(series.count, 20)).map { comicIssue(series, $0) }, "hasMore": series.count > 20, "inTrades": [String: String]()] as [String: Any]
+            }
             // /api/v1/books/<id>/details, /ratings and /copies, for the book page.
             let parts = path.split(separator: "/").map(String.init)
             guard parts.count == 5, parts[2] == "books" else { return nil }
@@ -681,22 +707,73 @@ enum ShowcaseFixtures {
     /// The catalog's answer to a book search: the fixture books plus a few made-up ones, matched
     /// the way the Search tab matches a library. Books on Sam's shelf carry their status.
     static func bookSearch(_ query: String) -> [[String: Any]] {
+        SearchMatch.best(catalog, limit: 12) { SearchMatch.score(query, title: $0.title, others: [$0.author]) }.map(candidate)
+    }
+
+    typealias CatalogBook = (title: String, author: String, year: Int, shelf: String?, known: Int)
+
+    private static let catalog: [CatalogBook] = {
         let shelved: [UUID: String] = [lantern: "reading", orchard: "reading", rivers: "want_to_read", ember: "want_to_read", pines: "finished", salt: "finished"]
-        var catalog: [(title: String, author: String, year: Int, shelf: String?, known: Int)] = books.map { b in
+        let mine: [CatalogBook] = books.map { b in
             (b.1, b.2, 2021, shelved[b.0], b.0 == tide ? 2 : 0)
         }
-        catalog += [
+        return mine + [
             ("The Thirteenth Tide", "Noor Haddad", 2019, nil, 0), ("Thistle and Thorn", "Mae Thornton", 2023, nil, 1),
             ("Marrow and Moss", "Mae Thornton", 2020, nil, 0), ("The Mapmaker's Daughter", "Ines Calder", 2017, nil, 3),
             ("Margins", "Theo Vance", 2024, nil, 0), ("Madder Lake", "June Hartley", 2018, nil, 0),
         ]
-        return SearchMatch.best(catalog, limit: 12) { SearchMatch.score(query, title: $0.title, others: [$0.author]) }.map { b in
-            [
-                "title": b.title, "subtitle": NSNull(), "authors": [b.author], "coverUrl": NSNull(), "publishedYear": b.year,
-                "pageCount": 320, "isbn13": NSNull(), "openLibraryId": "OL-\(b.title.hashValue)", "googleBooksId": NSNull(),
-                "shelf": b.shelf ?? NSNull(), "knownReaders": b.known,
-            ]
-        }
+    }()
+
+    /// Books only an author's page finds, so book searches stay as they were.
+    private static let authorOnly: [CatalogBook] = [
+        ("Small Cartographies", "Ines Calder", 2014, nil, 0), ("The Ferryman's Atlas", "Ines Calder", 2019, nil, 1),
+        ("River Grammar", "Ines Calder", 2009, nil, 0), ("Letters to a Dry Country", "Ines Calder", 2011, nil, 0),
+    ]
+
+    private static func candidate(_ b: CatalogBook) -> [String: Any] {
+        [
+            "title": b.title, "subtitle": NSNull(), "authors": [b.author], "coverUrl": NSNull(), "publishedYear": b.year,
+            "pageCount": 320, "isbn13": NSNull(), "openLibraryId": "OL-\(b.title.hashValue)", "googleBooksId": NSNull(),
+            "shelf": b.shelf ?? NSNull(), "knownReaders": b.known,
+        ]
+    }
+
+    /// The catalog's authors, all made up. Ines Calder has a photo (drawn, with `-showcaseCovers`).
+    private static let authors: [(name: String, years: String?, work: String?)] = [
+        ("Ines Calder", "1971–", "The Mapmaker's Daughter"), ("Mara Ellison", "1984–", "The Lantern Keeper"),
+        ("Theo Vance", "1968–", "The Glass Orchard"), ("Mae Thornton", "1902–1988", "Marrow and Moss"),
+        ("Marcus Thorne", "1931–2004", "The Long Orchard"), ("Marguerite Vale", nil, "Salt Hours"),
+        ("Noor Haddad", "1979–", "The Tidewater Almanac"), ("June Hartley", nil, "Madder Lake"),
+    ]
+
+    private static func authorJSON(_ a: (name: String, years: String?, work: String?)) -> [String: Any] {
+        [
+            "name": a.name, "openLibraryKey": "OL\(a.name.count)A", "years": a.years ?? NSNull(), "topWork": a.work ?? NSNull(),
+            "photoUrl": Showcase.covers && a.name == "Ines Calder" ? "https://showcase.invalid/showcase-covers/author.jpg" as Any : NSNull(),
+        ]
+    }
+
+    private typealias Comic = (id: String, name: String, publisher: String, began: Int, ended: Int?, count: Int)
+
+    /// The comic database's series, all made up.
+    private static let comics: [Comic] = [
+        ("901", "Marrowgate", "Lantern Press", 2019, 2022, 24), ("902", "Marooned Sky", "Northlight Comics", 2021, nil, 14),
+        ("903", "Marigold & Moth", "Lantern Press", 2016, 2018, 12), ("904", "The Marsh Kings", "Harbor House", 2023, nil, 6),
+        ("905", "The Thistle Crown", "Northlight Comics", 2020, 2021, 8),
+    ]
+
+    private static func comicJSON(_ c: Comic) -> [String: Any] {
+        [
+            "metronSeriesId": c.id, "name": c.name, "publisher": c.publisher, "yearBegan": c.began, "yearEnd": c.ended ?? NSNull(),
+            "issueCount": c.count, "kind": "issue", "seriesType": NSNull(),
+        ]
+    }
+
+    private static func comicIssue(_ c: Comic, _ n: Int) -> [String: Any] {
+        [
+            "metronId": "\(c.id)\(n)", "metronSeriesId": c.id, "seriesName": c.name, "number": String(n), "position": Double(n),
+            "title": "\(c.name) #\(n)", "coverUrl": NSNull(), "publishedYear": c.began, "storeDate": NSNull(), "kind": "issue",
+        ]
     }
 
     /// Two months for the monthly wrap's picker: a full one and a quiet one.
@@ -796,6 +873,8 @@ enum ShowcaseFixtures {
         case "library": return .shelf
         // The Search tab, searching for `-showcaseSearch <words>` ("ma" without it; "none" = before typing).
         case "search": return .search(Showcase.searchWords)
+        // An author with a book in the library and more in the catalog, or any other by name.
+        case "author": return .author(AuthorRoute(name: Showcase.authorName))
         // The Social tab on each half, and the You tab.
         case "social": return .clubs
         case "friends": return .friends

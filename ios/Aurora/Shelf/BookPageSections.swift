@@ -130,10 +130,7 @@ struct BookPageHero: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if !authors.isEmpty {
-                    Text(authors.joined(separator: ", "))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    authorLinks
                 }
                 if let meta {
                     Text(meta).font(.footnote).foregroundStyle(Theme.inkFaint)
@@ -144,6 +141,26 @@ struct BookPageHero: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Each author opens their page (underlined like the page's other links).
+    private var authorLinks: some View {
+        FlowLayout(spacing: 4) {
+            ForEach(Array(authors.enumerated()), id: \.offset) { i, name in
+                NavigationLink(value: AuthorRoute(name: name)) {
+                    (Text(name).underline() + Text(i < authors.count - 1 ? "," : ""))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkMuted)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name)
+                .accessibilityHint("Opens this author's books")
+            }
+        }
     }
 
     @ViewBuilder

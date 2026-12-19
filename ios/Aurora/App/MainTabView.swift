@@ -160,8 +160,8 @@ struct MainTabView: View {
             case .you:
                 selection = .you
                 links.pending = nil
-            case .search:
-                // SearchView puts the words in its box and clears the link.
+            case .search, .author:
+                // SearchView puts the words in its box or opens the author, and clears the link.
                 selection = .search
             case .league, .cheers:
                 // SocialView switches to Friends, pushes the league page or scrolls to the
