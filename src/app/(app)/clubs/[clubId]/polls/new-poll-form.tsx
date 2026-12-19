@@ -26,7 +26,7 @@ export function NewPollForm({ clubId }: { clubId: string }) {
         )}
       </fieldset>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="allowMultiple" className="accent-accent" />
+        <input type="checkbox" name="allowMultiple" className="size-5 shrink-0 accent-accent" />
         Let people pick more than one
       </label>
       <div>

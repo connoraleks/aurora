@@ -10,6 +10,26 @@ struct WhatsNewRelease: Decodable, Identifiable, Hashable {
     let items: [WhatsNewItem]
 
     var label: String { liveAt.formatted(.dateTime.month(.wide).day().year()) }
+
+    /// One day's updates under one date. Several can go live on the same day, and the list
+    /// shows each date once (as the website does), newest first.
+    struct Day: Identifiable, Hashable {
+        let id: String
+        let label: String
+        var items: [WhatsNewItem]
+    }
+
+    static func byDay(_ releases: [WhatsNewRelease]) -> [Day] {
+        var days: [Day] = []
+        for release in releases {
+            if let last = days.indices.last, days[last].label == release.label {
+                days[last].items += release.items
+            } else {
+                days.append(Day(id: release.id, label: release.label, items: release.items))
+            }
+        }
+        return days
+    }
 }
 
 struct WhatsNewItem: Decodable, Hashable {
@@ -195,9 +215,9 @@ struct WhatsNewListView: View {
     var body: some View {
         List {
             if let releases {
-                ForEach(releases) { release in
-                    Section(release.label) {
-                        WhatsNewItemsList(items: release.items) { route in links.pending = route }
+                ForEach(WhatsNewRelease.byDay(releases)) { day in
+                    Section(day.label) {
+                        WhatsNewItemsList(items: day.items) { route in links.pending = route }
                             .listRowBackground(Color.clear)
                     }
                 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Chevron } from "@/components/arrange-menu";
 import { createContext, useActionState, useContext, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { BookCover } from "@/components/ui/book-cover";
@@ -67,7 +68,7 @@ function ClubStatusFields({ clubId }: { clubId: string }) {
       </select>
       {replacing && (
         <label className="flex basis-full items-start gap-2 text-sm text-ink-muted">
-          <input type="checkbox" required className="mt-0.5 size-4 shrink-0 accent-primary" />
+          <input type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-accent" />
           <span>
             Replace <span className="font-semibold text-ink">{currentTitle}</span>. It moves to the club&apos;s finished books.
           </span>
@@ -229,8 +230,13 @@ export function BookSearch({ clubId, roundId }: { clubId?: string; roundId?: str
         )}
       </div>
 
-      <details className="glass rounded-2xl p-4">
-        <summary className="cursor-pointer text-sm font-medium">Can&apos;t find it? Add it by hand</summary>
+      <details className="group glass rounded-2xl p-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+          Can&apos;t find it? Add it by hand
+          <span className="transition-transform group-open:rotate-180">
+            <Chevron />
+          </span>
+        </summary>
         <form action={action} className="mt-4 flex flex-col gap-4">
           <Field label="Title">{(props) => <Input {...props} name="title" required maxLength={500} />}</Field>
           <Field label="Author">{(props) => <Input {...props} name="author" maxLength={200} />}</Field>

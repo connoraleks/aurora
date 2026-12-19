@@ -174,7 +174,7 @@ export function PageEditor({ page, username, name, genres: savedGenres }: { page
         />
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <label className="flex min-h-11 items-center gap-2 text-ink">
-            <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="size-4" />
+            <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="size-5 shrink-0 accent-accent" />
             Pin it so it stays
           </label>
           <span className="text-ink-faint">

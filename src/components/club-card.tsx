@@ -19,7 +19,7 @@ const members = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
 
 /** One club, with what it is reading, where you and the club are, and what's new. */
 export function ClubCardView({ club, card, look, timeZone }: { club: Club; card: ClubCard | undefined; look?: ClubLook; timeZone?: string }) {
-  const meeting = card?.meeting ? `Next meeting ${formatMeetingTime(card.meeting.startsAt, timeZone ?? card.meeting.timeZone)}` : "No meeting scheduled";
+  const meeting = card?.meeting ? `Next meeting ${formatMeetingTime(card.meeting.startsAt, timeZone ?? card.meeting.timeZone, { withZone: true })}` : "No meeting scheduled";
   // The whole card opens the club; the buttons sit above that link.
   const name = (
     <span className="flex items-start justify-between gap-2">

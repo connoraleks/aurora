@@ -152,7 +152,7 @@ export function ReviewForm({
         </label>
         <Textarea id="review" name="review" defaultValue={initial.review ?? ""} maxLength={5000} placeholder="What stayed with you?" />
         <label className="flex items-center gap-2 text-sm text-ink-muted">
-          <input type="checkbox" name="spoilers" defaultChecked={initial.review_has_spoilers} className="accent-accent" />
+          <input type="checkbox" name="spoilers" defaultChecked={initial.review_has_spoilers} className="size-5 shrink-0 accent-accent" />
           Contains spoilers (friends tap to reveal)
         </label>
       </div>

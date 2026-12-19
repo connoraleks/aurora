@@ -214,7 +214,9 @@ export default async function HomePage() {
         </CardBody>
       </Card>
     ) : null,
-    also: (
+    // With nothing else on the go the card is left out, as on the iPhone: Continue reading
+    // already shows the book (or its own empty card with Add a book).
+    also: alsoReading.length === 0 && !currentHidden ? null : (
       <Card>
         <CardHeader>
           <CardTitle>{currentHidden ? "Reading" : "Also reading"}</CardTitle>
@@ -224,11 +226,7 @@ export default async function HomePage() {
         </CardHeader>
         <CardBody className="pt-2">
           {alsoReading.length === 0 ? (
-            <p className="py-3 text-sm text-ink-muted">
-              {currentHidden
-                ? "Nothing on the go. Add what you're reading now."
-                : "Just the one for now. Add another if you read more than one book at a time."}
-            </p>
+            <p className="py-3 text-sm text-ink-muted">Nothing on the go. Add what you&apos;re reading now.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-line">
               {alsoReading.map((entry) => (
@@ -304,7 +302,7 @@ export default async function HomePage() {
                     src={e.book.cover_url}
                     className="w-full transition-transform group-hover:-translate-y-1"
                   />
-                  <span className="truncate text-sm text-ink-muted group-hover:text-ink">{e.book.title}</span>
+                  <span className="line-clamp-2 text-sm text-ink-muted group-hover:text-ink">{e.book.title}</span>
                 </Link>
               </li>
             ))}

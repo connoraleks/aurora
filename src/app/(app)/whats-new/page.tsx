@@ -11,14 +11,21 @@ export default function WhatsNewPage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
       <PageHeader eyebrow="Book Worms" title={<>What&apos;s <em>new</em></>} />
-      {releases.map((release) => (
-        <section key={release.id} className="flex flex-col gap-3">
-          <h2 id={`release-${release.id}`} className="text-xs font-medium tracking-[0.08em] text-ink-muted uppercase">
-            {releaseLabel(release)}
-          </h2>
-          <WhatsNewItems items={release.items} />
-        </section>
-      ))}
+      {releases.map((release, i) => {
+        // Several updates can land on one day: the date is shown once, above the first of them.
+        const sameDay = i > 0 && releaseLabel(releases[i - 1]) === releaseLabel(release);
+        return (
+          <section key={release.id} className={sameDay ? "-mt-5 flex flex-col gap-3" : "flex flex-col gap-3"}>
+            <h2
+              id={`release-${release.id}`}
+              className={sameDay ? "sr-only" : "text-xs font-medium tracking-[0.08em] text-ink-muted uppercase"}
+            >
+              {releaseLabel(release)}
+            </h2>
+            <WhatsNewItems items={release.items} />
+          </section>
+        );
+      })}
     </div>
   );
 }
