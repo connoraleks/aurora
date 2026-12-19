@@ -68,7 +68,10 @@ struct SearchView: View {
                 TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
                                settings: { showsSettings = true })
             }
-            .searchable(text: $query, prompt: "Books, comics, people, clubs")
+            // Always under the title: left to itself iOS 27 shows no box on iPhone (nor on the
+            // Duo, where the tab bar is hidden) and only a magnifier on iPad.
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Books, comics, people, clubs")
             .autocorrectionDisabled()
             .onSubmit(of: .search) { remember() }
             .task { await loadOnce() }
@@ -111,6 +114,9 @@ struct SearchView: View {
             }
             .padding(.vertical, 2)
         }
+        // Runs to the screen's edges, so the last pill isn't cut off on the folded Duo.
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+        .padding(.horizontal, -20)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("What to search")
     }

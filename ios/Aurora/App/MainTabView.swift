@@ -261,7 +261,7 @@ struct MainTabView: View {
                     Label { Text("You") } icon: { youIcon }
                 }
                 // Its own round button at the end of the bar on iOS 26 and later.
-                SwiftUI.Tab(value: Tab.search, role: .search) {
+                SwiftUI.Tab("Search", systemImage: "magnifyingglass", value: Tab.search, role: searchRole) {
                     SearchView(api: api)
                         .environment(\.columnToolbarTab, .search)
                         .toolbar(barVisibility, for: .tabBar)
@@ -298,6 +298,13 @@ struct MainTabView: View {
                     .tag(Tab.search)
             }
         }
+    }
+
+    /// What sets Search apart on iPhone: iOS 27 draws a `.search` tab as one more in the row,
+    /// and gives the round button to `.prominent`.
+    @available(iOS 18.0, *)
+    private var searchRole: TabRole {
+        if #available(iOS 27.0, *) { .prominent } else { .search }
     }
 
     /// The Duo's side-column tab rail, sized to the column and to the free height under
