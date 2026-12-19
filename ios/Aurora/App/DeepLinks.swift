@@ -24,8 +24,12 @@ final class DeepLinks {
         case cheers
         /// Library → Discover (Home's "Find your next read" card).
         case discover
-        /// Library's Import books sheet, and Library's book search ("What's new" buttons).
-        case importBooks, findBook
+        /// Library's Import books sheet.
+        case importBooks
+        /// In-app only: Library's file picker for an EPUB or comic, and its Read from a folder sheet.
+        case importFile, folders
+        /// In-app only: the Search tab on Books, ready to type (every "Find a book" button).
+        case findBook
         /// In-app only: Library, showing the books that carry one of your tags (a tag tapped
         /// on a book's page).
         case libraryTag(String)

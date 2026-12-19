@@ -76,7 +76,17 @@ final class SearchMatchTests: XCTestCase {
         return try JSONDecoder().decode([ShelfEntry].self, from: JSONSerialization.data(withJSONObject: rows))
     }
 
+    func testInitialsMatchTogetherOrApart() {
+        XCTAssertEqual(SearchMatch.authorScore("jk rowling", name: "J. K. Rowling"), 4)
+        XCTAssertEqual(SearchMatch.authorScore("j k rowling", name: "JK Rowling"), 4)
+        XCTAssertGreaterThan(SearchMatch.authorScore("jrr", name: "J.R.R. Tolkien"), 0)
+        XCTAssertGreaterThan(SearchMatch.authorScore("j tolkien", name: "J.R.R. Tolkien"), 0)
+        XCTAssertGreaterThan(SearchMatch.authorScore("ursula le gu", name: "Ursula K. Le Guin"), 0)
+        XCTAssertEqual(SearchMatch.authorScore("jk rowling", name: "J. R. Rowling"), 0)
+    }
+
     func testAuthorKeyFoldsSpellings() {
+        XCTAssertEqual(SearchMatch.authorKey("RJ Okafor"), SearchMatch.authorKey("R. J. Okafor"))
         XCTAssertEqual(SearchMatch.authorKey("R. J. Okafor"), SearchMatch.authorKey("R.J. okafor"))
         XCTAssertEqual(SearchMatch.authorKey("Charlotte Brontë"), "charlotte bronte")
         XCTAssertNotEqual(SearchMatch.authorKey("Anne Brontë"), SearchMatch.authorKey("Charlotte Brontë"))
@@ -120,5 +130,29 @@ final class SearchMatchTests: XCTestCase {
 
     func testScopesMatchTheWebsite() {
         XCTAssertEqual(SearchScope.allCases.map(\.title), ["All", "Books", "Authors", "Comics", "People", "Clubs"])
+    }
+
+    func testPlacesMatchByTitleOrKeyword() {
+        XCTAssertEqual(SearchMatch.places("import"), [.importBooks, .importFile])
+        XCTAssertEqual(SearchMatch.places("goodreads"), [.importBooks])
+        XCTAssertEqual(SearchMatch.places("storygraph csv"), [.importBooks])
+        XCTAssertEqual(SearchMatch.places("password"), [.settings])
+        XCTAssertEqual(SearchMatch.places("whats new"), [.whatsNew])
+        XCTAssertEqual(SearchMatch.places("epub"), [.importFile])
+        XCTAssertEqual(SearchMatch.places("goal"), [.readingGoal, .clubGoal])
+        XCTAssertEqual(SearchMatch.places("daily goal"), [.readingGoal])
+        // A title with the words in it comes before one that only has them as keywords.
+        XCTAssertEqual(SearchMatch.places("club"), [.clubGoal, .startClub])
+    }
+
+    func testPlacesNeedTwoLettersEveryWordAndStopAtThree() {
+        XCTAssertEqual(SearchMatch.places("i"), [])
+        XCTAssertEqual(SearchMatch.places(" i "), [])
+        XCTAssertEqual(SearchMatch.places("import settings"), [])
+        XCTAssertEqual(SearchMatch.places("ettings"), [])
+        XCTAssertEqual(SearchMatch.places("re").count, 3)
+        for place in SearchPlace.allCases {
+            XCTAssertEqual(SearchMatch.places(place.title).first, place)
+        }
     }
 }

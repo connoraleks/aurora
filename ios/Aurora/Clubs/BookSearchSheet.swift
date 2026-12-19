@@ -25,8 +25,12 @@ struct BookSearchSheet: View {
     /// For comics: the series or issue to open on (picked in the Search tab). Back from it are
     /// the results for `initialQuery`.
     var comicStart: ComicStart? = nil
+    /// Opens with the by-hand form filled in with `initialQuery` as the title, above the results
+    /// (the Search tab's "Can't find it? Add it by hand").
+    var startsByHand = false
     var onDone: () async -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showsByHand = false
     @State private var query = ""
     @State private var results: [BookCandidate] = []
     @State private var searching = false
@@ -82,7 +86,12 @@ struct BookSearchSheet: View {
                             Text("Comics").tag(Mode.comics)
                         }
                         .pickerStyle(.segmented)
-                        if mode == .comics { comicSearch } else { search }
+                        if mode == .comics {
+                            comicSearch
+                        } else {
+                            if startsByHand { byHand }
+                            search
+                        }
                     }
                 }
                 .padding(20)
@@ -112,6 +121,10 @@ struct BookSearchSheet: View {
                 clubStatus = initialClubStatus
                 mode = initialMode
                 if !initialQuery.isEmpty { query = initialQuery }
+                if startsByHand {
+                    manualTitle = initialQuery
+                    showsByHand = true
+                }
                 switch comicStart {
                 case .series(let series): open(series)
                 case .issue(let issue): pickedComic = issue
@@ -154,28 +167,32 @@ struct BookSearchSheet: View {
                 }
             } else if !searching && query.trimmingCharacters(in: .whitespaces).count >= 2 {
                 Text(searchFailed
-                    ? "Search isn't responding. Try again in a moment, or add the book by hand below."
-                    : "No matches. Try fewer words, or add it by hand below.")
+                    ? "Search isn't responding. Try again in a moment, or add the book by hand \(startsByHand ? "above" : "below")."
+                    : "No matches. Try fewer words, or add it by hand \(startsByHand ? "above" : "below").")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
-            DisclosureGroup("Can't find it? Add it by hand") {
-                VStack(spacing: 10) {
-                    TextField("Title", text: $manualTitle).glassField()
-                    TextField("Author", text: $manualAuthor).glassField()
-                    Button("Use this book") {
-                        picked = BookCandidate(title: manualTitle.trimmingCharacters(in: .whitespaces), subtitle: nil,
-                                               authors: manualAuthor.trimmingCharacters(in: .whitespaces).isEmpty ? [] : [manualAuthor.trimmingCharacters(in: .whitespaces)],
-                                               coverUrl: nil, publishedYear: nil, pageCount: nil, isbn13: nil, openLibraryId: nil, googleBooksId: nil)
-                    }
-                    .buttonStyle(.pillSecondary)
-                    .disabled(manualTitle.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                .padding(.top, 10)
-            }
-            .font(.subheadline)
-            .tint(Theme.ink)
-            .glassPanel(padding: 16)
+            if !startsByHand { byHand }
         }
+    }
+
+    private var byHand: some View {
+        DisclosureGroup("Can't find it? Add it by hand", isExpanded: $showsByHand) {
+            VStack(spacing: 10) {
+                TextField("Title", text: $manualTitle).glassField()
+                TextField("Author", text: $manualAuthor).glassField()
+                Button("Use this book") {
+                    picked = BookCandidate(title: manualTitle.trimmingCharacters(in: .whitespaces), subtitle: nil,
+                                           authors: manualAuthor.trimmingCharacters(in: .whitespaces).isEmpty ? [] : [manualAuthor.trimmingCharacters(in: .whitespaces)],
+                                           coverUrl: nil, publishedYear: nil, pageCount: nil, isbn13: nil, openLibraryId: nil, googleBooksId: nil)
+                }
+                .buttonStyle(.pillSecondary)
+                .disabled(manualTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.top, 10)
+        }
+        .font(.subheadline)
+        .tint(Theme.ink)
+        .glassPanel(padding: 16)
     }
 
     // MARK: Comics

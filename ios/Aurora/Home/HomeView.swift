@@ -769,7 +769,13 @@ struct HomeView: View {
     /// and the cards under them start level.
     private var alsoReading: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(arrangement.isHidden(.current) ? "Reading" : "Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
+            SectionHeaderRow {
+                Text(arrangement.isHidden(.current) ? "Reading" : "Also reading").font(Theme.display(22)).foregroundStyle(Theme.ink)
+            } trailing: {
+                Button("Add") { links.pending = .findBook }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                    .accessibilityLabel("Add a book")
+            }
             VStack(spacing: 0) {
                 ForEach(alsoList) { entry in
                     NavigationLink(value: entry) {
@@ -912,7 +918,7 @@ struct HomeView: View {
 }
 
 /// First-day steps on Home: add a book, join a club, add a friend. Each step's button
-/// jumps to its tab; the card goes away once all three are done, or when dismissed.
+/// jumps to where you do it; the card goes away once all three are done, or when dismissed.
 struct GettingStartedCard: View {
     let hasBook: Bool
     let hasClub: Bool
@@ -933,7 +939,7 @@ struct GettingStartedCard: View {
                     }
                     .accessibilityLabel("Hide getting started")
                 }
-                step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .shelf }
+                step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .findBook }
                 if !hasBook, let onImport {
                     Button(action: onImport) {
                         Label("Or bring your library from Goodreads, StoryGraph or Hardcover", systemImage: "square.and.arrow.down")

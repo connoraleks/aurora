@@ -34,6 +34,11 @@ struct SearchView: View {
     // Done from here.
     @State private var wanted: Set<String> = []
     @State private var comicSearch: ComicSearchRequest?
+    /// The words "Add it by hand" was tapped for.
+    @State private var byHand: ByHandRequest?
+    @State private var startingClub = false
+    /// The box is ready to type in ("Find a book" from elsewhere in the app).
+    @State private var typing = false
     /// Searches made on this phone, newest first (JSON list). Never leaves the phone.
     @AppStorage("search.recent") private var recentJSON = "[]"
     @Environment(ShelfModel.self) private var shelf
@@ -60,6 +65,11 @@ struct SearchView: View {
         }
     }
 
+    struct ByHandRequest: Identifiable {
+        let title: String
+        var id: String { title }
+    }
+
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var searching: Bool { trimmed.count >= SearchMatch.minQuery }
 
@@ -84,7 +94,7 @@ struct SearchView: View {
             }
             // Always under the title: left to itself iOS 27 shows no box on iPhone (nor on the
             // Duo, where the tab bar is hidden) and only a magnifier on iPad.
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+            .searchable(text: $query, isPresented: $typing, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Books, authors, comics, people")
             .autocorrectionDisabled()
             .onSubmit(of: .search) { remember() }
@@ -93,6 +103,16 @@ struct SearchView: View {
             .task(id: SearchKey(query: trimmed, scope: scope)) { await searchComics() }
             .socialDestinations(api: api)
             .notificationsDestination(path: $path)
+            .navigationDestination(for: SearchPlace.self) { place in
+                switch place {
+                case .whatsNew: WhatsNewListView()
+                // Your yearly and daily goals are set on the Stats page.
+                case .stats, .readingGoal: StatsView(api: api)
+                case .audible: AudibleAutoLogView()
+                // The rest open a sheet or another tab (see `go`).
+                default: EmptyView()
+                }
+            }
             .usageScreen("Search")
             .usageNoResults(.book, when: searching && scope == .books && booksState == .done && books.isEmpty)
             .usageNoResults(.comic, when: searching && scope == .comics && comicsState == .done && comicSeries.isEmpty && comicIssues.isEmpty)
@@ -107,7 +127,20 @@ struct SearchView: View {
                 case .search(let words):
                     links.pending = nil
                     path = NavigationPath()
-                    if !words.isEmpty { query = words }
+                    if !words.isEmpty {
+                        scope = .all
+                        query = words
+                    }
+                case .findBook:
+                    links.pending = nil
+                    path = NavigationPath()
+                    scope = .books
+                    query = ""
+                    // Once the tab has come forward: a box that isn't on screen yet can't take the keyboard.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(450))
+                        typing = true
+                    }
                 case .author(let author):
                     links.pending = nil
                     path = NavigationPath([author])
@@ -121,27 +154,45 @@ struct SearchView: View {
         .sheet(item: $comicSearch) { request in
             BookSearchSheet(api: api, purpose: .shelf, initialQuery: request.query, initialMode: .comics, comicStart: request.start) { await shelf.refresh() }
         }
+        .sheet(item: $byHand) { request in
+            BookSearchSheet(api: api, purpose: .shelf, initialQuery: request.title, startsByHand: true) { await shelf.refresh() }
+        }
+        .sheet(isPresented: $startingClub) {
+            NewClubSheet(api: api) { id in
+                clubs = (try? await api.myClubs()) ?? clubs
+                path.append(ClubRoute.club(id))
+            }
+        }
         .errorAlert($error)
     }
 
     // MARK: Scopes
 
     private var scopes: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(SearchScope.allCases) { item in
-                    Button(item.title) { scope = item }
-                        .buttonStyle(.smallPill(selected: scope == item))
-                        .accessibilityAddTraits(scope == item ? [.isSelected] : [])
+        Group {
+            if usesSideColumn {
+                // A row that scrolls would run under the buttons in the Duo's side column.
+                FlowLayout(spacing: 8) { scopePills }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) { scopePills }
+                        .padding(.vertical, 2)
                 }
+                // Runs to the screen's edges, so the last pill isn't cut off.
+                .contentMargins(.horizontal, 20, for: .scrollContent)
+                .padding(.horizontal, -20)
             }
-            .padding(.vertical, 2)
         }
-        // Runs to the screen's edges, so the last pill isn't cut off on the folded Duo.
-        .contentMargins(.horizontal, 20, for: .scrollContent)
-        .padding(.horizontal, -20)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("What to search")
+    }
+
+    private var scopePills: some View {
+        ForEach(SearchScope.allCases) { item in
+            Button(item.title) { scope = item }
+                .buttonStyle(.smallPill(selected: scope == item))
+                .accessibilityAddTraits(scope == item ? [.isSelected] : [])
+        }
     }
 
     // MARK: Before typing
@@ -221,12 +272,17 @@ struct SearchView: View {
 
     /// The comics on hand are for what's in the box now.
     private var comicsCurrent: Bool { comicsQuery == trimmed }
+    /// The comic database didn't answer for these words.
+    private var comicsFailed: Bool { comicsCurrent && comicsState == .failed }
     private var clubMatches: [ClubSummary] { SearchMatch.clubs(trimmed, in: clubs, limit: all ? 3 : 20) }
+
+    /// Places in the app to go to.
+    private var places: [SearchPlace] { SearchMatch.places(trimmed) }
 
     /// All, with no section to show.
     private var nothingShown: Bool {
         libraryMatches.isEmpty && authorMatches.isEmpty && booksState == .done && freshBooks.isEmpty
-            && (!comicsCurrent || comicSeries.isEmpty) && peopleMatches.isEmpty && clubMatches.isEmpty
+            && (!comicsCurrent || comicSeries.isEmpty) && !comicsFailed && peopleMatches.isEmpty && clubMatches.isEmpty && places.isEmpty
     }
 
     /// Every lookup has answered for these words (comics and authors only run from three letters).
@@ -262,9 +318,11 @@ struct SearchView: View {
         if all || scope == .comics { comicsSection }
         if all || scope == .people { peopleSection }
         if all || scope == .clubs { clubsSection }
+        if all { placesSection }
         if all && nothingShown {
             if settled {
                 hint("Nothing matches “\(trimmed)”. Try fewer words.")
+                byHandCard
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
             }
@@ -297,7 +355,8 @@ struct SearchView: View {
         let shown = Array(fresh.prefix(all ? 5 : 12))
         // Nothing to add in All, or when everything the catalogs found is already listed above.
         if booksState == .done && fresh.isEmpty && (all || !books.isEmpty) {
-            EmptyView()
+            // With nothing at all to show in All, it goes under "Nothing matches" instead.
+            if !(all && nothingShown) { BookPageCard(title: "Books") { byHandRow } }
         } else {
             BookPageCard(title: "Books") {
                 if shown.isEmpty {
@@ -314,12 +373,23 @@ struct SearchView: View {
                     }
                     GoogleBooksCredit(books: shown)
                 }
+                if booksState == .done || booksState == .failed { byHandRow }
             }
         }
     }
 
-    /// In All, up to three series once the comic database has answered, and nothing before
-    /// (or without) that. The Comics scope lists them all, with a typed issue ("Saga 12") first.
+    /// Opens Add a book with the form filled in, for a book no catalog has.
+    private var byHandRow: some View {
+        CardAction("Can't find it? Add it by hand") { byHand = ByHandRequest(title: trimmed) }
+    }
+
+    /// The same on its own, under "Nothing matches".
+    private var byHandCard: some View {
+        byHandRow.frame(maxWidth: .infinity, alignment: .leading).glassPanel(padding: 16)
+    }
+
+    /// In All, up to three series once the comic database has answered. Nothing shows before
+    /// that; if it doesn't answer, a row leads to the Comics scope, which asks again. The Comics scope lists them all, with a typed issue ("Saga 12") first.
     @ViewBuilder private var comicsSection: some View {
         let series = comicsCurrent ? comicSeries : []
         let issues = comicsCurrent && !all ? comicIssues : []
@@ -340,6 +410,20 @@ struct SearchView: View {
                     CardAction("More comics") { scope = .comics }
                 }
             }
+        }
+        if all && comicsFailed {
+            Button { scope = .comics } label: {
+                HStack {
+                    Text("Search comics for “\(trimmed)”").font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.inkFaint)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .glassPanel(padding: 16)
         }
         if scope == .comics {
             if shown.isEmpty && issues.isEmpty {
@@ -411,6 +495,32 @@ struct SearchView: View {
         }
     }
 
+    @ViewBuilder private var placesSection: some View {
+        let found = places
+        if !found.isEmpty {
+            BookPageCard(title: "Go to") {
+                DividedRows(found) { place in
+                    PlaceResultRow(place: place) { go(to: place) }
+                }
+            }
+        }
+    }
+
+    private func go(to place: SearchPlace) {
+        remember()
+        switch place {
+        case .whatsNew, .stats, .readingGoal, .audible: path.append(place)
+        case .clubGoal: path.append(ClubRoute.goals)
+        case .notifications: path.append(NotificationsRoute())
+        case .settings: showsSettings = true
+        case .startClub: startingClub = true
+        case .discover: links.pending = .discover
+        case .importBooks: links.pending = .importBooks
+        case .importFile: links.pending = .importFile
+        case .folder: links.pending = .folders
+        }
+    }
+
     // MARK: Work
 
     private struct SearchKey: Equatable {
@@ -478,7 +588,7 @@ struct SearchView: View {
     private func searchComics() async {
         let q = trimmed
         guard scope == .all || scope == .comics, q.count >= (all ? SearchMatch.minLookup : SearchMatch.minQuery) else { return }
-        // Already answered (or failed in All, where that isn't shown: the Comics scope asks again).
+        // Already answered (or failed in All: the Comics scope asks again).
         if comicsCurrent && (comicsState == .done || (comicsState == .failed && all)) { return }
         try? await Task.sleep(for: .milliseconds(700))
         if Task.isCancelled { return }

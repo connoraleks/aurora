@@ -1,0 +1,73 @@
+import Foundation
+
+/// Places in the app that Search can take you to, under "Go to" (SEARCH_PLACES in
+/// src/domain/search.ts has the shared ones, with the same titles and keywords).
+enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
+    // Shared with the website.
+    case importBooks, settings, discover, notifications, whatsNew, startClub, stats, readingGoal, clubGoal
+    // Only on iPhone and iPad.
+    case importFile, folder, audible
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .importBooks: "Import from Goodreads and more"
+        case .settings: "Settings"
+        case .discover: "Discover"
+        case .notifications: "Notifications"
+        case .whatsNew: "What's new"
+        case .startClub: "Start a club"
+        case .stats: "Reading stats"
+        case .readingGoal: "Reading goal"
+        case .clubGoal: "Club goal"
+        case .importFile: "Import an EPUB or comic"
+        case .folder: "Read from a folder"
+        case .audible: "Log Audible from a screenshot"
+        }
+    }
+
+    /// Other words people might type for it.
+    var keywords: String {
+        switch self {
+        case .importBooks: "import goodreads storygraph hardcover csv"
+        case .settings: "account profile photo password theme"
+        case .discover: "suggestions recommendations"
+        case .notifications: "alerts"
+        case .whatsNew: "updates changes"
+        case .startClub: "new create club"
+        case .stats: "stats streak pages time"
+        case .readingGoal: "goal yearly daily challenge"
+        case .clubGoal: "goal club challenge"
+        case .importFile: "file epub cbz cbr pdf"
+        case .folder: "folder files icloud"
+        case .audible: "audible audiobook screenshot"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .importBooks: "square.and.arrow.down"
+        case .settings: "gearshape"
+        case .discover: "sparkles"
+        case .notifications: "bell"
+        case .whatsNew: "gift"
+        case .startClub: "person.3"
+        case .stats: "chart.bar"
+        case .readingGoal: "target"
+        case .clubGoal: "flag"
+        case .importFile: "doc.badge.plus"
+        case .folder: "folder"
+        case .audible: "headphones"
+        }
+    }
+}
+
+extension SearchMatch {
+    /// Places whose title or keywords fit what you typed, title matches first (matchPlaces on
+    /// the website).
+    static func places(_ query: String, limit: Int = 3) -> [SearchPlace] {
+        guard query.trimmingCharacters(in: .whitespacesAndNewlines).count >= minQuery else { return [] }
+        return best(SearchPlace.allCases, limit: limit) { score(query, title: $0.title, others: [$0.keywords]) }
+    }
+}

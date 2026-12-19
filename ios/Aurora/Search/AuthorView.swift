@@ -79,7 +79,7 @@ struct AuthorView: View {
         BookPageCard(title: "Books by \(route.name)") {
             let others = others
             if !others.isEmpty {
-                CatalogRows(api: api, books: others, wanted: $wanted, error: $error, onOpen: { opened = BookRoute(bookId: $0) })
+                CatalogRows(api: api, books: others, wanted: $wanted, error: $error, showsAuthors: false, onOpen: { opened = BookRoute(bookId: $0) })
                 GoogleBooksCredit(books: others)
             } else {
                 switch state {

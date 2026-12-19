@@ -688,6 +688,8 @@ enum ShowcaseFixtures {
                 "books": (catalog + authorOnly).filter { SearchMatch.authorKey($0.author) == key }.map(candidate),
             ] as [String: Any]
         case "/api/v1/comics/search":
+            // `-showcaseHome nocomics`: the comic database isn't answering.
+            if Showcase.homeState.contains("nocomics") { return nil }
             let q = items.first { $0.name == "q" }?.value ?? ""
             return ["series": SearchMatch.best(comics, limit: 10) { SearchMatch.score(q, title: $0.name) }.map(comicJSON), "issues": [Any]()] as [String: Any]
         default:

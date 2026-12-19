@@ -75,9 +75,27 @@ enum SearchMatch {
         }
     }
 
-    /// One author, however they're spelled: "R. J. Okafor" and "R.J. Okafor", "Brontë" and
-    /// "Bronte" (authorKey on the website).
-    static func authorKey(_ name: String) -> String { words(name).joined(separator: " ") }
+    /// One author, however they're spelled: "R. J. Okafor", "R.J. Okafor" and "RJ Okafor",
+    /// "Brontë" and "Bronte" (authorKey on the website).
+    static func authorKey(_ name: String) -> String { initialsTogether(name) }
+
+    /// A name as plain words with initials in a row run together: "J. K. Rowling" -> "jk rowling".
+    private static func initialsTogether(_ name: String) -> String {
+        var list: [String] = []
+        var afterInitial = false
+        for word in words(name) {
+            let initial = word.count == 1
+            if initial && afterInitial { list[list.count - 1] += word } else { list.append(word) }
+            afterInitial = initial
+        }
+        return list.joined(separator: " ")
+    }
+
+    /// How well a name fits what you typed, with initials typed together or apart: "jk rowling"
+    /// and "j k rowling" both find J.K. Rowling (authorMatch on the website).
+    static func authorScore(_ query: String, name: String) -> Int {
+        max(score(query, title: name), score(initialsTogether(query), title: initialsTogether(name)))
+    }
 
     /// The authors of your own books that fit what you typed, each with how many of your books
     /// are theirs: best match first, then most books.
@@ -99,7 +117,7 @@ enum SearchMatch {
         let byCount = order.compactMap { found[$0] }.enumerated()
             .sorted { $0.element.count == $1.element.count ? $0.offset < $1.offset : $0.element.count > $1.element.count }
             .map(\.element)
-        return best(byCount, limit: limit) { score(query, title: $0.name) }
+        return best(byCount, limit: limit) { authorScore(query, name: $0.name) }
     }
 
     /// Search's Authors list: yours first (with the photo and years the catalog knows), then

@@ -51,6 +51,8 @@ struct CatalogRows: View {
     /// Added from this screen (candidate ids): the row says so and its button goes away.
     @Binding var wanted: Set<String>
     @Binding var error: String?
+    /// Off on an author's page, where the name is already the title.
+    var showsAuthors = true
     let onOpen: (UUID) -> Void
     var onWant: () -> Void = {}
     @State private var busy: String?
@@ -86,7 +88,7 @@ struct CatalogRows: View {
                 BookCoverView(title: book.title, author: book.authors.first, url: book.coverUrl.flatMap(URL.init(string:)), width: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                    let facts = [book.authors.joined(separator: ", "), book.publishedYear.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
+                    let facts = [showsAuthors ? book.authors.joined(separator: ", ") : nil, book.publishedYear.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
                     if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(2) }
                     if let label = added ? "Added to Want to read" : book.knownLabel {
                         Text(label).font(.caption.weight(.medium)).foregroundStyle(Theme.ink)
@@ -195,6 +197,31 @@ struct ComicResultRow: View {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.inkFaint)
             }
             .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A place in the app, under "Go to".
+struct PlaceResultRow: View {
+    let place: SearchPlace
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: place.symbol)
+                    .foregroundStyle(.pageAccent)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
+                Text(place.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.inkFaint)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

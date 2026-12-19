@@ -148,7 +148,7 @@ struct MainTabView: View {
             case .shelf:
                 selection = .shelf
                 links.pending = nil
-            case .discover, .importBooks, .findBook, .libraryTag:
+            case .discover, .importBooks, .importFile, .folders, .libraryTag:
                 // ShelfView switches to Discover, opens the sheet or narrows to the tag, and clears the link.
                 selection = .shelf
             case .clubs:
@@ -160,8 +160,9 @@ struct MainTabView: View {
             case .you:
                 selection = .you
                 links.pending = nil
-            case .search, .author:
-                // SearchView puts the words in its box or opens the author, and clears the link.
+            case .search, .findBook, .author:
+                // SearchView puts the words in its box, gets ready to find a book or opens the
+                // author, and clears the link.
                 selection = .search
             case .league, .cheers:
                 // SocialView switches to Friends, pushes the league page or scrolls to the

@@ -10,6 +10,7 @@ struct DiscoverSection: View {
     var like: MoreLikeRef?
     var embedded = false
     @Environment(ShelfModel.self) private var shelf
+    @Environment(DeepLinks.self) private var links
     @State private var rows: [SuggestionRow]?
     @State private var failed = false
     @State private var opened: BookRoute?
@@ -80,8 +81,13 @@ struct DiscoverSection: View {
                     } else if like != nil {
                         EmptyNote("Nothing similar found", detail: "Open Library didn't have close matches for this one.").glassPanel()
                     } else {
-                        EmptyNote("No suggestions yet", detail: "Rate a few books you've loved, tune your picks, or add friends, and suggestions will start showing up here.")
-                            .glassPanel()
+                        VStack(spacing: 14) {
+                            EmptyNote("No suggestions yet", detail: "Rate a few books you've loved, tune your picks, or add friends, and suggestions will start showing up here.")
+                            Button("Find a book") { links.pending = .findBook }
+                                .buttonStyle(.pill)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .glassPanel()
                     }
                 } else {
                     rowsView(rows)
