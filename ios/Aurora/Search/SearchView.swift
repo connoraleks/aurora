@@ -185,6 +185,13 @@ struct SearchView: View {
     private var all: Bool { scope == .all }
 
     private var libraryMatches: [ShelfEntry] { SearchMatch.library(trimmed, in: shelf.entries, limit: 100) }
+    /// Your own books listed under "In your library" right now (four of them in All).
+    private var shownLibrary: [ShelfEntry] { all ? Array(libraryMatches.prefix(4)) : libraryMatches }
+    /// Catalog results, without the books already listed under "In your library".
+    private var freshBooks: [BookCandidate] {
+        let keys = Set(shownLibrary.map { SearchMatch.bookKey(title: $0.book.title, author: $0.book.authors.first) })
+        return SearchMatch.withoutShown(books, shown: keys)
+    }
 
     private var peopleMatches: [Person] {
         guard peopleQuery == trimmed else { return [] }
@@ -197,7 +204,7 @@ struct SearchView: View {
         if all || scope == .books {
             let library = libraryMatches
             if !library.isEmpty {
-                let shown = all ? Array(library.prefix(4)) : library
+                let shown = shownLibrary
                 BookPageCard(title: "In your library") {
                     Text("\(library.count)").font(.subheadline).monospacedDigit().foregroundStyle(Theme.inkFaint)
                 } content: {
@@ -248,21 +255,27 @@ struct SearchView: View {
     }
 
     @ViewBuilder private var catalogBooks: some View {
-        let shown = Array(books.prefix(all ? 5 : 12))
-        BookPageCard(title: "Books") {
-            if shown.isEmpty {
-                switch booksState {
-                case .loading, .idle: ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
-                case .failed: hint("Book search isn't responding. Try again in a moment.")
-                case .done: hint("No books match. Try fewer words.")
-                }
-            } else {
-                rows(shown) { book in catalogRow(book) }
-                if all && books.count > shown.count {
-                    CardAction("More books") { scope = .books }
-                }
-                if shown.contains(where: { $0.googleBooksId != nil }) {
-                    Text("Some results powered by Google.").font(.caption2).foregroundStyle(Theme.inkFaint)
+        let fresh = freshBooks
+        let shown = Array(fresh.prefix(all ? 5 : 12))
+        // Nothing to add when everything the catalogs found is already listed above.
+        if booksState == .done && fresh.isEmpty && !books.isEmpty {
+            EmptyView()
+        } else {
+            BookPageCard(title: "Books") {
+                if shown.isEmpty {
+                    switch booksState {
+                    case .loading, .idle: ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
+                    case .failed: hint("Book search isn't responding. Try again in a moment.")
+                    case .done: hint("No books match. Try fewer words.")
+                    }
+                } else {
+                    rows(shown) { book in catalogRow(book) }
+                    if all && fresh.count > shown.count {
+                        CardAction("More books") { scope = .books }
+                    }
+                    if shown.contains(where: { $0.googleBooksId != nil }) {
+                        Text("Some results powered by Google.").font(.caption2).foregroundStyle(Theme.inkFaint)
+                    }
                 }
             }
         }

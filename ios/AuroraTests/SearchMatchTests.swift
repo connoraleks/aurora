@@ -52,6 +52,20 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertEqual(SearchMatch.remember("new", in: (0 ..< 8).map { "book \($0)" }).count, 8)
     }
 
+    func testWithoutShownLeavesOutShelvedBooksListedAbove() {
+        func candidate(_ title: String, shelf: String?) -> BookCandidate {
+            BookCandidate(title: title, subtitle: nil, authors: ["Bram Stoker"], coverUrl: nil, publishedYear: nil,
+                          pageCount: nil, isbn13: nil, openLibraryId: nil, googleBooksId: nil, shelf: shelf)
+        }
+        let results = [candidate("Dracula", shelf: "reading"), candidate("Dracula", shelf: nil), candidate("Dracula's Guest", shelf: "finished")]
+        let shown: Set<String> = [SearchMatch.bookKey(title: "DRACULA", author: "bram stoker")]
+        let left = SearchMatch.withoutShown(results, shown: shown)
+        XCTAssertEqual(left.map { "\($0.title)/\($0.shelf ?? "nil")" }, ["Dracula/nil", "Dracula's Guest/finished"])
+        XCTAssertEqual(SearchMatch.withoutShown(results, shown: []).count, 3)
+        XCTAssertEqual(SearchMatch.bookKey(title: "Jane Eyre", author: "Charlotte Brontë"), SearchMatch.bookKey(title: "jane eyre!", author: "Charlotte Bronte"))
+        XCTAssertEqual(SearchMatch.bookKey(title: "Dracula", author: nil), "dracula|")
+    }
+
     func testScopesMatchTheWebsite() {
         XCTAssertEqual(SearchScope.allCases.map(\.title), ["All", "Books", "Comics", "People", "Clubs"])
     }

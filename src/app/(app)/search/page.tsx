@@ -7,6 +7,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { NoResultsSignal } from "@/components/usage-stats";
 import { matchFriends } from "@/domain/friend-status";
 import {
+  bookKey,
   LIBRARY_STATUS_LABELS,
   MIN_QUERY,
   SEARCH_SCOPES,
@@ -162,7 +163,9 @@ async function Results({ q, scope }: { q: string; scope: SearchScope }) {
         </SectionCard>
       )}
 
-      {(all || scope === "books") && <CatalogBooks q={q} limit={all ? 5 : 12} more={all ? href(q, "books") : undefined} />}
+      {(all || scope === "books") && (
+        <CatalogBooks q={q} limit={all ? 5 : 12} more={all ? href(q, "books") : undefined} shown={library.map((e) => bookKey(e.book.title, e.book.authors[0]))} />
+      )}
 
       {all && (
         <Link href={href(q, "comics")} replace className="glass flex items-center justify-between gap-3 rounded-2xl p-4 text-sm font-medium hover:text-accent">

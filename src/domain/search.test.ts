@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchClubs, matchLibrary, matchScore, rememberSearch, searchScope, searchWords } from "./search";
+import { bookKey, matchClubs, matchLibrary, matchScore, rememberSearch, searchScope, searchWords, withoutShown } from "./search";
 
 const book = (title: string, authors: string[] = [], series_name: string | null = null) => ({ book: { title, authors, series_name } });
 
@@ -80,5 +80,24 @@ describe("searchScope", () => {
     expect(searchScope("people")).toBe("people");
     expect(searchScope("movies")).toBe("all");
     expect(searchScope(undefined)).toBe("all");
+  });
+});
+
+describe("withoutShown", () => {
+  const results = [
+    { title: "Dracula", authors: ["Bram Stoker"], shelf: "reading" },
+    { title: "Dracula", authors: ["Bram Stoker"], shelf: null },
+    { title: "Dracula's Guest", authors: ["Bram Stoker"], shelf: "finished" },
+  ];
+  it("leaves out a shelved result already listed under In your library", () => {
+    const shown = [bookKey("DRACULA", "bram stoker")];
+    expect(withoutShown(results, shown).map((r) => `${r.title}/${r.shelf}`)).toEqual(["Dracula/null", "Dracula's Guest/finished"]);
+  });
+  it("keeps everything when nothing is listed above", () => {
+    expect(withoutShown(results, [])).toHaveLength(3);
+  });
+  it("matches whatever the spelling of accents and punctuation", () => {
+    expect(bookKey("Jane Eyre", "Charlotte Brontë")).toBe(bookKey("jane eyre!", "Charlotte Bronte"));
+    expect(bookKey("Dracula")).toBe("dracula|");
   });
 });

@@ -54,6 +54,23 @@ export function bestMatches<T>(query: string, items: T[], score: (item: T) => nu
     .map((x) => x.item);
 }
 
+/**
+ * One book, however two lists spell it: its title and first author as plain words. Search uses
+ * it to leave a book out of "Books" when the same book is already shown under "In your library".
+ */
+export function bookKey(title: string, firstAuthor?: string | null): string {
+  return `${searchWords(title).join(" ")}|${searchWords(firstAuthor ?? "").join(" ")}`;
+}
+
+/**
+ * Catalog results without the ones already listed above them: a result that is on your shelf
+ * (`shelf` set) and matches a library row by title and first author.
+ */
+export function withoutShown<T extends { title: string; authors: string[]; shelf?: string | null }>(results: T[], shownKeys: readonly string[]): T[] {
+  const shown = new Set(shownKeys);
+  return results.filter((r) => !(r.shelf && shown.has(bookKey(r.title, r.authors[0]))));
+}
+
 /** Your own books that fit what you typed. */
 export function matchLibrary<T extends { book: LibraryItem }>(query: string, entries: T[], limit = 20): T[] {
   return bestMatches(query, entries, (e) => matchScore(query, e.book.title, [...e.book.authors, e.book.series_name]), limit);

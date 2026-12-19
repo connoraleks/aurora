@@ -58,6 +58,21 @@ enum SearchMatch {
         }
     }
 
+    /// One book, however two lists spell it: its title and first author as plain words
+    /// (bookKey on the website).
+    static func bookKey(title: String, author: String?) -> String {
+        words(title).joined(separator: " ") + "|" + words(author ?? "").joined(separator: " ")
+    }
+
+    /// Catalog results without the ones already listed above them under "In your library":
+    /// a result on your shelf that matches a library row by title and first author
+    /// (withoutShown on the website).
+    static func withoutShown(_ results: [BookCandidate], shown: Set<String>) -> [BookCandidate] {
+        results.filter { result in
+            !(result.shelf != nil && shown.contains(bookKey(title: result.title, author: result.authors.first)))
+        }
+    }
+
     /// Your clubs (clubs are private, so only the ones you're in).
     static func clubs(_ query: String, in clubs: [ClubSummary], limit: Int = 10) -> [ClubSummary] {
         best(clubs, limit: limit) { score(query, title: $0.name, others: [$0.description]) }

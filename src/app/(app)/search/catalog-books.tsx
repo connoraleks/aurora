@@ -6,6 +6,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
 import { knownLabel, type BookCandidate } from "@/domain/book-search";
+import { withoutShown } from "@/domain/search";
 import { useNoResultsSignal } from "@/lib/usage-client";
 import { openSuggestionAction, wantToReadAction } from "../shelf/discover/actions";
 
@@ -14,8 +15,9 @@ const keyOf = (b: BookCandidate) => `${b.openLibraryId ?? b.googleBooksId ?? ""}
 /**
  * Books from the catalogs (the same search as Add a book: instant matches first, then Open
  * Library and Google). A tap opens the book's page; "Want to read" adds it in one tap.
+ * `shown` are the keys (`bookKey`) of your own books listed just above, which aren't repeated.
  */
-export function CatalogBooks({ q, limit, more }: { q: string; limit: number; more?: string }) {
+export function CatalogBooks({ q, limit, more, shown = [] }: { q: string; limit: number; more?: string; shown?: string[] }) {
   const [found, setFound] = useState<{ q: string; books: BookCandidate[] }>({ q: "", books: [] });
   const [status, setStatus] = useState<"loading" | "error" | "done">("loading");
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -53,7 +55,8 @@ export function CatalogBooks({ q, limit, more }: { q: string; limit: number; mor
     };
   }, [q]);
 
-  const books = found.books.slice(0, limit);
+  const fresh = withoutShown(found.books, shown);
+  const books = fresh.slice(0, limit);
   useNoResultsSignal("book", status === "done" && found.books.length === 0);
 
   const want = async (book: BookCandidate) => {
@@ -68,6 +71,9 @@ export function CatalogBooks({ q, limit, more }: { q: string; limit: number; mor
       setBusy(null);
     }
   };
+
+  // Everything the catalogs found is already listed under "In your library".
+  if (status === "done" && fresh.length === 0 && found.books.length > 0) return null;
 
   return (
     <SectionCard title="Books">
@@ -120,7 +126,7 @@ export function CatalogBooks({ q, limit, more }: { q: string; limit: number; mor
             })}
           </ul>
         )}
-        {more && found.books.length > limit && (
+        {more && fresh.length > limit && (
           <Link href={more} replace className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
             More books
           </Link>
