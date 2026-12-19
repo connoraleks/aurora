@@ -84,6 +84,11 @@ describe("moderation", () => {
   it("masks whole words only", () => {
     expect(maskProfanity("What the shit")).toBe("What the s•••");
     expect(maskProfanity("Scunthorpe and Dickens")).toBe("Scunthorpe and Dickens");
+    // Capitalized, these are titles and authors; in lower case they are still masked.
+    expect(maskProfanity("Moby-Dick by Melville, then Philip K. Dick")).toBe("Moby-Dick by Melville, then Philip K. Dick");
+    expect(maskProfanity("The Gentleman Bastard books")).toBe("The Gentleman Bastard books");
+    expect(maskProfanity("don't be a dick, you bastard")).toBe("don't be a d•••, you b••••••");
+    expect(containsProfanity("I loved Moby-Dick")).toBe(false);
     expect(containsProfanity("bastard!")).toBe(true);
     expect(containsProfanity("lovely")).toBe(false);
     expect(displayText("shit", false)).toBe("shit");

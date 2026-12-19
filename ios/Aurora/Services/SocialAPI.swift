@@ -1043,6 +1043,9 @@ enum DiscussionCopy {
     // Client-side profanity filter (App Store 1.2), same list as src/domain/moderation.ts.
     private static let blocklist = ["fuck", "fucking", "shit", "bitch", "cunt", "asshole", "bastard", "dick", "motherfucker", "slut", "whore"]
     private static let pattern = try? NSRegularExpression(pattern: "\\b(\(blocklist.joined(separator: "|")))\\b", options: .caseInsensitive)
+    /// Words that are also names. Capitalized they are left alone, because in a book app that
+    /// is nearly always a title or an author ("Moby-Dick", "Philip K. Dick", "Gentleman Bastard").
+    private static let alsoNames: Set<String> = ["dick", "bastard"]
 
     static func display(_ text: String, filter: Bool) -> String {
         guard filter, let pattern else { return text }
@@ -1050,6 +1053,7 @@ enum DiscussionCopy {
         var result = text
         for match in pattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).reversed() {
             let word = ns.substring(with: match.range)
+            if alsoNames.contains(word.lowercased()), let first = word.first, first.isUppercase { continue }
             let masked = String(word.prefix(1)) + String(repeating: "•", count: max(0, word.count - 1))
             result = (result as NSString).replacingCharacters(in: match.range, with: masked)
         }
