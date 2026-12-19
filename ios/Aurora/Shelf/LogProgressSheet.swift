@@ -100,7 +100,9 @@ struct LogProgressSheet: View {
         case .ebook: [.percent, .page]
         case .audiobook: [.timeLeft, .timeListened, .percent]
         }
-        if !chapters.isEmpty { list.append(.chapter) }
+        // Always offered, like on the website: a book with no chapter list yet finds one
+        // from Audible right in this tab, so nobody has to know about the Chapters card.
+        list.append(.chapter)
         return list
     }
 
@@ -168,15 +170,7 @@ struct LogProgressSheet: View {
                     Button("Save", action: save).disabled(isSaving)
                 }
             }
-            .task {
-                if let loaded = try? await api.chapterLists(bookId: entry.bookId) {
-                    lists = loaded.lists
-                    if totalTimeText.isEmpty, let s = loaded.lists.audioSeconds, format == .audiobook {
-                        totalTimeText = Self.hm(s)
-                    }
-                    if let current = Chapters.chapter(at: entry.progressPercent, in: chapters) { chapterIndex = current.index }
-                }
-            }
+            .task { await loadChapters() }
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await readScreenshot(item) }
@@ -185,6 +179,15 @@ struct LogProgressSheet: View {
         .sheetClose("Cancel")
         .presentationDetents([.large])
         .tallSheetOnPad()
+    }
+
+    private func loadChapters() async {
+        guard let loaded = try? await api.chapterLists(bookId: entry.bookId) else { return }
+        lists = loaded.lists
+        if totalTimeText.isEmpty, let s = loaded.lists.audioSeconds, format == .audiobook {
+            totalTimeText = Self.hm(s)
+        }
+        if let current = Chapters.chapter(at: entry.progressPercent, in: chapters) { chapterIndex = current.index }
     }
 
     // MARK: - Inputs
@@ -259,6 +262,8 @@ struct LogProgressSheet: View {
             } footer: {
                 Text("h:mm, or 6h 12m. Use the whole book's time at 1× speed. In Audible, tap ⋯, Player settings, and show the time left for the whole title.")
             }
+        case .chapter where chapters.isEmpty:
+            ChapterFinderSection(api: api, entry: entry) { await loadChapters() }
         case .chapter:
             Section {
                 Picker("Chapter", selection: $chapterIndex) {
