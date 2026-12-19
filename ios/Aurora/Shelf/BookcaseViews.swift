@@ -857,6 +857,8 @@ struct BookcaseOptionsMenu: View {
     /// A small pill that says what it opens, for a place on the page (a profile's bookcase)
     /// instead of an icon in the toolbar.
     var asPill = false
+    /// The icon in a small pill, for a row on the page (Library's count row on the Duo).
+    var iconPill = false
 
     private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
     private var title: String { shelfActions.map { !$0.isEmpty } == true ? "Shelves, sort and view" : showsSort ? "Sort and view" : "View" }
@@ -896,6 +898,8 @@ struct BookcaseOptionsMenu: View {
                     Text(title)
                 }
                 .modifier(SmallPillLook(selected: narrowed))
+            } else if iconPill {
+                Image(systemName: "line.3.horizontal.decrease").modifier(SmallPillLook(selected: narrowed))
             } else {
                 Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     .foregroundStyle(Theme.ink)
@@ -936,6 +940,8 @@ struct LibraryOptionsMenu: View {
 
     /// The Shelves section, first in the menu (Arrange shelves with more than one).
     var shelfActions: ShelfMenuActions? = nil
+    /// The icon in a small pill, for a row on the page (Library's count row on the Duo).
+    var iconPill = false
 
     private var narrowed: Bool { status != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
 
@@ -993,9 +999,13 @@ struct LibraryOptionsMenu: View {
                 if let tag { TagFilterPicker(tag: tag, tags: tags).pickerStyle(.menu) }
             }
         } label: {
-            Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                .foregroundStyle(Theme.ink)
-                .toolbarGlyph()
+            if iconPill {
+                Image(systemName: "line.3.horizontal.decrease").modifier(SmallPillLook(selected: narrowed))
+            } else {
+                Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .foregroundStyle(Theme.ink)
+                    .toolbarGlyph()
+            }
         }
         .accessibilityLabel(shelfActions.map { !$0.isEmpty } == true ? "Shelves, arrange and view" : "Arrange and view")
         .accessibilityValue(arrangement.summary)

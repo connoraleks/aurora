@@ -380,6 +380,13 @@ struct ShelfView: View {
             Text("\(Bookcase.countLabel(shelf.entries.count)), \(read) read")
                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
             Spacer()
+            // On the Duo the toolbar's buttons stack in the side column above the tab rail and
+            // Search; Library's own two sit here instead, so the column never runs into the rail.
+            let onPage = LibraryToolbarPlan.pageItems(booksMode: mode == .books, column: usesSideColumn)
+            if selecting == nil {
+                if onPage.contains(.options) { optionsMenu(iconPill: true) }
+                if onPage.contains(.add) { addMenu(iconPill: true) }
+            }
             if let username = shelf.username {
                 ShareLink(item: AppConfig.webURL.appending(path: "people/\(username)")) {
                     Image(systemName: "square.and.arrow.up")
@@ -445,6 +452,11 @@ struct ShelfView: View {
                 .buttonStyle(.pillSecondary)
             Button("Import a book, comic or audiobook") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
+            if usesSideColumn {
+                // On the Duo the + menu sits in the count row, which an empty Library hasn't got.
+                Button("Read from a folder") { showsFolders = true }
+                    .buttonStyle(.pillSecondary)
+            }
         }
         .padding(28)
         .glassPanel()
@@ -470,28 +482,34 @@ struct ShelfView: View {
 
     @ToolbarContentBuilder
     private var libraryToolbar: some ToolbarContent {
-        let plan = LibraryToolbarPlan.items(booksMode: mode == .books)
+        // In the Duo's side column only the bell and the gear: options and + sit in the
+        // count row on the page there (see `header`).
+        let plan = LibraryToolbarPlan.toolbarItems(booksMode: mode == .books, column: usesSideColumn)
         TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
                        settings: { showsSettings = true }) {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if plan.contains(.options) {
-                    Group {
-                        if selectedShelf != nil {
-                            BookcaseOptionsMenu(
-                                sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding,
-                                tag: tagBinding, tags: shelf.tags.all,
-                                shelfActions: shelfActions
-                            )
-                        } else {
-                            LibraryOptionsMenu(arrangement: $arrangement, layout: $layout, status: $statusFilter, kind: kindBinding,
-                                               tag: tagBinding, tags: shelf.tags.all,
-                                               shelfActions: shelfActions)
-                        }
-                    }
-                    .columnToolbarMeasured("options")
+                    optionsMenu(iconPill: false).columnToolbarMeasured("options")
                 }
-                addMenu.columnToolbarMeasured("add")
+                if plan.contains(.add) {
+                    addMenu(iconPill: false).columnToolbarMeasured("add")
+                }
             }
+        }
+    }
+
+    /// Arrange, filter and view: the whole Library's menu, or a shelf's.
+    @ViewBuilder private func optionsMenu(iconPill: Bool) -> some View {
+        if selectedShelf != nil {
+            BookcaseOptionsMenu(
+                sort: $shelfSort, layout: $layout, allowsCustom: true, status: $statusFilter, kind: kindBinding,
+                tag: tagBinding, tags: shelf.tags.all,
+                shelfActions: shelfActions, iconPill: iconPill
+            )
+        } else {
+            LibraryOptionsMenu(arrangement: $arrangement, layout: $layout, status: $statusFilter, kind: kindBinding,
+                               tag: tagBinding, tags: shelf.tags.all,
+                               shelfActions: shelfActions, iconPill: iconPill)
         }
     }
 
@@ -507,7 +525,7 @@ struct ShelfView: View {
         )
     }
 
-    private var addMenu: some View {
+    private func addMenu(iconPill: Bool) -> some View {
         Menu {
             Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
             Button("Read from a folder", systemImage: "folder") { showsFolders = true }
@@ -517,7 +535,11 @@ struct ShelfView: View {
             }
             Button("New shelf", systemImage: "rectangle.stack.badge.plus") { newShelf = true }
         } label: {
-            Image(systemName: "plus").foregroundStyle(Theme.ink).toolbarGlyph()
+            if iconPill {
+                Image(systemName: "plus").modifier(SmallPillLook())
+            } else {
+                Image(systemName: "plus").foregroundStyle(Theme.ink).toolbarGlyph()
+            }
         }
         .accessibilityLabel("Add")
         .disabled(isImporting)

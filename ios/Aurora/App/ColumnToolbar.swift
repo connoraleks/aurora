@@ -10,9 +10,11 @@ import SwiftUI
 ///   stacks them top to bottom, the bell and the gear come first on every tab, then the
 ///   tab's own buttons, so the two that every tab shares sit in the same place.
 ///
-/// The rule: a tab root puts at most two buttons of its own under the bell and gear (four
-/// in all, which the folded Duo's column fits above the tab rail even with a Live
-/// Activity); anything more goes into one of those buttons' menus.
+/// The rule: in the Duo's side column a tab root puts at most one button of its own under
+/// the bell and gear. Search's round button under the rail took the room a fourth used to
+/// have, and with a Live Activity in the column (which pushes every button about 60pt down)
+/// four buttons ran into the rail. Library's two (options and +) sit on the page there, in
+/// its count row. Elsewhere (a top bar) a tab root keeps up to two of its own.
 ///
 /// Each button also reports where it ends in the column (`columnToolbarMeasured`), so the
 /// tab rail below can make room when a Live Activity pushes the column's buttons down.
@@ -184,11 +186,21 @@ enum ShelfMenuAction: Equatable {
 }
 
 enum LibraryToolbarPlan {
-    /// On every device: options (books only) and +. The shelf's actions live in the options
-    /// menu's Shelves section, so there's no separate shelf menu, and the column never holds
-    /// more than bell, gear, options and +.
+    /// Library's own buttons: options (books only) and +. The shelf's actions live in the
+    /// options menu's Shelves section, so there's no separate shelf menu.
     static func items(booksMode: Bool) -> [LibraryToolbarItem] {
         booksMode ? [.options, .add] : [.add]
+    }
+
+    /// The ones in the toolbar: all of them in a top bar, none in the Duo's side column,
+    /// where only the bell and the gear sit above the rail and Search's button.
+    static func toolbarItems(booksMode: Bool, column: Bool) -> [LibraryToolbarItem] {
+        column ? [] : items(booksMode: booksMode)
+    }
+
+    /// The ones on the page instead, beside Share in the count row (the Duo's side column).
+    static func pageItems(booksMode: Bool, column: Bool) -> [LibraryToolbarItem] {
+        column && booksMode ? items(booksMode: true) : []
     }
 
     /// The Shelves section: Arrange with more than one shelf, Edit and Delete for the
