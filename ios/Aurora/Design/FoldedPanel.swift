@@ -31,7 +31,6 @@ struct FoldedPanel<Content: View>: View {
                 }
                 .scrollDisabled(true)
                 .scrollIndicators(.hidden)
-                .padding(.horizontal, -12)
                 .frame(height: folds || fullHeight == 0 ? height : fullHeight)
                 .mask {
                     // The last rows fade out, so the cut reads as "more below".
@@ -41,6 +40,9 @@ struct FoldedPanel<Content: View>: View {
                         .init(color: folds ? .clear : .black, location: 1),
                     ], startPoint: .top, endPoint: .bottom)
                 }
+                // After the mask: a mask is only as wide as what it's put on, and before it
+                // the ends of a shelf's board were cut off.
+                .padding(.horizontal, -12)
                 if folds {
                     Button(label) { withAnimation { isOpen = true } }
                         .buttonStyle(.smallPill)

@@ -561,7 +561,7 @@ struct CustomizePageSheet: View {
             }
             if settings.theme.backdrop == .cover {
                 Text(coverBook.map { "Your page glows with the colors of \($0.title)." }
-                     ?? "Pick a theme book or a Top 8 book below and your page glows with its cover.")
+                     ?? "Pick a theme book or a Top 8 book and your page glows with its cover.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             choiceGrid(PageAccent.presets + [.custom], selected: settings.theme.accent, label: \.label) { a in

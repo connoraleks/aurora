@@ -216,7 +216,7 @@ export function PageEditor({ page, username, name, genres: savedGenres }: { page
             <p className="text-sm text-ink-muted">
               {coverBook
                 ? `Your page glows with the colors of ${coverBook.title}.`
-                : "Pick a theme book or a Top 8 book below and your page glows with its cover."}
+                : "Pick a theme book or a Top 8 book and your page glows with its cover."}
             </p>
           )}
           <fieldset className="flex flex-col gap-2">
