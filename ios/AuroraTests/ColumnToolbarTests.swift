@@ -37,6 +37,48 @@ final class ColumnToolbarTests: XCTestCase {
         XCTAssertEqual(LibraryToolbarPlan.items(booksMode: false), [.add])
     }
 
+    /// In a top bar Library's own two stay in the toolbar; in the Duo's side column they move
+    /// to the page's count row, so the column holds only the bell and the gear.
+    func testLibraryButtonsMoveToThePageInTheColumn() {
+        XCTAssertEqual(LibraryToolbarPlan.toolbarItems(booksMode: true, column: false), [.options, .add])
+        XCTAssertEqual(LibraryToolbarPlan.pageItems(booksMode: true, column: false), [])
+        XCTAssertEqual(LibraryToolbarPlan.toolbarItems(booksMode: true, column: true), [])
+        XCTAssertEqual(LibraryToolbarPlan.pageItems(booksMode: true, column: true), [.options, .add])
+        XCTAssertEqual(LibraryToolbarPlan.toolbarItems(booksMode: false, column: true), [])
+    }
+
+    /// Since Search's round button: the rail's foot sits 68pt higher (60pt button + 8pt gap),
+    /// at 576 on the folded Duo.
+    private let railBottomWithSearch: CGFloat = 644 - 60 - DuoTabRailLayout.searchButtonGap
+
+    /// Connor's 2026-12-19 screenshot: Library's four column buttons with a Live Activity end
+    /// about 438pt down, and not even the icon-only rail (176pt) fits above Search any more.
+    func testFourColumnButtonsWithALiveActivityNoLongerFitAboveSearch() {
+        let room = railBottomWithSearch - 438 - DuoTabRailLayout.toolbarGap
+        XCTAssertLessThan(room, DuoTabRailLayout.fit(toolbarBottom: 438, railBottom: railBottomWithSearch, tabs: 4).height(tabs: 4))
+    }
+
+    /// Bell and gear alone end at 274pt, 334 with a Live Activity: the slim rail fits above
+    /// Search either way, at both icon sizes (Large keeps its labels).
+    func testBellAndGearLeaveRoomAboveSearch() {
+        for bottom: CGFloat in [274, 334] {
+            let fit = DuoTabRailLayout.fit(toolbarBottom: bottom, railBottom: railBottomWithSearch, tabs: 4)
+            XCTAssertEqual(fit, .slim)
+            let large = IconMetrics(.large)
+            let largeBottom = 644 - DuoTabRailLayout.searchButtonSide(metrics: large) - DuoTabRailLayout.searchButtonGap
+            let largeFit = DuoTabRailLayout.fit(toolbarBottom: bottom, railBottom: largeBottom, tabs: 4, metrics: large)
+            XCTAssertTrue(largeFit.showsLabels)
+            XCTAssertLessThanOrEqual(largeFit.height(tabs: 4), largeBottom - bottom - DuoTabRailLayout.toolbarGap)
+        }
+    }
+
+    /// Social's Friends keeps one button of its own (bell, gear, Add a friend end at 386pt
+    /// with a Live Activity): the rail still fits above Search, icons only at worst.
+    func testThreeColumnButtonsStillFitAboveSearch() {
+        let fit = DuoTabRailLayout.fit(toolbarBottom: 386, railBottom: railBottomWithSearch, tabs: 4)
+        XCTAssertLessThanOrEqual(fit.height(tabs: 4), railBottomWithSearch - 386 - DuoTabRailLayout.toolbarGap)
+    }
+
     /// The Shelves section: Arrange with more than one shelf, Edit and Delete for the
     /// selected one, nothing for a lone shelf with none selected.
     func testShelvesSection() {
