@@ -32,6 +32,7 @@ struct SearchView: View {
     @Environment(ShelfModel.self) private var shelf
     @Environment(\.usesSideColumn) private var usesSideColumn
     @Environment(DeepLinks.self) private var links
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     enum LoadState { case idle, loading, done, failed }
 
@@ -265,15 +266,14 @@ struct SearchView: View {
 
     private func catalogRow(_ book: BookCandidate) -> some View {
         let added = wanted.contains(book.id)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                openButton(book, added: added)
-                wantButton(book, added: added)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                openButton(book, added: added)
-                wantButton(book, added: added)
-            }
+        // The button keeps its place on the right and a long title wraps beside it, so every
+        // row has the same shape (the folded Duo is narrow). Only very large text stacks them.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            openButton(book, added: added)
+            wantButton(book, added: added)
         }
         .padding(.vertical, 8)
     }
@@ -302,6 +302,7 @@ struct SearchView: View {
         if book.shelf == nil && !added {
             Button("Want to read") { want(book) }
                 .buttonStyle(.smallPill)
+                .fixedSize()
                 .disabled(busy != nil)
                 .accessibilityLabel("Want to read \(book.title)")
         }
