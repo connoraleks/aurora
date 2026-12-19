@@ -8,21 +8,55 @@ Book covers are the app's own generated ones: the sample data has no cover art u
 
 ## Seen live
 
+Facts only, seen in the simulators. The build is Debug, with the app's own sample data.
+
 - **Harness mode `welcome` crashes at launch** (iPhone 17, Duo folded, iPad): `No Observable object of type DeepLinks found`. `LayoutHarnessView` doesn't pass `DeepLinks` to `WelcomeView`; the real app does. `-showcaseScript welcome-friend` runs on that mode, so it crashes too.
-- **Reader, Night app theme, reader colour on Auto, phone in light mode:** the page opens white on iPhone 17 and black on the folded Duo. Same result 4 launches out of 4 on each.
+- **Reader, Night app theme, reader colour on Auto:** on iPhone 17 the page opens white. That held on every launch without `-readerChrome 1`: from the harness, from the Continue button on the book page, after a clean install, in single-page mode, and once with the phone itself in dark mode. With `-readerChrome 1` (controls showing from the start) it is black. On the Duo, folded and half open, it was black every time.
+- **Settings, iPhone 17, scrolled to the end:** the accessibility tree reports "Delete account…" on top of "Done" at Done's position. A real touch on Done did close the sheet.
+- **First load, clean install, data still loading:** Library shows "0 books, 0 read" with no loading sign. Home greets "Good evening, reader." with only "Arrange Home" below it.
+- **Longer menus, folded Duo:** the book page's "..." menu is cut off after "Share" and Library's view menu after "Order inside"; the rest is reached by scrolling the menu. On iPhone 17 the view menu is cut off after "Covers".
+
+Caused by the sample data, not by the app:
+
+- `more/notifications-unread`: the bell and the Social tab report 5 unread while the list says "Nothing yet". The fixture sets the count but has no notification rows.
+- `more/library-discover`: "Couldn't load suggestions". The fixture has no answer for that request.
+
+## Not captured
+
+- **Make it yours onboarding (and the welcome-friend variant):** harness mode `welcome` crashes (see Seen live). The sample profile is already onboarded, so the real flow isn't reachable without a code change or signing in.
+- **Notifications list with items, Discover with suggestions, add-a-book search results:** no sample data. The empty or error states are captured for the first two, and the search sheet before typing for the third.
+- **Empty Library and empty Social friends list:** no sample data for them.
+- **Batch 4 screens (Settings, menus, sheets) on iPad and unfolded Duo:** captured on iPhone 17 and folded Duo only.
 
 ## Files
 
 
 ### duo-folded/more
 
+- [add-book-search.jpg](duo-folded/more/add-book-search.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-library -showcaseTheme night, then tap + and Find a book to track`
+- [arrange-home.jpg](duo-folded/more/arrange-home.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseScript book-end -showcaseTheme night, then tap Arrange Home`
+- [book-menu.jpg](duo-folded/more/book-menu.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-book -showcaseTheme night, then tap the ... button`
+- [comic-page.jpg](duo-folded/more/comic-page.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness comic -comicPanelView 0 (sample comic drawn for this capture)`
+- [comic-panel-view.jpg](duo-folded/more/comic-panel-view.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness comic -comicPanelView 1 (sample comic drawn for this capture)`
 - [customize-arrange.jpg](duo-folded/more/customize-arrange.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness customize -customizeScrollTo arrange`
 - [customize-favorites.jpg](duo-folded/more/customize-favorites.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness customize -customizeScrollTo favorites`
 - [customize-shelf-look.jpg](duo-folded/more/customize-shelf-look.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness customize -customizeScrollTo shelf-look`
 - [customize.jpg](duo-folded/more/customize.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness customize`
+- [library-add-menu.jpg](duo-folded/more/library-add-menu.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-library -showcaseTheme night, then tap + (Add)`
+- [library-discover.jpg](duo-folded/more/library-discover.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-library -showcaseTheme night, then tap Discover`
+- [library-view-menu.jpg](duo-folded/more/library-view-menu.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-library -showcaseTheme night, then tap Shelves, arrange and view`
+- [notifications-unread.jpg](duo-folded/more/notifications-unread.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseBadges -showcaseTheme night, then tap Notifications`
+- [notifications.jpg](duo-folded/more/notifications.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseTheme night, then tap Notifications`
 - [profile-showcase.jpg](duo-folded/more/profile-showcase.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness profile`
+- [reader-contents.jpg](duo-folded/more/reader-contents.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-reader -showcaseTheme night -readerChrome 1, then tap Contents`
 - [reader-controls.jpg](duo-folded/more/reader-controls.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-reader -showcaseTheme night -readerChrome 1`
+- [reader-from-continue.jpg](duo-folded/more/reader-from-continue.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-book -showcaseTheme night, then tap Continue`
 - [reader-sepia.jpg](duo-folded/more/reader-sepia.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-reader -showcaseTheme night -showcaseReader sepia`
+- [reader-settings.jpg](duo-folded/more/reader-settings.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-reader -showcaseTheme night -readerChrome 1, then tap Themes and settings`
+- [settings-2.jpg](duo-folded/more/settings-2.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseTheme night, then tap Settings and scroll down once`
+- [settings-3.jpg](duo-folded/more/settings-3.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseTheme night, then tap Settings and scroll well down`
+- [settings.jpg](duo-folded/more/settings.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseTheme night, then tap Settings`
+- [sign-in.jpg](duo-folded/more/sign-in.jpg): iPhone Duo, folded (hinge closed). `no flags (built app pointed at a dummy server address)`
 - [you-badges-avatar.jpg](duo-folded/more/you-badges-avatar.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-you -showcaseTheme night -showcaseBadges -showcaseAvatar`
 
 ### duo-folded/night
@@ -137,13 +171,30 @@ Book covers are the app's own generated ones: the sample data has no cover art u
 
 ### iphone-17/more
 
+- [add-book-search.jpg](iphone-17/more/add-book-search.jpg): iPhone 17, upright. `-layoutHarness showcase-library -showcaseTheme night, then tap + and Find a book to track`
+- [arrange-home.jpg](iphone-17/more/arrange-home.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseScript book-end -showcaseTheme night, then tap Arrange Home`
+- [book-menu.jpg](iphone-17/more/book-menu.jpg): iPhone 17, upright. `-layoutHarness showcase-book -showcaseTheme night, then tap More (the ... button)`
+- [comic-page.jpg](iphone-17/more/comic-page.jpg): iPhone 17, upright. `-layoutHarness comic -comicPanelView 0 (sample comic drawn for this capture)`
+- [comic-panel-view.jpg](iphone-17/more/comic-panel-view.jpg): iPhone 17, upright. `-layoutHarness comic -comicPanelView 1 (sample comic drawn for this capture)`
 - [customize-arrange.jpg](iphone-17/more/customize-arrange.jpg): iPhone 17, upright. `-layoutHarness customize -customizeScrollTo arrange`
 - [customize-favorites.jpg](iphone-17/more/customize-favorites.jpg): iPhone 17, upright. `-layoutHarness customize -customizeScrollTo favorites`
 - [customize-shelf-look.jpg](iphone-17/more/customize-shelf-look.jpg): iPhone 17, upright. `-layoutHarness customize -customizeScrollTo shelf-look`
 - [customize.jpg](iphone-17/more/customize.jpg): iPhone 17, upright. `-layoutHarness customize`
+- [library-add-menu.jpg](iphone-17/more/library-add-menu.jpg): iPhone 17, upright. `-layoutHarness showcase-library -showcaseTheme night, then tap + (Add)`
+- [library-discover.jpg](iphone-17/more/library-discover.jpg): iPhone 17, upright. `-layoutHarness showcase-library -showcaseTheme night, then tap Discover`
+- [library-view-menu.jpg](iphone-17/more/library-view-menu.jpg): iPhone 17, upright. `-layoutHarness showcase-library -showcaseTheme night, then tap Shelves, arrange and view`
+- [notifications-unread.jpg](iphone-17/more/notifications-unread.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseBadges -showcaseTheme night, then tap Notifications`
+- [notifications.jpg](iphone-17/more/notifications.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night, then tap Notifications`
 - [profile-showcase.jpg](iphone-17/more/profile-showcase.jpg): iPhone 17, upright. `-layoutHarness profile`
+- [reader-contents.jpg](iphone-17/more/reader-contents.jpg): iPhone 17, upright. `-layoutHarness showcase-reader -showcaseTheme night -readerChrome 1, then tap Contents`
 - [reader-controls.jpg](iphone-17/more/reader-controls.jpg): iPhone 17, upright. `-layoutHarness showcase-reader -showcaseTheme night -readerChrome 1`
+- [reader-from-continue.jpg](iphone-17/more/reader-from-continue.jpg): iPhone 17, upright. `-layoutHarness showcase-book -showcaseTheme night, then tap Continue`
 - [reader-sepia.jpg](iphone-17/more/reader-sepia.jpg): iPhone 17, upright. `-layoutHarness showcase-reader -showcaseTheme night -showcaseReader sepia`
+- [reader-settings.jpg](iphone-17/more/reader-settings.jpg): iPhone 17, upright. `-layoutHarness showcase-reader -showcaseTheme night -readerChrome 1, then tap Themes and settings`
+- [settings-2.jpg](iphone-17/more/settings-2.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night, then tap Settings and scroll down once`
+- [settings-3.jpg](iphone-17/more/settings-3.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night, then tap Settings and scroll well down`
+- [settings.jpg](iphone-17/more/settings.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night, then tap Settings`
+- [sign-in.jpg](iphone-17/more/sign-in.jpg): iPhone 17, upright. `no flags (built app pointed at a dummy server address)`
 - [you-badges-avatar.jpg](iphone-17/more/you-badges-avatar.jpg): iPhone 17, upright. `-layoutHarness showcase-you -showcaseTheme night -showcaseBadges -showcaseAvatar`
 
 ### iphone-17/night
