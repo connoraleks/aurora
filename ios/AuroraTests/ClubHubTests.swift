@@ -39,6 +39,7 @@ final class ClubHubTests: XCTestCase {
 
         XCTAssertEqual(ClubHub.wishlists(overlaps: 3, top: "Dune", lists: 4), "3 books on 2+ lists, top: Dune")
         XCTAssertEqual(ClubHub.wishlists(overlaps: 0, top: nil, lists: 1), "1 list brought")
+        XCTAssertEqual(ClubHub.wishlists(overlaps: 0, top: nil, lists: 0), "Bring your wishlist to find shared picks")
 
         XCTAssertEqual(ClubHub.meetings(shown: 0), "Nothing scheduled")
         XCTAssertEqual(ClubHub.meetings(shown: 2), "2 coming up")

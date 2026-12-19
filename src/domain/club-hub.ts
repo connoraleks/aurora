@@ -60,6 +60,7 @@ export function wishlistStatus(overlapCount: number, topTitle: string | null, li
   if (overlapCount > 0) {
     return `${overlapCount} ${overlapCount === 1 ? "book" : "books"} on 2+ lists${topTitle ? `, top: ${topTitle}` : ""}`;
   }
+  if (lists <= 0) return "Bring your wishlist to find shared picks";
   return `${lists} ${lists === 1 ? "list" : "lists"} brought`;
 }
 

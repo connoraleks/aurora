@@ -42,6 +42,7 @@ enum ClubHub {
         if overlaps > 0 {
             return "\(overlaps) \(overlaps == 1 ? "book" : "books") on 2+ lists" + (top.map { ", top: \($0)" } ?? "")
         }
+        if lists <= 0 { return "Bring your wishlist to find shared picks" }
         return "\(lists) \(lists == 1 ? "list" : "lists") brought"
     }
 

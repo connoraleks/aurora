@@ -74,6 +74,7 @@ describe("row statuses", () => {
   it("wishlists", () => {
     expect(wishlistStatus(3, "Dune", 4)).toBe("3 books on 2+ lists, top: Dune");
     expect(wishlistStatus(0, null, 1)).toBe("1 list brought");
+    expect(wishlistStatus(0, null, 0)).toBe("Bring your wishlist to find shared picks");
   });
   it("meetings", () => {
     expect(meetingsStatus(0)).toBe("Nothing scheduled");
