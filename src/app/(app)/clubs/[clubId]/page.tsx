@@ -152,6 +152,11 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
 
       {/* Four sections in the order a club runs: the book, the meeting, what is next, the people. */}
       <div className="flex flex-col gap-10">
+      {/* On a laptop the book sits beside the meeting and the vote, so the meeting isn't two
+          screens down a single column; People runs the full width under them. The right-hand
+          stack is its own column, so a short card never leaves a gap beside the tall book
+          card. On a phone the wrapper vanishes (`contents`) and it is one column, 1 to 4. */}
+      <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-8">
       <section aria-labelledby="club-book" className="flex flex-col gap-3">
         <h2 id="club-book" className="flex items-baseline gap-2 font-display text-2xl font-semibold tracking-tight">
           <span className="text-base text-ink-faint tabular-nums">1</span>
@@ -304,6 +309,7 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
         )}
       </section>
 
+      <div className="contents lg:flex lg:flex-col lg:gap-10">
       <section aria-labelledby="club-meeting" className="flex flex-col gap-3">
         <h2 id="club-meeting" className="flex items-baseline gap-2 font-display text-2xl font-semibold tracking-tight">
           <span className="text-base text-ink-faint tabular-nums">2</span>
@@ -462,6 +468,8 @@ export default async function ClubPage({ params }: PageProps<"/clubs/[clubId]">)
           </Card>
         )}
       </section>
+      </div>
+      </div>
 
       <section aria-labelledby="club-people" className="flex flex-col gap-3">
         <h2 id="club-people" className="flex items-baseline gap-2 font-display text-2xl font-semibold tracking-tight">
