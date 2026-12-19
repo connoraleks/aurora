@@ -649,13 +649,12 @@ struct HomeView: View {
             (nameKnown
                 ? Text("\(when.greeting), ") + Text("\(shelf.firstName).").italic().fontWeight(.regular)
                 : Text("\(when.greeting)."))
-                .font(Theme.display(40))
+                // Already display-sized, so it stops growing at the largest standard size: at the
+                // accessibility sizes it ran to three lines and filled a third of the first screen.
+                .font(Theme.display(40, design: AppThemeStore.shared.headingDesign, upTo: .extraExtraExtraLarge))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 .minimumScaleFactor(0.7)
-                // Already display-sized: past this it filled a third of the first screen
-                // and pushed the book off it.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             // Today's goal only: the streak, the yearly goal and the week's pages are all on the
             // This week card just below, so they aren't repeated here.
             if let rings = shelf.stats?.rings, let today = rings.first {
