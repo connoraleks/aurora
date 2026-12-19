@@ -405,6 +405,7 @@ struct SearchView: View {
         let q = trimmed
         guard q.count >= SearchMatch.minQuery else {
             books = []
+            booksQuery = ""
             booksState = .idle
             return
         }
@@ -426,7 +427,10 @@ struct SearchView: View {
 
     private func searchBooks(_ q: String) async {
         booksState = .loading
-        if booksQuery != q { books = [] }
+        // Forget the last answer: if this search is cut short by going back to those words,
+        // they have to be looked up again (the list is empty now).
+        booksQuery = ""
+        books = []
         // The instant half (our own title index) shows first; the full answer replaces it.
         async let quick = try? api.searchBooks(q, suggest: true)
         async let full = try? api.searchBooks(q)

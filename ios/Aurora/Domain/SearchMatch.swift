@@ -38,12 +38,17 @@ enum SearchMatch {
 
     /// The best `limit` matches, best first; ties keep the order they came in.
     static func best<T>(_ items: [T], limit: Int, score: (T) -> Int) -> [T] {
-        items.enumerated()
-            .map { (offset: $0.offset, item: $0.element, s: score($0.element)) }
-            .filter { $0.s > 0 }
-            .sorted { $0.s != $1.s ? $0.s > $1.s : $0.offset < $1.offset }
-            .prefix(limit)
-            .map(\.item)
+        // In steps with the types spelled out: as one chain the compiler gives up on it.
+        typealias Scored = (offset: Int, item: T, score: Int)
+        var scored: [Scored] = []
+        for (offset, item) in items.enumerated() {
+            let points = score(item)
+            if points > 0 { scored.append((offset: offset, item: item, score: points)) }
+        }
+        scored.sort { (a: Scored, b: Scored) -> Bool in
+            a.score == b.score ? a.offset < b.offset : a.score > b.score
+        }
+        return scored.prefix(limit).map { $0.item }
     }
 
     /// Your own books that fit what you typed (title, authors, series).
