@@ -4,7 +4,17 @@ import { useActionState, useState } from "react";
 import { setGoalAction, type GoalState } from "@/app/(app)/stats/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import { GOAL_LIMITS, GOAL_UNITS, describeGoalPace, goalCount, type GoalUnit, type YearGoal } from "@/domain/stats";
+import {
+  GOAL_LIMITS,
+  GOAL_UNITS,
+  describeGoalPace,
+  goalCount,
+  goalTargetText,
+  type GoalChoice,
+  type GoalUnit,
+  type UpcomingGoal,
+  type YearGoal,
+} from "@/domain/stats";
 import { cn } from "@/lib/cn";
 
 /** A ring that fills toward the year's goal. */
@@ -64,7 +74,7 @@ export function GoalForm({
   onDone,
 }: {
   year: number;
-  current: { unit: GoalUnit; target: number } | null;
+  current: GoalChoice | null;
   onDone?: () => void;
 }) {
   const [state, action, pending] = useActionState<GoalState, FormData>(async (prev, form) => {
@@ -125,34 +135,70 @@ export function GoalForm({
   );
 }
 
-/** The year's goal with a ring and pace, or a prompt to set one. */
+const quietLink = "tap-target self-start text-sm text-ink-faint hover:text-ink";
+
+/**
+ * The year's goal with a ring and pace, or a prompt to set one. In December (`upcoming`)
+ * next year's goal can be set ahead: it is the one offered when this year has none, and a
+ * line under this year's goal otherwise.
+ */
 export function ReadingGoal({
   year,
   pace,
+  upcoming = null,
   compact = false,
 }: {
   year: number;
   pace: YearGoal | null;
+  upcoming?: UpcomingGoal | null;
   compact?: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
+  // The year whose form is open, if one is.
+  const [editing, setEditing] = useState<number | null>(null);
+  const next = upcoming?.goal ?? null;
+  const own = pace ? { unit: pace.unit, target: pace.target } : null;
 
-  if (!pace || editing) {
+  if (editing !== null) {
+    const ahead = editing === upcoming?.year;
     return (
       <div className="flex flex-col gap-3">
-        {!pace && (
-          <p className="text-sm text-ink-muted">
-            Set a goal for {year} in books, pages or hours. Friends and clubmates can cheer you on.
-          </p>
-        )}
-        <GoalForm year={year} current={pace ? { unit: pace.unit, target: pace.target } : null} onDone={() => setEditing(false)} />
-        {editing && (
-          <button
-            type="button"
-            onClick={() => setEditing(false)}
-            className="self-start text-sm text-ink-faint hover:text-ink"
-          >
-            Cancel
+        {ahead && <p className="text-sm text-ink-muted">Your {editing} goal starts January 1.</p>}
+        <GoalForm key={editing} year={editing} current={ahead ? next : own} onDone={() => setEditing(null)} />
+        <button type="button" onClick={() => setEditing(null)} className={quietLink}>
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  if (!pace && upcoming && next) {
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="font-medium text-ink">
+          {goalTargetText(next)} in {upcoming.year}
+        </p>
+        <p className="text-sm text-ink-muted">Your goal is set. It starts January 1.</p>
+        <button type="button" onClick={() => setEditing(upcoming.year)} className={quietLink}>
+          Change goal
+        </button>
+      </div>
+    );
+  }
+
+  if (!pace) {
+    // In December there is too little of this year left to plan for: offer next year's goal.
+    const goalYear = upcoming?.year ?? year;
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-ink-muted">
+          {upcoming
+            ? `Set a goal for ${goalYear} in books, pages or hours. It starts January 1, and friends and clubmates can cheer you on.`
+            : `Set a goal for ${goalYear} in books, pages or hours. Friends and clubmates can cheer you on.`}
+        </p>
+        <GoalForm key={goalYear} year={goalYear} current={null} />
+        {upcoming && !compact && (
+          <button type="button" onClick={() => setEditing(year)} className={quietLink}>
+            Set one for the rest of {year} instead
           </button>
         )}
       </div>
@@ -184,13 +230,14 @@ export function ReadingGoal({
         >
           {describeGoalPace(pace)}
         </p>
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="self-start text-sm text-ink-faint hover:text-ink"
-        >
+        <button type="button" onClick={() => setEditing(year)} className={quietLink}>
           Change goal
         </button>
+        {upcoming && (
+          <button type="button" onClick={() => setEditing(upcoming.year)} className={quietLink}>
+            {next ? `${upcoming.year} goal: ${goalTargetText(next)}. Change` : `Set your ${upcoming.year} goal`}
+          </button>
+        )}
       </div>
     </div>
   );

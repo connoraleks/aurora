@@ -30,6 +30,8 @@ export default async function StatsPage() {
     loadMonthWraps(supabase, viewer.id, timeZone).catch(() => []),
   ]);
   const { year, streaks } = stats;
+  // In December with no goal this year, the card is about next year's.
+  const goalYear = !stats.yearGoal && stats.upcomingGoal ? stats.upcomingGoal.year : year.year;
 
   if (!stats.hasActivity && stats.allTime.booksFinished === 0) {
     return (
@@ -37,10 +39,10 @@ export default async function StatsPage() {
         <PageHeader eyebrow="Stats" title="Your reading" />
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle>{year.year} reading goal</CardTitle>
+            <CardTitle>{goalYear} reading goal</CardTitle>
           </CardHeader>
           <CardBody>
-            <ReadingGoal year={year.year} pace={stats.yearGoal} />
+            <ReadingGoal year={year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
           </CardBody>
         </Card>
         <EmptyState
@@ -148,10 +150,10 @@ export default async function StatsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>{year.year} reading goal</CardTitle>
+            <CardTitle>{goalYear} reading goal</CardTitle>
           </CardHeader>
           <CardBody>
-            <ReadingGoal year={year.year} pace={stats.yearGoal} />
+            <ReadingGoal year={year.year} pace={stats.yearGoal} upcoming={stats.upcomingGoal} />
           </CardBody>
         </Card>
 
