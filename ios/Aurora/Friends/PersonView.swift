@@ -9,10 +9,8 @@ struct PersonView: View {
     var preview: PersonPage? = nil
     /// Debug layout harness only: the status, theme and showcase that go with `preview`.
     var previewSpace: ProfileSpace? = nil
-    /// Off in the account sheet, whose gear menu has Settings (profile included).
+    /// Off on the You tab, whose gear opens Settings (profile included).
     var showsEditButton = true
-    /// Off on the You tab, whose gear menu has "Share my profile" first.
-    var showsShareButton = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var page: PersonPage?
@@ -156,36 +154,18 @@ struct PersonView: View {
         .errorAlert($error)
     }
 
-    /// Bookcase sort/layout, share (your own) or report/block (someone else's).
+    /// Edit (your own page, opened from somewhere other than You) or report/block (someone
+    /// else's). Customize, sharing and the bookcase's view options sit on the page with
+    /// their names, as on the website, not here as icons.
     @ViewBuilder
     private func actions(_ page: PersonPage) -> some View {
-        if page.canSeeShelf, !page.shelf.isEmpty {
-            // The whole bookcase is arranged by its owner; one shelf on its own can be sorted.
-            BookcaseOptionsMenu(sort: $sort, layout: $layout,
-                                kind: Bookcase.offersKindFilter(page.shelf, kind: kind) ? $kind : nil,
-                                showsSort: selectedShelf != nil)
-                .columnToolbarMeasured("person-options")
-        }
         if page.isMe {
-            if preview == nil {
-                Button { customizing = true } label: {
-                    Image(systemName: "paintbrush").foregroundStyle(Theme.ink).toolbarGlyph()
-                }
-                .accessibilityLabel("Customize your page")
-                .columnToolbarMeasured("person-customize")
-            }
             if showsEditButton {
                 Button { settingsAtPrivacy = false; editingProfile = true } label: {
                     Image(systemName: "pencil").foregroundStyle(Theme.ink).toolbarGlyph()
                 }
                 .accessibilityLabel("Edit profile")
-            }
-            if showsShareButton {
-                ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                    Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.ink).toolbarGlyph()
-                }
-                .accessibilityLabel("Share my profile")
-                .columnToolbarMeasured("person-share")
+                .columnToolbarMeasured("person-edit")
             }
         } else {
             Menu {
@@ -253,11 +233,13 @@ struct PersonView: View {
                 }
                 if !page.isMe { friendActions(page) }
                 if page.isMe {
-                    // Side by side where they fit (a wide screen), one under the other on a phone.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { ownerShareButtons(page) }
-                        VStack(alignment: .leading, spacing: 10) { ownerShareButtons(page) }
-                    }
+                    // As many to a row as fit; one under the other at the largest text sizes,
+                    // where a pill can be as wide as the page.
+                    let rows = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                        : AnyLayout(FlowLayout(spacing: 10))
+                    rows { ownerButtons(page) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 ForEach(columns.leading) { panelView($0, page, firstName: firstName) }
@@ -269,22 +251,24 @@ struct PersonView: View {
         }
     }
 
-    /// Sharing your own page: its link and its library card.
-    @ViewBuilder private func ownerShareButtons(_ page: PersonPage) -> some View {
-        if !showsShareButton {
-            // The You tab keeps its toolbar to the bell, the gear and the page's own two
-            // buttons, so sharing sits on the page, as on the website's profile.
-            ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
-                shareLabel("Share my profile", "square.and.arrow.up")
+    /// Your own page's buttons, each with its name: make it yours, its library card, its link.
+    /// Customize and the library card share the first row on a phone; the longer one wraps.
+    @ViewBuilder private func ownerButtons(_ page: PersonPage) -> some View {
+        if preview == nil {
+            Button { customizing = true } label: {
+                shareLabel("Customize", "paintbrush")
             }
             .buttonStyle(.pillSecondary)
-        }
-        if preview == nil {
+            .accessibilityLabel("Customize your page")
             Button { showsLibraryCard = true } label: {
                 shareLabel("Library card", "person.text.rectangle")
             }
             .buttonStyle(.pillSecondary)
         }
+        ShareLink(item: AppConfig.webURL.appending(path: "people/\(page.person.username)")) {
+            shareLabel("Share my profile", "square.and.arrow.up")
+        }
+        .buttonStyle(.pillSecondary)
     }
 
     /// A share pill's label with its icon in a box of one size, so two pills with different
@@ -446,9 +430,16 @@ struct PersonView: View {
                 PageSectionTitle(text: page.isMe ? "Your bookcase" : "\(first)'s bookcase", theme: space.theme)
             } trailing: {
                 if page.canSeeShelf, !page.shelf.isEmpty {
-                    Text("\(Bookcase.countLabel(page.shelf.count)), \(page.shelf.filter { $0.status == "finished" }.count) read")
-                        .font(.footnote).foregroundStyle(Theme.inkFaint)
+                    // Covers or a list, books or comics; one shelf on its own can also be
+                    // sorted (the whole bookcase is arranged by its owner).
+                    BookcaseOptionsMenu(sort: $sort, layout: $layout,
+                                        kind: Bookcase.offersKindFilter(page.shelf, kind: kind) ? $kind : nil,
+                                        showsSort: selectedShelf != nil, asPill: true)
                 }
+            }
+            if page.canSeeShelf, !page.shelf.isEmpty {
+                Text("\(Bookcase.countLabel(page.shelf.count)), \(page.shelf.filter { $0.status == "finished" }.count) read")
+                    .font(.footnote).foregroundStyle(Theme.inkFaint)
             }
             if page.isMe {
                 // Same note as the website, whose "Change who can see it" opens privacy settings.

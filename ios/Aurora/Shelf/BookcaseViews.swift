@@ -852,8 +852,12 @@ struct BookcaseOptionsMenu: View {
     var showsSort = true
     /// The Library's Shelves section, first in the menu.
     var shelfActions: ShelfMenuActions? = nil
+    /// A small pill that says what it opens, for a place on the page (a profile's bookcase)
+    /// instead of an icon in the toolbar.
+    var asPill = false
 
     private var narrowed: Bool { status?.wrappedValue != nil || kind?.wrappedValue != nil || tag?.wrappedValue != nil }
+    private var title: String { shelfActions.map { !$0.isEmpty } == true ? "Shelves, sort and view" : showsSort ? "Sort and view" : "View" }
 
     var body: some View {
         Menu {
@@ -884,11 +888,19 @@ struct BookcaseOptionsMenu: View {
                 }
             }
         } label: {
-            Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                .foregroundStyle(Theme.ink)
-                .toolbarGlyph()
+            if asPill {
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3").accessibilityHidden(true)
+                    Text(title)
+                }
+                .modifier(SmallPillLook(selected: narrowed))
+            } else {
+                Image(systemName: narrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .foregroundStyle(Theme.ink)
+                    .toolbarGlyph()
+            }
         }
-        .accessibilityLabel(shelfActions.map { !$0.isEmpty } == true ? "Shelves, sort and view" : showsSort ? "Sort and view" : "View")
+        .accessibilityLabel(title)
     }
 }
 
@@ -933,18 +945,17 @@ struct LibraryOptionsMenu: View {
     var body: some View {
         Menu {
             ShelvesMenuSection(actions: shelfActions)
-            Section("Arrange by") {
+            Section {
+                // Submenus (each row shows its current choice), so the menu stays short
+                // enough for a folded Duo: with the six ways to arrange listed here, the
+                // last rows sat below the screen.
                 Picker("Arrange by", selection: by) {
                     ForEach(ArrangeBy.allCases) { Text($0.label).tag($0) }
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
-            Section {
+                .pickerStyle(.menu)
                 Toggle(isOn: $arrangement.stackSeries) {
                     Label("Stack series", systemImage: "square.stack")
                 }
-                // Submenus, so the menu stays short enough for a folded Duo.
                 if !arrangement.by.orders.isEmpty {
                     Picker("Order inside", selection: $arrangement.order) {
                         ForEach(arrangement.by.orders) { Text($0.label).tag($0) }
