@@ -408,6 +408,8 @@ enum ShowcaseFixtures {
     static func rpc(_ name: String, params: [String: Any]) -> Any? {
         switch name {
         case "my_blocks": return [Any]()
+        // Adding a book from Search: the id the database would give it.
+        case "upsert_book": return UUID().uuidString
         case "reader_goal":
             // The year's goal with its progress, in the unit `-showcaseGoal` picks.
             let g = yearGoal
