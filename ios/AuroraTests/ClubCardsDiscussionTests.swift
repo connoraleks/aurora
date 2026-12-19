@@ -155,6 +155,19 @@ final class ClubCardsDiscussionTests: XCTestCase {
 
     // MARK: Two-column Home
 
+    /// Same cases as "moderation" in src/domain/domain.test.ts.
+    func testWordFilterLeavesTitlesAndAuthorsAlone() {
+        XCTAssertEqual(DiscussionCopy.display("What the shit", filter: true), "What the s•••")
+        XCTAssertEqual(DiscussionCopy.display("Scunthorpe and Dickens", filter: true), "Scunthorpe and Dickens")
+        XCTAssertEqual(
+            DiscussionCopy.display("Moby-Dick by Melville, then Philip K. Dick", filter: true),
+            "Moby-Dick by Melville, then Philip K. Dick"
+        )
+        XCTAssertEqual(DiscussionCopy.display("The Gentleman Bastard books", filter: true), "The Gentleman Bastard books")
+        XCTAssertEqual(DiscussionCopy.display("don't be a dick, you bastard", filter: true), "don't be a d•••, you b••••••")
+        XCTAssertEqual(DiscussionCopy.display("shit", filter: false), "shit")
+    }
+
     func testHomeGoesTwoColumnsOnAnUnfoldedDuo() {
         XCTAssertFalse(HomeLayout.twoColumns(width: 390)) // iPhone
         XCTAssertFalse(HomeLayout.twoColumns(width: 466)) // Duo folded
