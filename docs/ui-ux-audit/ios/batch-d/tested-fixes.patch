@@ -1,0 +1,34 @@
+diff --git a/ios/Aurora/Design/FoldedPanel.swift b/ios/Aurora/Design/FoldedPanel.swift
+index 18ef311..0faf483 100644
+--- a/ios/Aurora/Design/FoldedPanel.swift
++++ b/ios/Aurora/Design/FoldedPanel.swift
+@@ -31,7 +31,6 @@ struct FoldedPanel<Content: View>: View {
+                 }
+                 .scrollDisabled(true)
+                 .scrollIndicators(.hidden)
+-                .padding(.horizontal, -12)
+                 .frame(height: folds || fullHeight == 0 ? height : fullHeight)
+                 .mask {
+                     // The last rows fade out, so the cut reads as "more below".
+@@ -41,6 +40,8 @@ struct FoldedPanel<Content: View>: View {
+                         .init(color: folds ? .clear : .black, location: 1),
+                     ], startPoint: .top, endPoint: .bottom)
+                 }
++                // After the mask: a mask is only as wide as what it's put on.
++                .padding(.horizontal, -12)
+                 if folds {
+                     Button(label) { withAnimation { isOpen = true } }
+                         .buttonStyle(.smallPill)
+diff --git a/ios/Aurora/Friends/ProfileSpaceViews.swift b/ios/Aurora/Friends/ProfileSpaceViews.swift
+index 2814624..e88ee0c 100644
+--- a/ios/Aurora/Friends/ProfileSpaceViews.swift
++++ b/ios/Aurora/Friends/ProfileSpaceViews.swift
+@@ -858,6 +858,8 @@ struct CustomizePageSheet: View {
+     }
+ 
+     private func load() async {
++        // The list's task runs again each time you come Back from a step; a reload would drop unsaved changes.
++        guard !loaded else { return }
+         if let preview {
+             settings = preview.settings
+             original = preview.settings
