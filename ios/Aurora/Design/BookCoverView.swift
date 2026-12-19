@@ -74,16 +74,30 @@ struct BookCoverView: View {
 }
 
 /// Cover art filling its frame. A wide image is usually a wraparound scan (back, spine and
-/// front in one), so it shows the right-hand side: the front cover.
+/// front in one), so it shows the right-hand side: the front cover. A square one is usually
+/// audiobook art, whose title runs edge to edge: it's shown whole, on a blurred copy of itself.
 struct CoverFill: View {
     let image: UIImage
 
+    /// Audiobook art and the like: about as wide as tall.
+    static func isSquare(_ size: CGSize) -> Bool {
+        guard size.height > 0 else { return false }
+        return (0.9...1.12).contains(size.width / size.height)
+    }
+
     var body: some View {
-        let wide = image.size.width > image.size.height
-        Color.clear.overlay(alignment: wide ? .trailing : .center) {
-            Image(uiImage: image).resizable().scaledToFill()
+        if Self.isSquare(image.size) {
+            Color.clear
+                .overlay { Image(uiImage: image).resizable().scaledToFill().blur(radius: 14).opacity(0.75) }
+                .overlay { Image(uiImage: image).resizable().scaledToFit() }
+                .clipped()
+        } else {
+            let wide = image.size.width > image.size.height
+            Color.clear.overlay(alignment: wide ? .trailing : .center) {
+                Image(uiImage: image).resizable().scaledToFill()
+            }
+            .clipped()
         }
-        .clipped()
     }
 }
 
