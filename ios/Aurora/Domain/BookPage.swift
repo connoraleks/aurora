@@ -20,6 +20,9 @@ struct BookDetails: Decodable, Equatable {
     let publishedYear: Int?
     let pageCount: Int?
     let audioSeconds: Int?
+    /// "41 chapters": credits and part headings left out (chapterCount in src/domain/chapters.ts).
+    /// Missing from older website versions.
+    var chapterCount: Int?
 
     var sourceLabel: String? {
         switch descriptionSource {

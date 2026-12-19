@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   audioFromPercent,
   chapterAt,
+  chapterCount,
   chapterKey,
   describeInMyFormat,
   mergeChapters,
@@ -241,7 +242,18 @@ describe("Audible metadata", async () => {
           { asin: "bad", title: "Nope" },
         ],
       }),
-    ).toEqual([{ asin: "B08G9PRS1K", title: "Project Hail Mary", authors: ["Andy Weir"], narrators: ["Ray Porter"], runtimeSeconds: 58200 }]);
+    ).toEqual([
+      {
+        asin: "B08G9PRS1K",
+        title: "Project Hail Mary",
+        authors: ["Andy Weir"],
+        narrators: ["Ray Porter"],
+        runtimeSeconds: 58200,
+        subtitle: null,
+        language: null,
+        formatType: null,
+      },
+    ]);
     expect(parseAudibleCatalog("garbage")).toEqual([]);
   });
   it("parses Audnexus chapters", () => {
@@ -267,5 +279,44 @@ describe("long chapter lines", () => {
     const result = parseChapterLines("audio", line);
     expect("chapters" in result && result.chapters[0].title).toHaveLength(200);
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe("chapterCount", () => {
+  it("counts Yumi's 41 numbered chapters, not its 77 audiobook entries", () => {
+    const titles = [
+      "Opening Credits", "Dedication", "Part 1", "Chapter 01", "Chapter 02", "Illustration Description", "Chapter 03",
+      ...Array.from({ length: 20 }, (_, i) => `Chapter ${String(i + 4).padStart(2, "0")}`),
+      "Part 2", "Illustration Description", "Chapter 24", "Illustration Description", "Chapter 24 continued",
+      ...Array.from({ length: 17 }, (_, i) => `Chapter ${i + 25}`),
+      "Chapter 41 continued", "Epilogue", "Another Epilogue", "Postscript", "Acknowledgments", "About the Author",
+      "About the Narrators and Producer", "Closing Credits",
+    ];
+    expect(chapterCount(titles)).toBe(41);
+  });
+
+  it("counts named chapters when few are numbered", () => {
+    expect(chapterCount(["Prologue", "The Boy Who Lived", "The Vanishing Glass", "Chapter 3", "Epilogue"])).toBe(5);
+  });
+
+  it("counts a book's parts when it has nothing else", () => {
+    expect(chapterCount(["Opening Credits", "Part One", "Part Two", "Part Three", "End Credits"])).toBe(3);
+  });
+
+  it("keeps named parts that are headings out of a numbered list", () => {
+    expect(chapterCount(["Book One: The Gathering", "1", "2", "3", "Book Two: The Storm", "4", "5"])).toBe(5);
+  });
+
+  it("keeps chapters that only start like a heading", () => {
+    expect(chapterCount(["The Book of Shadows", "Book of Days", "Act of War"])).toBe(3);
+  });
+
+  it("counts the parts of a dramatization, not its preview", () => {
+    const parts = Array.from({ length: 9 }, (_, i) => `Part ${i + 1}`);
+    expect(chapterCount(["Opening Credits", ...parts, "End Credits", "Preview"])).toBe(9);
+  });
+
+  it("is null for an empty list", () => {
+    expect(chapterCount([])).toBeNull();
   });
 });

@@ -182,4 +182,35 @@ enum Chapters {
         case .left(let s): return percent(in: chapter, fraction: Double(length - s) / Double(length))
         }
     }
+
+    // MARK: - Chapter count
+
+    /// Entries in a chapter list that aren't chapters: credits, part headings, picture
+    /// descriptions, notes about the book. Same pattern as the website's NOT_A_CHAPTER.
+    private static let notAChapter = try! NSRegularExpression(pattern:
+        #"^(?:(?:opening|closing|end|beginning)\s+credits?|credits|dedication|epigraph|copyright|title\s+page|(?:table\s+of\s+)?contents|cover|also\s+by\b.*|praise\s+for\b.*|(?:a\s+)?preview\b.*|sneak\s+peek\b.*|acknowledge?ments?|about\s+the\s+(?:authors?|narrators?|illustrators?|translators?)\b.*|illustration(?:\s+description)?s?|.*\bcontinued|(?:part|book|section|act|volume)\s+(?:\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|the\s+(?:first|second|third|fourth|fifth|last|final))(?:\s*[:.\-–—].*)?)$"#)
+    private static let backMatter = try! NSRegularExpression(pattern: #"^(?:.*credits?|dedication|acknowledge?ments?|about the\b.*|(?:a )?preview\b.*|sneak peek\b.*)$"#)
+
+    private static func plain(_ title: String) -> String {
+        let folded = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US")).lowercased()
+        let kept = String(folded.map { c -> Character in
+            c.isLetter || c.isNumber || " :.-–—".contains(c) ? c : " "
+        })
+        return kept.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    private static func matches(_ regex: NSRegularExpression, _ text: String) -> Bool {
+        regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    /// How many chapters to say a book has ("41 chapters"): credits, part headings,
+    /// "Illustration Description" and "… continued" don't count; when most of the rest are
+    /// numbered, the distinct numbers. Mirrors chapterCount in src/domain/chapters.ts.
+    static func count(_ titles: [String]) -> Int? {
+        let content = titles.filter { !matches(notAChapter, plain($0)) }
+        let counted = content.isEmpty ? titles.filter { !matches(backMatter, plain($0)) } : content
+        guard !counted.isEmpty else { return nil }
+        let numbers = Set(counted.map(key).filter { $0.hasPrefix("ch:") })
+        return numbers.count * 2 >= counted.count ? numbers.count : counted.count
+    }
 }
