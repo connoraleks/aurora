@@ -135,6 +135,8 @@
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Book Worms saves the pictures you make, like your library card, to your photo library.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>OpenDyslexic-Regular.otf</string>
