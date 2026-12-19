@@ -36,7 +36,7 @@ export default async function StatsPage() {
   if (!stats.hasActivity && stats.allTime.booksFinished === 0) {
     return (
       <>
-        <PageHeader eyebrow="Stats" title="Your reading" />
+        <PageHeader back={{ href: "/home", label: "Home" }} title="Your reading" />
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>{goalYear} reading goal</CardTitle>
@@ -72,7 +72,7 @@ export default async function StatsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Stats" title="Your reading" description={streakText(streaks.current, streaks.atRisk, stats.lastSevenDays)} />
+      <PageHeader back={{ href: "/home", label: "Home" }} title="Your reading" description={streakText(streaks.current, streaks.atRisk, stats.lastSevenDays)} />
 
       <div className="flex flex-col gap-6">
         <Card>

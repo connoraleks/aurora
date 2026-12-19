@@ -14,7 +14,7 @@ export default async function TunePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Discover"
+        back={{ href: "/shelf/discover", label: "Discover" }}
         title="Tune your picks"
         description="Thirty seconds, all optional. Your answers only shape your own suggestions and nobody else sees them."
       />

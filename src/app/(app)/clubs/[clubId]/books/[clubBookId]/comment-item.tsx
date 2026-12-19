@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ReportButton } from "@/components/report-button";
+import { ReportForm } from "@/components/report-button";
+import { MoreMenu, MoreMenuDivider, MoreMenuItem, MoreMenuSubmit } from "@/components/ui/more-menu";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -29,16 +30,15 @@ export interface CommentContext {
 
 const timeFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-function ModerateButton({ ctx, commentId, op, label }: { ctx: CommentContext; commentId: string; op: string; label: string }) {
+/** A row of the comment's three-dot menu that deletes, hides or brings back the comment. */
+function ModerateItem({ ctx, commentId, op, label, danger = false }: { ctx: CommentContext; commentId: string; op: string; label: string; danger?: boolean }) {
   return (
     <form action={moderateCommentAction}>
       <input type="hidden" name="clubId" value={ctx.clubId} />
       <input type="hidden" name="clubBookId" value={ctx.clubBookId} />
       <input type="hidden" name="commentId" value={commentId} />
       <input type="hidden" name="op" value={op} />
-      <Button type="submit" size="sm" variant="ghost">
-        {label}
-      </Button>
+      <MoreMenuSubmit danger={danger}>{label}</MoreMenuSubmit>
     </form>
   );
 }
@@ -106,7 +106,7 @@ export function CommentItem({
   canReply: boolean;
   note?: string;
 }) {
-  const [mode, setMode] = useState<"view" | "reply" | "edit">("view");
+  const [mode, setMode] = useState<"view" | "reply" | "edit" | "report">("view");
   const [reacting, setReacting] = useState(false);
   const mine = comment.author_id === ctx.viewerId;
   const isNew = isNewComment(comment, ctx.news, ctx.viewerId);
@@ -152,7 +152,9 @@ export function CommentItem({
           </div>
         )}
         {mode === "view" && (
-          <div className="-ml-3 flex flex-wrap">
+          // The everyday two, then a three-dot menu for the rest (as in the iPhone app):
+          // Delete no longer sits a thumb's width from Reply.
+          <div className="-ml-3 flex flex-wrap items-center">
             {!reacting && tallies.some((t) => t.count === 0) && (
               <Button size="sm" variant="ghost" onClick={() => setReacting(true)}>
                 React
@@ -163,20 +165,26 @@ export function CommentItem({
                 Reply
               </Button>
             )}
-            {mine && (
-              <>
-                <Button size="sm" variant="ghost" onClick={() => setMode("edit")}>
-                  Edit
-                </Button>
-                <ModerateButton ctx={ctx} commentId={comment.id} op="delete" label="Delete" />
-              </>
-            )}
-            {ctx.isAdmin && !mine && (
-              <ModerateButton ctx={ctx} commentId={comment.id} op={comment.hidden_at ? "unhide" : "hide"} label={comment.hidden_at ? "Unhide" : "Hide"} />
-            )}
-            {!mine && <ReportButton subjectType="comment" subjectId={comment.id} />}
+            <MoreMenu label={`More for ${mine ? "your" : `${name}'s`} comment`} align="left">
+              {mine && (
+                <>
+                  <MoreMenuItem onSelect={() => setMode("edit")}>Edit</MoreMenuItem>
+                  <MoreMenuDivider />
+                  <ModerateItem ctx={ctx} commentId={comment.id} op="delete" label="Delete" danger />
+                </>
+              )}
+              {ctx.isAdmin && !mine && (
+                <ModerateItem ctx={ctx} commentId={comment.id} op={comment.hidden_at ? "unhide" : "hide"} label={comment.hidden_at ? "Unhide" : "Hide from the club"} />
+              )}
+              {!mine && (
+                <MoreMenuItem danger onSelect={() => setMode("report")}>
+                  Report
+                </MoreMenuItem>
+              )}
+            </MoreMenu>
           </div>
         )}
+        {mode === "report" && <ReportForm subjectType="comment" subjectId={comment.id} onCancel={() => setMode("view")} />}
         {mode === "reply" && (
           <Composer
             clubId={ctx.clubId}

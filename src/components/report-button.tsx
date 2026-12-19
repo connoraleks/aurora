@@ -16,27 +16,16 @@ const REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-/** Report a comment, person, meeting, club, quote or guestbook note. Comment and meeting reports go to the club's admins. */
-export function ReportButton({
-  subjectType,
-  subjectId,
-  label = "Report",
-}: {
-  subjectType: "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note";
-  subjectId: string;
-  label?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState<ReportState, FormData>(reportAction, {});
+type Subject = "user" | "comment" | "club" | "meeting" | "quote" | "guestbook" | "friend_note";
 
-  if (state.done) return <span className="px-3 py-1.5 text-xs text-ink-faint">Reported. Thanks.</span>;
-  if (!open) {
-    return (
-      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-        {label}
-      </Button>
-    );
-  }
+/**
+ * The report form by itself, for a "Report" row in a three-dot menu: the menu row opens it
+ * where there is room, and `onCancel` puts it away. Comment and meeting reports go to the
+ * club's admins.
+ */
+export function ReportForm({ subjectType, subjectId, onCancel }: { subjectType: Subject; subjectId: string; onCancel: () => void }) {
+  const [state, action, pending] = useActionState<ReportState, FormData>(reportAction, {});
+  if (state.done) return <span className="py-1.5 text-xs text-ink-faint">Reported. Thanks.</span>;
   return (
     <form action={action} className="mt-2 flex w-full max-w-md flex-col gap-2 glass rounded-xl p-3">
       <input type="hidden" name="subjectType" value={subjectType} />
@@ -56,10 +45,31 @@ export function ReportButton({
         <Button type="submit" size="sm" variant="danger" disabled={pending}>
           {pending ? "Sending…" : "Send report"}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
     </form>
   );
+}
+
+/** Report a comment, person, meeting, club, quote or guestbook note, as a button that opens the form in place. */
+export function ReportButton({
+  subjectType,
+  subjectId,
+  label = "Report",
+}: {
+  subjectType: Subject;
+  subjectId: string;
+  label?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+        {label}
+      </Button>
+    );
+  }
+  return <ReportForm subjectType={subjectType} subjectId={subjectId} onCancel={() => setOpen(false)} />;
 }

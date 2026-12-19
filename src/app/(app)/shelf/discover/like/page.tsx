@@ -58,7 +58,7 @@ export default async function MoreLikePage({ searchParams }: PageProps<"/shelf/d
     <>
       <LibraryTabs active="discover" />
       <PageHeader
-        eyebrow="Discover"
+        back={{ href: "/shelf/discover", label: "Discover" }}
         title={title ? `More like ${title}` : "More like this"}
         description="Books about the same things, then more by the same author."
         actions={

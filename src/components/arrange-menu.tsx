@@ -13,11 +13,10 @@ import {
   serializeArrangement,
   type LibraryArrangement,
 } from "@/domain/arrangement";
+import { menuHeading, menuItem } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
 
-export const menuHeading = "px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-ink-faint";
-export const menuItem =
-  "flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:-outline-offset-2 sm:min-h-9";
+export { menuHeading, menuItem };
 
 /**
  * "Arrange" in your Library: which shelves the bookcase is cut into, whether each series
@@ -54,13 +53,18 @@ export function ArrangeMenu({ arrangement }: { arrangement: LibraryArrangement }
       align="left"
       closeOnSubmit={false}
       panelClassName="w-[280px]"
+      ariaLabel={`Arrange by ${ARRANGE_LABELS[shown.by].toLowerCase()}${shown.stackSeries ? ", series stacked" : ""}`}
       buttonClassName={cn(
         "glass inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm font-medium text-ink transition-colors hover:border-line-strong",
         pending && "opacity-70",
       )}
       label={
         <>
-          <span className="text-ink-faint">Arrange</span>
+          {/* On a phone an icon stands for the word, so the tools fit one row. */}
+          <svg aria-hidden viewBox="0 0 20 20" className="size-4 text-ink-faint min-[520px]:hidden" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 4v12m0 0-3-3m3 3 3-3M14 16V4m0 0-3 3m3-3 3 3" />
+          </svg>
+          <span className="hidden text-ink-faint min-[520px]:inline">Arrange</span>
           {ARRANGE_LABELS[shown.by]}
           {shown.stackSeries && <span className="text-ink-faint">· stacked</span>}
           <Chevron />

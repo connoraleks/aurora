@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Card, CardBody } from "@/components/ui/card";
@@ -10,6 +9,7 @@ import { listCoverOptions, type CoverBook } from "@/lib/covers";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { chooseClubCoverAction, chooseCoverAction } from "../../cover-actions";
 import { UploadCover } from "./upload-cover";
+import { BackLink } from "@/components/ui/back-link";
 
 export const metadata: Metadata = { title: "Choose cover art" };
 
@@ -64,12 +64,7 @@ export default async function ChooseCoverPage({ params, searchParams }: PageProp
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link
-          href={forClub ? `/clubs/${forClub.club_id}/books/${forClub.id}` : `/books/${book.id}`}
-          className="tap-target text-sm text-ink-muted hover:text-ink"
-        >
-          ← {forClub ? forClub.club.name : book.title}
-        </Link>
+        <BackLink href={forClub ? `/clubs/${forClub.club_id}/books/${forClub.id}` : `/books/${book.id}`} label={forClub ? forClub.club.name : book.title} />
         <h1 className="font-display text-3xl font-semibold tracking-tight">
           {forClub ? "Choose the club's cover art" : "Choose cover art"}
         </h1>

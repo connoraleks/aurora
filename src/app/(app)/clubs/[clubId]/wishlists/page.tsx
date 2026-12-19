@@ -44,7 +44,7 @@ export default async function WishlistsPage({ params }: PageProps<"/clubs/[clubI
   return (
     <>
       <PageHeader
-        eyebrow={club.name}
+        back={{ href: `/clubs/${club.id}`, label: club.name }}
         title="Wishlist overlap"
         description="Everyone who's interested brings a wishlist. Books that show up on more than one rise to the top."
       />

@@ -18,6 +18,7 @@ export default async function ArrangeHomePage() {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6">
       <PageHeader
+        back={{ href: "/home", label: "Home" }}
         title="Arrange Home"
         description="Put Home's cards in your order and switch off the ones you don't use. It's the same on the website and the iPhone app."
       />

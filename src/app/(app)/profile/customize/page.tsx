@@ -13,6 +13,7 @@ export default async function CustomizePage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader
+        back={{ href: `/people/${me.username}`, label: "Your profile" }}
         title="Customize your page"
         description="Make your profile yours: a status line, a bookplate, a theme, your Top 8 and favorites, a featured review and shelf, all in the order you choose."
       />

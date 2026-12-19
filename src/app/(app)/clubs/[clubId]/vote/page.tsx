@@ -73,7 +73,7 @@ export default async function VotePage({ params }: PageProps<"/clubs/[clubId]/vo
 
   return (
     <>
-      <PageHeader eyebrow={club.name} title="Pick the next book" description="Nominate, rank, and let the count decide." />
+      <PageHeader back={{ href: `/clubs/${club.id}`, label: club.name }} title="Pick the next book" description="Nominate, rank, and let the count decide." />
       <div className="flex flex-col gap-6">
         {!openDetail ? (
           <Card>
