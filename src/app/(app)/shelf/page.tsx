@@ -84,7 +84,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   const addButton = <ButtonLink href="/search?type=books">Add a book</ButtonLink>;
   const importButton = (
     <ButtonLink href="/shelf/import" variant="secondary">
-      Import from Goodreads
+      Import your books
     </ButtonLink>
   );
 
@@ -94,7 +94,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <LibraryTabs active="books" flush />
         <div className="flex gap-2">
-          {/* Importing from Goodreads is a one-time job: it's on an empty Library, in Settings, and Search finds it. */}
+          {/* Importing (Goodreads, StoryGraph, Hardcover, Audible) is a one-time job: it's on an empty Library, in Settings, and Search finds it. */}
           <ButtonLink href="/search?type=books" size="sm">
             Add a book
           </ButtonLink>
@@ -133,8 +133,9 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
             </div>
           }
         >
-          Add what you&apos;re reading now, or bring everything you&apos;ve read from Goodreads, StoryGraph, Hardcover or Audible. Kindle and library books
-          all count; you just log progress by hand.
+          {/* Same words as the iPhone's empty Library (ShelfView emptyState), which adds a line on files it can open. */}
+          Add what you&apos;re reading now, or bring in your history from Goodreads, StoryGraph, Hardcover or Audible. Kindle, library and paper books
+          all count too; you log progress by hand.
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-8">

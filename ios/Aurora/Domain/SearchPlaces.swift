@@ -30,7 +30,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
     /// Other words people might type for it.
     var keywords: String {
         switch self {
-        case .importBooks: "import goodreads storygraph hardcover csv"
+        case .importBooks: "import goodreads storygraph hardcover audible csv"
         case .settings: "account profile photo password theme"
         case .discover: "suggestions recommendations"
         case .notifications: "alerts"
