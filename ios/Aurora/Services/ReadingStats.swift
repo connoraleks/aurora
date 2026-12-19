@@ -149,6 +149,8 @@ struct ReadingStats: Codable {
     let dailyGoal: Int?
     /// Reading days a week that close the week ring (older servers send none: five).
     var weekDaysGoal: Int?
+    /// The past week, read, fixed or missed, and how many fixes are left (older servers send none).
+    var streakFix: StreakFix.Week?
 
     /// This year's goal, whatever it counts.
     var currentGoal: GoalPace? { yearGoal ?? goal }

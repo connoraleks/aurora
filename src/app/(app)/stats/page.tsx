@@ -9,6 +9,8 @@ import { DailyRings } from "@/components/daily-rings";
 import { DailyGoalForm } from "@/components/daily-goal-form";
 import { SharePictureButton } from "@/components/share-picture";
 import { MonthWrapPicker } from "@/components/month-wrap-picker";
+import { StreakFixer } from "@/components/streak-fixer";
+import { showsStreakFix } from "@/domain/streak-fix";
 import { shareCardFileName } from "@/domain/share-card";
 import { formatCount, formatHours } from "@/domain/stats";
 import { loadMonthWraps } from "@/lib/share-cards";
@@ -110,6 +112,17 @@ export default async function StatsPage() {
           />
           <StatTile label={`Listened in ${year.year}`} value={formatHours(year.seconds)} />
         </section>
+
+        {showsStreakFix(stats.streakFix, stats.hasActivity) && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Missed a day?</CardTitle>
+            </CardHeader>
+            <CardBody>
+              <StreakFixer fix={stats.streakFix} />
+            </CardBody>
+          </Card>
+        )}
 
         {shareYears.length + wraps.length + (streaks.current > 0 ? 1 : 0) > 0 && (
           <Card>

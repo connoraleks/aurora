@@ -111,6 +111,8 @@ struct BookPageHero: View {
     /// Your own tags on your copy, as small ribbons under the facts; one opens the Library on it.
     var tags: [String] = []
     var onTag: (String) -> Void = { _ in }
+    /// Your copy is private: a quiet line says only you see it.
+    var isPrivate = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// At accessibility sizes the cover goes above the text, which then gets the full width
@@ -134,6 +136,12 @@ struct BookPageHero: View {
                 }
                 if let meta {
                     Text(meta).font(.footnote).foregroundStyle(Theme.inkFaint)
+                }
+                if isPrivate {
+                    Label("Private: only you see this book", systemImage: "lock")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Theme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 BookTagRibbons(tags: tags, open: onTag)
                 signals

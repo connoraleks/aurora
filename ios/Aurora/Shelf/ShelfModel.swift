@@ -26,6 +26,8 @@ final class ShelfModel {
     private(set) var collections: [ShelfCollection] = []
     /// Your own tags on your copies ("comfort read"), and every tag you use. Only you see them.
     private(set) var tags = BookTags.Index.empty
+    /// Your copies only you see (none before the private-books migration is live).
+    private(set) var privateCopies: Set<UUID> = []
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var loadedAt: Date?
@@ -77,6 +79,7 @@ final class ShelfModel {
         async let read = api.readOrder()
         async let stacks = api.stacks()
         async let tags = api.myBookTags()
+        async let privateCopies = api.privateCopies()
 
         let loaded: (entries: [ShelfEntry], me: ProfileSummary?)?
         var failure: String?
@@ -92,6 +95,7 @@ final class ShelfModel {
         let freshRead = try? await read
         let freshStacks = try? await stacks
         let freshTags = try? await tags
+        let freshPrivate = try? await privateCopies
         // A newer load, or a change shown ahead of its save, is in charge now.
         guard generation == loadGeneration else {
             lateStats.cancel()
@@ -118,6 +122,7 @@ final class ShelfModel {
             stackOrder = freshStacks.positions
         }
         self.tags = freshTags ?? self.tags
+        self.privateCopies = freshPrivate ?? self.privateCopies
         isLoading = false
         version += 1
         Perf.mark("shelf.rows")
@@ -163,6 +168,7 @@ final class ShelfModel {
         var stackOf: [UUID: UUID]?
         var stackOrder: [UUID: Int]?
         var tags: [UUID: [String]]?
+        var privateCopies: [UUID]?
     }
 
     nonisolated private static let snapshotDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -190,11 +196,12 @@ final class ShelfModel {
         stackOf = snapshot.stackOf ?? [:]
         stackOrder = snapshot.stackOrder ?? [:]
         tags = BookTags.Index(byEntry: snapshot.tags ?? [:])
+        privateCopies = Set(snapshot.privateCopies ?? [])
     }
 
     private func saveSnapshot() {
         guard let url = snapshotURL else { return }
-        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, readOrder: readOrder, stackNames: stackNames, stackOf: stackOf, stackOrder: stackOrder, tags: tags.byEntry)
+        let snapshot = Snapshot(entries: entries, stats: stats, firstName: firstName, username: username, displayName: displayName, avatarUrl: avatarUrl, libraryOrder: libraryOrder, readOrder: readOrder, stackNames: stackNames, stackOf: stackOf, stackOrder: stackOrder, tags: tags.byEntry, privateCopies: Array(privateCopies))
         Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(snapshot) else { return }
             try? FileManager.default.createDirectory(at: Self.snapshotDirectory, withIntermediateDirectories: true)
@@ -329,6 +336,19 @@ final class ShelfModel {
     func setTags(_ tags: [String], on entryId: UUID) {
         self.tags = self.tags.setting(tags, on: entryId)
         saveSnapshot()
+    }
+
+    /// Shows a copy as private (or shared) at once; the caller saves the change.
+    func setPrivate(_ on: Bool, entryId: UUID) {
+        if on { privateCopies.insert(entryId) } else { privateCopies.remove(entryId) }
+        saveSnapshot()
+    }
+
+    func reloadPrivate() async {
+        if let fresh = try? await api.privateCopies() {
+            privateCopies = fresh
+            saveSnapshot()
+        }
     }
 
     func reloadTags() async {
