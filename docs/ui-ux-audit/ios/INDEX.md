@@ -39,6 +39,59 @@ Book covers are the app's own generated ones: the sample data has no cover art u
 - [stats.jpg](duo-folded/night/stats.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-stats -showcaseTheme night`
 - [you.jpg](duo-folded/night/you.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-you -showcaseTheme night`
 
+### duo-folded/paper
+
+- [book.jpg](duo-folded/paper/book.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-book -showcaseTheme paper`
+- [club.jpg](duo-folded/paper/club.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-club -showcaseTheme paper`
+- [discussion.jpg](duo-folded/paper/discussion.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-discussion -showcaseTheme paper`
+- [home.jpg](duo-folded/paper/home.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseTheme paper`
+- [library.jpg](duo-folded/paper/library.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-library -showcaseTheme paper`
+- [social.jpg](duo-folded/paper/social.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-social -showcaseTheme paper`
+- [stats.jpg](duo-folded/paper/stats.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-stats -showcaseTheme paper`
+- [you.jpg](duo-folded/paper/you.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-you -showcaseTheme paper`
+
+### duo-folded/states
+
+- [book-longtitle.jpg](duo-folded/states/book-longtitle.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-book -showcaseTheme night -showcaseHome longtitle`
+- [home-covers.jpg](duo-folded/states/home-covers.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseTheme night -showcaseCovers`
+- [home-longtitle.jpg](duo-folded/states/home-longtitle.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseTheme night -showcaseHome longtitle`
+- [home-update-notice.jpg](duo-folded/states/home-update-notice.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-home -showcaseTheme night -showcaseUpdate appstore`
+- [library-covers.jpg](duo-folded/states/library-covers.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-library -showcaseTheme night -showcaseCovers`
+- [social-noclubs.jpg](duo-folded/states/social-noclubs.jpg): iPhone Duo, folded (hinge closed). `-layoutHarness showcase-social -showcaseTheme night -showcaseHome noclubs`
+
+### duo-unfolded-sideways/night
+
+- [book.jpg](duo-unfolded-sideways/night/book.jpg): iPhone Duo, unfolded flat, sideways. `-layoutHarness showcase-book -showcaseTheme night`
+- [club.jpg](duo-unfolded-sideways/night/club.jpg): iPhone Duo, unfolded flat, sideways. `-layoutHarness showcase-club -showcaseTheme night`
+- [discussion.jpg](duo-unfolded-sideways/night/discussion.jpg): iPhone Duo, unfolded flat, sideways. `-layoutHarness showcase-discussion -showcaseTheme night`
+- [home.jpg](duo-unfolded-sideways/night/home.jpg): iPhone Duo, unfolded flat, sideways. `-layoutHarness showcase-home -showcaseTheme night`
+- [library.jpg](duo-unfolded-sideways/night/library.jpg): iPhone Duo, unfolded flat, sideways. `-layoutHarness showcase-library -showcaseTheme night`
+- [social.jpg](duo-unfolded-sideways/night/social.jpg): iPhone Duo, unfolded flat, sideways. `-layoutHarness showcase-social -showcaseTheme night`
+- [stats.jpg](duo-unfolded-sideways/night/stats.jpg): iPhone Duo, unfolded flat, sideways. `-layoutHarness showcase-stats -showcaseTheme night`
+- [you.jpg](duo-unfolded-sideways/night/you.jpg): iPhone Duo, unfolded flat, sideways. `-layoutHarness showcase-you -showcaseTheme night`
+
+### duo-unfolded-upright/night
+
+- [book.jpg](duo-unfolded-upright/night/book.jpg): iPhone Duo, unfolded flat, upright. `-layoutHarness showcase-book -showcaseTheme night`
+- [club.jpg](duo-unfolded-upright/night/club.jpg): iPhone Duo, unfolded flat, upright. `-layoutHarness showcase-club -showcaseTheme night`
+- [discussion.jpg](duo-unfolded-upright/night/discussion.jpg): iPhone Duo, unfolded flat, upright. `-layoutHarness showcase-discussion -showcaseTheme night`
+- [home.jpg](duo-unfolded-upright/night/home.jpg): iPhone Duo, unfolded flat, upright. `-layoutHarness showcase-home -showcaseTheme night`
+- [library.jpg](duo-unfolded-upright/night/library.jpg): iPhone Duo, unfolded flat, upright. `-layoutHarness showcase-library -showcaseTheme night`
+- [social.jpg](duo-unfolded-upright/night/social.jpg): iPhone Duo, unfolded flat, upright. `-layoutHarness showcase-social -showcaseTheme night`
+- [stats.jpg](duo-unfolded-upright/night/stats.jpg): iPhone Duo, unfolded flat, upright. `-layoutHarness showcase-stats -showcaseTheme night`
+- [you.jpg](duo-unfolded-upright/night/you.jpg): iPhone Duo, unfolded flat, upright. `-layoutHarness showcase-you -showcaseTheme night`
+
+### ipad-pro-13/night
+
+- [book.jpg](ipad-pro-13/night/book.jpg): iPad Pro 13-inch (M5), upright. `-layoutHarness showcase-book -showcaseTheme night`
+- [club.jpg](ipad-pro-13/night/club.jpg): iPad Pro 13-inch (M5), upright. `-layoutHarness showcase-club -showcaseTheme night`
+- [discussion.jpg](ipad-pro-13/night/discussion.jpg): iPad Pro 13-inch (M5), upright. `-layoutHarness showcase-discussion -showcaseTheme night`
+- [home.jpg](ipad-pro-13/night/home.jpg): iPad Pro 13-inch (M5), upright. `-layoutHarness showcase-home -showcaseTheme night`
+- [library.jpg](ipad-pro-13/night/library.jpg): iPad Pro 13-inch (M5), upright. `-layoutHarness showcase-library -showcaseTheme night`
+- [social.jpg](ipad-pro-13/night/social.jpg): iPad Pro 13-inch (M5), upright. `-layoutHarness showcase-social -showcaseTheme night`
+- [stats.jpg](ipad-pro-13/night/stats.jpg): iPad Pro 13-inch (M5), upright. `-layoutHarness showcase-stats -showcaseTheme night`
+- [you.jpg](ipad-pro-13/night/you.jpg): iPad Pro 13-inch (M5), upright. `-layoutHarness showcase-you -showcaseTheme night`
+
 ### iphone-17/night
 
 - [book-end.jpg](iphone-17/night/book-end.jpg): iPhone 17, upright. `-layoutHarness showcase-book -showcaseScript book-end -showcaseTheme night`
@@ -63,3 +116,32 @@ Book covers are the app's own generated ones: the sample data has no cover art u
 - [social.jpg](iphone-17/night/social.jpg): iPhone 17, upright. `-layoutHarness showcase-social -showcaseTheme night`
 - [stats.jpg](iphone-17/night/stats.jpg): iPhone 17, upright. `-layoutHarness showcase-stats -showcaseTheme night`
 - [you.jpg](iphone-17/night/you.jpg): iPhone 17, upright. `-layoutHarness showcase-you -showcaseTheme night`
+
+### iphone-17/paper
+
+- [book.jpg](iphone-17/paper/book.jpg): iPhone 17, upright. `-layoutHarness showcase-book -showcaseTheme paper`
+- [club.jpg](iphone-17/paper/club.jpg): iPhone 17, upright. `-layoutHarness showcase-club -showcaseTheme paper`
+- [discussion.jpg](iphone-17/paper/discussion.jpg): iPhone 17, upright. `-layoutHarness showcase-discussion -showcaseTheme paper`
+- [home.jpg](iphone-17/paper/home.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme paper`
+- [library.jpg](iphone-17/paper/library.jpg): iPhone 17, upright. `-layoutHarness showcase-library -showcaseTheme paper`
+- [social.jpg](iphone-17/paper/social.jpg): iPhone 17, upright. `-layoutHarness showcase-social -showcaseTheme paper`
+- [stats.jpg](iphone-17/paper/stats.jpg): iPhone 17, upright. `-layoutHarness showcase-stats -showcaseTheme paper`
+- [you.jpg](iphone-17/paper/you.jpg): iPhone 17, upright. `-layoutHarness showcase-you -showcaseTheme paper`
+
+### iphone-17/states
+
+- [book-longtitle.jpg](iphone-17/states/book-longtitle.jpg): iPhone 17, upright. `-layoutHarness showcase-book -showcaseTheme night -showcaseHome longtitle`
+- [home-covers.jpg](iphone-17/states/home-covers.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseCovers`
+- [home-end.jpg](iphone-17/states/home-end.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseScript book-end`
+- [home-least-end.jpg](iphone-17/states/home-least-end.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseHome nostats,noclubs,noalmost,onebook -showcaseScript book-end`
+- [home-least.jpg](iphone-17/states/home-least.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseHome nostats,noclubs,noalmost,onebook (clean install)`
+- [home-loading.jpg](iphone-17/states/home-loading.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseLatency 8000,8000 (clean install)`
+- [home-longtitle.jpg](iphone-17/states/home-longtitle.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseHome longtitle`
+- [home-noclubs-end.jpg](iphone-17/states/home-noclubs-end.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseHome noclubs -showcaseScript book-end`
+- [home-nostats-end.jpg](iphone-17/states/home-nostats-end.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseHome nostats -showcaseScript book-end`
+- [home-nostats.jpg](iphone-17/states/home-nostats.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseHome nostats (clean install)`
+- [home-onebook-end.jpg](iphone-17/states/home-onebook-end.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseHome onebook -showcaseScript book-end`
+- [home-update-notice.jpg](iphone-17/states/home-update-notice.jpg): iPhone 17, upright. `-layoutHarness showcase-home -showcaseTheme night -showcaseUpdate appstore`
+- [library-covers.jpg](iphone-17/states/library-covers.jpg): iPhone 17, upright. `-layoutHarness showcase-library -showcaseTheme night -showcaseCovers`
+- [library-loading.jpg](iphone-17/states/library-loading.jpg): iPhone 17, upright. `-layoutHarness showcase-library -showcaseTheme night -showcaseLatency 8000,8000 (clean install)`
+- [social-noclubs.jpg](iphone-17/states/social-noclubs.jpg): iPhone 17, upright. `-layoutHarness showcase-social -showcaseTheme night -showcaseHome noclubs`
