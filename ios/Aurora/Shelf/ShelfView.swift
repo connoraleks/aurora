@@ -153,7 +153,9 @@ struct ShelfView: View {
                         .id(Self.topID)
                         if mode == .discover {
                             DiscoverSection(api: api).id(discoverID).usageScreen("Discover")
-                        } else if shelf.entries.isEmpty && library.books.isEmpty && shelf.isLoading {
+                        } else if shelf.entries.isEmpty && shelf.isLoading {
+                            // Also with book files on this phone: until the library arrives
+                            // the count would read "0 books, 0 read".
                             loadingState
                         } else if shelf.entries.isEmpty && library.books.isEmpty {
                             emptyState

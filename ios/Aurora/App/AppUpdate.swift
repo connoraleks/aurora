@@ -160,13 +160,46 @@ private struct OpenUpdate {
 
 /// Home's card. "Not now" hides it until the next version.
 struct UpdateAvailableCard: View {
+    /// One line (what's out, the button, a close): Home shows this above the book, where the
+    /// full card would push Continue reading off the first screen.
+    var compact = false
     @AppStorage("appUpdate.dismissed") private var dismissed = ""
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     private var check = AppUpdateCheck.shared
 
+    init(compact: Bool = false) { self.compact = compact }
+
     var body: some View {
-        if let update = check.update, update.dismissKey != dismissed {
+        if compact, let update = check.update, update.dismissKey != dismissed {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.down.app.fill")
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+                Text(update.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                Button(update.buttonTitle) { OpenUpdate(openURL: openURL)(update) }
+                    .buttonStyle(.smallPill)
+                    .fixedSize()
+                Button { dismissed = update.dismissKey } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.inkMuted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Not now")
+                .padding(.trailing, -10)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassPanel(padding: 12)
+            .accessibilityElement(children: .contain)
+        } else if let update = check.update, update.dismissKey != dismissed {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "arrow.down.app.fill")
                     .font(.title2)

@@ -356,6 +356,9 @@ struct HomeView: View {
                 // The book first (the usual Home): Continue reading right under the greeting,
                 // so it and its buttons are on the first screen of every device.
                 header(showsCheers: false)
+                // A newer version is worth one line above the book: under it the notice sat
+                // behind the tab bar, or off the folded Duo's first screen.
+                if showsUpdateAboveBook { UpdateAvailableCard(compact: true) }
                 bookFirst(lead)
             } else {
                 // Another card first: the news stay on top, then the short strips, the
@@ -471,15 +474,21 @@ struct HomeView: View {
     /// book, and (with a book on the go) the first-day card.
     @ViewBuilder private func underBook(_ strips: [HomeCard]) -> some View {
         if !cheers.isEmpty { cheersList }
-        newsCards
+        news(showsUpdate: !showsUpdateAboveBook)
         ForEach(strips) { card($0) }
         listeningNudge
         if !betweenBooks { firstDayCard }
     }
 
+    /// The one-line update notice needs its title and button side by side: at the largest
+    /// text sizes the full card goes under the book instead.
+    private var showsUpdateAboveBook: Bool { !typeSize.isAccessibilitySize }
+
     /// A newer version, the push prompt and New for you.
-    @ViewBuilder private var newsCards: some View {
-        UpdateAvailableCard()
+    private var newsCards: some View { news(showsUpdate: true) }
+
+    @ViewBuilder private func news(showsUpdate: Bool) -> some View {
+        if showsUpdate { UpdateAvailableCard() }
         PushPromptCard()
         NewForYouCard(skipsCheers: !cheers.isEmpty, open: openNotification) { path.append(HomeRoute.notifications) }
     }
@@ -644,6 +653,9 @@ struct HomeView: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 .minimumScaleFactor(0.7)
+                // Already display-sized: past this it filled a third of the first screen
+                // and pushed the book off it.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             // Today's goal only: the streak, the yearly goal and the week's pages are all on the
             // This week card just below, so they aren't repeated here.
             if let rings = shelf.stats?.rings, let today = rings.first {
