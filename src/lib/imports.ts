@@ -3,6 +3,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { applyOptions, MOODS, pickMatch, toImportPayload, type ImportOptions, type ImportRow, type ImportSource, type MatchKind } from "@/domain/imports";
+import { ASIN } from "@/domain/audible";
+import { audibleProduct } from "@/lib/audible";
 import { searchBooks } from "@/lib/book-search";
 
 const date = z.iso.date().nullable();
@@ -28,9 +30,20 @@ export const importRowSchema = z.object({
   shelves: z.array(z.string().trim().min(1).max(60)).max(20),
   moods: z.array(z.enum(MOODS)).max(5).optional(),
   pace: z.enum(["slow", "medium", "fast"]).nullable().optional(),
+  asin: z.string().regex(ASIN).nullable().optional(),
+  audioSeconds: z.number().int().min(1).max(999_999).nullable().optional(),
+  progressPercent: z.number().min(0).max(100).nullable().optional(),
 }) satisfies z.ZodType<ImportRow>;
 
-export const importSourceSchema = z.enum(["goodreads", "storygraph", "hardcover"]);
+export const importSourceSchema = z.enum(["goodreads", "storygraph", "hardcover", "audible"]);
+
+/**
+ * Audible imports are saved with the database source "goodreads" plus origin "audible": every
+ * streak, league and stats query already leaves the three import sources out, and a fourth
+ * would have to be added to each of them. Only the imports list shows where a file came from.
+ */
+const dbSource = (source: ImportSource) => (source === "audible" ? "goodreads" : source);
+const fromDb = (source: string, origin: string | null): ImportSource => (origin === "audible" ? "audible" : (source as ImportSource));
 
 /** Rows per request: small enough to finish well inside a request's time limit. */
 export const MAX_IMPORT_ROWS = 25;
@@ -42,9 +55,10 @@ export const importChunkSchema = z.object({
 
 export async function startImport(supabase: SupabaseClient, source: ImportSource, fileName: string, total: number): Promise<{ id: string } | { error: string }> {
   const { data, error } = await supabase.rpc("start_import", {
-    p_source: source,
+    p_source: dbSource(source),
     p_file_name: fileName.slice(0, 200),
     p_total: Math.max(0, Math.min(Math.round(total), 100_000)),
+    ...(source === "audible" ? { p_origin: "audible" } : {}),
   });
   if (error || !data) {
     return { error: error?.message.includes("too many") ? "That's a lot of imports for one day. Try again tomorrow." : "Couldn't start the import. Try again." };
@@ -71,7 +85,7 @@ export interface CheckRow {
 /** The reader's recent imports and the matches waiting for a check. */
 export async function importOverview(supabase: SupabaseClient, userId: string): Promise<{ imports: ImportRecord[]; checks: CheckRow[] }> {
   const [{ data: imports }, { data: checks }] = await Promise.all([
-    supabase.from("imports").select("id, source, file_name, added, merged, created_at, undone_at").order("created_at", { ascending: false }).limit(10),
+    supabase.from("imports").select("id, source, origin, file_name, added, merged, created_at, undone_at").order("created_at", { ascending: false }).limit(10),
     supabase
       .from("user_books")
       .select("id, import_original, book:books!inner(id, title, authors, cover_url, published_year)")
@@ -80,7 +94,11 @@ export async function importOverview(supabase: SupabaseClient, userId: string): 
       .order("created_at", { ascending: true })
       .limit(100),
   ]);
-  return { imports: (imports ?? []) as ImportRecord[], checks: (checks ?? []) as unknown as CheckRow[] };
+  const records = ((imports ?? []) as (Omit<ImportRecord, "source"> & { source: string; origin: string | null })[]).map(({ origin, ...r }) => ({
+    ...r,
+    source: fromDb(r.source, origin),
+  }));
+  return { imports: records, checks: (checks ?? []) as unknown as CheckRow[] };
 }
 
 /** "Looks right": the match stays and drops off the check list. */
@@ -130,6 +148,12 @@ export interface ChunkResult {
 /** The rows' own book ids (Goodreads or Hardcover) that the catalog already knows. */
 async function knownSourceIds(supabase: SupabaseClient, source: ImportSource, rows: readonly ImportRow[]): Promise<Set<string>> {
   if (source === "storygraph") return new Set();
+  if (source === "audible") {
+    const asins = rows.flatMap((r) => (r.asin ? [r.asin] : []));
+    if (!asins.length) return new Set();
+    const { data } = await supabase.from("books").select("audible_asin").in("audible_asin", asins);
+    return new Set((data ?? []).map((b) => b.audible_asin as string));
+  }
   const column = source === "goodreads" ? "goodreads_id" : "hardcover_id";
   const ids = rows.flatMap((r) => (r.sourceId && !r.isbn13 ? [r.sourceId] : []));
   if (!ids.length) return new Set();
@@ -138,7 +162,7 @@ async function knownSourceIds(supabase: SupabaseClient, source: ImportSource, ro
 }
 
 async function matchRow(row: ImportRow, known: Set<string>, lang: string) {
-  if (row.isbn13 || (row.sourceId && known.has(row.sourceId))) return { kind: "isbn" as MatchKind, candidate: null };
+  if (row.isbn13 || (row.sourceId && known.has(row.sourceId)) || (row.asin && known.has(row.asin))) return { kind: "isbn" as MatchKind, candidate: null };
   try {
     const query = `${row.title} ${row.authors[0] ?? ""}`.trim();
     return pickMatch(row, await searchBooks(query, 5, lang, { enrich: false, crossCheck: false }));
@@ -172,10 +196,30 @@ export async function importRows(
   options?: ImportOptions,
 ): Promise<ChunkResult> {
   const rows = options ? applyOptions(allRows, options) : allRows;
-  const { data: started } = await supabase.from("imports").select("source").eq("id", importId).maybeSingle();
-  const source = importSourceSchema.safeParse(started?.source);
+  const { data: started } = await supabase.from("imports").select("source, origin").eq("id", importId).maybeSingle();
+  const source = importSourceSchema.safeParse(started ? fromDb(started.source, started.origin) : null);
   if (!source.success) return { added: 0, merged: 0, unsure: 0, failed: rows.length };
-  return saveRows(supabase, importId, source.data, rows, lang);
+  const named = source.data === "audible" ? await mapLimit(rows, SEARCH_CONCURRENCY, nameFromAudible) : rows;
+  return saveRows(supabase, importId, source.data, named, lang);
+}
+
+/**
+ * Audible's files can leave a book's author out (the listening log names only the title). Its
+ * public catalog (no account) fills in the author, series and length from the ASIN, so the
+ * book can be matched like any other.
+ */
+async function nameFromAudible(row: ImportRow): Promise<ImportRow> {
+  if (!row.asin || (row.authors.length && row.audioSeconds)) return row;
+  const product = await audibleProduct(row.asin);
+  if (!product) return row;
+  return {
+    ...row,
+    title: row.title === row.asin || !row.title ? product.title : row.title,
+    authors: row.authors.length ? row.authors : product.authors,
+    seriesName: row.seriesName ?? product.seriesName,
+    seriesPosition: row.seriesName ? row.seriesPosition : product.seriesPosition,
+    audioSeconds: row.audioSeconds ?? product.runtimeSeconds,
+  };
 }
 
 async function saveRows(supabase: SupabaseClient, importId: string, source: ImportSource, rows: readonly ImportRow[], lang: string): Promise<ChunkResult> {

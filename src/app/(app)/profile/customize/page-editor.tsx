@@ -31,6 +31,7 @@ import {
   type SpaceBook,
 } from "@/domain/profile-space";
 import type { PagePanels, PromptAnswer } from "@/domain/profile-showcase";
+import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
 import type { MyPage } from "@/lib/profile-space";
 import type { Bookplate } from "@/domain/bookplate";
@@ -198,7 +199,7 @@ export function PageEditor({ page, username, name, genres: savedGenres }: { page
           <div className={cn("relative isolate overflow-hidden rounded-2xl border border-line p-5", themeClasses(shownTheme))} style={themeStyle(shownTheme)}>
             {theme.backdrop === "cover" && coverBook?.cover_url ? (
               // eslint-disable-next-line @next/next/no-img-element -- a blurred wash of a catalog cover, like CoverBackdrop
-              <img src={coverBook.cover_url} alt="" aria-hidden className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-60 blur-2xl saturate-150" />
+              <img src={storedCoverSrc(coverBook.cover_url)} alt="" aria-hidden className="absolute inset-0 -z-10 size-full scale-125 object-cover opacity-60 blur-2xl saturate-150" />
             ) : (
               <div aria-hidden className="bg-page-backdrop absolute inset-0 -z-10" style={{ opacity: "var(--theme-wash)" }} />
             )}

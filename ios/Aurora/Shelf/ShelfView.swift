@@ -337,13 +337,14 @@ struct ShelfView: View {
         } message: {
             Text("Its books stay in your library.")
         }
-        .fileImporter(isPresented: $showsImporter, allowedContentTypes: BookImporter.contentTypes, allowsMultipleSelection: false) { result in
-            if case .success(let urls) = result, let url = urls.first { importBook(url) }
+        // Several at once: the MP3 parts of one audiobook (a single tap still picks one file).
+        .fileImporter(isPresented: $showsImporter, allowedContentTypes: BookImporter.contentTypes, allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result, !urls.isEmpty { importBooks(urls) }
         }
         .onChange(of: incomingFile, initial: true) { _, url in
             if let url {
                 incomingFile = nil
-                importBook(url)
+                importBooks([url])
             }
         }
         .fullScreenCover(item: $openBook) { book in
@@ -389,7 +390,7 @@ struct ShelfView: View {
         }
     }
 
-    /// EPUBs on this phone not linked to a book in the library: one tap to track them.
+    /// Files on this phone not linked to a book in the library: one tap to track them.
     private var untracked: [LocalBook] { library.sortedBooks.filter { !$0.isLinked } }
 
     private var notTracked: some View {
@@ -403,7 +404,7 @@ struct ShelfView: View {
                         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
-                Text("EPUBs and comics on this \(DeviceName.casual). Track one to log progress and share it with friends.")
+                Text("EPUBs, comics and audiobooks on this \(DeviceName.casual). Track one to log progress and share it with friends.")
                     .font(.footnote).foregroundStyle(Theme.inkMuted)
             }
             PageRow {
@@ -414,7 +415,7 @@ struct ShelfView: View {
                                 BookCoverView(title: book.title, author: book.authors.first, image: library.coverImage(for: book), width: 84)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(book.title), open in the reader")
+                            .accessibilityLabel("\(book.title), open in the \(book.isAudio ? "player" : "reader")")
                             Button("Track") { linkingBook = book }
                                 .buttonStyle(.smallPill)
                                 .accessibilityLabel("Track \(book.title)")
@@ -435,14 +436,14 @@ struct ShelfView: View {
             (Text("Your library is ") + Text("empty.").italic().fontWeight(.regular))
                 .font(Theme.display(30))
                 .foregroundStyle(Theme.ink)
-            Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs and comics (CBZ, CBR, PDF) can be read right here.")
+            Text("Add what you're reading now. Kindle, Audible, library and paper books all count; you log progress by hand. DRM-free EPUBs, comics (CBZ, CBR, PDF) and audiobooks (M4B, MP3) can be read or played right here.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.inkMuted)
             Button("Find a book") { links.pending = .findBook }
                 .buttonStyle(.pill)
             Button("Import from Goodreads and more") { importingBooks = true }
                 .buttonStyle(.pillSecondary)
-            Button("Import an EPUB or comic") { showsImporter = true }
+            Button("Import a book, comic or audiobook") { showsImporter = true }
                 .buttonStyle(.pillSecondary)
         }
         .padding(28)
@@ -508,7 +509,7 @@ struct ShelfView: View {
 
     private var addMenu: some View {
         Menu {
-            Button("Import an EPUB or comic", systemImage: "doc.badge.plus") { showsImporter = true }
+            Button("Import a book, comic or audiobook", systemImage: "doc.badge.plus") { showsImporter = true }
             Button("Read from a folder", systemImage: "folder") { showsFolders = true }
             Divider()
             if !shelf.entries.isEmpty {
@@ -709,13 +710,12 @@ struct ShelfView: View {
     }
 
     private func isInApp(_ entry: ShelfEntry) -> Bool {
-        library.books.contains { $0.shelfEntryId == entry.id }
+        !library.files(for: entry.id).isEmpty
     }
 
     private func localCover(_ entry: ShelfEntry) -> UIImage? {
         // Cover art the reader chose wins over the downloaded book's own cover.
-        guard entry.ownCoverUrl == nil else { return nil }
-        return library.books.first { $0.shelfEntryId == entry.id }.flatMap(library.coverImage)
+        library.entryCover(for: entry)
     }
 
     private func deleteSelected() {
@@ -727,19 +727,23 @@ struct ShelfView: View {
         }
     }
 
-    private func importBook(_ url: URL) {
+    /// Imports what was picked or shared. The last new book offers to be tracked; the
+    /// others wait under "Not tracked yet".
+    private func importBooks(_ urls: [URL]) {
         isImporting = true
         Task {
             defer { isImporting = false }
-            do {
-                switch try await BookImporter.importBook(from: url, into: library) {
-                case .added(let book):
-                    linkingBook = book
-                case .alreadyInLibrary(let book):
-                    openBook = book
+            for sources in BookImporter.books(in: urls) {
+                do {
+                    switch try await BookImporter.importBook(from: sources, into: library) {
+                    case .added(let book):
+                        linkingBook = book
+                    case .alreadyInLibrary(let book):
+                        openBook = book
+                    }
+                } catch {
+                    importError = error.localizedDescription
                 }
-            } catch {
-                importError = error.localizedDescription
             }
         }
     }

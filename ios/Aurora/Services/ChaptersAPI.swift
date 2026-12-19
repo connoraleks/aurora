@@ -68,6 +68,15 @@ extension AuroraAPI {
             .execute()
     }
 
+    /// Remembers how long the listener's own audiobook file is (their copy's length).
+    func setListeningLength(entryId: UUID, seconds: Int) async throws {
+        try await client
+            .from("user_books")
+            .update(["total_seconds": seconds])
+            .eq("id", value: entryId.uuidString)
+            .execute()
+    }
+
     func webRequest(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil) async throws -> Data {
         let token = try await client.auth.session.accessToken
         var components = URLComponents(url: AppConfig.webURL.appending(path: path), resolvingAgainstBaseURL: false)!

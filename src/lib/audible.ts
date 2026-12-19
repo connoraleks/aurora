@@ -1,6 +1,6 @@
 import "server-only";
 
-import { parseAudibleCatalog, parseAudnexusChapters, type AudibleCandidate, type AudibleChapters } from "@/domain/audible";
+import { ASIN, parseAudibleCatalog, parseAudibleProduct, parseAudnexusChapters, type AudibleCandidate, type AudibleChapters, type AudibleProduct } from "@/domain/audible";
 import { catalogUserAgent } from "@/lib/open-library";
 
 const TIMEOUT_MS = 8000;
@@ -39,6 +39,18 @@ export async function fetchAudibleChapters(asin: string): Promise<AudibleChapter
     return parseAudnexusChapters(await getJson(`https://api.audnex.us/books/${encodeURIComponent(asin)}/chapters?region=us`));
   } catch (error) {
     console.warn("Audnexus chapters failed", error);
+    return null;
+  }
+}
+
+/** A title's author, series and length by ASIN, from Audible's public catalog (no account). */
+export async function audibleProduct(asin: string): Promise<AudibleProduct | null> {
+  if (!ASIN.test(asin)) return null;
+  const params = new URLSearchParams({ response_groups: "contributors,product_attrs,series" });
+  try {
+    return parseAudibleProduct(await getJson(`https://api.audible.com/1.0/catalog/products/${asin}?${params}`));
+  } catch (error) {
+    console.warn("Audible product lookup failed", error);
     return null;
   }
 }

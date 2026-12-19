@@ -11,6 +11,7 @@ import { preferredProgressMode, type UserSettings } from "@/domain/settings";
 import { cn } from "@/lib/cn";
 import type { ShelfEntry } from "@/lib/data";
 import { logProgressAction, type FormState } from "../actions";
+import { ChapterFinder } from "./chapter-finder";
 
 const FORMATS: { value: ReadingFormat; label: string }[] = [
   { value: "physical", label: "Paper" },
@@ -91,6 +92,7 @@ export function ProgressLogger({
   chapters = [],
   bookAudioSeconds = null,
   lastPage = null,
+  searchHint = "",
 }: {
   shelf: ShelfEntry;
   bookPageCount: number | null;
@@ -102,6 +104,8 @@ export function ProgressLogger({
   bookAudioSeconds?: number | null;
   /** The page of the reader's latest log, to count on from. */
   lastPage?: number | null;
+  /** Title and author, to look the book up on Audible when it has no chapters. */
+  searchHint?: string;
 }) {
   const [format, setFormat] = useState<ReadingFormat>(shelf.format ?? "physical");
   const [mode, setMode] = useState<LogMode>(preferredProgressMode(shelf.format, progressUnit));
@@ -130,7 +134,9 @@ export function ProgressLogger({
     setPageText(String(totalPages ? Math.min(totalPages, next) : next));
   }
   const totalSeconds = shelf.total_seconds ?? bookAudioSeconds;
-  const modes = chapters.length ? [...MODES_FOR[format], { value: "chapter" as const, label: "Chapter" }] : MODES_FOR[format];
+  // Always offered, like on the iPhone: a book with no chapter list yet finds one from Audible
+  // right in this tab, so nobody has to know about the Chapters card.
+  const modes = [...MODES_FOR[format], { value: "chapter" as const, label: "Chapter" }];
   const chapter = chapters[chapterIndex];
   const chapterHasAudio = chapter?.audioStart != null;
 
@@ -334,6 +340,7 @@ export function ProgressLogger({
         </div>
       )}
 
+      {mode === "chapter" && chapters.length === 0 && <ChapterFinder bookId={shelf.book_id} searchHint={searchHint} />}
       {mode === "chapter" && chapters.length > 0 && (
         <div className="flex flex-col gap-2 text-sm text-ink-muted">
           <div className="flex flex-wrap items-center gap-2">

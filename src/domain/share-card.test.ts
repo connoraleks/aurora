@@ -173,7 +173,7 @@ describe("file names", () => {
 });
 
 describe("library card", () => {
-  const card: LibraryCardData = { name: "Sam Reader", username: "sam_reader", since: 2026, headline: "Night-owl fantasy reader", books: 133, covers: [] };
+  const card: LibraryCardData = { name: "Sam Reader", username: "sam_reader", since: 2026, headline: "Night-owl fantasy reader", books: 133, favorites: [] };
 
   it("names the reader, their handle and their page", () => {
     expect(libraryCardTitle(card, true)).toBe("Sam Reader");

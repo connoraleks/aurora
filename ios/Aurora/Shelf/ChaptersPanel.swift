@@ -71,6 +71,88 @@ struct ChaptersPanel: View {
     }
 }
 
+/// Shown in Log progress's Chapter tab when the book has no chapter list yet: looks the book
+/// up on Audible straight away, so one tap on the right edition fills the chapters in for
+/// everyone reading it. Audible chapters work for paper and ebook logs too (they map to percents).
+struct ChapterFinderSection: View {
+    let api: AuroraAPI
+    let entry: ShelfEntry
+    let onSaved: () async -> Void
+    @State private var results: [AudibleEdition]?
+    @State private var busy = false
+    @State private var error: String?
+    @State private var searching = false
+    @State private var editing = false
+
+    private var query: String {
+        [entry.book.title, entry.book.authors.first].compactMap { $0 }.joined(separator: " ")
+    }
+
+    var body: some View {
+        Section {
+            if results == nil, error == nil {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Looking for this book on Audible…").foregroundStyle(Theme.inkMuted)
+                }
+            }
+            if let results {
+                ForEach(results.prefix(4)) { r in
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                            Text(AudibleSearchSheet.details(r)).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                        Button("Use this") { pick(r.asin) }
+                            .buttonStyle(.smallPill)
+                            .disabled(busy)
+                    }
+                }
+            }
+            if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger) }
+            Button("Search Audible differently", systemImage: "magnifyingglass") { searching = true }
+            Button("Type the chapters in", systemImage: "list.bullet") { editing = true }
+        } header: {
+            Text("No chapter list yet")
+        } footer: {
+            Text("Pick your audiobook's edition to add its chapters for everyone reading this book. Only chapter names and times are saved.")
+        }
+        .task { await search() }
+        .sheet(isPresented: $searching) {
+            AudibleSearchSheet(api: api, bookId: entry.bookId, initialQuery: query) { await onSaved() }
+        }
+        .sheet(isPresented: $editing) {
+            ChapterListEditor(api: api, bookId: entry.bookId, lists: Chapters.Lists(), totalPages: entry.totalPages) { await onSaved() }
+        }
+    }
+
+    private func search() async {
+        guard results == nil else { return }
+        do {
+            let found = try await api.searchAudible(bookId: entry.bookId, query: query)
+            results = found
+            if found.isEmpty { error = "Audible has no match by that title. Search differently, or type the chapters in." }
+        } catch {
+            self.error = "Audible search isn't responding. Try again in a moment."
+        }
+    }
+
+    private func pick(_ asin: String) {
+        busy = true
+        error = nil
+        Task {
+            do {
+                try await api.useAudibleEdition(bookId: entry.bookId, asin: asin)
+                await onSaved()
+            } catch {
+                self.error = "Audible has no chapter times for that edition. Try another, or type them in."
+            }
+            busy = false
+        }
+    }
+}
+
 /// Search Audible (or paste a link) and save that edition's chapter times on the book.
 struct AudibleSearchSheet: View {
     let api: AuroraAPI
@@ -108,7 +190,7 @@ struct AudibleSearchSheet: View {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(r.title).font(.subheadline.weight(.semibold)).lineLimit(2)
-                                    Text(details(r)).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(2)
+                                    Text(Self.details(r)).font(.caption).foregroundStyle(Theme.inkFaint).lineLimit(2)
                                 }
                                 Spacer(minLength: 0)
                                 Button("Use this") { pick(r.asin) }
@@ -127,7 +209,7 @@ struct AudibleSearchSheet: View {
         .sheetClose("Cancel")
     }
 
-    private func details(_ r: AudibleEdition) -> String {
+    static func details(_ r: AudibleEdition) -> String {
         [
             r.authors.isEmpty ? nil : r.authors.joined(separator: ", "),
             r.narrators.isEmpty ? nil : "read by " + r.narrators.joined(separator: ", "),

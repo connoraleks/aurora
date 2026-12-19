@@ -59,7 +59,7 @@ export async function createInviteAction(_prev: FormState, formData: FormData): 
   });
   // RLS rejects non-admins, and admin invites from anyone but the owner.
   if (error) return { error: "You can't create that invite." };
-  revalidatePath(`/clubs/${parsed.data.clubId}`);
+  revalidatePath(`/clubs/${parsed.data.clubId}`, "layout");
   return {};
 }
 
@@ -68,7 +68,7 @@ export async function revokeInviteAction(formData: FormData) {
   const clubId = z.uuid().parse(formData.get("clubId"));
   const supabase = await createClient();
   await supabase.from("club_invites").update({ revoked_at: new Date().toISOString() }).eq("id", id);
-  revalidatePath(`/clubs/${clubId}`);
+  revalidatePath(`/clubs/${clubId}`, "layout");
 }
 
 /** The "Invite people" picker: friends for an empty query, otherwise a search. Admins only (the database checks). */
@@ -83,7 +83,7 @@ export async function inviteToClubAction(clubId: string, userId: string): Promis
   const supabase = await createClient();
   const { error } = await supabase.rpc("invite_to_club", { p_club: clubId, p_user: userId });
   if (error) return { error: inviteErrorMessage(error.message) };
-  revalidatePath(`/clubs/${clubId}`);
+  revalidatePath(`/clubs/${clubId}`, "layout");
   return {};
 }
 
@@ -93,7 +93,7 @@ export async function cancelClubInviteAction(formData: FormData) {
   const clubId = z.uuid().parse(formData.get("clubId"));
   const supabase = await createClient();
   await supabase.rpc("cancel_club_invite", { p_invite: id });
-  revalidatePath(`/clubs/${clubId}`);
+  revalidatePath(`/clubs/${clubId}`, "layout");
 }
 
 /** Accept or decline an invite sent to you. Accepting opens the club. */
@@ -139,7 +139,8 @@ export async function setClubBookStatusAction(formData: FormData) {
     // RLS lets only club admins change these.
     await supabase.from("club_books").update({ status }).eq("id", clubBookId).eq("club_id", clubId);
   }
-  revalidatePath(`/clubs/${clubId}`);
+  // The club page and its Books page both show these.
+  revalidatePath(`/clubs/${clubId}`, "layout");
 }
 
 /**

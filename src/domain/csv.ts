@@ -56,14 +56,14 @@ export class CsvTooLargeError extends Error {}
 
 /**
  * Rows as objects keyed by the header row (headers trimmed). Refuses files with more columns
- * or rows than CSV_LIMITS, and cuts every cell to CSV_LIMITS.cell characters, so one upload
+ * or rows than CSV_LIMITS (or `maxRows`, for a listening log), and cuts every cell to CSV_LIMITS.cell characters, so one upload
  * can't make the server build millions of objects or run patterns over megabyte cells.
  */
-export function csvRecords(text: string): { headers: string[]; records: Record<string, string>[] } {
+export function csvRecords(text: string, maxRows: number = CSV_LIMITS.rows): { headers: string[]; records: Record<string, string>[] } {
   const [head, ...body] = parseCsv(text);
   if (!head) return { headers: [], records: [] };
   if (head.length > CSV_LIMITS.columns) throw new CsvTooLargeError(`more than ${CSV_LIMITS.columns} columns`);
-  if (body.length > CSV_LIMITS.rows) throw new CsvTooLargeError(`more than ${CSV_LIMITS.rows} rows`);
+  if (body.length > maxRows) throw new CsvTooLargeError(`more than ${maxRows} rows`);
   const headers = head.map((h) => h.trim());
   const records = body.map((cells) => Object.fromEntries(headers.map((h, i) => [h, (cells[i] ?? "").slice(0, CSV_LIMITS.cell)])));
   return { headers, records };

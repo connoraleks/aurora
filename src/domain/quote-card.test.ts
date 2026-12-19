@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quoteCardCapacity, quoteCardCoverAllowed, quoteCardFileName, quoteCardFit, quoteCardProblem } from "./quote-card";
+import { quoteCardCapacity, quoteCardCoverAllowed, quoteCardCoverNext, quoteCardFileName, quoteCardFit, quoteCardProblem } from "./quote-card";
 
 const sentence = "Nothing is so painful to the human mind as a great and sudden change. ";
 
@@ -60,6 +60,24 @@ describe("covers and file names", () => {
     expect(quoteCardCoverAllowed("https://169.254.169.254/latest")).toBe(false);
     expect(quoteCardCoverAllowed("not a url")).toBe(false);
     expect(quoteCardCoverAllowed(null)).toBe(false);
+  });
+
+  it("follows an Open Library cover to the Internet Archive and on to its servers", () => {
+    const first = "https://covers.openlibrary.org/b/id/13012357-L.jpg";
+    const second = "https://archive.org/download/olcovers1301/olcovers1301-L.zip/13012357-L.jpg";
+    const third = "https://ia800505.us.archive.org/view_archive.php?archive=/35/items/olcovers1301/olcovers1301-L.zip&file=13012357-L.jpg";
+    expect(quoteCardCoverAllowed(second)).toBe(true);
+    expect(quoteCardCoverNext(first, second)).toBe(second);
+    expect(quoteCardCoverNext(second, third)).toBe(third);
+    // Sent on over plain http: asked over https instead.
+    expect(quoteCardCoverNext(first, second.replace("https:", "http:"))).toBe(second);
+    // A relative Location is read against where it came from.
+    expect(quoteCardCoverNext(second, "/0/items/x.jpg")).toBe("https://archive.org/0/items/x.jpg");
+    expect(quoteCardCoverNext(first, "https://example.com/a.jpg")).toBeNull();
+    expect(quoteCardCoverNext(first, "https://notarchive.org/a.jpg")).toBeNull();
+    expect(quoteCardCoverNext(first, "http://169.254.169.254/latest")).toBeNull();
+    expect(quoteCardCoverNext(first, "https://archive.org:8443/a.jpg")).toBeNull();
+    expect(quoteCardCoverNext(first, null)).toBeNull();
   });
 
   it("allows a reader's own uploaded cover art from the project's storage only", () => {

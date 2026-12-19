@@ -34,7 +34,9 @@ struct BookDetailView: View {
     }
 
     private var entry: ShelfEntry? { shelf.entry(id: entryId) }
-    private var local: LocalBook? { library.books.first { $0.shelfEntryId == entryId } }
+    /// The EPUB or comic of this book on this device, and its audiobook: a book can have both.
+    private var local: LocalBook? { library.readable(for: entryId) }
+    private var audio: LocalBook? { library.audiobook(for: entryId) }
     private var isIssue: Bool { comic?.kind == .issue }
     private var today: String { shelf.stats?.today ?? FinishDateSheet.localDay.string(from: Date()) }
 
@@ -83,7 +85,7 @@ struct BookDetailView: View {
             comic = try? await api.comicDetails(bookId: entry.bookId)
             // Trades from comic search and from the Books tab alike; never a single issue.
             if comic?.kind != .issue { collects = await api.comicCollects(bookId: entry.bookId) }
-            if entry.ownCoverUrl == nil, let local, let image = library.coverImage(for: local) {
+            if let image = library.entryCover(for: entry) {
                 backdrop = image
             } else if let url = entry.coverUrl.flatMap(URL.init) {
                 backdrop = await CoverLoader.image(for: url)
@@ -230,7 +232,7 @@ struct BookDetailView: View {
             title: entry.book.title,
             authors: entry.book.authors,
             // Cover art the reader chose beats the EPUB's own cover.
-            coverImage: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
+            coverImage: library.entryCover(for: entry),
             coverURL: entry.coverUrl.flatMap(URL.init),
             kindLabel: comic?.kind.label,
             model: model,
@@ -534,50 +536,83 @@ struct BookDetailView: View {
     private func actions(_ entry: ShelfEntry) -> some View {
         switch entry.status {
         case "reading":
-            // Two buttons, one row. With the book on this device they are Continue and Log
-            // progress, and finishing is in the status menu above and on the log sheet.
-            BookButtonPair {
-                if let local {
-                    Button { openBook = local } label: {
-                        Label("Continue", systemImage: "play.fill")
+            if let local, let audio {
+                // On this device both ways: read or listen, each picking up where the other
+                // stopped, and logging by hand keeps its own button.
+                VStack(spacing: 10) {
+                    BookButtonPair {
+                        openButton(local, title: "Read", symbol: "book.fill", accessibilityLabel: "Continue reading")
+                    } second: {
+                        openButton(audio, title: "Listen", accessibilityLabel: "Continue listening", secondary: true)
                     }
-                    .buttonStyle(.pillWide)
-                    .accessibilityLabel("Continue reading")
-                } else {
-                    Button("Log progress") { sheet = .log }.buttonStyle(.pillWide)
-                }
-            } second: {
-                if local != nil {
                     Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
-                } else {
-                    Button(isIssue ? "I read it" : "I finished it") { finishToday(entry) }
-                        .buttonStyle(.pillSecondaryWide)
+                }
+            } else {
+                // Two buttons, one row. With the book on this device they are Continue (or
+                // Listen) and Log progress, and finishing is in the status menu above and on
+                // the log sheet.
+                BookButtonPair {
+                    if let local {
+                        openButton(local, title: "Continue", accessibilityLabel: "Continue reading")
+                    } else if let audio {
+                        openButton(audio, title: "Listen", accessibilityLabel: "Continue listening")
+                    } else {
+                        Button("Log progress") { sheet = .log }.buttonStyle(.pillWide)
+                    }
+                } second: {
+                    if local != nil || audio != nil {
+                        Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
+                    } else {
+                        Button(isIssue ? "I read it" : "I finished it") { finishToday(entry) }
+                            .buttonStyle(.pillSecondaryWide)
+                    }
                 }
             }
         case "want_to_read":
-            BookButtonPair {
-                if let local {
-                    Button { openBook = local } label: {
-                        Label(entry.progressPercent >= 1 ? "Continue reading" : "Start reading", systemImage: "play.fill")
+            VStack(spacing: 10) {
+                BookButtonPair {
+                    if let local {
+                        openButton(local, title: entry.progressPercent >= 1 ? "Continue reading" : "Start reading")
+                    } else if let audio {
+                        openButton(audio, title: entry.progressPercent >= 1 ? "Continue listening" : "Start listening")
+                    } else if isIssue {
+                        // Most issues are read in one sitting: one tap, as well as the usual logging.
+                        Button("I read it") { finishToday(entry) }.buttonStyle(.pillWide)
+                    } else {
+                        Button("Start reading") { setStatus(entry, "reading") }.buttonStyle(.pillWide)
                     }
-                    .buttonStyle(.pillWide)
-                } else if isIssue {
-                    // Most issues are read in one sitting: one tap, as well as the usual logging.
-                    Button("I read it") { finishToday(entry) }.buttonStyle(.pillWide)
-                } else {
-                    Button("Start reading") { setStatus(entry, "reading") }.buttonStyle(.pillWide)
+                } second: {
+                    Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
                 }
-            } second: {
-                Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
+                if local != nil, let audio {
+                    openButton(audio, title: "Listen", accessibilityLabel: "Listen to the audiobook", secondary: true)
+                }
             }
         default:
-            if let local {
-                Button { openBook = local } label: {
-                    Label("Open the book", systemImage: "book")
+            if local != nil || audio != nil {
+                BookButtonPair {
+                    if let local {
+                        Button { openBook = local } label: {
+                            Label("Open the book", systemImage: "book")
+                        }
+                        .buttonStyle(.pillSecondaryWide)
+                    }
+                } second: {
+                    if let audio {
+                        openButton(audio, title: "Listen", accessibilityLabel: "Listen to the audiobook", secondary: true)
+                    }
                 }
-                .buttonStyle(.pillSecondaryWide)
             }
         }
+    }
+
+    /// Opens the file on this device: the reader for a book or comic, the player for an audiobook.
+    private func openButton(_ file: LocalBook, title: String, symbol: String? = nil, accessibilityLabel: String? = nil, secondary: Bool = false) -> some View {
+        Button { openBook = file } label: {
+            Label(title, systemImage: symbol ?? (file.isAudio ? "headphones" : "play.fill"))
+        }
+        .buttonStyle(PillButtonStyle(kind: secondary ? .secondary : .primary, fullWidth: true))
+        .accessibilityLabel(accessibilityLabel ?? title)
     }
 
     // MARK: Cards
@@ -618,7 +653,7 @@ struct BookDetailView: View {
 
     /// Where to get the book. Not for comics, and not once its file is on this device.
     private func copies(_ entry: ShelfEntry) -> GetACopy? {
-        comic == nil && local == nil ? model.copies : nil
+        comic == nil && local == nil && audio == nil ? model.copies : nil
     }
 
     /// A book still on the reader's list needs a copy, so a short card sits right under what
@@ -875,8 +910,11 @@ struct BookDetailView: View {
         Task {
             await perform($error) { try await api.removeFromShelf(entryId) }
             if error == nil {
-                // Keep the EPUB on this phone, but stop syncing it to an entry that's gone.
-                if let local { library.update(local.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil } }
+                // Keep the files on this phone, but stop syncing them to an entry that's gone.
+                for file in library.files(for: entryId) {
+                    library.update(file.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil }
+                }
+                AudiobookPlayer.shared.linkChanged()
                 dismiss()
                 await shelf.refresh()
             }

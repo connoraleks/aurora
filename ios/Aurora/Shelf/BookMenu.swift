@@ -109,9 +109,12 @@ final class BookActions {
         Task {
             await perform(binding(\.error)) { try await self.api.removeFromShelf(entry.id) }
             guard error == nil else { return }
-            // Keep the EPUB on this phone, but stop syncing it to an entry that's gone.
-            if let library, let local = library.books.first(where: { $0.shelfEntryId == entry.id }) {
-                library.update(local.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil }
+            // Keep the files on this phone, but stop syncing them to an entry that's gone.
+            if let library {
+                for local in library.files(for: entry.id) {
+                    library.update(local.id) { $0.shelfEntryId = nil; $0.auroraBookId = nil }
+                }
+                AudiobookPlayer.shared.linkChanged()
             }
             withAnimation(.snappy) { shelf?.removeEntries([entry.id]) }
             show("Removed \(entry.book.title)")
@@ -269,7 +272,7 @@ private struct BookActionsHost: ViewModifier {
                 case .cover(let entry):
                     CoverPickerSheet(api: actions.api, bookId: entry.bookId, title: entry.book.title,
                                      onPicked: { shelf.setOwnCover(bookId: entry.bookId, url: $0) },
-                                     epubCover: library.books.first { $0.shelfEntryId == entry.id }.flatMap(library.coverImage)) {
+                                     epubCover: library.readable(for: entry.id).flatMap(library.coverImage)) {
                         await shelf.refresh()
                     }
                 case .newShelf(let entry):

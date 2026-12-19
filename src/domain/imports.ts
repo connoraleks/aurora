@@ -7,7 +7,7 @@ import { toIsbn13 } from "./book-search";
 import { titleKey } from "./covers";
 import { csvRecords, CsvTooLargeError } from "./csv";
 
-export type ImportSource = "goodreads" | "storygraph" | "hardcover";
+export type ImportSource = "goodreads" | "storygraph" | "hardcover" | "audible";
 export type ImportPace = "slow" | "medium" | "fast";
 export type ImportStatus = "want_to_read" | "reading" | "finished" | "did_not_finish";
 export type ImportFormat = "physical" | "ebook" | "audiobook";
@@ -37,6 +37,12 @@ export interface ImportRow {
   /** The reader's moods and pace for the book (StoryGraph), in Book Worms' own words. */
   moods?: string[];
   pace?: ImportPace | null;
+  /** Audible's id for the audiobook (Audible imports). */
+  asin?: string | null;
+  /** The audiobook's length (Audible imports). */
+  audioSeconds?: number | null;
+  /** How far through a book still being listened to (Audible imports). */
+  progressPercent?: number | null;
 }
 
 export interface ParsedExport {
@@ -65,7 +71,7 @@ export function parseExport(text: string): ParsedExport {
     parsed = csvRecords(text);
   } catch (error) {
     if (error instanceof CsvTooLargeError) {
-      throw new ImportFileError(`That file is bigger than any export we know (${error.message}). Choose the .csv file Goodreads, StoryGraph or Hardcover gave you.`);
+      throw new ImportFileError(`That file is bigger than any export we know (${error.message}). Choose the file Goodreads, StoryGraph, Hardcover or Amazon gave you.`);
     }
     throw error;
   }
@@ -78,7 +84,7 @@ export function parseExport(text: string): ParsedExport {
 }
 
 export const NOT_AN_EXPORT =
-  "That file doesn't look like a Goodreads, StoryGraph or Hardcover export. Choose the .csv file one of them gave you.";
+  "That file doesn't look like a Goodreads, StoryGraph, Hardcover or Audible export. Choose the file one of them gave you.";
 
 // ---------------------------------------------------------------------------
 // Goodreads
@@ -548,7 +554,10 @@ export function toImportPayload(row: ImportRow, match: { kind: MatchKind; candid
     published_year: c?.publishedYear ?? row.publishedYear,
     series_name: row.seriesName,
     series_position: row.seriesPosition,
-    external_id: row.sourceId,
+    external_id: row.sourceId ?? row.asin ?? null,
+    audible_asin: row.asin ?? null,
+    audio_seconds: row.audioSeconds ?? null,
+    progress_percent: row.progressPercent ?? null,
     status: row.status,
     rating: row.rating,
     started_on: row.startedOn,
@@ -570,4 +579,5 @@ export const SOURCE_LABEL: Record<ImportSource, string> = {
   goodreads: "Goodreads",
   storygraph: "StoryGraph",
   hardcover: "Hardcover",
+  audible: "Audible",
 };

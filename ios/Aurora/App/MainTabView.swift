@@ -207,16 +207,20 @@ struct MainTabView: View {
             TabView(selection: $selection) {
                 SwiftUI.Tab("Home", systemImage: "house", value: Tab.home) {
                     HomeView(api: api)
+                    .miniPlayer(api: api)
                 }
                 SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.shelf) {
                     ShelfView(api: api, incomingFile: $incomingFile)
+                    .miniPlayer(api: api)
                 }
                 SwiftUI.Tab("Social", systemImage: "person.2", value: Tab.social) {
                     SocialView(api: api, section: $socialSection)
+                    .miniPlayer(api: api)
                 }
                 .badge(notifications.badges.socialTotal)
                 SwiftUI.Tab(value: Tab.you) {
                     YouView(api: api)
+                    .miniPlayer(api: api)
                 } label: {
                     Label { Text("You") } icon: { youIcon }
                 }
@@ -272,22 +276,26 @@ struct MainTabView: View {
             let barVisibility: Visibility = usesRail ? .hidden : .automatic
             TabView(selection: $selection) {
                 HomeView(api: api)
+                    .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .home)
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Home", systemImage: "house") }
                     .tag(Tab.home)
                 ShelfView(api: api, incomingFile: $incomingFile)
+                    .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .shelf)
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                     .tag(Tab.shelf)
                 SocialView(api: api, section: $socialSection)
+                    .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .social)
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label("Social", systemImage: "person.2") }
                     .badge(notifications.badges.socialTotal)
                     .tag(Tab.social)
                 YouView(api: api)
+                    .miniPlayer(api: api)
                     .environment(\.columnToolbarTab, .you)
                     .toolbar(barVisibility, for: .tabBar)
                     .tabItem { Label { Text("You") } icon: { youIcon } }
