@@ -52,6 +52,10 @@ enum ShowcaseDriver {
                     .tap("Add 10 pages"), .wait(0.7), .tap("Add 10 pages"), .wait(1), .tap("Save"), .wait(3)]
         case "reader":
             return [.wait(2.5), .turnPage, .wait(1.5), .turnPage, .wait(1.5), .turnPage, .wait(2)]
+        // Search inside the book (`-readerSearch <words>` opens the sheet with them): pick the
+        // first result, which closes the sheet, jumps there and selects the words.
+        case "reader-search":
+            return [.wait(3), .tap("Page…"), .wait(2.5)]
         // Home's invite card (`-showcaseHome invite,noclubs`), scrolled into view.
         case "home-invite":
             return [.wait(1.5), .scroll(300, 0.5)]

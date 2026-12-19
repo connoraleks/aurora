@@ -9,6 +9,9 @@ struct ReaderView: View {
     @State private var showsContents = false
     @State private var showsSettings = false
     @State private var showsStory = false
+    @State private var showsSearch = false
+    /// The last search, kept while the book is open.
+    @State private var search = ReaderSearch()
     /// Where the scrubber is being dragged, 0...100, for the preview label.
     @State private var scrubPercent: Double?
     /// The screen's safe-area insets. Read from the reader itself: a view that ignores the
@@ -159,6 +162,7 @@ struct ReaderView: View {
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
         .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
+        .sheet(isPresented: $showsSearch) { ReaderSearchSheet(model: model, search: search, isPresented: $showsSearch) }
         .sheet(isPresented: $showsStory) { StorySoFarSheet(source: { await model.storySource() }, worker: model.recaps) }
         .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
             WordSheet(model: model, picked: picked)
@@ -167,6 +171,10 @@ struct ReaderView: View {
 
     private func appeared() {
         followApp()
+        if let words = ReaderSearchHarness.query {
+            search.query = words
+            showsSearch = true
+        }
         // Opened folded: show the cover first, like picking up a closed book.
         fold = FoldDetector.current()
         if fold == .folded, model.preferences.bookMode {
@@ -654,6 +662,7 @@ struct ReaderView: View {
             tools.append(ReaderTool(systemImage: "sparkles", label: "The Story So Far") { showsStory = true })
         }
         tools.append(ReaderTool(systemImage: "list.bullet", label: "Contents, bookmarks, highlights, quotes and words") { showsContents = true })
+        tools.append(ReaderTool(systemImage: "magnifyingglass", label: "Search this book") { showsSearch = true })
         tools.append(ReaderTool(systemImage: "textformat.size", label: "Themes and settings") { showsSettings = true })
         if model.canSetPlace {
             tools.append(ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
