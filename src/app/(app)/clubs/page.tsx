@@ -18,29 +18,47 @@ import { getMyClubInvites } from "@/lib/club-invites";
 import { loadClubLooks } from "@/lib/club-look";
 import { getClubCards, getMyClubs } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/cn";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { joinWithCodeAction, respondToClubInviteAction } from "./actions";
 
 export const metadata: Metadata = { title: "Clubs" };
 
 /** Type or paste an invite code: the website's match for "Join with a code" in the iPhone app. */
-function JoinWithCode({ failed }: { failed: boolean }) {
+function JoinWithCode({ failed, fieldId }: { failed: boolean; fieldId: string }) {
   return (
     <details className="group" open={failed}>
       <summary className={buttonClasses({ variant: "secondary", className: "cursor-pointer list-none [&::-webkit-details-marker]:hidden" })}>
         Join with a code
       </summary>
       <form action={joinWithCodeAction} className="mt-3 flex max-w-md flex-col gap-2">
-        <label htmlFor="invite-code" className="text-sm text-ink-muted">
+        <label htmlFor={fieldId} className="text-sm text-ink-muted">
           Paste the invite link, or type the code.
         </label>
         <div className="flex gap-2">
-          <Input id="invite-code" name="code" required placeholder="XXXXX-XXXXX" autoComplete="off" autoCapitalize="characters" className="font-mono" />
+          <Input id={fieldId} name="code" required placeholder="XXXXX-XXXXX" autoComplete="off" autoCapitalize="characters" className="font-mono" />
           <Button type="submit">Continue</Button>
         </div>
         {failed && <Alert tone="danger">That doesn&apos;t look like an invite code. Codes are 10 letters and numbers.</Alert>}
       </form>
     </details>
+  );
+}
+
+/**
+ * Start a club, or join one with a code. A reader who is already in a club sees their clubs
+ * first on a phone, so the page shows this below the list there and in the side column on a
+ * laptop: `fieldId` keeps the two code fields apart.
+ */
+function StartOrJoin({ failed, fieldId, className }: { failed: boolean; fieldId: string; className?: string }) {
+  return (
+    <Card className={cn("flex flex-col gap-3 p-5", className)}>
+      <div className="flex flex-wrap items-start gap-3">
+        <ButtonLink href="/clubs/new">Start a club</ButtonLink>
+        <JoinWithCode failed={failed} fieldId={fieldId} />
+      </div>
+      <p className="text-xs text-ink-faint">Got an invite link? Opening it takes you straight to the club.</p>
+    </Card>
   );
 }
 
@@ -120,16 +138,10 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
           />
           {params.invite === "gone" && <Alert tone="danger">That invite isn&apos;t open any more.</Alert>}
           <InvitesForYou invites={invites} />
-          <Card className="flex flex-col gap-3 p-5">
-            <div className="flex flex-wrap items-start gap-3">
-              <ButtonLink href="/clubs/new">Start a club</ButtonLink>
-              <JoinWithCode failed={badCode} />
-            </div>
-            <p className="text-xs text-ink-faint">Got an invite link? Opening it takes you straight to the club.</p>
-          </Card>
+          <StartOrJoin failed={badCode} fieldId="invite-code" className={clubs.length > 0 ? "max-lg:hidden" : undefined} />
         </div>
 
-        <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
           {clubs.length === 0 ? (
             // The header above already says how to start or join one, so this says what lands here.
             <EmptyState title="You're not in any clubs yet">Clubs you start or join show up here, with each one&apos;s book and next meeting.</EmptyState>
@@ -142,6 +154,7 @@ export default async function ClubsPage({ searchParams }: PageProps<"/clubs">) {
               ))}
             </ul>
           )}
+          {clubs.length > 0 && <StartOrJoin failed={badCode} fieldId="invite-code-below" className="lg:hidden" />}
         </div>
       </div>
     </>

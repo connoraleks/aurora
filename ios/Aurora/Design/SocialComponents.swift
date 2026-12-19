@@ -57,6 +57,19 @@ struct SmallPillStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .modifier(SmallPillLook(selected: selected, destructive: destructive))
+            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
+    }
+}
+
+/// The small pill's look, for something that opens a menu instead of being a Button (a
+/// button style doesn't reach a Menu's label).
+struct SmallPillLook: ViewModifier {
+    var selected = false
+    var destructive = false
+
+    func body(content: Content) -> some View {
+        content
             .font(.footnote.weight(.semibold))
             .lineLimit(1)
             // Small pills sit in rows; past the second accessibility size one pill ("Discussion
@@ -67,7 +80,6 @@ struct SmallPillStyle: ButtonStyle {
             .foregroundStyle(selected ? AnyShapeStyle(.pagePrimaryInk) : AnyShapeStyle(destructive ? Theme.danger : Theme.ink))
             .background(Capsule().fill(selected ? AnyShapeStyle(.pagePrimary) : AnyShapeStyle(Theme.surface)))
             .overlay { if !selected { Capsule().stroke(Theme.line) } }
-            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
             // Looks the same size, but taps land up to 7pt above and below (about 44pt in all).
             .padding(.vertical, 7)
             .contentShape(Rectangle())

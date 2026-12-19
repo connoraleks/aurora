@@ -258,8 +258,9 @@ struct BookDetailView: View {
 
     private func moreMenu(_ entry: ShelfEntry) -> some View {
         let done = entry.status == "finished" || entry.status == "did_not_finish"
+        // The status is changed from the pill on the page (statusMenu), not here as well:
+        // with both, this menu ran past the bottom of a folded Duo.
         return Menu {
-            Section { statusButtons(entry) }
             Section {
                 if done {
                     Button("Log progress", systemImage: "plus") { sheet = .log }

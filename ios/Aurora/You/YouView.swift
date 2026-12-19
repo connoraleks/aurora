@@ -22,8 +22,7 @@ struct YouView: View {
         NavigationStack(path: $path) {
             Group {
                 if let username = shelf.username {
-                    // Share my profile shows on the page instead of in the toolbar.
-                    PersonView(api: api, username: username, showsEditButton: false, showsShareButton: false)
+                    PersonView(api: api, username: username, showsEditButton: false)
                         // A new username (saved in Settings) loads the page afresh.
                         .id(username)
                 } else {
@@ -46,8 +45,8 @@ struct YouView: View {
                 }
             }
             .toolbar {
-                // The bell and this gear in the same places as on every tab; the page's own
-                // buttons (bookcase options, customize) come from PersonView.
+                // The bell and this gear in the same places as on every tab, and nothing else:
+                // Customize, sharing and the bookcase's view options are on the page itself.
                 TabRootToolbar(column: usesSideColumn, bell: { path.append(NotificationsRoute()) },
                                settings: { showsSettings = true })
             }
