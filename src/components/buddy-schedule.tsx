@@ -136,7 +136,6 @@ export function BuddySchedule({ read, viewerId, chapters, pageCount, today }: { 
 
   return (
     <div className="flex flex-col gap-3">
-      {dates && <p className="text-sm text-ink-muted">{dates}</p>}
       {read.weeks.length > 0 ? (
         <WeekList weeks={read.weeks} myPercent={myPercent} today={today} />
       ) : (
