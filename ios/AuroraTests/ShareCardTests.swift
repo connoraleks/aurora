@@ -64,4 +64,18 @@ final class ShareCardTests: XCTestCase {
         XCTAssertEqual(ShareCard.shareableYears(today: june, booksThisYear: 0, calendar: calendar), [])
         XCTAssertEqual(ShareCard.shareableYears(today: june, booksThisYear: 4, calendar: calendar), [2027])
     }
+
+    /// Without this key iOS leaves "Save Image" out of the share sheet and can't add to Photos.
+    func testTheAppMaySavePicturesToPhotos() throws {
+        let reason = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryAddUsageDescription") as? String)
+        XCTAssertFalse(reason.isEmpty)
+    }
+
+    func testSaveToPhotosButtonSaysWhatHappened() {
+        XCTAssertEqual(PhotoSave.idle.label, "Save to Photos")
+        XCTAssertEqual(PhotoSave.saving.label, "Saving…")
+        XCTAssertEqual(PhotoSave.saved.label, "Saved to Photos")
+        XCTAssertEqual(PhotoSave.saved.symbol, "checkmark")
+        XCTAssertEqual(PhotoSave.failed("No").label, "Save to Photos")
+    }
 }

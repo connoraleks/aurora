@@ -1,8 +1,9 @@
+import Photos
 import SwiftUI
 
 /// A picture to share, drawn by the website: a quote (QuoteCardSheet) or a reading moment
 /// (ShareCardSheet). Square or tall, Night or Paper, remembered between pictures; this shows
-/// the picture and hands it to the share sheet as a PNG file.
+/// the picture, hands it to the share sheet as a PNG file, and saves it straight to Photos.
 struct SharePictureSheet: View {
     let title: String
     let footnote: String
@@ -22,6 +23,8 @@ struct SharePictureSheet: View {
     @AppStorage("quoteCard.look") private var lookName = QuoteCard.Look.night.rawValue
     @State private var image: UIImage?
     @State private var file: URL?
+    @State private var drawnData: Data?
+    @State private var saving = PhotoSave.idle
     @State private var isDrawing = false
     @State private var error: String?
 
@@ -53,6 +56,17 @@ struct SharePictureSheet: View {
                             Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.pillWide)
+                        Button { Task { await saveToPhotos() } } label: {
+                            Label(saving.label, systemImage: saving.symbol).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.pillSecondaryWide)
+                        .disabled(saving == .saving || saving == .saved)
+                        if case .failed(let reason) = saving {
+                            Text(reason)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.inkMuted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                     Text(footnote)
                         .font(.footnote)
@@ -101,6 +115,8 @@ struct SharePictureSheet: View {
     private func render() async {
         error = nil
         file = nil
+        drawnData = nil
+        saving = .idle
         if let reason = problem(shape) {
             image = nil
             error = reason
@@ -118,6 +134,7 @@ struct SharePictureSheet: View {
             try data.write(to: url, options: .atomic)
             image = drawn
             file = url
+            drawnData = data
             isDrawing = false
         } catch is CancellationError {
             // The shape or look changed while this one was being drawn: the next draw owns the spinner.
@@ -126,6 +143,46 @@ struct SharePictureSheet: View {
             isDrawing = false
             image = nil
             self.error = (error as? SocialError)?.errorDescription ?? "The picture couldn't be drawn. Check your connection and try again."
+        }
+    }
+
+    /// Adds the picture to Photos. The share sheet's own "Save Image" works too, but a button of
+    /// its own is easier to find (a tester couldn't find a way to save the library card).
+    private func saveToPhotos() async {
+        guard let data = drawnData else { return }
+        saving = .saving
+        do {
+            try await PhotoSave.add(png: data)
+            saving = .saved
+            UIAccessibility.post(notification: .announcement, argument: "Saved to Photos")
+        } catch {
+            saving = .failed((error as? SocialError)?.errorDescription ?? "The picture couldn't be saved. Try again.")
+        }
+    }
+}
+
+/// Saving a share picture to Photos (add-only: Book Worms never reads the photo library).
+enum PhotoSave: Equatable {
+    case idle, saving, saved
+    case failed(String)
+
+    var label: String {
+        switch self {
+        case .saving: "Saving…"
+        case .saved: "Saved to Photos"
+        case .idle, .failed: "Save to Photos"
+        }
+    }
+
+    var symbol: String { self == .saved ? "checkmark" : "square.and.arrow.down" }
+
+    static let deniedMessage = "Book Worms isn't allowed to add to Photos. Turn it on in Settings > Apps > Book Worms > Photos, or use Share > Save Image."
+
+    static func add(png data: Data) async throws {
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else { throw SocialError.message(deniedMessage) }
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
         }
     }
 }
