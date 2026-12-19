@@ -53,6 +53,8 @@ struct PersonView: View {
     @ScaledMetric(relativeTo: .body) private var shareIconBox: CGFloat = 24
     /// Bumped by a featured shelf's "See all": scrolls to the bookcase, which then shows that shelf.
     @State private var scrollToBookcase = 0
+    /// "See all" on a folded bookcase: it stays open for this visit.
+    @State private var bookcaseOpen = false
     private static let bookcaseAnchor = "profile-bookcase"
 
     var body: some View {
@@ -503,17 +505,23 @@ struct PersonView: View {
                     Text(d).font(.subheadline).foregroundStyle(Theme.inkMuted)
                 }
                 let shelves = sections(page, shelf: chosen)
-                BookcaseSectionsView(sections: shelves, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true,
-                                     stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
-                                     stackDestination: { ref in
-                                         let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
-                                         return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
-                                                                         shelfLook: page.bookcase.look))
-                                     },
-                                     folded: foldedSections(page, shelf: chosen),
-                                     shelfLook: page.bookcase.look,
-                                     // Keepsakes stand in the whole bookcase, not in one shelf or one kind.
-                                     keepsakes: chosen == nil && kind == nil)
+                // The whole bookcase with panels under it shows its first rows and a button;
+                // one shelf, one kind, or a bookcase that ends the page is shown whole.
+                let foldable = chosen == nil && kind == nil && space.panels.visible.last != .bookcase
+                FoldedPanel(height: 500, label: "See all \(Bookcase.countLabel(shown.count))",
+                            isOpen: foldable ? $bookcaseOpen : .constant(true)) {
+                    BookcaseSectionsView(sections: shelves, layout: layout, route: { BookRoute(bookId: $0.book.id) }, eager: true,
+                                         stackLayout: chosen == nil ? stackLayout(page, shelves) : nil,
+                                         stackDestination: { ref in
+                                             let stack = Bookcase.profileStack(ref, entries: shown, names: page.stacks)
+                                             return AnyView(ProfileStackView(title: stack.title, sections: stack.sections, layout: layout, caption: stack.caption,
+                                                                             shelfLook: page.bookcase.look))
+                                         },
+                                         folded: foldedSections(page, shelf: chosen),
+                                         shelfLook: page.bookcase.look,
+                                         // Keepsakes stand in the whole bookcase, not in one shelf or one kind.
+                                         keepsakes: chosen == nil && kind == nil)
+                }
             }
         }
     }
