@@ -28,7 +28,7 @@ export default async function ClubGoalPage({ params }: PageProps<"/clubs/[clubId
   return (
     <>
       <PageHeader
-        eyebrow={club.name}
+        back={{ href: `/clubs/${club.id}`, label: club.name }}
         title={`${goal.year} club goal`}
         description={set ? undefined : clubGoalPrompt(goal.year, goal.can_edit)}
       />

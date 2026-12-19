@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +24,7 @@ export default async function ClubSettingsPage({ params }: PageProps<"/clubs/[cl
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <PageHeader eyebrow={club.name} title="Club settings" actions={<Link href={`/clubs/${club.id}`} className="tap-target text-sm text-ink-muted hover:text-ink">Back to the club</Link>} />
+      <PageHeader back={{ href: `/clubs/${club.id}`, label: club.name }} title="Club settings" />
 
       {canEditClub(me) && (
         <Card>
