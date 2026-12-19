@@ -5,7 +5,9 @@ import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress";
-import { applyOptions, ImportFileError, NOT_AN_EXPORT, parseExport, SOURCE_LABEL, summarize, type ImportOptions, type ImportRow, type ImportSource } from "@/domain/imports";
+import { readExportFile } from "@/domain/export-file";
+import { applyOptions, ImportFileError, NOT_AN_EXPORT, SOURCE_LABEL, summarize, type ImportOptions, type ImportRow, type ImportSource } from "@/domain/imports";
+import { AUDIBLE_SHELF } from "@/domain/audible-export";
 import { finishImportAction, importChunkAction, startImportAction } from "./actions";
 
 const CHUNK = 20;
@@ -19,7 +21,9 @@ type Stage =
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-const SOURCES: ImportSource[] = ["goodreads", "storygraph", "hardcover"];
+const SOURCES: ImportSource[] = ["goodreads", "storygraph", "hardcover", "audible"];
+
+const AMAZON_DATA_REQUEST = "https://www.amazon.com/hz/privacy-central/data-requests/preview.html";
 
 const link = (href: string, text: string) => (
   <a href={href} target="_blank" rel="noreferrer" className="underline hover:text-ink">
@@ -58,6 +62,20 @@ const STEPS: Record<ImportSource, ReactNode[]> = {
     </>,
     <>When the export is ready, download the file, then choose it below.</>,
   ],
+  audible: [
+    <>
+      Open {link(AMAZON_DATA_REQUEST, "Amazon's Request your data page")} on a computer or your phone&apos;s browser, signed in to the
+      Amazon account you use for Audible. (Outside the US, use your own Amazon site.)
+    </>,
+    <>
+      Pick <span className="text-ink">Audible</span>, choose <span className="text-ink">Submit Request</span>, then confirm with the link
+      Amazon emails you.
+    </>,
+    <>
+      Amazon sends your Audible data, usually within a day or two (it can take longer). Download the file it sends (Audible.zip, or
+      a file called File_000) and choose it below. No need to unzip it.
+    </>,
+  ],
 };
 
 /** Pick a site → its export file → summary and choices → import in small batches with a progress bar. */
@@ -76,7 +94,7 @@ export function ExportImport() {
     setError(null);
     if (file.size > MAX_BYTES) return setError("That file is too big to be a library export.");
     try {
-      const parsed = parseExport(await file.text());
+      const parsed = await readExportFile(new Uint8Array(await file.arrayBuffer()), file.name);
       if (parsed.rows.length === 0) return setError("That export has no books in it.");
       // The file says where it's from, whichever site's steps were showing.
       setFrom(parsed.source);
@@ -176,8 +194,16 @@ export function ExportImport() {
             <Toggle
               checked={options.wantToRead}
               onChange={(wantToRead) => setOptions({ ...options, wantToRead })}
-              label={`Include your want-to-read list (${s.wantToRead.toLocaleString()})`}
-              hint="It feeds your clubs' wishlist overlap when you opt in there."
+              label={
+                stage.source === "audible"
+                  ? `Include books you haven't started (${s.wantToRead.toLocaleString()})`
+                  : `Include your want-to-read list (${s.wantToRead.toLocaleString()})`
+              }
+              hint={
+                stage.source === "audible"
+                  ? "They go in Want to read. Books you finished or are listening to come either way."
+                  : "It feeds your clubs' wishlist overlap when you opt in there."
+              }
             />
           )}
           {s.reviews > 0 && (
@@ -220,7 +246,14 @@ export function ExportImport() {
           <li key={i}>{step}</li>
         ))}
       </ol>
-      <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" onChange={choose} aria-label={`${SOURCE_LABEL[from]} export file`} />
+      {from === "audible" && (
+        <p className="text-sm text-ink-muted">
+          Finished books come in as read with the day you finished, books you listened to lately as reading, and the rest as want to
+          read. Everything also goes on an &quot;{AUDIBLE_SHELF}&quot; shelf.
+        </p>
+      )}
+      {/* Amazon's file can arrive with no extension, so the Audible picker takes any file. */}
+      <input ref={input} type="file" accept={from === "audible" ? undefined : ".csv,text/csv"} className="sr-only" onChange={choose} aria-label={`${SOURCE_LABEL[from]} export file`} />
       <div>
         <Button onClick={() => input.current?.click()}>Choose your {SOURCE_LABEL[from]} file</Button>
       </div>

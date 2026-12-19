@@ -2,7 +2,7 @@ import Foundation
 
 /// Where an export file came from. The website works it out from the file's columns.
 enum ImportSource: String, CaseIterable, Identifiable {
-    case goodreads, storygraph, hardcover
+    case goodreads, storygraph, hardcover, audible
 
     var id: String { rawValue }
 
@@ -11,11 +11,12 @@ enum ImportSource: String, CaseIterable, Identifiable {
         case .goodreads: "Goodreads"
         case .storygraph: "StoryGraph"
         case .hardcover: "Hardcover"
+        case .audible: "Audible"
         }
     }
 }
 
-/// A Goodreads, StoryGraph or Hardcover export read by the website (the app sends the file;
+/// A Goodreads, StoryGraph, Hardcover or Audible export read by the website (the app sends the file;
 /// the website parses it, so both share one parser). The rows go back in batches untouched.
 struct ParsedExport {
     struct Summary: Decodable {
@@ -135,16 +136,21 @@ extension AuroraAPI {
         return data
     }
 
-    static let unreadableExport = "Couldn't read that file. Choose the .csv file Goodreads, StoryGraph or Hardcover gave you."
+    static let unreadableExport = "Couldn't read that file. Choose the file Goodreads, StoryGraph, Hardcover or Amazon gave you."
 
-    /// Sends an export file to be read. `sources=all` says this build starts the import with
-    /// the source it's told (older builds always started a Goodreads one).
-    func parseExport(_ text: String) async throws -> ParsedExport {
+    /// Sends an export file to be read, as it is: a CSV, or Amazon's Audible zip. `sources=all`
+    /// says this build starts the import with the source it's told (older builds always started
+    /// a Goodreads one); `audible=1` says it knows Audible files.
+    func parseExport(_ file: Data, fileName: String) async throws -> ParsedExport {
         let data = try await importRequest(
             "api/v1/imports/parse",
-            query: [URLQueryItem(name: "sources", value: "all")],
-            body: Data(text.utf8),
-            contentType: "text/csv; charset=utf-8"
+            query: [
+                URLQueryItem(name: "sources", value: "all"),
+                URLQueryItem(name: "audible", value: "1"),
+                URLQueryItem(name: "name", value: String(fileName.prefix(200))),
+            ],
+            body: file,
+            contentType: "application/octet-stream"
         )
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rows = json["rows"] as? [[String: Any]],
