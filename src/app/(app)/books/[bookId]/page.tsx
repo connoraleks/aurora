@@ -239,6 +239,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                 chapters={chapterData.chapters}
                 bookAudioSeconds={audioSeconds}
                 lastPage={events.find((e) => e.page != null)?.page ?? null}
+                searchHint={[book.title, book.authors[0]].filter(Boolean).join(" ")}
               />
             </StateCard>
           ) : (
