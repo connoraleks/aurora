@@ -81,7 +81,7 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
   await scheduleCoverRefresh(supabase, viewer?.id);
   const selected = shelfId ? (collections.find((c) => c.id === shelfId) ?? null) : null;
   const read = shelf.filter((e) => e.status === "finished").length;
-  const addButton = <ButtonLink href="/books/add">Add a book</ButtonLink>;
+  const addButton = <ButtonLink href="/search?type=books">Add a book</ButtonLink>;
   const importButton = (
     <ButtonLink href="/shelf/import" variant="secondary">
       Import from Goodreads
@@ -90,16 +90,12 @@ export default async function ShelfPage({ searchParams }: PageProps<"/shelf">) {
 
   return (
     <>
-      {/* One row for the two views and the two ways to add, then a short title line: the books start high on a phone. */}
+      {/* One row for the two views and Add a book (which opens Search), then a short title line: the books start high on a phone. */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <LibraryTabs active="books" flush />
         <div className="flex gap-2">
-          {shelf.length > 0 && (
-            <ButtonLink href="/shelf/import" variant="secondary" size="sm">
-              Import
-            </ButtonLink>
-          )}
-          <ButtonLink href="/books/add" size="sm">
+          {/* Importing from Goodreads is a one-time job: it's on an empty Library, in Settings, and Search finds it. */}
+          <ButtonLink href="/search?type=books" size="sm">
             Add a book
           </ButtonLink>
         </div>

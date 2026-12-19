@@ -458,6 +458,15 @@ export function Bookcase({
           <Link href={bookcaseHref(base, { view, sort, shelf: selected?.id ?? null, kind, own: menus })} className="font-medium text-ink underline underline-offset-2">
             Clear
           </Link>
+          {/* Your own Library has nothing by that name: the rest (books to add, authors, people) is one tap away. */}
+          {menus && entries.length === 0 && search.query && (
+            <>
+              {" · "}
+              <Link href={`/search?${new URLSearchParams({ q: search.query })}`} className="font-medium text-ink underline underline-offset-2">
+                Search everything for “{search.query}”
+              </Link>
+            </>
+          )}
         </p>
       )}
 

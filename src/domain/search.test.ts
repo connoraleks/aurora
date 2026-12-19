@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookKey, matchClubs, matchLibrary, matchScore, rememberSearch, searchScope, searchWords, withoutShown } from "./search";
+import { bookKey, matchClubs, matchLibrary, matchPlaces, matchScore, rememberSearch, SEARCH_PLACES, searchScope, searchWords, withoutShown } from "./search";
 
 const book = (title: string, authors: string[] = [], series_name: string | null = null) => ({ book: { title, authors, series_name } });
 
@@ -99,5 +99,31 @@ describe("withoutShown", () => {
   it("matches whatever the spelling of accents and punctuation", () => {
     expect(bookKey("Jane Eyre", "Charlotte Brontë")).toBe(bookKey("jane eyre!", "Charlotte Bronte"));
     expect(bookKey("Dracula")).toBe("dracula|");
+  });
+});
+
+describe("matchPlaces", () => {
+  const titles = (q: string) => matchPlaces(q, SEARCH_PLACES).map((p) => p.title);
+
+  it("finds a page of the app by its name or by a word it answers to", () => {
+    expect(titles("import")).toEqual(["Import from Goodreads and more"]);
+    expect(titles("goodr")).toEqual(["Import from Goodreads and more"]);
+    expect(titles("goal")).toEqual(["Reading goal", "Club goal"]);
+    expect(titles("sett")).toEqual(["Settings"]);
+    expect(titles("streak")).toEqual(["Reading stats"]);
+  });
+
+  it("puts the page named that way before one that only answers to the word", () => {
+    expect(titles("stat")[0]).toBe("Reading stats");
+    expect(titles("club")).toEqual(["Club goal", "Start a club"]);
+  });
+
+  it("stays out of the way of ordinary searches", () => {
+    expect(titles("doctor sleep")).toEqual([]);
+    expect(titles("king")).toEqual([]);
+  });
+
+  it("knows the Authors view", () => {
+    expect(searchScope("authors")).toBe("authors");
   });
 });

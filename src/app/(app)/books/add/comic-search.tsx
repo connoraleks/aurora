@@ -18,9 +18,10 @@ import { PlacementFields } from "./book-search";
  */
 /**
  * `query`, when given, comes from outside (the Search tab's box) and the component shows no
- * box of its own.
+ * box of its own. `openSeriesId` opens that series' issues once the results are in (a series
+ * tapped in Search's All view).
  */
-export function ComicSearch({ clubId, roundId, query: outside }: { clubId?: string; roundId?: string; query?: string }) {
+export function ComicSearch({ clubId, roundId, query: outside, openSeriesId }: { clubId?: string; roundId?: string; query?: string; openSeriesId?: string }) {
   const [typed, setQuery] = useState("");
   const query = outside ?? typed;
   const [found, setFound] = useState<{ series: ComicSeries[]; issues: ComicIssue[] }>({ series: [], issues: [] });
@@ -44,7 +45,7 @@ export function ComicSearch({ clubId, roundId, query: outside }: { clubId?: stri
           return;
         }
         setFound(body);
-        setOpen(null);
+        setOpen((body.series as ComicSeries[] | undefined)?.find((s) => s.metronSeriesId === openSeriesId) ?? null);
         setStatus("done");
       } catch (e) {
         if ((e as Error).name !== "AbortError") {
@@ -57,7 +58,7 @@ export function ComicSearch({ clubId, roundId, query: outside }: { clubId?: stri
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, openSeriesId]);
 
   const active = query.trim().length >= 2;
   const shown = active ? status : "idle";

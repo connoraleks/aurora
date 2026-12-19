@@ -6,6 +6,7 @@ import { BookCover } from "@/components/ui/book-cover";
 import { SectionCard } from "@/components/ui/section-card";
 import { NoResultsSignal } from "@/components/usage-stats";
 import { matchFriends } from "@/domain/friend-status";
+import { libraryAuthors } from "@/domain/author-search";
 import {
   bookKey,
   LIBRARY_STATUS_LABELS,
@@ -14,6 +15,8 @@ import {
   SEARCH_SCOPE_LABELS,
   matchClubs,
   matchLibrary,
+  matchPlaces,
+  SEARCH_PLACES,
   searchScope,
   type SearchScope,
 } from "@/domain/search";
@@ -21,8 +24,11 @@ import { cn } from "@/lib/cn";
 import { getFriendActivity, getFriendsOverview, getMyClubs, getMyShelf, searchPeople } from "@/lib/data";
 import { sendFriendRequestAction } from "../friends/actions";
 import { ComicSearch } from "../books/add/comic-search";
+import { AuthorResults } from "./author-results";
 import { CatalogBooks } from "./catalog-books";
+import { ComicsInAll } from "./comics-in-all";
 import { RecentSearches, SearchBox } from "./search-box";
+import { SearchTally } from "./tally";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -52,12 +58,12 @@ function SeeAll({ q, scope, label }: { q: string; scope: SearchScope; label: str
 
 /**
  * The Search tab: one box for everything. Your own library and clubs match as you type
- * (src/domain/search.ts); books and comics come from the catalogs; people from Book Worms.
- * Tapping a book opens its page, so you can look before you add. The iPhone app has the
- * same screen as its Search tab (Search/SearchView.swift).
+ * (src/domain/search.ts); books, authors and comics come from the catalogs; people from Book
+ * Worms; "Go to" finds pages of the app itself. Tapping a book opens its page, so you can look
+ * before you add. The iPhone app has the same screen as its Search tab (Search/SearchView.swift).
  */
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
-  const { q: rawQ, type } = await searchParams;
+  const { q: rawQ, type, series } = await searchParams;
   const q = typeof rawQ === "string" ? rawQ.trim().slice(0, 200) : "";
   const scope = searchScope(type);
   const searching = q.length >= MIN_QUERY;
@@ -74,19 +80,34 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         ))}
       </nav>
       <div data-search-results className="flex flex-col gap-5">
-        {searching ? <Results q={q} scope={scope} /> : scope === "comics" || scope === "books" ? <Hint scope={scope} /> : <BeforeTyping />}
+        {searching ? (
+          <Results q={q} scope={scope} series={typeof series === "string" ? series.slice(0, 40) : undefined} />
+        ) : scope === "comics" || scope === "books" || scope === "authors" ? (
+          <Hint scope={scope} />
+        ) : (
+          <BeforeTyping />
+        )}
       </div>
     </div>
   );
 }
 
-function Hint({ scope }: { scope: "books" | "comics" }) {
+function Hint({ scope }: { scope: "books" | "authors" | "comics" }) {
   return (
-    <p className="text-sm text-ink-muted">
-      {scope === "books"
-        ? "Search by title, author or ISBN. Tap a book to see its page before you add it."
-        : "Search comics by series, or series and issue: Saga, Saga 12, Batman 2016."}
-    </p>
+    <>
+      <p className="text-sm text-ink-muted">
+        {scope === "books"
+          ? "Search by title, author or ISBN. Tap a book to see its page before you add it."
+          : scope === "authors"
+            ? "Search authors by name. Tap one to see their books, yours first."
+            : "Search comics by series, or series and issue: Saga, Saga 12, Batman 2016."}
+      </p>
+      {scope === "books" && (
+        <Link href="/books/add" className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
+          Can&apos;t find it? Add it by hand
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -120,9 +141,9 @@ async function BeforeTyping() {
   );
 }
 
-async function Results({ q, scope }: { q: string; scope: SearchScope }) {
+async function Results({ q, scope, series }: { q: string; scope: SearchScope; series?: string }) {
   const all = scope === "all";
-  const wantsLibrary = all || scope === "books";
+  const wantsLibrary = all || scope === "books" || scope === "authors";
   const wantsPeople = all || scope === "people";
   const wantsClubs = all || scope === "clubs";
   const [shelf, clubs, overview, people] = await Promise.all([
@@ -132,8 +153,10 @@ async function Results({ q, scope }: { q: string; scope: SearchScope }) {
     wantsPeople ? searchPeople(q) : [],
   ]);
 
-  const library = matchLibrary(q, shelf, all ? 4 : 20);
+  const library = scope === "authors" ? [] : matchLibrary(q, shelf, all ? 4 : 20);
   const libraryTotal = all ? matchLibrary(q, shelf, 100).length : library.length;
+  const myAuthors = all || scope === "authors" ? libraryAuthors(q, shelf) : [];
+  const places = all ? matchPlaces(q, SEARCH_PLACES) : [];
   const clubMatches = matchClubs(q, clubs, all ? 3 : 20);
   const friendIds = new Set(overview?.friends.map((f) => f.id));
   const sent = new Set(overview?.outgoing.map((p) => p.id));
@@ -141,7 +164,7 @@ async function Results({ q, scope }: { q: string; scope: SearchScope }) {
   const peopleMatches = [...friendMatches, ...people.filter((p) => !friendIds.has(p.id))].slice(0, all ? 3 : 20);
 
   return (
-    <>
+    <SearchTally q={q} settled={library.length + peopleMatches.length + clubMatches.length + places.length} sayNothing={all}>
       {library.length > 0 && (
         <SectionCard title="In your library" aside={count(libraryTotal)}>
           <ul className="-my-3 flex flex-col divide-y divide-line">
@@ -163,19 +186,20 @@ async function Results({ q, scope }: { q: string; scope: SearchScope }) {
         </SectionCard>
       )}
 
+      {(all || scope === "authors") && <AuthorResults q={q} mine={myAuthors} limit={all ? 3 : 12} more={all ? href(q, "authors") : undefined} quiet={all} />}
+
       {(all || scope === "books") && (
-        <CatalogBooks q={q} limit={all ? 5 : 12} more={all ? href(q, "books") : undefined} shown={library.map((e) => bookKey(e.book.title, e.book.authors[0]))} />
+        <CatalogBooks
+          q={q}
+          limit={all ? 5 : 12}
+          more={all ? href(q, "books") : undefined}
+          shown={library.map((e) => bookKey(e.book.title, e.book.authors[0]))}
+          quiet={all}
+        />
       )}
 
-      {all && (
-        <Link href={href(q, "comics")} replace className="glass flex items-center justify-between gap-3 rounded-2xl p-4 text-sm font-medium hover:text-accent">
-          <span>
-            Search comics for <span className="font-semibold">“{q}”</span>
-          </span>
-          <span aria-hidden>→</span>
-        </Link>
-      )}
-      {scope === "comics" && <ComicSearch query={q} />}
+      {all && <ComicsInAll q={q} comicsHref={href(q, "comics")} />}
+      {scope === "comics" && <ComicSearch query={q} openSeriesId={series} />}
 
       {wantsPeople && peopleMatches.length > 0 && (
         <SectionCard title="People">
@@ -224,6 +248,23 @@ async function Results({ q, scope }: { q: string; scope: SearchScope }) {
       {scope === "clubs" && clubMatches.length === 0 && (
         <p className="text-sm text-ink-muted">None of your clubs match. Clubs are private, so search shows only the ones you&apos;re in.</p>
       )}
-    </>
+
+      {places.length > 0 && (
+        <SectionCard title="Go to">
+          <ul className="-my-3 flex flex-col divide-y divide-line">
+            {places.map((p) => (
+              <li key={p.id}>
+                <Link href={p.href} className="flex items-center justify-between gap-3 py-3 font-medium hover:text-accent">
+                  <span>{p.title}</span>
+                  <span aria-hidden className="text-ink-faint">
+                    →
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+    </SearchTally>
   );
 }

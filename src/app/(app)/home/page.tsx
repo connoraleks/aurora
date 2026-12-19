@@ -241,7 +241,7 @@ export default async function HomePage() {
       <Card>
         <CardHeader>
           <CardTitle>{currentHidden ? "Reading" : "Also reading"}</CardTitle>
-          <ButtonLink href="/books/add" variant="ghost" size="sm">
+          <ButtonLink href="/search?type=books" variant="ghost" size="sm">
             Add
           </ButtonLink>
         </CardHeader>
