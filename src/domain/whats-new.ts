@@ -41,6 +41,19 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-20a",
+    // Buddy reads with dates and weeks: move to the merge time of its PR.
+    liveAt: "2026-12-20T12:00:00Z",
+    items: [
+      {
+        title: "Buddy reads with a schedule",
+        how: "Read a book with up to 20 friends. Pick dates, split it into weeks by chapter, and everyone gets a reminder when each week starts. Name co-hosts to help, and ratings stay hidden until you finish.",
+        icon: "people",
+        action: { label: "Open Friends", to: "friends" },
+      },
+    ],
+  },
+  {
     id: "2026-12-19b",
     // Version 1.3: when its last feature (Save to Photos, PR 363) merged to main.
     liveAt: "2026-12-19T20:23:52Z",

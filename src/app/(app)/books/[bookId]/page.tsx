@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Chevron } from "@/components/arrange-menu";
 import { BookFriendsRow } from "@/components/friend-notes-sections";
-import { getBookFriendNotes } from "@/lib/friend-notes";
+import { buddiesHidingReviews, getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
@@ -296,6 +296,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               meetingNote={meetingNote}
               timeZone={timeZone}
               reviews={reviews}
+              finished={shelf?.status === "finished"}
               viewer={viewer}
               filterProfanity={filterProfanity}
             />
@@ -778,6 +779,7 @@ async function PeopleSection({
   meetingNote,
   timeZone,
   reviews,
+  finished,
   viewer,
   filterProfanity,
 }: {
@@ -788,15 +790,18 @@ async function PeopleSection({
   meetingNote: string | null;
   timeZone: string;
   reviews: BookPageData["reviews"];
+  /** Buddies' reviews stay hidden until the viewer finishes too. */
+  finished: boolean;
   viewer: RacePerson | null;
   filterProfanity: boolean;
 }) {
   const current = clubReads.filter((cr) => cr.status === "current");
-  const [people, cards, races] = await Promise.all([
+  const [people, cards, races, buddies] = await Promise.all([
     getBookPeople(bookId),
     // New comments and the meeting come with the club cards; without them the card still works.
     current.length > 0 ? getClubCards().catch(() => new Map() as Awaited<ReturnType<typeof getClubCards>>) : null,
     Promise.all(current.map((cr) => getClubRace(cr.id).catch(() => []))),
+    buddiesHidingReviews(bookId, finished).catch(() => new Set<string>()),
   ]);
   const meetingFmt = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" });
   const order = ["current", "upcoming", "finished"];
@@ -821,7 +826,8 @@ async function PeopleSection({
       };
     })
     .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-  return <PeopleCard bookId={bookId} title={title} clubs={clubs} people={people} reviews={reviews} viewer={viewer} filterProfanity={filterProfanity} />;
+  const shown = buddies.size > 0 ? reviews.filter((r) => !buddies.has(r.user_id)) : reviews;
+  return <PeopleCard bookId={bookId} title={title} clubs={clubs} people={people} reviews={shown} viewer={viewer} filterProfanity={filterProfanity} />;
 }
 
 /**

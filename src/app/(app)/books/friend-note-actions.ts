@@ -100,16 +100,30 @@ export async function dismissRecommendationAction(noteId: string): Promise<{ err
   return {};
 }
 
-const startSchema = z.object({ bookId: z.uuid(), friends: z.array(z.uuid()).min(1, "Pick at least one friend.").max(BUDDY_READ_MAX - 1, `A buddy read holds ${BUDDY_READ_MAX} readers.`) });
+const dateOnly = z.union([z.literal("").transform(() => null), z.iso.date()]).nullable();
 
-/** Start reading a book with friends, then go to the buddy read. */
+const startSchema = z.object({
+  bookId: z.uuid(),
+  friends: z.array(z.uuid()).min(1, "Pick at least one friend.").max(BUDDY_READ_MAX - 1, `A buddy read holds ${BUDDY_READ_MAX} readers. For a bigger group, start a club.`),
+  startsOn: dateOnly,
+  endsOn: dateOnly,
+});
+
+/** Start reading a book with friends (optionally between two dates), then go to the buddy read. */
 export async function startBuddyReadAction(_prev: FriendNoteState, form: FormData): Promise<FriendNoteState> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in first." };
-  const parsed = startSchema.safeParse({ bookId: form.get("bookId"), friends: form.getAll("friend") });
+  const parsed = startSchema.safeParse({ bookId: form.get("bookId"), friends: form.getAll("friend"), startsOn: form.get("startsOn") ?? null, endsOn: form.get("endsOn") ?? null });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Pick at least one friend." };
+  const { startsOn, endsOn } = parsed.data;
+  if (startsOn && endsOn && endsOn < startsOn) return { error: friendNoteError("buddy_read_dates") };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("start_buddy_read", { p_book: parsed.data.bookId, p_friends: parsed.data.friends });
+  const { data, error } = await supabase.rpc("start_buddy_read", {
+    p_book: parsed.data.bookId,
+    p_friends: parsed.data.friends,
+    ...(startsOn ? { p_starts_on: startsOn } : {}),
+    ...(endsOn ? { p_ends_on: endsOn } : {}),
+  });
   if (error || typeof data !== "string") return { error: friendNoteError(error?.message ?? "") };
   refresh(parsed.data.bookId);
   redirect(`/buddy-reads/${data}`);
@@ -146,4 +160,43 @@ export async function leaveBuddyReadAction(form: FormData): Promise<void> {
   await supabase.rpc("leave_buddy_read", { p_id: id.data });
   refresh();
   redirect("/friends");
+}
+
+const weekSchema = z.object({ label: z.string().trim().min(1).max(80), to_percent: z.number().min(0).max(100), starts_on: z.iso.date(), ends_on: z.iso.date() });
+const scheduleSchema = z.object({ id: z.uuid(), startsOn: z.iso.date().nullable(), endsOn: z.iso.date().nullable(), weeks: z.array(weekSchema).max(52) });
+
+/** Hosts: set (or clear) the dates and the weekly schedule, all at once. */
+export async function setBuddyScheduleAction(input: { id: string; startsOn: string | null; endsOn: string | null; weeks: z.infer<typeof weekSchema>[] }): Promise<{ error?: string }> {
+  const parsed = scheduleSchema.safeParse(input);
+  if (!parsed.success) return { error: friendNoteError("buddy_schedule_invalid") };
+  const { id, startsOn, endsOn, weeks } = parsed.data;
+  if (startsOn && endsOn && endsOn < startsOn) return { error: friendNoteError("buddy_read_dates") };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_buddy_read_schedule", { p_id: id, p_starts_on: startsOn, p_ends_on: endsOn, p_weeks: weeks });
+  if (error) return { error: friendNoteError(error.message) };
+  revalidatePath(`/buddy-reads/${id}`);
+  revalidatePath("/friends");
+  return {};
+}
+
+/** Hosts: make a reader a co-host, or not. */
+export async function setBuddyCohostAction(id: string, userId: string, cohost: boolean): Promise<{ error?: string }> {
+  const parsed = z.object({ id: z.uuid(), userId: z.uuid() }).safeParse({ id, userId });
+  if (!parsed.success) return { error: "Unknown reader." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_buddy_cohost", { p_id: id, p_user: userId, p_cohost: cohost });
+  if (error) return { error: friendNoteError(error.message) };
+  revalidatePath(`/buddy-reads/${id}`);
+  return {};
+}
+
+/** Hosts: take someone out of the buddy read. They can't be invited back. */
+export async function removeFromBuddyReadAction(id: string, userId: string): Promise<{ error?: string }> {
+  const parsed = z.object({ id: z.uuid(), userId: z.uuid() }).safeParse({ id, userId });
+  if (!parsed.success) return { error: "Unknown reader." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_from_buddy_read", { p_id: id, p_user: userId });
+  if (error) return { error: friendNoteError(error.message) };
+  revalidatePath(`/buddy-reads/${id}`);
+  return {};
 }

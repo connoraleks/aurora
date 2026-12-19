@@ -6,8 +6,8 @@ import Foundation
 /// src/domain/friend-notes.ts.
 enum FriendNoteRules {
     static let noteMax = 280
-    /// Readers in one buddy read, the starter included.
-    static let buddyReadMax = 6
+    /// Readers in one buddy read, the starter included. Bigger groups are what clubs are for.
+    static let buddyReadMax = 20
     /// Days a reached note stays on the Friends tab.
     static let reachedDays = 14
 }
@@ -116,16 +116,48 @@ struct BuddyMember: Decodable, Identifiable, Hashable {
     let avatarUrl: String?
     /// "invited" or "joined".
     let status: String
+    /// "host", "cohost" or "reader".
+    let role: String
     /// Nil unless you and they have both joined.
     let percent: Double?
+    /// They finished and rated it.
+    let rated: Bool
+    /// Their rating (1-10), only once you've finished too (or it's yours).
+    let rating: Int?
 
     var joined: Bool { status == "joined" }
     var person: Person { Person(id: id, username: username, displayName: displayName, avatarUrl: avatarUrl) }
 
     enum CodingKeys: String, CodingKey {
-        case id, username, status, percent
+        case id, username, status, role, percent, rated, rating
         case displayName = "display_name"
         case avatarUrl = "avatar_url"
+    }
+
+    init(id: UUID, username: String, displayName: String, avatarUrl: String? = nil, status: String, role: String = "reader",
+         percent: Double? = nil, rated: Bool = false, rating: Int? = nil) {
+        self.id = id
+        self.username = username
+        self.displayName = displayName
+        self.avatarUrl = avatarUrl
+        self.status = status
+        self.role = role
+        self.percent = percent
+        self.rated = rated
+        self.rating = rating
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        username = try c.decode(String.self, forKey: .username)
+        displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? username
+        avatarUrl = try c.decodeIfPresent(String.self, forKey: .avatarUrl)
+        status = try c.decode(String.self, forKey: .status)
+        role = try c.decodeIfPresent(String.self, forKey: .role) ?? "reader"
+        percent = try c.decodeIfPresent(Double.self, forKey: .percent)
+        rated = try c.decodeIfPresent(Bool.self, forKey: .rated) ?? false
+        rating = try c.decodeIfPresent(Int.self, forKey: .rating)
     }
 }
 
@@ -136,27 +168,43 @@ struct BuddyRead: Decodable, Identifiable, Hashable {
     let ended: Bool
     /// "invited" or "joined".
     let myStatus: String
+    /// "host", "cohost" or "reader".
+    let myRole: String
     /// The inviter's name, while the invitation is open.
     let invitedBy: String?
+    /// Date-only, YYYY-MM-DD.
+    let startsOn: String?
+    let endsOn: String?
     let book: SpaceBook
+    let weeks: [BuddySchedule.Week]
     let members: [BuddyMember]
 
     var joined: Bool { myStatus == "joined" }
+    /// Hosts and co-hosts set the dates and the schedule, name co-hosts and take people out.
+    var isHost: Bool { joined && myRole != "reader" && !ended }
 
     enum CodingKeys: String, CodingKey {
-        case id, ended, book, members
+        case id, ended, book, members, weeks
         case createdAt = "created_at"
         case myStatus = "my_status"
+        case myRole = "my_role"
         case invitedBy = "invited_by"
+        case startsOn = "starts_on"
+        case endsOn = "ends_on"
     }
 
-    init(id: UUID, createdAt: String = "", ended: Bool = false, myStatus: String, invitedBy: String? = nil, book: SpaceBook, members: [BuddyMember]) {
+    init(id: UUID, createdAt: String = "", ended: Bool = false, myStatus: String, myRole: String = "reader", invitedBy: String? = nil,
+         startsOn: String? = nil, endsOn: String? = nil, book: SpaceBook, weeks: [BuddySchedule.Week] = [], members: [BuddyMember]) {
         self.id = id
         self.createdAt = createdAt
         self.ended = ended
         self.myStatus = myStatus
+        self.myRole = myRole
         self.invitedBy = invitedBy
+        self.startsOn = startsOn
+        self.endsOn = endsOn
         self.book = book
+        self.weeks = weeks
         self.members = members
     }
 
@@ -166,8 +214,12 @@ struct BuddyRead: Decodable, Identifiable, Hashable {
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         ended = try c.decodeIfPresent(Bool.self, forKey: .ended) ?? false
         myStatus = try c.decode(String.self, forKey: .myStatus)
+        myRole = try c.decodeIfPresent(String.self, forKey: .myRole) ?? "reader"
         invitedBy = try c.decodeIfPresent(String.self, forKey: .invitedBy)
+        startsOn = try c.decodeIfPresent(String.self, forKey: .startsOn).map { String($0.prefix(10)) }
+        endsOn = try c.decodeIfPresent(String.self, forKey: .endsOn).map { String($0.prefix(10)) }
         book = try c.decode(SpaceBook.self, forKey: .book)
+        weeks = (try? c.decodeIfPresent([BuddySchedule.Week].self, forKey: .weeks)) ?? []
         members = try c.decodeIfPresent([BuddyMember].self, forKey: .members) ?? []
     }
 }
@@ -233,6 +285,48 @@ enum FriendNoteCopy {
         return "With \(list)"
     }
 
+    /// One line about the schedule for a buddy read's row: "This week: Chapters 6–10",
+    /// "Starts Jan 5", "Finish by Feb 1". `today` is YYYY-MM-DD.
+    static func weekLine(_ read: BuddyRead, today: String) -> String? {
+        if let i = BuddySchedule.currentWeek(read.weeks, today: today) { return "This week: \(read.weeks[i].label)" }
+        if let s = read.startsOn, today < s, let d = DateFormatting.monthDay(s) { return "Starts \(d)" }
+        if let e = read.endsOn, today <= e, let d = DateFormatting.monthDay(e) { return "Finish by \(d)" }
+        return nil
+    }
+
+    /// "Finished · 4.5★", "Finished", "40%", "Invited".
+    static func standing(_ member: BuddyMember) -> String {
+        if !member.joined { return "Invited" }
+        guard let percent = member.percent else { return "Not started" }
+        if percent >= 100 { return member.rating.map { "Finished · \(stars($0))" } ?? "Finished" }
+        return "\(Int(percent.rounded(.down)))%"
+    }
+
+    /// 9 → "4.5★", 8 → "4★" (ratings are half stars, 1-10).
+    static func stars(_ rating10: Int) -> String {
+        rating10 % 2 == 0 ? "\(rating10 / 2)★" : String(format: "%.1f★", Double(rating10) / 2)
+    }
+
+    static func roleLabel(_ role: String) -> String? {
+        switch role {
+        case "host": "Host"
+        case "cohost": "Co-host"
+        default: nil
+        }
+    }
+
+    /// People whose reviews of this book stay hidden: everyone in a running buddy read of it
+    /// with the viewer, until the viewer has finished it. Mirrors buddiesHidingReviews() on the web.
+    static func buddiesHidingReviews(_ reads: [BuddyRead], bookId: UUID, me: UUID?) -> Set<UUID> {
+        guard let me else { return [] }
+        var ids = Set<UUID>()
+        for read in reads where read.book.id == bookId && read.joined {
+            if (read.members.first { $0.id == me }?.percent ?? 0) >= 100 { continue }
+            for m in read.members where m.joined && m.id != me { ids.insert(m.id) }
+        }
+        return ids
+    }
+
     /// Members in reading order: furthest first, people still invited last.
     static func standings(_ read: BuddyRead) -> [BuddyMember] {
         read.members.sorted { a, b in
@@ -264,7 +358,10 @@ enum FriendNoteCopy {
         if message.contains("friend_notes_one_recommendation") { return "You've already recommended this book to them." }
         if message.contains("row-level security") { return "You can only send this to a friend." }
         if message.contains("not_friends") { return "You can only invite friends." }
-        if message.contains("buddy_read_full") { return "A buddy read holds \(FriendNoteRules.buddyReadMax) readers." }
+        if message.contains("buddy_read_full") { return "A buddy read holds \(FriendNoteRules.buddyReadMax) readers. For a bigger group, start a club." }
+        if message.contains("not_host") { return "Only the hosts can change that." }
+        if message.contains("buddy_read_dates") { return "Pick a finish date after the start, within a year." }
+        if message.contains("buddy_schedule_invalid") { return "That schedule doesn't fit the dates. Split it again." }
         if message.contains("buddy_read_limit") { return "You can be in ten buddy reads at once. Leave one first." }
         if message.contains("buddy_read_alone") { return "Pick at least one friend." }
         if message.contains("no invitation") || message.contains("not in that buddy read") { return "That buddy read isn't open to you anymore." }

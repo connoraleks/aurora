@@ -41,6 +41,7 @@ export const NOTIFICATION_KINDS = [
   "spot_note_reached",
   "buddy_invite",
   "buddy_joined",
+  "buddy_week",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -122,6 +123,11 @@ export interface NotificationRow {
 
 export interface NotificationData {
   actor_name?: string;
+  /** buddy_week: what the week covers, which week of how many, and its last day. */
+  label?: string;
+  week?: number;
+  weeks?: number;
+  ends_on?: string;
   actor_ids?: string[];
   count?: number;
   username?: string;
@@ -252,6 +258,12 @@ export function describeNotification(n: Pick<NotificationRow, "kind" | "club_id"
     case "buddy_joined": {
       const who = people(d);
       return { title: who <= 1 ? `${actor} joined your buddy read of ${book}` : `${actor} and ${others(who - 1)} joined your buddy read of ${book}`, body: null, href: buddyPath };
+    }
+    case "buddy_week": {
+      const by = d.ends_on ? `by ${new Date(`${d.ends_on.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}` : "";
+      const which = d.week && d.weeks ? `Week ${d.week} of ${d.weeks}` : "A new week";
+      const body = [d.label, by].filter(Boolean).join(", ");
+      return { title: `${which} starts in your buddy read of ${book}`, body: body ? `${body}.` : null, href: buddyPath };
     }
     case "club_invite":
       return { title: `${actor} invited you to join ${club}`, body: "Accept or decline in Social.", href: "/clubs" };

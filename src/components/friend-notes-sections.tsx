@@ -4,12 +4,14 @@ import { FriendNoteItem, RecommendationCard, WaitingNoteRow } from "@/components
 import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { MORE_ICON, MoreRow } from "@/app/(app)/books/[bookId]/more-list";
-import { buddySummary, friendsRowValue, type BuddyRead } from "@/domain/friend-notes";
+import { localToday } from "@/domain/buddy-schedule";
+import { buddySummary, buddyWeekLine, friendsRowValue, type BuddyRead } from "@/domain/friend-notes";
 import type { BookFriendNotes, FriendInbox } from "@/lib/friend-notes";
 
 /** One buddy read as a row: the book, who it's with, and Join / Open. */
 export function BuddyReadRow({ read, viewerId, showBook = true }: { read: BuddyRead; viewerId: string; showBook?: boolean }) {
   const me = read.members.find((m) => m.id === viewerId);
+  const week = read.my_status === "joined" ? buddyWeekLine(read, localToday()) : null;
   return (
     <li className="flex items-center gap-3 py-3">
       {showBook && (
@@ -23,7 +25,8 @@ export function BuddyReadRow({ read, viewerId, showBook = true }: { read: BuddyR
           {/* Among other things in "For you", say what this row is. */}
           {showBook && "Buddy read · "}
           {buddySummary(read, viewerId)}
-          {read.my_status === "joined" && me?.percent != null ? ` · you're at ${Math.round(me.percent)}%` : ""}
+          {read.my_status === "joined" && me?.percent != null ? ` · you're at ${Math.floor(me.percent)}%` : ""}
+          {week ? ` · ${week}` : ""}
         </span>
       </Link>
       {read.my_status === "invited" ? (
