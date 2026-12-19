@@ -589,14 +589,17 @@ struct ReaderView: View {
 
             // The right column: close under the status items (and the closed-book button
             // when folded in book mode); the tools and the light/dark switch at the foot.
-            VStack(spacing: 11) {
+            let coverButton = isReady && fold == .folded && model.preferences.bookMode
+            let compact = Self.railNeedsCompactTools(height: size.height, closeTop: closeTop, button: button,
+                                                     coverButton: coverButton, tools: tools.count)
+            VStack(spacing: compact ? 6 : 11) {
                 closeButton(size: button)
-                if isReady, fold == .folded, model.preferences.bookMode {
+                if coverButton {
                     ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
                 }
                 Spacer(minLength: 0)
                 if isReady {
-                    toolCapsule(vertical: true)
+                    ReaderToolCapsule(tools: tools, vertical: true, compact: compact)
                         .padding(.bottom, 5)
                     darkPagesButton(size: button)
                 }
@@ -646,6 +649,15 @@ struct ReaderView: View {
                     .minimumScaleFactor(0.8)
             }
         }
+    }
+
+    /// Whether the side column's tools must close up to fit under close (and the closed-book
+    /// button): folded in book mode, five tools run about 30pt past the foot of the screen
+    /// at full size, which pushed the light/dark switch off it.
+    static func railNeedsCompactTools(height: CGFloat, closeTop: CGFloat, button: CGFloat, coverButton: Bool, tools: Int) -> Bool {
+        let top = closeTop + button + (coverButton ? 11 + button : 0)
+        let foot = 11 + ReaderToolCapsule.verticalHeight(tools: tools, compact: false) + 5 + 11 + button + 24
+        return top + foot > height
     }
 
     // MARK: - Reading tools

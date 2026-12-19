@@ -64,6 +64,39 @@ final class ReaderSearchTests: XCTestCase {
         XCTAssertEqual(short.after, " here.")
     }
 
+    /// Canonical text runs paragraphs together with no line between ("over it.But"): the
+    /// chapter's blocks keep each snippet to its own paragraph.
+    func testSnippetUsesTheChaptersParagraphs() throws {
+        let first = "Old maps make mistakes, her uncle said, and hung his oilskin over it."
+        let second = "But the oilskin slid off in the night."
+        let text = first + second
+        let paragraphs = [NSRange(location: 0, length: (first as NSString).length),
+                          NSRange(location: (first as NSString).length, length: (second as NSString).length)]
+        let hits = BookSearch.matches(in: text, chapter: 0, query: "oilskin", paragraphs: paragraphs)
+        XCTAssertEqual(hits.count, 2)
+        XCTAssertEqual(hits[0].after, " over it.")
+        XCTAssertEqual(hits[1].before, "But the ")
+        XCTAssertEqual(hits[1].after, " slid off in the night.")
+        XCTAssertEqual(BookSearch.enclosing(5, in: paragraphs), paragraphs[0])
+        XCTAssertEqual(BookSearch.enclosing((first as NSString).length, in: paragraphs), paragraphs[1])
+        XCTAssertNil(BookSearch.enclosing(text.utf16.count, in: paragraphs))
+    }
+
+    /// Folded on the Duo in book mode (close and the closed-book button above), five tools
+    /// only fit down the side column closed up; four, or unfolded, fit at full size.
+    func testSideColumnToolsCloseUpOnlyWhenShort() {
+        let folded = { (cover: Bool, tools: Int) in
+            ReaderView.railNeedsCompactTools(height: 678, closeTop: 246, button: 48, coverButton: cover, tools: tools)
+        }
+        XCTAssertTrue(folded(true, 5))
+        XCTAssertFalse(folded(true, 4))
+        XCTAssertFalse(folded(false, 5))
+        XCTAssertFalse(ReaderView.railNeedsCompactTools(height: 669, closeTop: 124, button: 48, coverButton: false, tools: 5))
+        // Closed up, it does fit: 44pt rows, 6pt gaps.
+        let closedUp = 246 + 48 + 6 + 48 + 6 + ReaderToolCapsule.verticalHeight(tools: 5, compact: true) + 5 + 6 + 48 + 24
+        XCTAssertLessThanOrEqual(closedUp, 678)
+    }
+
     /// The whole book is searched, chapter by chapter, and each hit points at its text.
     @MainActor
     func testSearchesEveryChapterOfABook() async throws {

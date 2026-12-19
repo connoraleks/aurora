@@ -41,7 +41,11 @@ enum BookSearch {
     /// Up to `limit` places `query` (already prepared) appears in a chapter's text. Case,
     /// accents and curly versus straight quotes are ignored: "doesnt" won't match, but
     /// "doesn't" finds "doesn’t" and "cafe" finds "Café".
-    static func matches(in text: String, chapter: Int, query: String, limit: Int = limit) -> [Hit] {
+    ///
+    /// `paragraphs` are the chapter's blocks (their canonical ranges, in order), so the words
+    /// shown around a hit come from its own paragraph: canonical text runs paragraphs
+    /// together ("…over it. But the oilskin…", even "over it.But") with no line between.
+    static func matches(in text: String, chapter: Int, query: String, paragraphs: [NSRange] = [], limit: Int = limit) -> [Hit] {
         guard !query.isEmpty, limit > 0 else { return [] }
         let original = text as NSString
         // Folding swaps single UTF-16 units for single units, so offsets in the folded copy
@@ -57,17 +61,36 @@ enum BookSearch {
                 range: NSRange(location: from, length: haystack.length - from)
             )
             guard found.location != NSNotFound, found.length > 0 else { break }
-            hits.append(hit(in: original, range: found, chapter: chapter))
+            let paragraph = enclosing(found.location, in: paragraphs) ?? original.paragraphRange(for: found)
+            hits.append(hit(in: original, range: found, paragraph: paragraph, chapter: chapter))
             from = found.location + found.length
         }
         return hits
     }
 
+    /// The block that holds `offset` (blocks are in order and don't overlap).
+    static func enclosing(_ offset: Int, in paragraphs: [NSRange]) -> NSRange? {
+        var low = 0
+        var high = paragraphs.count - 1
+        while low <= high {
+            let mid = (low + high) / 2
+            let block = paragraphs[mid]
+            if offset < block.location {
+                high = mid - 1
+            } else if offset >= block.location + block.length {
+                low = mid + 1
+            } else {
+                return block
+            }
+        }
+        return nil
+    }
+
     /// The hit with the words around it, kept to its paragraph and cut at spaces.
-    private static func hit(in text: NSString, range: NSRange, chapter: Int) -> Hit {
-        let paragraph = text.paragraphRange(for: range)
+    private static func hit(in text: NSString, range: NSRange, paragraph: NSRange, chapter: Int) -> Hit {
         let matchEnd = range.location + range.length
-        let paragraphEnd = paragraph.location + paragraph.length
+        // A hit can run on into the next paragraph; its words are shown whole.
+        let paragraphEnd = min(text.length, max(paragraph.location + paragraph.length, matchEnd))
 
         var start = max(paragraph.location, range.location - contextBefore)
         let clippedStart = start > paragraph.location
@@ -168,11 +191,13 @@ final class ReaderSearch {
         await session.prepare()
         var found: [BookSearch.Hit] = []
         for index in 0 ..< session.chapterCount {
-            let text = await session.content(at: index).canonicalText
+            let content = await session.content(at: index)
             if Task.isCancelled { return }
+            let text = content.canonicalText
+            let paragraphs = content.blocks.map(\.canonicalRange).filter { $0.length > 0 }
             let room = BookSearch.limit - found.count + 1
             let hits = await Task.detached(priority: .userInitiated) {
-                BookSearch.matches(in: text, chapter: index, query: needle, limit: room)
+                BookSearch.matches(in: text, chapter: index, query: needle, paragraphs: paragraphs, limit: room)
             }.value
             if Task.isCancelled { return }
             found += hits
