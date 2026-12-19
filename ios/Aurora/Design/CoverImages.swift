@@ -67,6 +67,24 @@ enum CoverImages {
         return components?.url ?? url
     }
 
+    /// Open Library covers load from the website's own copy of the picture
+    /// (/covers/ol/<id>-<size>.jpg, src/lib/stored-covers.ts) instead of from Open Library on
+    /// every phone. Covers keep their Open Library address everywhere else; anything that
+    /// isn't an Open Library cover id comes back unchanged.
+    static func storedURL(_ url: URL) -> URL {
+        guard url.scheme == "https", url.host == "covers.openlibrary.org", url.path.hasPrefix("/b/id/") else { return url }
+        let file = url.lastPathComponent
+        guard file.range(of: #"^[0-9]{1,12}-[SML]\.jpg$"#, options: .regularExpression) != nil else { return url }
+        return AppConfig.webURL.appending(path: "covers/ol/\(file)")
+    }
+
+    /// The picture at `url`, or nil when the request fails or answers with an error page.
+    private static func download(_ url: URL) async -> Data? {
+        guard let (data, response) = try? await session.data(from: url) else { return nil }
+        if let http = response as? HTTPURLResponse, !(200 ..< 300).contains(http.statusCode) { return nil }
+        return data
+    }
+
     /// How far a cover load goes beyond the catalog's own copy.
     enum Detail: Sendable {
         /// The catalog's copy, decoded at the size asked for: no lookup for bigger art and no
@@ -132,9 +150,15 @@ enum CoverImages {
         if usesLargeArt(url, maxPixels: maxPixels, detail: detail) {
             source = await LargeCoverArt.shared.url(for: url)
         }
-        var fetched = try? await session.data(from: source)
-        if fetched == nil, source != url { fetched = try? await session.data(from: url) }
-        guard let (data, _) = fetched else { return nil }
+        // Our copy first, then Open Library itself, then the cover as saved.
+        var tries: [URL] = []
+        for candidate in [storedURL(source), source, storedURL(url), url] where !tries.contains(candidate) { tries.append(candidate) }
+        var fetched: Data?
+        for candidate in tries {
+            fetched = await download(candidate)
+            if fetched != nil { break }
+        }
+        guard let data = fetched else { return nil }
         var image = await Task.detached(priority: .userInitiated) { downsample(data, maxPixels: maxPixels) }.value
         // Still small with nowhere bigger to get it: sharpen it on the phone (iOS 26+).
         if let small = image, let cg = small.cgImage, sharpens(pixelHeight: cg.height, maxPixels: maxPixels, detail: detail, upscale: upscale),

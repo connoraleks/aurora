@@ -1,3 +1,4 @@
+import { storedCoverSrc } from "@/domain/stored-covers";
 import { cn } from "@/lib/cn";
 
 // Deep, bookish tones for covers we don't have, picked by title so each book keeps its own.
@@ -62,9 +63,10 @@ export function BookCover({
     return (
       // eslint-disable-next-line @next/next/no-img-element -- covers come from Google Books / Open Library
       <img
-        src={small ? smallerCover(src) : src}
+        // Open Library covers load from our own copy (src/domain/stored-covers.ts).
+        src={storedCoverSrc(small ? smallerCover(src) : src)}
         // Open Library's -L copies are about 330px wide; 3x screens get the large art.
-        srcSet={!small && large && sizes ? `${src} 330w, ${large.url} ${large.width}w` : undefined}
+        srcSet={!small && large && sizes ? `${storedCoverSrc(src)} 330w, ${large.url} ${large.width}w` : undefined}
         sizes={!small && large && sizes ? sizes : undefined}
         alt={alt}
         referrerPolicy="no-referrer"
