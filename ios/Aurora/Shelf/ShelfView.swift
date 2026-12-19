@@ -232,7 +232,13 @@ struct ShelfView: View {
             .wideTitleInline()
             .floatingNavigationBar()
             .toolbar { toolbar }
-            .searchable(text: $searchText, isPresented: $showsSearch, prompt: "Title, author or series")
+            // Filters your own books, so only on My books: Discover has none to filter, and
+            // typing there did nothing (Sean, 2026-12-19). Searching for books is the Search tab.
+            .modifier(LibraryFilterBox(enabled: mode == .books, text: $searchText, isPresented: $showsSearch))
+            // The keyboard's Search key goes to Search when none of your books match.
+            .onSubmit(of: .search) {
+                if isSearching && sections.isEmpty { openSearch() }
+            }
             .onChange(of: mode) { _, new in
                 if new == .discover { showsSearch = false; searchText = "" }
             }
@@ -573,13 +579,18 @@ struct ShelfView: View {
     @ViewBuilder private var searchEverything: some View {
         let words = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !Bookcase.searchKey(words).isEmpty {
-            Button("Search everything for “\(words)”") {
-                showsSearch = false
-                links.pending = .search(words)
-            }
-            .buttonStyle(.pillSecondary)
-            .frame(maxWidth: .infinity)
+            Button("Search everything for “\(words)”") { openSearch() }
+                .buttonStyle(.pillSecondary)
+                .frame(maxWidth: .infinity)
         }
+    }
+
+    /// What was typed, in the Search tab (books, authors, people…).
+    private func openSearch() {
+        let words = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !Bookcase.searchKey(words).isEmpty else { return }
+        showsSearch = false
+        links.pending = .search(words)
     }
 
     private var checkBanner: some View {
@@ -767,6 +778,21 @@ struct ShelfView: View {
                     importError = error.localizedDescription
                 }
             }
+        }
+    }
+}
+
+/// The Library's filter box, shown only where there's a list of your own books to filter.
+private struct LibraryFilterBox: ViewModifier {
+    let enabled: Bool
+    @Binding var text: String
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.searchable(text: $text, isPresented: $isPresented, prompt: "Title, author or series")
+        } else {
+            content
         }
     }
 }
