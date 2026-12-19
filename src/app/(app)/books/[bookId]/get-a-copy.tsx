@@ -86,10 +86,19 @@ export async function GetACopyCard({ bookId, as }: { bookId: string; as: "card" 
   if (!card) return null;
   if (as === "card") return <GetACopyView card={card} />;
   return (
-    <MoreRow id="copy" icon={MORE_ICON.copy} label="Get a copy" value={card.freeEbook ? "Free ebook and stores" : "Stores and free copies"}>
+    <MoreRow id="copy" icon={MORE_ICON.copy} label="Get a copy" value={copyRowValue(card)}>
       <GetACopyBody card={card} short={false} />
     </MoreRow>
   );
+}
+
+/** What the "Get a copy" row holds: "Free ebook and stores", "Stores and free copies", "Stores", and so on. Matches the iPhone row. */
+function copyRowValue(card: GetACopy): string {
+  const stores = card.groups.some((g) => g.purchase && g.links.length > 0);
+  if (card.freeEbook) return stores ? "Free ebook and stores" : "Free ebook";
+  const free = card.groups.some((g) => !g.purchase && g.links.length > 0);
+  if (stores) return free ? "Stores and free copies" : "Stores";
+  return "Free copies";
 }
 
 /** How many store rows the short card shows before "All N stores". */

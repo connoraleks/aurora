@@ -114,6 +114,15 @@ struct GetACopy: Decodable, Equatable {
             )
         return card.freeEbook == nil && card.groups.allSatisfy(\.links.isEmpty) ? nil : card
     }
+
+    /// For a book whose file is already on this phone: the free download isn't offered again,
+    /// so the stores come out from behind "Buy another edition" (a copy to keep or to give).
+    /// Nil when nothing is left.
+    func withoutFreeEbook() -> GetACopy? {
+        guard freeEbook != nil else { return self }
+        let card = GetACopy(note: note, freeEbook: nil, groups: groups, foldPurchases: false, purchaseFootnote: purchaseFootnote)
+        return card.groups.allSatisfy(\.links.isEmpty) ? nil : card
+    }
 }
 
 /// Which App Store the reader's account belongs to decides whether the shops show.

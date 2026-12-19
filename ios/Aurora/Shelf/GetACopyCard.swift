@@ -49,11 +49,14 @@ struct GetACopyCard: View {
         .errorAlert($error)
     }
 
-    /// "Free ebook and stores", or whichever of the two this phone may show.
+    /// What the row holds, of what this phone may show: "Free ebook and stores", "Stores and
+    /// free copies", "Stores", and so on. Matches the website's row.
     private var rowValue: String {
         let stores = card.shopCount > 0
         if card.freeEbook != nil { return stores ? "Free ebook and stores" : "Free ebook" }
-        return stores ? "Stores and free copies" : "Free copies"
+        let free = card.freeGroups.contains { !$0.links.isEmpty }
+        if stores { return free ? "Stores and free copies" : "Stores" }
+        return "Free copies"
     }
 
     @ViewBuilder

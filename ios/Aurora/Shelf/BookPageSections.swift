@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The cards of a book's page, shared by a book in your library (BookDetailView) and one you
-// haven't added (BookPreviewView): the header, "About this book", "With your people" and
+// The cards of a book's page (BookDetailView), the same for a book in your library and one
+// you haven't added: the header, "About this book", "With your people" and
 // "More". Matches src/app/(app)/books/[bookId]/sections.tsx and more-list.tsx.
 
 /// How the page is arranged at a given width: one column on a phone, two columns of cards on
