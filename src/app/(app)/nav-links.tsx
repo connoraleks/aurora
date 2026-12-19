@@ -29,9 +29,9 @@ export function NavLinks({ mobile = false, me, photo }: { mobile?: boolean; me?:
               className={cn(
                 "relative flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
                 // The photo takes the room of the left padding, so the pill keeps its size.
-                tab === "you" && photo && (mobile ? "pl-2.5" : "pl-1.5"),
+                tab === "you" && photo && (mobile ? "pl-2" : "pl-1.5"),
                 // 44px tall under the thumb.
-                mobile && "px-4 py-3",
+                mobile && "px-3 py-3 max-[389px]:px-2.5",
                 active ? "bg-primary text-primary-ink" : "text-ink-muted hover:text-ink",
               )}
             >

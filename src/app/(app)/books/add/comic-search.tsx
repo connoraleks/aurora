@@ -16,8 +16,13 @@ import { PlacementFields } from "./book-search";
  * for that issue. Picking a series lists its issues in order. Trades, graphic novels and
  * manga volumes are on the Books tab too (they have ISBNs).
  */
-export function ComicSearch({ clubId, roundId }: { clubId?: string; roundId?: string }) {
-  const [query, setQuery] = useState("");
+/**
+ * `query`, when given, comes from outside (the Search tab's box) and the component shows no
+ * box of its own.
+ */
+export function ComicSearch({ clubId, roundId, query: outside }: { clubId?: string; roundId?: string; query?: string }) {
+  const [typed, setQuery] = useState("");
+  const query = outside ?? typed;
   const [found, setFound] = useState<{ series: ComicSeries[]; issues: ComicIssue[] }>({ series: [], issues: [] });
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -61,18 +66,20 @@ export function ComicSearch({ clubId, roundId }: { clubId?: string; roundId?: st
   return (
     <div className="flex flex-col gap-6">
       {state.error && <Alert tone="danger">{state.error}</Alert>}
-      <Field label="Search comics by series, or series and issue">
-        {(props) => (
-          <Input
-            {...props}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Saga, Saga 12, Batman 2016…"
-            autoFocus
-          />
-        )}
-      </Field>
+      {outside === undefined && (
+        <Field label="Search comics by series, or series and issue">
+          {(props) => (
+            <Input
+              {...props}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Saga, Saga 12, Batman 2016…"
+              autoFocus
+            />
+          )}
+        </Field>
+      )}
 
       <div aria-live="polite" className="flex flex-col gap-3">
         {shown === "loading" && <p className="text-sm text-ink-muted">Searching…</p>}

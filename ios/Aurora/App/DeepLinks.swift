@@ -37,6 +37,8 @@ final class DeepLinks {
         /// A notification tapped (push): a website path such as /clubs/<id>/books/<id>.
         /// Home opens the screen it points to.
         case notification(String)
+        /// In-app only: the Search tab, searching for this ("" = just open it).
+        case search(String)
     }
 
     var pending: Route?

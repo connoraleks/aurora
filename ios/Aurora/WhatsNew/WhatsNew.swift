@@ -54,6 +54,7 @@ struct WhatsNewItem: Decodable, Hashable {
         case "bolt": "bolt"
         case "book": "book"
         case "chart": "chart.bar"
+        case "search": "magnifyingglass"
         default: "star"
         }
     }
@@ -66,6 +67,7 @@ struct WhatsNewItem: Decodable, Hashable {
         case "discover": .discover
         case "import": .importBooks
         case "find-book": .findBook
+        case "search": .search("")
         case "clubs": .clubs
         case "friends": .friends
         case "league": .league

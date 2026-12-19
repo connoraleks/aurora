@@ -1,0 +1,93 @@
+import Foundation
+
+/// The Search tab's local half: matching your own library and clubs as you type, with no
+/// trip to a catalog. Mirrors src/domain/search.ts (SearchMatchTests checks the same cases
+/// as search.test.ts).
+///
+/// A thing matches when every word you typed starts a word of its title, author, series or
+/// name, so "doc sle" finds Doctor Sleep and "king" finds Stephen King, while "ing" finds
+/// neither. Accents and punctuation don't count.
+enum SearchMatch {
+    /// Searches need two letters (the catalogs reject one).
+    static let minQuery = 2
+
+    /// Lowercase words with accents and apostrophes taken off: "Don't Panic!" -> ["dont", "panic"].
+    static func words(_ text: String) -> [String] {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .lowercased()
+            .replacingOccurrences(of: "'", with: "")
+            .replacingOccurrences(of: "’", with: "")
+            .components(separatedBy: CharacterSet.letters.union(.decimalDigits).inverted)
+            .filter { !$0.isEmpty }
+    }
+
+    /// 4 = exactly the title, 3 = the title starts with it, 2 = every word starts a word of
+    /// the title, 1 = every word starts a word somewhere (title, author, series), 0 = no match.
+    static func score(_ query: String, title: String, others: [String?] = []) -> Int {
+        let q = words(query)
+        guard !q.isEmpty else { return 0 }
+        let t = words(title)
+        let joinedQ = q.joined(separator: " ")
+        let joinedT = t.joined(separator: " ")
+        if joinedT == joinedQ { return 4 }
+        if joinedT.hasPrefix(joinedQ) { return 3 }
+        func fits(_ list: [String]) -> Bool { q.allSatisfy { part in list.contains { $0.hasPrefix(part) } } }
+        if fits(t) { return 2 }
+        return fits(t + others.compactMap { $0 }.flatMap(words)) ? 1 : 0
+    }
+
+    /// The best `limit` matches, best first; ties keep the order they came in.
+    static func best<T>(_ items: [T], limit: Int, score: (T) -> Int) -> [T] {
+        items.enumerated()
+            .map { (offset: $0.offset, item: $0.element, s: score($0.element)) }
+            .filter { $0.s > 0 }
+            .sorted { $0.s != $1.s ? $0.s > $1.s : $0.offset < $1.offset }
+            .prefix(limit)
+            .map(\.item)
+    }
+
+    /// Your own books that fit what you typed (title, authors, series).
+    static func library(_ query: String, in entries: [ShelfEntry], limit: Int = 20) -> [ShelfEntry] {
+        best(entries, limit: limit) { e in
+            score(query, title: e.book.title, others: e.book.authors + [e.seriesName ?? e.book.seriesName])
+        }
+    }
+
+    /// Your clubs (clubs are private, so only the ones you're in).
+    static func clubs(_ query: String, in clubs: [ClubSummary], limit: Int = 10) -> [ClubSummary] {
+        best(clubs, limit: limit) { score(query, title: $0.name, others: [$0.description]) }
+    }
+
+    /// Recent searches kept on this phone, newest first, without repeats (case ignored).
+    static func remember(_ query: String, in recent: [String], keep: Int = 8) -> [String] {
+        let q = String(query.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(100))
+        guard q.count >= minQuery else { return recent }
+        return Array(([q] + recent.filter { $0.lowercased() != q.lowercased() }).prefix(keep))
+    }
+
+    /// How a library result says where the book sits (LIBRARY_STATUS_LABELS on the website).
+    static func statusLabel(_ status: String) -> String? {
+        switch status {
+        case "reading": "Reading now"
+        case "want_to_read": "Want to read"
+        case "finished": "Read"
+        case "did_not_finish": "Didn't finish"
+        default: nil
+        }
+    }
+}
+
+/// What the Search tab can narrow to (SEARCH_SCOPES on the website). All shows a few of each.
+enum SearchScope: String, CaseIterable, Identifiable {
+    case all, books, comics, people, clubs
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .books: "Books"
+        case .comics: "Comics"
+        case .people: "People"
+        case .clubs: "Clubs"
+        }
+    }
+}

@@ -19,6 +19,9 @@ struct BookSearchSheet: View {
     /// For a club: the book it is reading now. Choosing another for Reading now finishes it,
     /// so that asks first unless the admin already said Replace on the club page.
     var currentTitle: String? = nil
+    /// What to search for straight away, and in which half (the Search tab's comics).
+    var initialQuery = ""
+    var initialMode: Mode = .books
     var onDone: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -100,6 +103,8 @@ struct BookSearchSheet: View {
                 guard !appliedInitialStatus else { return }
                 appliedInitialStatus = true
                 clubStatus = initialClubStatus
+                mode = initialMode
+                if !initialQuery.isEmpty { query = initialQuery }
             }
         }
         .sheetClose("Cancel")
