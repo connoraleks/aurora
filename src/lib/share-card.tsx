@@ -558,7 +558,7 @@ function Portrait({ frame, data }: { frame: Frame; data: PortraitCardData }) {
  * a card without a name), what the app knows about them in a few lines, and their Top 8 along
  * the bottom: one row on a square, two rows of four on a tall one.
  */
-function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data: LibraryCardData; named: boolean; covers: string[]; plate: Bookplate | null }) {
+function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data: LibraryCardData; named: boolean; covers: (string | null)[]; plate: Bookplate | null }) {
   const inner = frame.width - 96 * 2;
   const title = libraryCardTitle(data, named);
   const long = title.length > 18;
@@ -566,9 +566,12 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
   // Tall: two rows of four. Square: one row of up to eight, a little larger when there are fewer.
   const perRow = frame.tall ? 4 : LIBRARY_CARD_COVERS;
   const gap = frame.tall ? 22 : 12;
-  const across = frame.tall ? perRow : Math.max(covers.length, 1);
+  // Every favorite is drawn: its cover, or its title on a plain tile when the cover is missing or wouldn't load.
+  const shelf = data.favorites.slice(0, LIBRARY_CARD_COVERS).map((book, i) => ({ title: book.title, cover: covers[i] ?? null }));
+  const across = frame.tall ? perRow : Math.max(shelf.length, 1);
   const coverWidth = Math.min(frame.tall ? 170 : 150, Math.floor((inner - gap * (across - 1)) / across));
-  const rows = Array.from({ length: Math.ceil(covers.length / perRow) }, (_, r) => covers.slice(r * perRow, r * perRow + perRow));
+  const coverHeight = Math.round(coverWidth * 1.5);
+  const rows = Array.from({ length: Math.ceil(shelf.length / perRow) }, (_, r) => shelf.slice(r * perRow, r * perRow + perRow));
   const plateSize = frame.tall ? 180 : 190;
   const align = frame.tall ? "center" : "flex-start";
   const words = (
@@ -626,21 +629,45 @@ function LibraryCard({ frame, data, named, covers, plate }: { frame: Frame; data
       {rows.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", alignItems: align, marginTop: frame.tall ? 48 : 28 }}>
           <div style={{ display: "flex", fontSize: frame.tall ? 28 : 24, fontWeight: 600, letterSpacing: "0.08em", color: frame.look.mark, marginBottom: frame.tall ? 20 : 14 }}>
-            {libraryCardShelfLabel(covers.length).toUpperCase()}
+            {libraryCardShelfLabel(shelf.length).toUpperCase()}
           </div>
           {rows.map((row, r) => (
             <div key={r} style={{ display: "flex", marginTop: r ? gap : 0 }}>
-              {row.map((src, i) => (
-                // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
-                <img
-                  key={i}
-                  src={src}
-                  alt=""
-                  width={coverWidth}
-                  height={Math.round(coverWidth * 1.5)}
-                  style={{ objectFit: "cover", marginLeft: i ? gap : 0, borderRadius: Math.round(coverWidth / 16), border: `1px solid ${frame.look.edge}` }}
-                />
-              ))}
+              {row.map((book, i) =>
+                book.cover ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+                  <img
+                    key={i}
+                    src={book.cover}
+                    alt=""
+                    width={coverWidth}
+                    height={coverHeight}
+                    style={{ objectFit: "cover", marginLeft: i ? gap : 0, borderRadius: Math.round(coverWidth / 16), border: `1px solid ${frame.look.edge}` }}
+                  />
+                ) : (
+                  <div
+                    key={i}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: coverWidth,
+                      height: coverHeight,
+                      marginLeft: i ? gap : 0,
+                      padding: Math.round(coverWidth / 12),
+                      borderRadius: Math.round(coverWidth / 16),
+                      border: `1px solid ${frame.look.edge}`,
+                      backgroundColor: frame.look.well,
+                      color: frame.look.ink,
+                      fontSize: Math.max(13, Math.round(coverWidth / 8.5)),
+                      lineHeight: 1.2,
+                      textAlign: "center",
+                    }}
+                  >
+                    {clip(book.title, coverWidth < 120 ? 28 : 44)}
+                  </div>
+                ),
+              )}
             </div>
           ))}
         </div>
@@ -663,7 +690,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
     input.kind === "year"
       ? loadCovers(input.data.covers, YEAR_COVERS[shape])
       : input.kind === "library_card"
-        ? loadCovers(input.data.covers, LIBRARY_CARD_COVERS)
+        ? Promise.resolve(null)
       : input.kind === "month"
         ? input.covers
           ? loadCovers(input.data.covers, WRAP_COVERS[shape])
@@ -671,7 +698,9 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
         : input.kind === "finished" || input.kind === "club_pick"
         ? loadCover(input.data.coverUrl)
         : Promise.resolve(null);
-  const [fonts, loaded] = await Promise.all([cardFonts(), art]);
+  // A library card keeps every favorite in its place, so its covers are loaded one for one.
+  const shelfArt = input.kind === "library_card" ? Promise.all(input.data.favorites.slice(0, LIBRARY_CARD_COVERS).map((book) => loadCover(book.coverUrl))) : Promise.resolve([] as (string | null)[]);
+  const [fonts, loaded, shelf] = await Promise.all([cardFonts(), art, shelfArt]);
   const cover = typeof loaded === "string" ? loaded : null;
 
   const body =
@@ -684,7 +713,7 @@ export async function renderShareCard(input: ShareCardInput, shape: QuoteCardSha
     ) : input.kind === "portrait" ? (
       <Portrait frame={frame} data={input.data} />
     ) : input.kind === "library_card" ? (
-      <LibraryCard frame={frame} data={input.data} named={input.named} covers={Array.isArray(loaded) ? loaded : []} plate={plate} />
+      <LibraryCard frame={frame} data={input.data} named={input.named} covers={shelf} plate={plate} />
     ) : input.kind === "month" ? (
       <Month frame={frame} data={input.data} show={input.show} covers={Array.isArray(loaded) ? loaded : []} />
     ) : (
