@@ -52,7 +52,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
         case .discover: "sparkles"
         case .notifications: "bell"
         case .whatsNew: "gift"
-        case .startClub: "person.3"
+        case .startClub: "person.2"
         case .stats: "chart.bar"
         case .readingGoal: "target"
         case .clubGoal: "flag"

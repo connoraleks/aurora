@@ -510,7 +510,8 @@ struct SearchView: View {
         remember()
         switch place {
         case .whatsNew, .stats, .readingGoal, .audible: path.append(place)
-        case .clubGoal: path.append(ClubRoute.goals)
+        // Under Social, where the page's way back leads to your clubs.
+        case .clubGoal: links.pending = .club(.goals)
         case .notifications: path.append(NotificationsRoute())
         case .settings: showsSettings = true
         case .startClub: startingClub = true
