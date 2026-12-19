@@ -1,0 +1,99 @@
+/**
+ * The words on the club page's hub (Connor's pick, 2026-12-19): one line under the current
+ * book saying where you stand, and a short status on each row of the list under "This week"
+ * (Next book vote, Polls, Wishlists, Meetings, Books, People). Pure, so both the website and
+ * the iPhone app (ios/Aurora/Domain/ClubHub.swift) say exactly the same thing.
+ */
+
+export interface StandingRow {
+  user_id: string;
+  progress_percent: number;
+}
+
+const pct = (p: number) => Math.floor(Math.max(0, Math.min(100, p)));
+
+/**
+ * "You're at 42% · Ana leads at 71%". Percents round down, as everywhere. `nameOf` gives a
+ * member's display name.
+ */
+export function clubStanding(
+  rows: readonly StandingRow[],
+  viewerId: string | null,
+  nameOf: (id: string) => string,
+): string {
+  if (rows.length === 0) return "Nobody has logged progress yet";
+  const sorted = [...rows].sort((a, b) => b.progress_percent - a.progress_percent);
+  const leader = sorted[0];
+  const mine = viewerId ? rows.find((r) => r.user_id === viewerId) : undefined;
+  const leaderDone = pct(leader.progress_percent) >= 100;
+  const leaderPart = leaderDone
+    ? `${nameOf(leader.user_id)} has finished`
+    : `${nameOf(leader.user_id)} leads at ${pct(leader.progress_percent)}%`;
+  if (!mine) return leaderPart;
+  const minePct = pct(mine.progress_percent);
+  const minePart = minePct >= 100 ? "You've finished" : `You're at ${minePct}%`;
+  // You lead (or tie the lead): no second name needed.
+  if (mine.user_id === leader.user_id || minePct >= pct(leader.progress_percent)) {
+    return rows.length > 1 && minePct < 100 ? `You're in the lead at ${minePct}%` : minePart;
+  }
+  return `${minePart} · ${leaderPart}`;
+}
+
+export interface RoundLike {
+  title: string;
+  status: string;
+}
+
+/** The vote row: what the open round is doing, and the word on its badge (none when closed). */
+export function voteStatus(round: RoundLike | null | undefined): { line: string; badge: string | null } {
+  if (!round) return { line: "No round open", badge: null };
+  if (round.status === "voting") return { line: `${round.title}: voting open`, badge: "Vote" };
+  return { line: `${round.title}: nominations open`, badge: "Nominate" };
+}
+
+export function pollsStatus(openPolls: number): string {
+  if (openPolls <= 0) return "Ask the club a question";
+  return `${openPolls} open ${openPolls === 1 ? "poll" : "polls"}`;
+}
+
+export function wishlistStatus(overlapCount: number, topTitle: string | null, lists: number): string {
+  if (overlapCount > 0) {
+    return `${overlapCount} ${overlapCount === 1 ? "book" : "books"} on 2+ lists${topTitle ? `, top: ${topTitle}` : ""}`;
+  }
+  return `${lists} ${lists === 1 ? "list" : "lists"} brought`;
+}
+
+/** `shown` is how many upcoming meetings were loaded; the club page loads three at most. */
+export function meetingsStatus(shown: number, limit = 3): string {
+  if (shown <= 0) return "Nothing scheduled";
+  if (shown >= limit) return `${limit} or more coming up`;
+  return `${shown} coming up`;
+}
+
+/** The Books row: the next pick and how many the club has finished. `finished` counts up to `limit`. */
+export function booksStatus(upNextTitle: string | null, finished: number, limit = 20): string {
+  const parts: string[] = [];
+  if (upNextTitle) parts.push(`Up next: ${upNextTitle}`);
+  if (finished > 0) parts.push(`${finished >= limit ? `${limit}+` : finished} finished`);
+  return parts.length ? parts.join(" · ") : "Up next and past books";
+}
+
+export interface WeekRow {
+  user_id: string;
+  days_this_week: number;
+}
+
+/** The People row: members, and who read the most days this week (rows already ranked). */
+export function peopleStatus(
+  members: number,
+  ranked: readonly WeekRow[],
+  viewerId: string | null,
+  nameOf: (id: string) => string,
+): string {
+  const count = `${members} ${members === 1 ? "member" : "members"}`;
+  const top = ranked[0];
+  if (!top || top.days_this_week <= 0 || members < 2) return count;
+  // A tie for the most days names nobody.
+  if (ranked[1] && ranked[1].days_this_week === top.days_this_week) return count;
+  return `${count} · ${top.user_id === viewerId ? "You lead" : `${nameOf(top.user_id)} leads`} this week`;
+}

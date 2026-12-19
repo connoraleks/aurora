@@ -321,7 +321,12 @@ struct AppNotification: Codable, Identifiable, Hashable {
             guard let clubId = UUID(uuidString: parts[1]) else { return nil }
             guard parts.count > 2 else { return .club(.club(clubId)) }
             switch parts[2] {
-            case "books": return parts.count > 3 ? UUID(uuidString: parts[3]).map { .club(.discussion(clubId: clubId, clubBookId: $0)) } : nil
+            case "books":
+                // /clubs/<id>/books is the club's Books page; /clubs/<id>/books/<club book> a discussion.
+                guard parts.count > 3 else { return .club(.books(clubId)) }
+                return UUID(uuidString: parts[3]).map { .club(.discussion(clubId: clubId, clubBookId: $0)) }
+            case "people": return fragment == "invite" ? .club(.invite(clubId)) : .club(.people(clubId))
+            case "wishlists": return .club(.wishlists(clubId))
             case "meetings":
                 if parts.count > 3, let id = UUID(uuidString: parts[3]) { return .club(.meeting(clubId: clubId, meetingId: id)) }
                 return .club(.meetings(clubId))

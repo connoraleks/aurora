@@ -1,0 +1,71 @@
+import XCTest
+@testable import Aurora
+
+/// The club page hub's words: the same cases as src/domain/club-hub.test.ts.
+final class ClubHubTests: XCTestCase {
+    private let me = UUID()
+    private let ana = UUID()
+    private let leo = UUID()
+    private func name(_ id: UUID) -> String { id == ana ? "Ana" : id == leo ? "Leo" : "Sam" }
+
+    func testStanding() {
+        XCTAssertEqual(ClubHub.standing([], me: me, nameOf: name), "Nobody has logged progress yet")
+        XCTAssertEqual(
+            ClubHub.standing([.init(userId: ana, percent: 71.9), .init(userId: me, percent: 42.6)], me: me, nameOf: name),
+            "You're at 42% · Ana leads at 71%"
+        )
+        XCTAssertEqual(
+            ClubHub.standing([.init(userId: me, percent: 80), .init(userId: leo, percent: 10)], me: me, nameOf: name),
+            "You're in the lead at 80%"
+        )
+        XCTAssertEqual(ClubHub.standing([.init(userId: ana, percent: 100)], me: me, nameOf: name), "Ana has finished")
+        XCTAssertEqual(
+            ClubHub.standing([.init(userId: me, percent: 100), .init(userId: ana, percent: 100)], me: me, nameOf: name),
+            "You've finished"
+        )
+    }
+
+    func testRowStatuses() {
+        XCTAssertEqual(ClubHub.vote(title: nil, status: nil).line, "No round open")
+        XCTAssertNil(ClubHub.vote(title: nil, status: nil).badge)
+        XCTAssertEqual(ClubHub.vote(title: "Spring", status: "voting").line, "Spring: voting open")
+        XCTAssertEqual(ClubHub.vote(title: "Spring", status: "voting").badge, "Vote")
+        XCTAssertEqual(ClubHub.vote(title: "Spring", status: "nominating").line, "Spring: nominations open")
+        XCTAssertEqual(ClubHub.vote(title: "Spring", status: "nominating").badge, "Nominate")
+
+        XCTAssertEqual(ClubHub.polls(open: 0), "Ask the club a question")
+        XCTAssertEqual(ClubHub.polls(open: 1), "1 open poll")
+        XCTAssertEqual(ClubHub.polls(open: 2), "2 open polls")
+
+        XCTAssertEqual(ClubHub.wishlists(overlaps: 3, top: "Dune", lists: 4), "3 books on 2+ lists, top: Dune")
+        XCTAssertEqual(ClubHub.wishlists(overlaps: 0, top: nil, lists: 1), "1 list brought")
+
+        XCTAssertEqual(ClubHub.meetings(shown: 0), "Nothing scheduled")
+        XCTAssertEqual(ClubHub.meetings(shown: 2), "2 coming up")
+        XCTAssertEqual(ClubHub.meetings(shown: 3), "3 or more coming up")
+
+        XCTAssertEqual(ClubHub.books(upNext: "Rivers", finished: 1), "Up next: Rivers · 1 finished")
+        XCTAssertEqual(ClubHub.books(upNext: nil, finished: 25), "20+ finished")
+        XCTAssertEqual(ClubHub.books(upNext: nil, finished: 0), "Up next and past books")
+    }
+
+    func testPeople() {
+        XCTAssertEqual(
+            ClubHub.people(members: 4, ranked: [.init(userId: ana, days: 4), .init(userId: me, days: 2)], me: me, nameOf: name),
+            "4 members · Ana leads this week"
+        )
+        XCTAssertEqual(ClubHub.people(members: 4, ranked: [.init(userId: me, days: 3)], me: me, nameOf: name), "4 members · You lead this week")
+        XCTAssertEqual(ClubHub.people(members: 4, ranked: [.init(userId: ana, days: 2), .init(userId: me, days: 2)], me: me, nameOf: name), "4 members")
+        XCTAssertEqual(ClubHub.people(members: 1, ranked: [], me: me, nameOf: name), "1 member")
+    }
+
+    /// The website's new club pages open the same pages in the app.
+    func testClubPagesFromLinks() {
+        let club = UUID()
+        let id = club.uuidString.lowercased()
+        XCTAssertEqual(AppNotification.destination(forPath: "/clubs/\(id)/books"), .club(.books(club)))
+        XCTAssertEqual(AppNotification.destination(forPath: "/clubs/\(id)/people"), .club(.people(club)))
+        XCTAssertEqual(AppNotification.destination(forPath: "/clubs/\(id)/people#invite"), .club(.invite(club)))
+        XCTAssertEqual(AppNotification.destination(forPath: "/clubs/\(id)/wishlists"), .club(.wishlists(club)))
+    }
+}
