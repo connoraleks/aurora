@@ -209,10 +209,12 @@ export function ReadingGoal({
     <div className={cn("flex items-center gap-5", compact && "gap-4")}>
       <GoalRing percent={pace.percent} size={compact ? 72 : 96}>
         {pace.unit === "books" ? (
-          <>
+          // One centered stack: as two grid children the ring's grid split them into two rows, which pushed the
+          // number up into the ring itself.
+          <div className="flex flex-col items-center gap-0.5">
             <span className="font-display text-xl leading-none font-semibold text-ink tabular-nums">{pace.finished}</span>
-            <span className="text-[11px] text-ink-faint">of {pace.target}</span>
-          </>
+            <span className="text-[11px] leading-none text-ink-faint">of {pace.target}</span>
+          </div>
         ) : (
           // Pages and hours run to thousands: the ring says how far along, the line beside it says how many.
           <span className="font-display text-xl leading-none font-semibold text-ink tabular-nums">{pace.percent}%</span>

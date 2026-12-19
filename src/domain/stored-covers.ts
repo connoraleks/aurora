@@ -19,6 +19,17 @@ export function storedCoverSrc(url: string): string {
   return m ? `/covers/ol/${m[1]}-${m[2]}.jpg` : url;
 }
 
+/**
+ * Our bucket copy's public address for an Open Library cover, or null for any other url. Server
+ * code that draws pictures (share cards) reads the copy straight from storage: it's quicker than
+ * Open Library's hops to the Internet Archive.
+ */
+export function storedCoverCopyUrl(url: string, supabaseUrl: string | undefined): string | null {
+  const m = OPEN_LIBRARY.exec(url);
+  if (!m || !supabaseUrl) return null;
+  return `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/public/catalog-covers/${storedCoverObject(Number(m[1]), m[2] as CoverSize)}`;
+}
+
 /** The cover id and size in a /covers/ol/<file> request, or null for anything else. */
 export function parseStoredCoverFile(file: string): { id: number; size: CoverSize } | null {
   const m = FILE.exec(file);

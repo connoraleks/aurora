@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { bookplateFrame, bookplateLayout, contentTone, motifPath, toneColor, type Bookplate } from "@/domain/bookplate";
 import { quoteCardCoverAllowed, quoteCardCoverNext, type QuoteCardTheme } from "@/domain/quote-card";
+import { storedCoverCopyUrl } from "@/domain/stored-covers";
 
 /**
  * What every share picture draws with: the font, the Night and Paper looks, the brand line and
@@ -159,6 +160,13 @@ export async function loadCover(url: string | null | undefined): Promise<string 
   if (!quoteCardCoverAllowed(url, storage)) return null;
   try {
     const signal = AbortSignal.timeout(COVER_TIMEOUT_MS);
+    // Our own copy first (src/lib/stored-covers.ts): one quick read from storage instead of
+    // Open Library's hops. No copy yet: on to Open Library as before.
+    const copy = storedCoverCopyUrl(url, storage);
+    if (copy) {
+      const own = await asDataUrl(await fetch(copy, { signal, redirect: "manual" }));
+      if (own) return own;
+    }
     let at: string = url;
     let res = await fetch(at, { signal, redirect: "manual" });
     // Open Library sends covers on to the Internet Archive, which sends them on to one of its
@@ -169,15 +177,20 @@ export async function loadCover(url: string | null | undefined): Promise<string 
       at = next;
       res = await fetch(at, { signal, redirect: "manual" });
     }
-    const type = res.headers.get("content-type")?.split(";")[0].trim() ?? "";
-    if (!res.ok || !["image/jpeg", "image/png"].includes(type)) return null;
-    const bytes = Buffer.from(await res.arrayBuffer());
-    // Open Library answers a missing cover with a 1x1 picture.
-    if (bytes.length < 1000 || bytes.length > COVER_MAX_BYTES) return null;
-    return `data:${type};base64,${bytes.toString("base64")}`;
+    return await asDataUrl(res);
   } catch {
     return null;
   }
+}
+
+/** A fetched picture as a data URL, or null when it isn't a usable JPEG or PNG. */
+async function asDataUrl(res: Response): Promise<string | null> {
+  const type = res.headers.get("content-type")?.split(";")[0].trim() ?? "";
+  if (!res.ok || !["image/jpeg", "image/png"].includes(type)) return null;
+  const bytes = Buffer.from(await res.arrayBuffer());
+  // Open Library answers a missing cover with a 1x1 picture.
+  if (bytes.length < 1000 || bytes.length > COVER_MAX_BYTES) return null;
+  return `data:${type};base64,${bytes.toString("base64")}`;
 }
 
 /** Cuts text to a length with an ellipsis. */
