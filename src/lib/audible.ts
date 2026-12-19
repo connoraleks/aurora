@@ -15,8 +15,8 @@ async function getJson(url: string): Promise<unknown> {
   return res.json();
 }
 
-/** Audible's public catalog search (no account). */
-export async function searchAudible(keywords: string): Promise<AudibleCandidate[]> {
+/** Audible's public catalog search (no account). Throws when Audible can't be reached. */
+export async function searchAudibleOrThrow(keywords: string): Promise<AudibleCandidate[]> {
   const q = keywords.trim().slice(0, 200);
   if (q.length < 2) return [];
   const params = new URLSearchParams({
@@ -25,18 +25,36 @@ export async function searchAudible(keywords: string): Promise<AudibleCandidate[
     products_sort_by: "Relevance",
     response_groups: "contributors,product_attrs,media",
   });
+  return parseAudibleCatalog(await getJson(`https://api.audible.com/1.0/catalog/products?${params}`));
+}
+
+/** Audible's public catalog search (no account); nothing when it can't be reached. */
+export async function searchAudible(keywords: string): Promise<AudibleCandidate[]> {
   try {
-    return parseAudibleCatalog(await getJson(`https://api.audible.com/1.0/catalog/products?${params}`));
+    return await searchAudibleOrThrow(keywords);
   } catch (error) {
     console.warn("Audible search failed", error);
     return [];
   }
 }
 
+/**
+ * Chapter start times for an Audible ASIN, from Audnexus (what Audiobookshelf uses). Null
+ * when Audnexus has none for it; throws when it can't be reached.
+ */
+export async function fetchAudibleChaptersOrThrow(asin: string): Promise<AudibleChapters | null> {
+  try {
+    return parseAudnexusChapters(await getJson(`https://api.audnex.us/books/${encodeURIComponent(asin)}/chapters?region=us`));
+  } catch (error) {
+    if (error instanceof Error && /responded 40[04]/.test(error.message)) return null;
+    throw error;
+  }
+}
+
 /** Chapter start times for an Audible ASIN, from Audnexus (what Audiobookshelf uses). */
 export async function fetchAudibleChapters(asin: string): Promise<AudibleChapters | null> {
   try {
-    return parseAudnexusChapters(await getJson(`https://api.audnex.us/books/${encodeURIComponent(asin)}/chapters?region=us`));
+    return await fetchAudibleChaptersOrThrow(asin);
   } catch (error) {
     console.warn("Audnexus chapters failed", error);
     return null;

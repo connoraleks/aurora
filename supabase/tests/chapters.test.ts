@@ -83,3 +83,109 @@ describe("set_book_chapters", () => {
     expect(book.text_chapters_source).toBeNull();
   });
 });
+
+describe("audio chapters looked up by the website", () => {
+  const due = (id: string) =>
+    db.asServer((q) => q<{ id: string }>("select id from public.audio_chapters_due($1)", [id]));
+  const save = (id: string, chapters: unknown, seconds: number | null, asin: string | null) =>
+    db.asServer(async (q) => {
+      const [row] = await q<{ n: number }>("select public.save_found_audio_chapters($1, $2::jsonb, $3, $4) as n", [
+        id,
+        JSON.stringify(chapters),
+        seconds,
+        asin,
+      ]);
+      return row.n;
+    });
+  let other: string;
+
+  beforeAll(async () => {
+    other = await db.as(reader, async (q) => {
+      const [row] = await q<{ id: string }>("select public.upsert_book('Yumi and the Nightmare Painter') as id");
+      return row.id;
+    });
+    await db.as(reader, (q) => q("insert into public.user_books (book_id, status) values ($1, 'reading')", [other]));
+  });
+
+  it("only the server can ask or save", async () => {
+    await expect(db.as(reader, (q) => q("select * from public.audio_chapters_batch(5)"))).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(
+      db.as(reader, (q) => q("select public.save_found_audio_chapters($1, '[]'::jsonb, null, null)", [other])),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("lists shelved books without audio chapters, and saves what it finds once", async () => {
+    const batch = await db.asServer((q) => q<{ id: string }>("select id from public.audio_chapters_batch(50)"));
+    expect(batch.map((b) => b.id)).toContain(other);
+    expect(
+      await save(
+        other,
+        [
+          { title: "Opening Credits", start: 0 },
+          { title: "Chapter 01", start: 33 },
+          { title: "Chapter 02", start: 632 },
+        ],
+        53013,
+        "B0D18CT2VY",
+      ),
+    ).toBe(3);
+    expect(await due(other)).toEqual([]);
+    const [book] = await db.asServer((q) =>
+      q<{ audio_chapters_source: string; audio_seconds: number; audible_asin: string }>(
+        "select audio_chapters_source, audio_seconds, audible_asin from public.books where id = $1",
+        [other],
+      ),
+    );
+    expect(book).toEqual({ audio_chapters_source: "audnexus", audio_seconds: 53013, audible_asin: "B0D18CT2VY" });
+  });
+
+  it("never replaces a list someone saved", async () => {
+    // Dune has a hand-typed audio list from the tests above.
+    const before = await db.asServer((q) =>
+      q<{ n: string }>("select count(*) as n from public.book_chapters where book_id = $1 and kind = 'audio'", [
+        bookId,
+      ]),
+    );
+    expect(
+      await save(
+        bookId,
+        [
+          { title: "A", start: 0 },
+          { title: "B", start: 10 },
+          { title: "C", start: 20 },
+        ],
+        100,
+        null,
+      ),
+    ).toBe(0);
+    const after = await db.asServer((q) =>
+      q<{ n: string }>("select count(*) as n from public.book_chapters where book_id = $1 and kind = 'audio'", [
+        bookId,
+      ]),
+    );
+    expect(after).toEqual(before);
+  });
+
+  it("marks a book with nothing found as looked up, and refuses a list out of order", async () => {
+    const id = await db.as(reader, async (q) => {
+      const [row] = await q<{ id: string }>("select public.upsert_book('An Obscure Pamphlet') as id");
+      return row.id;
+    });
+    expect(await due(id)).toHaveLength(1);
+    expect(await save(id, [], null, null)).toBe(0);
+    expect(await due(id)).toEqual([]);
+    await expect(
+      save(
+        id,
+        [
+          { title: "A", start: 50 },
+          { title: "B", start: 10 },
+        ],
+        100,
+        null,
+      ),
+    ).rejects.toThrow(/in order/);
+  });
+});

@@ -25,7 +25,10 @@ export function ChapterFinder({ bookId, searchHint }: { bookId: string; searchHi
         if ("error" in found) setError(found.error);
         else {
           setResults(found.slice(0, 4));
-          if (found.length === 0) setError("Audible has no match by that title. Find it under Chapters on this page, or type the chapters in there.");
+          if (found.length === 0)
+            setError(
+              "Audible has no match by that title. Find it under Chapters on this page, or type the chapters in there.",
+            );
         }
       })
       .catch(() => live && setError("Audible search isn't responding. Try again in a moment."));
@@ -54,7 +57,11 @@ export function ChapterFinder({ bookId, searchHint }: { bookId: string; searchHi
               <div className="min-w-0">
                 <p className="truncate font-medium text-ink">{r.title}</p>
                 <p className="truncate text-xs text-ink-faint">
-                  {[r.authors.join(", "), r.narrators.length ? `read by ${r.narrators.join(", ")}` : null, r.runtimeSeconds ? formatDuration(r.runtimeSeconds) : null]
+                  {[
+                    r.authors.join(", "),
+                    r.narrators.length ? `read by ${r.narrators.join(", ")}` : null,
+                    r.runtimeSeconds ? formatDuration(r.runtimeSeconds) : null,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
@@ -68,8 +75,8 @@ export function ChapterFinder({ bookId, searchHint }: { bookId: string; searchHi
       )}
       {error && <p className="text-warning">{error}</p>}
       <p className="text-xs text-ink-faint">
-        Pick your audiobook&apos;s edition to add its chapters for everyone reading this book. Only chapter names and times are saved. To search
-        differently or type them in, use Chapters on this page.
+        Pick your audiobook&apos;s edition to add its chapters for everyone reading this book. Only chapter names and
+        times are saved. To search differently or type them in, use Chapters on this page.
       </p>
     </div>
   );
