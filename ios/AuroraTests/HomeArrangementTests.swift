@@ -8,7 +8,7 @@ final class HomeArrangementTests: XCTestCase {
     func testIsTheUsualHomeUntilArranged() {
         let home = HomeArrangement(order: [], hidden: [])
         XCTAssertEqual(home, .usual)
-        XCTAssertEqual(keys(home.order), ["league", "friends", "current", "week", "also", "clubs", "next"])
+        XCTAssertEqual(keys(home.order), ["current", "league", "friends", "week", "also", "clubs", "next"])
         XCTAssertTrue(home.stored.order.isEmpty)
         XCTAssertTrue(home.stored.hidden.isEmpty)
         XCTAssertEqual(home.cached, "")
@@ -31,11 +31,11 @@ final class HomeArrangementTests: XCTestCase {
     func testACardNeverPlacedFollowsItsUsualNeighbor() {
         XCTAssertEqual(
             keys(HomeArrangement(order: ["clubs", "week", "current", "next", "friends"], hidden: []).order),
-            ["clubs", "week", "also", "current", "next", "friends", "league"]
+            ["clubs", "week", "also", "current", "league", "next", "friends"]
         )
         XCTAssertEqual(
             keys(HomeArrangement(order: ["next", "week"], hidden: []).order),
-            ["next", "week", "also", "clubs", "league", "friends", "current"]
+            ["next", "week", "also", "clubs", "current", "league", "friends"]
         )
     }
 
@@ -65,6 +65,27 @@ final class HomeArrangementTests: XCTestCase {
         XCTAssertEqual(HomeArrangement.stripCount([.current, .friends]), 0)
         XCTAssertEqual(HomeArrangement.stripCount([.friends]), 1)
         XCTAssertEqual(HomeArrangement.stripCount([]), 0)
+    }
+
+    func testPutsTheBookFirst() {
+        XCTAssertEqual(
+            HomeArrangement.lead([.current, .league, .friends, .week, .also, .clubs, .next]),
+            HomeArrangement.Lead(strips: [.league, .friends], side: .week, rest: [.also, .clubs, .next])
+        )
+        XCTAssertEqual(
+            HomeArrangement.lead([.current, .friends, .also, .next]),
+            HomeArrangement.Lead(strips: [.friends], side: .also, rest: [.next])
+        )
+        // A full-width card can't sit beside the book.
+        XCTAssertEqual(
+            HomeArrangement.lead([.current, .next, .week]),
+            HomeArrangement.Lead(strips: [], side: nil, rest: [.next, .week])
+        )
+        XCTAssertEqual(HomeArrangement.lead([.current]), HomeArrangement.Lead(strips: [], side: nil, rest: []))
+        // Another card first: Home keeps the news on top.
+        XCTAssertNil(HomeArrangement.lead([.friends, .current, .week]))
+        XCTAssertNil(HomeArrangement.lead([.week, .current]))
+        XCTAssertNil(HomeArrangement.lead([]))
     }
 
     func testPairsCardsUpInRows() {
