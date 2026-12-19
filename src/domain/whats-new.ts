@@ -42,8 +42,8 @@ export type WhatsNewRelease = {
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-19",
-    // The Search tab. Set to the merge time when it lands on main.
-    liveAt: "2026-12-19T12:00:00Z",
+    // The Search tab and author pages (PR 351, merged at this time).
+    liveAt: "2026-12-19T14:44:55Z",
     items: [
       {
         title: "Search everything in one place",
