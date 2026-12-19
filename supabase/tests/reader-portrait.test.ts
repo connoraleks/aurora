@@ -134,8 +134,10 @@ describe("reader_portrait", () => {
     const p = (await portrait(reader))!;
     // Two late entries on the same day are one night.
     expect(p.hours).toMatchObject({ morning: 1, afternoon: 0, evening: 1, night: 4, days: 5 });
-    expect(p.hours!.weekend_days).toBeGreaterThanOrEqual(1);
-    expect(p.hours!.weekend_days).toBeLessThanOrEqual(2);
+    // The five reading days are 1 to 5 days ago (UTC), so how many fall on a weekend depends
+    // on today: none when the suite runs on a Saturday.
+    const weekend = [1, 2, 3, 4, 5].filter((n) => [0, 6].includes(new Date(Date.now() - n * 86_400_000).getUTCDay())).length;
+    expect(p.hours!.weekend_days).toBe(weekend);
   });
 
   it("uses the reader's own time zone when the app knows it, else the viewer's", async () => {
