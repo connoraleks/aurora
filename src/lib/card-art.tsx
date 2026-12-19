@@ -3,7 +3,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { bookplateFrame, bookplateLayout, contentTone, motifPath, toneColor, type Bookplate } from "@/domain/bookplate";
-import { quoteCardCoverAllowed, type QuoteCardTheme } from "@/domain/quote-card";
+import { quoteCardCoverAllowed, quoteCardCoverNext, type QuoteCardTheme } from "@/domain/quote-card";
 
 /**
  * What every share picture draws with: the font, the Night and Paper looks, the brand line and
@@ -145,7 +145,9 @@ export function CardBrand({ look, size = 28, plate, address = "bookworms.live" }
   );
 }
 
-const COVER_TIMEOUT_MS = 2500;
+// The Internet Archive, where Open Library keeps most covers, can take a couple of seconds.
+const COVER_TIMEOUT_MS = 4000;
+const COVER_HOPS = 4;
 const COVER_MAX_BYTES = 1_500_000;
 
 /**
@@ -159,12 +161,12 @@ export async function loadCover(url: string | null | undefined): Promise<string 
     const signal = AbortSignal.timeout(COVER_TIMEOUT_MS);
     let at: string = url;
     let res = await fetch(at, { signal, redirect: "manual" });
-    // Open Library sends covers on to the Internet Archive. Each hop is checked like the first.
-    for (let hop = 0; hop < 3 && res.status >= 300 && res.status < 400; hop++) {
-      const next = res.headers.get("location");
+    // Open Library sends covers on to the Internet Archive, which sends them on to one of its
+    // servers. Each hop is checked like the first.
+    for (let hop = 0; hop < COVER_HOPS && res.status >= 300 && res.status < 400; hop++) {
+      const next = quoteCardCoverNext(at, res.headers.get("location"), storage);
       if (!next) return null;
-      at = new URL(next, at).toString();
-      if (!quoteCardCoverAllowed(at, storage)) return null;
+      at = next;
       res = await fetch(at, { signal, redirect: "manual" });
     }
     const type = res.headers.get("content-type")?.split(";")[0].trim() ?? "";

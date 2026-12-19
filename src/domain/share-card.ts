@@ -296,8 +296,13 @@ export interface LibraryCardData {
   headline: string | null;
   /** Books finished, all time. */
   books: number;
-  /** Their Top 8, in order: cover addresses, with a book that has none left out. */
-  covers: string[];
+  /** Their Top 8, in order. A book whose cover is missing or won't load is drawn as its title. */
+  favorites: LibraryCardBook[];
+}
+
+export interface LibraryCardBook {
+  title: string;
+  coverUrl: string | null;
 }
 
 /** The big line: the reader's name, or their portrait's headline on a card without a name. */
@@ -315,9 +320,9 @@ export function libraryCardFacts(d: LibraryCardData, named: boolean): string[] {
   return facts;
 }
 
-/** Above the covers: "Top 8" for a full row, "Favorites" for fewer. */
-export function libraryCardShelfLabel(covers: number): string {
-  return covers >= LIBRARY_CARD_COVERS ? "Top 8" : "Favorites";
+/** Above the books: "Top 8" for a full row, "Favorites" for fewer. */
+export function libraryCardShelfLabel(books: number): string {
+  return books >= LIBRARY_CARD_COVERS ? "Top 8" : "Favorites";
 }
 
 /** The address at the foot of the card: the reader's page, or the site on a card without a name. */

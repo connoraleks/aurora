@@ -21,7 +21,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
         case .stats: "Reading stats"
         case .readingGoal: "Reading goal"
         case .clubGoal: "Club goal"
-        case .importFile: "Import an EPUB or comic"
+        case .importFile: "Import a book, comic or audiobook"
         case .folder: "Read from a folder"
         case .audible: "Log Audible from a screenshot"
         }
@@ -39,7 +39,7 @@ enum SearchPlace: String, CaseIterable, Identifiable, Hashable {
         case .stats: "stats streak pages time"
         case .readingGoal: "goal yearly daily challenge"
         case .clubGoal: "goal club challenge"
-        case .importFile: "file epub cbz cbr pdf"
+        case .importFile: "file epub cbz cbr pdf audiobook m4b mp3"
         case .folder: "folder files icloud"
         case .audible: "audible audiobook screenshot"
         }

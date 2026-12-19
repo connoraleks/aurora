@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { byHandHref } from "@/domain/search";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 type Found = "loading" | "some" | "none";
@@ -35,7 +36,7 @@ export function SearchTally({ q, settled, sayNothing, children }: { q: string; s
       {nothing && (
         <p className="text-sm text-ink-muted" aria-live="polite">
           Nothing matches <span className="font-medium text-ink">“{q}”</span>. Try fewer words, or{" "}
-          <Link href="/books/add" className="underline underline-offset-2 hover:text-ink">
+          <Link href={byHandHref(q)} className="underline underline-offset-2 hover:text-ink">
             add a book by hand
           </Link>
           .

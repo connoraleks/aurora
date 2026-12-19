@@ -43,7 +43,7 @@ export function InvitePrompt({ username, club }: { username: string; club: { kin
             variant="primary"
           />
           {club?.kind === "invite" && (
-            <ButtonLink href={`/clubs/${club.clubId}#invite`} size="sm" variant="secondary">
+            <ButtonLink href={`/clubs/${club.clubId}/people#invite`} size="sm" variant="secondary">
               Invite your club
             </ButtonLink>
           )}

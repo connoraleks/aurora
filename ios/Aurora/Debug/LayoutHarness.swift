@@ -13,6 +13,8 @@ import SwiftUI
 ///   week:    Home's This week card at the Duo's card widths, with a week like Connor's
 ///            (one big day, two small ones, nothing today, behind on a yearly goal)
 ///   comic:   opens a comic and steps through it by itself (ComicHarness.swift)
+///   audiobook: imports an audio file and shows the player, the bar above the tabs or the
+///            chapter list (AudiobookHarness.swift)
 ///   bookcover: the reader's folded cover screen (book mode) with its Close; add
 ///            -bookCoverClosed for the "folded mid-read" version
 ///   sheetclose: a long settings-like sheet with `sheetClose("Done")`, scrolled down after 2s,
@@ -159,6 +161,8 @@ struct LayoutHarnessView: View {
             WeekHarness()
         } else if mode == "comic" {
             ComicHarnessView()
+        } else if mode == "audiobook" {
+            AudiobookHarnessView()
         } else if mode == "welcome" {
             WelcomeView(api: LayoutHarness.api) {}
                 .environment(AuthModel(client: LayoutHarness.api.client))

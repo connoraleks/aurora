@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PersonRow } from "@/components/person-row";
+import { ShareLinkButton } from "@/components/share-link-button";
 import { Button } from "@/components/ui/button";
 import { BookCover } from "@/components/ui/book-cover";
 import { SectionCard } from "@/components/ui/section-card";
@@ -9,6 +10,7 @@ import { matchFriends } from "@/domain/friend-status";
 import { libraryAuthors } from "@/domain/author-search";
 import {
   bookKey,
+  byHandHref,
   LIBRARY_STATUS_LABELS,
   MIN_QUERY,
   SEARCH_SCOPES,
@@ -21,8 +23,8 @@ import {
   type SearchScope,
 } from "@/domain/search";
 import { cn } from "@/lib/cn";
-import { getFriendActivity, getFriendsOverview, getMyClubs, getMyShelf, searchPeople } from "@/lib/data";
-import { sendFriendRequestAction } from "../friends/actions";
+import { getFriendActivity, getFriendsOverview, getMyClubs, getMyProfile, getMyShelf, searchPeople } from "@/lib/data";
+import { respondFriendAction, sendFriendRequestAction } from "../friends/actions";
 import { ComicSearch } from "../books/add/comic-search";
 import { AuthorResults } from "./author-results";
 import { CatalogBooks } from "./catalog-books";
@@ -103,7 +105,7 @@ function Hint({ scope }: { scope: "books" | "authors" | "comics" }) {
             : "Search comics by series, or series and issue: Saga, Saga 12, Batman 2016."}
       </p>
       {scope === "books" && (
-        <Link href="/books/add" className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
+        <Link href={byHandHref("")} className="tap-target self-start text-sm font-medium text-ink-muted hover:text-ink">
           Can&apos;t find it? Add it by hand
         </Link>
       )}
@@ -146,11 +148,12 @@ async function Results({ q, scope, series }: { q: string; scope: SearchScope; se
   const wantsLibrary = all || scope === "books" || scope === "authors";
   const wantsPeople = all || scope === "people";
   const wantsClubs = all || scope === "clubs";
-  const [shelf, clubs, overview, people] = await Promise.all([
+  const [shelf, clubs, overview, people, me] = await Promise.all([
     wantsLibrary ? getMyShelf() : [],
     wantsClubs ? getMyClubs() : [],
     wantsPeople ? getFriendsOverview() : null,
     wantsPeople ? searchPeople(q) : [],
+    scope === "people" ? getMyProfile() : null,
   ]);
 
   const library = scope === "authors" ? [] : matchLibrary(q, shelf, all ? 4 : 20);
@@ -160,6 +163,8 @@ async function Results({ q, scope, series }: { q: string; scope: SearchScope; se
   const clubMatches = matchClubs(q, clubs, all ? 3 : 20);
   const friendIds = new Set(overview?.friends.map((f) => f.id));
   const sent = new Set(overview?.outgoing.map((p) => p.id));
+  // Someone who already asked you: the button accepts, as on the Friends page.
+  const asked = new Map(overview?.incoming.map((p) => [p.id, p.friendshipId]));
   const friendMatches = overview ? matchFriends(overview.friends, q) : [];
   const peopleMatches = [...friendMatches, ...people.filter((p) => !friendIds.has(p.id))].slice(0, all ? 3 : 20);
 
@@ -205,8 +210,16 @@ async function Results({ q, scope, series }: { q: string; scope: SearchScope; se
         <SectionCard title="People">
           <ul className="-my-3 flex flex-col divide-y divide-line">
             {peopleMatches.map((p) => (
-              <PersonRow key={p.id} person={p} note={friendIds.has(p.id) ? "Friend" : undefined}>
-                {friendIds.has(p.id) ? null : sent.has(p.id) ? (
+              <PersonRow key={p.id} person={p} note={friendIds.has(p.id) ? "Friend" : asked.has(p.id) ? "Friend request" : undefined}>
+                {friendIds.has(p.id) ? null : asked.has(p.id) ? (
+                  <form action={respondFriendAction}>
+                    <input type="hidden" name="friendshipId" value={asked.get(p.id)} />
+                    <input type="hidden" name="op" value="accept" />
+                    <Button type="submit" size="sm">
+                      Accept
+                    </Button>
+                  </form>
+                ) : sent.has(p.id) ? (
                   <span className="self-center text-xs text-ink-faint">Requested</span>
                 ) : (
                   <form action={sendFriendRequestAction}>
@@ -225,7 +238,12 @@ async function Results({ q, scope, series }: { q: string; scope: SearchScope; se
       {scope === "people" && peopleMatches.length === 0 && (
         <>
           <NoResultsSignal kind="people" />
-          <p className="text-sm text-ink-muted">Nobody by that name yet. Try their @username, or send them your profile link from You.</p>
+          <p className="text-sm text-ink-muted">Nobody by that name yet. Try their @username, or send them your profile link.</p>
+          {me && (
+            <div>
+              <ShareLinkButton path={`/people/${me.username}`} title="Add me on Book Worms" label="Invite a friend" />
+            </div>
+          )}
         </>
       )}
 

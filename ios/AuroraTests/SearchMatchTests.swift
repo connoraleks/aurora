@@ -155,6 +155,9 @@ final class SearchMatchTests: XCTestCase {
         XCTAssertEqual(SearchMatch.places("password"), [.settings])
         XCTAssertEqual(SearchMatch.places("whats new"), [.whatsNew])
         XCTAssertEqual(SearchMatch.places("epub"), [.importFile])
+        XCTAssertEqual(SearchMatch.places("m4b"), [.importFile])
+        XCTAssertEqual(SearchMatch.places("mp3"), [.importFile])
+        XCTAssertEqual(SearchMatch.places("audiobook"), [.importFile, .audible])
         XCTAssertEqual(SearchMatch.places("goal"), [.readingGoal, .clubGoal])
         XCTAssertEqual(SearchMatch.places("daily goal"), [.readingGoal])
         // A title with the words in it comes before one that only has them as keywords.

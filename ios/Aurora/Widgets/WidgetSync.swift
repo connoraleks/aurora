@@ -22,7 +22,7 @@ enum WidgetSync {
         var books: [WidgetSnapshot.Book] = []
         for entry in shelf.reading.prefix(6) {
             let estimate = stats?.estimate(for: entry.id)
-            let local = library.books.first { $0.shelfEntryId == entry.id }
+            let local = library.readable(for: entry.id)
             let source = coverSource(own: entry.ownCoverUrl, localFile: local?.coverFileName, book: entry.book.coverUrl)
             let cover = await storeCover(for: entry, source: source, local: local, library: library)
             let tint = await tint(for: entry, source: source, coverFile: cover)

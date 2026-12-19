@@ -50,6 +50,22 @@ final class CoverImagesTests: XCTestCase {
         XCTAssertEqual(CoverImages.sourceURL(google, maxPixels: 100), google)
     }
 
+    func testOpenLibraryCoversLoadFromTheWebsitesCopy() {
+        let large = URL(string: "https://covers.openlibrary.org/b/id/12345-L.jpg")!
+        XCTAssertEqual(CoverImages.storedURL(large).absoluteString, "https://bookworms.live/covers/ol/12345-L.jpg")
+        let medium = CoverImages.sourceURL(large, maxPixels: 180)
+        XCTAssertEqual(CoverImages.storedURL(medium).absoluteString, "https://bookworms.live/covers/ol/12345-M.jpg")
+        for other in [
+            "https://covers.openlibrary.org/b/id/12345.jpg",
+            "https://covers.openlibrary.org/b/isbn/9780441013593-L.jpg",
+            "https://assets.hardcover.app/edition/1/abc.jpg",
+            "https://showcase.invalid/showcase-covers/x.jpg",
+        ] {
+            let url = URL(string: other)!
+            XCTAssertEqual(CoverImages.storedURL(url), url)
+        }
+    }
+
     func testDownsamplesToTheRequestedSize() throws {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 900), format: {
             let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f

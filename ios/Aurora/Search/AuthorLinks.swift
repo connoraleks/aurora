@@ -4,13 +4,16 @@ import SwiftUI
 /// that author's page (underlined like the page's other links).
 struct AuthorLinks: View {
     let authors: [String]
+    var font = Font.subheadline
+    /// Plain words after the names, like "Finish by Jan 4".
+    var trailing: String?
 
     var body: some View {
         NameFlow(spacing: 4) {
             ForEach(Array(authors.enumerated()), id: \.offset) { i, name in
                 NavigationLink(value: AuthorRoute(name: name)) {
                     (Text(name).underline() + Text(i < authors.count - 1 ? "," : ""))
-                        .font(.subheadline)
+                        .font(font)
                         .foregroundStyle(Theme.inkMuted)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -20,6 +23,13 @@ struct AuthorLinks: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(name)
                 .accessibilityHint("Opens this author's books")
+            }
+            if let trailing {
+                Text(authors.isEmpty ? trailing : "· \(trailing)")
+                    .font(font)
+                    .foregroundStyle(Theme.inkMuted)
+                    .frame(minHeight: 28)
+                    .accessibilityLabel(trailing)
             }
         }
     }

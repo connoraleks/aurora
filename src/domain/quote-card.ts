@@ -92,13 +92,35 @@ export function quoteCardCoverAllowed(url: string | null | undefined, storageUrl
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || parsed.port) return false;
-    // Google Books serves covers from googleusercontent.com; Open Library hands its covers on to archive.org.
-    if (COVER_HOSTS.includes(parsed.hostname) || parsed.hostname.endsWith(".googleusercontent.com") || parsed.hostname.endsWith(".archive.org")) {
+    // Google Books serves covers from googleusercontent.com. Open Library hands most of its covers
+    // on to the Internet Archive: first to archive.org itself, which sends them to one of its servers.
+    if (
+      COVER_HOSTS.includes(parsed.hostname) ||
+      parsed.hostname.endsWith(".googleusercontent.com") ||
+      parsed.hostname === "archive.org" ||
+      parsed.hostname.endsWith(".archive.org")
+    ) {
       return true;
     }
     return !!storageUrl && parsed.origin === new URL(storageUrl).origin && parsed.pathname.startsWith(UPLOADED_COVERS_PATH);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Where a cover that was sent on (a redirect's Location) may be fetched next, or null when it
+ * may not be. A catalog that sends a cover on over plain http is asked over https instead.
+ */
+export function quoteCardCoverNext(from: string, location: string | null | undefined, storageUrl?: string | null): string | null {
+  if (!location) return null;
+  try {
+    const next = new URL(location, from);
+    if (next.protocol === "http:") next.protocol = "https:";
+    const address = next.toString();
+    return quoteCardCoverAllowed(address, storageUrl) ? address : null;
+  } catch {
+    return null;
   }
 }
 

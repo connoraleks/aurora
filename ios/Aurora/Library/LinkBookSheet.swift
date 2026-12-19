@@ -72,7 +72,7 @@ struct LinkBookSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Reading here will update your progress on Book Worms, so your club discussions unlock as you go. Only your position is shared, never the \(book.isComic ? "file" : "book file").")
+                    Text("\(book.isAudio ? "Listening" : "Reading") here will update your progress on Book Worms, so your club discussions unlock as you go. Only your position is shared, never the \(book.isComic || book.isAudio ? "file" : "book file").")
                         .font(.callout)
                         .foregroundStyle(Theme.inkMuted)
                 }
@@ -97,6 +97,8 @@ struct LinkBookSheet: View {
                     } footer: {
                         Text(book.isComic
                             ? "Adds it as a comic under this name, without the comic database's details."
+                            : book.isAudio
+                            ? "Uses the title and author from the file. If the book is already in your library, link it to that one above instead, so reading and listening share one place."
                             : "Uses the title, authors and ISBN from the file. If someone already added this book, it links to theirs.")
                     }
                     Section {
@@ -277,6 +279,14 @@ struct LinkBookSheet: View {
             // Start from the server's position so the first sync isn't a step backwards by accident.
             $0.lastSyncedPercent = entry.progressPercent
             $0.lastSyncedAt = Date()
+        }
+        if let audio = book.audio {
+            // The copy's length, so "3h 12m of 11h" shows on the book and listening time counts.
+            if entry.totalSeconds == nil {
+                let seconds = Int(audio.totalSeconds.rounded())
+                Task { try? await api.setListeningLength(entryId: entry.id, seconds: seconds) }
+            }
+            AudiobookPlayer.shared.linkChanged()
         }
         dismiss()
     }

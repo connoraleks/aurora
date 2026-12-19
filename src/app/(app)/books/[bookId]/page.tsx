@@ -5,7 +5,7 @@ import { getBookFriendNotes } from "@/lib/friend-notes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
-import { Fragment, Suspense } from "react";
+import { Suspense } from "react";
 import { CoverBackdrop } from "@/components/cover-backdrop";
 import { FinishWatcher } from "@/components/finish-moment";
 import type { RacePerson } from "@/components/race-line";
@@ -16,13 +16,13 @@ import { shareCardFileName } from "@/domain/share-card";
 import { NewShelfForm } from "@/components/shelf-forms";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { AuthorLinks } from "@/components/author-links";
 import { BookCover } from "@/components/ui/book-cover";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { PendingButton } from "@/components/ui/pending-button";
 import { ProgressBar } from "@/components/ui/progress";
-import { authorHref } from "@/domain/author-search";
 import { readingSpan } from "@/domain/book-page";
 import { tagsLine } from "@/domain/book-tags";
 import { coverIdFromUrl } from "@/domain/covers";
@@ -192,17 +192,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               {book.subtitle && <p className="text-sm text-ink-muted">{book.subtitle}</p>}
               {book.authors.length > 0 && (
                 <p className="text-[15px] text-ink-muted">
-                  {comic
-                    ? book.authors.join(", ")
-                    : // Each name opens the author's page: their other books, yours first.
-                      book.authors.map((author, i) => (
-                        <Fragment key={`${author}-${i}`}>
-                          {i > 0 && ", "}
-                          <Link href={authorHref(author)} className="underline decoration-line-strong underline-offset-4 hover:text-ink">
-                            {author}
-                          </Link>
-                        </Fragment>
-                      ))}
+                  {comic ? book.authors.join(", ") : <AuthorLinks authors={book.authors} />}
                 </p>
               )}
               {meta.length > 0 && <p className="text-sm text-ink-faint">{meta.join(" · ")}</p>}
@@ -254,6 +244,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                 chapters={chapterData.chapters}
                 bookAudioSeconds={audioSeconds}
                 lastPage={events.find((e) => e.page != null)?.page ?? null}
+                searchHint={[book.title, book.authors[0]].filter(Boolean).join(" ")}
               />
             </StateCard>
           ) : (

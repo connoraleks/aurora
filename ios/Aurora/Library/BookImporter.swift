@@ -17,7 +17,7 @@ enum PublicationError: LocalizedError {
         case .protected:
             return "This book is DRM-protected (for example from Kindle or Apple Books), so it can't be opened here. You can still log your progress on the Book Worms website."
         case .unsupported:
-            return "Book Worms reads EPUB books and comics (CBZ, CBR and PDF)."
+            return "Book Worms reads EPUB books and comics (CBZ, CBR and PDF), and plays audiobooks (M4B, M4A and MP3)."
         case .comicLocked:
             return "This file is password-protected, so it can't be opened here."
         case .noPages:
@@ -44,6 +44,7 @@ enum PublicationError: LocalizedError {
 }
 
 /// Copies a picked EPUB or comic into the app's private library and reads its metadata.
+/// Audiobooks go to `AudiobookImporter`.
 @MainActor
 enum BookImporter {
     enum ImportResult {
@@ -52,6 +53,8 @@ enum BookImporter {
     }
 
     static func importBook(from source: URL, into library: LibraryStore) async throws -> ImportResult {
+        if AudiobookImporter.isAudiobook(source) { return try await AudiobookImporter.importAudiobook(from: [source], into: library) }
+        if isFolder(source) { throw AudiobookImportError.noAudio }
         if isComic(source) { return try await importComic(from: source, into: library) }
         let id = UUID()
         let fileName = "\(id.uuidString).epub"
@@ -106,13 +109,35 @@ enum BookImporter {
 }
 
 extension BookImporter {
-    /// What the file picker offers: EPUBs, comic archives and PDFs.
+    /// What the file picker offers: EPUBs, comic archives and PDFs, and audiobooks: audio
+    /// files, or the folder that holds a book's parts.
     static var contentTypes: [UTType] {
-        var types: [UTType] = [.epub, .pdf]
-        for ext in ["cbz", "cbr"] {
+        var types: [UTType] = [.epub, .pdf, .audio, .folder]
+        for ext in ["cbz", "cbr", "m4b"] {
             types.append(UTType(filenameExtension: ext) ?? .data)
         }
         return types
+    }
+
+    /// What was picked, as the books to import. An M4B is a whole audiobook; MP3s (or
+    /// M4As) picked together are the parts of one, in name order.
+    static func books(in picked: [URL]) -> [[URL]] {
+        let parts = picked.filter { AudioFiles.isAudio($0) && $0.pathExtension.lowercased() != "m4b" }
+        var books = picked.filter { !parts.contains($0) }.map { [$0] }
+        if !parts.isEmpty { books.append(parts) }
+        return books
+    }
+
+    /// Imports one book: a single file or folder, or the audio files that make up an audiobook.
+    static func importBook(from sources: [URL], into library: LibraryStore) async throws -> ImportResult {
+        if sources.count == 1, let source = sources.first { return try await importBook(from: source, into: library) }
+        return try await AudiobookImporter.importAudiobook(from: sources, into: library)
+    }
+
+    static func isFolder(_ url: URL) -> Bool {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        return (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     }
 
     /// Comic archives and PDFs go to the comic reader; anything else is tried as an EPUB.

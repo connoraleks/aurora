@@ -26,7 +26,7 @@ final class DeepLinks {
         case discover
         /// Library's Import books sheet.
         case importBooks
-        /// In-app only: Library's file picker for an EPUB or comic, and its Read from a folder sheet.
+        /// In-app only: Library's file picker for a book, comic or audiobook, and its Read from a folder sheet.
         case importFile, folders
         /// In-app only: the Search tab on Books, ready to type (every "Find a book" button).
         case findBook

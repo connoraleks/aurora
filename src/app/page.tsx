@@ -21,7 +21,7 @@ const formats = [
 ];
 
 const extras = [
-  { title: "Bring your library", body: "Import your history from Goodreads, StoryGraph or Hardcover, so your shelves and stats start full." },
+  { title: "Bring your library", body: "Import your history from Goodreads, StoryGraph, Hardcover or Audible, so your shelves and stats start full." },
   { title: "Find the next one", body: "Discover rows of picks, More like this on a book you love, and a club wishlist that shows what everyone wants to read." },
   { title: "Get a copy", body: "Every book page shows where to find it, from free classics to DRM-free stores. Book Worms never sells or shares book files." },
   { title: "Run your club", body: "Co-admins, invite links that open straight in the app, and a monthly club quest that needs no setup." },
@@ -270,7 +270,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             eyebrow="Your library"
             title={<>A bookcase that looks like yours.</>}
             body="Arrange your Library by year read, status, series, author, genre or your own shelves. Stack a whole series into one pile, drag books where they belong, and choose how friends see your bookcase."
-            points={["Stack every series, even across years", "Your own shelves, folded or open", "Import from Goodreads, StoryGraph or Hardcover"]}
+            points={["Stack every series, even across years", "Your own shelves, folded or open", "Import from Goodreads, StoryGraph, Hardcover or Audible"]}
             art={<AppShot name="iphone-library-night" alt="The Library on iPhone: shelf filters, books you're reading now, and the books you've read with their star ratings." />}
           />
           <Feature

@@ -45,7 +45,7 @@ enum UsageStats {
     static let screens: [String] = [
         "Landing", "Sign in", "Welcome", "Join a club", "Home", "Library", "Find a book", "Search", "Author", "Book",
         "Discover", "Import", "Stats", "Clubs", "Club", "Club discussion", "Club meetings",
-        "Club vote", "Club polls", "Club settings", "Club wishlists", "Club goal", "Friends", "League", "Buddy read", "People",
+        "Club vote", "Club polls", "Club settings", "Club wishlists", "Club goal", "Club books", "Club members", "Friends", "League", "Buddy read", "People",
         "Profile", "Customize page", "Notifications", "Settings", "Send feedback", "Acknowledgements",
         "What's new", "Reports inbox", "Reader", "Story so far", "Other",
     ]
@@ -73,6 +73,14 @@ enum UsageStats {
     enum Kind: String, CaseIterable {
         case book
         case comic
+    }
+
+    /// What the in-app reader opened. A file to listen to is a kind of its own here, where
+    /// a book on the list is only ever a book or a comic.
+    enum ReaderKind: String, CaseIterable {
+        case book
+        case comic
+        case audiobook
     }
 
     /// How the reader said where they are.
@@ -129,7 +137,7 @@ enum UsageStats {
         ])
     }
 
-    static func readerOpened(_ kind: Kind) {
+    static func readerOpened(_ kind: ReaderKind) {
         send(.readerOpened, ["Reader.kind": kind.rawValue])
     }
 

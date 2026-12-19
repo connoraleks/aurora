@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// A club's page, matching the website's /clubs/[id], in four numbered sections that follow
-/// how a club runs: 1 this book (where everyone is), 2 the next meeting, 3 choosing the next
-/// book (vote, wishlists, polls, up next), 4 people (leaderboard, members, invites, reports).
+/// A club's page as a hub (Connor's pick, 2026-12-19, replacing four numbered sections),
+/// matching the website's /clubs/[id]: the first card answers "this week" (the book with
+/// Discussion and Log, the next meeting with RSVP), and one list under it opens everything
+/// else, each row with a short status (ClubHub). Every club action lives in the ••• menu.
+/// The book's details are on ClubBooksView, the members on ClubPeopleView.
 struct ClubView: View {
     let api: AuroraAPI
     let clubId: UUID
@@ -11,16 +13,15 @@ struct ClubView: View {
     @Environment(NotificationsModel.self) private var notificationsModel: NotificationsModel?
     @Environment(ShelfModel.self) private var shelf
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dismiss) private var dismiss
     @State private var club: AuroraAPI.ClubDetail?
     @State private var progress: [MemberProgress] = []
-    @State private var race: [RaceRow] = []
     @State private var board: [BoardRow] = []
-    /// Running quests (bars under this book) and completed ones (seals under the name).
+    /// Completed quests: seals under the name.
     @State private var quests: [QuestRow] = []
     /// The club's goal for the year (this year, or next year in December), set or not.
     @State private var goal: ClubGoalRow?
     @State private var superlatives = ClubSuperlatives.none
-    @State private var readingIds: Set<UUID> = []
     @State private var polls: [Poll] = []
     @State private var openRound: BookRound?
     @State private var pastBooks: [ClubBook] = []
@@ -41,16 +42,18 @@ struct ClubView: View {
     @State private var reporting = false
     @State private var scheduling = false
     @State private var showsSettings = false
-    /// Settings opened from "Turn on superlatives" start at that switch.
-    @State private var settingsAtSuperlatives = false
     /// Set when you leave or delete the club from settings: the page closes once the sheet has.
     @State private var leftClub = false
-    @Environment(\.dismiss) private var dismiss
+    /// A page the ••• menu opens (Start a poll, Reports): menus can't hold NavigationLinks.
+    @State private var opened: MenuPage?
     @State private var backdrop: UIImage?
     /// The current book's log sheet, opened straight from this page.
     @State private var logging: ShelfEntry?
-    /// A club book as a picture to share (drawn by the website).
-    @State private var picture: ShareCard.Request?
+
+    enum MenuPage: Hashable, Identifiable {
+        case polls, reports
+        var id: Self { self }
+    }
 
     var body: some View {
         screenBody
@@ -78,33 +81,13 @@ struct ClubView: View {
         .floatingNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if let club {
-                    Menu {
-                        if club.myRole.isAdmin {
-                            Button("Invite people", systemImage: "person.badge.plus") { showsInvites = true }
-                            if let current = club.current {
-                                Menu("Choose a book", systemImage: "book") {
-                                    Button("Add to Up next", systemImage: "text.badge.plus") { choose("upcoming") }
-                                    Button("Replace \(current.book.title)…", systemImage: "arrow.triangle.2.circlepath") { confirmingReplace = true }
-                                }
-                            } else {
-                                Button("Choose a book", systemImage: "book") { choose("current") }
-                            }
-                            Button("Schedule a meeting", systemImage: "calendar.badge.plus") { scheduling = true }
-                            Divider()
-                        }
-                        Button("Club settings", systemImage: "gearshape") { showsSettings = true }
-                        Link(destination: AppConfig.webURL.appending(path: "clubs/\(club.id.uuidString.lowercased())")) {
-                            Label("Open on the web", systemImage: "safari")
-                        }
-                        if !club.myRole.isAdmin {
-                            Button("Report club", systemImage: "flag") { reporting = true }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
-                    }
-                    .accessibilityLabel("Club options")
-                }
+                if let club { clubMenu(club) }
+            }
+        }
+        .navigationDestination(item: $opened) { page in
+            switch page {
+            case .polls: PollsView(api: api, clubId: clubId)
+            case .reports: ClubReportsView(api: api, clubId: clubId)
             }
         }
         .task { await load() }
@@ -129,9 +112,9 @@ struct ClubView: View {
         .sheet(isPresented: $scheduling) {
             if let club { MeetingFormSheet(api: api, clubId: club.id, books: club.books, meeting: nil) { _ in await load() } }
         }
-        .sheet(isPresented: $showsSettings, onDismiss: { settingsAtSuperlatives = false; if leftClub { dismiss() } }) {
+        .sheet(isPresented: $showsSettings, onDismiss: { if leftClub { dismiss() } }) {
             if let club {
-                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled, startsAtSuperlatives: settingsAtSuperlatives) { await load() } onGone: { leftClub = true }
+                ClubSettingsView(api: api, club: club, me: me, superlatives: superlatives.enabled, startsAtSuperlatives: false) { await load() } onGone: { leftClub = true }
             }
         }
         .sheet(isPresented: $reporting) {
@@ -143,25 +126,56 @@ struct ClubView: View {
                 await load()
             }
         }
-        .sheet(item: $picture) { ShareCardSheet(api: api, request: $0) }
         .errorAlert($error)
     }
 
-    /// One column when flat. Half open like a book: the club and its book on the left, the
-    /// meetings, activity and people on the right.
+    /// Every club action in one place, grouped: the club's jobs for admins, then settings and
+    /// the rest. The website's ClubMenu has the same rows.
+    private func clubMenu(_ club: AuroraAPI.ClubDetail) -> some View {
+        Menu {
+            if club.myRole.isAdmin {
+                Section("For the club") {
+                    Button("Invite people", systemImage: "person.badge.plus") { showsInvites = true }
+                    if let current = club.current {
+                        Menu("Choose a book", systemImage: "book") {
+                            Button("Add to Up next", systemImage: "text.badge.plus") { choose("upcoming") }
+                            Button("Replace \(current.book.title)…", systemImage: "arrow.triangle.2.circlepath") { confirmingReplace = true }
+                        }
+                    } else {
+                        Button("Choose a book", systemImage: "book") { choose("current") }
+                    }
+                    Button("Schedule a meeting", systemImage: "calendar.badge.plus") { scheduling = true }
+                    Button("Start a poll", systemImage: "chart.bar") { opened = .polls }
+                }
+            }
+            Section {
+                Button("Club settings", systemImage: "gearshape") { showsSettings = true }
+                if club.myRole.isAdmin {
+                    Button(openReports > 0 ? "Reports (\(openReports))" : "Reports", systemImage: "flag") { opened = .reports }
+                }
+                Link(destination: AppConfig.webURL.appending(path: "clubs/\(club.id.uuidString.lowercased())")) {
+                    Label("Open on the web", systemImage: "safari")
+                }
+                if !club.myRole.isAdmin {
+                    Button("Report club", systemImage: "flag") { reporting = true }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").foregroundStyle(Theme.ink)
+        }
+        .accessibilityLabel("Club options")
+    }
+
+    /// One column when flat. Half open like a book: the club and this week on the left, the
+    /// list on the right.
     private func content(_ club: AuroraAPI.ClubDetail) -> some View {
         PageColumns(flat: .stacked(spacing: 20)) {
             VStack(alignment: .leading, spacing: 20) {
                 clubHeader(club)
-                ClubGoalCard(clubId: club.id, row: goal)
-                readingNow(club)
+                thisWeek(club)
             }
         } trailing: {
-            VStack(alignment: .leading, spacing: 20) {
-                meetings(club)
-                activity(club)
-                people(club)
-            }
+            rows(club)
         }
     }
 
@@ -186,109 +200,53 @@ struct ClubView: View {
         choosingBook = true
     }
 
-    // MARK: Reading now
+    // MARK: This week
 
-    private func readingNow(_ club: AuroraAPI.ClubDetail) -> some View {
-        SectionCard(title: "1 · This book") {
-            if club.myRole.isAdmin {
-                if let current = club.current {
-                    // Mid-book: still there, but quieter, with the two choices spelled out.
-                    Menu {
-                        Button("Add to Up next", systemImage: "text.badge.plus") { choose("upcoming") }
-                        Button("Replace \(current.book.title)…", systemImage: "arrow.triangle.2.circlepath") { confirmingReplace = true }
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text("Choose a book")
-                            Image(systemName: "chevron.down").imageScale(.small)
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.inkMuted)
-                        .multilineTextAlignment(.leading)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    }
-                    // A Menu asks for all the width it is offered; at its own size it can sit
-                    // beside the heading.
-                    .fixedSize()
-                    .accessibilityLabel("Choose a book: add one up next, or replace the current book")
-                } else {
-                    CardAction("Choose a book") { choose("current") }
+    private func thisWeek(_ club: AuroraAPI.ClubDetail) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let current = club.current {
+                currentBook(current, club: club)
+            } else {
+                EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
+                if club.myRole.isAdmin {
+                    Button("Choose a book") { choose("current") }.buttonStyle(.smallPill(selected: true))
                 }
             }
-        } content: {
-            VStack(alignment: .leading, spacing: 20) {
-                if let current = club.current {
-                    currentBook(current, club: club)
-                    Button {
-                        picture = ShareCard.Request(.clubPick(clubBookId: current.id, bookId: current.bookId, clubName: club.name, title: current.book.title))
-                    } label: {
-                        Label("Share as picture", systemImage: "square.and.arrow.up")
-                    }
-                    .buttonStyle(.smallPill)
-                    whereEveryoneIs(club)
-                } else {
-                    EmptyNote("No book picked yet", detail: club.myRole.isAdmin ? "Choose the club's next read, or put a few up next." : "An admin will pick the next read.")
-                }
-                ClubQuestBars(quests: quests)
-                if !pastBooks.isEmpty {
-                    RowDivider()
-                    pastBooksList(club)
-                }
-            }
+            RowDivider()
+            nextMeeting(club)
         }
-    }
-
-    /// "Discussion" plus "3 new" when that book has unread comments or replies.
-    private func discussionLabel(_ clubBookId: UUID) -> some View {
-        HStack(spacing: 6) {
-            Text("Discussion")
-            if let n = unread[clubBookId], n > 0 {
-                Text("\(n > 99 ? "99+" : String(n)) new")
-                    .font(.caption2.weight(.bold).monospacedDigit())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .foregroundStyle(Theme.bg)
-                    .background(Capsule().fill(Theme.accent))
-            }
-        }
-    }
-
-    /// Finished books, so their discussions stay reachable: any with unread comments first, five at most.
-    private func pastBooksList(_ club: AuroraAPI.ClubDetail) -> some View {
-        let hasNew: (ClubBook) -> Bool = { (unread[$0.id] ?? 0) > 0 }
-        let shown = Array((pastBooks.filter(hasNew) + pastBooks.filter { !hasNew($0) }).prefix(5))
-        let more = pastBooks.count - shown.count
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Past books").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-            ForEach(shown) { cb in
-                HStack(spacing: 12) {
-                    BookCoverView(title: cb.book.title, author: cb.book.authors.first, url: cb.book.coverURL, width: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(cb.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                        Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: cb.id)) { discussionLabel(cb.id) }
-                        .buttonStyle(.smallPill(selected: (unread[cb.id] ?? 0) > 0))
-                        .accessibilityLabel(unread[cb.id].map { "Discussion for \(cb.book.title), \($0) new" } ?? "Discussion for \(cb.book.title)")
-                }
-            }
-            if more > 0 {
-                Text("\(more) older \(more == 1 ? "book" : "books") not shown").font(.caption).foregroundStyle(Theme.inkFaint)
-            }
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassPanel()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("This week")
     }
 
     private func currentBook(_ current: ClubBook, club: AuroraAPI.ClubDetail) -> some View {
         let mine = shelf.entry(bookId: current.bookId)
+        let standing = ClubHub.standing(
+            progress.map { ClubHub.Standing(userId: $0.userId, percent: $0.progressPercent) },
+            me: me,
+            nameOf: { club.name(of: $0) }
+        )
+        let finishBy = current.finishBy.flatMap(DateFormatting.monthDay).map { "Finish by \($0)" }
         // At accessibility sizes the cover goes above the title and buttons.
-        return AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))) {
-            BookCoverView(title: current.book.title, author: current.book.authors.first, url: current.book.coverURL, width: 84)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(current.book.title).font(Theme.display(22)).foregroundStyle(Theme.ink).lineLimit(3)
-                AuthorLinks(authors: current.book.authors)
-                if let finishBy = current.finishBy, let label = DateFormatting.monthDay(finishBy) {
-                    Text("Finish by \(label)").font(.footnote).foregroundStyle(Theme.inkFaint)
+        return AnyLayout(typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))) {
+            BookCoverView(title: current.book.title, author: current.book.authors.first, url: current.book.coverURL, width: 64)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(current.book.title).font(Theme.display(20)).foregroundStyle(Theme.ink).lineLimit(3)
+                AuthorLinks(authors: current.book.authors, font: .footnote, trailing: finishBy)
+                // A full 44 pt row with a chevron, so it reads as something to tap.
+                NavigationLink(value: ClubRoute.books(club.id)) {
+                    HStack(spacing: 4) {
+                        Text(standing).font(.caption).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.leading)
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows where everyone is")
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { currentButtons(current, club: club, mine: mine) }
                     VStack(alignment: .leading, spacing: 8) { currentButtons(current, club: club, mine: mine) }
@@ -300,7 +258,7 @@ struct ClubView: View {
 
     @ViewBuilder
     private func currentButtons(_ current: ClubBook, club: AuroraAPI.ClubDetail, mine: ShelfEntry?) -> some View {
-        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: current.id)) { discussionLabel(current.id) }
+        NavigationLink(value: ClubRoute.discussion(clubId: club.id, clubBookId: current.id)) { DiscussionLabel(unread: unread[current.id]) }
             .buttonStyle(.smallPill(selected: true))
             .accessibilityLabel(unread[current.id].map { "Discussion, \($0) new" } ?? "Discussion")
         if let mine {
@@ -310,260 +268,70 @@ struct ClubView: View {
             Button("Start reading") { act { try await api.shelve(bookId: current.bookId, via: .club); await shelf.refresh() } }
                 .buttonStyle(.smallPill)
         }
-        if club.myRole.isAdmin {
-            Button("Mark finished") { act { try await api.setClubBookStatus(clubId: club.id, clubBookId: current.id, status: "finished") } }
-                .buttonStyle(.smallPill)
-        }
     }
 
-    private func whereEveryoneIs(_ club: AuroraAPI.ClubDetail) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Where everyone is").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-            if !race.isEmpty {
-                RaceLineView(rows: race, club: club, me: me, readingIds: readingIds)
-            }
-            if progress.isEmpty {
-                Text("Nobody has logged progress yet.").font(.footnote).foregroundStyle(Theme.inkMuted)
-            } else {
-                ForEach(progress.sorted { $0.progressPercent > $1.progressPercent }) { p in
-                    let name = Text(p.userId == me ? "You" : club.name(of: p.userId))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.ink)
-                    let label = Text(p.label).font(.caption.monospacedDigit()).foregroundStyle(Theme.inkFaint)
-                    if typeSize.isAccessibilitySize {
-                        // Name and percent on one line, the bar under them: a 96pt name column
-                        // can't hold a name at these sizes.
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .firstTextBaseline) {
-                                name.lineLimit(2)
-                                Spacer(minLength: 8)
-                                label
-                            }
-                            AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
-                        }
-                    } else {
-                        HStack(spacing: 12) {
-                            name
-                                .lineLimit(1)
-                                .frame(width: 96, alignment: .leading)
-                            AuroraProgressBar(fraction: p.progressPercent / 100, height: 6)
-                            label.frame(minWidth: 52, alignment: .trailing)
-                        }
+    @ViewBuilder
+    private func nextMeeting(_ club: AuroraAPI.ClubDetail) -> some View {
+        if let m = club.meetings.first {
+            VStack(alignment: .leading, spacing: 10) {
+                NavigationLink(value: ClubRoute.meeting(clubId: club.id, meetingId: m.id)) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Next meeting").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                        MeetingSummary(meeting: m)
                     }
-                }
-            }
-        }
-    }
-
-    private func upNext(_ club: AuroraAPI.ClubDetail) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Up next").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-            ForEach(club.upNext) { cb in
-                HStack(spacing: 12) {
-                    BookCoverView(title: cb.book.title, author: cb.book.authors.first, url: cb.book.coverURL, width: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(cb.book.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                        Text(cb.book.authors.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.inkMuted).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    Menu {
-                        Button("Share as picture", systemImage: "square.and.arrow.up") {
-                            picture = ShareCard.Request(.clubPick(clubBookId: cb.id, bookId: cb.bookId, clubName: club.name, title: cb.book.title))
-                        }
-                        if club.myRole.isAdmin {
-                            Button("Start reading it now", systemImage: "play") {
-                                act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "current") }
-                            }
-                            Button("Remove", systemImage: "trash", role: .destructive) {
-                                act { try await api.setClubBookStatus(clubId: club.id, clubBookId: cb.id, status: "remove") }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis").foregroundStyle(Theme.inkMuted).frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Options for \(cb.book.title)")
-                    // A 44 pt tap area that takes up the room of the 32 pt mark it is drawn as.
-                    .padding(-6)
-                }
-            }
-        }
-    }
-
-    // MARK: Meetings
-
-    private func meetings(_ club: AuroraAPI.ClubDetail) -> some View {
-        SectionCard(title: "2 · Next meeting") {
-            HStack(spacing: 14) {
-                NavigationLink(value: ClubRoute.meetings(club.id)) { Text("All") }
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
-                if club.myRole.isAdmin { CardAction("Schedule") { scheduling = true } }
-            }
-        } content: {
-            if club.meetings.isEmpty {
-                EmptyNote("Nothing scheduled", detail: club.myRole.isAdmin ? "Schedule the next meeting and members can RSVP." : "An admin will schedule the next one.")
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(club.meetings) { m in
-                        VStack(alignment: .leading, spacing: 10) {
-                            NavigationLink(value: ClubRoute.meeting(clubId: club.id, meetingId: m.id)) {
-                                MeetingSummary(meeting: m).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            RsvpButtons(mine: m.mine(me)) { response in
-                                act { try await api.rsvp(meetingId: m.id, response: response) }
-                            }
-                        }
-                        .padding(.vertical, 12)
-                        if m.id != club.meetings.last?.id { RowDivider() }
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: Activity
-
-    private func activity(_ club: AuroraAPI.ClubDetail) -> some View {
-        let open = polls.filter(\.isOpen).prefix(2)
-        // An idle "No round open" row next to a live poll reads as broken: while a poll is
-        // running and no vote round is, the poll stands in for the vote and the row folds
-        // into a quiet "Book vote" link beside "All polls". Same rule on the website.
-        let showsVoteRow = openRound != nil || open.isEmpty
-        return SectionCard(title: "3 · Choosing the next book") {
-            VStack(alignment: .leading, spacing: 16) {
-                if !club.upNext.isEmpty {
-                    upNext(club)
-                    RowDivider()
-                }
-                if showsVoteRow {
-                    NavigationLink(value: ClubRoute.vote(club.id)) {
-                        // The pill goes under the words at accessibility sizes.
-                        SectionHeaderRow(alignment: .center) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Next book vote").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                                Text(roundStatus).font(.caption).foregroundStyle(Theme.inkMuted)
-                            }
-                        } trailing: {
-                            Text(openRound == nil ? "View" : openRound?.status == "voting" ? "Vote" : "Nominate")
-                                .font(.footnote.weight(.semibold))
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 7)
-                                .foregroundStyle(openRound == nil ? Theme.ink : Theme.primaryInk)
-                                .background(Capsule().fill(openRound == nil ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.primary)))
-                                .overlay { if openRound == nil { Capsule().stroke(Theme.line) } }
-                                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                NavigationLink(value: ClubRoute.wishlists(club.id)) {
-                    SectionHeaderRow(alignment: .center) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Wishlist overlap").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                            Text(overlapStatus).font(.caption).foregroundStyle(Theme.inkMuted)
-                                .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
-                        }
-                    } trailing: {
-                        Text(wishlists.contains { $0.userId == me } ? "See overlap" : "Bring yours")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .foregroundStyle(Theme.ink)
-                            .background(Capsule().fill(Theme.surface))
-                            .overlay { Capsule().stroke(Theme.line) }
-                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                ForEach(Array(open)) { poll in
-                    RowDivider()
-                    PollCard(poll: poll, me: me, canManage: false) { option, on in
-                        act { try await api.vote(optionId: option, on: on) }
-                    }
+                RsvpButtons(mine: m.mine(me)) { response in
+                    act { try await api.rsvp(meetingId: m.id, response: response) }
                 }
-                HStack(spacing: 20) {
-                    NavigationLink(value: ClubRoute.polls(club.id)) { Text(open.isEmpty ? "Start a poll" : "All polls") }
-                    if !showsVoteRow {
-                        NavigationLink(value: ClubRoute.vote(club.id)) { Text("Book vote") }
-                    }
-                }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.accent)
             }
-        }
-    }
-
-    private var roundStatus: String {
-        guard let r = openRound else { return "No round open" }
-        return r.status == "nominating" ? "\(r.title): nominations open" : "\(r.title): voting open"
-    }
-
-    private var overlapStatus: String {
-        if let top = overlaps.first {
-            return "\(overlaps.count) \(overlaps.count == 1 ? "book" : "books") on 2+ lists, top: \(top.title)"
-        }
-        return "\(wishlists.count) \(wishlists.count == 1 ? "list" : "lists") brought"
-    }
-
-    // MARK: People
-
-    private func people(_ club: AuroraAPI.ClubDetail) -> some View {
-        SectionCard(title: "4 · People") {
-            if club.myRole.isAdmin { CardAction("Invite") { showsInvites = true } }
-        } content: {
-            VStack(alignment: .leading, spacing: 16) {
-                if superlatives.enabled {
-                    ClubSuperlativesView(state: superlatives, club: club, me: me)
-                    RowDivider()
+        } else {
+            SectionHeaderRow(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Next meeting").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                    Text(club.myRole.isAdmin ? "Nothing scheduled yet." : "Nothing scheduled yet. An admin will set one.")
+                        .font(.footnote).foregroundStyle(Theme.inkMuted)
                 }
-                if !board.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Leaderboard · this week").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-                        LeaderboardView(rows: board, club: club, me: me)
-                    }
-                    RowDivider()
-                }
-                SectionHeaderRow(alignment: .center) {
-                    Text("Members · \(club.members.count)").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkMuted)
-                } trailing: {
-                    Button(club.myRole.isAdmin ? "Manage" : "Settings") { showsSettings = true }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                }
-                members(club)
-                if !superlatives.enabled, superlatives.canEdit {
-                    RowDivider()
-                    ClubSuperlativesOffer {
-                        settingsAtSuperlatives = true
-                        showsSettings = true
-                    }
-                }
+            } trailing: {
                 if club.myRole.isAdmin {
-                    NavigationLink(value: ClubRoute.reports(club.id)) {
-                        Text(openReports > 0 ? "Reports (\(openReports))" : "Reports")
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    Button("Schedule") { scheduling = true }.buttonStyle(.smallPill)
                 }
             }
         }
     }
 
-    private func members(_ club: AuroraAPI.ClubDetail) -> some View {
-        VStack(spacing: 0) {
-            ForEach(club.members) { m in
-                if let profile = m.profile {
-                    PersonRowView(person: Person(id: m.userId, username: profile.username, displayName: profile.displayName, avatarUrl: profile.avatarUrl)) {
-                        if m.role != .member { TagBadge(text: m.role.rawValue.capitalized, accent: m.role == .owner) }
-                    }
-                } else {
-                    Text("Former member").font(.subheadline).foregroundStyle(Theme.inkFaint).padding(.vertical, 8)
-                }
-                if m.id != club.members.last?.id { RowDivider() }
+    // MARK: The list
+
+    private func rows(_ club: AuroraAPI.ClubDetail) -> some View {
+        let vote = ClubHub.vote(title: openRound?.title, status: openRound?.status)
+        let pastUnread = pastBooks.reduce(0) { $0 + (unread[$1.id] ?? 0) }
+        let ranked = board.map { ClubHub.Week(userId: $0.userId, days: $0.daysThisWeek) }
+        var items: [HubRow] = [
+            HubRow(route: .vote(club.id), title: "Next book vote", status: vote.line, badge: vote.badge),
+            HubRow(route: .polls(club.id), title: "Polls", status: ClubHub.polls(open: polls.filter(\.isOpen).count)),
+            HubRow(route: .wishlists(club.id), title: "Wishlists",
+                   status: ClubHub.wishlists(overlaps: overlaps.count, top: overlaps.first?.title, lists: wishlists.count)),
+            HubRow(route: .meetings(club.id), title: "Meetings", status: ClubHub.meetings(shown: club.meetings.count)),
+            HubRow(route: .books(club.id), title: "Books",
+                   status: ClubHub.books(upNext: club.upNext.first?.book.title, finished: pastBooks.count),
+                   badge: pastUnread > 0 ? "\(pastUnread > 99 ? "99+" : String(pastUnread)) new" : nil),
+            HubRow(route: .people(club.id), title: "People",
+                   status: ClubHub.people(members: club.members.count, ranked: ranked, me: me, nameOf: { club.name(of: $0) })),
+        ]
+        if let goal, goal.goal != nil || goal.canEdit {
+            items.append(HubRow(route: .goal(club.id), title: "Club goal",
+                                status: goal.goal.map(ClubGoal.progressText) ?? "Set a \(String(goal.year)) goal"))
+        }
+        return VStack(spacing: 0) {
+            ForEach(items) { item in
+                NavigationLink(value: item.route) { HubRowView(row: item) }
+                    .buttonStyle(.plain)
+                if item.id != items.last?.id { RowDivider() }
             }
         }
+        .glassPanel(padding: 0)
     }
 
     // MARK: Loading
@@ -572,6 +340,8 @@ struct ClubView: View {
         do {
             me = try? await api.currentUserId()
             guard let detail = try await api.club(clubId) else {
+                // Left or deleted from somewhere else (its People page): close, as settings does.
+                if club != nil { dismiss() }
                 club = nil
                 loaded = true
                 return
@@ -586,7 +356,6 @@ struct ClubView: View {
             async let overlapTask: [WishlistOverlap] = api.wishlistOverlap(clubId: clubId)
             async let wishlistsTask: [ClubWishlistShare] = api.clubWishlists(clubId: clubId)
             async let boardTask: [BoardRow] = api.clubLeaderboard(clubId: clubId)
-            async let readingTask: [ReadingNow] = api.readingNow(userIds: detail.members.map(\.userId))
             async let questsTask: [QuestRow] = api.clubQuests(clubId: clubId)
             async let goalTask: ClubGoalRow? = api.clubGoal(clubId: clubId)
             async let superlativesTask: ClubSuperlatives = api.clubSuperlatives(clubId)
@@ -594,10 +363,8 @@ struct ClubView: View {
             async let unreadTask: [UUID: Int] = api.clubDiscussionUnread(clubId: clubId)
             if let current = detail.current {
                 progress = (try? await api.membersProgress(bookId: current.bookId, userIds: detail.members.map(\.userId))) ?? []
-                race = (try? await api.clubRace(clubBookId: current.id)) ?? []
             } else {
                 progress = []
-                race = []
             }
             board = (try? await boardTask) ?? []
             quests = (try? await questsTask) ?? []
@@ -605,7 +372,6 @@ struct ClubView: View {
             superlatives = await superlativesTask
             pastBooks = (try? await pastTask) ?? []
             unread = (try? await unreadTask) ?? [:]
-            readingIds = Set(((try? await readingTask) ?? []).map(\.user.id))
             polls = (try? await pollsTask) ?? []
             openRound = ((try? await roundsTask) ?? []).first { $0.status != "closed" }
             overlaps = (try? await overlapTask) ?? []
@@ -624,6 +390,73 @@ struct ClubView: View {
         Task {
             await perform($error, work)
             await load()
+        }
+    }
+}
+
+/// One row of the club page's list: a name, a short status, a badge when something waits.
+struct HubRow: Identifiable {
+    let route: ClubRoute
+    let title: String
+    let status: String
+    var badge: String?
+    var id: String { title }
+}
+
+struct HubRowView: View {
+    let row: HubRow
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // At accessibility sizes the badge goes under the status and the status wraps in full,
+        // so a long vote or book title is never cut off in the folded Duo's narrow column.
+        let large = typeSize.isAccessibilitySize
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: large ? 6 : 2) {
+                Text(row.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                Text(row.status).font(.caption).foregroundStyle(Theme.inkMuted)
+                    .lineLimit(large ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: large)
+                if large, let badge = row.badge { badgeView(badge) }
+            }
+            Spacer(minLength: 8)
+            if !large, let badge = row.badge { badgeView(badge) }
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.inkFaint)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(minHeight: 56)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func badgeView(_ badge: String) -> some View {
+        Text(badge)
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .foregroundStyle(Theme.bg)
+            .background(Capsule().fill(Theme.accent))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+}
+
+/// "Discussion" plus "3 new" when that book has unread comments or replies.
+struct DiscussionLabel: View {
+    let unread: Int?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Discussion")
+            if let n = unread, n > 0 {
+                Text("\(n > 99 ? "99+" : String(n)) new")
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .foregroundStyle(Theme.bg)
+                    .background(Capsule().fill(Theme.accent))
+            }
         }
     }
 }

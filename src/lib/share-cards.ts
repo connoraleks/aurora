@@ -221,22 +221,30 @@ export async function loadLibraryCard(supabase: SupabaseClient, userId: string, 
     supabase.from("profiles").select("username, display_name, created_at").eq("id", userId).maybeSingle(),
     // The same count the Reading panel on their page shows.
     supabase.rpc("reader_summary", { p_user: userId, p_tz: timeZone }).maybeSingle<{ books_all_time: number | null }>(),
-    supabase.from("top_books").select("position, book:books(cover_url)").eq("user_id", userId).order("position"),
+    supabase.from("top_books").select("position, book:books(id, title, cover_url)").eq("user_id", userId).order("position"),
     loadPortraitCard(supabase, userId, timeZone).catch(() => null),
   ]);
   if (profile.error) throw profile.error;
   const me = profile.data as { username: string; display_name: string; created_at: string } | null;
   if (!me) return null;
-  const covers = ((top.data ?? []) as unknown as { book: { cover_url: string | null } | null }[])
-    .flatMap((row) => (row.book?.cover_url ? [row.book.cover_url] : []))
+  const books = ((top.data ?? []) as unknown as { book: { id: string; title: string; cover_url: string | null } | null }[])
+    .flatMap((row) => (row.book ? [row.book] : []))
     .slice(0, LIBRARY_CARD_COVERS);
+  // The art they chose for their own copy wins, as it does on their page.
+  const own = new Map<string, string>();
+  if (books.length) {
+    const copies = await supabase.from("user_books").select("book_id, cover_url").eq("user_id", userId).in("book_id", books.map((b) => b.id));
+    for (const copy of (copies.data ?? []) as { book_id: string; cover_url: string | null }[]) {
+      if (copy.cover_url) own.set(copy.book_id, copy.cover_url);
+    }
+  }
   return {
     name: me.display_name,
     username: me.username,
     since: new Date(me.created_at).getUTCFullYear(),
     headline: portrait?.headline ?? null,
     books: Number(finished.data?.books_all_time ?? 0) || 0,
-    covers,
+    favorites: books.map((b) => ({ title: b.title, coverUrl: own.get(b.id) ?? b.cover_url })),
   };
 }
 

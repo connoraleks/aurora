@@ -782,7 +782,7 @@ struct HomeView: View {
                         ShelfRow(entry: entry, local: localBook(for: entry), estimate: shelf.stats?.estimate(for: entry.id), today: shelf.stats?.today)
                     }
                     .buttonStyle(.plain)
-                    .bookMenu(entry, image: (entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil))
+                    .bookMenu(entry, image: library.entryCover(for: entry))
                     // Lines between books only, none under the last.
                     if entry.id != shelf.reading.last?.id { Divider().overlay(Theme.line) }
                 }
@@ -797,7 +797,7 @@ struct HomeView: View {
             PageRow {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(shelf.upNext.prefix(10)) { entry in
-                        let image = entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil
+                        let image = library.entryCover(for: entry)
                         NavigationLink(value: entry) {
                             VStack(alignment: .leading, spacing: 8) {
                                 BookCoverView(
@@ -821,7 +821,7 @@ struct HomeView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .bookMenu(entry, image: (entry.ownCoverUrl == nil ? localBook(for: entry).flatMap(library.coverImage) : nil))
+                        .bookMenu(entry, image: library.entryCover(for: entry))
                     }
                 }
                 .padding(.vertical, 12)
@@ -874,7 +874,7 @@ struct HomeView: View {
     }
 
     private func localBook(for entry: ShelfEntry) -> LocalBook? {
-        library.books.first { $0.shelfEntryId == entry.id }
+        library.lastUsed(for: entry.id)
     }
 
     /// The books after the one you're reading, as the website's Home passes them: the rest of
@@ -886,7 +886,7 @@ struct HomeView: View {
     private var shelfGlowIds: [UUID] { shelfGlowEntries.map(\.id) }
 
     private func coverArt(for entry: ShelfEntry) async -> UIImage? {
-        if entry.ownCoverUrl == nil, let local = localBook(for: entry), let image = library.coverImage(for: local) {
+        if let image = library.entryCover(for: entry) {
             return image
         }
         guard let url = entry.coverUrl.flatMap(URL.init) else { return nil }
@@ -906,7 +906,7 @@ struct HomeView: View {
             backdrop = nil
             return
         }
-        if current.ownCoverUrl == nil, let local = localBook(for: current), let image = library.coverImage(for: local) {
+        if let image = library.entryCover(for: current) {
             withAnimation { backdrop = image }
         } else if let url = current.coverUrl.flatMap(URL.init) {
             let image = await CoverLoader.image(for: url)
@@ -942,7 +942,7 @@ struct GettingStartedCard: View {
                 step("Add a book you're reading", detail: "Any format: paper, e-reader or audiobook.", done: hasBook, action: "Add") { links.pending = .findBook }
                 if !hasBook, let onImport {
                     Button(action: onImport) {
-                        Label("Or bring your library from Goodreads, StoryGraph or Hardcover", systemImage: "square.and.arrow.down")
+                        Label("Or bring your library from Goodreads, StoryGraph, Hardcover or Audible", systemImage: "square.and.arrow.down")
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(Theme.accent)
                     }
@@ -1184,7 +1184,7 @@ struct ContinueReadingCard: View {
         BookCoverView(
             title: entry.book.title,
             author: entry.book.authors.first,
-            image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
+            image: library.entryCover(for: entry),
             url: entry.coverUrl.flatMap(URL.init),
             width: width,
             // The one big cover on Home keeps its full-size art when it fills its space.
@@ -1275,7 +1275,7 @@ struct ShelfRow: View {
             BookCoverView(
                 title: entry.book.title,
                 author: entry.book.authors.first,
-                image: entry.ownCoverUrl == nil ? local.flatMap(library.coverImage) : nil,
+                image: library.entryCover(for: entry),
                 url: entry.coverUrl.flatMap(URL.init),
                 width: 44
             )
