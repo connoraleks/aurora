@@ -6,7 +6,6 @@ import { workForReader } from "@/lib/covers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   addHardcoverReaders,
-  anyMatch,
   cleanSearchResults,
   correctedQuery,
   indexQueryKey,
@@ -20,6 +19,7 @@ import {
   tagKnownBooks,
   titleIndexRows,
   toIsbn13,
+  wholeWordMatch,
   type BookCandidate,
   type KnownBook,
   type Popularity,
@@ -60,6 +60,12 @@ async function openLibrarySearch(q: string, limit: number, lang: string, timeout
   const params = new URLSearchParams({ q, limit: String(Math.min(24, limit * 2)), fields, lang: isoLanguage(lang) });
   const json = await getJson(`https://openlibrary.org/search.json?${params}`, timeoutMs);
   return { results: parseOpenLibrary(json, lang), popularity: openLibraryPopularity(json) };
+}
+
+/** Open Library turned the query down (HTTP 4xx other than 429): the same query fails again. */
+function refusedQuery(error: unknown): boolean {
+  const status = /responded (\d{3})/.exec(error instanceof Error ? error.message : "")?.[1];
+  return !!status && status.startsWith("4") && status !== "429";
 }
 
 /** Every catalog failed, so "no results" would be a lie: the caller should say search is down. */
@@ -127,17 +133,19 @@ export async function searchBooks(
   } catch (error) {
     console.warn("Open Library search failed", q, error);
     try {
-      // A refusal or a dropped connection comes back fast and usually works the second time;
-      // after a slow failure there's no time left to ask again.
-      if (Date.now() - started > RETRY_WITHIN_MS) throw error;
+      // A dropped connection comes back fast and usually works the second time; after a slow
+      // failure there's no time left to ask again. A 4xx is Open Library refusing the query
+      // itself ("the", "th": too short or only small words), so asking again can't help.
+      if (Date.now() - started > RETRY_WITHIN_MS || refusedQuery(error)) throw error;
       await new Promise((resolve) => setTimeout(resolve, 250));
       ({ results, popularity } = await openLibrarySearch(q, limit, lang, RETRY_MS));
     } catch {
       catalogDown = true;
     }
   }
-  // With real matches in hand, the as-you-type search only gets a moment more.
-  const prefixed = anyMatch(q, results, popularity)
+  // With real matches in hand, the as-you-type search only gets a moment more. Matching the
+  // last word only as the start of a longer one isn't a real match while it may be half-typed.
+  const prefixed = wholeWordMatch(q, results, popularity)
     ? await Promise.race([asTyped, new Promise<null>((resolve) => setTimeout(() => resolve(null), PREFIX_GRACE_MS))])
     : await asTyped;
   if (prefixed?.results.length) {

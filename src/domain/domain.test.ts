@@ -19,6 +19,7 @@ import {
   parseTitleIndexRows,
   titleIndexRows,
   toIsbn13,
+  wholeWordMatch,
 } from "./book-search";
 import {
   clampPercent,
@@ -332,6 +333,33 @@ describe("book search", () => {
       expect(run("hary poter", [{ ...hits[0], readers: 3 }])).toBeNull();
       expect(run("9781635575637")).toBeNull();
       expect(run("hary poter", [])).toBeNull();
+    });
+
+    it("matches a title with an apostrophe when it was typed without one", () => {
+      // Sean's search, 2026-12-19: Robin Hobb's book was dropped as a loose hit.
+      const docs = [
+        doc("a", "Assassin's Apprentice", "Robin Hobb", 436),
+        doc("b", "Assassin's apprentice", "Susan Vaught", 8),
+        doc("c", "Assassins' Apprentice", "Scott Baron", 0),
+        doc("d", "Grimalkin, the witch assassin", "Joseph Delaney", 26),
+      ];
+      expect(search("assassins apprentice", docs)[0]).toBe("Assassin's Apprentice / Robin Hobb");
+      expect(search("assassin's apprentice", docs)[0]).toBe("Assassin's Apprentice / Robin Hobb");
+      expect(search("assassins apprentice", docs)).not.toContain("Grimalkin, the witch assassin / Joseph Delaney");
+      expect(search("enders game", [doc("e", "Ender’s Game", "Orson Scott Card", 3000)])).toEqual(["Ender’s Game / Orson Scott Card"]);
+    });
+
+    it("counts the last word as found only when a result has it as a whole word", () => {
+      const json = { docs: [doc("a", "Tim O'Brien's Roadside Pics & Picks", "Tim O'Brien", 0)] };
+      const loose = parseOpenLibrary(json);
+      const popularity = openLibraryPopularity(json);
+      // "pic" only starts "pics": wait for the as-you-type search (Roadside Picnic).
+      expect(wholeWordMatch("roadside pic", loose, popularity)).toBe(false);
+      expect(wholeWordMatch("roadside pics", loose, popularity)).toBe(true);
+      const picnic = parseOpenLibrary({ docs: [doc("b", "Roadside Picnic", "Arkady Strugatsky", 341)] });
+      expect(wholeWordMatch("roadside picnic", picnic)).toBe(true);
+      expect(wholeWordMatch("assassins apprentice", parseOpenLibrary({ docs: [doc("c", "Assassin's Apprentice", "Robin Hobb", 436)] }))).toBe(true);
+      expect(wholeWordMatch("the", loose)).toBe(false);
     });
 
     it("searches for a half-typed last word as the start of a word", () => {
