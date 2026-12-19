@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookcaseHref, parseCollapsed, profileFoldPrefix, profileFolds, serializeCollapsed, toggleCollapsed, sectionsFold, MAX_COLLAPSED, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, elsewhereLabel, libraryLayout, sharedSeries, stackGroupKey, stackName, stackOrder, stackYears, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
+import { bookcaseHref, parseCollapsed, profileFoldPrefix, profileFolds, serializeCollapsed, toggleCollapsed, sectionsFold, MAX_COLLAPSED, byRecentActivity, bookcaseSections, countLabel, dropIntent, filterEntries, filterKind, offersKindFilter, parseKind, finishedByYear, parseSort, sectionDrop, elsewhereLabel, libraryLayout, sharedSeries, stackGroupKey, stackName, stackOrder, stackFan, stackFanTransform, stackYears, sectionTakesDrops, sortEntries, validateShelfName, type BookcaseEntry } from "./bookcase";
 
 const entry = (id: string, over: Partial<BookcaseEntry> & { title?: string; author?: string } = {}): BookcaseEntry => ({
   id,
@@ -434,5 +434,28 @@ describe("folded sections", () => {
     expect(sectionsFold({ shelf: true, stack: false, searching: false })).toBe(false);
     expect(sectionsFold({ shelf: false, stack: true, searching: false })).toBe(false);
     expect(sectionsFold({ shelf: false, stack: false, searching: true })).toBe(false);
+  });
+});
+
+describe("stackFan", () => {
+  it("stands the front cover on the shelf, untilted", () => {
+    expect(stackFan(0)).toEqual({ scale: 0.84, shift: 0, tilt: 0 });
+    expect(stackFanTransform(0)).toBe("translateX(84%) rotate(0deg) translateX(-84%) scale(0.84)");
+  });
+
+  it("keeps every cover behind it on the shelf and inside the tile", () => {
+    // A 2:3 tile, 1 wide: each cover pivots on its bottom-right corner.
+    for (const back of [1, 2]) {
+      const { scale, shift, tilt } = stackFan(back);
+      const t = (tilt * Math.PI) / 180;
+      const pivot = shift + scale;
+      // Bottom-left corner: lifted off the shelf (y up is negative), not dipping below it.
+      expect(-scale * Math.sin(t)).toBeLessThanOrEqual(0);
+      expect(pivot - scale * Math.cos(t)).toBeGreaterThanOrEqual(0);
+      // Top-right corner: no further right than the tile's edge.
+      expect(pivot + 1.5 * scale * Math.sin(t)).toBeLessThanOrEqual(1.005);
+      // Smaller than the cover in front of it.
+      expect(scale).toBeLessThan(stackFan(back - 1).scale);
+    }
   });
 });
