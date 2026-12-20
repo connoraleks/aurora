@@ -16,7 +16,12 @@ describe("describeNotification", () => {
     expect(describeNotification({ ...base, kind: "spot_note_reached", data: { actor_name: "Sam", book_id: "b1", book_title: "Piranesi", snippet: "THE STATUES" } }).title).toBe("You reached Sam's note in Piranesi");
     expect(describeNotification({ ...base, kind: "buddy_invite", data: { actor_name: "Sam", book_title: "Dune" } }).href).toBe("/buddy-reads/n1");
     expect(describeNotification({ ...base, kind: "buddy_joined", data: { actor_name: "Sam", book_title: "Dune", actor_ids: ["a", "b"] } }).title).toBe("Sam and 1 other joined your buddy read of Dune");
-    for (const k of ["recommendation", "recommendation_added", "spot_note", "spot_note_reached", "buddy_invite", "buddy_joined"]) expect(categoryOf(k)).toBe("friends");
+    expect(describeNotification({ ...base, kind: "buddy_week", data: { book_title: "Dune", label: "Chapters 6–10", week: 2, weeks: 4, ends_on: "2027-01-18" } })).toEqual({
+      title: "Week 2 of 4 starts in your buddy read of Dune",
+      body: "Chapters 6–10, by Mon, Jan 18.",
+      href: "/buddy-reads/n1",
+    });
+    for (const k of ["recommendation", "recommendation_added", "spot_note", "spot_note_reached", "buddy_invite", "buddy_joined", "buddy_week"]) expect(categoryOf(k)).toBe("friends");
   });
 
   it("links guestbook notes to your page and folds several signers", () => {

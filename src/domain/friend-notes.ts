@@ -5,9 +5,11 @@
  * iPhone in ios/Aurora/Domain/FriendNotes.swift.
  */
 
+import { currentWeekIndex, shortDate, type BuddyWeek } from "./buddy-schedule";
+
 export const FRIEND_NOTE_MAX = 280;
-/** Readers in one buddy read, the starter included. */
-export const BUDDY_READ_MAX = 6;
+/** Readers in one buddy read, the starter included. Bigger groups are what clubs are for. */
+export const BUDDY_READ_MAX = 20;
 
 export interface NotePerson {
   id: string;
@@ -46,21 +48,39 @@ export interface WaitingNote {
   author: NotePerson;
 }
 
+export type BuddyRole = "host" | "cohost" | "reader";
+
 export interface BuddyMember extends NotePerson {
   status: "invited" | "joined";
+  role: BuddyRole;
   /** Null unless you and they have both joined. */
   percent: number | null;
+  /** They finished and rated it. */
+  rated: boolean;
+  /** Their rating (1-10), only once you've finished too (or it's yours). */
+  rating: number | null;
 }
 
 export interface BuddyRead {
   id: string;
   created_at: string;
   ended: boolean;
+  /** Date-only, YYYY-MM-DD. */
+  starts_on: string | null;
+  ends_on: string | null;
   my_status: "invited" | "joined";
+  my_role: BuddyRole;
   invited_by: string | null;
   book: NoteBook;
+  weeks: BuddyWeek[];
   members: BuddyMember[];
 }
+
+const role = (raw: unknown): BuddyRole => (raw === "host" || raw === "cohost" ? raw : "reader");
+const dateOnly = (raw: unknown) => (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : null);
+
+/** Hosts and co-hosts set the dates and the schedule, name co-hosts and take people out. */
+export const isBuddyHost = (read: Pick<BuddyRead, "my_status" | "my_role" | "ended">) => read.my_status === "joined" && read.my_role !== "reader" && !read.ended;
 
 function person(raw: unknown): NotePerson | null {
   if (!raw || typeof raw !== "object") return null;
@@ -97,16 +117,35 @@ export function parseBuddyRead(raw: unknown): BuddyRead | null {
     const p = person(m);
     const status = (m as Record<string, unknown>)?.status;
     if (!p || (status !== "invited" && status !== "joined")) continue;
-    const percent = (m as Record<string, unknown>).percent;
-    members.push({ ...p, status, percent: percent == null ? null : Number(percent) });
+    const raw = m as Record<string, unknown>;
+    members.push({
+      ...p,
+      status,
+      role: role(raw.role),
+      percent: raw.percent == null ? null : Number(raw.percent),
+      rated: raw.rated === true,
+      rating: raw.rating == null ? null : Number(raw.rating),
+    });
+  }
+  const weeks: BuddyWeek[] = [];
+  for (const w of Array.isArray(r.weeks) ? r.weeks : []) {
+    const raw = (w ?? {}) as Record<string, unknown>;
+    const starts = dateOnly(raw.starts_on);
+    const ends = dateOnly(raw.ends_on);
+    if (!starts || !ends || typeof raw.label !== "string") continue;
+    weeks.push({ label: raw.label, to_percent: Number(raw.to_percent), starts_on: starts, ends_on: ends });
   }
   return {
     id: r.id,
     created_at: String(r.created_at ?? ""),
     ended: r.ended === true,
+    starts_on: dateOnly(r.starts_on),
+    ends_on: dateOnly(r.ends_on),
     my_status: r.my_status,
+    my_role: role(r.my_role),
     invited_by: typeof r.invited_by === "string" ? r.invited_by : null,
     book: b,
+    weeks,
     members,
   };
 }
@@ -173,6 +212,18 @@ export function buddySummary(read: BuddyRead, viewerId: string): string {
   return list ? `With ${list}` : "Waiting for friends to join";
 }
 
+/**
+ * One line about the schedule for a buddy read's row: "This week: Chapters 6–10", "Starts
+ * Jan 5", "Finish by Feb 1". Null when there's nothing to say. `today` is YYYY-MM-DD.
+ */
+export function buddyWeekLine(read: Pick<BuddyRead, "weeks" | "starts_on" | "ends_on">, today: string): string | null {
+  const i = currentWeekIndex(read.weeks, today);
+  if (i != null) return `This week: ${read.weeks[i].label}`;
+  if (read.starts_on && today < read.starts_on) return `Starts ${shortDate(read.starts_on)}`;
+  if (read.ends_on && today <= read.ends_on) return `Finish by ${shortDate(read.ends_on)}`;
+  return null;
+}
+
 /** Members in reading order: furthest first, people still invited last. */
 export function buddyStandings(read: BuddyRead): BuddyMember[] {
   return [...read.members].sort(
@@ -186,7 +237,10 @@ export function friendNoteError(message: string): string {
   if (message.includes("friend_notes_one_recommendation")) return "You've already recommended this book to them.";
   if (message.includes("row-level security")) return "You can only send this to a friend.";
   if (message.includes("not_friends")) return "You can only invite friends.";
-  if (message.includes("buddy_read_full")) return `A buddy read holds ${BUDDY_READ_MAX} readers.`;
+  if (message.includes("buddy_read_full")) return `A buddy read holds ${BUDDY_READ_MAX} readers. For a bigger group, start a club.`;
+  if (message.includes("not_host")) return "Only the hosts can change that.";
+  if (message.includes("buddy_read_dates")) return "Pick a finish date after the start, within a year.";
+  if (message.includes("buddy_schedule_invalid")) return "That schedule doesn't fit the dates. Split it again.";
   if (message.includes("buddy_read_limit")) return "You can be in ten buddy reads at once. Leave one first.";
   if (message.includes("buddy_read_alone")) return "Pick at least one friend.";
   if (message.includes("no invitation") || message.includes("not in that buddy read")) return "That buddy read isn't open to you anymore.";

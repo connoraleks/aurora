@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buddyStandings, buddySummary, friendNoteError, friendsRowValue, parseBuddyRead, parseFriendNote, parseWaitingNote, sentStatus, spotLabel, waitingLine } from "./friend-notes";
+import { buddyStandings, buddySummary, buddyWeekLine, isBuddyHost, friendNoteError, friendsRowValue, parseBuddyRead, parseFriendNote, parseWaitingNote, sentStatus, spotLabel, waitingLine } from "./friend-notes";
 
 const book = { id: "b", title: "Piranesi", authors: ["Susanna Clarke"], cover_url: null };
 const sam = { id: "s", username: "sam", display_name: "Sam Lee", avatar_url: null };
@@ -48,12 +48,39 @@ describe("friends and books", () => {
     expect(buddySummary(read, "me")).toBe("With Sam and Ana");
     expect(buddySummary({ ...read, my_status: "invited", invited_by: "Sam Lee" }, "me")).toBe("Sam Lee invited you");
     expect(parseBuddyRead({ id: "r", book, my_status: "left" })).toBeNull();
+    // Reads from before the schedule columns: no dates, no weeks, everyone a reader.
+    expect(read).toMatchObject({ starts_on: null, ends_on: null, weeks: [], my_role: "reader" });
+    expect(isBuddyHost(read)).toBe(false);
+  });
+
+  it("parses dates, weeks, roles and hidden ratings", () => {
+    const read = parseBuddyRead({
+      id: "r", ended: false, my_status: "joined", my_role: "cohost", book,
+      starts_on: "2027-01-05", ends_on: "2027-01-18",
+      weeks: [
+        { idx: 0, label: "Chapters 1–9", to_percent: "50.00", starts_on: "2027-01-05", ends_on: "2027-01-11" },
+        { idx: 1, label: "Chapters 10–19", to_percent: 100, starts_on: "2027-01-12", ends_on: "2027-01-18" },
+        { idx: 2, label: "broken" },
+      ],
+      members: [
+        { ...sam, status: "joined", role: "host", percent: 100, rated: true, rating: null },
+        { ...sam, id: "me", status: "joined", role: "cohost", percent: 100, rated: true, rating: 8 },
+      ],
+    })!;
+    expect(read.weeks.map((w) => w.to_percent)).toEqual([50, 100]);
+    expect(isBuddyHost(read)).toBe(true);
+    expect(read.members[0]).toMatchObject({ role: "host", rated: true, rating: null });
+    expect(read.members[1].rating).toBe(8);
+    expect(buddyWeekLine(read, "2027-01-13")).toBe("This week: Chapters 10–19");
+    expect(buddyWeekLine(read, "2027-01-01")).toBe("Starts Jan 5");
+    expect(buddyWeekLine({ ...read, weeks: [] }, "2027-01-10")).toBe("Finish by Jan 18");
+    expect(buddyWeekLine(read, "2027-02-01")).toBeNull();
   });
 
   it("puts the database's refusals into words", () => {
     expect(friendNoteError('new row violates row-level security policy for table "friend_notes"')).toBe("You can only send this to a friend.");
     expect(friendNoteError("duplicate key value violates unique constraint \"friend_notes_one_recommendation\"")).toBe("You've already recommended this book to them.");
-    expect(friendNoteError("buddy_read_full")).toBe("A buddy read holds 6 readers.");
+    expect(friendNoteError("buddy_read_full")).toBe("A buddy read holds 20 readers. For a bigger group, start a club.");
     expect(friendNoteError("boom")).toBe("That didn't go through. Try again.");
   });
 });

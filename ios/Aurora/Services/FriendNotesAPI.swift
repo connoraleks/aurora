@@ -155,14 +155,74 @@ extension AuroraAPI {
         try await client.rpc("dismiss_recommendation", params: Params(p_note: id)).execute()
     }
 
-    /// Starts a buddy read and invites the friends. Returns its id.
-    func startBuddyRead(bookId: UUID, friends: [UUID]) async throws -> UUID {
+    /// Starts a buddy read and invites the friends, optionally between two dates (YYYY-MM-DD).
+    /// Returns its id.
+    func startBuddyRead(bookId: UUID, friends: [UUID], startsOn: String? = nil, endsOn: String? = nil) async throws -> UUID {
         struct Params: Encodable { let p_book: UUID; let p_friends: [UUID] }
+        struct Dated: Encodable { let p_book: UUID; let p_friends: [UUID]; let p_starts_on: String?; let p_ends_on: String? }
         do {
-            return try await client.rpc("start_buddy_read", params: Params(p_book: bookId, p_friends: friends)).execute().value
+            if startsOn == nil, endsOn == nil {
+                return try await client.rpc("start_buddy_read", params: Params(p_book: bookId, p_friends: friends)).execute().value
+            }
+            return try await client.rpc("start_buddy_read", params: Dated(p_book: bookId, p_friends: friends, p_starts_on: startsOn, p_ends_on: endsOn)).execute().value
         } catch {
             throw SocialError.message(FriendNoteCopy.error(String(describing: error)))
         }
+    }
+
+    /// Hosts: sets (or clears, with nils and no weeks) the dates and the weekly schedule.
+    func setBuddySchedule(id: UUID, startsOn: String?, endsOn: String?, weeks: [BuddySchedule.Week]) async throws {
+        struct Params: Encodable {
+            let p_id: UUID
+            let p_starts_on: String?
+            let p_ends_on: String?
+            let p_weeks: [BuddySchedule.Week]
+
+            // Clearing the dates sends them as null: the function has no defaults for them.
+            func encode(to encoder: Encoder) throws {
+                enum Keys: String, CodingKey { case p_id, p_starts_on, p_ends_on, p_weeks }
+                var c = encoder.container(keyedBy: Keys.self)
+                try c.encode(p_id, forKey: .p_id)
+                try c.encode(p_starts_on, forKey: .p_starts_on)
+                try c.encode(p_ends_on, forKey: .p_ends_on)
+                try c.encode(p_weeks, forKey: .p_weeks)
+            }
+        }
+        do {
+            try await client.rpc("set_buddy_read_schedule", params: Params(p_id: id, p_starts_on: startsOn, p_ends_on: endsOn, p_weeks: weeks)).execute()
+        } catch {
+            throw SocialError.message(FriendNoteCopy.error(String(describing: error)))
+        }
+    }
+
+    /// Hosts: makes a reader a co-host, or not.
+    func setBuddyCohost(id: UUID, userId: UUID, cohost: Bool) async throws {
+        struct Params: Encodable { let p_id: UUID; let p_user: UUID; let p_cohost: Bool }
+        do {
+            try await client.rpc("set_buddy_cohost", params: Params(p_id: id, p_user: userId, p_cohost: cohost)).execute()
+        } catch {
+            throw SocialError.message(FriendNoteCopy.error(String(describing: error)))
+        }
+    }
+
+    /// Hosts: takes someone out of the buddy read. They can't be invited back.
+    func removeFromBuddyRead(id: UUID, userId: UUID) async throws {
+        struct Params: Encodable { let p_id: UUID; let p_user: UUID }
+        do {
+            try await client.rpc("remove_from_buddy_read", params: Params(p_id: id, p_user: userId)).execute()
+        } catch {
+            throw SocialError.message(FriendNoteCopy.error(String(describing: error)))
+        }
+    }
+
+    /// What "Split it into weeks" works from: the book's chapters (any format's list) and page count.
+    func buddyScheduleSource(bookId: UUID) async -> (chapters: [BuddySchedule.Chapter], pageCount: Int?) {
+        struct Row: Decodable { let page_count: Int? }
+        async let listsTask = try? chapterLists(bookId: bookId)
+        async let rowTask: [Row]? = try? client.from("books").select("page_count").eq("id", value: bookId.uuidString).limit(1).execute().value
+        let chapters = (await listsTask).map { Chapters.merge($0.lists) } ?? []
+        let pages = (await rowTask)?.first?.page_count
+        return (chapters.map { .init(title: $0.title, endPercent: $0.endPercent) }, pages.flatMap { $0 > 0 ? $0 : nil })
     }
 
     func inviteToBuddyRead(id: UUID, friends: [UUID]) async throws {
