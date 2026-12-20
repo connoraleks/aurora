@@ -70,6 +70,8 @@ final class ReaderModel {
     var quoteCard: QuoteCard.Request?
     /// Why a quote can't be saved from this book (it isn't linked), for an alert.
     var quoteNotice: String?
+    /// The highlight whose note is being written (the note sheet is open).
+    var noteTarget: Annotation?
     /// The reader's saved quotes from this book, for the list beside the highlights.
     private(set) var quotes: [SavedQuote] = []
 
@@ -138,7 +140,12 @@ final class ReaderModel {
                 $0.lastOpenedAt = Date()
                 if $0.bookKey == nil { $0.bookKey = document.bookKey }
             }
-            annotations = AnnotationStore(bookKey: library.book(id: bookId)?.bookKey ?? document.bookKey)
+            // The same copy of this book's marks the account sync uses (AnnotationSync), so
+            // a change from another device shows on the page without closing the book.
+            let marks = AnnotationStore.open(bookKey: library.book(id: bookId)?.bookKey ?? document.bookKey)
+            marks.noteBook(library.book(id: bookId)?.auroraBookId)
+            marks.onRemoteChange = { [weak self] in self?.controller?.reloadHighlights() }
+            annotations = marks
             tableOfContents = ReaderTOCItem.flatten(document.tableOfContents, in: document)
             initialPosition = await resolveInitialPosition(book: book, session: session)
             loadState = .ready(session)
@@ -604,6 +611,10 @@ final class ReaderModel {
             annotations?.update(id: id) { $0.colour = colour.rawValue }
         case .removeHighlight(let id):
             annotations?.remove(ids: [id])
+        case .note(let id):
+            // Opens the note sheet; the highlight itself is untouched.
+            noteTarget = annotations?.annotations.first { $0.id == id }
+            return
         case .saveQuote(let selected):
             // Opens the quote sheet; the page's highlights are untouched.
             quoteDraft = makeQuoteDraft(for: selected)
@@ -644,6 +655,11 @@ final class ReaderModel {
         ))
     }
 
+    /// Adds, changes or clears (nil) the note on a highlight.
+    func saveNote(_ note: String?, for id: UUID) {
+        annotations?.update(id: id) { $0.note = note }
+    }
+
     /// A highlight as a quote to share or copy: in quotation marks, with author and title.
     func quote(_ highlight: Annotation) -> String {
         QuoteText.quote(highlight.excerpt, title: title, author: author)
@@ -665,7 +681,7 @@ final class ReaderModel {
         guard api != nil, let auroraBookId else {
             quoteNotice = api == nil
                 ? "Sign in to Book Worms to save quotes."
-                : "Link this book to your Book Worms library to save quotes from it. Highlights still work, and stay on this \(DeviceName.casual)."
+                : "Link this book to your Book Worms library to save quotes from it. Highlights still work."
             return nil
         }
         let order = session?.document.readingOrder ?? []

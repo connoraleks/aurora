@@ -496,7 +496,10 @@ final class TextSelectionController: NSObject, @MainActor UIEditMenuInteractionD
                 self?.send(.removeHighlight(id))
             }
             let colour = UIMenu(title: "Color", image: UIImage(systemName: "paintpalette"), children: colours)
-            return UIMenu(children: [copy, colour, saveQuote, share, remove])
+            let note = UIAction(title: "Note", image: UIImage(systemName: "note.text")) { [weak self] _ in
+                self?.send(.note(id))
+            }
+            return UIMenu(children: [copy, colour, note, saveQuote, share, remove])
         }
         if let id = selection.highlight {
             let update = UIAction(title: "Update Highlight", image: UIImage(systemName: "highlighter")) { [weak self] _ in

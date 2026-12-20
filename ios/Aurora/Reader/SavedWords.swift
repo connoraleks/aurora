@@ -74,7 +74,7 @@ struct WordSheet: View {
                 }
                 .buttonStyle(.pillSecondary)
                 .accessibilityHint("Selects this word on the page so you can stretch the selection")
-                Text("To select a passage, hold a word and drag. Saved words stay on this \(DeviceName.model), under Contents and in Stats.")
+                Text("To select a passage, hold a word and drag. Saved words are under Contents and in Stats.")
                     .font(.caption)
                     .foregroundStyle(Theme.inkFaint)
                 Spacer(minLength: 0)

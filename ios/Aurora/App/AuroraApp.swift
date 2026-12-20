@@ -134,6 +134,7 @@ private struct SignedInRoot: View {
     let userId: UUID
     @Binding var incomingFile: URL?
     @State private var needsWelcome: Bool?
+    @Environment(\.scenePhase) private var scenePhase
 
     private var doneKey: String { "onboarded.\(userId.uuidString)" }
 
@@ -154,6 +155,17 @@ private struct SignedInRoot: View {
                 }
             }
         }
+        // Highlights, notes, bookmarks and saved words follow this reader's account: in step on
+        // sign-in, whenever the app comes forward, and before it goes away.
+        .task(id: userId) {
+            if let library = AppServices.shared?.library {
+                AnnotationSync.shared.connect(api: api, userId: userId, library: library)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .inactive { Task { await AnnotationSync.shared.sync() } }
+        }
+        .onDisappear { AnnotationSync.shared.disconnect(userId: userId) }
         .task(id: userId) {
             // Your theme across the app: this device's copy at once, then the saved one.
             AppThemeStore.shared.restore(userId: userId)

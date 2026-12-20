@@ -859,8 +859,8 @@ struct BookReadersFold: View {
 
 // MARK: - More
 
-/// The last card: everything that isn't the summary or your people, one row each (quotes,
-/// shelves, chapters, the spoiler shield, where to get a copy, the reading log). A row opens
+/// The last card: everything that isn't the summary or your people, one row each (quotes, your
+/// highlights, shelves, chapters, the spoiler shield, where to get a copy, the reading log). A row opens
 /// in place. Matches MoreList on the website.
 struct BookMoreCard<Content: View>: View {
     let content: Content
