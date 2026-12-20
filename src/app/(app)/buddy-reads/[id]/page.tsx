@@ -7,24 +7,34 @@ import { BuddyStandings, FriendNoteItem, InviteBuddies, ShareWithFriends, Waitin
 import { BookCover } from "@/components/ui/book-cover";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SectionCard } from "@/components/ui/section-card";
-import { BUDDY_READ_MAX, buddySummary } from "@/domain/friend-notes";
+import { BuddySchedule } from "@/components/buddy-schedule";
+import { datesLine, localToday } from "@/domain/buddy-schedule";
+import { BUDDY_READ_MAX, buddySummary, isBuddyHost } from "@/domain/friend-notes";
 import { getFriendsOverview, getMyProfile } from "@/lib/data";
-import { getBookFriendNotes, getBuddyRead } from "@/lib/friend-notes";
+import { getBookFriendNotes, getBuddyRead, getBuddyScheduleSource } from "@/lib/friend-notes";
 import { getViewer } from "@/lib/supabase/server";
 import { BackLink } from "@/components/ui/back-link";
 
 export const metadata: Metadata = { title: "Buddy read" };
 
 /**
- * A buddy read: one book, up to six friends, everyone's place in it side by side, and the
- * notes they leave each other along the way (each opens when its reader gets there).
+ * A buddy read: one book, up to 20 friends, its dates and weekly schedule, everyone's place
+ * in it side by side, and the notes they leave each other along the way (each opens when its
+ * reader gets there).
  */
 export default async function BuddyReadPage({ params }: PageProps<"/buddy-reads/[id]">) {
   const { id } = await params;
   const [read, viewer, me] = await Promise.all([getBuddyRead(id), getViewer(), getMyProfile()]);
   if (!read || !viewer) notFound();
   const joined = read.my_status === "joined";
-  const [notes, overview] = await Promise.all([getBookFriendNotes(read.book.id), joined ? getFriendsOverview() : null]);
+  const host = isBuddyHost(read);
+  const [notes, overview, source] = await Promise.all([
+    getBookFriendNotes(read.book.id),
+    joined ? getFriendsOverview() : null,
+    host ? getBuddyScheduleSource(read.book.id) : null,
+  ]);
+  const dates = datesLine(read.starts_on, read.ends_on);
+  const showSchedule = joined && (host || dates != null || read.weeks.length > 0);
   const filterProfanity = me?.filter_profanity ?? true;
   const memberIds = new Set(read.members.map((m) => m.id));
   const buddies = read.members.filter((m) => m.id !== viewer.id && m.status === "joined");
@@ -52,14 +62,15 @@ export default async function BuddyReadPage({ params }: PageProps<"/buddy-reads/
             </Link>
           </h1>
           <p className="text-sm text-ink-muted">{buddySummary(read, viewer.id)}</p>
+          {dates && <p className="text-sm text-ink-muted">{dates}</p>}
         </div>
       </header>
 
       {!joined && (
         <SectionCard title="You're invited">
           <p className="text-sm text-ink-muted">
-            Join to read {read.book.title} together. Everyone who joins sees each other&apos;s progress in this one book, whatever their privacy setting, and can leave each
-            other notes that open when you get there.
+            Join to read {read.book.title} together. Everyone who joins sees each other&apos;s progress in this one book, whatever their privacy setting, and once you
+            both finish, each other&apos;s rating. You can leave each other notes that open when you get there.
           </p>
           <div className="flex flex-wrap gap-2">
             <form action={answerBuddyReadAction}>
@@ -75,6 +86,12 @@ export default async function BuddyReadPage({ params }: PageProps<"/buddy-reads/
               </Button>
             </form>
           </div>
+        </SectionCard>
+      )}
+
+      {showSchedule && (
+        <SectionCard id="schedule" title="Schedule">
+          <BuddySchedule read={read} viewerId={viewer.id} chapters={source?.chapters ?? []} pageCount={source?.pageCount ?? null} today={localToday()} />
         </SectionCard>
       )}
 
@@ -124,7 +141,13 @@ export default async function BuddyReadPage({ params }: PageProps<"/buddy-reads/
       {joined && (
         <SectionCard title="Invite more friends">
           {read.members.length >= BUDDY_READ_MAX ? (
-            <p className="text-sm text-ink-muted">This buddy read is full ({BUDDY_READ_MAX} readers).</p>
+            <p className="text-sm text-ink-muted">
+              This buddy read is full ({BUDDY_READ_MAX} readers). For a bigger group,{" "}
+              <Link href="/clubs/new" className="font-medium text-ink underline-offset-2 hover:underline">
+                start a club
+              </Link>
+              .
+            </p>
           ) : invitable.length === 0 ? (
             <p className="text-sm text-ink-muted">All your friends are already here.</p>
           ) : (

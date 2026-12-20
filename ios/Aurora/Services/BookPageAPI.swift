@@ -198,8 +198,12 @@ final class BookPageModel {
         async let people = api.bookPeople(bookId: bookId)
         async let reviews = api.friendsReviews(bookId: bookId)
         async let clubs = api.bookClubs(bookId: bookId)
+        async let reads = api.myBuddyReads()
         self.people = (try? await people) ?? []
-        self.reviews = (try? await reviews) ?? []
+        // Buddies' reviews stay hidden until the reader finishes too (book_people() already
+        // hides their ratings the same way).
+        let hidden = FriendNoteCopy.buddiesHidingReviews(await reads, bookId: bookId, me: try? await api.currentUserId())
+        self.reviews = ((try? await reviews) ?? []).filter { !hidden.contains($0.userId) }
         self.clubs = await clubs
         peopleLoaded = true
     }

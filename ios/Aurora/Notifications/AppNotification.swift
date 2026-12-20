@@ -58,6 +58,11 @@ struct AppNotification: Codable, Identifiable, Hashable {
         var profileUsername: String?
         /// A note at a spot: where in the book it opens.
         var percent: Double?
+        /// A buddy read's week: what it covers, which week of how many, and its last day.
+        var label: String?
+        var week: Int?
+        var weeks: Int?
+        var endsOn: String?
 
         enum CodingKeys: String, CodingKey {
             case actorName = "actor_name", actorIds = "actor_ids", count, username
@@ -72,6 +77,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case goalEvent = "goal_event", year, goalKind = "goal_kind"
             case profileUsername = "profile_username"
             case percent
+            case label, week, weeks, endsOn = "ends_on"
         }
     }
 
@@ -122,6 +128,11 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return Text(title: "\(actor) invited you to buddy read \(book)", body: "Join to see each other's progress.")
         case "buddy_joined":
             return Text(title: people <= 1 ? "\(actor) joined your buddy read of \(book)" : "\(actor) and \(others(people - 1)) joined your buddy read of \(book)", body: nil)
+        case "buddy_week":
+            let which = d.week.flatMap { w in d.weeks.map { "Week \(w) of \($0)" } } ?? "A new week"
+            let by = d.endsOn.flatMap(Self.weekdayMonthDay).map { "by \($0)" }
+            let body = [d.label, by].compactMap { $0 }.joined(separator: ", ")
+            return Text(title: "\(which) starts in your buddy read of \(book)", body: body.isEmpty ? nil : body + ".")
         case "club_invite":
             return Text(title: "\(actor) invited you to join \(club)", body: "Accept or decline in Social.")
         case "reply":
@@ -241,7 +252,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             return d.username.map { .person($0) } ?? .friends
         case "guestbook":
             return d.profileUsername.map { .person($0) } ?? .list
-        case "recommendation", "buddy_invite", "buddy_joined":
+        case "recommendation", "buddy_invite", "buddy_joined", "buddy_week":
             // The book to add and the buddy read to join or open are on Social's Friends half.
             return .friends
         case "recommendation_added", "spot_note", "spot_note_reached":
@@ -280,6 +291,16 @@ struct AppNotification: Codable, Identifiable, Hashable {
     }
 
     private var people: Int { max(1, data.actorIds?.count ?? 1) }
+
+    /// "Mon, Jan 18" for a YYYY-MM-DD day, in UTC like every date-only value.
+    static func weekdayMonthDay(_ day: String) -> String? {
+        guard let date = DateFormatting.day.date(from: String(day.prefix(10))) else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "EEE, MMM d"
+        return f.string(from: date)
+    }
 
     enum Destination: Hashable {
         case club(ClubRoute)

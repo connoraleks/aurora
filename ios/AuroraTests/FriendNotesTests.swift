@@ -38,6 +38,41 @@ final class FriendNotesTests: XCTestCase {
         XCTAssertEqual(FriendNoteCopy.standings(r).map(\.username), ["sam", "connor", "jo"])
     }
 
+    func testReadsDatesWeeksRolesAndHiddenRatings() throws {
+        let r = try read(#"""
+        {"id":"00000000-0000-4000-8000-0000000000aa","ended":false,"my_status":"joined","my_role":"cohost",
+         "starts_on":"2027-01-05","ends_on":"2027-01-18",
+         "book":{"id":"00000000-0000-4000-8000-00000000000b","title":"Piranesi","authors":[],"cover_url":null},
+         "weeks":[{"idx":0,"label":"Chapters 1–9","to_percent":50.00,"starts_on":"2027-01-05","ends_on":"2027-01-11"},
+                  {"idx":1,"label":"Chapters 10–19","to_percent":100,"starts_on":"2027-01-12","ends_on":"2027-01-18"}],
+         "members":[
+           {"id":"00000000-0000-4000-8000-000000000002","username":"sam","display_name":"Sam Rivers","avatar_url":null,"status":"joined","role":"host","percent":100,"rated":true,"rating":null},
+           {"id":"00000000-0000-4000-8000-000000000001","username":"connor","display_name":"Connor A","avatar_url":null,"status":"joined","role":"cohost","percent":100,"rated":true,"rating":9}]}
+        """#)
+        XCTAssertTrue(r.isHost)
+        XCTAssertEqual(r.weeks.map(\.toPercent), [50, 100])
+        XCTAssertEqual(r.members[0].role, "host")
+        XCTAssertNil(r.members[0].rating)
+        XCTAssertTrue(r.members[0].rated)
+        XCTAssertEqual(FriendNoteCopy.standing(r.members[0]), "Finished")
+        XCTAssertEqual(FriendNoteCopy.standing(r.members[1]), "Finished · 4.5★")
+        XCTAssertEqual(FriendNoteCopy.weekLine(r, today: "2027-01-13"), "This week: Chapters 10–19")
+        XCTAssertEqual(FriendNoteCopy.weekLine(r, today: "2027-01-01"), "Starts Jan 5")
+        XCTAssertNil(FriendNoteCopy.weekLine(r, today: "2027-02-01"))
+        // You've finished, so nothing is hidden on the book page.
+        XCTAssertEqual(FriendNoteCopy.buddiesHidingReviews([r], bookId: book.id, me: me), [])
+    }
+
+    func testOlderReadsHaveNoScheduleAndHideBuddyReviewsUntilYouFinish() throws {
+        let r = try read(buddyJSON)
+        XCTAssertNil(r.startsOn)
+        XCTAssertTrue(r.weeks.isEmpty)
+        XCTAssertEqual(r.myRole, "reader")
+        XCTAssertFalse(r.isHost)
+        XCTAssertEqual(FriendNoteCopy.buddiesHidingReviews([r], bookId: book.id, me: me), [sam])
+        XCTAssertEqual(FriendNoteCopy.error("buddy_read_full"), "A buddy read holds 20 readers. For a bigger group, start a club.")
+    }
+
     func testAnInvitationNamesWhoAsked() throws {
         let r = try read(buddyJSON.replacingOccurrences(of: #""my_status":"joined","invited_by":null"#, with: #""my_status":"invited","invited_by":"Sam Rivers""#))
         XCTAssertFalse(r.joined)
@@ -114,7 +149,7 @@ final class FriendNotesTests: XCTestCase {
         XCTAssertEqual(FriendNoteCopy.error("friend_note_rate_limit"), "You've sent a lot today. Try again tomorrow.")
         XCTAssertEqual(FriendNoteCopy.error("violates friend_notes_one_recommendation"), "You've already recommended this book to them.")
         XCTAssertEqual(FriendNoteCopy.error("new row violates row-level security policy"), "You can only send this to a friend.")
-        XCTAssertEqual(FriendNoteCopy.error("buddy_read_full"), "A buddy read holds 6 readers.")
+        XCTAssertEqual(FriendNoteCopy.error("buddy_read_full"), "A buddy read holds 20 readers. For a bigger group, start a club.")
         XCTAssertEqual(FriendNoteCopy.error("???"), "That didn't go through. Try again.")
     }
 

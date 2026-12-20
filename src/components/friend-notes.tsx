@@ -6,7 +6,9 @@ import {
   deleteFriendNoteAction,
   dismissRecommendationAction,
   inviteToBuddyReadAction,
+  removeFromBuddyReadAction,
   sendFriendNoteAction,
+  setBuddyCohostAction,
   startBuddyReadAction,
   type FriendNoteState,
 } from "@/app/(app)/books/friend-note-actions";
@@ -23,14 +25,18 @@ import {
   BUDDY_READ_MAX,
   FRIEND_NOTE_MAX,
   buddyStandings,
+  isBuddyHost,
   sentStatus,
   spotLabel,
   waitingLine,
+  type BuddyMember,
   type BuddyRead,
+  type BuddyRole,
   type FriendNote,
   type NotePerson,
   type WaitingNote,
 } from "@/domain/friend-notes";
+import { stars } from "@/domain/discovery";
 import { displayText } from "@/domain/moderation";
 import { noteTime } from "@/domain/profile-space";
 
@@ -83,7 +89,11 @@ type Mode = "recommend" | "spot" | "buddy";
 const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: "recommend", label: "Recommend it", hint: "Tell a friend they should read this. They get it with your note and can add it in one tap." },
   { id: "spot", label: "Leave a note at a spot", hint: "Your friend is told a note is waiting, but can only read it once their own reading gets there. No spoilers." },
-  { id: "buddy", label: "Start a buddy read", hint: "Read it together. Everyone who joins sees each other's progress in this book and can leave notes along the way." },
+  {
+    id: "buddy",
+    label: "Start a buddy read",
+    hint: `Read it together, up to ${BUDDY_READ_MAX} of you. Everyone who joins sees each other's progress in this book and can leave notes along the way. Add dates now or later, and split it into weeks on the buddy read's page.`,
+  },
 ];
 
 /**
@@ -111,6 +121,8 @@ export function ShareWithFriends({
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(initialFriend && friends.some((f) => f.id === initialFriend) ? [initialFriend] : []));
   const [body, setBody] = useState("");
   const [percent, setPercent] = useState(String(Math.round(startPercent ?? 0)));
+  const [startsOn, setStartsOn] = useState("");
+  const [endsOn, setEndsOn] = useState("");
   const [noteState, send, sending] = useActionState<FriendNoteState, FormData>(sendFriendNoteAction, {});
   const [buddyState, start, starting] = useActionState<FriendNoteState, FormData>(startBuddyReadAction, {});
   // Sent: clear the words, keep the friends (adjusting state while rendering, not in an effect).
@@ -122,7 +134,8 @@ export function ShareWithFriends({
   const state = mode === "buddy" ? buddyState : noteState;
   const pending = sending || starting;
   const current = MODES.find((m) => m.id === mode)!;
-  const ready = chosen.size > 0 && (mode !== "spot" || body.trim().length > 0);
+  const datesOk = !startsOn || !endsOn || endsOn >= startsOn;
+  const ready = chosen.size > 0 && (mode !== "spot" || body.trim().length > 0) && (mode !== "buddy" || datesOk);
 
   if (friends.length === 0) {
     return (
@@ -151,6 +164,32 @@ export function ShareWithFriends({
       <p className="text-sm text-ink-muted">{current.hint}</p>
 
       <FriendPicker friends={friends} chosen={chosen} onChange={setChosen} max={mode === "buddy" ? BUDDY_READ_MAX - 1 : undefined} />
+      {mode === "buddy" && chosen.size >= BUDDY_READ_MAX - 1 && (
+        <p className="text-sm text-ink-muted">
+          That&apos;s a full buddy read. For a bigger group,{" "}
+          <Link href="/clubs/new" className="font-medium text-ink underline-offset-2 hover:underline">
+            start a club
+          </Link>
+          .
+        </p>
+      )}
+
+      {mode === "buddy" && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-2 text-sm font-medium text-ink">Dates (optional)</legend>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-sm text-ink-muted">
+              Start
+              <Input type="date" name="startsOn" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm text-ink-muted">
+              Finish by
+              <Input type="date" name="endsOn" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} />
+            </label>
+          </div>
+          {!datesOk && <p className="text-sm text-danger">Pick a finish date after the start.</p>}
+        </fieldset>
+      )}
 
       {mode === "spot" && (
         <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
@@ -396,26 +435,71 @@ export function WaitingNoteRow({ note, showBook = false }: { note: WaitingNote; 
   );
 }
 
-/** Everyone in a buddy read, furthest first, each with their place in the book. */
+const ROLE_LABEL: Record<BuddyRole, string | null> = { host: "Host", cohost: "Co-host", reader: null };
+
+/** "Finished · 4.5★", "Finished · rating hidden until you finish", "40%". */
+function standing(m: BuddyMember): string {
+  if (m.status === "invited") return "Invited";
+  if (m.percent == null) return "Joined";
+  if (m.percent >= 100) return m.rating != null ? `Finished · ${stars(m.rating)}` : "Finished";
+  return `${Math.floor(m.percent)}%`;
+}
+
+/**
+ * Everyone in a buddy read, furthest first, each with their place in the book. A finished
+ * buddy's rating shows once you've finished too. Hosts get a menu on each reader: make or
+ * unmake a co-host, take them out.
+ */
 export function BuddyStandings({ read, viewerId }: { read: BuddyRead; viewerId: string }) {
+  const host = isBuddyHost(read);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const run = (work: () => Promise<{ error?: string }>) =>
+    start(async () => {
+      const r = await work();
+      setError(r.error ?? null);
+    });
   return (
-    <ul className="flex flex-col gap-3">
-      {buddyStandings(read).map((m) => (
-        <li key={m.id} className="flex items-center gap-3">
-          <Link href={`/people/${m.username}`} className="shrink-0">
-            <Avatar name={m.display_name} src={m.avatar_url} size="sm" />
-          </Link>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex items-baseline justify-between gap-2 text-sm">
-              <span className="truncate font-medium text-ink">{m.id === viewerId ? "You" : m.display_name}</span>
-              <span className="shrink-0 text-ink-muted tabular-nums">
-                {m.status === "invited" ? "Invited" : m.percent == null ? "Joined" : m.percent >= 100 ? "Finished" : `${Math.round(m.percent)}%`}
-              </span>
-            </div>
-            {m.percent != null && <ProgressBar value={m.percent} label={`${m.id === viewerId ? "Your" : `${first(m.display_name)}'s`} progress`} />}
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="flex flex-col gap-3">
+        {buddyStandings(read).map((m) => {
+          const mine = m.id === viewerId;
+          const roleLabel = ROLE_LABEL[m.role];
+          return (
+            <li key={m.id} className="flex items-center gap-3">
+              <Link href={`/people/${m.username}`} className="shrink-0">
+                <Avatar name={m.display_name} src={m.avatar_url} size="sm" />
+              </Link>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="truncate font-medium text-ink">{mine ? "You" : m.display_name}</span>
+                    {roleLabel && m.status === "joined" && <span className="shrink-0 text-xs text-ink-faint">{roleLabel}</span>}
+                  </span>
+                  <span className="shrink-0 text-ink-muted tabular-nums">{standing(m)}</span>
+                </div>
+                {m.percent != null && <ProgressBar value={m.percent} label={`${mine ? "Your" : `${first(m.display_name)}'s`} progress`} />}
+                {m.rated && m.rating == null && <p className="text-xs text-ink-faint">Their rating shows when you finish.</p>}
+              </div>
+              {host && !mine && m.role !== "host" && (
+                <MoreMenu label={`More for ${m.display_name}`} className="-mr-1.5">
+                  {m.status === "joined" && (
+                    <MoreMenuItem disabled={pending} onSelect={() => run(() => setBuddyCohostAction(read.id, m.id, m.role !== "cohost"))}>
+                      {m.role === "cohost" ? "Remove as co-host" : "Make co-host"}
+                    </MoreMenuItem>
+                  )}
+                  <MoreMenuItem danger disabled={pending} onSelect={() => run(() => removeFromBuddyReadAction(read.id, m.id))}>
+                    {m.status === "invited" ? "Cancel invitation" : "Take out of this buddy read"}
+                  </MoreMenuItem>
+                </MoreMenu>
+              )}
+              {/* Keeps every row's percent and bar lined up with the rows that have a menu. */}
+              {host && (mine || m.role === "host") && <span aria-hidden className="size-8 shrink-0 -mr-1.5" />}
+            </li>
+          );
+        })}
+      </ul>
+      {error && <Alert tone="danger">{error}</Alert>}
+    </>
   );
 }

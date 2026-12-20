@@ -43,7 +43,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-20c",
     // Highlights kept with your account.
-    liveAt: "2026-12-20T00:55:00Z",
+    liveAt: "2026-12-20T01:05:00Z",
     items: [
       {
         title: "Highlights that follow you",
@@ -57,6 +57,19 @@ export const WHATS_NEW: WhatsNewRelease[] = [
         how: "Open a book you've highlighted and look under More for Your highlights. Add a note, copy a passage or remove one.",
         icon: "book",
         action: { label: "Open Library", to: "library" },
+      },
+    ],
+  },
+  {
+    id: "2026-12-20a",
+    // Buddy reads with dates and weeks: move to the merge time of its PR.
+    liveAt: "2026-12-20T12:00:00Z",
+    items: [
+      {
+        title: "Buddy reads with a schedule",
+        how: "Read a book with up to 20 friends. Pick dates, split it into weeks by chapter, and everyone gets a reminder when each week starts. Name co-hosts to help, and ratings stay hidden until you finish.",
+        icon: "people",
+        action: { label: "Open Friends", to: "friends" },
       },
     ],
   },
