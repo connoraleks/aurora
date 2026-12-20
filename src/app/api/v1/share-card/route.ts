@@ -3,7 +3,8 @@ import { z } from "zod";
 import { isValidTimeZone } from "@/domain/meetings";
 import { WRAP_STATS, isWrapMonth, pickWrapStats, wrapMonthTitle } from "@/domain/month-wrap";
 import { QUOTE_CARD_SHAPES, QUOTE_CARD_THEMES } from "@/domain/quote-card";
-import { SHARE_CARD_EMPTY, shareCardFileName } from "@/domain/share-card";
+import { SHARE_CARD_EMPTY, SHARE_CARD_PRIVATE, shareCardFileName } from "@/domain/share-card";
+import { loadPrivateBookIds } from "@/lib/private-books";
 import { loadCardBookplate, loadClubPickCard, loadFinishedCard, loadLibraryCard, loadMonthCard, loadPortraitCard, loadStreakCard, loadYearCard } from "@/lib/share-cards";
 import { renderShareCard, type ShareCardInput } from "@/lib/share-card";
 import { authenticateRequest } from "@/lib/supabase/request";
@@ -66,6 +67,9 @@ export async function POST(request: Request) {
   const plate = input.kind === "club_pick" ? Promise.resolve(null) : loadCardBookplate(auth.supabase, auth.userId);
   try {
     if (input.kind === "finished") {
+      if ((await loadPrivateBookIds(auth.supabase, auth.userId)).has(input.bookId)) {
+        return NextResponse.json({ error: "private", message: SHARE_CARD_PRIVATE }, { status: 422 });
+      }
       const data = await loadFinishedCard(auth.supabase, auth.userId, input.bookId);
       card = data && { kind: "finished", data };
       fileName = shareCardFileName("finished", data?.title);

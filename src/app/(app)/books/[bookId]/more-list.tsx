@@ -12,6 +12,7 @@ export const MORE_ICON = {
   tags: "M3.5 12V4.5h7.5l9.5 9.5-7.5 7.5zM7.75 8.75h.01",
   chapters: "M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01",
   shield: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   copy: "M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2",
   log: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v4.5l3 2",
 } as const;

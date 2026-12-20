@@ -94,7 +94,13 @@ export interface MonthWrapData {
  * A month's numbers from the shelf and the reader's days. Null when the month holds nothing:
  * no book finished and no reading logged.
  */
-export function monthWrapData(rows: readonly YearShelfRow[], days: ReadonlyMap<string, DayActivity>, month: string): MonthWrapData | null {
+export function monthWrapData(
+  rows: readonly YearShelfRow[],
+  days: ReadonlyMap<string, DayActivity>,
+  month: string,
+  /** Days marked as read after the fact: they carry the longest streak, and count for nothing else. */
+  fixed: ReadonlySet<string> = new Set(),
+): MonthWrapData | null {
   const from = `${month}-01`;
   const to = wrapMonthEnd(month);
   const done = rows
@@ -111,7 +117,8 @@ export function monthWrapData(rows: readonly YearShelfRow[], days: ReadonlyMap<s
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const day = days.get(date);
     if (!day) {
-      run = 0;
+      run = fixed.has(date) ? run + 1 : 0;
+      streak = Math.max(streak, run);
       continue;
     }
     active++;
@@ -125,7 +132,7 @@ export function monthWrapData(rows: readonly YearShelfRow[], days: ReadonlyMap<s
   if (!done.length && !active) return null;
 
   // Newest first, so the latest of equal ratings wins.
-  const rated = books.filter((r) => r.rating != null);
+  const rated = books.filter((r) => r.rating != null && !r.hidden);
   const top = rated.reduce<YearShelfRow | null>((leader, r) => (!leader || r.rating! > leader.rating! ? r : leader), null);
   return {
     month,
@@ -137,7 +144,7 @@ export function monthWrapData(rows: readonly YearShelfRow[], days: ReadonlyMap<s
     streak,
     bestDay: best && { date: best.date, pages: Math.round(best.pages) },
     topRated: top ? { title: top.title, rating: top.rating! } : null,
-    covers: books.map((r) => r.coverUrl).filter((u): u is string => !!u),
+    covers: books.flatMap((r) => (r.coverUrl && !r.hidden ? [r.coverUrl] : [])),
   };
 }
 

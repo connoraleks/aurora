@@ -9,6 +9,9 @@ struct ReaderView: View {
     @State private var showsContents = false
     @State private var showsSettings = false
     @State private var showsStory = false
+    @State private var showsSearch = false
+    /// The last search, kept while the book is open.
+    @State private var search = ReaderSearch()
     /// Where the scrubber is being dragged, 0...100, for the preview label.
     @State private var scrubPercent: Double?
     /// The screen's safe-area insets. Read from the reader itself: a view that ignores the
@@ -159,6 +162,7 @@ struct ReaderView: View {
         .onDisappear { model.flush() }
         .sheet(isPresented: $showsContents) { ReaderContentsSheet(model: model, isPresented: $showsContents) }
         .sheet(isPresented: $showsSettings) { ReaderSettingsSheet(model: model) }
+        .sheet(isPresented: $showsSearch) { ReaderSearchSheet(model: model, search: search, isPresented: $showsSearch) }
         .sheet(isPresented: $showsStory) { StorySoFarSheet(source: { await model.storySource() }, worker: model.recaps) }
         .sheet(item: Binding(get: { model.pickedWord }, set: { model.pickedWord = $0 })) { picked in
             WordSheet(model: model, picked: picked)
@@ -167,6 +171,10 @@ struct ReaderView: View {
 
     private func appeared() {
         followApp()
+        if let words = ReaderSearchHarness.query {
+            search.query = words
+            showsSearch = true
+        }
         // Opened folded: show the cover first, like picking up a closed book.
         fold = FoldDetector.current()
         if fold == .folded, model.preferences.bookMode {
@@ -581,14 +589,20 @@ struct ReaderView: View {
 
             // The right column: close under the status items (and the closed-book button
             // when folded in book mode); the tools and the light/dark switch at the foot.
-            VStack(spacing: 11) {
-                closeButton(size: button)
-                if isReady, fold == .folded, model.preferences.bookMode {
-                    ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
+            let coverButton = isReady && fold == .folded && model.preferences.bookMode
+            let compact = Self.railNeedsCompactTools(height: size.height, closeTop: closeTop, button: button,
+                                                     coverButton: coverButton, tools: tools.count)
+            VStack(spacing: compact ? 6 : 11) {
+                // Spaced as on the closed book's own controls, so the two line up.
+                VStack(spacing: 11) {
+                    closeButton(size: button)
+                    if coverButton {
+                        ReaderBarButton(systemImage: "book.closed", label: "Close to the cover", size: button) { closeToCover() }
+                    }
                 }
                 Spacer(minLength: 0)
                 if isReady {
-                    toolCapsule(vertical: true)
+                    ReaderToolCapsule(tools: tools, vertical: true, compact: compact)
                         .padding(.bottom, 5)
                     darkPagesButton(size: button)
                 }
@@ -640,6 +654,15 @@ struct ReaderView: View {
         }
     }
 
+    /// Whether the side column's tools must close up to fit under close (and the closed-book
+    /// button): folded in book mode, five tools run about 30pt past the foot of the screen
+    /// at full size, which pushed the light/dark switch off it.
+    static func railNeedsCompactTools(height: CGFloat, closeTop: CGFloat, button: CGFloat, coverButton: Bool, tools: Int) -> Bool {
+        let top = closeTop + button + (coverButton ? 11 + button : 0)
+        let foot = 11 + ReaderToolCapsule.verticalHeight(tools: tools, compact: false) + 5 + 11 + button + 24
+        return top + foot > height
+    }
+
     // MARK: - Reading tools
 
     /// The reading tools in one glass capsule (ReaderToolCapsule): down the Duo's side
@@ -654,6 +677,7 @@ struct ReaderView: View {
             tools.append(ReaderTool(systemImage: "sparkles", label: "The Story So Far") { showsStory = true })
         }
         tools.append(ReaderTool(systemImage: "list.bullet", label: "Contents, bookmarks, highlights, quotes and words") { showsContents = true })
+        tools.append(ReaderTool(systemImage: "magnifyingglass", label: "Search this book") { showsSearch = true })
         tools.append(ReaderTool(systemImage: "textformat.size", label: "Themes and settings") { showsSettings = true })
         if model.canSetPlace {
             tools.append(ReaderTool(systemImage: "mappin.and.ellipse", label: "Set my place here") {
