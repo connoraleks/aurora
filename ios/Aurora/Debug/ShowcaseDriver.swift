@@ -79,6 +79,9 @@ enum ShowcaseDriver {
             return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Shelves…"), .wait(1), .scroll(4000, 0.6)]
         case "book-log":
             return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Reading log…"), .wait(1), .scroll(4000, 0.6)]
+        // "Your highlights" open (the reader's marks kept on the account).
+        case "book-highlights":
+            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Your highlights…"), .wait(1), .scroll(4000, 0.6)]
         // The summary card with its ratings line open, and everyone with the book listed.
         case "book-readers":
             return [.wait(2.5), .tap("What readers say…"), .wait(0.6), .scroll(260, 0.5), .wait(0.5), .tap("Ana, Priya and Leo are reading it"), .wait(0.8)]

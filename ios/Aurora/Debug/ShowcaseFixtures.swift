@@ -464,6 +464,23 @@ enum ShowcaseFixtures {
             guard ProcessInfo.processInfo.arguments.contains("-showcaseBadges") else { return [String: Any]() }
             return ["unread": 5, "friends": 2, "clubs": [s(club): 3]] as [String: Any]
         case "sync_achievements", "achievement_feed", "club_wishlist_overlap", "mark_notifications_read_for", "mark_notifications_read": return [Any]()
+        case "annotations_since":
+            // Nothing on the account that this device doesn't have.
+            return [Any]()
+        case "my_book_marks":
+            // "Your highlights" on the book's page: three from the reader, two with a note.
+            func mark(_ n: Int, _ kind: String, _ colour: String, _ excerpt: String, note: String? = nil, chapter: Int, _ title: String) -> [String: Any] {
+                [
+                    "id": s(id(900 + n)), "kind": kind, "excerpt": excerpt, "note": note ?? NSNull(), "color": colour,
+                    "chapter_title": title, "chapter_index": chapter,
+                    "created_at": ago(minutes: Double(60 * 24 * n)), "updated_at": ago(minutes: Double(60 * 24 * n)),
+                ]
+            }
+            return [
+                mark(3, "highlight", "yellow", "She kept the lamp lit long after the boats had stopped coming, because a light is a promise and she had made one.", chapter: 2, "Chapter 2: The Long Stair"),
+                mark(2, "note", "pink", "Nobody tells you that keeping watch is mostly waiting.", note: "Bring this up on Thursday.", chapter: 5, "Chapter 5: Fog"),
+                mark(1, "highlight", "blue", "The sea gives back what it likes, when it likes.", note: "Same line as the prologue?", chapter: 9, "Chapter 9: What the Tide Left"),
+            ]
         case "discussion_summary":
             return [["visible_count": 5, "locked_count": 4, "viewer_percent": 42, "next_locked_percent": 51]]
         case "visit_discussion":
