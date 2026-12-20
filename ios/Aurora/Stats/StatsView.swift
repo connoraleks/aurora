@@ -100,6 +100,10 @@ struct StatsView: View {
         // Equal-height tiles: each fills the row's tallest.
         .fixedSize(horizontal: false, vertical: true)
 
+        if let week = stats.streakFix, StreakFix.shows(week, hasActivity: stats.hasActivity) {
+            StreakFixPanel(api: api, week: week) { await shelf.refreshEverything() }
+        }
+
         sharePanel(stats)
 
         VStack(alignment: .leading, spacing: 14) {

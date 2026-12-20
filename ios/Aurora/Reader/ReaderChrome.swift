@@ -142,12 +142,22 @@ struct ReaderTool: Identifiable {
 struct ReaderToolCapsule: View {
     let tools: [ReaderTool]
     let vertical: Bool
+    /// Down a short side column: 44pt rows (still a full touch target) with no gaps.
+    var compact = false
+
+    /// How tall the vertical capsule is.
+    static func verticalHeight(tools: Int, compact: Bool) -> CGFloat {
+        guard tools > 0 else { return 0 }
+        return compact
+            ? CGFloat(tools) * 44 + 8
+            : CGFloat(tools) * 46 + CGFloat(tools - 1) * 2 + 12
+    }
 
     var body: some View {
         Group {
             if vertical {
-                VStack(spacing: 2) { buttons }
-                    .padding(.vertical, 6)
+                VStack(spacing: compact ? 0 : 2) { buttons }
+                    .padding(.vertical, compact ? 4 : 6)
             } else {
                 HStack(spacing: 2) { buttons }
                     .padding(.horizontal, 6)
@@ -162,7 +172,7 @@ struct ReaderToolCapsule: View {
                 Image(systemName: tool.systemImage)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(tool.isOn ? Theme.accent : Color.primary)
-                    .frame(width: vertical ? 48 : 46, height: vertical ? 46 : 44)
+                    .frame(width: vertical ? 48 : 46, height: vertical ? (compact ? 44 : 46) : 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

@@ -325,7 +325,8 @@ struct BookDetailView: View {
             },
             onPeople: { withAnimation { proxy.scrollTo("people", anchor: .top) } },
             tags: book.entry.map { shelf.tags.tags(on: $0.id) } ?? [],
-            onTag: openTag
+            onTag: openTag,
+            isPrivate: book.entry.map { shelf.privateCopies.contains($0.id) } ?? false
         )
         .padding(.bottom, 4)
     }
@@ -576,7 +577,8 @@ struct BookDetailView: View {
                     .foregroundStyle(Theme.inkMuted)
                     .padding(.leading, 48)
             }
-            if finished {
+            // A private book stays off share pictures.
+            if finished && !shelf.privateCopies.contains(entry.id) {
                 Button { sheet = .sharePicture } label: { Label("Share as picture", systemImage: "square.and.arrow.up") }
                     .buttonStyle(.smallPill)
                     .padding(.leading, ax ? 0 : 48)
@@ -891,6 +893,14 @@ struct BookDetailView: View {
                 BookChaptersScreen(api: api, entry: entry)
             }
             BookMoreToggleRow(
+                icon: "lock",
+                label: "Private",
+                note: shelf.privateCopies.contains(entry.id)
+                    ? "On. Only you see this book: friends, clubs, feeds and pictures don't. It still counts in your stats."
+                    : "Off. Friends and clubmates who can see your library see this book.",
+                isOn: Binding(get: { shelf.privateCopies.contains(entry.id) }, set: { setPrivate(entry, $0) })
+            )
+            BookMoreToggleRow(
                 icon: "shield",
                 label: "Spoiler shield",
                 note: entry.spoilerShield
@@ -1052,6 +1062,15 @@ struct BookDetailView: View {
                 shelf.setRating(entryId: entry.id, rating: before)
                 self.error = "Couldn't save your rating. Try again."
             }
+        }
+    }
+
+    /// Shown at once, then saved; a failed save puts it back.
+    private func setPrivate(_ entry: ShelfEntry, _ on: Bool) {
+        shelf.setPrivate(on, entryId: entry.id)
+        Task {
+            await perform($error) { try await api.setPrivate(entryId: entry.id, on: on) }
+            await shelf.reloadPrivate()
         }
     }
 

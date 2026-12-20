@@ -195,6 +195,7 @@ final class ReaderModel {
         lastInfo = info
         visibleText = VisibleText(chapter: info.chapter, range: info.visibleText)
         if !info.isJump { jumpBack.didTurnPage() }
+        selectSearchHit(on: info)
         if let progress = session?.progress { percent = progress.percent(at: position) }
         chapter = chapterTitle(for: position) ?? chapter
         updatePages(info)
@@ -720,6 +721,54 @@ final class ReaderModel {
         let words = piece.split(whereSeparator: \.isWhitespace)
         let head = words.prefix(15).joined(separator: " ")
         return words.count > 15 ? head + "…" : head
+    }
+
+    // MARK: - Search
+
+    /// A search result the reader picked: selected once its page is showing.
+    @ObservationIgnored private var searchHit: BookSearch.Hit?
+
+    /// Where a search result is, for the results list.
+    struct SearchPlace {
+        /// "Page 212", else "34%" until page numbers can be estimated.
+        var label: String
+        var percent: Double?
+    }
+
+    /// How far the reader has read (their saved place, not a page they're peeking at).
+    var readingPercent: Double { library.book(id: bookId)?.percent ?? percent }
+
+    func searchChapterTitle(for hit: BookSearch.Hit) -> String {
+        chapterTitle(for: Position(index: hit.chapter, offset: hit.offset))
+            ?? session?.cachedContent(at: hit.chapter)?.title
+            ?? "Chapter \(hit.chapter + 1)"
+    }
+
+    func searchPlace(for hit: BookSearch.Hit) -> SearchPlace {
+        guard let progress = session?.progress else { return SearchPlace(label: "", percent: nil) }
+        let percent = progress.percent(at: Position(index: hit.chapter, offset: hit.offset))
+        if let count = bookPageCount, count > 0 {
+            return SearchPlace(label: "Page \(min(count, Int(percent / 100 * Double(count)) + 1))", percent: percent)
+        }
+        return SearchPlace(label: "\(Int(percent.rounded(.down)))%", percent: percent)
+    }
+
+    /// Goes to a search result (a jump, so "Back to page…" returns) and selects the words.
+    func show(_ hit: BookSearch.Hit) {
+        guard let order = session?.document.readingOrder, order.indices.contains(hit.chapter) else { return }
+        searchHit = hit
+        controller?.go(to: Position(index: hit.chapter, offset: hit.offset, href: order[hit.chapter].href), animated: false)
+    }
+
+    /// The jump to a search result landed: select the words found, as Apple Books does.
+    private func selectSearchHit(on info: PageInfo) {
+        guard let hit = searchHit else { return }
+        searchHit = nil
+        guard info.isJump, info.chapter == hit.chapter, info.visibleText.contains(hit.offset) else { return }
+        let words = PickedWord(word: hit.match, sentence: "", chapter: hit.chapter, offset: hit.offset,
+                               length: hit.length, rectInView: .zero)
+        // The page has only just been put up; select once it's in the window.
+        DispatchQueue.main.async { [weak self] in self?.controller?.select(words) }
     }
 
     func go(to item: ReaderTOCItem) {

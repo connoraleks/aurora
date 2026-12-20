@@ -28,6 +28,7 @@ import {
   type YearGoal,
   type YearSummary,
 } from "@/domain/stats";
+import { streakFix, type StreakFix } from "@/domain/streak-fix";
 import {
   DEFAULT_DAILY_GOAL,
   DEFAULT_DAILY_MINUTES,
@@ -71,6 +72,10 @@ export interface ReadingStats {
   weekDaysGoal: number;
   /** Today, this week and streak rings. */
   rings: Ring[];
+  /** Days marked as read after the fact (YYYY-MM-DD): they keep the streak going, nothing else. */
+  fixedDays: string[];
+  /** The past week, read, fixed or missed, and how many fixes are left. */
+  streakFix: StreakFix;
 }
 
 /**
@@ -186,6 +191,25 @@ export async function loadDayMap(supabase: SupabaseClient, userId: string, timeZ
 type RingGoals = { dailyGoal: number; weekDaysGoal: number; dailyGoalUnit: DailyGoalUnit; dailyGoalMinutes: number };
 
 /**
+ * Days the reader marked as read after the fact. Empty before the streak-fix migration is
+ * deployed, or if the lookup fails: the streak then counts logged days only.
+ */
+export async function loadFixedDays(supabase: SupabaseClient, userId: string): Promise<Set<string>> {
+  try {
+    const { data, error } = await supabase.from("streak_fixes").select("day").eq("user_id", userId).order("day", { ascending: false }).limit(2000);
+    if (error) return new Set();
+    return new Set(((data ?? []) as { day: string }[]).map((r) => r.day));
+  } catch {
+    return new Set();
+  }
+}
+
+/** Logged days and fixed days together: what a streak counts. */
+export function streakDays(days: ReadonlyMap<string, unknown>, fixed: ReadonlySet<string>): Set<string> {
+  return new Set([...days.keys(), ...fixed]);
+}
+
+/**
  * The reader's daily target (pages or minutes) and reading days a week. Before the timer and
  * own-goals migrations are deployed their columns don't exist: what is there is read alone.
  */
@@ -232,7 +256,7 @@ export async function loadReadingStats(
   const year = Number(today.slice(0, 4));
   const nextYear = upcomingGoalYear(today);
   // One round trip: nothing here needs another query's answer first.
-  const [shelfRes, goalRow, nextGoalRow, ringGoals, daysRes, readingEvents] = await Promise.all([
+  const [shelfRes, goalRow, nextGoalRow, ringGoals, daysRes, readingEvents, fixed] = await Promise.all([
     supabase
       .from("user_books")
       .select(
@@ -247,6 +271,7 @@ export async function loadReadingStats(
     // Daily totals, and the events of the books being read (for their finish estimates).
     loadDays(supabase, timeZone),
     loadEvents(supabase, userId, true).then(toStatEvents),
+    loadFixedDays(supabase, userId),
   ]);
   const { dailyGoal, weekDaysGoal, dailyGoalUnit, dailyGoalMinutes } = ringGoals;
   if (shelfRes.error) throw shelfRes.error;
@@ -287,7 +312,7 @@ export async function loadReadingStats(
     ? yearGoal(goalRow.unit, goalRow.target, goalRow.unit === "books" ? yearStats.booksFinished : goalRow.done, today)
     : null;
 
-  const streakInfo = streaks(days.keys(), today);
+  const streakInfo = streaks(streakDays(days, fixed), today);
   const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(today, i - 6);
     return days.get(date) ?? { date, pages: 0, seconds: 0, listenedPages: 0, percent: 0, minutes: 0 };
@@ -311,6 +336,8 @@ export async function loadReadingStats(
       weekDaysGoal,
       dailyGoalUnit,
     ),
+    fixedDays: [...fixed].sort(),
+    streakFix: streakFix(days, fixed, today),
     year: yearStats,
     heatmap: heatmap(days, today),
     allTime: {

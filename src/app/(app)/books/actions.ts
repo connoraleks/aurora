@@ -467,6 +467,7 @@ const shelfSchema = z.object({
   finishedWhen: z.enum(["today", "earlier"]).default("today"),
   finishedOn: z.union([z.literal(""), z.iso.date()]).default(""),
   spoilerShield: z.enum(["on", "off"]).optional(),
+  private: z.enum(["on", "off"]).optional(),
 });
 
 export async function updateShelfAction(formData: FormData) {
@@ -477,6 +478,7 @@ export async function updateShelfAction(formData: FormData) {
     finishedWhen: formData.get("finishedWhen") || undefined,
     finishedOn: formData.get("finishedOn") || undefined,
     spoilerShield: formData.get("spoilerShield") || undefined,
+    private: formData.get("private") || undefined,
   });
   const supabase = await createClient();
   if (parsed.status === "finished" && parsed.finishedWhen === "earlier") {
@@ -497,6 +499,10 @@ export async function updateShelfAction(formData: FormData) {
   }
   if (parsed.spoilerShield) {
     await supabase.from("user_books").update({ spoiler_shield: parsed.spoilerShield === "on" }).eq("id", parsed.shelfId);
+  }
+  if (parsed.private) {
+    await supabase.from("user_books").update({ private: parsed.private === "on" }).eq("id", parsed.shelfId);
+    revalidatePath("/stats");
   }
   revalidatePath(`/books/${parsed.bookId}`);
   revalidatePath("/shelf");
