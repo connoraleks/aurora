@@ -340,6 +340,22 @@ struct BookDetailView: View {
         return comic.metronSeriesId == nil && comic.addedByMe
     }
 
+    /// "Start timer": times a sitting with this book however it's being read; the clock then
+    /// shows above the tabs and on the Lock Screen. Hidden while it's timing this book.
+    @ViewBuilder
+    private func timerButton(_ entry: ShelfEntry) -> some View {
+        let store = ReadingTimerStore.shared
+        if store.timer?.userBookId != entry.id {
+            Button {
+                Task { await store.start(entry) }
+            } label: {
+                Label(ReadingTimer.Words.start, systemImage: "timer")
+            }
+            .buttonStyle(.smallPill)
+            .accessibilityHint(store.timer == nil ? "Times your reading" : "Stops the timer on your other book")
+        }
+    }
+
     private func moreMenu(_ entry: ShelfEntry) -> some View {
         let done = entry.status == "finished" || entry.status == "did_not_finish"
         // The status is changed from the pill on the page (statusMenu), not here as well:
@@ -659,37 +675,40 @@ struct BookDetailView: View {
     private func actions(_ entry: ShelfEntry) -> some View {
         switch entry.status {
         case "reading":
-            if let local, let audio {
-                // On this device both ways: read or listen, each picking up where the other
-                // stopped, and logging by hand keeps its own button.
-                VStack(spacing: 10) {
-                    BookButtonPair {
-                        openButton(local, title: "Read", symbol: "book.fill", accessibilityLabel: "Continue reading")
-                    } second: {
-                        openButton(audio, title: "Listen", accessibilityLabel: "Continue listening", secondary: true)
-                    }
-                    Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
-                }
-            } else {
-                // Two buttons, one row. With the book on this device they are Continue (or
-                // Listen) and Log progress, and finishing is in the status menu above and on
-                // the log sheet.
-                BookButtonPair {
-                    if let local {
-                        openButton(local, title: "Continue", accessibilityLabel: "Continue reading")
-                    } else if let audio {
-                        openButton(audio, title: "Listen", accessibilityLabel: "Continue listening")
-                    } else {
-                        Button("Log progress") { sheet = .log }.buttonStyle(.pillWide)
-                    }
-                } second: {
-                    if local != nil || audio != nil {
+            VStack(spacing: 10) {
+                if let local, let audio {
+                    // On this device both ways: read or listen, each picking up where the other
+                    // stopped, and logging by hand keeps its own button.
+                    VStack(spacing: 10) {
+                        BookButtonPair {
+                            openButton(local, title: "Read", symbol: "book.fill", accessibilityLabel: "Continue reading")
+                        } second: {
+                            openButton(audio, title: "Listen", accessibilityLabel: "Continue listening", secondary: true)
+                        }
                         Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
-                    } else {
-                        Button(isIssue ? "I read it" : "I finished it") { finishToday(entry) }
-                            .buttonStyle(.pillSecondaryWide)
+                    }
+                } else {
+                    // Two buttons, one row. With the book on this device they are Continue (or
+                    // Listen) and Log progress, and finishing is in the status menu above and on
+                    // the log sheet.
+                    BookButtonPair {
+                        if let local {
+                            openButton(local, title: "Continue", accessibilityLabel: "Continue reading")
+                        } else if let audio {
+                            openButton(audio, title: "Listen", accessibilityLabel: "Continue listening")
+                        } else {
+                            Button("Log progress") { sheet = .log }.buttonStyle(.pillWide)
+                        }
+                    } second: {
+                        if local != nil || audio != nil {
+                            Button("Log progress") { sheet = .log }.buttonStyle(.pillSecondaryWide)
+                        } else {
+                            Button(isIssue ? "I read it" : "I finished it") { finishToday(entry) }
+                                .buttonStyle(.pillSecondaryWide)
+                        }
                     }
                 }
+                if !isIssue { timerButton(entry) }
             }
         case "want_to_read":
             VStack(spacing: 10) {
@@ -956,7 +975,13 @@ struct BookDetailView: View {
                 onRemoveBook: entry.status == "finished" ? { confirmRemove = true } : nil
             )
         case .log:
-            LogProgressSheet(api: api, entry: entry, via: .bookPage) {
+            // Timing this book: the time read is filled in, and saving ends the timer.
+            let timer = ReadingTimerStore.shared.timer.flatMap { $0.userBookId == entry.id ? $0 : nil }
+            LogProgressSheet(
+                api: api, entry: entry, via: timer == nil ? .bookPage : .timer, timing: timer != nil,
+                timedMinutes: timer.flatMap { ReadingTimer.minutes(elapsedSeconds: $0.elapsedSeconds()) }
+            ) {
+                if timer != nil { await ReadingTimerStore.shared.discard() }
                 await shelf.refresh()
                 Task { await model.reloadPeople(api: api, bookId: entry.bookId) }
             }

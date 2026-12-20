@@ -23,6 +23,8 @@ export interface StatEvent {
   percent: number;
   source: ReadingSource;
   createdAt: string;
+  /** How long the sitting took, when it was timed or typed in (progress_events.minutes). */
+  minutes?: number | null;
 }
 
 /** The size of the reader's copy, used to turn percent into pages or listening time. */
@@ -43,6 +45,12 @@ export interface DayActivity {
   listenedPages: number;
   /** Percent of a book moved through, summed across books. */
   percent: number;
+  /**
+   * Time spent reading and listening, in minutes: a log's own minutes (the reading timer, or
+   * typed in) when it has them, else the audiobook time it moved through. Reading on paper or
+   * an e-reader without the timer adds none. Missing from data made before the timer.
+   */
+  minutes?: number;
 }
 
 /** Pages assumed for a book with no page count, as achievements and the league do. */
@@ -104,9 +112,20 @@ export function dailyActivity(
   const furthest = new Map<string, number>();
   const days = new Map<string, DayActivity>();
 
+  const dayOf = (e: StatEvent) => {
+    const date = dayKey(e.createdAt, timeZone);
+    const day = days.get(date) ?? { date, pages: 0, seconds: 0, listenedPages: 0, percent: 0, minutes: 0 };
+    days.set(date, day);
+    return day;
+  };
+
   for (const e of sorted) {
+    const imported = IMPORTED.has(e.source);
+    // A timed sitting counts its time even when the place didn't move (see reading_days).
+    const timed = !imported && e.minutes != null && e.minutes > 0 ? e.minutes : null;
     if (!furthest.has(e.userBookId) && e.percent >= 100) {
       furthest.set(e.userBookId, 100);
+      if (timed != null) dayOf(e).minutes! += timed;
       continue;
     }
     let high = furthest.get(e.userBookId) ?? 0;
@@ -114,19 +133,24 @@ export function dailyActivity(
     if (high >= 100 && e.percent < 100) high = e.percent;
     furthest.set(e.userBookId, Math.max(high, e.percent));
     const delta = e.percent - high;
-    if (delta <= 0 || IMPORTED.has(e.source)) continue;
+    if (imported) continue;
+    if (delta <= 0) {
+      if (timed != null) dayOf(e).minutes! += timed;
+      continue;
+    }
 
-    const date = dayKey(e.createdAt, timeZone);
-    const day = days.get(date) ?? { date, pages: 0, seconds: 0, listenedPages: 0, percent: 0 };
+    const day = dayOf(e);
     const copy = copies.get(e.userBookId);
+    let listened = 0;
     if (e.format === "audiobook") {
-      if (copy?.seconds) day.seconds += (delta / 100) * copy.seconds;
+      if (copy?.seconds) listened = (delta / 100) * copy.seconds;
+      day.seconds += listened;
       day.listenedPages += (delta / 100) * (copy?.pages || DEFAULT_BOOK_PAGES);
     } else if (copy?.pages) {
       day.pages += (delta / 100) * copy.pages;
     }
     day.percent += delta;
-    days.set(date, day);
+    day.minutes! += timed ?? listened / 60;
   }
 
   for (const day of days.values()) {
@@ -134,6 +158,7 @@ export function dailyActivity(
     day.seconds = Math.round(day.seconds);
     day.listenedPages = Math.round(day.listenedPages);
     day.percent = Math.round(day.percent * 100) / 100;
+    day.minutes = Math.round(day.minutes ?? 0);
   }
   return days;
 }
@@ -177,11 +202,17 @@ export function dayEffort(day: DayActivity | undefined): number {
   return effort > 0 ? effort : day.percent;
 }
 
+/** True when anything was read or listened to that day, a timed sitting that didn't move the place included. */
+export function readOnDay(day: DayActivity | undefined): boolean {
+  return dayEffort(day) > 0 || (day?.minutes ?? 0) > 0;
+}
+
 /** What a day's bar is labelled with: "412", "1.2k", "45m" or "5%". */
 export function shortAmount(day: DayActivity): string {
   if (day.pages > 0) return day.pages >= 1000 ? `${(day.pages / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(day.pages);
   if (day.seconds > 0) return formatHours(day.seconds);
-  return day.percent > 0 ? `${Math.max(1, Math.round(day.percent))}%` : "";
+  if (day.percent > 0) return `${Math.max(1, Math.round(day.percent))}%`;
+  return (day.minutes ?? 0) > 0 ? formatHours((day.minutes ?? 0) * 60) : "";
 }
 
 export function effortLevel(effort: number): 0 | 1 | 2 | 3 | 4 {
@@ -209,7 +240,9 @@ export function heatmap(days: ReadonlyMap<string, DayActivity>, today: string, w
     for (let d = 0; d < 7; d++) {
       const date = addDays(start, w * 7 + d);
       const day = days.get(date) ?? null;
-      col.push({ date, day, level: effortLevel(dayEffort(day ?? undefined)), future: date > today });
+      // A timed sitting that didn't move the place still shows as a light day.
+      const level = day && readOnDay(day) ? (Math.max(1, effortLevel(dayEffort(day))) as HeatmapCell["level"]) : 0;
+      col.push({ date, day, level, future: date > today });
     }
     grid.push(col);
   }
@@ -230,14 +263,17 @@ export interface PeriodTotals {
   pages: number;
   seconds: number;
   activeDays: number;
+  /** Time read and listened, in minutes (see DayActivity.minutes). */
+  minutes: number;
 }
 
 export function totalsBetween(days: ReadonlyMap<string, DayActivity>, from: string, to: string): PeriodTotals {
-  const t = { pages: 0, seconds: 0, activeDays: 0 };
+  const t = { pages: 0, seconds: 0, activeDays: 0, minutes: 0 };
   for (const day of days.values()) {
     if (day.date < from || day.date > to) continue;
     t.pages += day.pages;
     t.seconds += day.seconds;
+    t.minutes += day.minutes ?? 0;
     t.activeDays++;
   }
   return t;
@@ -309,7 +345,7 @@ export function formatHours(seconds: number): string {
   return h >= 10 || rest === 0 ? `${h}h` : `${h}h ${rest}m`;
 }
 
-/** What a yearly goal counts: books finished, pages read (listening counts as the pages heard) or hours listened. */
+/** What a yearly goal counts: books finished, pages read (listening counts as the pages heard) or hours read and listened (DayActivity.minutes). */
 export type GoalUnit = "books" | "pages" | "hours";
 export const GOAL_UNITS: readonly GoalUnit[] = ["books", "pages", "hours"];
 /** The most a goal can ask for (the database checks the same), and what the form suggests first. */

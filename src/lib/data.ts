@@ -362,6 +362,8 @@ export interface ProgressEventRow {
   note: string | null;
   source: string;
   created_at: string;
+  /** Time read in this sitting (the reading timer, or typed in); missing before that migration. */
+  minutes?: number | null;
 }
 
 const BOOK_COLUMNS =
@@ -605,10 +607,11 @@ export async function getBookPage(bookId: string): Promise<BookPage | null> {
       .not("reviewed_at", "is", null)
       .order("reviewed_at", { ascending: false })
       .limit(30),
-    // The viewer's own log for this book (a shelf row is unique per reader and book).
+    // The viewer's own log for this book (a shelf row is unique per reader and book). Every
+    // column, so the time read shows once its column exists and nothing breaks before.
     supabase
       .from("progress_events")
-      .select("id, format, percent, page, position_seconds, chapter_label, note, source, created_at")
+      .select("*")
       .eq("user_id", viewer.id)
       .eq("book_id", bookId)
       .order("created_at", { ascending: false })

@@ -9,6 +9,8 @@ struct DailyRing: Codable, Identifiable, Equatable {
     let fraction: Double
     let closed: Bool
     let caption: String
+    /// The Today ring's unit: "minutes" when it counts time read (older servers send none: pages).
+    var unit: String? = nil
     var id: String { key }
 
     var color: Color {
@@ -32,6 +34,27 @@ extension AuroraAPI {
             .upsert(Row(user_id: userId, daily_goal_pages: min(500, max(1, pages))), onConflict: "user_id")
             .execute()
     }
+
+    /// What the Today ring counts (pages or minutes) and the minutes a day it fills toward.
+    func setDailyGoal(unit: DailyGoalUnit, minutes: Int) async throws {
+        let userId = try await currentUserId()
+        struct Row: Encodable { let user_id: UUID; let daily_goal_unit: String; let daily_goal_minutes: Int }
+        let value = min(DailyGoalUnit.minutesRange.upperBound, max(DailyGoalUnit.minutesRange.lowerBound, minutes))
+        try await client
+            .from("user_settings")
+            .upsert(Row(user_id: userId, daily_goal_unit: unit.rawValue, daily_goal_minutes: value), onConflict: "user_id")
+            .execute()
+    }
+}
+
+/// What the Today ring counts. Mirrors src/domain/rings.ts.
+enum DailyGoalUnit: String, CaseIterable, Identifiable {
+    case pages, minutes
+    var id: String { rawValue }
+    static let defaultMinutes = 30
+    static let minutesRange = 1...1440
+
+    init(_ raw: String?) { self = raw == "minutes" ? .minutes : .pages }
 }
 
 /// Concentric rings, outermost first.
@@ -69,6 +92,9 @@ struct DailyRingsPanel: View {
     let api: AuroraAPI
     let rings: [DailyRing]
     let dailyGoal: Int
+    /// What the Today ring counts, and its minutes a day; nil from a server that can't count time.
+    var dailyGoalUnit: String? = nil
+    var dailyGoalMinutes: Int? = nil
     /// Reading days a week that close the week ring; nil from a server that can't change it.
     var weekDaysGoal: Int? = nil
     let onChange: () async -> Void
@@ -103,39 +129,63 @@ struct DailyRingsPanel: View {
         }
         .glassPanel()
         .sheet(isPresented: $editing) {
-            RingGoalsSheet(api: api, dailyGoal: dailyGoal, weekDaysGoal: weekDaysGoal, onChange: onChange)
+            RingGoalsSheet(api: api, dailyGoal: dailyGoal, unit: dailyGoalUnit, minutes: dailyGoalMinutes, weekDaysGoal: weekDaysGoal, onChange: onChange)
         }
     }
 }
 
-/// The sheet behind "Ring goals": pages a day, and reading days a week. A view of its own
-/// so its steppers start from the goals as they are now each time it opens (state set by the
+/// The sheet behind "Ring goals": pages or minutes a day, and reading days a week. A view of its
+/// own so its steppers start from the goals as they are now each time it opens (state set by the
 /// button that opened it used to reach the sheet one redraw late, so it showed the default).
 private struct RingGoalsSheet: View {
     let api: AuroraAPI
     let weekDaysGoal: Int?
+    /// Nil from a server that can't count time: pages only.
+    let originalUnit: DailyGoalUnit?
+    let originalMinutes: Int
     let onChange: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Int
+    @State private var unit: DailyGoalUnit
+    @State private var minutesDraft: Int
     @State private var weekDraft: Int
     @State private var isSaving = false
     @State private var saveFailed = false
 
-    init(api: AuroraAPI, dailyGoal: Int, weekDaysGoal: Int?, onChange: @escaping () async -> Void) {
+    init(api: AuroraAPI, dailyGoal: Int, unit: String?, minutes: Int?, weekDaysGoal: Int?, onChange: @escaping () async -> Void) {
         self.api = api
         self.weekDaysGoal = weekDaysGoal
         self.onChange = onChange
+        originalUnit = unit.map { DailyGoalUnit($0) }
+        originalMinutes = minutes ?? DailyGoalUnit.defaultMinutes
         _draft = State(initialValue: dailyGoal)
+        _unit = State(initialValue: DailyGoalUnit(unit))
+        _minutesDraft = State(initialValue: minutes ?? DailyGoalUnit.defaultMinutes)
         _weekDraft = State(initialValue: weekDaysGoal ?? WeekDaysGoal.standard)
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Stepper(value: $draft, in: 1...500, step: 5) {
-                    Text("\(draft) pages a day")
+                if originalUnit != nil {
+                    Picker("Today ring counts", selection: $unit) {
+                        Text("Pages").tag(DailyGoalUnit.pages)
+                        Text("Minutes").tag(DailyGoalUnit.minutes)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityLabel("Today ring counts")
                 }
-                Text("Listening counts as the pages you heard: half of a 400-page audiobook is 200 pages.").font(.footnote).foregroundStyle(.secondary)
+                if unit == .minutes {
+                    Stepper(value: $minutesDraft, in: DailyGoalUnit.minutesRange, step: 5) {
+                        Text("\(minutesDraft) minutes a day")
+                    }
+                    Text("Counts the time you log with the reading timer or by hand, and audiobook listening.").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Stepper(value: $draft, in: 1...500, step: 5) {
+                        Text("\(draft) pages a day")
+                    }
+                    Text("Listening counts as the pages you heard: half of a 400-page audiobook is 200 pages.").font(.footnote).foregroundStyle(.secondary)
+                }
                 if weekDaysGoal != nil {
                     Stepper(value: $weekDraft, in: WeekDaysGoal.range) {
                         Text("\(weekDraft) reading \(weekDraft == 1 ? "day" : "days") a week")
@@ -156,7 +206,10 @@ private struct RingGoalsSheet: View {
                         saveFailed = false
                         Task {
                             do {
-                                try await api.setDailyGoal(pages: draft)
+                                if unit == .pages { try await api.setDailyGoal(pages: draft) }
+                                if let originalUnit, originalUnit != unit || (unit == .minutes && minutesDraft != originalMinutes) {
+                                    try await api.setDailyGoal(unit: unit, minutes: minutesDraft)
+                                }
                                 if let weekDaysGoal, weekDraft != weekDaysGoal { try await api.setWeekDaysGoal(weekDraft) }
                                 dismiss()
                                 await onChange()
@@ -172,6 +225,6 @@ private struct RingGoalsSheet: View {
             }
         }
         .sheetClose("Cancel")
-        .presentationDetents([.height((weekDaysGoal == nil ? 240 : 360) + (saveFailed ? 44 : 0))])
+        .presentationDetents([.height((weekDaysGoal == nil ? 240 : 360) + (originalUnit == nil ? 0 : 56) + (saveFailed ? 44 : 0))])
     }
 }

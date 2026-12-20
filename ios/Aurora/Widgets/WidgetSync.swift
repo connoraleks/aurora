@@ -59,7 +59,7 @@ enum WidgetSync {
         }
         let streak = stats.map { WidgetSnapshot.Streak(current: $0.streaks.current, atRisk: $0.streaks.atRisk, day: $0.today, longest: $0.streaks.longest) }
         let rings = stats?.rings?.map {
-            WidgetSnapshot.Ring(key: $0.key, label: $0.label, value: $0.value, target: $0.target, caption: $0.caption)
+            WidgetSnapshot.Ring(key: $0.key, label: $0.label, value: $0.value, target: $0.target, caption: $0.caption, unit: $0.unit)
         }
         var finished: [WidgetSnapshot.Spine] = []
         let year = String(stats?.year.year ?? Calendar.current.component(.year, from: Date()))

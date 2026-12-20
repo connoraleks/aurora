@@ -109,7 +109,8 @@ enum WidgetActions {
         snapshot.reading.insert(book, at: 0)
         // Listening counts as the share of the book heard times its page count, as on the website.
         let listened = before.isAudio ? before.pages(forPercent: move.percent - before.percent) : 0
-        markReadToday(&snapshot, effort: before.isAudio ? listened : step.effort, now: now, calendar: calendar)
+        markReadToday(&snapshot, effort: before.isAudio ? listened : step.effort,
+                      minutes: step.kind == .minutes ? step.amount : 0, now: now, calendar: calendar)
         addToToday(&snapshot, step: step, listenedPages: listened, now: now)
         snapshot.updatedAt = now
         snapshot.lastLog = undo
@@ -131,7 +132,8 @@ enum WidgetActions {
     }
 
     /// Today counts as read: the streak no longer needs today, and today's ring fills.
-    static func markReadToday(_ snapshot: inout WidgetSnapshot, effort: Int, now: Date, calendar: Calendar) {
+    /// `effort` is pages; `minutes` is time read, for a Today ring that counts minutes.
+    static func markReadToday(_ snapshot: inout WidgetSnapshot, effort: Int, minutes: Int = 0, now: Date, calendar: Calendar) {
         let today = WidgetSnapshot.Streak.dayFormatter.string(from: now)
         let newDay = snapshot.streak?.day != today
         if let streak = snapshot.streak {
@@ -146,8 +148,10 @@ enum WidgetActions {
             switch rings[i].key {
             case "today":
                 let before = newDay ? 0 : rings[i].value
-                rings[i] = .init(key: "today", label: rings[i].label, value: before + effort, target: rings[i].target,
-                                 caption: "\(before + effort) of \(rings[i].target) pages")
+                let ring = rings[i]
+                let added = ring.countsMinutes ? minutes : effort
+                rings[i] = .init(key: "today", label: ring.label, value: before + added, target: ring.target,
+                                 caption: "\(before + added) of \(ring.target) \(ring.countsMinutes ? "min" : "pages")", unit: ring.unit)
                 if before == 0, let w = rings.firstIndex(where: { $0.key == "week" }), rings[w].value < 7 {
                     rings[w].value += 1
                 }

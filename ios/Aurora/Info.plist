@@ -8,6 +8,8 @@
 	<string>$(AURORA_SUPABASE_HOST)</string>
 	<key>AuroraSupabaseKey</key>
 	<string>$(AURORA_SUPABASE_PUBLISHABLE_KEY)</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

@@ -100,6 +100,8 @@ enum UsageStats {
         case club
         case screenshot
         case shortcut
+        /// Logged when the reading timer was stopped.
+        case timer
         case other
     }
 

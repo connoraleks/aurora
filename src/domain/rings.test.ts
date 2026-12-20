@@ -51,6 +51,22 @@ describe("dailyRings", () => {
     expect(dailyRings(week, today, streak, 20, -2)[1].target).toBe(1);
   });
 
+  it("counts today's minutes read and listened when the goal is in minutes", () => {
+    const withTime = week.map((d) => (d.date === today ? { ...d, minutes: 42 } : d));
+    const [todayRing, weekRing] = dailyRings(withTime, today, { current: 3, longest: 5, atRisk: false }, 30, 5, "minutes");
+    expect(todayRing).toMatchObject({ key: "today", value: 42, target: 30, closed: true, caption: "42 of 30 min", unit: "minutes" });
+    // A minutes goal is its own number: 0 falls back to the default, past a day is a day.
+    expect(dailyRings(withTime, today, { current: 0, longest: 0, atRisk: false }, 0, 5, "minutes")[0].target).toBe(30);
+    expect(dailyRings(withTime, today, { current: 0, longest: 0, atRisk: false }, 5000, 5, "minutes")[0].target).toBe(1440);
+    expect(weekRing.value).toBe(5);
+  });
+
+  it("counts a day with only timed reading as a reading day", () => {
+    const timedOnly = week.map((d) => (d.date === "2026-12-07" ? { ...d, minutes: 20 } : d));
+    const [, weekRing] = dailyRings(timedOnly, today, { current: 3, longest: 5, atRisk: false });
+    expect(weekRing.value).toBe(6);
+  });
+
   it("clamps silly goals", () => {
     expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, 0)[0].target).toBe(20);
     expect(dailyRings([], today, { current: 0, longest: 0, atRisk: false }, -5)[0].target).toBe(1);

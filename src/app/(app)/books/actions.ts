@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audioFromPercent, chapterAt, percentFromAudio, percentFromChapterTime, sameAudioEdition } from "@/domain/chapters";
 import { parseDuration, parseProgressEntry, type ProgressEntry, type ProgressMode } from "@/domain/progress";
+import { parseMinutes } from "@/domain/reading-timer";
 import { MAX_MOODS, MOODS, PACES } from "@/domain/reviews";
 import { COMIC_KINDS, SERIES_ADD_STATUSES, seriesAddedMessage } from "@/domain/comics";
 import { genre } from "@/domain/genres";
@@ -355,6 +356,8 @@ const logSchema = z.object({
   chapterTimeKind: z.enum(["in", "left"]).optional(),
   total: z.string().max(40).optional(),
   note: z.string().trim().max(1000).optional(),
+  minutes: z.string().trim().max(20).optional(),
+  stopTimer: z.literal("1").optional(),
 });
 
 export async function logProgressAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -368,9 +371,14 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
     chapterIndex: formData.get("chapterIndex") || undefined,
     chapterTimeKind: formData.get("chapterTimeKind") || undefined,
     note: formData.get("note") || undefined,
+    minutes: formData.get("minutes") || undefined,
+    stopTimer: formData.get("stopTimer") || undefined,
   });
   if (!parsed.success) return { error: "Check what you entered." };
-  const { shelfId, bookId, format, mode, position, total, note, chapterIndex, chapterTimeKind } = parsed.data;
+  const { shelfId, bookId, format, mode, position, total, note, chapterIndex, chapterTimeKind, stopTimer } = parsed.data;
+  // Time read: typed, or filled in by the reading timer. Empty is fine.
+  const minutes = parsed.data.minutes ? parseMinutes(parsed.data.minutes) : null;
+  if (parsed.data.minutes && minutes == null) return { error: "Enter the time read in minutes, like 25 or 1:05." };
 
   const { chapters, lists } = await getBookChapters(bookId);
   let entry: ProgressEntry;
@@ -420,8 +428,12 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
     position_seconds: entry.positionSeconds,
     chapter_label: chapterLabel,
     note: note ?? null,
+    // Only sent with a time, so a log without one saves before the timer migration is deployed.
+    ...(minutes != null ? { minutes } : {}),
   });
   if (error) return { error: "Couldn't save your progress. Try again." };
+  // The timer has done its job once its time is in the log.
+  if (stopTimer) await supabase.from("reading_timers").delete().eq("user_book_id", shelfId);
 
   revalidatePath(`/books/${bookId}`);
   revalidatePath("/shelf");
@@ -429,10 +441,11 @@ export async function logProgressAction(_prev: FormState, formData: FormData): P
   await trackUsage("Progress.logged", {
     "Progress.format": format,
     "Progress.mode": mode,
-    // The website logs from the book page only; the iPhone app also logs from Home and club pages.
-    "Progress.via": "book page",
+    // The website logs from the book page only (or the timer's Stop); the iPhone app also logs from Home and club pages.
+    "Progress.via": stopTimer ? "timer" : "book page",
     "Progress.finished": entry.percent >= 100 ? "true" : "false",
   });
+  if (stopTimer) revalidatePath("/", "layout");
   if (entry.percent >= 100) return { ok: "Finished! Nice work." };
   return { ok: `Saved: ${Math.floor(entry.percent)}%${chapterLabel ? `, ${chapterLabel}` : ""}.` };
 }

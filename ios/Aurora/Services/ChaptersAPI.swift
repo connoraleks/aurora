@@ -146,6 +146,7 @@ extension AuroraAPI {
         totalSeconds: Int? = nil,
         chapter: String? = nil,
         note: String? = nil,
+        minutes: Int? = nil,
         mode: UsageStats.ProgressMode,
         via: UsageStats.ProgressVia
     ) async throws {
@@ -172,6 +173,8 @@ extension AuroraAPI {
             let chapter_label: String?
             let note: String?
             let source: String
+            /// Time read (the reading timer, or typed); left out when nil.
+            let minutes: Int?
         }
         // Only when the format or the copy's size changed: usually nothing did, and the
         // save is then one request (the insert below moves the shelf row along itself).
@@ -191,7 +194,8 @@ extension AuroraAPI {
                 user_book_id: entry.id, format: format, percent: Chapters.clamp(percent), page: page,
                 position_seconds: positionSeconds, chapter_label: chapter.map { String($0.prefix(200)) },
                 note: note.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)) }.flatMap { $0.isEmpty ? nil : $0 },
-                source: "manual"
+                source: "manual",
+                minutes: minutes.map { min(ReadingTimer.maxMinutes, max(1, $0)) }
             ))
             .execute()
         UsageStats.progressLogged(format: format, mode: mode, via: via, finished: percent >= 100)

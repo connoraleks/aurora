@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, WEEK_DAYS_MAX, WEEK_DAYS_MIN } from "@/domain/rings";
+import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_MINUTES_MAX, DAILY_MINUTES_MIN, WEEK_DAYS_MAX, WEEK_DAYS_MIN } from "@/domain/rings";
 import { GOAL_LIMITS, type GoalUnit } from "@/domain/stats";
 import { fixError } from "@/domain/streak-fix";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -62,6 +62,11 @@ export async function setGoalAction(_prev: GoalState, form: FormData): Promise<G
   return { ok: true };
 }
 
+/** PostgREST's "no such column" (the migration that adds it isn't deployed yet). */
+function isMissingColumn(error: { code?: string }) {
+  return error.code === "PGRST204" || error.code === "42703";
+}
+
 /** PostgREST's "no such function" (the migration that adds it isn't deployed yet). */
 function isMissingFunction(error: { code?: string }) {
   return error.code === "PGRST202" || error.code === "42883";
@@ -72,27 +77,51 @@ const dailyGoalSchema = z.coerce
   .int("Use a whole number of pages.")
   .min(DAILY_GOAL_MIN, "Aim for at least a page a day.")
   .max(DAILY_GOAL_MAX, `Keep it under ${DAILY_GOAL_MAX} pages a day.`);
+const dailyMinutesSchema = z.coerce
+  .number()
+  .int("Use a whole number of minutes.")
+  .min(DAILY_MINUTES_MIN, "Aim for at least a minute a day.")
+  .max(DAILY_MINUTES_MAX, "A day only has 1,440 minutes.");
 const weekDaysSchema = z.coerce
   .number()
   .int("Pick a number of days from 1 to 7.")
   .min(WEEK_DAYS_MIN, "Pick a number of days from 1 to 7.")
   .max(WEEK_DAYS_MAX, "Pick a number of days from 1 to 7.");
 
-/** Change what the rings fill toward: pages a day, and (when sent) reading days a week. */
+/**
+ * Change what the rings fill toward: pages a day (or, when sent, minutes a day and which of the
+ * two the Today ring counts), and (when sent) reading days a week.
+ */
 export async function setDailyGoalAction(_prev: GoalState, form: FormData): Promise<GoalState> {
   const viewer = await getViewer();
   if (!viewer) return { error: "Sign in again to change your daily goal." };
+  const unit = form.get("unit") === "minutes" ? "minutes" : form.get("unit") === "pages" ? "pages" : null;
   const parsed = dailyGoalSchema.safeParse(form.get("pages"));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a number of pages." };
+  if (!parsed.success && unit !== "minutes") return { error: parsed.error.issues[0]?.message ?? "Enter a number of pages." };
+  const minutes = form.get("minutes") === null ? null : dailyMinutesSchema.safeParse(form.get("minutes"));
+  if (minutes && !minutes.success && unit === "minutes") return { error: minutes.error.issues[0]?.message ?? "Enter a number of minutes." };
   const days = form.get("days") === null ? null : weekDaysSchema.safeParse(form.get("days"));
   if (days && !days.success) return { error: days.error.issues[0]?.message ?? "Pick a number of days from 1 to 7." };
 
   const supabase = await createClient();
-  const save = (values: Record<string, number>) =>
+  const save = (values: Record<string, number | string>) =>
     supabase.from("user_settings").upsert({ user_id: viewer.id, ...values }, { onConflict: "user_id" });
-  let { error } = await save({ daily_goal_pages: parsed.data, ...(days ? { week_days_goal: days.data } : {}) });
+  const values: Record<string, number | string> = {
+    ...(parsed.success ? { daily_goal_pages: parsed.data } : {}),
+    ...(days ? { week_days_goal: days.data } : {}),
+    ...(unit ? { daily_goal_unit: unit } : {}),
+    ...(unit && minutes?.success ? { daily_goal_minutes: minutes.data } : {}),
+  };
+  let { error } = await save(values);
+  if (error && unit && isMissingColumn(error)) {
+    // Before the timer migration is deployed there is no minutes goal.
+    if (unit === "minutes") return { error: "Minutes goals aren't ready yet. Try again in a few minutes." };
+    delete values.daily_goal_unit;
+    delete values.daily_goal_minutes;
+    ({ error } = await save(values));
+  }
   // Before the own-goals migration is deployed there is no week column: save the pages alone.
-  if (error && days && (error.code === "PGRST204" || error.code === "42703")) ({ error } = await save({ daily_goal_pages: parsed.data }));
+  if (error && days && parsed.success && isMissingColumn(error)) ({ error } = await save({ daily_goal_pages: parsed.data }));
   if (error) return { error: "Couldn't save your daily goal. Try again." };
 
   revalidatePath("/home");

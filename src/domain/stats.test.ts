@@ -22,6 +22,8 @@ import {
   GOAL_UNITS,
   formatHours,
   heatmap,
+  readOnDay,
+  shortAmount,
   streaks,
   totalsBetween,
   weekday,
@@ -75,8 +77,8 @@ describe("dailyActivity", () => {
       copies,
       "UTC",
     );
-    expect(days.get("2027-01-01")).toEqual({ date: "2027-01-01", pages: 40, seconds: 0, listenedPages: 0, percent: 10 });
-    expect(days.get("2027-01-02")).toEqual({ date: "2027-01-02", pages: 60, seconds: 18_000, listenedPages: 150, percent: 65 });
+    expect(days.get("2027-01-01")).toEqual({ date: "2027-01-01", pages: 40, seconds: 0, listenedPages: 0, percent: 10, minutes: 0 });
+    expect(days.get("2027-01-02")).toEqual({ date: "2027-01-02", pages: 60, seconds: 18_000, listenedPages: 150, percent: 65, minutes: 300 });
   });
 
   it("sorts events and ignores corrections and imports", () => {
@@ -106,7 +108,7 @@ describe("dailyActivity", () => {
       copies,
       "UTC",
     );
-    expect(days.get("2027-01-05")).toEqual({ date: "2027-01-05", pages: 0, seconds: 7_200, listenedPages: 60, percent: 20 });
+    expect(days.get("2027-01-05")).toEqual({ date: "2027-01-05", pages: 0, seconds: 7_200, listenedPages: 60, percent: 20, minutes: 120 });
   });
 
   it("counts listening as the share of the book heard times its page count", () => {
@@ -123,8 +125,41 @@ describe("dailyActivity", () => {
       "UTC",
     );
     // Hearing 10% of a 400-page book counts the same as reading 10% of it.
-    expect(days.get("2027-01-01")).toEqual({ date: "2027-01-01", pages: 40, seconds: 0, listenedPages: 40, percent: 20 });
+    expect(days.get("2027-01-01")).toEqual({ date: "2027-01-01", pages: 40, seconds: 0, listenedPages: 40, percent: 20, minutes: 0 });
     expect(dayEffort(days.get("2027-01-01"))).toBe(80);
+  });
+
+  it("counts a log's own minutes as time read, over the audiobook time it moved", () => {
+    const days = dailyActivity(
+      [
+        ev("paper", 10, "2027-01-01T10:00:00Z", { minutes: 25 }),
+        ev("paper", 20, "2027-01-01T20:00:00Z"), // no timer: pages only
+        ev("audio", 10, "2027-01-01T21:00:00Z", { format: "audiobook" }), // 3,600 s heard
+        ev("audio", 20, "2027-01-01T22:00:00Z", { format: "audiobook", minutes: 40 }), // timed at speed
+      ],
+      copies,
+      "UTC",
+    );
+    expect(days.get("2027-01-01")).toMatchObject({ pages: 80, seconds: 7_200, minutes: 25 + 60 + 40 });
+  });
+
+  it("counts a timed sitting that didn't move the place as a reading day with only its time", () => {
+    const days = dailyActivity(
+      [
+        ev("paper", 50, "2027-01-01T10:00:00Z"),
+        ev("paper", 40, "2027-01-02T10:00:00Z", { minutes: 30 }), // a re-read, behind the furthest point
+        ev("audio", 100, "2027-01-03T10:00:00Z", { format: "audiobook", minutes: 15 }), // first log is the finish
+        ev("paper", 60, "2027-01-04T10:00:00Z", { minutes: 20, source: "goodreads" }), // imports never count
+      ],
+      copies,
+      "UTC",
+    );
+    expect(days.get("2027-01-02")).toEqual({ date: "2027-01-02", pages: 0, seconds: 0, listenedPages: 0, percent: 0, minutes: 30 });
+    expect(days.get("2027-01-03")?.minutes).toBe(15);
+    expect(days.has("2027-01-04")).toBe(false);
+    expect(dayEffort(days.get("2027-01-02"))).toBe(0);
+    expect(readOnDay(days.get("2027-01-02"))).toBe(true);
+    expect(shortAmount(days.get("2027-01-02")!)).toBe("30m");
   });
 
   it("still counts percent when the copy's size is unknown", () => {

@@ -64,13 +64,16 @@ struct WidgetSnapshot: Codable, Equatable {
         var audioEnd: Int? = nil
     }
 
-    /// One of the three daily rings ("today" in pages, "week" in days, "streak" in days).
+    /// One of the three daily rings ("today" in pages or minutes, "week" in days, "streak" in days).
     struct Ring: Codable, Equatable {
         let key: String
         let label: String
         var value: Int
         let target: Int
         let caption: String
+        /// The Today ring's unit: "minutes" when it counts time read, else pages.
+        var unit: String? = nil
+        var countsMinutes: Bool { unit == "minutes" }
 
         var fraction: Double { target > 0 ? min(1, max(0, Double(value) / Double(target))) : 0 }
         var closed: Bool { value >= target }
