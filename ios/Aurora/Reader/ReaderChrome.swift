@@ -326,6 +326,8 @@ struct ReaderContentsSheet: View {
     /// A highlight being saved as a quote, or a saved quote being changed.
     @State private var quoteDraft: QuoteDraft?
     @State private var quoteCard: QuoteCard.Request?
+    /// A highlight whose note is being written.
+    @State private var noteTarget: Annotation?
 
     var body: some View {
         NavigationStack {
@@ -358,6 +360,11 @@ struct ReaderContentsSheet: View {
             .sheet(item: $quoteCard) { request in
                 if let api = model.quoteAPI {
                     QuoteCardSheet(api: api, request: request)
+                }
+            }
+            .sheet(item: $noteTarget) { mark in
+                MarkNoteSheet(excerpt: mark.excerpt, colour: mark.colour.flatMap(HighlightColour.init) ?? .yellow, note: mark.note) { note in
+                    model.saveNote(note, for: mark.id)
                 }
             }
         }
@@ -460,8 +467,8 @@ struct ReaderContentsSheet: View {
 }
 
 extension ReaderContentsSheet {
-    /// Highlights (kept on this device) with the reader's saved quotes from this book above
-    /// them (kept on their account, and shown on the book's page and their profile).
+    /// Highlights (the reader's own, kept with their account and seen only by them) with their
+    /// saved quotes from this book above them (shown on the book's page and their profile).
     @ViewBuilder
     var highlights: some View {
         let marks = model.highlights
@@ -534,6 +541,11 @@ extension ReaderContentsSheet {
             }
             .contextMenu {
                 Button {
+                    noteTarget = mark
+                } label: {
+                    Label(mark.note?.isEmpty == false ? "Edit note" : "Add a note", systemImage: "note.text")
+                }
+                Button {
                     UIPasteboard.general.string = mark.excerpt
                 } label: {
                     Label("Copy", systemImage: "doc.on.doc")
@@ -548,6 +560,15 @@ extension ReaderContentsSheet {
                 ShareLink(item: model.quote(mark)) {
                     Label("Share quote", systemImage: "square.and.arrow.up")
                 }
+            }
+            // The note is also one swipe away, for readers who never press and hold.
+            .swipeActions(edge: .leading) {
+                Button {
+                    noteTarget = mark
+                } label: {
+                    Label("Note", systemImage: "note.text")
+                }
+                .tint(Theme.accent)
             }
         }
         .onDelete { offsets in
@@ -641,6 +662,11 @@ struct ReaderQuoteSheets: ViewModifier {
                     QuoteCardSheet(api: api, request: withCover(request))
                 }
             }
+            .sheet(item: $model.noteTarget) { mark in
+                MarkNoteSheet(excerpt: mark.excerpt, colour: mark.colour.flatMap(HighlightColour.init) ?? .yellow, note: mark.note) { note in
+                    model.saveNote(note, for: mark.id)
+                }
+            }
             .alert(
                 "Quotes need your library",
                 isPresented: Binding(get: { model.quoteNotice != nil }, set: { if !$0 { model.quoteNotice = nil } })
@@ -681,6 +707,13 @@ struct HighlightRow: View {
                     .foregroundStyle(.primary)
                     .lineLimit(5)
                     .multilineTextAlignment(.leading)
+                if let note = mark.note, !note.isEmpty {
+                    Text(note)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                }
                 HStack {
                     Text(mark.chapterTitle ?? "Highlight")
                         .lineLimit(1)
@@ -693,7 +726,10 @@ struct HighlightRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(colour.label) highlight: \(mark.excerpt)")
+        .accessibilityLabel(
+            mark.note.flatMap { $0.isEmpty ? nil : $0 }.map { "\(colour.label) highlight: \(mark.excerpt). Your note: \($0)" }
+                ?? "\(colour.label) highlight: \(mark.excerpt)"
+        )
     }
 }
 

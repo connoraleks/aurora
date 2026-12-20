@@ -6,6 +6,7 @@ import { OpenWhenLinked } from "./open-when-linked";
 /** Line icons for the rows, drawn on a 24 px grid. */
 export const MORE_ICON = {
   quotes: "M6 16c2-1 3-2.5 3-5H6V7h5v4c0 3.5-1.5 5.5-4 6.5zM14 16c2-1 3-2.5 3-5h-3V7h5v4c0 3.5-1.5 5.5-4 6.5z",
+  highlights: "M5 20h14M14 4l4 4-8.5 8.5h-4v-4z",
   friends: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19c.5-3 2.7-4.5 5.5-4.5s5 1.5 5.5 4.5M16 11a2.5 2.5 0 1 0 0-5M17 14.7c2 .4 3.2 1.8 3.5 4.3",
   shelves: "M4 19h16M6 19V6h3v13M10.5 19V8h3v11M15 19l-1-11 3-.3 1 11.3",
   tags: "M3.5 12V4.5h7.5l9.5 9.5-7.5 7.5zM7.75 8.75h.01",
@@ -34,7 +35,7 @@ export function FoldArrow({ className }: { className?: string }) {
 }
 
 /**
- * "More": everything about your copy that you reach for once in a while (quotes, friends, shelves,
+ * "More": everything about your copy that you reach for once in a while (quotes, your highlights, friends, shelves,
  * tags, chapters, the spoiler shield, where to get it, your reading log), one row each, so the page
  * stays short. Same as BookMoreCard in the iPhone app.
  */

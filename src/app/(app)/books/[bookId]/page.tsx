@@ -70,7 +70,7 @@ import { StartTimerButton } from "./start-timer";
 import { getMyReadingTimer } from "@/lib/reading-timer";
 import { timerElapsedSeconds, timerMinutes } from "@/domain/reading-timer";
 import { MORE_ICON, MoreControlRow, MoreList, MoreRow, MoreRowLoading } from "./more-list";
-import { AboutCard, HeroGenres, HeroPeople, HeroRating, PeopleCard, QuotesRow, ReadingLogRow, Section, type ClubContext } from "./sections";
+import { AboutCard, HeroGenres, HeroPeople, HeroRating, HighlightsRow, PeopleCard, QuotesRow, ReadingLogRow, Section, type ClubContext } from "./sections";
 import { LogPanel, ReviewPanel } from "./state-panels";
 import { TagsEditor } from "./tags-row";
 
@@ -360,6 +360,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                 filterProfanity={filterProfanity}
               />
             </Suspense>
+
+            {me && (
+              <Suspense fallback={null}>
+                <HighlightsRow book={{ id: book.id, title: book.title, authors: book.authors }} />
+              </Suspense>
+            )}
 
             {me && (
               <Suspense fallback={<MoreRowLoading icon={MORE_ICON.friends} label="Friends" />}>

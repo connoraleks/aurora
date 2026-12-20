@@ -28,6 +28,9 @@ import type { BookReview, ProgressEventRow } from "@/lib/data";
 import { AddQuote, QuoteItem, type QuoteBook } from "@/components/quotes";
 import { COVERED_ON_BOOK, lockedQuotesMessage, splitQuotes } from "@/domain/quotes";
 import { getBookQuotes } from "@/lib/quotes";
+import { MarkItem } from "@/components/marks";
+import { marksSummary } from "@/domain/marks";
+import { getBookMarks } from "@/lib/marks";
 import { deleteProgressEventAction } from "../actions";
 import { ReadersFold } from "@/components/what-readers-say";
 import { Suspense } from "react";
@@ -497,6 +500,30 @@ export async function QuotesRow({ book, filterProfanity }: { book: QuoteBook; fi
           {locked && <p className="text-sm text-ink-muted">{locked}</p>}
         </>
       )}
+    </MoreRow>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Your highlights
+// ---------------------------------------------------------------------------
+
+/**
+ * Your highlights from the iPhone reader, behind one row, in book order with their notes.
+ * Only you see them. The row is left out until you have one, so a book you read on paper
+ * doesn't carry an empty row. Same as BookHighlightsRow in the iPhone app.
+ */
+export async function HighlightsRow({ book }: { book: { id: string; title: string; authors: string[] } }) {
+  const marks = await getBookMarks(book.id);
+  if (marks.length === 0) return null;
+  return (
+    <MoreRow id="highlights" icon={MORE_ICON.highlights} label="Your highlights" value={marksSummary(marks)}>
+      <p className="text-sm text-ink-muted">From the iPhone reader. Only you see these.</p>
+      <ul className="flex flex-col gap-5">
+        {marks.map((mark) => (
+          <MarkItem key={mark.id} mark={mark} book={book} />
+        ))}
+      </ul>
     </MoreRow>
   );
 }

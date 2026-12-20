@@ -5,7 +5,7 @@ import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/domain/site";
 
 export const metadata: Metadata = { title: "Privacy" };
 
-const updated = "December 15, 2026";
+const updated = "December 19, 2026";
 
 /** Plain-language privacy policy, linked from the landing page, the App Store and Google/Apple sign-in setup. */
 export default function PrivacyPage() {
@@ -36,6 +36,12 @@ export default function PrivacyPage() {
             chose, never the book itself.
           </li>
           <li>
+            Highlights, notes, bookmarks and saved words you make in the iPhone reader, so they follow you to another
+            device and show on the book&rsquo;s page. Each holds a place in the book and, for a highlight or a saved
+            word, the short passage you marked, never the book itself. Only you can see them. You can turn this off
+            in the app&rsquo;s Settings; the ones you make after that stay on that iPhone.
+          </li>
+          <li>
             Your page: your status line, the look you pick for it, your Top 8 and theme book, and guestbook notes
             (the ones friends leave on your page and the ones you leave on theirs).
           </li>
@@ -58,8 +64,7 @@ export default function PrivacyPage() {
 
       <Section title="What we don't keep">
         Book files stay on your device. Ebooks and comics you open in the iPhone app are never uploaded, and we never
-        share book files between people. Highlights and notes you make in the reader stay on your device, unless you choose to save a
-        passage as a quote. Story
+        share book files between people. Story
         recaps and questions about a book run on your iPhone with Apple Intelligence; the book&rsquo;s text is not
         sent to us or to anyone else. Screenshots you use to log audiobook progress are read on your device and are
         not uploaded. (On the website, the tool that reads them is downloaded once from a public code host; your

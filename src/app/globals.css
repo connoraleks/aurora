@@ -44,6 +44,13 @@
   --danger-soft: rgb(242 139 125 / 0.14);
 
   --aurora-start: #e8a44a;
+  /* The reader's five highlight colors (HighlightColour.swatch in the iPhone app), for the bar
+     beside a highlight on a book page. Decoration only, the same in both themes. */
+  --mark-yellow: #f2c230;
+  --mark-green: #5cbf6a;
+  --mark-blue: #4e9bea;
+  --mark-pink: #f06c9b;
+  --mark-purple: #9b7ad8;
   /* The same accent and primary again, for a friend's page that keeps the app's look inside
      your themed app (see "Profile themes" below). Keep in step with the values above. */
   --base-accent: #f0b768;
@@ -268,6 +275,11 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-focus: var(--focus);
+  --color-mark-yellow: var(--mark-yellow);
+  --color-mark-green: var(--mark-green);
+  --color-mark-blue: var(--mark-blue);
+  --color-mark-pink: var(--mark-pink);
+  --color-mark-purple: var(--mark-purple);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;

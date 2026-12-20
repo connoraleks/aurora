@@ -41,9 +41,29 @@ export type WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-20c",
+    // Highlights kept with your account.
+    liveAt: "2026-12-20T01:45:00Z",
+    items: [
+      {
+        title: "Highlights that follow you",
+        how: "Highlights, notes, bookmarks and saved words from the reader are now kept with your account, so they're on every iPhone and iPad you sign in to. Only you see them. You can turn this off in Settings, under Reading.",
+        icon: "sparkles",
+        action: { label: "Open Library", to: "library" },
+        platforms: ["ios"],
+      },
+      {
+        title: "Your highlights on the book's page",
+        how: "Open a book you've highlighted and look under More for Your highlights. Add a note, copy a passage or remove one.",
+        icon: "book",
+        action: { label: "Open Library", to: "library" },
+      },
+    ],
+  },
+  {
     id: "2026-12-20b",
-    // The reading timer: bump liveAt to the time this merges.
-    liveAt: "2026-12-20T12:00:00Z",
+    // The reading timer: when its pull request (374) merged.
+    liveAt: "2026-12-20T01:36:40Z",
     items: [
       {
         title: "Time your reading",
@@ -61,8 +81,8 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   },
   {
     id: "2026-12-20a",
-    // Buddy reads with dates and weeks: move to the merge time of its PR.
-    liveAt: "2026-12-20T12:00:00Z",
+    // Buddy reads with dates and weeks: when its pull request (373) merged.
+    liveAt: "2026-12-20T00:58:33Z",
     items: [
       {
         title: "Buddy reads with a schedule",

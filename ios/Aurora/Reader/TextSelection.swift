@@ -77,6 +77,8 @@ enum SelectionAction: Equatable {
     case resize(UUID, SelectedText)
     case recolour(UUID, HighlightColour)
     case removeHighlight(UUID)
+    /// Write or change the reader's own note on a highlight.
+    case note(UUID)
     /// Keep the passage as a saved quote (synced, shown on the book's page and the profile).
     case saveQuote(SelectedText)
     /// Share the passage as a picture (the share card), without saving it.

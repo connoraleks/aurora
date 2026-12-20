@@ -872,6 +872,7 @@ struct BookDetailView: View {
                     coverUrl: book.coverUrl, clubs: model.clubs
                 )
                 .id("quotes")
+                BookHighlightsRow(api: api, bookId: book.id, title: book.title, authors: book.authors)
                 BookFriendsRow(api: api, bookId: book.id, title: book.title, filterProfanity: model.filterProfanity)
             }
         }
@@ -880,6 +881,8 @@ struct BookDetailView: View {
     private func moreCard(_ entry: ShelfEntry) -> some View {
         BookMoreCard {
             quotesRow(entry)
+            // Highlights made in the reader show when it closes (the shelf reloads then).
+            BookHighlightsRow(api: api, bookId: entry.bookId, title: entry.book.title, authors: entry.book.authors, version: shelf.version)
             BookFriendsRow(
                 api: api, bookId: entry.bookId, title: entry.book.title,
                 startPercent: entry.status == "finished" ? 100 : (entry.status == "reading" || entry.progressPercent > 0 ? entry.progressPercent : nil),
