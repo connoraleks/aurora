@@ -43,7 +43,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
   {
     id: "2026-12-20c",
     // Highlights kept with your account.
-    liveAt: "2026-12-20T01:05:00Z",
+    liveAt: "2026-12-20T01:45:00Z",
     items: [
       {
         title: "Highlights that follow you",
@@ -61,9 +61,28 @@ export const WHATS_NEW: WhatsNewRelease[] = [
     ],
   },
   {
+    id: "2026-12-20b",
+    // The reading timer: when its pull request (374) merged.
+    liveAt: "2026-12-20T01:36:40Z",
+    items: [
+      {
+        title: "Time your reading",
+        how: "Open a book you're reading and tap Start timer, wherever you read: paper, Kindle or Audible. Stop and log fills in the minutes, and your daily ring can count minutes instead of pages.",
+        icon: "bolt",
+        action: { label: "Open Library", to: "library" },
+      },
+      {
+        title: "Your timer on the Lock Screen",
+        how: "While the timer runs, it shows on your Lock Screen and in the Dynamic Island, where you can pause it without opening the app.",
+        icon: "bolt",
+        platforms: ["ios"],
+      },
+    ],
+  },
+  {
     id: "2026-12-20a",
-    // Buddy reads with dates and weeks: move to the merge time of its PR.
-    liveAt: "2026-12-20T12:00:00Z",
+    // Buddy reads with dates and weeks: when its pull request (373) merged.
+    liveAt: "2026-12-20T00:58:33Z",
     items: [
       {
         title: "Buddy reads with a schedule",

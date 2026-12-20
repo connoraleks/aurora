@@ -576,12 +576,13 @@ private struct MiniPlayerInset: ViewModifier {
     @State private var keyboardShowing = false
     @State private var barHeight: CGFloat = 0
     private var player = AudiobookPlayer.shared
+    private var timer = ReadingTimerStore.shared
 
     init(api: AuroraAPI) {
         self.api = api
     }
 
-    private var showsBar: Bool { player.book != nil && !keyboardShowing }
+    private var showsBar: Bool { (player.book != nil || timer.timer != nil) && !keyboardShowing }
 
     func body(content: Content) -> some View {
         content
@@ -590,18 +591,25 @@ private struct MiniPlayerInset: ViewModifier {
             .contentMargins(.bottom, showsBar ? barHeight : nil, for: .scrollContent)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Not over the keyboard: a bar there crowds what's being typed.
-                if let book = player.book, !keyboardShowing {
-                    MiniPlayerBar(cover: library.coverImage(for: book)) { showsPlayer = true }
-                        // Centered when flat; in one pane, not across the crease, when the Duo is
-                        // half open like a book.
-                        .readableColumn(560)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 6)
-                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                if showsBar {
+                    VStack(spacing: 8) {
+                        // The reading timer, over the audiobook when both are going.
+                        if timer.timer != nil { ReadingTimerBar() }
+                        if let book = player.book {
+                            MiniPlayerBar(cover: library.coverImage(for: book)) { showsPlayer = true }
+                        }
+                    }
+                    // Centered when flat; in one pane, not across the crease, when the Duo is
+                    // half open like a book.
+                    .readableColumn(560)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: player.bookId)
+            .animation(.easeInOut(duration: 0.2), value: timer.timer?.userBookId)
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShowing = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShowing = false }
             // A sheet on iPhone. On iPad a sheet is a phone-sized card in the middle of the

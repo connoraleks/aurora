@@ -256,9 +256,9 @@ struct AuroraAPI {
 
     /// Finished just now: logs 100%, so the last stretch counts as reading done today
     /// (a book never logged before counts no reading time; see `dailyActivity` on the web).
-    func finishToday(_ entry: ShelfEntry, via: UsageStats.ProgressVia) async throws {
+    func finishToday(_ entry: ShelfEntry, via: UsageStats.ProgressVia, minutes: Int? = nil) async throws {
         let format = entry.format ?? "physical"
-        try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: format, source: "manual")
+        try await logProgress(shelfEntryId: entry.id, percent: 100, chapter: nil, format: format, source: "manual", minutes: minutes)
         UsageStats.progressLogged(format: format, mode: .finished, via: via, finished: true)
         // The reader's finish moment: a stamp, confetti or nothing (`entry` is the copy as it was).
         await FinishMoment.shared.bookFinished(entry)
@@ -341,7 +341,7 @@ struct AuroraAPI {
 
     /// Appends a progress event. The database moves the shelf position (and so the
     /// reader's spoiler gate) to match.
-    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, positionSeconds: Int? = nil, format: String = "ebook", source: String = "in_app") async throws {
+    func logProgress(shelfEntryId: UUID, percent: Double, chapter: String?, page: Int? = nil, positionSeconds: Int? = nil, format: String = "ebook", source: String = "in_app", minutes: Int? = nil) async throws {
         struct Event: Encodable {
             let user_book_id: UUID
             let format: String
@@ -350,11 +350,13 @@ struct AuroraAPI {
             let position_seconds: Int?
             let chapter_label: String?
             let source: String
+            /// Time read (the reading timer); left out when nil, so it saves before that column exists.
+            let minutes: Int?
         }
         let label = chapter.map { String($0.prefix(200)) }
         try await client
             .from("progress_events")
-            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, position_seconds: positionSeconds, chapter_label: label, source: source))
+            .insert(Event(user_book_id: shelfEntryId, format: format, percent: percent, page: page, position_seconds: positionSeconds, chapter_label: label, source: source, minutes: minutes))
             .execute()
         // No usage signal here: the reader saves its place on its own, and only what the
         // reader logged by hand counts (finishToday, logManualProgress).

@@ -15,5 +15,6 @@ struct AuroraWidgetsBundle: WidgetBundle {
         AuroraSkyWidget()
         ReadingGoalWidget()
         ReadingStreakWidget()
+        ReadingTimerLiveActivity()
     }
 }

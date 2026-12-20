@@ -147,6 +147,10 @@ struct ReadingStats: Codable {
     /// Today, this week and streak rings (older servers send none).
     let rings: [DailyRing]?
     let dailyGoal: Int?
+    /// What the Today ring counts: "pages" or "minutes" (older servers send neither: pages).
+    var dailyGoalUnit: String?
+    /// Minutes a day when the Today ring counts time read.
+    var dailyGoalMinutes: Int?
     /// Reading days a week that close the week ring (older servers send none: five).
     var weekDaysGoal: Int?
     /// The past week, read, fixed or missed, and how many fixes are left (older servers send none).

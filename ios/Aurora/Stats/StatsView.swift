@@ -74,7 +74,7 @@ struct StatsView: View {
         Text(StatsCopy.streak(stats.streaks, lastSevenDays: stats.lastSevenDays)).font(.subheadline).foregroundStyle(Theme.inkMuted)
 
         if let rings = stats.rings, !rings.isEmpty {
-            DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20, weekDaysGoal: stats.weekDaysGoal) { await shelf.refreshEverything() }
+            DailyRingsPanel(api: api, rings: rings, dailyGoal: stats.dailyGoal ?? 20, dailyGoalUnit: stats.dailyGoalUnit, dailyGoalMinutes: stats.dailyGoalMinutes, weekDaysGoal: stats.weekDaysGoal) { await shelf.refreshEverything() }
         }
 
         NavigationLink {

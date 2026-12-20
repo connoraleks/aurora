@@ -83,7 +83,7 @@ export default async function StatsPage() {
           </CardHeader>
           <CardBody className="flex flex-col gap-4">
             <DailyRings rings={stats.rings} />
-            <DailyGoalForm current={stats.dailyGoal} weekDays={stats.weekDaysGoal} />
+            <DailyGoalForm current={stats.dailyGoal} weekDays={stats.weekDaysGoal} unit={stats.dailyGoalUnit} minutes={stats.dailyGoalMinutes} />
           </CardBody>
         </Card>
 

@@ -98,9 +98,10 @@ enum AudibleShare {
         if moved > 0 {
             // Listening counts as the share of the book heard times its page count.
             let listened = before.pages(forPercent: moved)
-            WidgetActions.markReadToday(&snapshot, effort: listened, now: now, calendar: calendar)
-            if let total = place.totalSeconds ?? before.totalSeconds, total > 0 {
-                let minutes = Int((moved / 100 * Double(total) / 60).rounded())
+            let total = place.totalSeconds ?? before.totalSeconds ?? 0
+            let minutes = total > 0 ? Int((moved / 100 * Double(total) / 60).rounded()) : 0
+            WidgetActions.markReadToday(&snapshot, effort: listened, minutes: minutes, now: now, calendar: calendar)
+            if total > 0 {
                 WidgetActions.addToToday(&snapshot, step: .init(kind: .minutes, amount: minutes), listenedPages: listened, now: now)
             } else {
                 WidgetActions.addToToday(&snapshot, step: .init(kind: .percent, amount: 0), listenedPages: listened, now: now)
