@@ -82,13 +82,13 @@ enum ShowcaseDriver {
         // "Your highlights" open (the reader's marks kept on the account).
         // The row opens downward, so a short scroll keeps its heading on screen.
         case "book-highlights":
-            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Your highlights…"), .wait(1), .scroll(220, 0.5)]
+            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Your highlights…"), .wait(1), .scroll(100, 0.5)]
         // One highlight's menu, and the note sheet it opens.
         case "book-highlight-menu":
-            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Your highlights…"), .wait(1), .scroll(220, 0.5), .wait(0.8),
+            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Your highlights…"), .wait(1), .scroll(100, 0.5), .wait(0.8),
                     .tap("Highlight options"), .wait(1)]
         case "book-highlight-note":
-            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Your highlights…"), .wait(1), .scroll(220, 0.5), .wait(0.8),
+            return [.wait(2.5), .scroll(4000, 0.8), .wait(0.8), .tap("Your highlights…"), .wait(1), .scroll(100, 0.5), .wait(0.8),
                     .tap("Highlight options"), .wait(1), .tapFirst(["Add a note", "Edit note"]), .wait(1.5)]
         // The summary card with its ratings line open, and everyone with the book listed.
         case "book-readers":
