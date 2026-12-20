@@ -96,7 +96,13 @@ export interface StreakCardData {
 }
 
 /** The streak picture's numbers from the reader's days. Null when there's no streak to share. */
-export function streakCardData(days: ReadonlyMap<string, DayActivity>, streak: Streaks, today: string): StreakCardData | null {
+export function streakCardData(
+  days: ReadonlyMap<string, DayActivity>,
+  streak: Streaks,
+  today: string,
+  /** Days marked as read after the fact: lit on the strip, no pages. */
+  fixed: ReadonlySet<string> = new Set(),
+): StreakCardData | null {
   if (streak.current < 1) return null;
   const end = streak.atRisk ? addDays(today, -1) : today;
   let pages = 0;
@@ -104,7 +110,10 @@ export function streakCardData(days: ReadonlyMap<string, DayActivity>, streak: S
     const day = days.get(addDays(end, -i));
     if (day) pages += day.pages + day.listenedPages;
   }
-  const strip = Array.from({ length: STREAK_STRIP_DAYS }, (_, i) => days.has(addDays(today, i - STREAK_STRIP_DAYS + 1)));
+  const strip = Array.from({ length: STREAK_STRIP_DAYS }, (_, i) => {
+    const date = addDays(today, i - STREAK_STRIP_DAYS + 1);
+    return days.has(date) || fixed.has(date);
+  });
   return { current: streak.current, longest: Math.max(streak.longest, streak.current), strip, pagesInStreak: Math.round(pages), atRisk: streak.atRisk };
 }
 
@@ -183,6 +192,8 @@ export interface YearCardData {
 
 export interface YearShelfRow {
   title: string;
+  /** A private book: counted, but its cover and title stay off every picture. */
+  hidden?: boolean;
   coverUrl: string | null;
   status: string;
   format: "physical" | "ebook" | "audiobook" | null;
@@ -216,7 +227,7 @@ export function yearCardData(rows: readonly YearShelfRow[], year: number): YearC
     if (!r.isIssue) byMonth[Number(r.finishedOn!.slice(5, 7)) - 1]++;
   }
   // Newest first, so the latest of equal ratings wins.
-  const rated = books.filter((r) => r.rating != null);
+  const rated = books.filter((r) => r.rating != null && !r.hidden);
   const best = rated.reduce<YearShelfRow | null>((top, r) => (!top || r.rating! > top.rating! ? r : top), null);
   const most = Math.max(...byMonth);
   const month = byMonth.indexOf(most);
@@ -226,7 +237,7 @@ export function yearCardData(rows: readonly YearShelfRow[], year: number): YearC
     issues: done.length - books.length,
     pages,
     seconds,
-    covers: books.map((r) => r.coverUrl).filter((u): u is string => !!u),
+    covers: books.flatMap((r) => (r.coverUrl && !r.hidden ? [r.coverUrl] : [])),
     topRated: best ? { title: best.title, rating: best.rating! } : null,
     // Only worth a line when a month had a few and stood above the rest.
     busiestMonth: most >= 2 && byMonth.filter((n) => n === most).length === 1 ? { month, books: most } : null,
@@ -379,6 +390,9 @@ export function shareCardFileName(kind: ShareCardKind, name: string | number = "
 }
 
 /** What a reader is told when there's nothing to draw yet. */
+/** Why a private book's picture isn't made. */
+export const SHARE_CARD_PRIVATE = "This book is private, so it stays off pictures. Make it shared on its page first.";
+
 export const SHARE_CARD_EMPTY: Record<ShareCardKind, string> = {
   finished: "Finish the book to share it as a picture.",
   streak: "Read today to start a streak you can share.",

@@ -527,3 +527,38 @@ private struct StackMember: Decodable {
     let stack_id: UUID
     let stack_position: Int?
 }
+
+/// Private books: a copy only its owner sees. Friends, clubs, feeds and share pictures leave
+/// it out; it still counts in the reader's own numbers.
+extension AuroraAPI {
+    /// Your copies you keep private. Fails before the private-books migration is live (callers
+    /// then treat every copy as shared).
+    func privateCopies() async throws -> Set<UUID> {
+        struct Row: Decodable { let id: UUID }
+        let rows: [Row] = try await client
+            .from("user_books")
+            .select("id")
+            .eq("user_id", value: try await currentUserId().uuidString)
+            .eq("private", value: true)
+            .execute()
+            .value
+        return Set(rows.map(\.id))
+    }
+
+    func setPrivate(entryId: UUID, on: Bool) async throws {
+        struct Flag: Encodable { let `private`: Bool }
+        try await client.from("user_books").update(Flag(private: on), returning: .minimal).eq("id", value: entryId.uuidString).execute()
+    }
+
+    /// Marks a missed day from the past week as read (YYYY-MM-DD), or takes a fixed one back.
+    /// Throws the server's reason (`StreakFix.errorText` words it).
+    func fixStreakDay(_ day: String, on: Bool) async throws {
+        if on {
+            struct Params: Encodable { let p_day: String; let p_tz: String }
+            try await client.rpc("fix_streak_day", params: Params(p_day: day, p_tz: TimeZone.current.identifier)).execute()
+        } else {
+            struct Params: Encodable { let p_day: String }
+            try await client.rpc("unfix_streak_day", params: Params(p_day: day)).execute()
+        }
+    }
+}

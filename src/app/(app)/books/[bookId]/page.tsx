@@ -54,8 +54,9 @@ import {
   type ShelfStatus,
 } from "@/lib/data";
 import { loadMyTags } from "@/lib/book-tags";
+import { loadPrivateBookIds } from "@/lib/private-books";
 import { loadMyFinishMoment } from "@/lib/finish-moment";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerTimeZone } from "@/lib/time-zone";
 import { toggleShelfBookAction } from "../../shelf/actions";
 import { removeFromShelfAction, setComicKindAction, setGenreAction, setSeriesAction, updateShelfAction } from "../actions";
@@ -106,7 +107,7 @@ async function FriendsCard({ bookId, viewerId, filterProfanity }: { bookId: stri
 export default async function BookPage({ params, searchParams }: PageProps<"/books/[bookId]">) {
   const { bookId } = await params;
   const { was, rate } = await searchParams;
-  const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment] = await Promise.all([
+  const [page, timeZone, me, settings, chapterData, collections, myTags, finishMoment, isPrivate] = await Promise.all([
     getBookPage(bookId),
     getViewerTimeZone(),
     getMyProfile(),
@@ -117,6 +118,8 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
     createClient().then(loadMyTags),
     // What plays when you finish a book (the stamp while the setting isn't deployed yet).
     loadMyFinishMoment(),
+    // Whether you keep this book to yourself (shared while the column isn't deployed yet).
+    privateCopy(bookId),
   ]);
   if (!page) notFound();
   const { book, shelf, events, clubReads, nextMeeting, reviews, series, comic, collects } = page;
@@ -203,6 +206,12 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
                 </p>
               )}
               {meta.length > 0 && <p className="text-sm text-ink-faint">{meta.join(" · ")}</p>}
+              {shelf && isPrivate && (
+                <p className="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
+                  <LockIcon />
+                  Private: only you see this book
+                </p>
+              )}
               {tagsHere.length > 0 && (
                 // Your own tags as small ribbons (only you see them); one opens the Library on its books.
                 <ul aria-label="Your tags" className="flex flex-wrap gap-1.5 pt-0.5">
@@ -243,6 +252,7 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
               lastEvent={events[0] ?? null}
               audioSeconds={audioSeconds}
               reviewOpen={rate != null}
+              isPrivate={isPrivate}
             >
               <ProgressLogger
                 shelf={shelf}
@@ -403,6 +413,27 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
 
             {shelf && (
               <MoreControlRow
+                icon={MORE_ICON.lock}
+                label="Private"
+                note={
+                  isPrivate
+                    ? "On. Only you see this book: friends, clubs, feeds and pictures don't. It still counts in your stats."
+                    : "Off. Friends and clubmates who can see your library see this book."
+                }
+              >
+                <form action={updateShelfAction}>
+                  <input type="hidden" name="shelfId" value={shelf.id} />
+                  <input type="hidden" name="bookId" value={book.id} />
+                  <input type="hidden" name="private" value={isPrivate ? "off" : "on"} />
+                  <Button type="submit" size="sm" variant="secondary" aria-pressed={isPrivate} className="shrink-0 whitespace-nowrap">
+                    {isPrivate ? "Turn off" : "Turn on"}
+                  </Button>
+                </form>
+              </MoreControlRow>
+            )}
+
+            {shelf && (
+              <MoreControlRow
                 icon={MORE_ICON.shield}
                 label="Spoiler shield"
                 note={shelf.spoiler_shield ? "On. Club discussion past your place stays hidden." : "Off. You see all club discussion, even what's ahead."}
@@ -442,6 +473,22 @@ export default async function BookPage({ params, searchParams }: PageProps<"/boo
  * Bigger art for the same cover when it's already known (or found quickly); otherwise the
  * lookup finishes after the page is sent, so the next visit has it.
  */
+/** Whether the reader keeps their copy of this book private. */
+async function privateCopy(bookId: string): Promise<boolean> {
+  const viewer = await getViewer();
+  if (!viewer) return false;
+  const supabase = await createClient();
+  return (await loadPrivateBookIds(supabase, viewer.id)).has(bookId);
+}
+
+function LockIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d={MORE_ICON.lock} />
+    </svg>
+  );
+}
+
 async function sharperArt(coverUrl: string | null) {
   const id = coverIdFromUrl(coverUrl);
   if (id === null) return null;
@@ -493,6 +540,7 @@ function StateCard({
   lastEvent,
   audioSeconds,
   reviewOpen,
+  isPrivate,
   children,
 }: {
   shelf: ShelfEntry;
@@ -505,6 +553,8 @@ function StateCard({
   lastEvent: BookPageData["events"][number] | null;
   audioSeconds: number | null;
   reviewOpen: boolean;
+  /** A private book stays off share pictures, so it offers none. */
+  isPrivate: boolean;
   /** The logging form. */
   children: React.ReactNode;
 }) {
@@ -585,7 +635,7 @@ function StateCard({
         </div>
       )}
 
-      {status === "finished" && (
+      {status === "finished" && !isPrivate && (
         <SharePictureButton
           request={{
             endpoint: "/api/v1/share-card",

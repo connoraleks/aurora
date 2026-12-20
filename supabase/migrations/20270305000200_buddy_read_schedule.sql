@@ -406,10 +406,11 @@ as $$
           'id', p.id, 'username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url,
           'status', m.status,
           'role', m.role,
-          -- Progress is shared between readers who have both joined, and with nobody else.
-          'percent', case when both_in then pos end,
-          'rated', both_in and pos >= 100 and rating is not null,
-          'rating', case when both_in and rating is not null and (m.user_id = auth.uid() or my_pos >= 100) then rating end
+          -- Progress is shared between readers who have both joined, and with nobody else. A
+          -- reader who made the book private shows no place or rating to the others.
+          'percent', case when both_in and not hid then pos end,
+          'rated', both_in and not hid and pos >= 100 and rating is not null,
+          'rating', case when both_in and not hid and rating is not null and (m.user_id = auth.uid() or my_pos >= 100) then rating end
         )
         order by (m.user_id = auth.uid()) desc, (m.status = 'joined') desc, p.display_name
       )
@@ -417,6 +418,7 @@ as $$
       join public.profiles p on p.id = m.user_id
       cross join lateral (
         select me.status = 'joined' and m.status = 'joined' as both_in,
+          m.user_id <> auth.uid() and app.keeps_private(m.user_id, br.book_id) as hid,
           coalesce(app.reader_position(m.user_id, br.book_id), 0) as pos,
           coalesce(app.reader_position(auth.uid(), br.book_id), 0) as my_pos,
           (select max(ub.rating)::int from public.user_books ub join public.books bb on bb.id = ub.book_id
@@ -437,8 +439,9 @@ $$;
 revoke execute on function app.buddy_read_json(uuid) from public, anon, authenticated;
 
 /**
- * Friends and clubmates who have this book. Same as before, except that while the caller is
- * in a running buddy read of it and hasn't finished, their buddies' ratings stay hidden.
+ * Friends and clubmates who have this book, never a private copy (as in the private books
+ * migration). While the caller is in a running buddy read of it and hasn't finished, their
+ * buddies' ratings stay hidden.
  */
 create or replace function public.book_people(p_book uuid)
 returns table (
@@ -468,6 +471,7 @@ as $$
     from public.user_books ub
     where auth.uid() is not null
       and ub.user_id <> auth.uid()
+      and not ub.private
       and ub.user_id in (select app.visible_readers())
       and (app.are_friends(auth.uid(), ub.user_id) or app.shares_club(auth.uid(), ub.user_id))
   ),
