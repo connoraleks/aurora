@@ -19,7 +19,8 @@ import {
 } from "@/domain/share-card";
 import { dayKey, streaks } from "@/domain/stats";
 import { loadClubLook } from "@/lib/club-look";
-import { loadDayMap } from "@/lib/stats";
+import { loadPrivateBookIds } from "@/lib/private-books";
+import { loadDayMap, loadFixedDays, streakDays } from "@/lib/stats";
 
 /**
  * What each reading-moment picture shows, read as the signed-in reader (RLS decides what they
@@ -52,6 +53,8 @@ export async function loadFinishedCard(supabase: SupabaseClient, userId: string,
   };
   const row = data as unknown as Row | null;
   if (!row || row.status !== "finished") return null;
+  // A private book is never on a picture.
+  if ((await loadPrivateBookIds(supabase, userId)).has(bookId)) return null;
   const isIssue = row.book.comic_kind === "issue";
 
   let bookOfYear: number | null = null;
@@ -85,9 +88,9 @@ export async function loadFinishedCard(supabase: SupabaseClient, userId: string,
 }
 
 export async function loadStreakCard(supabase: SupabaseClient, userId: string, timeZone: string, now = new Date()): Promise<StreakCardData | null> {
-  const days = await loadDayMap(supabase, userId, timeZone);
+  const [days, fixed] = await Promise.all([loadDayMap(supabase, userId, timeZone), loadFixedDays(supabase, userId)]);
   const today = dayKey(now, timeZone);
-  return streakCardData(days, streaks(days.keys(), today), today);
+  return streakCardData(days, streaks(streakDays(days, fixed), today), today, fixed);
 }
 
 export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: string, now = new Date()): Promise<ClubPickCardData | null> {
@@ -142,9 +145,10 @@ export async function loadClubPickCard(supabase: SupabaseClient, clubBookId: str
 
 /** Finished copies with a finish date in a range, newest first: what the year and month pictures count. */
 async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: string, to: string): Promise<YearShelfRow[]> {
+  const hidden = await loadPrivateBookIds(supabase, userId);
   const { data, error } = await supabase
     .from("user_books")
-    .select("status, format, total_pages, total_seconds, finished_on, rating, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)")
+    .select("book_id, status, format, total_pages, total_seconds, finished_on, rating, cover_url, book:books!inner(title, authors, cover_url, page_count, comic_kind)")
     .eq("user_id", userId)
     .eq("status", "finished")
     .gte("finished_on", from)
@@ -153,6 +157,7 @@ async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: 
     .limit(1000);
   if (error) throw error;
   type Row = {
+    book_id: string;
     status: string;
     format: Format;
     total_pages: number | null;
@@ -164,6 +169,7 @@ async function loadFinishedRows(supabase: SupabaseClient, userId: string, from: 
   };
   return ((data ?? []) as unknown as Row[]).map((r) => ({
     title: r.book.title,
+    hidden: hidden.has(r.book_id),
     coverUrl: r.cover_url ?? r.book.cover_url,
     status: r.status,
     format: r.format,
@@ -181,11 +187,12 @@ export async function loadYearCard(supabase: SupabaseClient, userId: string, yea
 
 /** One month for the monthly wrap: the books finished in it and what was logged on its days (in `timeZone`). */
 export async function loadMonthCard(supabase: SupabaseClient, userId: string, month: string, timeZone: string): Promise<MonthWrapData | null> {
-  const [rows, days] = await Promise.all([
+  const [rows, days, fixed] = await Promise.all([
     loadFinishedRows(supabase, userId, `${month}-01`, wrapMonthEnd(month)),
     loadDayMap(supabase, userId, timeZone),
+    loadFixedDays(supabase, userId),
   ]);
-  return monthWrapData(rows, days, month);
+  return monthWrapData(rows, days, month, fixed);
 }
 
 /**
@@ -194,12 +201,13 @@ export async function loadMonthCard(supabase: SupabaseClient, userId: string, mo
  */
 export async function loadMonthWraps(supabase: SupabaseClient, userId: string, timeZone: string, now = new Date()): Promise<MonthWrapSummary[]> {
   const months = wrapMonths(dayKey(now, timeZone));
-  const [rows, days] = await Promise.all([
+  const [rows, days, fixed] = await Promise.all([
     loadFinishedRows(supabase, userId, `${months[months.length - 1]}-01`, wrapMonthEnd(months[0])),
     loadDayMap(supabase, userId, timeZone),
+    loadFixedDays(supabase, userId),
   ]);
   return months.flatMap((month) => {
-    const data = monthWrapData(rows, days, month);
+    const data = monthWrapData(rows, days, month, fixed);
     return data ? [monthWrapSummary(data)] : [];
   });
 }
@@ -217,18 +225,20 @@ export async function loadPortraitCard(supabase: SupabaseClient, userId: string,
  * Top 8 are extras: either can be missing (or fail to load) and the card is still made.
  */
 export async function loadLibraryCard(supabase: SupabaseClient, userId: string, timeZone: string): Promise<LibraryCardData | null> {
-  const [profile, finished, top, portrait] = await Promise.all([
+  const [profile, finished, top, portrait, hidden] = await Promise.all([
     supabase.from("profiles").select("username, display_name, created_at").eq("id", userId).maybeSingle(),
     // The same count the Reading panel on their page shows.
     supabase.rpc("reader_summary", { p_user: userId, p_tz: timeZone }).maybeSingle<{ books_all_time: number | null }>(),
     supabase.from("top_books").select("position, book:books(id, title, cover_url)").eq("user_id", userId).order("position"),
     loadPortraitCard(supabase, userId, timeZone).catch(() => null),
+    loadPrivateBookIds(supabase, userId),
   ]);
   if (profile.error) throw profile.error;
   const me = profile.data as { username: string; display_name: string; created_at: string } | null;
   if (!me) return null;
   const books = ((top.data ?? []) as unknown as { book: { id: string; title: string; cover_url: string | null } | null }[])
-    .flatMap((row) => (row.book ? [row.book] : []))
+    // A private book stays off the picture, even from their own Top 8.
+    .flatMap((row) => (row.book && !hidden.has(row.book.id) ? [row.book] : []))
     .slice(0, LIBRARY_CARD_COVERS);
   // The art they chose for their own copy wins, as it does on their page.
   const own = new Map<string, string>();

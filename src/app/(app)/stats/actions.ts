@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, WEEK_DAYS_MAX, WEEK_DAYS_MIN } from "@/domain/rings";
 import { GOAL_LIMITS, type GoalUnit } from "@/domain/stats";
+import { fixError } from "@/domain/streak-fix";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerTimeZone } from "@/lib/time-zone";
 
 export interface GoalState {
   error?: string;
@@ -96,4 +98,25 @@ export async function setDailyGoalAction(_prev: GoalState, form: FormData): Prom
   revalidatePath("/home");
   revalidatePath("/stats");
   return { ok: true };
+}
+
+export interface FixState {
+  error?: string;
+}
+
+/** Mark a missed day from the past week as read (on), or take a fixed day back (off). */
+export async function fixStreakDayAction(_prev: FixState, form: FormData): Promise<FixState> {
+  const viewer = await getViewer();
+  if (!viewer) return { error: "Sign in again to fix a day." };
+  const parsed = z.object({ day: z.iso.date(), mode: z.enum(["on", "off"]) }).safeParse({ day: form.get("day"), mode: form.get("mode") });
+  if (!parsed.success) return { error: "Pick a day from the past week." };
+  const supabase = await createClient();
+  const { error } =
+    parsed.data.mode === "on"
+      ? await supabase.rpc("fix_streak_day", { p_day: parsed.data.day, p_tz: await getViewerTimeZone() })
+      : await supabase.rpc("unfix_streak_day", { p_day: parsed.data.day });
+  if (error) return { error: fixError(`${error.message} ${error.hint ?? ""}`) };
+  revalidatePath("/stats");
+  revalidatePath("/home");
+  return {};
 }
