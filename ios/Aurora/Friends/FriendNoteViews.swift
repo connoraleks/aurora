@@ -239,6 +239,9 @@ struct BuddyStandingsView: View {
                                 .contentShape(Rectangle())
                         }
                         .accessibilityLabel("More for \(member.displayName)")
+                    } else if read.isHost, setCohost != nil {
+                        // Keeps every row's percent and bar lined up with the rows that have a menu.
+                        Color.clear.frame(width: 44, height: 1).accessibilityHidden(true)
                     }
                 }
             }
@@ -548,23 +551,6 @@ struct BookFriendsRow: View {
         .sheet(item: $reporting) { note in
             ReportSheet(api: api, subject: .friendNote, subjectId: note.id, title: "Report note")
         }
-        .sheet(isPresented: $editingSchedule) {
-            if let read {
-                BuddyScheduleSheet(api: api, read: read) { await load() }
-            }
-        }
-        .confirmationDialog(
-            removing.map { $0.joined ? "Take \($0.displayName) out of this buddy read?" : "Cancel \($0.displayName)'s invitation?" } ?? "",
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible,
-            presenting: removing
-        ) { member in
-            Button(member.joined ? "Take out" : "Cancel invitation", role: .destructive) {
-                change { try await api.removeFromBuddyRead(id: id, userId: member.id) }
-            }
-        } message: { _ in
-            Text("They can't be invited back to this one.")
-        }
         .errorAlert($error)
     }
 
@@ -642,23 +628,6 @@ struct ForYouCard: View {
         }
         .sheet(item: $reporting) { note in
             ReportSheet(api: api, subject: .friendNote, subjectId: note.id, title: "Report note")
-        }
-        .sheet(isPresented: $editingSchedule) {
-            if let read {
-                BuddyScheduleSheet(api: api, read: read) { await load() }
-            }
-        }
-        .confirmationDialog(
-            removing.map { $0.joined ? "Take \($0.displayName) out of this buddy read?" : "Cancel \($0.displayName)'s invitation?" } ?? "",
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible,
-            presenting: removing
-        ) { member in
-            Button(member.joined ? "Take out" : "Cancel invitation", role: .destructive) {
-                change { try await api.removeFromBuddyRead(id: id, userId: member.id) }
-            }
-        } message: { _ in
-            Text("They can't be invited back to this one.")
         }
         .errorAlert($error)
     }

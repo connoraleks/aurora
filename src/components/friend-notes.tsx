@@ -493,6 +493,8 @@ export function BuddyStandings({ read, viewerId }: { read: BuddyRead; viewerId: 
                   </MoreMenuItem>
                 </MoreMenu>
               )}
+              {/* Keeps every row's percent and bar lined up with the rows that have a menu. */}
+              {host && (mine || m.role === "host") && <span aria-hidden className="size-8 shrink-0 -mr-1.5" />}
             </li>
           );
         })}
