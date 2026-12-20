@@ -8,6 +8,8 @@ import {
   type FriendNote,
   type WaitingNote,
 } from "@/domain/friend-notes";
+import type { ScheduleChapter } from "@/domain/buddy-schedule";
+import { getBookChapters } from "@/lib/data";
 import { createClient, getViewer } from "@/lib/supabase/server";
 
 const NOTE_COLUMNS =
@@ -91,4 +93,34 @@ export async function getBuddyRead(id: string): Promise<BuddyRead | null> {
   const { data, error } = await supabase.rpc("buddy_read", { p_id: id });
   if (error) return null;
   return parseBuddyRead(data);
+}
+
+/** What "Split it into weeks" works from: the book's chapters (any format's list) and page count. */
+export async function getBuddyScheduleSource(bookId: string): Promise<{ chapters: ScheduleChapter[]; pageCount: number | null }> {
+  const supabase = await createClient();
+  const [chapters, { data: book }] = await Promise.all([
+    getBookChapters(bookId).catch(() => null),
+    supabase.from("books").select("page_count").eq("id", bookId).maybeSingle(),
+  ]);
+  return {
+    chapters: (chapters?.chapters ?? []).map((c) => ({ title: c.title, endPercent: c.endPercent })),
+    pageCount: typeof book?.page_count === "number" && book.page_count > 0 ? book.page_count : null,
+  };
+}
+
+/**
+ * People whose ratings and reviews of this book the viewer shouldn't see yet: everyone in a
+ * running buddy read of it with the viewer, until the viewer finishes. (book_people() hides
+ * their ratings the same way; this covers the reviews the book page reads directly.)
+ */
+export async function buddiesHidingReviews(bookId: string, finished: boolean): Promise<Set<string>> {
+  if (finished) return new Set();
+  const viewer = await getViewer();
+  if (!viewer) return new Set();
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("my_buddy_reads");
+  const ids = parseBuddyReads(data)
+    .filter((r) => r.book.id === bookId && r.my_status === "joined" && (r.members.find((m) => m.id === viewer.id)?.percent ?? 0) < 100)
+    .flatMap((r) => r.members.filter((m) => m.status === "joined" && m.id !== viewer.id).map((m) => m.id));
+  return new Set(ids);
 }

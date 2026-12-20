@@ -16,7 +16,8 @@ struct BuddyReadRowView: View {
 
     var body: some View {
         let mine = read.members.first { $0.id == me }
-        let place = read.joined ? mine?.percent.map { " · you're at \(Int($0.rounded()))%" } ?? "" : ""
+        let place = read.joined ? mine?.percent.map { " · you're at \(Int($0.rounded(.down)))%" } ?? "" : ""
+        let week = read.joined ? FriendNoteCopy.weekLine(read, today: BuddySchedule.localToday()).map { " · \($0)" } ?? "" : ""
         HStack(spacing: 12) {
             NavigationLink(value: BuddyReadRoute(id: read.id)) {
                 HStack(spacing: 12) {
@@ -28,7 +29,7 @@ struct BuddyReadRowView: View {
                         Text(showBook ? read.book.title : "Buddy read")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                             .lineLimit(2)
-                        Text((labelled ? "Buddy read · " : "") + FriendNoteCopy.buddySummary(read, viewerId: me) + place)
+                        Text((labelled ? "Buddy read · " : "") + FriendNoteCopy.buddySummary(read, viewerId: me) + place + week)
                             .font(.caption).foregroundStyle(Theme.inkMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -182,40 +183,69 @@ struct RecommendationRowView: View {
     }
 }
 
-/// Everyone in a buddy read and how far they are, furthest first.
+/// Everyone in a buddy read and how far they are, furthest first. A finished buddy's rating
+/// shows once you've finished too. Hosts get a ••• menu on each reader: make or unmake a
+/// co-host, take them out.
 struct BuddyStandingsView: View {
     let read: BuddyRead
     let me: UUID?
+    var setCohost: ((BuddyMember, Bool) -> Void)?
+    var remove: ((BuddyMember) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(FriendNoteCopy.standings(read)) { member in
                 HStack(spacing: 12) {
-                    AvatarImage(url: member.avatarUrl, name: member.displayName).frame(width: 32, height: 32)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(member.id == me ? "You" : member.displayName)
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                                .lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(trailing(member))
-                                .font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkMuted)
-                        }
-                        if member.joined, let percent = member.percent {
-                            ProgressView(value: min(100, max(0, percent)), total: 100).tint(PageAccentStyle())
-                                .accessibilityHidden(true)
+                    HStack(spacing: 12) {
+                        AvatarImage(url: member.avatarUrl, name: member.displayName).frame(width: 32, height: 32)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(member.id == me ? "You" : member.displayName)
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                                    .lineLimit(1)
+                                if member.joined, let role = FriendNoteCopy.roleLabel(member.role) {
+                                    Text(role).font(.caption).foregroundStyle(Theme.inkFaint)
+                                }
+                                Spacer(minLength: 8)
+                                Text(FriendNoteCopy.standing(member))
+                                    .font(.subheadline.monospacedDigit()).foregroundStyle(Theme.inkMuted)
+                            }
+                            if member.joined, let percent = member.percent {
+                                ProgressView(value: min(100, max(0, percent)), total: 100).tint(PageAccentStyle())
+                                    .accessibilityHidden(true)
+                            }
+                            if member.rated, member.rating == nil {
+                                Text("Their rating shows when you finish.")
+                                    .font(.caption).foregroundStyle(Theme.inkFaint)
+                            }
                         }
                     }
+                    .accessibilityElement(children: .combine)
+                    if read.isHost, member.id != me, member.role != "host", let setCohost, let remove {
+                        Menu {
+                            if member.joined {
+                                Button(member.role == "cohost" ? "Remove as co-host" : "Make co-host", systemImage: "person.badge.key") {
+                                    setCohost(member, member.role != "cohost")
+                                }
+                            }
+                            Button(member.joined ? "Take out of this buddy read" : "Cancel invitation", systemImage: "person.badge.minus", role: .destructive) {
+                                remove(member)
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.body.weight(.semibold)).foregroundStyle(Theme.inkMuted)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("More for \(member.displayName)")
+                    } else if read.isHost, setCohost != nil {
+                        // Keeps every row's percent and bar lined up with the rows that have a menu.
+                        Color.clear.frame(width: 44, height: 1).accessibilityHidden(true)
+                    }
                 }
-                .accessibilityElement(children: .combine)
             }
         }
-    }
-
-    private func trailing(_ member: BuddyMember) -> String {
-        if !member.joined { return "Invited" }
-        return member.percent.map { "\(Int($0.rounded()))%" } ?? "Not started"
     }
 }
 
@@ -275,7 +305,7 @@ struct ShareWithFriendsSheet: View {
             switch self {
             case .recommend: "Your friend gets the book with your note, and can add it to Want to read in one tap."
             case .spot: "Your friend is told a note is waiting, but can only read it once their own reading gets there. No spoilers."
-            case .buddy: "Read it together. Everyone who joins sees each other's progress in this book and can leave notes along the way."
+            case .buddy: "Read it together, up to \(FriendNoteRules.buddyReadMax) of you. Everyone who joins sees each other's progress in this book and can leave notes along the way. Add dates now or later, and split it into weeks on the buddy read."
             }
         }
 
@@ -305,13 +335,17 @@ struct ShareWithFriendsSheet: View {
     @State private var chosen: Set<UUID> = []
     @State private var note = ""
     @State private var percent = 0.0
+    @State private var withDates = false
+    @State private var startsOn = Date()
+    @State private var endsOn = Calendar.current.date(byAdding: .day, value: 27, to: Date()) ?? Date()
     @State private var sending = false
     @State private var message: String?
     @State private var error: String?
 
     private var onlySpot: Bool { buddies != nil }
     private var trimmed: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var ready: Bool { !chosen.isEmpty && (mode != .spot || !trimmed.isEmpty) }
+    private var datesOk: Bool { !withDates || BuddySchedule.localToday(endsOn) >= BuddySchedule.localToday(startsOn) }
+    private var ready: Bool { !chosen.isEmpty && (mode != .spot || !trimmed.isEmpty) && (mode != .buddy || datesOk) }
 
     var body: some View {
         NavigationStack {
@@ -360,6 +394,25 @@ struct ShareWithFriendsSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("To").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
             FriendPickerView(friends: friends, chosen: $chosen, max: mode == .buddy ? FriendNoteRules.buddyReadMax - 1 : nil)
+            if mode == .buddy, chosen.count >= FriendNoteRules.buddyReadMax - 1 {
+                Text("That's a full buddy read. For a bigger group, start a club in Social.")
+                    .font(.caption).foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+
+        if mode == .buddy {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Add dates", isOn: $withDates.animation())
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                    .tint(PageAccentStyle())
+                if withDates {
+                    DatePicker("Start", selection: $startsOn, displayedComponents: .date)
+                        .font(.subheadline).foregroundStyle(Theme.ink)
+                    DatePicker("Finish by", selection: $endsOn, in: startsOn..., displayedComponents: .date)
+                        .font(.subheadline).foregroundStyle(Theme.ink)
+                }
+            }
         }
 
         if mode == .spot {
@@ -421,7 +474,11 @@ struct ShareWithFriendsSheet: View {
         Task {
             await perform($error) {
                 if mode == .buddy {
-                    _ = try await api.startBuddyRead(bookId: bookId, friends: ids)
+                    _ = try await api.startBuddyRead(
+                        bookId: bookId, friends: ids,
+                        startsOn: withDates ? BuddySchedule.localToday(startsOn) : nil,
+                        endsOn: withDates ? BuddySchedule.localToday(endsOn) : nil
+                    )
                     await onSent()
                     dismiss()
                 } else {
@@ -625,9 +682,9 @@ struct ForYouCard: View {
 
 // MARK: - A buddy read
 
-/// One book, up to six friends, everyone's place in it side by side, and the notes they
-/// leave each other along the way (each opens when its reader gets there). The website's
-/// /buddy-reads/[id].
+/// One book, up to 20 friends, its dates and weekly schedule, everyone's place in it side by
+/// side, and the notes they leave each other along the way (each opens when its reader gets
+/// there). The website's /buddy-reads/[id].
 struct BuddyReadView: View {
     let api: AuroraAPI
     let id: UUID
@@ -642,6 +699,8 @@ struct BuddyReadView: View {
     @State private var inviting = false
     @State private var invitees: Set<UUID> = []
     @State private var confirmLeave = false
+    @State private var editingSchedule = false
+    @State private var removing: BuddyMember?
     @State private var reporting: FriendNote?
     @State private var error: String?
 
@@ -651,8 +710,15 @@ struct BuddyReadView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     header(read)
                     if !read.joined { invitation(read) }
+                    if read.joined, read.isHost || read.startsOn != nil || read.endsOn != nil || !read.weeks.isEmpty {
+                        scheduleCard(read)
+                    }
                     BookPageCard(title: "Where everyone is") {
-                        BuddyStandingsView(read: read, me: me)
+                        BuddyStandingsView(
+                            read: read, me: me,
+                            setCohost: { member, on in change { try await api.setBuddyCohost(id: id, userId: member.id, cohost: on) } },
+                            remove: { removing = $0 }
+                        )
                         if read.joined, read.members.first(where: { $0.id == me })?.percent == nil {
                             Text("Add the book to your library and log your reading to show up here.")
                                 .font(.caption).foregroundStyle(Theme.inkFaint)
@@ -697,6 +763,23 @@ struct BuddyReadView: View {
         .sheet(item: $reporting) { note in
             ReportSheet(api: api, subject: .friendNote, subjectId: note.id, title: "Report note")
         }
+        .sheet(isPresented: $editingSchedule) {
+            if let read {
+                BuddyScheduleSheet(api: api, read: read) { await load() }
+            }
+        }
+        .confirmationDialog(
+            removing.map { $0.joined ? "Take \($0.displayName) out of this buddy read?" : "Cancel \($0.displayName)'s invitation?" } ?? "",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible,
+            presenting: removing
+        ) { member in
+            Button(member.joined ? "Take out" : "Cancel invitation", role: .destructive) {
+                change { try await api.removeFromBuddyRead(id: id, userId: member.id) }
+            }
+        } message: { _ in
+            Text("They can't be invited back to this one.")
+        }
         .confirmationDialog("Leave this buddy read?", isPresented: $confirmLeave, titleVisibility: .visible) {
             Button("Leave", role: .destructive) {
                 Task {
@@ -721,6 +804,9 @@ struct BuddyReadView: View {
                 Text(read.book.title).font(Theme.display(24)).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(FriendNoteCopy.buddySummary(read, viewerId: me)).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                if let dates = BuddySchedule.datesLine(startsOn: read.startsOn, endsOn: read.endsOn) {
+                    Text(dates).font(.subheadline).foregroundStyle(Theme.inkMuted)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -729,7 +815,7 @@ struct BuddyReadView: View {
 
     private func invitation(_ read: BuddyRead) -> some View {
         BookPageCard(title: "You're invited") {
-            Text("Join to read \(read.book.title) together. Everyone who joins sees each other's progress in this one book, whatever their privacy setting, and can leave each other notes that open when you get there.")
+            Text("Join to read \(read.book.title) together. Everyone who joins sees each other's progress in this one book, whatever their privacy setting, and once you both finish, each other's rating. You can leave each other notes that open when you get there.")
                 .font(.subheadline).foregroundStyle(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
@@ -742,6 +828,54 @@ struct BuddyReadView: View {
                     }
                 }
                 .buttonStyle(.pillSecondary)
+            }
+        }
+    }
+
+    /// The dates and the weeks, each with where the viewer stands. Hosts change them in a sheet.
+    private func scheduleCard(_ read: BuddyRead) -> some View {
+        let today = BuddySchedule.localToday()
+        let current = BuddySchedule.currentWeek(read.weeks, today: today)
+        let mine = read.members.first { $0.id == me }?.percent
+        let dates = BuddySchedule.datesLine(startsOn: read.startsOn, endsOn: read.endsOn)
+        return BookPageCard(title: "Schedule") {
+            if read.weeks.isEmpty {
+                Text(read.isHost
+                    ? "Pick dates and split the book into weeks. Everyone gets a reminder the morning each week starts."
+                    : dates != nil ? "No weekly schedule yet. The hosts can add one." : "No dates yet. The hosts can add them.")
+                    .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(read.weeks.enumerated()), id: \.offset) { i, week in
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Week \(i + 1) · \(DateFormatting.monthDay(week.startsOn) ?? week.startsOn) – \(DateFormatting.monthDay(week.endsOn) ?? week.endsOn)")
+                                    .font(.caption).foregroundStyle(Theme.inkFaint)
+                                Text(week.label)
+                                    .font(i == current ? .subheadline.weight(.semibold) : .subheadline)
+                                    .foregroundStyle(Theme.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            switch BuddySchedule.standing(week, myPercent: mine, today: today) {
+                            case .done: Text("Done").font(.caption).foregroundStyle(Theme.inkMuted)
+                            case .now: Text("This week").font(.caption.weight(.semibold)).foregroundStyle(PageAccentStyle())
+                            case .behind: Text("Catch up").font(.caption.weight(.semibold)).foregroundStyle(PageAccentStyle())
+                            case .later: EmptyView()
+                            }
+                        }
+                        .padding(.vertical, 8)
+                        .accessibilityElement(children: .combine)
+                        if i < read.weeks.count - 1 { Divider() }
+                    }
+                }
+            }
+            if read.isHost {
+                Button(read.weeks.isEmpty && dates == nil ? "Add a schedule" : "Change the schedule", systemImage: "calendar") {
+                    editingSchedule = true
+                }
+                .buttonStyle(.smallPill)
             }
         }
     }
@@ -781,8 +915,9 @@ struct BuddyReadView: View {
         let room = FriendNoteRules.buddyReadMax - read.members.count
         BookPageCard(title: "Invite more friends") {
             if room <= 0 {
-                Text("This buddy read is full (\(FriendNoteRules.buddyReadMax) readers).")
+                Text("This buddy read is full (\(FriendNoteRules.buddyReadMax) readers). For a bigger group, start a club in Social.")
                     .font(.subheadline).foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if invitable.isEmpty {
                 Text("All your friends are already here.").font(.subheadline).foregroundStyle(Theme.inkMuted)
             } else if inviting {
@@ -822,6 +957,130 @@ struct BuddyReadView: View {
         Task {
             await perform($error, work)
             await load()
+        }
+    }
+}
+
+// MARK: - Schedule
+
+/// Hosts pick a buddy read's dates and "Split it into weeks" (by chapter, page or percent),
+/// rename a week if they like, and save. The website's BuddySchedule editor.
+struct BuddyScheduleSheet: View {
+    let api: AuroraAPI
+    let read: BuddyRead
+    var onSaved: () async -> Void = {}
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var startsOn = Date()
+    @State private var endsOn = Date()
+    @State private var weeks: [BuddySchedule.Week] = []
+    @State private var source: (chapters: [BuddySchedule.Chapter], pageCount: Int?) = ([], nil)
+    @State private var saving = false
+    @State private var confirmClear = false
+    @State private var error: String?
+
+    private var start: String { BuddySchedule.localToday(startsOn) }
+    private var end: String { BuddySchedule.localToday(endsOn) }
+    private var count: Int { BuddySchedule.weekCount(startsOn: start, endsOn: end) }
+    private var fits: Bool { weeks.isEmpty || (weeks.first?.startsOn == start && weeks.last?.endsOn == end) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    DatePicker("Start", selection: $startsOn, displayedComponents: .date)
+                    DatePicker("Finish by", selection: $endsOn, in: startsOn..., displayedComponents: .date)
+                } footer: {
+                    Text(splitHint)
+                }
+                Section {
+                    Button(weeks.isEmpty ? "Split it into weeks" : "Split it again", systemImage: "calendar.badge.plus") {
+                        weeks = BuddySchedule.split(startsOn: start, endsOn: end, chapters: source.chapters, pageCount: source.pageCount)
+                    }
+                    .disabled(count == 0)
+                    if !fits {
+                        Text("The dates changed. Split it again to fit them, or save the dates without weeks.")
+                            .font(.footnote).foregroundStyle(Theme.inkMuted)
+                    }
+                }
+                if fits, !weeks.isEmpty {
+                    Section("Weeks") {
+                        ForEach(weeks.indices, id: \.self) { i in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Week \(i + 1) · \(DateFormatting.monthDay(weeks[i].startsOn) ?? "") – \(DateFormatting.monthDay(weeks[i].endsOn) ?? "")")
+                                    .font(.caption).foregroundStyle(Theme.inkFaint)
+                                TextField("What week \(i + 1) covers", text: $weeks[i].label)
+                                    .onChange(of: weeks[i].label) { _, new in
+                                        if new.count > BuddySchedule.labelMax { weeks[i].label = String(new.prefix(BuddySchedule.labelMax)) }
+                                    }
+                            }
+                        }
+                    }
+                }
+                if read.startsOn != nil || read.endsOn != nil || !read.weeks.isEmpty {
+                    Section {
+                        Button("Clear the schedule", role: .destructive) { confirmClear = true }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .ambientBackground()
+            .navigationTitle("Schedule")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(saving ? "Saving\u{2026}" : "Save") { save(clear: false) }
+                        .disabled(saving || weeks.contains { $0.label.trimmingCharacters(in: .whitespaces).isEmpty })
+                }
+            }
+            .sheetCloseToolbarItem()
+            .task { await prepare() }
+            .confirmationDialog("Clear the schedule?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear", role: .destructive) { save(clear: true) }
+            } message: {
+                Text("The dates and weeks go, and so do the reminders.")
+            }
+            .errorAlert($error)
+        }
+        .sheetClose("Cancel")
+        .presentationDetents([.large])
+    }
+
+    private var splitHint: String {
+        guard count > 0 else { return "Pick a finish date after the start." }
+        let how = source.chapters.count >= count ? "split by chapter." : source.pageCount != nil ? "split by page." : "split by percent (this book has no chapter list yet)."
+        let weeksText = count == BuddySchedule.maxWeeks ? "\(count) weeks at most, " : "\(count) \(count == 1 ? "week" : "weeks"), "
+        return weeksText + how + " Everyone gets a reminder the morning each week starts."
+    }
+
+    private func prepare() async {
+        let today = Date()
+        startsOn = read.startsOn.flatMap(Self.localDate) ?? today
+        endsOn = read.endsOn.flatMap(Self.localDate) ?? Calendar.current.date(byAdding: .day, value: 27, to: startsOn) ?? today
+        weeks = read.weeks
+        source = await api.buddyScheduleSource(bookId: read.book.id)
+    }
+
+    /// A YYYY-MM-DD day as noon on that day in the phone's zone, for the date pickers.
+    private static func localDate(_ day: String) -> Date? {
+        let parts = day.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+
+    private func save(clear: Bool) {
+        saving = true
+        Task {
+            await perform($error) {
+                if clear {
+                    try await api.setBuddySchedule(id: read.id, startsOn: nil, endsOn: nil, weeks: [])
+                } else {
+                    try await api.setBuddySchedule(id: read.id, startsOn: start, endsOn: end, weeks: fits ? weeks : [])
+                }
+                await onSaved()
+                dismiss()
+            }
+            saving = false
         }
     }
 }
